@@ -268,8 +268,14 @@ function patchApp(dest, version) {
     }
 
     if (isMain || isOldScript) {
-      // Current builds use DEMO_MODE; force it on even if main ever flips it.
+      // Showcase builds are isolated demo databases with authentication and
+      // cloud sync disabled, even when the production app enables both.
       after = after.replace(/const DEMO_MODE\s*=\s*(?:true|false);/g, "const DEMO_MODE = true;");
+    }
+
+    if (isMain) {
+      after = after.replace(/const AUTH_ENABLED\s*=\s*(?:true|false);/g, "const AUTH_ENABLED = false;");
+      after = after.replace(/const CLOUD_SYNC_ENABLED\s*=\s*(?:true|false);/g, "const CLOUD_SYNC_ENABLED = false;");
     }
 
     if (isMain) {
