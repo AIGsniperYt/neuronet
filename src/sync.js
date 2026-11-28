@@ -1,7 +1,7 @@
 import {
   getAllNodes, getAllQuotes, getAllCues, getAllCards, getAllHeaps,
   getAllDecks, getAllSubjects, getAllTasks, getAllCommitments,
-  getSyncOutbox, acknowledgeSyncOperation, saveSyncConflict,
+  getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
@@ -98,6 +98,7 @@ function splitBatches(operations) {
 
 async function pullChanges() {
   let cursor = await getSyncCursor();
+  const startingCursor = cursor;
   let pulled = 0;
 
   for (let page = 0; page < MAX_PULL_PAGES; page += 1) {
@@ -118,6 +119,11 @@ async function pullChanges() {
     }
     await applyRemoteSyncChanges(changes, result.nextCursor, result.baselineRevision);
     pulled += changes.length;
+    emitStatus("syncing", {
+      phase: "downloading",
+      completed: pulled,
+      total: Math.max(pulled, Number(result.revision || 0) - startingCursor)
+    });
     cursor = Number(result.nextCursor) || cursor;
     if (!result.hasMore) break;
   }
@@ -213,9 +219,24 @@ async function pullWithSnapshotRecovery() {
   );
 }
 
-async function pushChanges() {
+async function pushChanges(total = 0) {
   let pushed = 0;
   let conflicts = 0;
+  let completed = 0;
+  const report = (operation, outcome) => {
+    completed += 1;
+    emitStatus("syncing", {
+      phase: "uploading",
+      completed,
+      total: Math.max(Number(total) || 0, completed),
+      current: {
+        collection: operation.collection,
+        recordId: String(operation.recordId),
+        type: operation.type,
+        outcome
+      }
+    });
+  };
 
   for (let pass = 0; pass < 20; pass += 1) {
     const pending = await getSyncOutbox(100);
@@ -237,6 +258,7 @@ async function pushChanges() {
           await acknowledgeSyncOperation(operation, outcome);
           acknowledgedThisPass += 1;
           pushed += 1;
+          report(operation, "acknowledged");
           continue;
         }
 
@@ -258,6 +280,7 @@ async function pushChanges() {
             }
           });
           conflicts += 1;
+          report(operation, "conflict");
           continue;
         }
 
@@ -269,6 +292,7 @@ async function pushChanges() {
             remoteChange: { type: "idempotency_mismatch", version: Number(operation.baseVersion) || 0, revision: 0 }
           });
           conflicts += 1;
+          report(operation, "conflict");
           continue;
         }
 
@@ -297,7 +321,7 @@ async function runSyncUnlocked(user) {
   }
   if (!activeAccount) await setSyncState("activeAccount", accountId);
 
-  emitStatus("syncing");
+  emitStatus("syncing", { phase: "connecting" });
   const cloud = await post("bootstrap");
   await setSyncState("cloudBaselineRevision", Number(cloud.baselineRevision) || 0);
   const initialized = await getSyncState("initialized:" + accountId);
@@ -316,8 +340,11 @@ async function runSyncUnlocked(user) {
     snapshot = await restoreSnapshot();
   }
 
+  emitStatus("syncing", { phase: "downloading" });
   const pulledBefore = await pullWithSnapshotRecovery();
-  const pushed = await pushChanges();
+  const queueBeforePush = await getSyncQueueView({ pendingLimit: 1, recentLimit: 1 });
+  const pushed = await pushChanges(queueBeforePush.readyCount);
+  emitStatus("syncing", { phase: "finalising", completed: pushed.pushed, total: queueBeforePush.readyCount });
   const pulledAfter = await pullWithSnapshotRecovery();
 
   await setSyncState("initialized:" + accountId, true);
