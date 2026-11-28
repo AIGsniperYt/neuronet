@@ -290,8 +290,7 @@ const toolDefinitions = {
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
-  journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
-  observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
+  journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" }
 };
 
 // ========== AUTH & API ==========
@@ -2434,7 +2433,11 @@ async function initPinnedToolsSidebar() {
   const pinnedTools = await getPinnedTools();
   const pinnedIds = pinnedTools.map(t => t.toolId);
 
-  // Default: pin all tools initially
+  // Cloud Sync is an account/service utility, not a study tool. Remove the
+  // legacy sidebar pin for existing devices; it remains available in profile.
+  if (pinnedIds.includes("observatory")) await unpinTool("observatory");
+
+  // Default: pin all study tools initially
   const toolsToShow = Object.keys(toolDefinitions);
   for (const toolId of toolsToShow) {
     if (!pinnedIds.includes(toolId)) {
@@ -3105,6 +3108,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const importJsonBtn = document.getElementById("importJsonBtn");
   const importJsonInput = document.getElementById("importJsonInput");
   const importDemoBtn = document.getElementById("importDemoBtn");
+  const cloudSyncBtn = document.getElementById("cloudSyncBtn");
   const deleteDataBtn = document.getElementById("deleteDataBtn");
   const themeBtn = document.getElementById("themeBtn");
   const themeModal = document.getElementById("themeModal");
@@ -3366,6 +3370,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       e.stopPropagation();
       setProfileDropdown(false);
       await importDemoData();
+    });
+  }
+
+  if (cloudSyncBtn) {
+    cloudSyncBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setProfileDropdown(false);
+      void loadTool("observatory");
     });
   }
 
