@@ -1,6 +1,6 @@
 <div id="dataObservatory" class="nn-cloud-sync">
   <style>
-    .nn-cloud-sync { max-width:1100px; margin:0 auto; padding:22px; color:var(--text-main); }
+    .nn-cloud-sync { max-width:1100px; height:100%; min-height:0; box-sizing:border-box; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; margin:0 auto; padding:22px; color:var(--text-main); }
     .nn-cloud-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
     .nn-cloud-head h1 { font-size:1.55rem; font-weight:750; margin:0 0 5px; }
     .nn-cloud-head p,.nn-cloud-sync p { color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
@@ -12,6 +12,13 @@
     .nn-cloud-notice { padding:12px 14px; border-radius:10px; background:var(--glass-surface); border:1px solid var(--glass-border); margin-bottom:14px; font-size:var(--text-sm); line-height:1.5; }
     .nn-cloud-notice[data-state="error"],.nn-cloud-notice[data-state="conflict"] { border-color:rgba(239,150,90,.55); }
     .nn-cloud-notice[data-state="synced"] { border-color:rgba(45,205,145,.35); }
+    .nn-cloud-progress { padding:11px 13px; margin:-4px 0 14px; border:1px solid var(--glass-border); border-radius:9px; background:var(--panel-bg); }
+    .nn-cloud-progress-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; font-size:var(--text-sm); }
+    .nn-cloud-progress-head strong { font-variant-numeric:tabular-nums; }
+    .nn-cloud-progress-track { height:6px; border-radius:99px; overflow:hidden; background:rgba(var(--text-rgb),.10); }
+    .nn-cloud-progress-fill { width:0; height:100%; border-radius:inherit; background:var(--accent); transition:width .12s ease; }
+    .nn-cloud-progress-fill.indeterminate { width:32%; animation:nn-cloud-progress 1.15s ease-in-out infinite alternate; }
+    @keyframes nn-cloud-progress { from { transform:translateX(0); } to { transform:translateX(210%); } }
     .nn-cloud-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
     .nn-cloud-card,.nn-cloud-panel { border:1px solid var(--glass-border); border-radius:12px; background:var(--panel-bg); padding:14px; min-width:0; }
     .nn-cloud-label { color:var(--text-muted); font-size:var(--text-xs); }
@@ -62,6 +69,10 @@
   </header>
 
   <div id="obsNotice" class="nn-cloud-notice" data-state="idle" aria-live="polite">Reading the local sync queue…</div>
+  <div id="obsProgress" class="nn-cloud-progress" hidden aria-live="polite">
+    <div class="nn-cloud-progress-head"><span id="obsProgressLabel">Synchronising…</span><strong id="obsProgressCount"></strong></div>
+    <div class="nn-cloud-progress-track"><div id="obsProgressFill" class="nn-cloud-progress-fill"></div></div>
+  </div>
 
   <div class="nn-cloud-grid" id="obsSummary">
     <div class="nn-cloud-card"><span class="nn-cloud-label">Waiting to sync</span><strong class="nn-cloud-value">—</strong></div>
