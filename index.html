@@ -3029,6 +3029,61 @@ select {
 /* ===== Timer dock =====
    Shell-level so it survives tool switches. The four corner classes are the
    resting states; dragging temporarily switches to inline left/top. */
+/* Persistent session power control: available from every tool and screen. */
+#shellPowerOff {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 140;
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(var(--overlay-rgb),0.18);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(var(--surface-rgb),0.94), rgba(var(--bg-rgb),0.98));
+  color: var(--text-muted);
+  box-shadow: 0 8px 24px rgba(0,0,0,.28), inset 0 1px 0 rgba(var(--overlay-rgb),.1);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+#shellPowerOff:hover {
+  color: #ff8c8c;
+  border-color: rgba(255,120,120,.52);
+  box-shadow: 0 10px 28px rgba(0,0,0,.32), 0 0 0 3px rgba(255,120,120,.08);
+  transform: translateY(-2px);
+}
+#shellPowerOff:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#shellPowerOff i { font-size: 1.05rem; }
+@media (max-width:700px) {
+  #shellPowerOff { width:48px; height:48px; right:max(14px,env(safe-area-inset-right)); bottom:max(14px,env(safe-area-inset-bottom)); }
+}
+
+/* Session-off screen is outside #app so the inert app cannot block Power On. */
+#sessionOffScreen {
+  position:fixed;
+  inset:0;
+  z-index:20000;
+  display:grid;
+  place-items:center;
+  padding:24px;
+  background:radial-gradient(ellipse at 50% 45%, rgba(var(--surface-rgb),.98), rgba(var(--bg-rgb),1) 72%);
+  color:var(--text-main);
+  text-align:center;
+}
+#sessionOffScreen[hidden] { display:none; }
+.session-off-content { width:min(420px,100%); display:grid; justify-items:center; gap:12px; }
+.session-off-mark { display:grid; place-items:center; width:64px; height:64px; border:1px solid var(--glass-border); border-radius:20px; color:var(--accent); font-size:1.6rem; background:var(--panel-bg); }
+.session-off-content h1 { margin:8px 0 0; font-size:1.6rem; }
+.session-off-content p { margin:0; color:var(--text-muted); line-height:1.55; }
+#sessionPowerOn { margin-top:12px; padding:11px 20px; border:1px solid rgba(var(--accent-rgb),.38); border-radius:12px; background:rgba(var(--accent-rgb),.13); color:var(--text-main); font-weight:700; cursor:pointer; }
+#sessionPowerOn:hover { background:rgba(var(--accent-rgb),.2); }
+
+/* ===== Timer dock =====
+   The four corner classes are the resting states; dragging temporarily switches to inline left/top. */
 .timer-dock {
   position: absolute;
   z-index: 150;
@@ -3396,6 +3451,9 @@ select {
 </div>
 
 <div id="app">
+  <button id="shellPowerOff" type="button" aria-label="Power off NeuroNet session" title="Power off session">
+    <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+  </button>
   <aside id="sidebar" class="entering">
     <div id="sidebarBrand">
       <button id="sidebarHamburger" aria-label="Open navigation" aria-controls="mobileNavPanel" aria-expanded="false" title="Open navigation"><span aria-hidden="true">☰</span></button>
@@ -3450,8 +3508,6 @@ select {
       <button id="exportJsonBtn">Export JSON Data</button>
       <button id="importJsonBtn">Import JSON Data</button>
       <button id="importDemoBtn">Import Demo Data</button>
-      <div class="dropdown-divider" aria-hidden="true"></div>
-      <button id="cloudSyncBtn"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>Cloud Sync</button>
       <div class="dropdown-divider" aria-hidden="true"></div>
       <button id="themeBtn"><i class="fa-solid fa-palette" aria-hidden="true"></i>Appearance</button>
       <button id="deleteDataBtn" class="danger">Delete Data</button>
@@ -3574,11 +3630,6 @@ select {
               <span class="dash-action-icon"><i class="fa-solid fa-book-open"></i></span>
               <span class="dash-action-label">Reflect</span>
               <span class="dash-action-sub">Write what you're thinking</span>
-            </button>
-            <button class="dash-action-card" id="dashPowerOff">
-              <span class="dash-action-icon"><i class="fa-solid fa-power-off"></i></span>
-              <span class="dash-action-label">Power Off</span>
-              <span class="dash-action-sub">Save a checkpoint and prepare next time</span>
             </button>
           </div>
         </section>
@@ -3704,6 +3755,15 @@ select {
       </div>
     </div>
   </main>
+</div>
+
+<div id="sessionOffScreen" hidden role="dialog" aria-modal="true" aria-labelledby="sessionOffTitle">
+  <div class="session-off-content">
+    <div class="session-off-mark"><i class="fa-solid fa-power-off" aria-hidden="true"></i></div>
+    <h1 id="sessionOffTitle">NeuroNet session ended</h1>
+    <p id="sessionOffMessage">Your work is saved on this device. You can power on again whenever you're ready.</p>
+    <button id="sessionPowerOn" type="button"><i class="fa-solid fa-power-off" aria-hidden="true"></i> Power On</button>
+  </div>
 </div>
 
 <script>
