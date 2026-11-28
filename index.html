@@ -3671,7 +3671,7 @@ select {
         <h2 id="powerOffTitle">Finish this session</h2>
         <button type="button" id="powerOffClose" aria-label="Close session checkpoint">✕</button>
       </div>
-      <p style="margin-top:8px;">Your work is already saved locally as you go. This checkpoint summarises what you did and leaves a clear starting point for next time.</p>
+      <p style="margin-top:8px;">Your work is saved locally as you go, and sync-enabled edits are placed in the outgoing queue. Power Off attempts to synchronise before ending the session; anything not acknowledged remains safely queued for next time.</p>
       <div class="power-off-dialog-summary">
         <div class="power-off-dialog-stat"><strong id="powerOffCardsCreated">0</strong><span>Cards made</span></div>
         <div class="power-off-dialog-stat"><strong id="powerOffCardsRevised">0</strong><span>Cards revised</span></div>
@@ -3683,7 +3683,7 @@ select {
       <textarea id="powerOffNextFocus" maxlength="1000" placeholder="e.g. Finish the organic mechanisms questions, then review today's new cards…"></textarea>
       <div class="power-off-dialog-actions">
         <button type="button" id="powerOffCancel">Cancel</button>
-        <button type="button" id="powerOffFinish" class="primary">Save handover &amp; finish</button>
+        <button type="button" id="powerOffFinish" class="primary">Save handover &amp; Power Off</button>
       </div>
     </dialog>
 
