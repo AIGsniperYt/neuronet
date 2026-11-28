@@ -44,7 +44,7 @@ IndexedDB is scoped to the page origin, so all versions technically share the
 same origin. They stay separate because each one uses a different database
 name:
 
-- Latest app: `neuronet-v9`
+- Latest app: `neuronet`
 - v9 snapshot: `neuronet-showcase-v9`
 - v8 snapshot: `neuronet-showcase-v8`
 - v0 snapshot: `neuronet-showcase-v0`
