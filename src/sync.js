@@ -15,6 +15,112 @@ const MAX_PUSH_BODY_BYTES = 360 * 1024;
 const SYNC_LOCK_OWNER = crypto.randomUUID();
 let activeSync = null;
 
+const BACKEND_WAKE_TIMEOUT_MS = 120_000;
+const BACKEND_PROBE_TIMEOUT_MS = 12_000;
+const BACKEND_READY_CACHE_MS = 20_000;
+let backendReadyUntil = 0;
+let backendWakePromise = null;
+
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function probeBackendReadiness() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BACKEND_PROBE_TIMEOUT_MS);
+  try {
+    const response = await fetch(BACKEND + "/health", {
+      method: "GET",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { "Accept": "application/json" },
+      signal: controller.signal
+    });
+    const result = await response.json().catch(() => ({}));
+
+    if (response.ok) {
+      if (result.service === "neuronet-backend" &&
+          result.status === "ok" &&
+          result.database === "connected") {
+        return { ready: true };
+      }
+      return { fatal: "The cloud server responded, but its readiness check returned an unexpected result." };
+    }
+
+    if (response.status === 404) {
+      return { fatal: "The cloud server's readiness endpoint returned HTTP 404. Check the configured backend deployment." };
+    }
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+      return { fatal: "The cloud server's readiness check was rejected (HTTP " + response.status + ")." };
+    }
+    return { ready: false, status: response.status };
+  } catch (error) {
+    return { ready: false, networkError: error?.name || "network error" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function waitForBackendReady() {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new Error("You're offline. Your changes remain saved on this device.");
+  }
+  if (Date.now() < backendReadyUntil) return;
+  if (backendWakePromise) return backendWakePromise;
+
+  const wakePromise = (async () => {
+    const startedAt = Date.now();
+    const deadline = startedAt + BACKEND_WAKE_TIMEOUT_MS;
+    let attempt = 0;
+    let retryDelay = 2_500;
+
+    emitStatus("waking", { phase: "waking", attempt: 0, elapsedMs: 0 });
+
+    while (Date.now() < deadline) {
+      attempt += 1;
+      const result = await probeBackendReadiness();
+
+      if (result.ready) {
+        backendReadyUntil = Date.now() + BACKEND_READY_CACHE_MS;
+        const elapsedMs = Date.now() - startedAt;
+        console.info("[SYNC] Cloud backend is ready after " + Math.round(elapsedMs / 1000) + "s.");
+        emitStatus("syncing", { phase: "connecting", backendReady: true, wakeElapsedMs: elapsedMs });
+        return;
+      }
+
+      if (result.fatal) throw new Error(result.fatal);
+
+      const elapsedMs = Date.now() - startedAt;
+      emitStatus("waking", {
+        phase: "waking",
+        attempt,
+        elapsedMs,
+        retryInMs: retryDelay,
+        lastHttpStatus: result.status || null
+      });
+
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) break;
+      await sleep(Math.min(retryDelay, remainingMs));
+      retryDelay = Math.min(retryDelay + 1_000, 8_000);
+    }
+
+    const elapsedSeconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+    throw new Error(
+      "The cloud server did not become ready after " + elapsedSeconds +
+      " seconds. Render may still be starting or temporarily unavailable. " +
+      "Your local changes are safe and remain queued; try synchronising again shortly."
+    );
+  })();
+
+  backendWakePromise = wakePromise;
+  try {
+    await wakePromise;
+  } finally {
+    if (backendWakePromise === wakePromise) backendWakePromise = null;
+  }
+}
+
 function emitStatus(status, detail = {}) {
   const event = { status, at: Date.now(), ...detail };
   if (["synced", "pending", "conflict", "error", "offline"].includes(status)) {
@@ -26,28 +132,71 @@ function emitStatus(status, detail = {}) {
 }
 
 async function post(path, payload = {}, requiresSyncLock = true) {
-  if (requiresSyncLock && !await renewSyncLock(SYNC_LOCK_OWNER)) {
-    throw new Error("Cloud sync lost its browser-tab lock. Your local changes remain safe; retry sync.");
-  }
-  const response = await fetch(BACKEND + "/api/sync/" + path, {
-    method: "POST",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    credentials: "omit",
-    cache: "no-store",
-    body: JSON.stringify(payload)
-  });
+  await waitForBackendReady();
 
-  const text = await response.text();
-  let result = {};
-  try { result = text ? JSON.parse(text) : {}; }
-  catch { throw new Error("Cloud sync returned an invalid response (HTTP " + response.status + ")."); }
+  const send = async () => {
+    if (requiresSyncLock && !await renewSyncLock(SYNC_LOCK_OWNER)) {
+      throw new Error("Cloud sync lost its browser-tab lock. Your local changes remain safe; retry sync.");
+    }
 
-  if (!response.ok) {
-    const error = new Error(result.error || "Cloud sync failed (HTTP " + response.status + ").");
-    error.status = response.status;
-    throw error;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    let response;
+    try {
+      response = await fetch(BACKEND + "/api/sync/" + path, {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        credentials: "omit",
+        cache: "no-store",
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+    } catch (error) {
+      error.retryable = true;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let text;
+    try {
+      text = await response.text();
+    } catch (error) {
+      error.retryable = true;
+      throw error;
+    }
+
+    let result = {};
+    try {
+      result = text ? JSON.parse(text) : {};
+    } catch {
+      const error = new Error("Cloud sync returned an invalid response (HTTP " + response.status + ").");
+      error.status = response.status;
+      error.retryable = [502, 503, 504].includes(response.status);
+      throw error;
+    }
+
+    if (!response.ok) {
+      const error = new Error(result.error || "Cloud sync failed (HTTP " + response.status + ").");
+      error.status = response.status;
+      error.retryable = [502, 503, 504].includes(response.status);
+      throw error;
+    }
+    return result;
+  };
+
+  try {
+    return await send();
+  } catch (error) {
+    if (!error.retryable) throw error;
+
+    // A transient gateway/network failure can happen during a restart. Re-check
+    // readiness, then replay once. Pushes are safe to replay because their
+    // operation IDs are idempotent at the Worker.
+    backendReadyUntil = 0;
+    await waitForBackendReady();
+    return send();
   }
-  return result;
 }
 
 async function localRecordCount() {
@@ -367,6 +516,18 @@ async function runSyncUnlocked(user) {
 
 
 async function runSync(user) {
+  if (!user || !user.id) {
+    throw new Error("The signed-in account has no stable account ID. Please sign in again.");
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    emitStatus("offline");
+    throw new Error("You're offline. Your changes remain saved on this device.");
+  }
+
+  // Wake and verify Render before taking the cross-tab sync lock. A cold start
+  // can take about a minute, so never hold the short-lived lock while waiting.
+  await waitForBackendReady();
+
   const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
   if (!acquired) {
     emitStatus("busy");
