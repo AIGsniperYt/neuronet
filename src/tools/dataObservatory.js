@@ -1,11 +1,6 @@
 import { getSyncQueueView, getSyncConflicts, resolveSyncConflict } from "../db.js";
 import { getCloudSyncMetrics, syncNow } from "../sync.js";
 
-const CLOUD_COLLECTIONS = new Set([
-  "nodes", "quotes", "cues", "cards", "heaps",
-  "decks", "subjects", "tasks", "commitments"
-]);
-
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -45,10 +40,8 @@ export async function initDataObservatory() {
   const conflictList = root.querySelector("#obsConflictList");
   const refreshButton = root.querySelector("#obsRefresh");
   const syncButton = root.querySelector("#obsSyncNow");
-  const controller = new AbortController();
   let refreshing = false;
   let liveStatus = null;
-  let lastQueue = null;
 
   function setNotice(message, state = "idle") {
     if (!notice) return;
@@ -119,23 +112,41 @@ export async function initDataObservatory() {
       `).join("");
     }
 
-    if (conflictSection && conflictList) {
-      conflictSection.hidden = (queue.conflicts || []).length === 0;
-      conflictList.innerHTML = (queue.conflicts || []).map((conflict) => {
-        const id = String(conflict.recordId || "");
-        return `
-          <article class="nn-cloud-conflict">
-            <strong>${escapeHtml(conflict.collection)} / ${escapeHtml(id)}</strong>
-            <p>Different local and cloud versions need your decision.</p>
-            <details><summary>Inspect both copies</summary><div data-conflict-detail data-collection="${escapeHtml(conflict.collection)}" data-record-id="${escapeHtml(id)}"></div></details>
-            <div class="nn-cloud-conflict-actions">
-              <button type="button" data-conflict-choice="local" data-collection="${escapeHtml(conflict.collection)}" data-record-id="${escapeHtml(id)}">Keep this device's copy</button>
-              <button type="button" data-conflict-choice="remote" data-collection="${escapeHtml(conflict.collection)}" data-record-id="${escapeHtml(id)}">Use cloud copy</button>
+  }
+
+  function renderConflicts(conflicts) {
+    if (!conflictSection || !conflictList) return;
+    conflictSection.hidden = conflicts.length === 0;
+    conflictList.innerHTML = conflicts.map((conflict) => {
+      const local = conflict.localOperation || {};
+      const remote = conflict.remoteChange || {};
+      const id = String(conflict.recordId || "");
+      const reason = remote.type === "idempotency_mismatch"
+        ? "This operation ID was already used for different content. Retrying the local copy will create a fresh operation."
+        : remote.reason === "operation-predates-compacted-baseline" ||
+          remote.reason === "pending-operation-predates-compacted-baseline"
+          ? "This local change predates the cloud's retained history. Choose explicitly whether to reapply it."
+          : "The cloud copy changed after this device's last acknowledged version.";
+      const canUseRemote = remote.type === "delete" || !!remote.payload;
+      return `
+        <article class="nn-cloud-conflict">
+          <strong>${escapeHtml(conflict.collection)} / ${escapeHtml(id)}</strong>
+          <p>${escapeHtml(reason)}</p>
+          <p class="nn-muted">Local base version: ${Number(local.baseVersion || 0)} · Cloud version: ${Number(remote.version || remote.currentVersion || 0)}</p>
+          <details>
+            <summary>Inspect both copies</summary>
+            <div class="nn-cloud-metrics">
+              <div><span class="nn-cloud-label">Local copy</span><pre>${escapeHtml(JSON.stringify(local.payload ?? null, null, 2))}</pre></div>
+              <div><span class="nn-cloud-label">Cloud copy</span><pre>${escapeHtml(JSON.stringify(remote.payload ?? null, null, 2))}</pre></div>
             </div>
-          </article>
-        `;
-      }).join("");
-    }
+          </details>
+          <div class="nn-cloud-conflict-actions">
+            <button type="button" data-conflict-choice="local" data-collection="${escapeHtml(conflict.collection)}" data-record-id="${escapeHtml(id)}">${remote.type === "idempotency_mismatch" ? "Retry local copy safely" : "Keep this device's copy"}</button>
+            ${canUseRemote ? `<button type="button" data-conflict-choice="remote" data-collection="${escapeHtml(conflict.collection)}" data-record-id="${escapeHtml(id)}">Use cloud copy</button>` : ""}
+          </div>
+        </article>
+      `;
+    }).join("");
   }
 
   function renderNotice(queue, cloudResult) {
@@ -217,14 +228,15 @@ export async function initDataObservatory() {
     refreshing = true;
     if (refreshButton) refreshButton.disabled = true;
     try {
-      const [queue, cloudResult] = await Promise.all([
+      const [queue, conflicts, cloudResult] = await Promise.all([
         getSyncQueueView({ pendingLimit:100, recentLimit:40 }),
+        getSyncConflicts(),
         window.CLOUD_SYNC_ENABLED && window.currentUser
           ? getCloudSyncMetrics().then((metrics) => ({metrics})).catch((error) => ({error:error?.message || "Unknown cloud inspection error"}))
           : Promise.resolve(null)
       ]);
-      lastQueue = queue;
       renderQueue(queue);
+      renderConflicts(conflicts);
       renderNotice(queue, cloudResult);
       renderDiagnostics(cloudResult, queue);
       if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || liveStatus?.status === "syncing" || liveStatus?.status === "snapshotting";
@@ -295,7 +307,6 @@ export async function initDataObservatory() {
   await refresh();
 
   window.__neuronetObservatoryCleanup = () => {
-    controller.abort();
     window.removeEventListener("neuronet-sync-status", onSyncStatus);
     document.removeEventListener("db-change", onDatabaseChange);
     window.removeEventListener("online", onOnline);
