@@ -70,6 +70,28 @@ async function syncNode(id, text, options = {}) {
   });
 }
 
+test("Cloud Sync queue view separates pending changes from acknowledged records", async () => {
+  await openTestDatabase();
+  const record = await syncNode("cloud-queue-view", "Pending cloud change");
+  let view = await db.getSyncQueueView();
+
+  assert.equal(view.pendingCount, 1);
+  assert.equal(view.readyCount, 1);
+  assert.equal(view.pending[0].recordId, record.id);
+  assert.equal(view.pending[0].status, "pending");
+  assert.equal(view.acknowledgedCount, 0);
+
+  await db.acknowledgeSyncOperation(view.pending[0], { version: 1, revision: 7 });
+  view = await db.getSyncQueueView();
+
+  assert.equal(view.pendingCount, 0);
+  assert.equal(view.readyCount, 0);
+  assert.equal(view.acknowledgedCount, 1);
+  assert.equal(view.recentlySynced[0].recordId, record.id);
+  assert.equal(view.recentlySynced[0].operationType, "upsert");
+  assert.equal(view.recentlySynced[0].serverRevision, 7);
+});
+
 test("IndexedDB snapshot recovery stages safely, preserves local changes and rejects stale pages", async () => {
   const databaseName = await openTestDatabase();
   const compactedAt = Date.now();
