@@ -117,7 +117,7 @@ export async function initDataObservatory() {
       if (syncDetails) {
         const lastSnapshot = insights.sync.lastSnapshot;
         const status = !window.CLOUD_SYNC_ENABLED
-          ? "Offline/demo mode — cloud requests are disabled"
+          ? "Local-only mode — cloud requests are disabled"
           : cloudMetrics && !cloudMetrics.error
             ? "Authenticated cloud inspection available"
             : "Cloud sync configured — server inspection currently unavailable";
