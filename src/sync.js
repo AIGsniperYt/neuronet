@@ -16,10 +16,12 @@ const SYNC_LOCK_OWNER = crypto.randomUUID();
 let activeSync = null;
 
 function emitStatus(status, detail = {}) {
+  const event = { status, at: Date.now(), ...detail };
+  if (["synced", "pending", "conflict", "error", "offline"].includes(status)) {
+    setSyncState("lastSyncStatus", event).catch(() => {});
+  }
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("neuronet-sync-status", {
-      detail: { status, at: Date.now(), ...detail }
-    }));
+    window.dispatchEvent(new CustomEvent("neuronet-sync-status", { detail: event }));
   }
 }
 
