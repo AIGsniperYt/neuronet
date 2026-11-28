@@ -11,6 +11,7 @@ on:
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
       - "src/tools/dataObservatory.js"
+      - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
       - "index.html"
       - "tests/**"
@@ -25,6 +26,7 @@ on:
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
       - "src/tools/dataObservatory.js"
+      - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
       - "index.html"
       - "tests/**"
@@ -46,6 +48,7 @@ jobs:
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
+          node --check scripts/build-showcase.mjs
           node --check tests/sync-recovery.test.mjs
           node --check tests/data-insights.test.mjs
       - name: Install isolated IndexedDB test dependency
