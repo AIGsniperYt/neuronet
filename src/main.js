@@ -39,7 +39,7 @@ const DEMO_MODE = true;
 window.APP_VERSION = "v10"; // change per branch
 window.DEMO_MODE = DEMO_MODE; // true for old versions
 // Authentication can be tested separately while the app remains in demo mode.
-const AUTH_ENABLED = false; // temporarily set true to test Google login without cloud sync
+const AUTH_ENABLED = true; // auth-only test; DEMO_MODE still keeps cloud sync disabled
 const USE_AUTH = !window.DEMO_MODE || AUTH_ENABLED;
 const USE_CLOUD_SYNC = !window.DEMO_MODE;
 if (USE_AUTH) {
