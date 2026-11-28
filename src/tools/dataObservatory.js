@@ -101,12 +101,14 @@ export async function initDataObservatory() {
     if (syncedCount) syncedCount.textContent = `${queue.acknowledgedCount} acknowledged record versions tracked`;
 
     if (summary) {
-      const revision = liveStatus?.cloudRevision ?? queue.lastSyncStatus?.cloudRevision ?? "—";
+      const lastRun = liveStatus?.status === "synced" || liveStatus?.status === "pending" || liveStatus?.status === "conflict"
+        ? liveStatus
+        : queue.lastSyncStatus;
       const cards = [
         ["Waiting to sync", queue.readyCount],
-        ["Acknowledged records", queue.acknowledgedCount],
-        ["Conflicts", queue.conflictCount],
-        ["Cloud revision", revision]
+        ["Pulled last sync", Number.isFinite(Number(lastRun?.pulled)) ? Number(lastRun.pulled) : "—"],
+        ["Uploaded last sync", Number.isFinite(Number(lastRun?.pushed)) ? Number(lastRun.pushed) : "—"],
+        ["Conflicts", queue.conflictCount]
       ];
       summary.innerHTML = cards.map(([label, value]) => `
         <div class="nn-cloud-card">
@@ -221,6 +223,14 @@ export async function initDataObservatory() {
     }
     if (status?.status === "error") {
       setNotice(`The last synchronisation failed: ${status.message || "Unknown error"}. Your local changes remain saved and queued; they have not been confirmed by the cloud.`, "error");
+      return;
+    }
+    if (status?.status === "synced") {
+      setNotice(`Last sync completed: ${Number(status.pulled || 0)} downloaded from cloud, ${Number(status.pushed || 0)} uploaded, ${Number(status.pending || 0)} still pending, ${Number(status.conflicts || 0)} conflicts. Cloud revision ${Number(status.cloudRevision || 0)}.`, "synced");
+      return;
+    }
+    if (status?.status === "pending") {
+      setNotice(`Last sync partially completed: ${Number(status.pulled || 0)} downloaded from cloud, ${Number(status.pushed || 0)} uploaded. ${Number(status.pending || 0)} changes remain pending and ${Number(status.conflicts || 0)} need attention.`, "pending");
       return;
     }
     if (status?.status === "conflict" || queue.conflictCount > 0) {
