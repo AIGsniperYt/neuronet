@@ -41,6 +41,7 @@ jobs:
           node --input-type=module --check < src/db.js
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
+          node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
           node --check tests/sync-recovery.test.mjs
