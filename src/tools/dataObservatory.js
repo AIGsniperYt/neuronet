@@ -293,6 +293,7 @@ export async function initDataObservatory() {
       ["Last compaction", formatDateTime(cloud.lastCompactedAt)]
     ];
     diagnostics.innerHTML = `
+      <p><strong>Signed in as:</strong> ${escapeHtml(window.currentUser?.email || "Unknown account")}</p>
       <p>Server-side metrics are account-scoped. Record contents are not returned by this inspection.</p>
       <div class="nn-cloud-metrics">${metrics.map(([label, value]) => `
         <div class="nn-cloud-metric"><span class="nn-cloud-label">${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>
