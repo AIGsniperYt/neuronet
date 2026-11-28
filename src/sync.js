@@ -504,14 +504,31 @@ async function runSyncUnlocked(user) {
 
   const remaining = await getSyncOutbox(100);
   const conflicts = await getSyncConflicts();
+  const localCount = await localRecordCount();
+  const cloudRecordCount = Number(cloud.recordCount) || 0;
+  const restoredFromSnapshot = Number(snapshot?.recordCount || 0);
+
+  // A blank device must never report success when the server says this account
+  // has live records but the pull/snapshot path delivered none.
+  if (cloudRecordCount > 0 && localCount === 0 && restoredFromSnapshot === 0) {
+    throw new Error(
+      "The cloud account contains " + cloudRecordCount +
+      " records, but this device received none. Your data has not been restored. " +
+      "Check that you're signed into the same Google account and that the cloud change history is present."
+    );
+  }
+
   const summary = {
     pulled: pulledBefore + pulledAfter,
     pushed: pushed.pushed,
     conflicts: conflicts.length,
     pending: remaining.length,
     cloudRevision: Number(cloud.revision) || 0,
+    cloudRecordCount,
+    localRecordCount: localCount,
+    pullCursor: await getSyncCursor(),
     snapshotRestored: !!snapshot,
-    snapshotRecords: Number(snapshot?.recordCount || 0)
+    snapshotRecords: restoredFromSnapshot
   };
 
   emitStatus(summary.conflicts ? "conflict" : summary.pending ? "pending" : "synced", summary);
