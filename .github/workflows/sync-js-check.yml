@@ -6,6 +6,7 @@ on:
     paths:
       - "src/db.js"
       - "src/sync.js"
+      - "src/auth.js"
       - "src/main.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
@@ -19,6 +20,7 @@ on:
     paths:
       - "src/db.js"
       - "src/sync.js"
+      - "src/auth.js"
       - "src/main.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
