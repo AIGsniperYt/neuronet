@@ -4,6 +4,7 @@ const TOKEN_KEY = "neuronet.auth-token.v1";
 let googleClientId = "";
 let googleAuthReady = null;
 let googleScriptReady = null;
+let googleAuthError = null;
 
 export function getAuthToken() {
   try {
@@ -87,9 +88,11 @@ export function prepareGoogleAuth() {
     })
   ]).then(([, clientId]) => {
     googleClientId = clientId;
+    googleAuthError = null;
     return true;
   }).catch((error) => {
     googleAuthReady = null;
+    googleAuthError = error;
     throw error;
   });
 
@@ -140,8 +143,8 @@ async function exchangeGoogleCode(response, expectedState, onError) {
 // browser's user-gesture context and can open Google's popup.
 export function startGoogleLogin({ onError } = {}) {
   if (!googleClientId || !window.google?.accounts?.oauth2?.initCodeClient) {
-    prepareGoogleAuth().catch((error) => onError?.(error.message));
-    onError?.("Google sign-in is still initialising. Please try again in a moment.");
+    void prepareGoogleAuth().catch(() => {});
+    onError?.(googleAuthError?.message || "Google sign-in is still initialising. Please try again in a moment.");
     return false;
   }
 
