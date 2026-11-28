@@ -190,9 +190,13 @@ async function post(path, payload = {}, requiresSyncLock = true) {
   } catch (error) {
     if (!error.retryable) throw error;
 
-    // A transient gateway/network failure can happen during a restart. Re-check
-    // readiness, then replay once. Pushes are safe to replay because their
-    // operation IDs are idempotent at the Worker.
+    // Starting a snapshot creates a server-side lease, so do not replay that
+    // request after an ambiguous network failure. Its lease expires naturally;
+    // the user can safely retry the overall sync.
+    if (path === "snapshot/start") throw error;
+
+    // Other sync operations are reads or use stable operation IDs, making one
+    // replay safe after the backend has recovered.
     backendReadyUntil = 0;
     await waitForBackendReady();
     return send();
