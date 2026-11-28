@@ -29,6 +29,10 @@ export async function initDataObservatory() {
   if (!root) return;
 
   const notice = root.querySelector("#obsNotice");
+  const progress = root.querySelector("#obsProgress");
+  const progressLabel = root.querySelector("#obsProgressLabel");
+  const progressCount = root.querySelector("#obsProgressCount");
+  const progressFill = root.querySelector("#obsProgressFill");
   const summary = root.querySelector("#obsSummary");
   const queueRows = root.querySelector("#obsQueueRows");
   const queueCount = root.querySelector("#obsQueueCount");
@@ -58,12 +62,12 @@ export async function initDataObservatory() {
         const fullId = String(entry.recordId || "");
         const shownId = fullId.length > 30 ? fullId.slice(0, 27) + "…" : fullId;
         return `
-          <tr>
+          <tr data-queue-operation data-collection="${escapeHtml(entry.collection)}" data-record-id="${escapeHtml(fullId)}">
             <td>${escapeHtml(operationLabel(entry.type))}</td>
             <td>${escapeHtml(entry.collection)}</td>
             <td><span class="nn-cloud-id nn-mono" title="${escapeHtml(fullId)}">${escapeHtml(shownId)}</span></td>
             <td class="nn-mono">${escapeHtml(formatDateTime(entry.queuedAt))}</td>
-            <td><span class="nn-cloud-badge" data-state="${state}">${status}</span></td>
+            <td data-queue-status><span class="nn-cloud-badge" data-state="${state}">${status}</span></td>
           </tr>
         `;
       }).join("") : '<tr><td colspan="5" class="nn-muted">The local outbox is empty. There are no changes waiting to upload.</td></tr>';
@@ -149,10 +153,70 @@ export async function initDataObservatory() {
     }).join("");
   }
 
+  function updateProgress(status) {
+    if (!progress) return;
+    const active = status && ["syncing", "snapshotting"].includes(status.status);
+    progress.hidden = !active;
+    if (!active) return;
+
+    let label = "Synchronising with the cloud…";
+    let completed = Number(status.completed);
+    let total = Number(status.total);
+    let showDeterminate = Number.isFinite(completed) && Number.isFinite(total) && total > 0;
+
+    if (status.status === "snapshotting") {
+      label = "Restoring cloud snapshot";
+      completed = Number(status.received || 0);
+      total = Number(status.expected || 0);
+      showDeterminate = Number.isFinite(total) && total > 0;
+    } else if (status.phase === "connecting") {
+      label = "Connecting to your cloud account…";
+      showDeterminate = false;
+    } else if (status.phase === "downloading") {
+      label = "Downloading cloud changes…";
+    } else if (status.phase === "uploading") {
+      label = "Uploading changes";
+    } else if (status.phase === "finalising") {
+      label = "Checking for final cloud updates…";
+      showDeterminate = false;
+    }
+
+    if (progressLabel) progressLabel.textContent = label;
+    if (progressCount) {
+      progressCount.textContent = showDeterminate
+        ? `${Math.min(completed, total)} / ${total}`
+        : "";
+    }
+    if (progressFill) {
+      progressFill.classList.toggle("indeterminate", !showDeterminate);
+      progressFill.style.width = showDeterminate
+        ? `${Math.max(0, Math.min(100, completed / total * 100))}%`
+        : "32%";
+    }
+
+    const current = status.current;
+    if (current && queueRows) {
+      for (const row of queueRows.querySelectorAll("[data-queue-operation]")) {
+        if (row.dataset.collection !== String(current.collection) ||
+            row.dataset.recordId !== String(current.recordId)) continue;
+        const cell = row.querySelector("[data-queue-status]");
+        if (!cell) break;
+        cell.innerHTML = current.outcome === "conflict"
+          ? '<span class="nn-cloud-badge" data-state="conflict">Conflict</span>'
+          : '<span class="nn-cloud-badge" data-state="synced">Saved to cloud ✓</span>';
+        break;
+      }
+    }
+  }
+
   function renderNotice(queue, cloudResult) {
     const status = liveStatus || queue.lastSyncStatus;
     if (status?.status === "syncing" || status?.status === "snapshotting") {
-      setNotice(status.status === "snapshotting" ? "Restoring a cloud snapshot…" : "Synchronising changes with the cloud…", "syncing");
+      const label = status.status === "snapshotting" ? "Restoring a cloud snapshot…" :
+        status.phase === "uploading" ? `Uploading changes (${Number(status.completed || 0)} of ${Number(status.total || 0)})…` :
+        status.phase === "downloading" ? "Downloading cloud changes…" :
+        "Synchronising changes with the cloud…";
+      setNotice(label, "syncing");
       return;
     }
     if (status?.status === "error") {
@@ -229,7 +293,7 @@ export async function initDataObservatory() {
     if (refreshButton) refreshButton.disabled = true;
     try {
       const [queue, conflicts, cloudResult] = await Promise.all([
-        getSyncQueueView({ pendingLimit:100, recentLimit:40 }),
+        getSyncQueueView({ pendingLimit:200, recentLimit:40 }),
         getSyncConflicts(),
         window.CLOUD_SYNC_ENABLED && window.currentUser
           ? getCloudSyncMetrics().then((metrics) => ({metrics})).catch((error) => ({error:error?.message || "Unknown cloud inspection error"}))
@@ -238,6 +302,7 @@ export async function initDataObservatory() {
       renderQueue(queue);
       renderConflicts(conflicts);
       renderNotice(queue, cloudResult);
+      updateProgress(liveStatus || queue.lastSyncStatus);
       renderDiagnostics(cloudResult, queue);
       if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || liveStatus?.status === "syncing" || liveStatus?.status === "snapshotting";
     } catch (error) {
@@ -255,7 +320,8 @@ export async function initDataObservatory() {
       return;
     }
     syncButton.disabled = true;
-    liveStatus = {status:"syncing", at:Date.now()};
+    liveStatus = {status:"syncing", phase:"connecting", at:Date.now()};
+    updateProgress(liveStatus);
     setNotice("Synchronising changes with the cloud…", "syncing");
     try {
       await syncNow(window.currentUser);
@@ -290,9 +356,19 @@ export async function initDataObservatory() {
   const onSyncStatus = (event) => {
     liveStatus = event.detail || null;
     if (liveStatus?.status === "syncing" || liveStatus?.status === "snapshotting") {
-      setNotice(liveStatus.status === "snapshotting" ? "Restoring a cloud snapshot…" : "Synchronising changes with the cloud…", "syncing");
+      updateProgress(liveStatus);
+      if (liveStatus.phase === "uploading") {
+        setNotice(`Uploading changes (${Number(liveStatus.completed || 0)} of ${Number(liveStatus.total || 0)})…`, "syncing");
+      } else if (liveStatus.status === "snapshotting") {
+        setNotice(`Restoring cloud snapshot (${Number(liveStatus.received || 0)} of ${Number(liveStatus.expected || 0)} records)…`, "syncing");
+      } else if (liveStatus.phase === "downloading") {
+        setNotice("Downloading cloud changes…", "syncing");
+      } else {
+        setNotice("Synchronising changes with the cloud…", "syncing");
+      }
       if (syncButton) syncButton.disabled = true;
     } else {
+      updateProgress(null);
       if (syncButton) syncButton.disabled = false;
       void refresh();
     }
