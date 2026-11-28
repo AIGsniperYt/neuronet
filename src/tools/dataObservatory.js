@@ -185,7 +185,7 @@ export async function initDataObservatory() {
       return;
     }
     if (!window.currentUser) {
-      diagnostics.innerHTML = '<p class="nn-muted">Sign in with Google to inspect this account's cloud state.</p>';
+      diagnostics.innerHTML = '<p class="nn-muted">Sign in with Google to inspect this account&#39;s cloud state.</p>';
       return;
     }
     if (cloudResult?.error) {
