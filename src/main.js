@@ -35,13 +35,14 @@ const ctx = window.__neuronetCanvas.getCtx();
 
 const BACKEND = "https://neuronet-backend.onrender.com";
 let DB_READY = false;
-const DEMO_MODE = true;
+const DEMO_MODE = false; // production uses the canonical "neuronet" local database
 window.APP_VERSION = "v10"; // change per branch
-window.DEMO_MODE = DEMO_MODE; // true for old versions
-// Authentication can be tested separately while the app remains in demo mode.
-const AUTH_ENABLED = true; // auth-only test; DEMO_MODE still keeps cloud sync disabled
-const USE_AUTH = !window.DEMO_MODE || AUTH_ENABLED;
-const USE_CLOUD_SYNC = !window.DEMO_MODE;
+window.DEMO_MODE = DEMO_MODE;
+const AUTH_ENABLED = true;
+const CLOUD_SYNC_ENABLED = false; // enable only after the live sign-in path is verified
+window.CLOUD_SYNC_ENABLED = CLOUD_SYNC_ENABLED;
+const USE_AUTH = AUTH_ENABLED;
+const USE_CLOUD_SYNC = CLOUD_SYNC_ENABLED;
 if (USE_AUTH) {
   prepareGoogleAuth().catch((error) => {
     console.warn("[AUTH] Google sign-in is not ready yet:", error.message);
