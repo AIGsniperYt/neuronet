@@ -2270,6 +2270,20 @@ async function finishPowerOffSession() {
   if (status) status.textContent = "Saving your handover…";
 
   const focusText = String(nextFocus?.value || "").trim();
+  const onSyncProgress = (event) => {
+    const detail = event.detail || {};
+    if (!status) return;
+    if (detail.status === "waking") {
+      status.textContent = `Waking the cloud server… ${Math.floor(Number(detail.elapsedMs || 0) / 1000)}s elapsed. Your local queue is safe.`;
+    } else if (detail.phase === "downloading") {
+      status.textContent = "Downloading cloud changes before ending the session…";
+    } else if (detail.phase === "uploading") {
+      status.textContent = `Uploading changes… ${Number(detail.completed || 0)} / ${Number(detail.total || 0)}`;
+    } else if (detail.phase === "finalising") {
+      status.textContent = "Checking the final cloud updates…";
+    }
+  };
+  window.addEventListener("neuronet-sync-status", onSyncProgress);
   try {
     if (focusText) {
       localStorage.setItem(NEXT_SESSION_FOCUS_KEY, JSON.stringify({
@@ -2303,11 +2317,22 @@ async function finishPowerOffSession() {
     }
   }
 
+  window.removeEventListener("neuronet-sync-status", onSyncProgress);
   sessionStartedAt = Date.now();
   try { localStorage.setItem(SESSION_STARTED_KEY, String(sessionStartedAt)); } catch {}
   if (modal?.open) modal.close();
   renderNextSessionHandover();
-  toast(checkpointMessage);
+
+  // Browsers do not let web apps terminate their own tab reliably. Power Off
+  // therefore ends the NeuroNet session by placing the workspace behind a
+  // simple shutdown screen; Power On restores the same in-memory workspace.
+  const app = document.getElementById("app");
+  const offScreen = document.getElementById("sessionOffScreen");
+  const offMessage = document.getElementById("sessionOffMessage");
+  if (offMessage) offMessage.textContent = checkpointMessage;
+  if (app) app.inert = true;
+  if (offScreen) offScreen.hidden = false;
+  document.getElementById("sessionPowerOn")?.focus();
 }
 
 async function renderProgressStats() {
@@ -2357,6 +2382,13 @@ async function renderDashboard() {
 
 async function initLaunchpad() {
   document.getElementById("dashToday")?.addEventListener("click", handleTodayAction);
+  document.getElementById("sessionPowerOn")?.addEventListener("click", () => {
+    const offScreen = document.getElementById("sessionOffScreen");
+    const app = document.getElementById("app");
+    if (offScreen) offScreen.hidden = true;
+    if (app) app.inert = false;
+    document.getElementById("shellPowerOff")?.focus();
+  });
   document.getElementById("shellPowerOff")?.addEventListener("click", openPowerOffDialog);
   document.getElementById("powerOffClose")?.addEventListener("click", () => {
     document.getElementById("powerOffDialog")?.close();
