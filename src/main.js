@@ -276,7 +276,7 @@ const tools = {
     })
   },
   observatory: {
-    name: "Data Observatory",
+    name: "Cloud Sync",
     file: "observatory.html",
     init: () => initDataObservatory()
   }
@@ -291,7 +291,7 @@ const toolDefinitions = {
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
-  observatory: { name: "Data Observatory", file: "observatory.html", icon: "fa-solid fa-database", desc: "Inspect local records, storage estimates and synchronisation state" }
+  observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
 };
 
 // ========== AUTH & API ==========
@@ -400,7 +400,8 @@ async function loadTool(toolName, context = {}) {
     memory: window.__neuronetMemoryCleanup,
     mindmap: window.__neuronetMindmapCleanup,
     timer: window.__neuronetTimerCleanup,
-    journal: window.__neuronetJournalCleanup
+    journal: window.__neuronetJournalCleanup,
+    observatory: window.__neuronetObservatoryCleanup
   }[currentToolName];
   if (typeof previousCleanup === "function") {
     previousCleanup();
