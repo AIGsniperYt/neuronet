@@ -1,6 +1,10 @@
 const BACKEND = "https://neuronet-backend.onrender.com";
 const TOKEN_KEY = "neuronet.auth-token.v1";
 
+let googleClientId = "";
+let googleAuthReady = null;
+let googleScriptReady = null;
+
 export function getAuthToken() {
   try {
     return window.localStorage.getItem(TOKEN_KEY) || "";
@@ -35,35 +39,128 @@ export function authHeaders(headers = {}) {
     : { ...headers };
 }
 
-// Google returns to GitHub Pages with a one-use code in the URL fragment.
-// Remove it from the address bar before making any network request.
-export async function completeAuthRedirect() {
-  const url = new URL(window.location.href);
-  if (!url.hash) return false;
+function loadGoogleIdentityServices() {
+  if (window.google?.accounts?.oauth2?.initCodeClient) return Promise.resolve();
+  if (googleScriptReady) return googleScriptReady;
 
-  const fragment = new URLSearchParams(url.hash.slice(1));
-  const code = fragment.get("nn_auth");
-  if (!code) return false;
+  googleScriptReady = new Promise((resolve, reject) => {
+    const existing = document.querySelector("script[data-neuronet-google-identity]");
+    const script = existing || document.createElement("script");
 
-  fragment.delete("nn_auth");
-  const remainingFragment = fragment.toString();
-  const cleanUrl = url.pathname + url.search + (remainingFragment ? `#${remainingFragment}` : "");
-  window.history.replaceState(window.history.state, "", cleanUrl);
-  clearAuthToken();
+    const onLoad = () => {
+      if (window.google?.accounts?.oauth2?.initCodeClient) resolve();
+      else reject(new Error("Google sign-in did not initialise correctly."));
+    };
+    const onError = () => reject(new Error("Google sign-in could not load. Check whether Google services are reachable on this network."));
 
-  const response = await fetch(`${BACKEND}/auth/exchange`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "omit",
-    cache: "no-store",
-    body: JSON.stringify({ code })
+    script.addEventListener("load", onLoad, { once: true });
+    script.addEventListener("error", onError, { once: true });
+    if (!existing) {
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.dataset.neuronetGoogleIdentity = "true";
+      document.head.appendChild(script);
+    }
+  }).catch((error) => {
+    googleScriptReady = null;
+    throw error;
   });
 
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || typeof result.token !== "string") {
-    throw new Error(result.error || `Sign-in exchange failed (HTTP ${response.status}).`);
+  return googleScriptReady;
+}
+
+export function prepareGoogleAuth() {
+  if (googleAuthReady) return googleAuthReady;
+
+  googleAuthReady = Promise.all([
+    loadGoogleIdentityServices(),
+    fetch(`${BACKEND}/auth/config`, {
+      credentials: "omit",
+      cache: "no-store"
+    }).then(async (response) => {
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || typeof result.clientId !== "string" || !result.clientId) {
+        throw new Error(result.error || "Google sign-in is not available right now.");
+      }
+      return result.clientId;
+    })
+  ]).then(([, clientId]) => {
+    googleClientId = clientId;
+    return true;
+  }).catch((error) => {
+    googleAuthReady = null;
+    throw error;
+  });
+
+  return googleAuthReady;
+}
+
+function randomState() {
+  const bytes = new Uint8Array(32);
+  window.crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function exchangeGoogleCode(response, expectedState, onError) {
+  try {
+    if (response?.error) throw new Error("Google sign-in was not completed.");
+    if (typeof response?.code !== "string" || !response.code) {
+      throw new Error("Google did not return an authorisation code.");
+    }
+    if (response.state && response.state !== expectedState) {
+      throw new Error("Google sign-in could not be verified. Please try again.");
+    }
+
+    const exchange = await fetch(`${BACKEND}/auth/exchange`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XmlHttpRequest"
+      },
+      credentials: "omit",
+      cache: "no-store",
+      body: JSON.stringify({ code: response.code })
+    });
+    const result = await exchange.json().catch(() => ({}));
+    if (!exchange.ok || typeof result.token !== "string") {
+      throw new Error(result.error || `Sign-in failed (HTTP ${exchange.status}).`);
+    }
+
+    saveAuthToken(result.token);
+    window.location.reload();
+  } catch (error) {
+    onError?.(error.message || "Google sign-in failed.");
+  }
+}
+
+// Called directly from the sign-in button, so requestCode() retains the
+// browser's user-gesture context and can open Google's popup.
+export function startGoogleLogin({ onError } = {}) {
+  if (!googleClientId || !window.google?.accounts?.oauth2?.initCodeClient) {
+    prepareGoogleAuth().catch((error) => onError?.(error.message));
+    onError?.("Google sign-in is still initialising. Please try again in a moment.");
+    return false;
   }
 
-  saveAuthToken(result.token);
+  const state = randomState();
+  const client = window.google.accounts.oauth2.initCodeClient({
+    client_id: googleClientId,
+    scope: "openid email profile",
+    ux_mode: "popup",
+    state,
+    callback: (response) => {
+      void exchangeGoogleCode(response, state, onError);
+    },
+    error_callback: (error) => {
+      if (error?.type === "popup_failed_to_open") {
+        onError?.("The Google sign-in popup was blocked. Allow popups for NeuroNet and try again.");
+      }
+    }
+  });
+
+  client.requestCode();
   return true;
 }
