@@ -157,7 +157,7 @@ export async function initDataObservatory() {
 
   function updateProgress(status) {
     if (!progress) return;
-    const active = status && ["syncing", "snapshotting"].includes(status.status);
+    const active = status && ["waking", "syncing", "snapshotting"].includes(status.status);
     progress.hidden = !active;
     if (!active) return;
 
@@ -166,7 +166,15 @@ export async function initDataObservatory() {
     let total = Number(status.total);
     let showDeterminate = Number.isFinite(completed) && Number.isFinite(total) && total > 0;
 
-    if (status.status === "snapshotting") {
+    if (status.status === "waking") {
+      const seconds = Math.max(0, Math.floor(Number(status.elapsedMs || 0) / 1000));
+      label = seconds
+        ? `Waking the cloud server… (${seconds}s)`
+        : "Checking whether the cloud server is awake…";
+      completed = 0;
+      total = 0;
+      showDeterminate = false;
+    } else if (status.status === "snapshotting") {
       label = "Restoring cloud snapshot";
       completed = Number(status.received || 0);
       total = Number(status.expected || 0);
@@ -213,8 +221,10 @@ export async function initDataObservatory() {
 
   function renderNotice(queue, cloudResult) {
     const status = liveStatus || queue.lastSyncStatus;
-    if (status?.status === "syncing" || status?.status === "snapshotting") {
-      const label = status.status === "snapshotting" ? "Restoring a cloud snapshot…" :
+    if (status?.status === "waking" || status?.status === "syncing" || status?.status === "snapshotting") {
+      const label = status.status === "waking"
+        ? `Waking the cloud server… (${Math.floor(Number(status.elapsedMs || 0) / 1000)}s)`
+        : status.status === "snapshotting" ? "Restoring a cloud snapshot…" :
         status.phase === "uploading" ? `Uploading changes (${Number(status.completed || 0)} of ${Number(status.total || 0)})…` :
         status.phase === "downloading" ? "Downloading cloud changes…" :
         "Synchronising changes with the cloud…";
@@ -365,9 +375,11 @@ export async function initDataObservatory() {
 
   const onSyncStatus = (event) => {
     liveStatus = event.detail || null;
-    if (liveStatus?.status === "syncing" || liveStatus?.status === "snapshotting") {
+    if (liveStatus?.status === "waking" || liveStatus?.status === "syncing" || liveStatus?.status === "snapshotting") {
       updateProgress(liveStatus);
-      if (liveStatus.phase === "uploading") {
+      if (liveStatus.status === "waking") {
+        setNotice(`Render is waking up the cloud service… (${Math.floor(Number(liveStatus.elapsedMs || 0) / 1000)}s). Your local changes are safe.`, "syncing");
+      } else if (liveStatus.phase === "uploading") {
         setNotice(`Uploading changes (${Number(liveStatus.completed || 0)} of ${Number(liveStatus.total || 0)})…`, "syncing");
       } else if (liveStatus.status === "snapshotting") {
         setNotice(`Restoring cloud snapshot (${Number(liveStatus.received || 0)} of ${Number(liveStatus.expected || 0)} records)…`, "syncing");
