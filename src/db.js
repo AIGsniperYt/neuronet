@@ -3316,6 +3316,93 @@ export function getSyncOutbox(limit = 100) {
   });
 }
 
+export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncOutbox") ||
+        !db.objectStoreNames.contains("syncMeta") ||
+        !db.objectStoreNames.contains("syncState")) {
+      return reject(new Error("Cloud sync storage is unavailable"));
+    }
+
+    const names = ["syncOutbox", "syncMeta", "syncState"];
+    if (db.objectStoreNames.contains("syncConflicts")) names.push("syncConflicts");
+    const tx = db.transaction(names, "readonly");
+    const requests = {
+      outbox: tx.objectStore("syncOutbox").getAll(),
+      meta: tx.objectStore("syncMeta").getAll(),
+      state: tx.objectStore("syncState").getAll(),
+      conflicts: names.includes("syncConflicts")
+        ? tx.objectStore("syncConflicts").getAll()
+        : null
+    };
+    const rows = { outbox: [], meta: [], state: [], conflicts: [] };
+
+    for (const [key, request] of Object.entries(requests)) {
+      if (!request) continue;
+      request.onsuccess = () => { rows[key] = request.result || []; };
+      request.onerror = () => reject(request.error);
+    }
+
+    tx.oncomplete = () => {
+      const state = new Map(rows.state.map((entry) => [entry.key, entry.value]));
+      const metaByKey = new Map(rows.meta.map((entry) => [entry.key, entry]));
+      const conflictKeys = new Set(rows.conflicts.map((entry) => entry.key));
+      const allPending = rows.outbox
+        .map((operation) => {
+          const meta = metaByKey.get(operation.key);
+          const blocked = !!operation.blocked || conflictKeys.has(operation.key);
+          return {
+            collection: String(operation.collection || ""),
+            recordId: String(operation.recordId || ""),
+            type: operation.type === "delete" ? "delete" : "upsert",
+            operationId: String(operation.operationId || ""),
+            queuedAt: Number(operation.queuedAt) || 0,
+            firstQueuedAt: Number(operation.firstQueuedAt || operation.queuedAt) || 0,
+            baseVersion: Number(meta?.serverVersion) || 0,
+            blocked,
+            status: blocked ? "conflict" : "pending"
+          };
+        })
+        .sort((a, b) => a.queuedAt - b.queuedAt);
+
+      const pendingKeys = new Set(allPending.map((entry) => entry.collection + "\u001f" + entry.recordId));
+      const recentlySynced = rows.meta
+        .filter((entry) => entry && entry.collection && entry.recordId &&
+          !pendingKeys.has(String(entry.collection) + "\u001f" + String(entry.recordId)))
+        .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+        .map((entry) => ({
+          collection: String(entry.collection),
+          recordId: String(entry.recordId),
+          operationType: entry.operationType === "delete" ? "delete" : "upsert",
+          serverVersion: Number(entry.serverVersion) || 0,
+          serverRevision: Number(entry.serverRevision) || 0,
+          updatedAt: Number(entry.updatedAt) || 0
+        }));
+
+      resolve({
+        pending: allPending.slice(0, Math.max(1, Math.min(200, Number(pendingLimit) || 100))),
+        pendingCount: allPending.length,
+        readyCount: allPending.filter((entry) => !entry.blocked).length,
+        blockedCount: allPending.filter((entry) => entry.blocked).length,
+        acknowledgedCount: recentlySynced.length,
+        recentlySynced: recentlySynced.slice(0, Math.max(1, Math.min(100, Number(recentLimit) || 40))),
+        conflictCount: rows.conflicts.length,
+        conflicts: rows.conflicts.map((entry) => ({
+          collection: String(entry.collection || ""),
+          recordId: String(entry.recordId || ""),
+          updatedAt: Number(entry.updatedAt) || 0
+        })),
+        lastSyncStatus: state.get("lastSyncStatus") || null,
+        pullCursor: Number(state.get("pullCursor") || 0),
+        cloudBaselineRevision: Number(state.get("cloudBaselineRevision") || 0),
+        lastSnapshot: state.get("lastSnapshot") || null
+      });
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to read the cloud sync queue"));
+  });
+}
+
 export function acknowledgeSyncOperation(operation, result) {
   return new Promise((resolve, reject) => {
     if (!db || !operation || !result) return reject(new Error("Invalid sync acknowledgement"));
@@ -3335,6 +3422,8 @@ export function acknowledgeSyncOperation(operation, result) {
           recordId: String(operation.recordId),
           serverVersion: version,
           serverRevision: Number.isSafeInteger(revision) && revision >= 0 ? revision : 0,
+          operationId: String(operation.operationId || ""),
+          operationType: operation.type === "delete" ? "delete" : "upsert",
           updatedAt: Date.now()
         });
       }
