@@ -1,6 +1,6 @@
 import { initDB, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
 import { syncLocalWithCloud, syncNow } from "./sync.js";
-import { completeAuthRedirect, getAuthToken, clearAuthToken, authHeaders } from "./auth.js";
+import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
 import { dialog } from "./tools/dialog.js";
@@ -39,6 +39,11 @@ const DEMO_MODE = true;
 window.APP_VERSION = "v10"; // change per branch
 window.DEMO_MODE = DEMO_MODE; // true for old versions
 const USE_BACKEND = !window.DEMO_MODE;
+if (USE_BACKEND) {
+  prepareGoogleAuth().catch((error) => {
+    console.warn("[AUTH] Google sign-in is not ready yet:", error.message);
+  });
+}
 const DEFAULT_PROFILE = {
   name: "Offline Mode",
   email: "local@device",
@@ -310,7 +315,6 @@ async function fetchUser() {
     return null;
   }
   try {
-    await completeAuthRedirect();
     if (!getAuthToken()) {
       window.currentUser = null;
       setProfileUI(null);
@@ -365,7 +369,9 @@ async function syncAfterLogin() {
 
 function startGoogleLogin() {
   if (!USE_BACKEND) return;
-  window.location.href = `${BACKEND}/auth/google`;
+  startGoogleOAuthLogin({
+    onError: (message) => dialog.alert(message)
+  });
 }
 
 function setActiveTool(toolName) {
