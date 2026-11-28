@@ -38,8 +38,11 @@ let DB_READY = false;
 const DEMO_MODE = true;
 window.APP_VERSION = "v10"; // change per branch
 window.DEMO_MODE = DEMO_MODE; // true for old versions
-const USE_BACKEND = !window.DEMO_MODE;
-if (USE_BACKEND) {
+// Authentication can be tested separately while the app remains in demo mode.
+const AUTH_ENABLED = false; // temporarily set true to test Google login without cloud sync
+const USE_AUTH = !window.DEMO_MODE || AUTH_ENABLED;
+const USE_CLOUD_SYNC = !window.DEMO_MODE;
+if (USE_AUTH) {
   prepareGoogleAuth().catch((error) => {
     console.warn("[AUTH] Google sign-in is not ready yet:", error.message);
   });
@@ -309,7 +312,7 @@ function setProfileUI(user) {
 }
 
 async function fetchUser() {
-  if (!USE_BACKEND) {
+  if (!USE_AUTH) {
     window.currentUser = null;
     setProfileUI(null);
     return null;
@@ -344,7 +347,7 @@ async function fetchUser() {
 }
 
 function scheduleCloudSync() {
-  if (!USE_BACKEND || !window.currentUser) return;
+  if (!USE_CLOUD_SYNC || !window.currentUser) return;
   clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(() => {
     syncNow(window.currentUser).catch((error) => {
@@ -358,7 +361,7 @@ async function backupLocalNodesToCloud() {
 }
 
 async function syncAfterLogin() {
-  if (!USE_BACKEND || !window.currentUser) return;
+  if (!USE_CLOUD_SYNC || !window.currentUser) return;
   try {
     const summary = await syncLocalWithCloud(window.currentUser);
     console.info("[SYNC] Initial synchronisation complete:", summary);
@@ -368,7 +371,7 @@ async function syncAfterLogin() {
 }
 
 function startGoogleLogin() {
-  if (!USE_BACKEND) return;
+  if (!USE_AUTH) return;
   startGoogleOAuthLogin({
     onError: (message) => dialog.alert(message)
   });
@@ -2246,7 +2249,7 @@ async function openPowerOffDialog() {
   const previousFocus = readNextSessionFocus();
   if (nextFocus) nextFocus.value = previousFocus?.text || "";
   if (status) {
-    status.textContent = USE_BACKEND
+    status.textContent = USE_CLOUD_SYNC
       ? (window.currentUser
           ? "Your local changes are already saved. Finishing will attempt a cloud checkpoint."
           : "Your local changes are saved. Sign in to connect cloud sync.")
@@ -2278,10 +2281,10 @@ async function finishPowerOffSession() {
     // The handover note is optional; the database remains safe if storage is unavailable.
   }
 
-  let checkpointMessage = USE_BACKEND
+  let checkpointMessage = USE_CLOUD_SYNC
     ? "Your work is saved locally. Sign in to connect cloud sync."
     : "Your work is saved locally. Cloud sync is disabled in this build.";
-  if (USE_BACKEND && window.currentUser) {
+  if (USE_CLOUD_SYNC && window.currentUser) {
     try {
       const result = await syncNow(window.currentUser);
       if (result.busy) {
@@ -3037,7 +3040,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   loadingMessage.textContent = "Authenticating with the cloud...";
   let user;
-  if (USE_BACKEND) {
+  if (USE_AUTH) {
     try {
       user = await fetchUser();
     } finally {
@@ -3298,7 +3301,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     logoutBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
 
-      if (USE_BACKEND) {
+      if (USE_AUTH) {
         const token = getAuthToken();
         if (token) {
           try {
