@@ -74,7 +74,7 @@ export async function initDataObservatory() {
         getDataInsights({ days: 7, includeInventory: true }),
         getSyncConflicts(),
         navigator.storage?.estimate?.().catch(() => null) || Promise.resolve(null),
-        !window.DEMO_MODE && window.currentUser
+        window.CLOUD_SYNC_ENABLED && window.currentUser
           ? getCloudSyncMetrics().catch((error) => ({ error: error?.message || "Cloud metrics unavailable" }))
           : Promise.resolve(null)
       ]);
@@ -116,7 +116,7 @@ export async function initDataObservatory() {
 
       if (syncDetails) {
         const lastSnapshot = insights.sync.lastSnapshot;
-        const status = window.DEMO_MODE
+        const status = !window.CLOUD_SYNC_ENABLED
           ? "Offline/demo mode — cloud requests are disabled"
           : cloudMetrics && !cloudMetrics.error
             ? "Authenticated cloud inspection available"
@@ -183,7 +183,7 @@ export async function initDataObservatory() {
 
       if (cloudPanel && cloudSummary && cloudCollections) {
         cloudPanel.hidden = false;
-        if (window.DEMO_MODE) {
+        if (!window.CLOUD_SYNC_ENABLED) {
           cloudSummary.innerHTML = '<p class="nn-muted">Cloud sync is disabled in this build. No server metrics are available.</p>';
           cloudCollections.innerHTML = '<tr><td colspan="3" class="nn-muted">Not connected.</td></tr>';
         } else if (!window.currentUser) {
@@ -240,7 +240,7 @@ export async function initDataObservatory() {
       if (notice) {
         const localScope = "This is a per-device view; records are not being uploaded by the Observatory.";
         const retention = `${insights.activityEventsRetained} metadata events retained since ${formatDay(insights.activityHistoryStartDay)}.`;
-        const cloud = window.DEMO_MODE
+        const cloud = !window.CLOUD_SYNC_ENABLED
           ? "Cloud sync is disabled in this build. Your local database remains authoritative."
           : cloudMetrics && !cloudMetrics.error
             ? "Cloud storage figures are live server-side payload estimates; browser quota and local inventory are shown separately."
