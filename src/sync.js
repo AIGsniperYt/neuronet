@@ -7,6 +7,7 @@ import {
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
   acquireSyncLock, renewSyncLock, releaseSyncLock
 } from "./db.js";
+import { authHeaders } from "./auth.js";
 
 const BACKEND = "https://neuronet-backend.onrender.com";
 const MAX_PULL_PAGES = 20;
@@ -28,8 +29,8 @@ async function post(path, payload = {}, requiresSyncLock = true) {
   }
   const response = await fetch(BACKEND + "/api/sync/" + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    credentials: "omit",
     cache: "no-store",
     body: JSON.stringify(payload)
   });
