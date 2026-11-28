@@ -1,95 +1,110 @@
-<div id="dataObservatory" class="nn-observatory">
+<div id="dataObservatory" class="nn-cloud-sync">
   <style>
-    .nn-observatory { max-width: 1100px; margin: 0 auto; padding: 22px; color: var(--text-main); }
-    .nn-observatory-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
-    .nn-observatory h1 { font-size:1.55rem; font-weight:750; margin:0 0 5px; }
-    .nn-observatory h2 { font-size:1rem; font-weight:700; margin:0 0 12px; }
-    .nn-observatory p { color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
-    .nn-observatory button { border:1px solid var(--glass-border); border-radius:9px; padding:8px 12px; background:var(--glass-surface); color:var(--text-main); cursor:pointer; }
-    .nn-observatory button:hover { border-color:var(--accent); }
-    .nn-observatory-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
-    .nn-observatory-card,.nn-observatory-panel { border:1px solid var(--glass-border); border-radius:12px; background:var(--panel-bg); padding:14px; min-width:0; }
-    .nn-observatory-value { display:block; font-size:1.35rem; font-weight:750; font-variant-numeric:tabular-nums; margin:5px 0 2px; }
-    .nn-observatory-label { color:var(--text-muted); font-size:var(--text-xs); }
-    .nn-observatory-section { margin-top:14px; }
-    .nn-observatory-note { padding:11px 13px; border-radius:9px; background:var(--glass-surface); border:1px solid var(--glass-border); margin-bottom:14px; }
-    .nn-observatory-table-wrap { overflow-x:auto; }
-    .nn-observatory table { width:100%; border-collapse:collapse; font-size:var(--text-sm); }
-    .nn-observatory th,.nn-observatory td { padding:9px 8px; text-align:left; border-bottom:1px solid var(--glass-border); white-space:nowrap; }
-    .nn-observatory th { color:var(--text-muted); font-weight:650; }
-    .nn-observatory td:last-child,.nn-observatory th:last-child { text-align:right; }
-    .nn-observatory .nn-muted { color:var(--text-muted); }
-    .nn-observatory .nn-mono { font-variant-numeric:tabular-nums; }
-    .nn-observatory pre { max-height:260px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:9px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); font-size:var(--text-xs); }
-    .nn-observatory-list { display:grid; gap:7px; }
-    .nn-observatory-event { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--glass-border); font-size:var(--text-sm); }
-    .nn-observatory-event:last-child { border-bottom:0; }
-    .nn-observatory-status { display:inline-flex; padding:4px 8px; border-radius:7px; border:1px solid var(--glass-border); font-size:var(--text-xs); }
+    .nn-cloud-sync { max-width:1100px; margin:0 auto; padding:22px; color:var(--text-main); }
+    .nn-cloud-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
+    .nn-cloud-head h1 { font-size:1.55rem; font-weight:750; margin:0 0 5px; }
+    .nn-cloud-head p,.nn-cloud-sync p { color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
+    .nn-cloud-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .nn-cloud-sync button { border:1px solid var(--glass-border); border-radius:9px; padding:8px 12px; background:var(--glass-surface); color:var(--text-main); cursor:pointer; }
+    .nn-cloud-sync button:hover { border-color:var(--accent); }
+    .nn-cloud-sync button:disabled { opacity:.55; cursor:wait; }
+    .nn-cloud-primary { background:var(--accent)!important; color:#05251b!important; border-color:transparent!important; font-weight:700; }
+    .nn-cloud-notice { padding:12px 14px; border-radius:10px; background:var(--glass-surface); border:1px solid var(--glass-border); margin-bottom:14px; font-size:var(--text-sm); line-height:1.5; }
+    .nn-cloud-notice[data-state="error"],.nn-cloud-notice[data-state="conflict"] { border-color:rgba(239,150,90,.55); }
+    .nn-cloud-notice[data-state="synced"] { border-color:rgba(45,205,145,.35); }
+    .nn-cloud-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+    .nn-cloud-card,.nn-cloud-panel { border:1px solid var(--glass-border); border-radius:12px; background:var(--panel-bg); padding:14px; min-width:0; }
+    .nn-cloud-label { color:var(--text-muted); font-size:var(--text-xs); }
+    .nn-cloud-value { display:block; font-size:1.35rem; font-weight:750; font-variant-numeric:tabular-nums; margin:5px 0 2px; }
+    .nn-cloud-section { margin-top:14px; }
+    .nn-cloud-section h2 { font-size:1rem; font-weight:700; margin:0 0 6px; }
+    .nn-cloud-section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+    .nn-cloud-count { color:var(--text-muted); font-size:var(--text-xs); }
+    .nn-cloud-table-wrap { overflow-x:auto; }
+    .nn-cloud-sync table { width:100%; border-collapse:collapse; font-size:var(--text-sm); }
+    .nn-cloud-sync th,.nn-cloud-sync td { padding:9px 8px; text-align:left; border-bottom:1px solid var(--glass-border); }
+    .nn-cloud-sync th { color:var(--text-muted); font-weight:650; white-space:nowrap; }
+    .nn-cloud-sync td:last-child,.nn-cloud-sync th:last-child { text-align:right; }
+    .nn-cloud-sync .nn-mono { font-variant-numeric:tabular-nums; }
+    .nn-cloud-sync .nn-muted { color:var(--text-muted); }
+    .nn-cloud-id { max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+    .nn-cloud-badge { display:inline-flex; padding:4px 8px; border-radius:7px; border:1px solid var(--glass-border); font-size:var(--text-xs); white-space:nowrap; }
+    .nn-cloud-badge[data-state="synced"] { color:#58d6a0; }
+    .nn-cloud-badge[data-state="conflict"],.nn-cloud-badge[data-state="error"] { color:#e7aa70; }
+    .nn-cloud-badge[data-state="pending"] { color:var(--text-muted); }
+    .nn-cloud-conflicts { display:grid; gap:8px; }
+    .nn-cloud-conflict { border:1px solid var(--glass-border); border-radius:10px; padding:12px; }
+    .nn-cloud-conflict pre { max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:9px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); font-size:var(--text-xs); }
+    .nn-cloud-conflict-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .nn-cloud-details { margin-top:14px; }
+    .nn-cloud-details summary { cursor:pointer; color:var(--text-muted); font-size:var(--text-sm); }
+    .nn-cloud-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }
+    .nn-cloud-metric { border:1px solid var(--glass-border); border-radius:9px; padding:10px; }
+    .nn-cloud-metric strong { display:block; margin-top:4px; font-variant-numeric:tabular-nums; }
     @media(max-width:760px) {
-      .nn-observatory { padding:14px; }
-      .nn-observatory-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .nn-observatory-head { align-items:flex-start; }
+      .nn-cloud-sync { padding:14px; }
+      .nn-cloud-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .nn-cloud-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .nn-cloud-head { flex-direction:column; }
+      .nn-cloud-id { max-width:170px; }
     }
   </style>
 
-  <div class="nn-observatory-head">
+  <header class="nn-cloud-head">
     <div>
-      <h1>Data Observatory</h1>
-      <p>A transparent view of what NeuroNet stores locally and what is waiting to synchronise.</p>
+      <h1>Cloud Sync</h1>
+      <p>See which changes are queued on this device, which have been acknowledged by the cloud, and what needs attention.</p>
     </div>
-    <button id="obsRefresh" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+    <div class="nn-cloud-actions">
+      <button id="obsSyncNow" type="button" class="nn-cloud-primary"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Sync now</button>
+      <button id="obsRefresh" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+    </div>
+  </header>
+
+  <div id="obsNotice" class="nn-cloud-notice" data-state="idle" aria-live="polite">Reading the local sync queue…</div>
+
+  <div class="nn-cloud-grid" id="obsSummary">
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Waiting to sync</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Acknowledged records</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Conflicts</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Cloud revision</span><strong class="nn-cloud-value">—</strong></div>
   </div>
 
-  <div id="obsNotice" class="nn-observatory-note" aria-live="polite">Reading local database…</div>
-
-  <p style="margin:-4px 0 12px;">Browser origin usage is an estimate across this site's storage; the collection sizes below estimate NeuroNet's serialised records only.</p>
-  <div class="nn-observatory-grid" id="obsSummary">
-    <div class="nn-observatory-card"><span class="nn-observatory-label">Stored items</span><strong class="nn-observatory-value">—</strong></div>
-    <div class="nn-observatory-card"><span class="nn-observatory-label">Estimated payload</span><strong class="nn-observatory-value">—</strong></div>
-    <div class="nn-observatory-card"><span class="nn-observatory-label">Pending changes</span><strong class="nn-observatory-value">—</strong></div>
-    <div class="nn-observatory-card"><span class="nn-observatory-label">Conflicts</span><strong class="nn-observatory-value">—</strong></div>
-  </div>
-
-  <section class="nn-observatory-panel nn-observatory-section">
-    <h2>Local collections</h2>
-    <p>Payload sizes are estimates of serialised record data, not the browser's exact on-disk allocation.</p>
-    <div class="nn-observatory-table-wrap">
+  <section class="nn-cloud-panel nn-cloud-section">
+    <div class="nn-cloud-section-head">
+      <div><h2>Change queue</h2><p>These are real pending operations from this browser's durable outbox. Record contents are not shown.</p></div>
+      <span id="obsQueueCount" class="nn-cloud-count">Loading…</span>
+    </div>
+    <div class="nn-cloud-table-wrap">
       <table>
-        <thead><tr><th>Collection</th><th>Records</th><th>Storage estimate</th><th>Scope</th></tr></thead>
-        <tbody id="obsInventoryRows"><tr><td colspan="4" class="nn-muted">Loading…</td></tr></tbody>
+        <thead><tr><th>Change</th><th>Collection</th><th>Record ID</th><th>Queued</th><th>Status</th></tr></thead>
+        <tbody id="obsQueueRows"><tr><td colspan="5" class="nn-muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p id="obsQueueMore" class="nn-muted"></p>
+  </section>
+
+  <section class="nn-cloud-panel nn-cloud-section">
+    <div class="nn-cloud-section-head">
+      <div><h2>Recently acknowledged</h2><p>Records for which this device has stored a successful cloud acknowledgement.</p></div>
+      <span id="obsSyncedCount" class="nn-cloud-count"></span>
+    </div>
+    <div class="nn-cloud-table-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>Collection</th><th>Record ID</th><th>Acknowledged</th><th>Cloud version</th></tr></thead>
+        <tbody id="obsSyncedRows"><tr><td colspan="5" class="nn-muted">Loading…</td></tr></tbody>
       </table>
     </div>
   </section>
 
-  <section class="nn-observatory-panel nn-observatory-section">
-    <h2>Synchronisation</h2>
-    <div id="obsSyncDetails" class="nn-observatory-list"><p class="nn-muted">Loading…</p></div>
-  </section>
-
-  <section id="obsCloudPanel" class="nn-observatory-panel nn-observatory-section" hidden>
-    <h2>Cloud storage</h2>
-    <p>Server-side counts and payload estimates. No record content is returned by this endpoint. Payload totals count JSON bytes in live records and retained changes; they exclude SQLite row metadata, indexes and allocation overhead, so they are not a physical database-size or billing meter.</p>
-    <div id="obsCloudSummary" class="nn-observatory-grid"></div>
-    <div class="nn-observatory-table-wrap">
-      <table>
-        <thead><tr><th>Cloud collection</th><th>Records</th><th>Payload estimate</th></tr></thead>
-        <tbody id="obsCloudCollections"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section id="obsConflictSection" class="nn-observatory-panel nn-observatory-section" hidden>
+  <section id="obsConflictSection" class="nn-cloud-panel nn-cloud-section" hidden>
     <h2>Conflicts requiring a decision</h2>
-    <p>Choose which version to keep. Expand the record details if you need to inspect the actual local and cloud data before deciding.</p>
-    <div id="obsConflictList" class="nn-observatory-list"></div>
+    <p>Both copies are preserved. Choose which version should win; inspect the contents before deciding.</p>
+    <div id="obsConflictList" class="nn-cloud-conflicts"></div>
   </section>
 
-  <section class="nn-observatory-panel nn-observatory-section">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <h2 style="margin-bottom:0;">Recent activity metadata</h2>
-      <button id="obsClearActivity" type="button">Clear activity history</button>
-    </div>
-    <p style="margin-top:8px;">Only event type, date and record ID are stored here. Card text, task titles and journal content are not copied into this activity log. Activity metadata is retained locally for 90 days, with older events pruned automatically. Clearing this history does not delete cards, tasks or other study data.</p>
-    <div id="obsActivityEvents" class="nn-observatory-list"><p class="nn-muted">Loading…</p></div>
-  </section>
+  <details class="nn-cloud-panel nn-cloud-details">
+    <summary>Cloud connection and storage diagnostics</summary>
+    <div id="obsCloudDiagnostics"><p class="nn-muted">Checking the authenticated cloud endpoint…</p></div>
+  </details>
 </div>
