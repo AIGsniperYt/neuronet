@@ -4276,7 +4276,10 @@ export function renewSyncLock(owner) {
     request.onsuccess = () => {
       const current = request.result?.value;
       const now = Date.now();
-      if (current?.owner === owner && Number(current.expiresAt || 0) > now) {
+      // Expiry lets another tab take over, but it does not invalidate an
+      // owner that is still present. If this tab was suspended, it may renew
+      // after waking provided nobody has replaced its owner token.
+      if (current?.owner === owner) {
         store.put({
           key: "syncLock",
           value: { owner, expiresAt: now + SYNC_LOCK_TTL_MS },
