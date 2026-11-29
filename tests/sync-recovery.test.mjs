@@ -422,7 +422,7 @@ test("replacement snapshot clears only captured queue entries atomically and pre
       "replacement-snapshot-0001",
       12,
       0,
-      7,
+      9,
       { queueToken: bundle.queueToken, replacementBase: bundle.records }
     );
     assert.equal(summary.recordCount, 2);
@@ -433,6 +433,7 @@ test("replacement snapshot clears only captured queue entries atomically and pre
     assert.ok(currentOutbox, "the post-capture edit must return to the ready outbox");
     assert.notEqual(currentOutbox.operationId, originalOutbox.operationId);
     assert.equal(currentOutbox.blocked, undefined);
+    assert.equal(currentOutbox.baseBaselineRevision, 9);
     assert.equal(currentOutbox.payload.text, "Newer edit made during recovery");
     assert.equal(
       (await db.getAllNodes()).find((record) => record.id === "replacement-edit").text,
