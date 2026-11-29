@@ -139,7 +139,7 @@ export function getCurrentSyncStatus() {
 }
 
 const BROWSER_SYNC_LOCK_NAME = "neuronet-cloud-sync-v1";
-const FALLBACK_LOCK_HEARTBEAT_MS = 20_000;
+const SYNC_LOCK_HEARTBEAT_MS = 20_000;
 
 // Web Locks are owned by the browser, not by a JavaScript finally block. A
 // hard refresh or crashed tab therefore releases the primary lock immediately.
@@ -161,7 +161,7 @@ async function withSyncLock(action) {
         }
         const heartbeat = setInterval(() => {
           renewSyncLock(SYNC_LOCK_OWNER).catch(() => {});
-        }, FALLBACK_LOCK_HEARTBEAT_MS);
+        }, SYNC_LOCK_HEARTBEAT_MS);
         try {
           return { acquired: true, value: await action() };
         } finally {
@@ -178,7 +178,7 @@ async function withSyncLock(action) {
   if (!acquired) return { acquired: false };
   const heartbeat = setInterval(() => {
     renewSyncLock(SYNC_LOCK_OWNER).catch(() => {});
-  }, FALLBACK_LOCK_HEARTBEAT_MS);
+  }, SYNC_LOCK_HEARTBEAT_MS);
   try {
     return { acquired: true, value: await action() };
   } finally {
