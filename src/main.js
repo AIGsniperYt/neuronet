@@ -827,21 +827,21 @@ function getSavedThemeId() {
     const saved = localStorage.getItem(THEME_KEY);
     if (THEMES.some((theme) => theme.id === saved)) return saved;
   } catch { /* storage can be unavailable */ }
-  return "forest";
+  return "graphite";
 }
 
 function getSavedMode() {
   try {
-    return localStorage.getItem(MODE_KEY) === "light" ? "light" : "dark";
+    return localStorage.getItem(MODE_KEY) === "dark" ? "dark" : "light";
   } catch { /* storage can be unavailable */ }
-  return "dark";
+  return "light";
 }
 
 function getSavedNeural() {
   try {
-    return localStorage.getItem(NEURAL_KEY) !== "off";
+    return localStorage.getItem(NEURAL_KEY) === "on";
   } catch { /* storage can be unavailable */ }
-  return true;
+  return false;
 }
 
 function currentThemeId() {
