@@ -3521,44 +3521,6 @@ export function getLocalSyncReplacementBundle() {
   });
 }
 
-export function clearSyncQueueEntries(queueToken) {
-  if (!queueToken || !Array.isArray(queueToken.outbox) || !Array.isArray(queueToken.conflicts)) {
-    return Promise.reject(new Error("Invalid sync replacement queue token"));
-  }
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("syncOutbox") ||
-        !db.objectStoreNames.contains("syncConflicts")) {
-      return reject(new Error("Cloud replacement storage is unavailable"));
-    }
-    const tx = db.transaction(["syncOutbox", "syncConflicts"], "readwrite");
-    const outbox = tx.objectStore("syncOutbox");
-    const conflicts = tx.objectStore("syncConflicts");
-
-    for (const entry of queueToken.outbox) {
-      if (!entry?.key || !entry.operationId) continue;
-      const request = outbox.get(entry.key);
-      request.onsuccess = () => {
-        if (request.result?.operationId === entry.operationId) outbox.delete(entry.key);
-      };
-    }
-    for (const entry of queueToken.conflicts) {
-      if (!entry?.key) continue;
-      const request = conflicts.get(entry.key);
-      request.onsuccess = () => {
-        const current = request.result;
-        const sameOperation = entry.operationId
-          ? String(current?.localOperation?.operationId || "") === entry.operationId
-          : Number(current?.updatedAt || 0) === entry.updatedAt;
-        if (current && sameOperation) conflicts.delete(entry.key);
-      };
-    }
-
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Unable to clear replaced sync operations"));
-  });
-}
-
 export function resolveSyncConflict(collection, recordId, choice) {
   if (choice !== "local" && choice !== "remote") {
     return Promise.reject(new Error("Choice must be local or remote"));
@@ -3845,6 +3807,10 @@ export function stageSyncSnapshotPage(snapshotId, records = []) {
 
 export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, baselineRevision = 0, options = {}) {
   const authoritative = options?.authoritative === true;
+  const queueToken = options?.queueToken || null;
+  if (queueToken && (!Array.isArray(queueToken.outbox) || !Array.isArray(queueToken.conflicts))) {
+    return Promise.reject(new Error("Invalid sync replacement queue token"));
+  }
   const snapshotRevision = Number(revision);
   const snapshotCompactedAt = Number(compactedAt) || 0;
   const snapshotBaselineRevision = Number(baselineRevision) || 0;
@@ -3918,6 +3884,38 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
         const conflicts = tx.objectStore("syncConflicts");
         const state = tx.objectStore("syncState");
         const staging = tx.objectStore("syncSnapshotRecords");
+
+        // Conflict cleanup and snapshot activation share this transaction.
+        // If validation or reconciliation aborts, captured outbox entries remain.
+        if (queueToken) {
+          const outboxTokens = new Map(queueToken.outbox
+            .filter((entry) => entry?.key && entry?.operationId)
+            .map((entry) => [entry.key, String(entry.operationId)]));
+          const conflictTokens = new Map(queueToken.conflicts
+            .filter((entry) => entry?.key)
+            .map((entry) => [entry.key, entry]));
+          data.outbox = data.outbox.filter((entry) => {
+            const expectedOperationId = outboxTokens.get(entry.key);
+            if (expectedOperationId && String(entry.operationId || "") === expectedOperationId) {
+              outbox.delete(entry.key);
+              return false;
+            }
+            return true;
+          });
+          data.conflicts = data.conflicts.filter((entry) => {
+            const token = conflictTokens.get(entry.key);
+            if (!token) return true;
+            const sameOperation = token.operationId
+              ? String(entry.localOperation?.operationId || "") === token.operationId
+              : Number(entry.updatedAt || 0) === Number(token.updatedAt || 0);
+            if (sameOperation) {
+              conflicts.delete(entry.key);
+              return false;
+            }
+            return true;
+          });
+        }
+
         const pendingByKey = new Map(data.outbox.map((item) => [item.key, item]));
         const metaByKey = new Map(data.meta.map((item) => [item.key, item]));
         const conflictByKey = new Map(data.conflicts.map((item) => [item.key, item]));
