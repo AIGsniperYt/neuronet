@@ -4016,7 +4016,13 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
               const remoteMatchesReplacementBase = replacementBaseByKey.has(key) &&
                 syncPayloadsEqual(replacementBaseByKey.get(key), remote.payload);
               if ((remoteUnchangedSinceLocalBase || remoteMatchesReplacementBase) && !existingConflict) {
-                outbox.put({ ...pending, blocked: false });
+                outbox.put({
+                  ...pending,
+                  blocked: false,
+                  ...(remoteMatchesReplacementBase
+                    ? { baseBaselineRevision: snapshotBaselineRevision }
+                    : {})
+                });
                 conflicts.delete(key);
                 conflictByKey.delete(key);
               } else {
