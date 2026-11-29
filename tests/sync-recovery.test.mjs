@@ -368,6 +368,20 @@ test("IndexedDB sync lease serialises tabs and expires safely", async () => {
   assert.equal(await db.releaseSyncLock("tab-two"), true);
 });
 
+test("a refreshed tab can reclaim an unexpired lease left by a terminated tab", async () => {
+  await openTestDatabase();
+  assert.equal(await db.acquireSyncLock("terminated-page"), true);
+  assert.equal(await db.acquireSyncLock("refreshed-page"), false);
+
+  // The Web Lock held by the refreshed page proves the old page no longer
+  // owns the browser's sync slot, so it may reclaim the persisted lease now.
+  assert.equal(await db.acquireSyncLock("refreshed-page", { reclaim: true }), true);
+  assert.equal(await db.renewSyncLock("terminated-page"), false);
+  assert.equal(await db.releaseSyncLock("terminated-page"), false);
+  assert.equal(await db.renewSyncLock("refreshed-page"), true);
+  assert.equal(await db.releaseSyncLock("refreshed-page"), true);
+});
+
 
 test("replacement snapshot clears only captured queue entries atomically and preserves newer local edits", async () => {
   const previousVersion = window.APP_VERSION;
