@@ -34,9 +34,11 @@ other → its matching mode) and removes the legacy key.
 
 ## How it is wired
 
-- `index.html` defines the token system in `:root` (dark Forest) plus one block
-  per alternate palette and light-mode blocks. Components should use the
-  tokens instead of hardcoded palette colours:
+- `index.html` defines the token system in `:root` (Forest base tokens) plus
+  one block per alternate palette and light-mode blocks. Fresh browser profiles
+  default to Graphite + light mode + neural background off; saved device
+  preferences always take precedence. Components should use the tokens instead
+  of hardcoded palette colours:
   - surfaces: `--bg-*`, `--surface-rgb`, `--surface-deep-rgb`, `--panel-*`,
     `--glass-*`, `--field-surface*`
   - ink: `--text-main`, `--text-rgb`, `--text-muted`
