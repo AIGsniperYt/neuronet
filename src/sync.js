@@ -289,7 +289,7 @@ async function pullChanges() {
 }
 
 
-async function restoreSnapshot({ authoritative = false, queueToken = null } = {}) {
+async function restoreSnapshot({ authoritative = false, queueToken = null, replacementBase = null } = {}) {
   emitStatus("snapshotting");
   const snapshot = await post("snapshot/start");
   if (!snapshot.snapshotId || !Number.isSafeInteger(Number(snapshot.revision)) || Number(snapshot.revision) < 0 ||
@@ -338,7 +338,7 @@ async function restoreSnapshot({ authoritative = false, queueToken = null } = {}
       Number(snapshot.revision),
       Number(snapshot.lastCompactedAt) || 0,
       Number(snapshot.baselineRevision),
-      { authoritative, queueToken }
+      { authoritative, queueToken, replacementBase }
     );
     try {
       await post("snapshot/finish", { snapshotId: snapshot.snapshotId });
@@ -712,7 +712,10 @@ async function replaceCloudWithLocalUnlocked(accountId) {
     // Drop only the queue/conflict entries captured with this exact local
     // snapshot. Edits made while replacement was uploading receive new IDs
     // and remain queued for ordinary conflict-safe sync.
-    const restored = await restoreSnapshot({ queueToken: bundle.queueToken });
+    const restored = await restoreSnapshot({
+      queueToken: bundle.queueToken,
+      replacementBase: bundle.records
+    });
     await pullWithSnapshotRecovery();
     const summary = await actionSummary(accountId, {
       replacement: true,
