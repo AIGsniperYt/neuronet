@@ -369,6 +369,122 @@ test("IndexedDB sync lease serialises tabs and expires safely", async () => {
 });
 
 
+test("replacement snapshot clears only captured queue entries atomically and preserves newer local edits", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "sync-replacement-queue-tests";
+  try {
+    await openTestDatabase();
+    await db.setSyncState("cloudBaselineRevision", 7);
+    const original = await syncNode("replacement-edit", "Captured local edit");
+    const originalOutbox = (await db.getSyncOutbox(100))
+      .find((operation) => operation.recordId === original.id);
+    await db.saveSyncConflict({
+      collection: "nodes",
+      recordId: original.id,
+      localOperation: originalOutbox,
+      remoteChange: {
+        type: "upsert",
+        payload: { id: original.id, type: "definition", text: "Cloud edit", subject: "Biology" },
+        version: 2,
+        revision: 8,
+        currentBaselineRevision: 7
+      }
+    });
+
+    const bundle = await db.getLocalSyncReplacementBundle();
+    assert.equal(bundle.records.nodes.length, 1);
+    assert.equal(bundle.queueToken.outbox.length, 1);
+    assert.equal(bundle.queueToken.conflicts.length, 1);
+
+    // Simulate an edit made after the recovery action captured its local
+    // dataset. Its new operation ID must survive the snapshot activation.
+    await syncNode("replacement-edit", "Newer edit made during recovery");
+    await db.beginSyncSnapshot("replacement-snapshot-0001", 12);
+    await db.stageSyncSnapshotPage("replacement-snapshot-0001", [{
+      collection: "nodes",
+      recordId: "replacement-remote",
+      payload: { id: "replacement-remote", type: "definition", text: "From cloud", subject: "Biology" },
+      version: 1,
+      revision: 12,
+      updatedAt: Date.now()
+    }]);
+
+    const summary = await db.completeSyncSnapshot(
+      "replacement-snapshot-0001",
+      12,
+      0,
+      7,
+      { queueToken: bundle.queueToken }
+    );
+    assert.equal(summary.recordCount, 1);
+    assert.equal((await db.getSyncConflicts()).length, 0);
+
+    const currentOutbox = (await db.getSyncOutbox(100))
+      .find((operation) => operation.recordId === "replacement-edit");
+    assert.ok(currentOutbox);
+    assert.notEqual(currentOutbox.operationId, originalOutbox.operationId);
+    assert.equal(currentOutbox.blocked, undefined);
+    assert.equal(currentOutbox.payload.text, "Newer edit made during recovery");
+    assert.equal(
+      (await db.getAllNodes()).find((record) => record.id === "replacement-edit").text,
+      "Newer edit made during recovery"
+    );
+  } finally {
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});
+
+test("failed replacement snapshot commit does not clear captured sync queue entries", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "sync-replacement-atomicity-tests";
+  try {
+    await openTestDatabase();
+    await db.setSyncState("cloudBaselineRevision", 3);
+    const local = await syncNode("replacement-atomicity", "Preserve this local row");
+    const pending = (await db.getSyncOutbox(100))
+      .find((operation) => operation.recordId === local.id);
+    await db.saveSyncConflict({
+      collection: "nodes",
+      recordId: local.id,
+      localOperation: pending,
+      remoteChange: {
+        type: "delete",
+        payload: null,
+        version: 0,
+        revision: 0,
+        currentBaselineRevision: 3
+      }
+    });
+    const bundle = await db.getLocalSyncReplacementBundle();
+
+    await db.beginSyncSnapshot("replacement-snapshot-failure", 9);
+    await assert.rejects(
+      db.completeSyncSnapshot(
+        "replacement-snapshot-failure",
+        10,
+        0,
+        3,
+        { queueToken: bundle.queueToken }
+      ),
+      /no longer the active recovery session/i
+    );
+
+    const outbox = await db.getSyncOutbox(100);
+    assert.ok(outbox.some((entry) =>
+      entry.recordId === local.id && entry.operationId === pending.operationId && entry.blocked
+    ));
+    assert.equal((await db.getSyncConflicts()).length, 1);
+    assert.equal(
+      (await db.getAllNodes()).find((record) => record.id === local.id).text,
+      "Preserve this local row"
+    );
+  } finally {
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});
+
 test("server baseline returned with a push conflict is persisted before keep-local resolution", async () => {
   await openTestDatabase();
   const local = await syncNode("conflict-baseline-token", "Local version");
