@@ -3941,6 +3941,9 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
             }
           }
         }
+        const capturedOutboxOperationByKey = new Map((queueToken?.outbox || [])
+          .filter((entry) => entry?.key && entry?.operationId)
+          .map((entry) => [entry.key, String(entry.operationId)]));
         const localByKey = new Map();
 
         for (const collection of names) {
@@ -4107,7 +4110,25 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
               : snapshotBaselineRevision > 0 ||
                 (snapshotCompactedAt > 0 && firstQueuedAt > 0 &&
                   firstQueuedAt <= snapshotCompactedAt);
-            if (Number(recordMeta?.serverVersion || 0) > 0 || existingConflict || predatesCompaction) {
+            const capturedOperationId = capturedOutboxOperationByKey.get(key);
+            const newRecordCreatedAfterForcePushCapture = !!replacementBase && !!queueToken &&
+              !replacementBaseByKey.has(key) &&
+              (!capturedOperationId || capturedOperationId !== String(pending.operationId || ""));
+            if (newRecordCreatedAfterForcePushCapture && !existingConflict &&
+                Number(recordMeta?.serverVersion || 0) === 0) {
+              // A new local row created after the Force Push capture is
+              // intentionally outside the replacement dataset. The snapshot
+              // proves no cloud row exists, so rebase the create on this
+              // snapshot's baseline instead of calling it a stale conflict.
+              if (pending.payload) recordStore.put(pending.payload);
+              const rebased = {
+                ...pending,
+                blocked: false,
+                baseBaselineRevision: snapshotBaselineRevision
+              };
+              outbox.put(rebased);
+              writeMeta(key, pending.collection, pending.recordId, 0, snapshotRevision);
+            } else if (Number(recordMeta?.serverVersion || 0) > 0 || existingConflict || predatesCompaction) {
               if (pending.payload) recordStore.put(pending.payload);
               outbox.put({ ...pending, blocked: true });
               conflicts.put({
