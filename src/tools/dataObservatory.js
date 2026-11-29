@@ -164,7 +164,11 @@ export async function initDataObservatory() {
       } else if (latestCloudMetrics.replacementEnabled !== true) {
         recoveryAvailability.hidden = false;
         recoveryAvailability.textContent =
-          "Force Push and one-step rollback are not enabled on the cloud yet. Apply worker/migrations/0004_account_replacement_recovery.sql to the existing D1 database, then redeploy the latest worker/src/index.js. Restore from cloud remains available.";
+          "Force Push and one-step rollback are not enabled on the cloud yet. Apply worker/migrations/0004_account_replacement_recovery.sql to the existing D1 database, then deploy the latest worker/src/index.js. Restore from cloud remains available.";
+      } else if (latestCloudMetrics.replacementApiAvailable !== true) {
+        recoveryAvailability.hidden = false;
+        recoveryAvailability.textContent =
+          "The Worker and D1 migration are ready, but Render has not yet confirmed the replacement API routes. Keep Force Push and Undo locked until the latest neuronet-backend main deployment is live. Restore from cloud remains available.";
       } else {
         recoveryAvailability.hidden = true;
         recoveryAvailability.textContent = "";
@@ -393,7 +397,8 @@ export async function initDataObservatory() {
       renderDiagnostics(cloudResult, queue);
       const busy = ["syncing", "snapshotting", "waking"].includes(liveStatus?.status);
       const cloudVerified = !!latestCloudMetrics;
-      const replacementReady = latestCloudMetrics?.replacementEnabled === true;
+      const replacementReady = latestCloudMetrics?.replacementEnabled === true &&
+        latestCloudMetrics?.replacementApiAvailable === true;
       if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy;
       if (forcePushButton) {
         forcePushButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy || !replacementReady;
