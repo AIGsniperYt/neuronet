@@ -3474,8 +3474,14 @@ export async function resolveAllSyncConflicts(choice) {
     throw new Error("Choice must be local or remote");
   }
   const conflicts = await getSyncConflicts();
+  const actionable = choice === "remote"
+    ? conflicts.filter((conflict) => {
+        const remote = conflict.remoteChange || {};
+        return remote.type === "delete" || !!remote.payload;
+      })
+    : conflicts;
   let resolved = 0;
-  for (const conflict of conflicts) {
+  for (const conflict of actionable) {
     await resolveSyncConflict(conflict.collection, conflict.recordId, choice);
     resolved += 1;
   }
