@@ -3029,37 +3029,36 @@ select {
 /* ===== Timer dock =====
    Shell-level so it survives tool switches. The four corner classes are the
    resting states; dragging temporarily switches to inline left/top. */
-/* Persistent session power control: available from every tool and screen. */
-#shellPowerOff {
-  position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  z-index: 140;
-  display: inline-grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border: 1px solid rgba(var(--overlay-rgb),0.18);
-  border-radius: 50%;
-  background: linear-gradient(145deg, rgba(var(--surface-rgb),0.94), rgba(var(--bg-rgb),0.98));
-  color: var(--text-muted);
-  box-shadow: 0 8px 24px rgba(0,0,0,.28), inset 0 1px 0 rgba(var(--overlay-rgb),.1);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  cursor: pointer;
-  transition: color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+/* Session power control lives in the profile card, beside the account name. */
+#sidebarProfile { display:flex; align-items:center; }
+#sidebarProfile #userName { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#shellPowerOff.sidebar-power-off {
+  position:relative;
+  flex:0 0 32px;
+  display:inline-grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  margin-left:auto;
+  padding:0;
+  border:1px solid rgba(var(--overlay-rgb),.14);
+  border-radius:9px;
+  background:rgba(var(--overlay-rgb),.045);
+  color:var(--text-muted);
+  cursor:pointer;
+  transition:color .18s ease,border-color .18s ease,background .18s ease,transform .18s ease;
 }
-#shellPowerOff:hover {
-  color: #ff8c8c;
-  border-color: rgba(255,120,120,.52);
-  box-shadow: 0 10px 28px rgba(0,0,0,.32), 0 0 0 3px rgba(255,120,120,.08);
-  transform: translateY(-2px);
+#shellPowerOff.sidebar-power-off:hover {
+  color:#ff8c8c;
+  border-color:rgba(255,120,120,.48);
+  background:rgba(255,120,120,.08);
+  transform:translateY(-1px);
 }
-#shellPowerOff:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-#shellPowerOff i { font-size: 1.05rem; }
+#shellPowerOff.sidebar-power-off:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+#shellPowerOff.sidebar-power-off i { font-size:.92rem; }
+#sidebar.collapsed #shellPowerOff.sidebar-power-off { flex-basis:34px; width:34px; height:34px; }
 @media (max-width:700px) {
-  #shellPowerOff { width:48px; height:48px; right:max(14px,env(safe-area-inset-right)); bottom:max(14px,env(safe-area-inset-bottom)); }
+  #shellPowerOff.sidebar-power-off { flex-basis:34px; width:34px; height:34px; }
 }
 
 /* Session-off screen is outside #app so the inert app cannot block Power On. */
@@ -3451,9 +3450,6 @@ select {
 </div>
 
 <div id="app">
-  <button id="shellPowerOff" type="button" aria-label="Power off NeuroNet session" title="Power off session">
-    <i class="fa-solid fa-power-off" aria-hidden="true"></i>
-  </button>
   <aside id="sidebar" class="entering">
     <div id="sidebarBrand">
       <button id="sidebarHamburger" aria-label="Open navigation" aria-controls="mobileNavPanel" aria-expanded="false" title="Open navigation"><span aria-hidden="true">☰</span></button>
@@ -3501,6 +3497,9 @@ select {
     <div id="sidebarProfile">
       <img id="userPfp" src="" alt="Profile" style="position: relative;">
       <span id="userName">Loading...</span>
+      <button id="shellPowerOff" class="sidebar-power-off" type="button" aria-label="Power off NeuroNet session" title="Finish session and power off">
+        <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+      </button>
     </div>
     <div id="dropdown" style="display: none;">
       <button id="authActionBtn">Log In with Google</button>
