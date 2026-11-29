@@ -397,3 +397,43 @@ test("server baseline returned with a push conflict is persisted before keep-loc
   assert.equal(resolved.blocked, undefined);
   assert.equal(resolved.baseBaselineRevision, 9);
 });
+
+
+test("bulk local conflict resolution rebases recreated records onto the current cloud baseline", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "sync-bulk-conflict-tests";
+  try {
+    await openTestDatabase();
+    await db.setSyncState("cloudBaselineRevision", 12);
+    const record = await syncNode("bulk-conflict-local", "Keep this local copy");
+    const queue = await db.getSyncOutbox(100);
+    const operation = queue.find((entry) => entry.recordId === record.id);
+    await db.saveSyncConflict({
+      collection: "nodes",
+      recordId: record.id,
+      localOperation: operation,
+      remoteChange: {
+        type: "delete",
+        payload: null,
+        version: 0,
+        revision: 0,
+        currentBaselineRevision: 12
+      }
+    });
+
+    assert.equal((await db.getSyncConflicts()).length, 1);
+    const resolved = await db.resolveAllSyncConflicts("local");
+    assert.equal(resolved, 1);
+    assert.equal((await db.getSyncConflicts()).length, 0);
+
+    const rebased = (await db.getSyncOutbox(100)).find((entry) => entry.recordId === record.id);
+    assert.ok(rebased);
+    assert.equal(rebased.blocked, undefined);
+    assert.equal(rebased.baseBaselineRevision, 12);
+    assert.equal(rebased.type, "upsert");
+    assert.equal(rebased.payload.text, "Keep this local copy");
+  } finally {
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});
