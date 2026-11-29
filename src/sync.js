@@ -15,6 +15,7 @@ const MAX_PULL_PAGES = 20;
 const MAX_PUSH_BODY_BYTES = 360 * 1024;
 const SYNC_LOCK_OWNER = crypto.randomUUID();
 let activeSync = null;
+let currentSyncStatus = null;
 
 const BACKEND_WAKE_TIMEOUT_MS = 120_000;
 const BACKEND_PROBE_TIMEOUT_MS = 12_000;
@@ -124,12 +125,17 @@ async function waitForBackendReady() {
 
 function emitStatus(status, detail = {}) {
   const event = { status, at: Date.now(), ...detail };
-  if (["synced", "pending", "conflict", "error", "offline"].includes(status)) {
+  currentSyncStatus = ["waking", "syncing", "snapshotting"].includes(status) ? event : null;
+  if (["synced", "pending", "conflict", "error", "offline", "busy"].includes(status)) {
     setSyncState("lastSyncStatus", event).catch(() => {});
   }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("neuronet-sync-status", { detail: event }));
   }
+}
+
+export function getCurrentSyncStatus() {
+  return currentSyncStatus;
 }
 
 async function post(path, payload = {}, requiresSyncLock = true) {
@@ -405,6 +411,17 @@ async function pushChanges(total = 0) {
     let acknowledgedThisPass = 0;
 
     for (const batch of batches) {
+      // Publish upload state before waiting for the request. Otherwise a slow
+      // push looks like an idle outbox until the server sends its first reply.
+      emitStatus("syncing", {
+        phase: "uploading",
+        completed,
+        total: Math.max(Number(total) || 0, completed),
+        uploading: batch.map((operation) => ({
+          collection: operation.collection,
+          recordId: String(operation.recordId)
+        }))
+      });
       const result = await post("push", { operations: batch.map(toWorkerOperation) });
       const results = Array.isArray(result.results) ? result.results : [];
       const byId = new Map(results.map((entry) => [entry.operationId, entry]));
@@ -551,13 +568,19 @@ async function runSync(user) {
     throw new Error("You're offline. Your changes remain saved on this device.");
   }
 
+  // Announce the run before waiting for Render. The UI may be opened after an
+  // automatic background sync starts, so its current phase must be recoverable.
+  emitStatus("syncing", { phase: "connecting" });
+
   // Wake and verify Render before taking the cross-tab sync lock. A cold start
   // can take about a minute, so never hold the short-lived lock while waiting.
   await waitForBackendReady();
 
   const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
   if (!acquired) {
-    emitStatus("busy");
+    emitStatus("busy", {
+      message: "Another browser tab is already synchronising this account."
+    });
     return { busy: true, pulled: 0, pushed: 0, conflicts: 0, pending: 0 };
   }
 
