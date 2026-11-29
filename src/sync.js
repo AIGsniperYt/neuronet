@@ -138,6 +138,51 @@ export function getCurrentSyncStatus() {
   return currentSyncStatus;
 }
 
+const BROWSER_SYNC_LOCK_NAME = "neuronet-cloud-sync-v1";
+const FALLBACK_LOCK_HEARTBEAT_MS = 20_000;
+
+// Web Locks are owned by the browser, not by a JavaScript finally block. A
+// hard refresh or crashed tab therefore releases the primary lock immediately.
+// The IndexedDB lease remains as a request guard and fallback for older browsers.
+async function withSyncLock(action) {
+  const lockManager = typeof navigator !== "undefined" ? navigator.locks : null;
+  if (lockManager && typeof lockManager.request === "function") {
+    return lockManager.request(
+      BROWSER_SYNC_LOCK_NAME,
+      { mode: "exclusive", ifAvailable: true },
+      async (browserLock) => {
+        if (!browserLock) return { acquired: false };
+
+        // Holding the browser lock proves no live current-version tab owns this
+        // slot. Reclaim any IndexedDB lease left by a terminated/older page.
+        const acquired = await acquireSyncLock(SYNC_LOCK_OWNER, { reclaim: true });
+        if (!acquired) {
+          throw new Error("Unable to claim the local sync lease while holding the browser lock.");
+        }
+        try {
+          return { acquired: true, value: await action() };
+        } finally {
+          try { await releaseSyncLock(SYNC_LOCK_OWNER); } catch {}
+        }
+      }
+    );
+  }
+
+  // Older browsers use the IndexedDB lease. Keep it alive through long requests
+  // and allow it to expire quickly after a tab is closed or the page crashes.
+  const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
+  if (!acquired) return { acquired: false };
+  const heartbeat = setInterval(() => {
+    renewSyncLock(SYNC_LOCK_OWNER).catch(() => {});
+  }, FALLBACK_LOCK_HEARTBEAT_MS);
+  try {
+    return { acquired: true, value: await action() };
+  } finally {
+    clearInterval(heartbeat);
+    try { await releaseSyncLock(SYNC_LOCK_OWNER); } catch {}
+  }
+}
+
 async function post(path, payload = {}, requiresSyncLock = true) {
   await waitForBackendReady();
 
@@ -576,23 +621,14 @@ async function runSync(user) {
   // can take about a minute, so never hold the short-lived lock while waiting.
   await waitForBackendReady();
 
-  const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
-  if (!acquired) {
+  const locked = await withSyncLock(() => runSyncUnlocked(user));
+  if (!locked.acquired) {
     emitStatus("busy", {
       message: "Another browser tab is already synchronising this account."
     });
     return { busy: true, pulled: 0, pushed: 0, conflicts: 0, pending: 0 };
   }
-
-  try {
-    return await runSyncUnlocked(user);
-  } finally {
-    try {
-      await releaseSyncLock(SYNC_LOCK_OWNER);
-    } catch {
-      // A stale lock has a bounded expiry and cannot invalidate local data.
-    }
-  }
+  return locked.value;
 }
 
 async function assertSyncAccount(user) {
@@ -620,16 +656,14 @@ function runExclusiveSyncAction(user, action) {
       throw new Error("You're offline. Your local data remains safe.");
     }
     await waitForBackendReady();
-    const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
-    if (!acquired) {
-      throw new Error("Another browser tab is already synchronising. Close or finish that sync, then retry recovery.");
-    }
-    try {
+    const locked = await withSyncLock(async () => {
       const accountId = await assertSyncAccount(user);
-      return await action(accountId);
-    } finally {
-      try { await releaseSyncLock(SYNC_LOCK_OWNER); } catch {}
+      return action(accountId);
+    });
+    if (!locked.acquired) {
+      throw new Error("Another browser tab is already synchronising. Let it finish, then retry recovery.");
     }
+    return locked.value;
   })()
     .catch((error) => {
       emitStatus("error", { message: error?.message || "Cloud recovery failed." });
