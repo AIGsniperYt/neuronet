@@ -2389,7 +2389,10 @@ async function initLaunchpad() {
     if (app) app.inert = false;
     document.getElementById("shellPowerOff")?.focus();
   });
-  document.getElementById("shellPowerOff")?.addEventListener("click", openPowerOffDialog);
+  document.getElementById("shellPowerOff")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openPowerOffDialog();
+  });
   document.getElementById("powerOffClose")?.addEventListener("click", () => {
     document.getElementById("powerOffDialog")?.close();
   });
