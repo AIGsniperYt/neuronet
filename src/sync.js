@@ -203,12 +203,16 @@ async function post(path, payload = {}, requiresSyncLock = true) {
   }
 }
 
-async function localRecordCount() {
+export async function getLocalSyncRecordCount() {
   const collections = await Promise.all([
     getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(),
     getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasks(), getAllCommitments()
   ]);
   return collections.reduce((count, rows) => count + (rows || []).length, 0);
+}
+
+async function localRecordCount() {
+  return getLocalSyncRecordCount();
 }
 
 function toWorkerOperation(operation) {
