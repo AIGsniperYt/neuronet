@@ -4,7 +4,7 @@ import {
   getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
-  getLocalSyncReplacementBundle, clearSyncQueueEntries,
+  getLocalSyncReplacementBundle,
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
   acquireSyncLock, renewSyncLock, releaseSyncLock
 } from "./db.js";
@@ -333,13 +333,12 @@ async function restoreSnapshot({ authoritative = false, queueToken = null } = {}
     }
 
     if (!finished) throw new Error("Cloud snapshot exceeded the maximum recovery page count.");
-    if (queueToken) await clearSyncQueueEntries(queueToken);
     const summary = await completeSyncSnapshot(
       snapshot.snapshotId,
       Number(snapshot.revision),
       Number(snapshot.lastCompactedAt) || 0,
       Number(snapshot.baselineRevision),
-      { authoritative }
+      { authoritative, queueToken }
     );
     try {
       await post("snapshot/finish", { snapshotId: snapshot.snapshotId });
@@ -598,12 +597,12 @@ function runExclusiveSyncAction(user, action) {
       throw new Error("You're offline. Your local data remains safe.");
     }
     await waitForBackendReady();
-    const accountId = await assertSyncAccount(user);
     const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
     if (!acquired) {
       throw new Error("Another browser tab is already synchronising. Close or finish that sync, then retry recovery.");
     }
     try {
+      const accountId = await assertSyncAccount(user);
       return await action(accountId);
     } finally {
       try { await releaseSyncLock(SYNC_LOCK_OWNER); } catch {}
