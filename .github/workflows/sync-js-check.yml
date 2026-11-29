@@ -50,6 +50,7 @@ jobs:
           node --input-type=module --check < src/tools/dataObservatory.js
           node --check scripts/build-showcase.mjs
           node --check tests/sync-recovery.test.mjs
+          node --check tests/sync-scheduling.test.mjs
           node --check tests/data-insights.test.mjs
       - name: Install isolated IndexedDB test dependency
         run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
