@@ -3,7 +3,6 @@ import {
   getCloudSyncMetrics, getLocalSyncRecordCount, syncNow,
   forcePushLocalToCloud, restoreCloudToDevice, undoLastCloudReplacement
 } from "../sync.js";
-import { dialog } from "./dialog.js";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -49,6 +48,14 @@ export async function initDataObservatory() {
   const conflictDescription = root.querySelector("#obsConflictDescription");
   const conflictList = root.querySelector("#obsConflictList");
   const recoveryDialog = root.querySelector("#obsRecoveryDialog");
+  const actionConfirmDialog = root.querySelector("#obsActionConfirmDialog");
+  const actionConfirmTitle = root.querySelector("#obsActionConfirmTitle");
+  const actionConfirmImpact = root.querySelector("#obsActionConfirmImpact");
+  const actionConfirmWarning = root.querySelector("#obsActionConfirmWarning");
+  const actionConfirmPhrase = root.querySelector("#obsActionConfirmPhrase");
+  const actionConfirmInput = root.querySelector("#obsActionConfirmInput");
+  const actionConfirmButton = root.querySelector("#obsActionConfirmButton");
+  const actionConfirmCancel = root.querySelector("#obsActionConfirmCancel");
   const forcePushButton = root.querySelector("#obsForcePushLocal");
   const restoreCloudButton = root.querySelector("#obsRestoreCloud");
   const reviewConflictsButton = root.querySelector("#obsReviewConflicts");
@@ -438,17 +445,70 @@ export async function initDataObservatory() {
     }
   });
 
-  async function confirmWholeDatasetAction({ impact, finalWarning, phrase, finalLabel }) {
-    const first = await dialog.confirm(impact, "Continue to final check", "danger");
-    if (!first) return false;
-    const second = await dialog.confirm(finalWarning, finalLabel, "danger");
-    if (!second) return false;
-    const typed = await dialog.prompt("Final safeguard: type " + phrase + " exactly to authorise this operation.", "");
-    if (String(typed ?? "").trim() !== phrase) {
-      setNotice("Recovery action cancelled. No replacement was started.", "idle");
-      return false;
+  function confirmWholeDatasetAction({ impact, finalWarning, phrase, finalLabel }) {
+    // Close the choice dialog before opening the final confirmation. Keeping
+    // two modal layers open was the source of the old stacked/uncentred popup.
+    recoveryDialog?.close();
+    if (!actionConfirmDialog || !actionConfirmInput || !actionConfirmButton ||
+        typeof actionConfirmDialog.showModal !== "function") {
+      setNotice("This browser cannot open the secure recovery confirmation. No data was changed.", "error");
+      return Promise.resolve(false);
     }
-    return true;
+
+    if (actionConfirmTitle) actionConfirmTitle.textContent = finalLabel || "Confirm recovery action";
+    if (actionConfirmImpact) actionConfirmImpact.textContent = impact;
+    if (actionConfirmWarning) actionConfirmWarning.textContent = finalWarning;
+    if (actionConfirmPhrase) actionConfirmPhrase.textContent = phrase;
+    actionConfirmInput.value = "";
+    actionConfirmButton.textContent = finalLabel || "Confirm";
+    actionConfirmButton.disabled = true;
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const detach = () => {
+        actionConfirmInput.removeEventListener("input", onInput);
+        actionConfirmButton.removeEventListener("click", onConfirm);
+        actionConfirmCancel?.removeEventListener("click", onCancel);
+        actionConfirmDialog.removeEventListener("cancel", onDialogCancel);
+        actionConfirmDialog.removeEventListener("click", onBackdropClick);
+      };
+      const finish = (confirmed) => {
+        if (settled) return;
+        settled = true;
+        detach();
+        if (actionConfirmDialog.open) actionConfirmDialog.close();
+        resolve(confirmed);
+      };
+      const onInput = () => {
+        actionConfirmButton.disabled = actionConfirmInput.value.trim() !== phrase;
+      };
+      const onConfirm = () => {
+        if (actionConfirmInput.value.trim() === phrase) finish(true);
+      };
+      const onCancel = () => finish(false);
+      const onDialogCancel = (event) => {
+        event.preventDefault();
+        finish(false);
+      };
+      const onBackdropClick = (event) => {
+        if (event.target === actionConfirmDialog) finish(false);
+      };
+
+      actionConfirmInput.addEventListener("input", onInput);
+      actionConfirmButton.addEventListener("click", onConfirm);
+      actionConfirmCancel?.addEventListener("click", onCancel);
+      actionConfirmDialog.addEventListener("cancel", onDialogCancel);
+      actionConfirmDialog.addEventListener("click", onBackdropClick);
+
+      try {
+        actionConfirmDialog.showModal();
+        actionConfirmInput.focus();
+      } catch (error) {
+        detach();
+        setNotice("Could not open the recovery confirmation: " + (error?.message || "unknown error"), "error");
+        resolve(false);
+      }
+    });
   }
 
   async function runRecoveryAction(button, action, successMessage) {
