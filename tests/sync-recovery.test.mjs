@@ -399,6 +399,7 @@ test("replacement snapshot clears only captured queue entries atomically and pre
     // Simulate an edit made after the recovery action captured its local
     // dataset. Its new operation ID must survive the snapshot activation.
     await syncNode("replacement-edit", "Newer edit made during recovery");
+    const createdAfterCapture = await syncNode("new-during-recovery", "Must upload after replacement");
     await db.beginSyncSnapshot("replacement-snapshot-0001", 12);
     await db.stageSyncSnapshotPage("replacement-snapshot-0001", [{
       collection: "nodes",
@@ -435,9 +436,18 @@ test("replacement snapshot clears only captured queue entries atomically and pre
     assert.equal(!!currentOutbox.blocked, false);
     assert.equal(currentOutbox.baseBaselineRevision, 9);
     assert.equal(currentOutbox.payload.text, "Newer edit made during recovery");
+    const newRecordOutbox = (await db.getSyncOutbox(100))
+      .find((operation) => operation.recordId === createdAfterCapture.id);
+    assert.ok(newRecordOutbox, "a new record created during replacement must remain ready to upload");
+    assert.equal(newRecordOutbox.baseBaselineRevision, 9);
+    assert.equal((await db.getSyncConflicts()).length, 0);
     assert.equal(
       (await db.getAllNodes()).find((record) => record.id === "replacement-edit").text,
       "Newer edit made during recovery"
+    );
+    assert.equal(
+      (await db.getAllNodes()).find((record) => record.id === createdAfterCapture.id).text,
+      "Must upload after replacement"
     );
   } finally {
     window.APP_VERSION = previousVersion;
