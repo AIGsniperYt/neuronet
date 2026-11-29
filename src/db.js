@@ -4233,9 +4233,11 @@ export function queueSyncSnapshot() {
 
 
 
-const SYNC_LOCK_TTL_MS = 5 * 60 * 1000;
+// Web Locks are the primary tab-aware lock. This IndexedDB lease is the
+// persisted fallback and a compatibility marker for requests already in flight.
+const SYNC_LOCK_TTL_MS = 90 * 1000;
 
-export function acquireSyncLock(owner) {
+export function acquireSyncLock(owner, { reclaim = false } = {}) {
   if (typeof owner !== "string" || !owner) return Promise.reject(new Error("A sync lock owner is required"));
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("syncState")) return reject(new Error("Sync state is unavailable"));
@@ -4246,7 +4248,10 @@ export function acquireSyncLock(owner) {
     request.onsuccess = () => {
       const now = Date.now();
       const current = request.result?.value;
-      if (!current || Number(current.expiresAt || 0) <= now || current.owner === owner) {
+      // `reclaim` is only used while holding the origin-wide Web Lock. That
+      // proves no current version of the app owns the sync slot, so a lease
+      // left behind by a terminated page can be replaced immediately.
+      if (reclaim || !current || Number(current.expiresAt || 0) <= now || current.owner === owner) {
         store.put({
           key: "syncLock",
           value: { owner, expiresAt: now + SYNC_LOCK_TTL_MS },
