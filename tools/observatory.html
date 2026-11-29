@@ -43,8 +43,17 @@
     .nn-cloud-conflict-group { border:1px solid var(--glass-border); border-radius:10px; padding:10px; }
     .nn-cloud-conflict-group > summary { cursor:pointer; display:flex; align-items:center; gap:9px; padding:3px 2px 9px; }
     .nn-cloud-conflict-group .nn-cloud-conflicts { margin-top:6px; }
-    .nn-cloud-bulk-actions { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
-    .nn-cloud-bulk-actions button { font-weight:650; }
+    .nn-cloud-recovery-dialog { width:min(540px,calc(100vw - 28px)); max-width:540px; padding:0; border:1px solid var(--glass-border); border-radius:14px; background:var(--panel-bg); color:var(--text-main); box-shadow:0 24px 80px rgba(0,0,0,.35); }
+    .nn-cloud-recovery-dialog::backdrop { background:rgba(3,10,17,.68); backdrop-filter:blur(4px); }
+    .nn-cloud-recovery-dialog-inner { padding:20px; }
+    .nn-cloud-recovery-dialog h2 { margin:0 0 7px; font-size:1.1rem; }
+    .nn-cloud-recovery-dialog p { margin:0 0 14px; }
+    .nn-cloud-recovery-dialog-actions { display:grid; gap:8px; }
+    .nn-cloud-recovery-dialog .nn-cloud-danger { border-color:rgba(220,105,105,.55); color:var(--text-main); font-weight:700; }
+    .nn-cloud-recovery-dialog .nn-cloud-dismiss { margin-top:10px; width:100%; }
+    .nn-cloud-recovery-checkpoint { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; margin:10px 0 14px; border:1px solid var(--glass-border); border-radius:9px; }
+    .nn-cloud-recovery-checkpoint p { margin:0; }
+    .nn-cloud-recovery-checkpoint button { border-color:rgba(220,105,105,.55); }
     .nn-cloud-conflict { border:1px solid var(--glass-border); border-radius:10px; padding:12px; }
     .nn-cloud-conflict pre { max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:9px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); font-size:var(--text-xs); }
     .nn-cloud-conflict-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -113,12 +122,27 @@
     </div>
   </section>
 
+  <dialog id="obsRecoveryDialog" class="nn-cloud-recovery-dialog" aria-labelledby="obsRecoveryTitle">
+    <div class="nn-cloud-recovery-dialog-inner">
+      <h2 id="obsRecoveryTitle">Sync conflict detected</h2>
+      <p>NeuroNet has preserved both sides. These are whole-dataset recovery actions, not ordinary sync. They only appear when conflicts need attention.</p>
+      <div class="nn-cloud-recovery-dialog-actions">
+        <button id="obsForcePushLocal" class="nn-cloud-danger" type="button">Force Push · This device wins</button>
+        <button id="obsRestoreCloud" type="button">Restore · Cloud wins</button>
+        <button id="obsReviewConflicts" type="button">Review individual conflicts</button>
+      </div>
+      <button id="obsRecoveryDismiss" class="nn-cloud-dismiss" type="button">Not now</button>
+    </div>
+  </dialog>
+
   <section id="obsConflictSection" class="nn-cloud-panel nn-cloud-section" hidden>
-    <h2>Conflicts requiring a decision</h2>
-    <p>Choose per record, or resolve the whole batch at once. Keeping local copies queues them for upload; using cloud copies replaces or deletes the local version.</p>
-    <div class="nn-cloud-bulk-actions">
-      <button id="obsKeepAllLocal" type="button">Keep all local copies</button>
-      <button id="obsUseAllCloud" type="button">Use all cloud copies</button>
+    <div class="nn-cloud-section-head">
+      <div><h2 id="obsConflictTitle">Conflicts requiring a decision</h2><p id="obsConflictDescription">Both copies are preserved. Resolve genuine competing edits individually, or use a guarded whole-dataset recovery action.</p></div>
+      <button id="obsOpenRecovery" type="button" hidden>Whole-dataset recovery</button>
+    </div>
+    <div id="obsCheckpointPanel" class="nn-cloud-recovery-checkpoint" hidden>
+      <p id="obsCheckpointDescription">A one-step cloud recovery checkpoint is available.</p>
+      <button id="obsUndoReplacement" type="button">Undo last cloud replacement</button>
     </div>
     <div id="obsConflictList" class="nn-cloud-conflicts"></div>
   </section>
