@@ -1,6 +1,6 @@
 import { getSyncQueueView, getSyncConflicts, resolveSyncConflict } from "../db.js";
 import {
-  getCloudSyncMetrics, getLocalSyncRecordCount, syncNow,
+  getCloudSyncMetrics, getLocalSyncRecordCount, getCurrentSyncStatus, syncNow,
   forcePushLocalToCloud, restoreCloudToDevice, undoLastCloudReplacement
 } from "../sync.js";
 
@@ -68,7 +68,7 @@ export async function initDataObservatory() {
   const refreshButton = root.querySelector("#obsRefresh");
   const syncButton = root.querySelector("#obsSyncNow");
   let refreshing = false;
-  let liveStatus = null;
+  let liveStatus = getCurrentSyncStatus();
   let latestCloudMetrics = null;
   let conflictPrompted = false;
 
@@ -277,6 +277,18 @@ export async function initDataObservatory() {
         : "32%";
     }
 
+    const uploadingKeys = new Set((status.uploading || []).map((entry) =>
+      String(entry.collection) + "\u001f" + String(entry.recordId)
+    ));
+    if (uploadingKeys.size && queueRows) {
+      for (const row of queueRows.querySelectorAll("[data-queue-operation]")) {
+        const key = String(row.dataset.collection) + "\u001f" + String(row.dataset.recordId);
+        if (!uploadingKeys.has(key)) continue;
+        const cell = row.querySelector("[data-queue-status]");
+        if (cell) cell.innerHTML = '<span class="nn-cloud-badge" data-state="pending">Uploading…</span>';
+      }
+    }
+
     const current = status.current;
     if (current && queueRows) {
       for (const row of queueRows.querySelectorAll("[data-queue-operation]")) {
@@ -303,6 +315,10 @@ export async function initDataObservatory() {
         status.phase === "downloading" ? "Downloading cloud changes…" :
         "Synchronising changes with the cloud…";
       setNotice(label, "syncing");
+      return;
+    }
+    if (status?.status === "busy") {
+      setNotice(status.message || "Another browser tab is already synchronising this account. Your changes remain safely queued.", "syncing");
       return;
     }
     if (status?.status === "error") {
@@ -667,6 +683,11 @@ export async function initDataObservatory() {
   document.addEventListener("db-change", onDatabaseChange);
   window.addEventListener("online", onOnline);
   refreshButton?.addEventListener("click", refresh);
+  // A background sync may have started before this tool was opened. Re-read
+  // after subscribing to avoid missing the event between the first read and
+  // listener registration.
+  liveStatus = getCurrentSyncStatus() || liveStatus;
+  updateProgress(liveStatus);
   await refresh();
 
   window.__neuronetObservatoryCleanup = () => {
