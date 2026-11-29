@@ -103,9 +103,6 @@ export async function initDataObservatory() {
     if (syncedCount) syncedCount.textContent = `${queue.acknowledgedCount} acknowledged record versions tracked`;
 
     if (summary) {
-      const lastRun = liveStatus?.status === "synced" || liveStatus?.status === "pending" || liveStatus?.status === "conflict"
-        ? liveStatus
-        : queue.lastSyncStatus;
       const cards = [
         ["Records on this device", localRecordCount],
         ["Records in the cloud", cloudMetrics ? Number(cloudMetrics.liveRecordCount || 0) : "Unavailable"],
