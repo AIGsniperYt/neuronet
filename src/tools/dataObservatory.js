@@ -541,7 +541,7 @@ export async function initDataObservatory() {
         "FINAL WARNING: the cloud will become a copy of this device, including an empty database if this device has no synced records. " +
         "The previous live cloud dataset can be restored once from its checkpoint.",
       phrase: "REPLACE CLOUD",
-      finalLabel: "FINAL: REPLACE CLOUD"
+      finalLabel: "Confirm Force Push"
     });
     if (!confirmed) return;
     await runRecoveryAction(
@@ -560,7 +560,7 @@ export async function initDataObservatory() {
         "FINAL WARNING: the cloud copy wins for all nine cloud-synchronised collections on this device. " +
         "The cloud itself is not changed by this action.",
       phrase: "RESTORE CLOUD",
-      finalLabel: "FINAL: RESTORE CLOUD"
+      finalLabel: "Confirm Cloud Restore"
     });
     if (!confirmed) return;
     await runRecoveryAction(
@@ -585,7 +585,7 @@ export async function initDataObservatory() {
         "FINAL WARNING: this consumes the one-step checkpoint after restoration. " +
         "The account and its full revision/change history remain intact.",
       phrase: "UNDO REPLACEMENT",
-      finalLabel: "FINAL: UNDO REPLACEMENT"
+      finalLabel: "Confirm Undo"
     });
     if (!confirmed) return;
     await runRecoveryAction(
