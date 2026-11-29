@@ -523,7 +523,7 @@ async function runSyncUnlocked(user) {
   }
 
   const summary = {
-    pulled: pulledBefore + pulledAfter,
+    pulled: restoredFromSnapshot + pulledBefore + pulledAfter,
     pushed: pushed.pushed,
     conflicts: conflicts.length,
     pending: remaining.length,
