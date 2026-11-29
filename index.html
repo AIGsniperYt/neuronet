@@ -21,11 +21,14 @@
     let neural = "off";
     try {
       const savedTheme = localStorage.getItem("neuronet:theme");
-      if (savedTheme && themes[savedTheme]) id = savedTheme;
+      const hasSavedTheme = !!savedTheme && !!themes[savedTheme];
+      if (hasSavedTheme) id = savedTheme;
       const savedMode = localStorage.getItem("neuronet:mode");
       if (savedMode === "light" || savedMode === "dark") mode = savedMode;
+      else if (hasSavedTheme) mode = "dark"; // Preserve the old default for returning theme users.
       const savedNeural = localStorage.getItem("neuronet:neural");
       if (savedNeural === "on" || savedNeural === "off") neural = savedNeural;
+      else if (hasSavedTheme) neural = "on"; // Preserve their previous ambient preference.
     } catch { /* storage can be unavailable */ }
     if (id !== "forest") root.dataset.theme = id;
     if (mode === "light") root.dataset.mode = "light";
