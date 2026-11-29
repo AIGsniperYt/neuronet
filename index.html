@@ -22,8 +22,10 @@
     try {
       const savedTheme = localStorage.getItem("neuronet:theme");
       if (savedTheme && themes[savedTheme]) id = savedTheme;
-      if (localStorage.getItem("neuronet:mode") === "light") mode = "light";
-      if (localStorage.getItem("neuronet:neural") === "off") neural = "off";
+      const savedMode = localStorage.getItem("neuronet:mode");
+      if (savedMode === "light" || savedMode === "dark") mode = savedMode;
+      const savedNeural = localStorage.getItem("neuronet:neural");
+      if (savedNeural === "on" || savedNeural === "off") neural = savedNeural;
     } catch { /* storage can be unavailable */ }
     if (id !== "forest") root.dataset.theme = id;
     if (mode === "light") root.dataset.mode = "light";
