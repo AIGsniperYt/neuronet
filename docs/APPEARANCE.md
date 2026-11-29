@@ -49,7 +49,7 @@ other → its matching mode) and removes the legacy key.
   - alpha overlays: `--overlay-rgb` (white in dark, ink in light)
   - canvas: `--node-rgb`, `--node-soft-rgb`, `--node-bright-rgb`
 - A small inline script in `<head>` applies the saved palette, mode and neural
-  state before first paint, so refreshes never flash the default green theme.
+  state before first paint, so refreshes never flash a different appearance.
   It also updates the `theme-color` meta tag.
 - `src/main.js` owns the modal, persistence, cross-tab sync and the
   `neuronet-theme-change` / `neuronet-neural-change` events.
