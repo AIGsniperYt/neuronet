@@ -70,6 +70,33 @@ async function syncNode(id, text, options = {}) {
   });
 }
 
+test("incomplete cloud acknowledgements never clear the durable outbox", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "sync-incomplete-ack-tests";
+  try {
+    await openTestDatabase();
+    const record = await syncNode("incomplete-cloud-ack", "Must remain queued");
+    const pending = (await db.getSyncOutbox(100))
+      .find((operation) => operation.recordId === record.id);
+    assert.ok(pending);
+
+    await assert.rejects(
+      db.acknowledgeSyncOperation(pending, { version: 1, revision: null }),
+      /incomplete acknowledgement/i
+    );
+
+    const remaining = await db.getSyncOutbox(100);
+    assert.ok(remaining.some((operation) =>
+      operation.recordId === record.id && operation.operationId === pending.operationId
+    ));
+    const queue = await db.getSyncQueueView();
+    assert.equal(queue.recentlySynced.some((entry) => entry.recordId === record.id), false);
+  } finally {
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});
+
 test("Cloud Sync queue view separates pending changes from acknowledged records", async () => {
   const previousVersion = window.APP_VERSION;
   window.APP_VERSION = "sync-queue-view-tests";
