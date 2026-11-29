@@ -3410,27 +3410,35 @@ export function acknowledgeSyncOperation(operation, result) {
     const tx = db.transaction(["syncOutbox", "syncMeta"], "readwrite");
     const outbox = tx.objectStore("syncOutbox");
     const meta = tx.objectStore("syncMeta");
+    let validationError = null;
     const pendingRequest = outbox.get(key);
     pendingRequest.onsuccess = () => {
-      if (pendingRequest.result?.operationId === operation.operationId) outbox.delete(key);
       const version = Number(result.version);
       const revision = Number(result.revision);
-      if (Number.isSafeInteger(version) && version >= 0) {
-        meta.put({
-          key,
-          collection: operation.collection,
-          recordId: String(operation.recordId),
-          serverVersion: version,
-          serverRevision: Number.isSafeInteger(revision) && revision >= 0 ? revision : 0,
-          operationId: String(operation.operationId || ""),
-          operationType: operation.type === "delete" ? "delete" : "upsert",
-          updatedAt: Date.now()
-        });
+      // A record write is not a successful sync until the server has also
+      // committed its revision/change event and idempotency receipt. Never
+      // remove the local outbox entry for an incomplete server acknowledgement.
+      if (!Number.isSafeInteger(version) || version < 1 ||
+          !Number.isSafeInteger(revision) || revision < 1) {
+        validationError = new Error("Cloud sync returned an incomplete acknowledgement; the operation remains queued.");
+        tx.abort();
+        return;
       }
+      if (pendingRequest.result?.operationId === operation.operationId) outbox.delete(key);
+      meta.put({
+        key,
+        collection: operation.collection,
+        recordId: String(operation.recordId),
+        serverVersion: version,
+        serverRevision: revision,
+        operationId: String(operation.operationId || ""),
+        operationType: operation.type === "delete" ? "delete" : "upsert",
+        updatedAt: Date.now()
+      });
     };
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(validationError || tx.error);
+    tx.onabort = () => reject(validationError || tx.error || new Error("Cloud acknowledgement transaction aborted"));
   });
 }
 
