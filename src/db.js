@@ -3894,14 +3894,7 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
           const conflictTokens = new Map(queueToken.conflicts
             .filter((entry) => entry?.key)
             .map((entry) => [entry.key, entry]));
-          data.outbox = data.outbox.filter((entry) => {
-            const expectedOperationId = outboxTokens.get(entry.key);
-            if (expectedOperationId && String(entry.operationId || "") === expectedOperationId) {
-              outbox.delete(entry.key);
-              return false;
-            }
-            return true;
-          });
+          const clearedConflictKeys = new Set();
           data.conflicts = data.conflicts.filter((entry) => {
             const token = conflictTokens.get(entry.key);
             if (!token) return true;
@@ -3910,7 +3903,26 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
               : Number(entry.updatedAt || 0) === Number(token.updatedAt || 0);
             if (sameOperation) {
               conflicts.delete(entry.key);
+              clearedConflictKeys.add(entry.key);
               return false;
+            }
+            return true;
+          });
+          data.outbox = data.outbox.filter((entry) => {
+            const expectedOperationId = outboxTokens.get(entry.key);
+            if (expectedOperationId && String(entry.operationId || "") === expectedOperationId) {
+              outbox.delete(entry.key);
+              return false;
+            }
+            // An edit made after capture replaces the blocked operation with
+            // a new ID. Once its captured conflict is removed, let the new edit
+            // re-enter ordinary sync; a genuinely changed cloud copy will
+            // still produce a fresh conflict during the reconciliation below.
+            if (clearedConflictKeys.has(entry.key) && entry.blocked) {
+              const unblocked = { ...entry };
+              delete unblocked.blocked;
+              outbox.put(unblocked);
+              return true;
             }
             return true;
           });
