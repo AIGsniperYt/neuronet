@@ -2443,7 +2443,17 @@ export async function mergeSubjects(sourceId, targetId) {
     for (const child of childDecks) await addDeck({ ...child, parentId: targetUnsorted.id, updatedAt: now });
     await deleteDeckRecord(sourceUnsorted.id);
   }
-  await new Promise((resolve, reject) => { const tx = mutationTransaction("subjects"); queueSyncDelete(tx, "subjects", source.id); tx.objectStore("subjects").delete(source.id); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+  await new Promise((resolve, reject) => {
+    const tx = mutationTransaction("subjects");
+    queueSyncDelete(tx, "subjects", source.id);
+    tx.objectStore("subjects").delete(source.id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete", store: "subjects", ids: [source.id] });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
   const node = (await getAllNodes()).find((r) => r.id === `subject-${source.id}`); if (node) await deleteNode(node.id); return target;
 }
 export async function ensureSubjectIdentity() {
