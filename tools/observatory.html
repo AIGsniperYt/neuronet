@@ -44,7 +44,9 @@
     .nn-cloud-conflict-group > summary { cursor:pointer; display:flex; align-items:center; gap:9px; padding:3px 2px 9px; }
     .nn-cloud-conflict-group .nn-cloud-conflicts { margin-top:6px; }
     .nn-cloud-recovery-dialog,.nn-cloud-action-dialog {
-      position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); margin:0;
+      /* Let the browser's top-layer dialog centre itself. A translated fixed
+         dialog can be offset by transformed app/tool ancestors in some browsers. */
+      position:fixed; inset:0; margin:auto; transform:none;
       max-height:calc(100dvh - 28px); overflow-y:auto; box-sizing:border-box;
       border:1px solid var(--glass-border); border-radius:14px;
       background:var(--panel-bg); color:var(--text-main); box-shadow:0 24px 80px rgba(0,0,0,.38);
