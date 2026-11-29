@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 
+const syncEvents = [];
 globalThis.window = {
   DEMO_MODE: true,
   APP_VERSION: "sync-client-test-bootstrap",
@@ -10,14 +11,16 @@ globalThis.window = {
     setItem() {},
     removeItem() {}
   },
-  dispatchEvent() {}
+  dispatchEvent(event) {
+    if (event?.type === "neuronet-sync-status") syncEvents.push(event.detail);
+  }
 };
 globalThis.document = {
   dispatchEvent() {}
 };
 
 const db = await import("../src/db.js");
-const { syncNow } = await import("../src/sync.js");
+const { syncNow, getCurrentSyncStatus } = await import("../src/sync.js");
 
 function jsonResponse(value, status = 200) {
   return new Response(JSON.stringify(value), {
@@ -125,4 +128,52 @@ test("a blank device refuses to report success when cloud records have no pull h
 
   assert.equal((await db.getAllNodes()).length, 0);
   assert.ok(requests.some((request) => request.endpoint === "pull" && request.body.cursor === 0));
+});
+
+
+test("first-time local outbox sync publishes upload progress before the request completes", async () => {
+  await openIsolatedDatabase("sync-client-upload-progress");
+  await db.addNode({
+    id: "local-first-sync-record",
+    type: "definition",
+    text: "A newly created local record",
+    subject: "Biology"
+  });
+
+  syncEvents.length = 0;
+  mockCloud({ recordCount: 0, revision: 0 });
+  const cloudFetch = globalThis.fetch;
+  let releasePush;
+  let markPushStarted;
+  const pushStarted = new Promise((resolve) => { markPushStarted = resolve; });
+
+  globalThis.fetch = async (input, init = {}) => {
+    if (String(input).endsWith("/api/sync/push")) {
+      const status = getCurrentSyncStatus();
+      assert.equal(status?.status, "syncing");
+      assert.equal(status?.phase, "uploading");
+      assert.equal(status?.completed, 0);
+      assert.equal(status?.uploading?.length, 1);
+      markPushStarted();
+      await new Promise((resolve) => { releasePush = resolve; });
+    }
+    return cloudFetch(input, init);
+  };
+
+  const syncPromise = syncNow({ id: "mongo-user-upload-progress", email: "same@example.test" });
+  await pushStarted;
+
+  // The UI can be opened during this wait and still recover the active phase.
+  assert.equal(getCurrentSyncStatus()?.phase, "uploading");
+  assert.ok(syncEvents.some((event) =>
+    event.status === "syncing" &&
+    event.phase === "uploading" &&
+    event.completed === 0
+  ));
+
+  releasePush();
+  const summary = await syncPromise;
+  assert.equal(summary.pushed, 1);
+  assert.equal(summary.pending, 0);
+  assert.equal(getCurrentSyncStatus(), null);
 });
