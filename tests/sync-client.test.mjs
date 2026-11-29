@@ -177,3 +177,40 @@ test("first-time local outbox sync publishes upload progress before the request 
   assert.equal(summary.pending, 0);
   assert.equal(getCurrentSyncStatus(), null);
 });
+
+
+test("a hard-refresh orphaned IndexedDB lease does not block a new browser-owned sync", async () => {
+  await openIsolatedDatabase("sync-client-orphaned-lock");
+  assert.equal(await db.acquireSyncLock("terminated-page-owner"), true);
+
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      onLine: true,
+      locks: {
+        request: async (_name, options, callback) => {
+          assert.equal(options.mode, "exclusive");
+          assert.equal(options.ifAvailable, true);
+          // This test grants the browser lock to the refreshed page.
+          return callback({ name: _name });
+        }
+      }
+    }
+  });
+
+  try {
+    mockCloud({ recordCount: 0, revision: 0 });
+    const summary = await syncNow({ id: "mongo-user-orphaned-lock", email: "same@example.test" });
+    assert.equal(summary.busy, undefined);
+    assert.equal(summary.pending, 0);
+    assert.equal(await db.renewSyncLock("terminated-page-owner"), false);
+    assert.equal(await db.getSyncState("syncLock"), null);
+  } finally {
+    if (previousNavigator) {
+      Object.defineProperty(globalThis, "navigator", previousNavigator);
+    } else {
+      delete globalThis.navigator;
+    }
+  }
+});
