@@ -45,6 +45,8 @@ export async function initDataObservatory() {
   const syncedCount = root.querySelector("#obsSyncedCount");
   const diagnostics = root.querySelector("#obsCloudDiagnostics");
   const conflictSection = root.querySelector("#obsConflictSection");
+  const conflictTitle = root.querySelector("#obsConflictTitle");
+  const conflictDescription = root.querySelector("#obsConflictDescription");
   const conflictList = root.querySelector("#obsConflictList");
   const recoveryDialog = root.querySelector("#obsRecoveryDialog");
   const forcePushButton = root.querySelector("#obsForcePushLocal");
@@ -138,6 +140,14 @@ export async function initDataObservatory() {
     const hasConflicts = conflicts.length > 0;
     const hasCheckpoint = !!checkpoint?.checkpointId;
     conflictSection.hidden = !hasConflicts && !hasCheckpoint;
+    if (conflictTitle) {
+      conflictTitle.textContent = hasConflicts ? "Conflicts requiring a decision" : "Recovery checkpoint";
+    }
+    if (conflictDescription) {
+      conflictDescription.textContent = hasConflicts
+        ? "Both copies are preserved. Resolve genuine competing edits individually, or use a guarded whole-dataset recovery action."
+        : "Your last whole-dataset replacement saved a one-step copy of the previous live cloud dataset. You can restore it once.";
+    }
     if (openRecoveryButton) openRecoveryButton.hidden = !hasConflicts;
     if (checkpointPanel) checkpointPanel.hidden = !hasCheckpoint;
     if (undoReplacementButton) undoReplacementButton.hidden = !hasCheckpoint;
