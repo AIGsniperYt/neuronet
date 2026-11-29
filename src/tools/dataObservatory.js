@@ -1,5 +1,9 @@
-import { getSyncQueueView, getSyncConflicts, resolveSyncConflict, resolveAllSyncConflicts } from "../db.js";
-import { getCloudSyncMetrics, getLocalSyncRecordCount, syncNow } from "../sync.js";
+import { getSyncQueueView, getSyncConflicts, resolveSyncConflict } from "../db.js";
+import {
+  getCloudSyncMetrics, getLocalSyncRecordCount, syncNow,
+  forcePushLocalToCloud, restoreCloudToDevice, undoLastCloudReplacement
+} from "../sync.js";
+import { dialog } from "./dialog.js";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -42,12 +46,21 @@ export async function initDataObservatory() {
   const diagnostics = root.querySelector("#obsCloudDiagnostics");
   const conflictSection = root.querySelector("#obsConflictSection");
   const conflictList = root.querySelector("#obsConflictList");
-  const keepAllLocalButton = root.querySelector("#obsKeepAllLocal");
-  const useAllCloudButton = root.querySelector("#obsUseAllCloud");
+  const recoveryDialog = root.querySelector("#obsRecoveryDialog");
+  const forcePushButton = root.querySelector("#obsForcePushLocal");
+  const restoreCloudButton = root.querySelector("#obsRestoreCloud");
+  const reviewConflictsButton = root.querySelector("#obsReviewConflicts");
+  const recoveryDismissButton = root.querySelector("#obsRecoveryDismiss");
+  const openRecoveryButton = root.querySelector("#obsOpenRecovery");
+  const checkpointPanel = root.querySelector("#obsCheckpointPanel");
+  const checkpointDescription = root.querySelector("#obsCheckpointDescription");
+  const undoReplacementButton = root.querySelector("#obsUndoReplacement");
   const refreshButton = root.querySelector("#obsRefresh");
   const syncButton = root.querySelector("#obsSyncNow");
   let refreshing = false;
   let liveStatus = null;
+  let latestCloudMetrics = null;
+  let conflictPrompted = false;
 
   function setNotice(message, state = "idle") {
     if (!notice) return;
@@ -119,10 +132,26 @@ export async function initDataObservatory() {
 
   }
 
-  function renderConflicts(conflicts) {
+  function renderConflicts(conflicts, checkpoint = null) {
     if (!conflictSection || !conflictList) return;
-    conflictSection.hidden = conflicts.length === 0;
-    if (!conflicts.length) { conflictList.innerHTML = ""; return; }
+    const hasConflicts = conflicts.length > 0;
+    const hasCheckpoint = !!checkpoint?.checkpointId;
+    conflictSection.hidden = !hasConflicts && !hasCheckpoint;
+    if (openRecoveryButton) openRecoveryButton.hidden = !hasConflicts;
+    if (checkpointPanel) checkpointPanel.hidden = !hasCheckpoint;
+    if (undoReplacementButton) undoReplacementButton.hidden = !hasCheckpoint;
+    if (checkpointDescription && hasCheckpoint) {
+      checkpointDescription.textContent =
+        "One-step cloud checkpoint · " + Number(checkpoint.recordCount || 0).toLocaleString() +
+        " records · saved " + formatDateTime(checkpoint.createdAt) +
+        ". The previous live cloud dataset can be restored once.";
+    }
+    if (!hasConflicts) {
+      conflictList.innerHTML = "";
+      if (recoveryDialog?.open) recoveryDialog.close();
+      conflictPrompted = false;
+      return;
+    }
     const groups = new Map();
     for (const conflict of conflicts) {
       const collection = String(conflict.collection || "Other");
@@ -157,8 +186,10 @@ export async function initDataObservatory() {
       }).join("");
       return '<details class="nn-cloud-conflict-group" open><summary><strong>' + escapeHtml(collection) + '</strong> <span class="nn-cloud-count">' + entries.length + ' conflict(s)</span></summary><div class="nn-cloud-conflicts">' + rows + '</div></details>';
     }).join("");
-    if (keepAllLocalButton) keepAllLocalButton.disabled = false;
-    if (useAllCloudButton) useAllCloudButton.disabled = false;
+    if (!conflictPrompted && recoveryDialog && typeof recoveryDialog.showModal === "function") {
+      conflictPrompted = true;
+      if (!recoveryDialog.open) recoveryDialog.showModal();
+    }
   }
   function updateProgress(status) {
     if (!progress) return;
@@ -184,6 +215,8 @@ export async function initDataObservatory() {
       completed = Number(status.received || 0);
       total = Number(status.expected || 0);
       showDeterminate = Number.isFinite(total) && total > 0;
+    } else if (status.phase === "replacing") {
+      label = "Replacing the cloud dataset safely";
     } else if (status.phase === "connecting") {
       label = "Connecting to your cloud account…";
       showDeterminate = false;
@@ -230,6 +263,7 @@ export async function initDataObservatory() {
       const label = status.status === "waking"
         ? `Waking the cloud server… (${Math.floor(Number(status.elapsedMs || 0) / 1000)}s)`
         : status.status === "snapshotting" ? "Restoring a cloud snapshot…" :
+        status.phase === "replacing" ? `Replacing cloud dataset (${Number(status.completed || 0)} of ${Number(status.total || 0)} records staged)…` :
         status.phase === "uploading" ? `Uploading changes (${Number(status.completed || 0)} of ${Number(status.total || 0)})…` :
         status.phase === "downloading" ? "Downloading cloud changes…" :
         "Synchronising changes with the cloud…";
@@ -327,12 +361,17 @@ export async function initDataObservatory() {
           : Promise.resolve(null),
         getLocalSyncRecordCount()
       ]);
-      renderQueue(queue, localRecordCount, cloudResult?.metrics || null);
-      renderConflicts(conflicts);
+      latestCloudMetrics = cloudResult?.metrics || null;
+      renderQueue(queue, localRecordCount, latestCloudMetrics);
+      renderConflicts(conflicts, latestCloudMetrics?.replacementCheckpoint || null);
       renderNotice(queue, cloudResult);
       updateProgress(liveStatus || queue.lastSyncStatus);
       renderDiagnostics(cloudResult, queue);
-      if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || liveStatus?.status === "syncing" || liveStatus?.status === "snapshotting";
+      const busy = ["syncing", "snapshotting", "waking"].includes(liveStatus?.status);
+      if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy;
+      for (const button of [forcePushButton, restoreCloudButton, undoReplacementButton]) {
+        if (button) button.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy;
+      }
     } catch (error) {
       setNotice(`Unable to read the local sync queue: ${error?.message || "Unknown error"}`, "error");
       if (queueRows) queueRows.innerHTML = '<tr><td colspan="5" class="nn-muted">Unable to read the local outbox.</td></tr>';
@@ -361,23 +400,114 @@ export async function initDataObservatory() {
     }
   });
 
-  async function resolveConflictBatch(choice, button) {
-    const label = choice === "local" ? "keep every local copy" : "use every available cloud copy";
-    if (!window.confirm("Are you sure you want to " + label + "? This applies to all currently listed conflicts.")) return;
-    button.disabled = true;
-    if (keepAllLocalButton) keepAllLocalButton.disabled = true;
-    if (useAllCloudButton) useAllCloudButton.disabled = true;
+  async function confirmWholeDatasetAction({ impact, finalWarning, phrase, finalLabel }) {
+    const first = await dialog.confirm(impact, "Continue to final check", "danger");
+    if (!first) return false;
+    const second = await dialog.confirm(finalWarning, finalLabel, "danger");
+    if (!second) return false;
+    const typed = await dialog.prompt("Final safeguard: type " + phrase + " exactly to authorise this operation.", "");
+    if (String(typed ?? "").trim() !== phrase) {
+      setNotice("Recovery action cancelled. No replacement was started.", "idle");
+      return false;
+    }
+    return true;
+  }
+
+  async function runRecoveryAction(button, action, successMessage) {
+    if (!button || !window.currentUser) return;
+    for (const control of [forcePushButton, restoreCloudButton, undoReplacementButton, syncButton, refreshButton]) {
+      if (control) control.disabled = true;
+    }
+    recoveryDialog?.close();
+    setNotice("Starting guarded cloud recovery…", "syncing");
+    liveStatus = { status: "syncing", phase: "replacing", at: Date.now() };
+    updateProgress(liveStatus);
     try {
-      const count = await resolveAllSyncConflicts(choice);
-      setNotice("Resolved " + count + " conflicts. Run Sync now to upload any local copies you chose to keep.", "pending");
-      await refresh();
+      await action();
+      setNotice(successMessage, "synced");
     } catch (error) {
-      setNotice("Unable to resolve all conflicts: " + (error?.message || "Unknown error"), "error");
+      setNotice(error?.message || "Cloud recovery failed. Your local data remains on this device.", "error");
+    } finally {
+      liveStatus = null;
       await refresh();
     }
   }
-  keepAllLocalButton?.addEventListener("click", () => resolveConflictBatch("local", keepAllLocalButton));
-  useAllCloudButton?.addEventListener("click", () => resolveConflictBatch("remote", useAllCloudButton));
+
+  forcePushButton?.addEventListener("click", async () => {
+    const localCount = Number(document.querySelector("#obsSummary .nn-cloud-card .nn-cloud-value")?.textContent) || 0;
+    const confirmed = await confirmWholeDatasetAction({
+      impact:
+        "This will replace the cloud's LIVE NeuroNet study dataset with the records on this device. " +
+        "Cloud-only records will no longer be live. A one-step copy of the previous cloud dataset is saved first. " +
+        "Your Google account, account identity, revision counter, sync history and operation receipts are retained.",
+      finalWarning:
+        "FINAL WARNING: the cloud will become a copy of this device, including an empty database if this device has no synced records. " +
+        "The previous live cloud dataset can be restored once from its checkpoint.",
+      phrase: "REPLACE CLOUD",
+      finalLabel: "FINAL: REPLACE CLOUD"
+    });
+    if (!confirmed) return;
+    await runRecoveryAction(
+      forcePushButton,
+      () => forcePushLocalToCloud(window.currentUser),
+      "Cloud now matches the dataset captured from this device. The previous cloud dataset is available for one-step rollback."
+    );
+  });
+
+  restoreCloudButton?.addEventListener("click", async () => {
+    const confirmed = await confirmWholeDatasetAction({
+      impact:
+        "This will replace the cloud-synced study data on THIS DEVICE with the current cloud snapshot. " +
+        "Unsynced device edits and existing conflict decisions will be discarded. Device-only journals and preferences are not part of cloud sync and will remain untouched.",
+      finalWarning:
+        "FINAL WARNING: the cloud copy wins for all nine cloud-synchronised collections on this device. " +
+        "The cloud itself is not changed by this action.",
+      phrase: "RESTORE CLOUD",
+      finalLabel: "FINAL: RESTORE CLOUD"
+    });
+    if (!confirmed) return;
+    await runRecoveryAction(
+      restoreCloudButton,
+      () => restoreCloudToDevice(window.currentUser),
+      "This device has been restored from the cloud snapshot. The cloud dataset was not changed."
+    );
+  });
+
+  undoReplacementButton?.addEventListener("click", async () => {
+    const checkpoint = latestCloudMetrics?.replacementCheckpoint;
+    if (!checkpoint?.checkpointId) {
+      setNotice("No one-step cloud recovery checkpoint is currently available.", "error");
+      await refresh();
+      return;
+    }
+    const confirmed = await confirmWholeDatasetAction({
+      impact:
+        "This will restore the previous live cloud dataset saved before the last Force Push. " +
+        "The current live cloud dataset will be replaced by that checkpoint. The restoration is recorded as new sync changes.",
+      finalWarning:
+        "FINAL WARNING: this consumes the one-step checkpoint after restoration. " +
+        "The account and its full revision/change history remain intact.",
+      phrase: "UNDO REPLACEMENT",
+      finalLabel: "FINAL: UNDO REPLACEMENT"
+    });
+    if (!confirmed) return;
+    await runRecoveryAction(
+      undoReplacementButton,
+      () => undoLastCloudReplacement(checkpoint.checkpointId, window.currentUser),
+      "The previous cloud dataset has been restored. Run Sync on other devices to bring them back to that state."
+    );
+  });
+
+  const openRecovery = () => {
+    if (recoveryDialog && !recoveryDialog.open) recoveryDialog.showModal();
+  };
+  openRecoveryButton?.addEventListener("click", openRecovery);
+  recoveryDismissButton?.addEventListener("click", () => recoveryDialog?.close());
+  reviewConflictsButton?.addEventListener("click", () => {
+    recoveryDialog?.close();
+    conflictSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
   conflictList?.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-conflict-choice]");
     if (!button) return;
@@ -408,6 +538,8 @@ export async function initDataObservatory() {
         setNotice(`Uploading changes (${Number(liveStatus.completed || 0)} of ${Number(liveStatus.total || 0)})…`, "syncing");
       } else if (liveStatus.status === "snapshotting") {
         setNotice(`Restoring cloud snapshot (${Number(liveStatus.received || 0)} of ${Number(liveStatus.expected || 0)} records)…`, "syncing");
+      } else if (liveStatus.phase === "replacing") {
+        setNotice(`Staging whole-dataset replacement (${Number(liveStatus.completed || 0)} of ${Number(liveStatus.total || 0)} records)…`, "syncing");
       } else if (liveStatus.phase === "downloading") {
         setNotice("Downloading cloud changes…", "syncing");
       } else {
