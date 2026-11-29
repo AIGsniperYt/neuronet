@@ -421,7 +421,7 @@ test("replacement snapshot clears only captured queue entries atomically and pre
 
     const currentOutbox = (await db.getSyncOutbox(100))
       .find((operation) => operation.recordId === "replacement-edit");
-    assert.ok(currentOutbox);
+    assert.ok(currentOutbox, "the post-capture edit must return to the ready outbox");
     assert.notEqual(currentOutbox.operationId, originalOutbox.operationId);
     assert.equal(currentOutbox.blocked, undefined);
     assert.equal(currentOutbox.payload.text, "Newer edit made during recovery");
@@ -470,8 +470,8 @@ test("failed replacement snapshot commit does not clear captured sync queue entr
       /no longer the active recovery session/i
     );
 
-    const outbox = await db.getSyncOutbox(100);
-    assert.ok(outbox.some((entry) =>
+    const queue = await db.getSyncQueueView({ pendingLimit: 100 });
+    assert.ok(queue.pending.some((entry) =>
       entry.recordId === local.id && entry.operationId === pending.operationId && entry.blocked
     ));
     assert.equal((await db.getSyncConflicts()).length, 1);
