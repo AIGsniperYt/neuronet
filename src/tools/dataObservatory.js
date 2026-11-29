@@ -51,6 +51,7 @@ export async function initDataObservatory() {
   const restoreCloudButton = root.querySelector("#obsRestoreCloud");
   const reviewConflictsButton = root.querySelector("#obsReviewConflicts");
   const recoveryDismissButton = root.querySelector("#obsRecoveryDismiss");
+  const recoveryAvailability = root.querySelector("#obsRecoveryAvailability");
   const openRecoveryButton = root.querySelector("#obsOpenRecovery");
   const checkpointPanel = root.querySelector("#obsCheckpointPanel");
   const checkpointDescription = root.querySelector("#obsCheckpointDescription");
@@ -145,6 +146,19 @@ export async function initDataObservatory() {
         "One-step cloud checkpoint · " + Number(checkpoint.recordCount || 0).toLocaleString() +
         " records · saved " + formatDateTime(checkpoint.createdAt) +
         ". The previous live cloud dataset can be restored once.";
+    }
+    if (recoveryAvailability) {
+      if (!latestCloudMetrics) {
+        recoveryAvailability.hidden = false;
+        recoveryAvailability.textContent = "Cloud recovery availability could not be verified. Refresh the cloud view before choosing a whole-dataset action.";
+      } else if (latestCloudMetrics.replacementEnabled !== true) {
+        recoveryAvailability.hidden = false;
+        recoveryAvailability.textContent =
+          "Force Push and one-step rollback are not enabled on the cloud yet. Apply worker/migrations/0004_account_replacement_recovery.sql to the existing D1 database. Restore from cloud remains available.";
+      } else {
+        recoveryAvailability.hidden = true;
+        recoveryAvailability.textContent = "";
+      }
     }
     if (!hasConflicts) {
       conflictList.innerHTML = "";
@@ -368,9 +382,18 @@ export async function initDataObservatory() {
       updateProgress(liveStatus || queue.lastSyncStatus);
       renderDiagnostics(cloudResult, queue);
       const busy = ["syncing", "snapshotting", "waking"].includes(liveStatus?.status);
+      const cloudVerified = !!latestCloudMetrics;
+      const replacementReady = latestCloudMetrics?.replacementEnabled === true;
       if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy;
-      for (const button of [forcePushButton, restoreCloudButton, undoReplacementButton]) {
-        if (button) button.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy;
+      if (forcePushButton) {
+        forcePushButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy || !replacementReady;
+      }
+      if (restoreCloudButton) {
+        restoreCloudButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy || !cloudVerified;
+      }
+      if (undoReplacementButton) {
+        undoReplacementButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy ||
+          !replacementReady || !latestCloudMetrics?.replacementCheckpoint?.checkpointId;
       }
     } catch (error) {
       setNotice(`Unable to read the local sync queue: ${error?.message || "Unknown error"}`, "error");
@@ -434,7 +457,6 @@ export async function initDataObservatory() {
   }
 
   forcePushButton?.addEventListener("click", async () => {
-    const localCount = Number(document.querySelector("#obsSummary .nn-cloud-card .nn-cloud-value")?.textContent) || 0;
     const confirmed = await confirmWholeDatasetAction({
       impact:
         "This will replace the cloud's LIVE NeuroNet study dataset with the records on this device. " +
@@ -542,6 +564,8 @@ export async function initDataObservatory() {
         setNotice(`Staging whole-dataset replacement (${Number(liveStatus.completed || 0)} of ${Number(liveStatus.total || 0)} records)…`, "syncing");
       } else if (liveStatus.phase === "downloading") {
         setNotice("Downloading cloud changes…", "syncing");
+      } else if (liveStatus.phase === "replacing") {
+        setNotice(`Staging whole-dataset replacement (${Number(liveStatus.completed || 0)} of ${Number(liveStatus.total || 0)} records)…`, "syncing");
       } else {
         setNotice("Synchronising changes with the cloud…", "syncing");
       }
