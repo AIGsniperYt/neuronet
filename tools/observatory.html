@@ -43,14 +43,29 @@
     .nn-cloud-conflict-group { border:1px solid var(--glass-border); border-radius:10px; padding:10px; }
     .nn-cloud-conflict-group > summary { cursor:pointer; display:flex; align-items:center; gap:9px; padding:3px 2px 9px; }
     .nn-cloud-conflict-group .nn-cloud-conflicts { margin-top:6px; }
-    .nn-cloud-recovery-dialog { width:min(540px,calc(100vw - 28px)); max-width:540px; padding:0; border:1px solid var(--glass-border); border-radius:14px; background:var(--panel-bg); color:var(--text-main); box-shadow:0 24px 80px rgba(0,0,0,.35); }
-    .nn-cloud-recovery-dialog::backdrop { background:rgba(3,10,17,.68); backdrop-filter:blur(4px); }
-    .nn-cloud-recovery-dialog-inner { padding:20px; }
-    .nn-cloud-recovery-dialog h2 { margin:0 0 7px; font-size:1.1rem; }
-    .nn-cloud-recovery-dialog p { margin:0 0 14px; }
+    .nn-cloud-recovery-dialog,.nn-cloud-action-dialog {
+      position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); margin:0;
+      max-height:calc(100dvh - 28px); overflow-y:auto; box-sizing:border-box;
+      border:1px solid var(--glass-border); border-radius:14px;
+      background:var(--panel-bg); color:var(--text-main); box-shadow:0 24px 80px rgba(0,0,0,.38);
+    }
+    .nn-cloud-recovery-dialog[open],.nn-cloud-action-dialog[open] { display:block; }
+    .nn-cloud-recovery-dialog { width:min(540px,calc(100vw - 28px)); max-width:540px; padding:0; }
+    .nn-cloud-action-dialog { width:min(580px,calc(100vw - 28px)); max-width:580px; padding:0; }
+    .nn-cloud-recovery-dialog::backdrop,.nn-cloud-action-dialog::backdrop { background:rgba(3,10,17,.72); backdrop-filter:blur(5px); }
+    .nn-cloud-recovery-dialog-inner,.nn-cloud-action-dialog-inner { padding:22px; }
+    .nn-cloud-recovery-dialog h2,.nn-cloud-action-dialog h2 { margin:0 0 10px; font-size:1.12rem; }
+    .nn-cloud-recovery-dialog p,.nn-cloud-action-dialog p { margin:0 0 14px; line-height:1.55; }
     .nn-cloud-recovery-dialog-actions { display:grid; gap:8px; }
-    .nn-cloud-recovery-dialog .nn-cloud-danger { border-color:rgba(220,105,105,.55); color:var(--text-main); font-weight:700; }
+    .nn-cloud-recovery-dialog .nn-cloud-danger,.nn-cloud-action-dialog .nn-cloud-danger { border-color:rgba(220,105,105,.6); color:var(--text-main); font-weight:750; }
     .nn-cloud-recovery-dialog .nn-cloud-dismiss { margin-top:10px; width:100%; }
+    .nn-cloud-action-confirm-warning { padding:11px 12px; border:1px solid rgba(220,105,105,.38); border-radius:9px; background:rgba(220,105,105,.07); }
+    .nn-cloud-action-confirm-label { display:grid; gap:7px; margin-top:16px; color:var(--text-main); font-size:var(--text-sm); font-weight:650; }
+    .nn-cloud-action-confirm-label strong { color:var(--accent); font-family:ui-monospace,monospace; letter-spacing:.04em; }
+    .nn-cloud-action-confirm-label input { width:100%; box-sizing:border-box; padding:11px 12px; border:1px solid var(--glass-border); border-radius:9px; background:var(--field-surface); color:var(--text-main); font:inherit; font-size:16px; }
+    .nn-cloud-action-confirm-buttons { display:flex; justify-content:flex-end; gap:9px; margin-top:18px; }
+    .nn-cloud-action-confirm-buttons button { min-width:108px; }
+    .nn-cloud-action-confirm-buttons button:disabled { opacity:.45; cursor:not-allowed; }
     .nn-cloud-recovery-checkpoint { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; margin:10px 0 14px; border:1px solid var(--glass-border); border-radius:9px; }
     .nn-cloud-recovery-checkpoint p { margin:0; }
     .nn-cloud-recovery-checkpoint button { border-color:rgba(220,105,105,.55); }
@@ -133,6 +148,22 @@
       </div>
       <p id="obsRecoveryAvailability" class="nn-muted" hidden></p>
       <button id="obsRecoveryDismiss" class="nn-cloud-dismiss" type="button">Not now</button>
+    </div>
+  </dialog>
+
+  <dialog id="obsActionConfirmDialog" class="nn-cloud-action-dialog" aria-labelledby="obsActionConfirmTitle" aria-describedby="obsActionConfirmImpact obsActionConfirmWarning">
+    <div class="nn-cloud-action-dialog-inner">
+      <h2 id="obsActionConfirmTitle">Confirm recovery action</h2>
+      <p id="obsActionConfirmImpact"></p>
+      <p id="obsActionConfirmWarning" class="nn-cloud-action-confirm-warning"></p>
+      <label class="nn-cloud-action-confirm-label" for="obsActionConfirmInput">
+        <span>Type <strong id="obsActionConfirmPhrase"></strong> to authorise this action</span>
+        <input id="obsActionConfirmInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <div class="nn-cloud-action-confirm-buttons">
+        <button id="obsActionConfirmCancel" type="button">Cancel</button>
+        <button id="obsActionConfirmButton" class="nn-cloud-danger" type="button" disabled>Confirm</button>
+      </div>
     </div>
   </dialog>
 
