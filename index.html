@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#0b1f17" id="themeColorMeta" />
+<meta name="theme-color" content="#f5f7fa" id="themeColorMeta" />
 <title>NeuroNet</title>
 <script>
-  // Apply the saved palette, surface mode and ambience before first paint so
-  // a refresh never flashes the default green/dark state.
+  // Apply saved preferences before first paint. Fresh browser profiles use
+  // the neutral Graphite/light appearance; explicit user choices always win.
   (() => {
     const themes = {
       forest: { dark: "#0b1f17", light: "#f6f8f7" },
@@ -16,9 +16,9 @@
       ember: { dark: "#1a1210", light: "#faf7f3" }
     };
     const root = document.documentElement;
-    let id = "forest";
-    let mode = "dark";
-    let neural = "on";
+    let id = "graphite";
+    let mode = "light";
+    let neural = "off";
     try {
       const savedTheme = localStorage.getItem("neuronet:theme");
       if (savedTheme && themes[savedTheme]) id = savedTheme;
