@@ -380,6 +380,15 @@ test("a refreshed tab can reclaim an unexpired lease left by a terminated tab", 
   assert.equal(await db.releaseSyncLock("terminated-page"), false);
   assert.equal(await db.renewSyncLock("refreshed-page"), true);
   assert.equal(await db.releaseSyncLock("refreshed-page"), true);
+
+  // A suspended tab can renew its own expired lease if no other tab has
+  // claimed it in the meantime.
+  await db.setSyncState("syncLock", {
+    owner: "suspended-but-still-active",
+    expiresAt: Date.now() - 1
+  });
+  assert.equal(await db.renewSyncLock("suspended-but-still-active"), true);
+  assert.equal(await db.releaseSyncLock("suspended-but-still-active"), true);
 });
 
 
