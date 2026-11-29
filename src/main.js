@@ -832,14 +832,18 @@ function getSavedThemeId() {
 
 function getSavedMode() {
   try {
-    return localStorage.getItem(MODE_KEY) === "dark" ? "dark" : "light";
+    const saved = localStorage.getItem(MODE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return THEMES.some((theme) => theme.id === localStorage.getItem(THEME_KEY)) ? "dark" : "light";
   } catch { /* storage can be unavailable */ }
   return "light";
 }
 
 function getSavedNeural() {
   try {
-    return localStorage.getItem(NEURAL_KEY) === "on";
+    const saved = localStorage.getItem(NEURAL_KEY);
+    if (saved === "on" || saved === "off") return saved === "on";
+    return THEMES.some((theme) => theme.id === localStorage.getItem(THEME_KEY));
   } catch { /* storage can be unavailable */ }
   return false;
 }
