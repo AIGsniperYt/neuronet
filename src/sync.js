@@ -4,6 +4,7 @@ import {
   getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
+  getLocalSyncReplacementBundle, clearSyncQueueEntries,
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
   acquireSyncLock, renewSyncLock, releaseSyncLock
 } from "./db.js";
@@ -288,7 +289,7 @@ async function pullChanges() {
 }
 
 
-async function restoreSnapshot() {
+async function restoreSnapshot({ authoritative = false, queueToken = null } = {}) {
   emitStatus("snapshotting");
   const snapshot = await post("snapshot/start");
   if (!snapshot.snapshotId || !Number.isSafeInteger(Number(snapshot.revision)) || Number(snapshot.revision) < 0 ||
@@ -332,11 +333,13 @@ async function restoreSnapshot() {
     }
 
     if (!finished) throw new Error("Cloud snapshot exceeded the maximum recovery page count.");
+    if (queueToken) await clearSyncQueueEntries(queueToken);
     const summary = await completeSyncSnapshot(
       snapshot.snapshotId,
       Number(snapshot.revision),
       Number(snapshot.lastCompactedAt) || 0,
-      Number(snapshot.baselineRevision)
+      Number(snapshot.baselineRevision),
+      { authoritative }
     );
     try {
       await post("snapshot/finish", { snapshotId: snapshot.snapshotId });
@@ -568,6 +571,244 @@ async function runSync(user) {
       // A stale lock has a bounded expiry and cannot invalidate local data.
     }
   }
+}
+
+async function assertSyncAccount(user) {
+  if (!user || !user.id) {
+    throw new Error("The signed-in account has no stable account ID. Please sign in again.");
+  }
+  const accountId = String(user.id);
+  const activeAccount = await getSyncState("activeAccount");
+  if (activeAccount && activeAccount !== accountId) {
+    throw new Error("This device's local NeuroNet data is associated with a different Google account. Sign back into that account before synchronising.");
+  }
+  if (!activeAccount) await setSyncState("activeAccount", accountId);
+  return accountId;
+}
+
+function runExclusiveSyncAction(user, action) {
+  if (activeSync) {
+    return Promise.reject(new Error("Another cloud sync operation is already running. Let it finish before starting recovery."));
+  }
+  activeSync = (async () => {
+    if (!user || !user.id) {
+      throw new Error("The signed-in account has no stable account ID. Please sign in again.");
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new Error("You're offline. Your local data remains safe.");
+    }
+    await waitForBackendReady();
+    const accountId = await assertSyncAccount(user);
+    const acquired = await acquireSyncLock(SYNC_LOCK_OWNER);
+    if (!acquired) {
+      throw new Error("Another browser tab is already synchronising. Close or finish that sync, then retry recovery.");
+    }
+    try {
+      return await action(accountId);
+    } finally {
+      try { await releaseSyncLock(SYNC_LOCK_OWNER); } catch {}
+    }
+  })()
+    .catch((error) => {
+      emitStatus("error", { message: error?.message || "Cloud recovery failed." });
+      throw error;
+    })
+    .finally(() => { activeSync = null; });
+  return activeSync;
+}
+
+function collectReplacementRecords(bundle) {
+  const records = [];
+  for (const [collection, rows] of Object.entries(bundle?.records || {})) {
+    for (const record of rows || []) {
+      if (!record || typeof record.id !== "string" || !record.id) {
+        throw new Error("A local " + collection + " record has no valid ID. Nothing was sent to the cloud.");
+      }
+      records.push({ collection, recordId: String(record.id), payload: record });
+    }
+  }
+  return records;
+}
+
+function splitReplacementBatches(records) {
+  const batches = [];
+  let current = [];
+  let bytes = 2;
+  for (const record of records) {
+    const itemBytes = new TextEncoder().encode(JSON.stringify(record)).byteLength + 1;
+    if (itemBytes > 420 * 1024) {
+      throw new Error("A local record is too large to send as part of a full cloud replacement.");
+    }
+    if (current.length && (current.length >= 40 || bytes + itemBytes > 400 * 1024)) {
+      batches.push(current);
+      current = [];
+      bytes = 2;
+    }
+    current.push(record);
+    bytes += itemBytes;
+  }
+  if (current.length) batches.push(current);
+  return batches;
+}
+
+async function actionSummary(accountId, extra = {}) {
+  const [cloud, pending, conflicts, localRecordCount] = await Promise.all([
+    post("inspect", {}, false),
+    getSyncOutbox(100),
+    getSyncConflicts(),
+    localRecordCount()
+  ]);
+  await setSyncState("initialized:" + accountId, true);
+  const summary = {
+    pulled: 0,
+    pushed: 0,
+    conflicts: conflicts.length,
+    pending: pending.length,
+    cloudRevision: Number(cloud.revision) || 0,
+    cloudRecordCount: Number(cloud.liveRecordCount) || 0,
+    localRecordCount,
+    pullCursor: await getSyncCursor(),
+    ...extra
+  };
+  emitStatus(summary.conflicts ? "conflict" : summary.pending ? "pending" : "synced", summary);
+  return summary;
+}
+
+async function replaceCloudWithLocalUnlocked(accountId) {
+  const cloud = await post("inspect", {}, false);
+  const bundle = await getLocalSyncReplacementBundle();
+  const records = collectReplacementRecords(bundle);
+  const batches = splitReplacementBatches(records);
+  const replacementId = crypto.randomUUID();
+  let committed = false;
+
+  try {
+    await post("replacement/start", {
+      replacementId,
+      expectedRevision: Number(cloud.revision) || 0,
+      expectedRecordCount: records.length
+    });
+    emitStatus("syncing", {
+      phase: "replacing",
+      completed: 0,
+      total: records.length,
+      replacement: "local-to-cloud"
+    });
+
+    let staged = 0;
+    for (const batch of batches) {
+      await post("replacement/stage", { replacementId, records: batch });
+      staged += batch.length;
+      emitStatus("syncing", {
+        phase: "replacing",
+        completed: staged,
+        total: records.length,
+        replacement: "local-to-cloud"
+      });
+    }
+
+    const result = await post("replacement/finish", { replacementId });
+    committed = true;
+
+    // Drop only the queue/conflict entries captured with this exact local
+    // snapshot. Edits made while replacement was uploading receive new IDs
+    // and remain queued for ordinary conflict-safe sync.
+    const restored = await restoreSnapshot({ queueToken: bundle.queueToken });
+    await pullWithSnapshotRecovery();
+    const summary = await actionSummary(accountId, {
+      replacement: true,
+      checkpointId: result.checkpointId,
+      checkpointCreatedAt: result.checkpointCreatedAt,
+      snapshotRestored: true,
+      snapshotRecords: Number(restored.recordCount) || 0
+    });
+    return summary;
+  } catch (error) {
+    if (!committed) {
+      try { await post("replacement/abort", { replacementId }); } catch {}
+    }
+    if (committed) {
+      throw new Error(
+        "The cloud replacement was committed and its recovery checkpoint was saved, " +
+        "but this device could not finish refreshing from the cloud: " +
+        (error?.message || "unknown error") +
+        ". Run ordinary Sync to bring this device up to date."
+      );
+    }
+    throw error;
+  }
+}
+
+async function restoreCloudToDeviceUnlocked(accountId) {
+  const bundle = await getLocalSyncReplacementBundle();
+  emitStatus("snapshotting", { replacement: "cloud-to-local" });
+  try {
+    const restored = await restoreSnapshot({
+      authoritative: true,
+      queueToken: bundle.queueToken
+    });
+    await pullWithSnapshotRecovery();
+    return actionSummary(accountId, {
+      restoredFromCloud: true,
+      snapshotRestored: true,
+      snapshotRecords: Number(restored.recordCount) || 0
+    });
+  } catch (error) {
+    throw new Error(
+      "The cloud copy was not changed. This device may be partly refreshed; run Sync again to retry the cloud restore: " +
+      (error?.message || "unknown error")
+    );
+  }
+}
+
+async function undoCloudReplacementUnlocked(accountId, checkpointId) {
+  const bundle = await getLocalSyncReplacementBundle();
+  const cloud = await post("inspect", {}, false);
+  const checkpoint = cloud.replacementCheckpoint;
+  if (!checkpoint || checkpoint.checkpointId !== checkpointId) {
+    throw new Error("That recovery checkpoint is no longer the current one. Refresh Cloud Sync and inspect the latest state.");
+  }
+
+  const undo = await post("replacement/undo", {
+    undoId: crypto.randomUUID(),
+    checkpointId,
+    expectedRevision: Number(cloud.revision) || 0
+  });
+
+  try {
+    const restored = await restoreSnapshot({
+      authoritative: true,
+      queueToken: bundle.queueToken
+    });
+    await pullWithSnapshotRecovery();
+    return actionSummary(accountId, {
+      rollbackCompleted: true,
+      snapshotRestored: true,
+      snapshotRecords: Number(restored.recordCount) || 0,
+      restoredCloudRecords: Number(undo.recordCount) || 0
+    });
+  } catch (error) {
+    throw new Error(
+      "The previous cloud dataset was restored and the one-step checkpoint was consumed, " +
+      "but this device could not finish refreshing: " + (error?.message || "unknown error") +
+      ". Run ordinary Sync to catch up."
+    );
+  }
+}
+
+export function forcePushLocalToCloud(user = (typeof window !== "undefined" ? window.currentUser : null)) {
+  return runExclusiveSyncAction(user, replaceCloudWithLocalUnlocked);
+}
+
+export function restoreCloudToDevice(user = (typeof window !== "undefined" ? window.currentUser : null)) {
+  return runExclusiveSyncAction(user, restoreCloudToDeviceUnlocked);
+}
+
+export function undoLastCloudReplacement(
+  checkpointId,
+  user = (typeof window !== "undefined" ? window.currentUser : null)
+) {
+  return runExclusiveSyncAction(user, (accountId) => undoCloudReplacementUnlocked(accountId, checkpointId));
 }
 
 export async function getCloudSyncMetrics() {
