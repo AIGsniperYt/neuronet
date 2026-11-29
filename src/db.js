@@ -3469,6 +3469,19 @@ export function saveSyncConflict(conflict) {
   });
 }
 
+export async function resolveAllSyncConflicts(choice) {
+  if (choice !== "local" && choice !== "remote") {
+    throw new Error("Choice must be local or remote");
+  }
+  const conflicts = await getSyncConflicts();
+  let resolved = 0;
+  for (const conflict of conflicts) {
+    await resolveSyncConflict(conflict.collection, conflict.recordId, choice);
+    resolved += 1;
+  }
+  return resolved;
+}
+
 export function getSyncConflicts() {
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("syncConflicts")) return resolve([]);
