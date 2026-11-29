@@ -40,6 +40,11 @@
     .nn-cloud-badge[data-state="conflict"],.nn-cloud-badge[data-state="error"] { color:#e7aa70; }
     .nn-cloud-badge[data-state="pending"] { color:var(--text-muted); }
     .nn-cloud-conflicts { display:grid; gap:8px; }
+    .nn-cloud-conflict-group { border:1px solid var(--glass-border); border-radius:10px; padding:10px; }
+    .nn-cloud-conflict-group > summary { cursor:pointer; display:flex; align-items:center; gap:9px; padding:3px 2px 9px; }
+    .nn-cloud-conflict-group .nn-cloud-conflicts { margin-top:6px; }
+    .nn-cloud-bulk-actions { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+    .nn-cloud-bulk-actions button { font-weight:650; }
     .nn-cloud-conflict { border:1px solid var(--glass-border); border-radius:10px; padding:12px; }
     .nn-cloud-conflict pre { max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:9px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); font-size:var(--text-xs); }
     .nn-cloud-conflict-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -60,7 +65,7 @@
   <header class="nn-cloud-head">
     <div>
       <h1>Cloud Sync</h1>
-      <p>See which changes are queued on this device, which have been acknowledged by the cloud, and what needs attention.</p>
+      <p>Compare this device with the cloud, see what is still waiting, and resolve any competing edits.</p>
     </div>
     <div class="nn-cloud-actions">
       <button id="obsSyncNow" type="button" class="nn-cloud-primary"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Sync now</button>
@@ -76,7 +81,7 @@
 
   <div class="nn-cloud-grid" id="obsSummary">
     <div class="nn-cloud-card"><span class="nn-cloud-label">Waiting to sync</span><strong class="nn-cloud-value">—</strong></div>
-    <div class="nn-cloud-card"><span class="nn-cloud-label">Acknowledged records</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Records in the cloud</span><strong class="nn-cloud-value">—</strong></div>
     <div class="nn-cloud-card"><span class="nn-cloud-label">Conflicts</span><strong class="nn-cloud-value">—</strong></div>
     <div class="nn-cloud-card"><span class="nn-cloud-label">Cloud revision</span><strong class="nn-cloud-value">—</strong></div>
   </div>
@@ -110,7 +115,11 @@
 
   <section id="obsConflictSection" class="nn-cloud-panel nn-cloud-section" hidden>
     <h2>Conflicts requiring a decision</h2>
-    <p>Both copies are preserved. Choose which version should win; inspect the contents before deciding.</p>
+    <p>Choose per record, or resolve the whole batch at once. Keeping local copies queues them for upload; using cloud copies replaces or deletes the local version.</p>
+    <div class="nn-cloud-bulk-actions">
+      <button id="obsKeepAllLocal" type="button">Keep all local copies</button>
+      <button id="obsUseAllCloud" type="button">Use all cloud copies</button>
+    </div>
     <div id="obsConflictList" class="nn-cloud-conflicts"></div>
   </section>
 
