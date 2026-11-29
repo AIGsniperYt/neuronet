@@ -3808,6 +3808,7 @@ export function stageSyncSnapshotPage(snapshotId, records = []) {
 export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, baselineRevision = 0, options = {}) {
   const authoritative = options?.authoritative === true;
   const queueToken = options?.queueToken || null;
+  const replacementBase = options?.replacementBase || null;
   if (queueToken && (!Array.isArray(queueToken.outbox) || !Array.isArray(queueToken.conflicts))) {
     return Promise.reject(new Error("Invalid sync replacement queue token"));
   }
@@ -3931,6 +3932,15 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
         const pendingByKey = new Map(data.outbox.map((item) => [item.key, item]));
         const metaByKey = new Map(data.meta.map((item) => [item.key, item]));
         const conflictByKey = new Map(data.conflicts.map((item) => [item.key, item]));
+        const replacementBaseByKey = new Map();
+        if (replacementBase && typeof replacementBase === "object") {
+          for (const [collection, rows] of Object.entries(replacementBase)) {
+            if (!SYNC_COLLECTIONS.has(collection) || !Array.isArray(rows)) continue;
+            for (const record of rows) {
+              if (record?.id != null) replacementBaseByKey.set(syncRecordKey(collection, record.id), record);
+            }
+          }
+        }
         const localByKey = new Map();
 
         for (const collection of names) {
@@ -3999,7 +4009,13 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
               const remoteVersion = Number(remote.version || 0);
               const remoteUnchangedSinceLocalBase = knownVersion > 0 &&
                 remoteVersion === knownVersion;
-              if (remoteUnchangedSinceLocalBase && !existingConflict) {
+              // During a Force Push, this device's own replacement changes
+              // server versions. If the remote row still equals the exact
+              // pre-capture dataset that was force-pushed, a newer local edit
+              // is based on that data, not on a competing device's write.
+              const remoteMatchesReplacementBase = replacementBaseByKey.has(key) &&
+                syncPayloadsEqual(replacementBaseByKey.get(key), remote.payload);
+              if ((remoteUnchangedSinceLocalBase || remoteMatchesReplacementBase) && !existingConflict) {
                 outbox.put({ ...pending, blocked: false });
                 conflicts.delete(key);
                 conflictByKey.delete(key);
