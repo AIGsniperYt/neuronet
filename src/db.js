@@ -22,6 +22,24 @@ function emitDBChange(detail) {
 }
 
 const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments"]);
+const SYNC_DB_CHANGE_TYPES = new Set([
+  "upsert", "bulk-upsert", "delete",
+  "upsert-quote", "bulk-upsert-quote", "delete-quote",
+  "upsert-cue", "bulk-upsert-cue", "delete-cue",
+  "upsert-card", "bulk-upsert-card", "delete-card",
+  "upsert-deck", "bulk-upsert-deck", "delete-deck",
+  "upsert-heap", "bulk-upsert-heap", "delete-heap",
+  "upsert-task", "bulk-upsert-task", "delete-task",
+  "upsert-commitment", "bulk-upsert-commitment", "delete-commitment",
+  "sync-conflict-resolved"
+]);
+
+export function isCloudSyncRelevantChange(detail) {
+  if (!detail || detail.remote) return false;
+  if (detail.type === "clear") return SYNC_COLLECTIONS.has(detail.store);
+  if (!SYNC_DB_CHANGE_TYPES.has(detail.type)) return false;
+  return !detail.store || SYNC_COLLECTIONS.has(detail.store);
+}
 function syncRecordKey(collection, recordId) { return collection + "\u001f" + String(recordId); }
 function mutationTransaction(storeName) {
   const names = Array.isArray(storeName) ? storeName : [storeName];
@@ -2290,7 +2308,24 @@ function readAll(storeName) {
   return new Promise((resolve, reject) => { const tx = db.transaction(storeName, "readonly"); const req = tx.objectStore(storeName).getAll(); req.onsuccess = () => resolve(req.result || []); req.onerror = () => reject(req.error); });
 }
 function writeRows(storeName, rows, mode = "readwrite") {
-  return new Promise((resolve, reject) => { const tx = mode === "readwrite" && SYNC_COLLECTIONS.has(storeName) ? mutationTransaction(storeName) : db.transaction(storeName, mode); const store = tx.objectStore(storeName); for (const row of rows) { store.put(row); queueSyncUpsert(tx, storeName, row); } tx.oncomplete = () => resolve(rows); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
+  return new Promise((resolve, reject) => {
+    const tx = mode === "readwrite" && SYNC_COLLECTIONS.has(storeName)
+      ? mutationTransaction(storeName)
+      : db.transaction(storeName, mode);
+    const store = tx.objectStore(storeName);
+    for (const row of rows) {
+      store.put(row);
+      queueSyncUpsert(tx, storeName, row);
+    }
+    tx.oncomplete = () => {
+      if (rows.length && SYNC_COLLECTIONS.has(storeName)) {
+        emitDBChange({ type: "bulk-upsert", store: storeName, ids: rows.map((row) => row.id) });
+      }
+      resolve(rows);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
 }
 export async function getAllSubjects() { return (await readAll("subjects")).sort(compareSubjectRecords); }
 export async function getSubject(id) { const all = await getAllSubjects(); return all.find((s) => s.id === id) || null; }
@@ -2298,7 +2333,20 @@ export async function getSubjectByKey(key) { const all = await getAllSubjects();
 export async function resolveSubject(idOrKey) { return await getSubject(idOrKey) || await getSubjectByKey(idOrKey); }
 export async function getSubjects() { return getAllSubjects(); }
 export async function addSubjects(records = []) { return writeRows("subjects", records.map((record) => ({ ...record, keyNorm: String(record.key || "").trim().toLocaleLowerCase() }))); }
-export async function clearSubjects() { return new Promise((resolve, reject) => { const tx = mutationTransaction("subjects"); const store = tx.objectStore("subjects"); queueSyncClear(tx, "subjects", store); store.clear(); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); }
+export async function clearSubjects() {
+  return new Promise((resolve, reject) => {
+    const tx = mutationTransaction("subjects");
+    const store = tx.objectStore("subjects");
+    queueSyncClear(tx, "subjects", store);
+    store.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "subjects" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
 export async function addSubject(nameOrOptions) {
   const parsed = typeof nameOrOptions === "string" ? parseSubjectName(nameOrOptions) : { name: nameOrOptions?.name || "", level: nameOrOptions?.level || "" };
   const key = subjectKey(parsed.name, parsed.level); if (!key) throw new Error("Subject name is required");
@@ -2350,7 +2398,18 @@ export async function deleteSubject(idOrKey) {
     ...quotes.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteQuote(r.id)),
     ...cues.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteCue(r.id))
   ]);
-  await new Promise((resolve, reject) => { const tx = mutationTransaction("subjects"); queueSyncDelete(tx, "subjects", subject.id); tx.objectStore("subjects").delete(subject.id); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); return subject;
+  await new Promise((resolve, reject) => {
+    const tx = mutationTransaction("subjects");
+    queueSyncDelete(tx, "subjects", subject.id);
+    tx.objectStore("subjects").delete(subject.id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete", store: "subjects", ids: [subject.id] });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+  return subject;
 }
 export async function mergeSubjects(sourceId, targetId) {
   const source = await resolveSubject(sourceId); const target = await resolveSubject(targetId); if (!source || !target || source.id === target.id) return target;
