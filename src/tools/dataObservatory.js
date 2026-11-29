@@ -154,7 +154,7 @@ export async function initDataObservatory() {
       } else if (latestCloudMetrics.replacementEnabled !== true) {
         recoveryAvailability.hidden = false;
         recoveryAvailability.textContent =
-          "Force Push and one-step rollback are not enabled on the cloud yet. Apply worker/migrations/0004_account_replacement_recovery.sql to the existing D1 database. Restore from cloud remains available.";
+          "Force Push and one-step rollback are not enabled on the cloud yet. Apply worker/migrations/0004_account_replacement_recovery.sql to the existing D1 database, then redeploy the latest worker/src/index.js. Restore from cloud remains available.";
       } else {
         recoveryAvailability.hidden = true;
         recoveryAvailability.textContent = "";
