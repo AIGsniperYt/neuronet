@@ -159,9 +159,13 @@ async function withSyncLock(action) {
         if (!acquired) {
           throw new Error("Unable to claim the local sync lease while holding the browser lock.");
         }
+        const heartbeat = setInterval(() => {
+          renewSyncLock(SYNC_LOCK_OWNER).catch(() => {});
+        }, FALLBACK_LOCK_HEARTBEAT_MS);
         try {
           return { acquired: true, value: await action() };
         } finally {
+          clearInterval(heartbeat);
           try { await releaseSyncLock(SYNC_LOCK_OWNER); } catch {}
         }
       }
