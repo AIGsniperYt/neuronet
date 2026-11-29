@@ -3908,11 +3908,11 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
             }
             return true;
           });
-          data.outbox = data.outbox.filter((entry) => {
+          data.outbox = data.outbox.flatMap((entry) => {
             const expectedOperationId = outboxTokens.get(entry.key);
             if (expectedOperationId && String(entry.operationId || "") === expectedOperationId) {
               outbox.delete(entry.key);
-              return false;
+              return [];
             }
             // An edit made after capture replaces the blocked operation with
             // a new ID. Once its captured conflict is removed, let the new edit
@@ -3922,9 +3922,9 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
               const unblocked = { ...entry };
               delete unblocked.blocked;
               outbox.put(unblocked);
-              return true;
+              return [unblocked];
             }
-            return true;
+            return [entry];
           });
         }
 
