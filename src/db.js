@@ -3469,25 +3469,6 @@ export function saveSyncConflict(conflict) {
   });
 }
 
-export async function resolveAllSyncConflicts(choice) {
-  if (choice !== "local" && choice !== "remote") {
-    throw new Error("Choice must be local or remote");
-  }
-  const conflicts = await getSyncConflicts();
-  const actionable = choice === "remote"
-    ? conflicts.filter((conflict) => {
-        const remote = conflict.remoteChange || {};
-        return remote.type === "delete" || !!remote.payload;
-      })
-    : conflicts;
-  let resolved = 0;
-  for (const conflict of actionable) {
-    await resolveSyncConflict(conflict.collection, conflict.recordId, choice);
-    resolved += 1;
-  }
-  return resolved;
-}
-
 export function getSyncConflicts() {
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("syncConflicts")) return resolve([]);
@@ -3495,6 +3476,86 @@ export function getSyncConflicts() {
     const request = tx.objectStore("syncConflicts").getAll();
     request.onsuccess = () => resolve(request.result || []);
     request.onerror = () => reject(request.error);
+  });
+}
+
+export function getLocalSyncReplacementBundle() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncOutbox") ||
+        !db.objectStoreNames.contains("syncConflicts")) {
+      return reject(new Error("Cloud replacement storage is unavailable"));
+    }
+    const collections = [...SYNC_COLLECTIONS];
+    const tx = db.transaction([...collections, "syncOutbox", "syncConflicts"], "readonly");
+    const requests = new Map();
+    for (const collection of collections) {
+      requests.set(collection, tx.objectStore(collection).getAll());
+    }
+    requests.set("outbox", tx.objectStore("syncOutbox").getAll());
+    requests.set("conflicts", tx.objectStore("syncConflicts").getAll());
+
+    const result = { records: {}, queueToken: { outbox: [], conflicts: [] } };
+    for (const [key, request] of requests) {
+      request.onsuccess = () => {
+        const rows = request.result || [];
+        if (key === "outbox") {
+          result.queueToken.outbox = rows.map((entry) => ({
+            key: entry.key,
+            operationId: String(entry.operationId || "")
+          }));
+        } else if (key === "conflicts") {
+          result.queueToken.conflicts = rows.map((entry) => ({
+            key: entry.key,
+            operationId: String(entry.localOperation?.operationId || ""),
+            updatedAt: Number(entry.updatedAt) || 0
+          }));
+        } else {
+          result.records[key] = rows;
+        }
+      };
+      request.onerror = () => reject(request.error);
+    }
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to capture the local replacement dataset"));
+  });
+}
+
+export function clearSyncQueueEntries(queueToken) {
+  if (!queueToken || !Array.isArray(queueToken.outbox) || !Array.isArray(queueToken.conflicts)) {
+    return Promise.reject(new Error("Invalid sync replacement queue token"));
+  }
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncOutbox") ||
+        !db.objectStoreNames.contains("syncConflicts")) {
+      return reject(new Error("Cloud replacement storage is unavailable"));
+    }
+    const tx = db.transaction(["syncOutbox", "syncConflicts"], "readwrite");
+    const outbox = tx.objectStore("syncOutbox");
+    const conflicts = tx.objectStore("syncConflicts");
+
+    for (const entry of queueToken.outbox) {
+      if (!entry?.key || !entry.operationId) continue;
+      const request = outbox.get(entry.key);
+      request.onsuccess = () => {
+        if (request.result?.operationId === entry.operationId) outbox.delete(entry.key);
+      };
+    }
+    for (const entry of queueToken.conflicts) {
+      if (!entry?.key) continue;
+      const request = conflicts.get(entry.key);
+      request.onsuccess = () => {
+        const current = request.result;
+        const sameOperation = entry.operationId
+          ? String(current?.localOperation?.operationId || "") === entry.operationId
+          : Number(current?.updatedAt || 0) === entry.updatedAt;
+        if (current && sameOperation) conflicts.delete(entry.key);
+      };
+    }
+
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to clear replaced sync operations"));
   });
 }
 
@@ -3782,7 +3843,8 @@ export function stageSyncSnapshotPage(snapshotId, records = []) {
   });
 }
 
-export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, baselineRevision = 0) {
+export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, baselineRevision = 0, options = {}) {
+  const authoritative = options?.authoritative === true;
   const snapshotRevision = Number(revision);
   const snapshotCompactedAt = Number(compactedAt) || 0;
   const snapshotBaselineRevision = Number(baselineRevision) || 0;
@@ -3976,7 +4038,10 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
             });
             writeMeta(key, local.collection, local.record.id, 0, snapshotRevision);
             conflictCount += 1;
-          } else if (Number(recordMeta?.serverVersion || 0) > 0) {
+          } else if (authoritative || Number(recordMeta?.serverVersion || 0) > 0) {
+            // In explicit cloud-authoritative recovery, unqueued local-only
+            // records are discarded too. New edits made during the download
+            // have an outbox row and are skipped above, so they remain safe.
             recordStore.delete(String(local.record.id));
             writeMeta(key, local.collection, local.record.id, 0, snapshotRevision);
             removed += 1;
