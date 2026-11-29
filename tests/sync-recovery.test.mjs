@@ -407,6 +407,15 @@ test("replacement snapshot clears only captured queue entries atomically and pre
       version: 1,
       revision: 12,
       updatedAt: Date.now()
+    }, {
+      collection: "nodes",
+      recordId: "replacement-edit",
+      // This is the exact pre-capture row Force Push just wrote. The newer
+      // local edit should be rebased onto it, not marked as a competing edit.
+      payload: bundle.records.nodes[0],
+      version: 3,
+      revision: 12,
+      updatedAt: Date.now()
     }]);
 
     const summary = await db.completeSyncSnapshot(
@@ -414,9 +423,9 @@ test("replacement snapshot clears only captured queue entries atomically and pre
       12,
       0,
       7,
-      { queueToken: bundle.queueToken }
+      { queueToken: bundle.queueToken, replacementBase: bundle.records }
     );
-    assert.equal(summary.recordCount, 1);
+    assert.equal(summary.recordCount, 2);
     assert.equal((await db.getSyncConflicts()).length, 0);
 
     const currentOutbox = (await db.getSyncOutbox(100))
