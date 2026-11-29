@@ -520,14 +520,20 @@ export async function initDataObservatory() {
     setNotice("Starting guarded cloud recovery…", "syncing");
     liveStatus = { status: "syncing", phase: "replacing", at: Date.now() };
     updateProgress(liveStatus);
+    let finalMessage = successMessage;
+    let finalState = "synced";
     try {
       await action();
-      setNotice(successMessage, "synced");
     } catch (error) {
-      setNotice(error?.message || "Cloud recovery failed. Your local data remains on this device.", "error");
+      finalMessage = error?.message || "Cloud recovery failed. Your local data remains on this device.";
+      finalState = "error";
     } finally {
       liveStatus = null;
       await refresh();
+      // Refresh rebuilds the ordinary sync notice. Keep the recovery result
+      // visible afterwards so a failed replacement is never hidden by stale
+      // conflict/pending status.
+      setNotice(finalMessage, finalState);
     }
   }
 
@@ -600,6 +606,9 @@ export async function initDataObservatory() {
   };
   openRecoveryButton?.addEventListener("click", openRecovery);
   recoveryDismissButton?.addEventListener("click", () => recoveryDialog?.close());
+  recoveryDialog?.addEventListener("click", (event) => {
+    if (event.target === recoveryDialog) recoveryDialog.close();
+  });
   reviewConflictsButton?.addEventListener("click", () => {
     recoveryDialog?.close();
     conflictSection?.scrollIntoView({ behavior: "smooth", block: "start" });
