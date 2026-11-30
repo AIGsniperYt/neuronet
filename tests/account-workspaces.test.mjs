@@ -25,6 +25,7 @@ test("legacy account data is copied into its own database before a different acc
     subject: "Biology"
   });
   await db.setSyncState("activeAccount", "account-user-a");
+  await db.setSyncState("syncLock", { owner: "old-tab", expiresAt: Date.now() + 60000 });
 
   const switched = await db.switchDBToAccount("account-user-b");
   assert.equal(switched.changed, true);
@@ -46,12 +47,24 @@ test("legacy account data is copied into its own database before a different acc
     (await db.getAllNodes()).map((record) => record.id),
     ["legacy-user-a-record"]
   );
+  assert.equal(await db.getSyncState("syncLock"), null);
 
   await db.switchDBToAccount("account-user-b");
   assert.deepEqual(
     (await db.getAllNodes()).map((record) => record.id),
     ["account-b-record"]
   );
+
+  await db.switchDBToAccount("account-user-a");
+  const cleanup = await db.deleteCurrentAccountDatabase("account-user-a");
+  assert.equal(cleanup.deleted, "neuronet-account-account-user-a");
+  assert.equal(db.getCurrentDBName(), "neuronet-guest-local");
+  assert.deepEqual(await db.getAllNodes(), []);
+
+  db.closeDB();
+  await db.initDB("neuronet");
+  assert.deepEqual(await db.getAllNodes(), []);
+  db.closeDB();
 });
 
 test("an unowned local workspace is not silently assigned to an account", async () => {
@@ -76,6 +89,53 @@ test("an unowned local workspace is not silently assigned to an account", async 
   assert.deepEqual(
     (await db.getAllNodes()).map((record) => record.id),
     ["unclaimed-local-record"]
+  );
+
+  const claimed = await db.switchDBToAccount("account-user-c", {
+    claimCurrentWorkspace: true
+  });
+  assert.equal(claimed.migrated, true);
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["unclaimed-local-record"]
+  );
+
+  db.closeDB();
+  await db.initDB("neuronet-unclaimed-test");
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["unclaimed-local-record"]
+  );
+  db.closeDB();
+});
+
+
+
+test("guest cleanup deletes only the selected account database and opens a blank guest workspace", async () => {
+  await db.initDB("neuronet-account-account-user-d");
+  await db.setSyncState("activeAccount", "account-user-d");
+  await db.addNode({
+    id: "guest-cleanup-record",
+    type: "definition",
+    text: "This account's local data should be removed",
+    subject: "Biology"
+  });
+  values.set("neuronet.device-id.v1", "123e4567-e89b-42d3-a456-426614174000");
+
+  const result = await db.deleteCurrentAccountDatabase("account-user-d");
+  assert.equal(result.deleted, "neuronet-account-account-user-d");
+  assert.equal(db.getCurrentDBName(), "neuronet-guest-123e4567-e89b-42d3-a456-426614174000");
+  assert.deepEqual(await db.getAllNodes(), []);
+
+  db.closeDB();
+  await db.initDB("neuronet-account-account-user-d");
+  assert.deepEqual(await db.getAllNodes(), []);
+  db.closeDB();
+
+  await db.initDB("neuronet-account-account-user-b");
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["account-b-record"]
   );
   db.closeDB();
 });
