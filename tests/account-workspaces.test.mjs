@@ -25,6 +25,7 @@ test("legacy account data is copied into its own database before a different acc
     subject: "Biology"
   });
   await db.setSyncState("activeAccount", "account-user-a");
+  await db.setSyncState("syncLock", { owner: "old-tab", expiresAt: Date.now() + 60000 });
 
   const switched = await db.switchDBToAccount("account-user-b");
   assert.equal(switched.changed, true);
@@ -46,6 +47,7 @@ test("legacy account data is copied into its own database before a different acc
     (await db.getAllNodes()).map((record) => record.id),
     ["legacy-user-a-record"]
   );
+  assert.equal(await db.getSyncState("syncLock"), null);
 
   await db.switchDBToAccount("account-user-b");
   assert.deepEqual(
