@@ -1,6 +1,6 @@
-import { initDB, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
 import { syncLocalWithCloud, syncNow } from "./sync.js";
-import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders } from "./auth.js";
+import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
 import { dialog } from "./tools/dialog.js";
@@ -25,6 +25,7 @@ import { flushBoundaryCache } from "./tools/gradeBoundaries.js";
 import { SCHEMA_VERSION, assertCurrentDataset } from "./schema.js";
 import { initCanvas } from "./canvas.js";
 import { parseSubjectName, subjectKey, groupSubjectRecords, compareSubjectRecords } from "./subjectModel.js";
+import { getDeviceMode, setDeviceMode } from "./device.js";
 
 initCanvas();
 
@@ -41,6 +42,9 @@ window.DEMO_MODE = DEMO_MODE;
 const AUTH_ENABLED = true;
 const CLOUD_SYNC_ENABLED = true; // live Cloudflare bridge verified; begin controlled end-to-end acceptance
 window.CLOUD_SYNC_ENABLED = CLOUD_SYNC_ENABLED;
+window.neuronetAccountReady = false;
+window.neuronetDeviceMode = null;
+window.currentUser = null;
 const USE_AUTH = AUTH_ENABLED;
 const USE_CLOUD_SYNC = CLOUD_SYNC_ENABLED;
 if (USE_AUTH) {
@@ -348,7 +352,7 @@ async function fetchUser() {
 }
 
 function scheduleCloudSync() {
-  if (!USE_CLOUD_SYNC || !window.currentUser) return;
+  if (!USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
   clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(() => {
     syncNow(window.currentUser).catch((error) => {
@@ -362,12 +366,160 @@ async function backupLocalNodesToCloud() {
 }
 
 async function syncAfterLogin() {
-  if (!USE_CLOUD_SYNC || !window.currentUser) return;
+  if (!USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
   try {
     const summary = await syncLocalWithCloud(window.currentUser);
     console.info("[SYNC] Initial synchronisation complete:", summary);
   } catch (error) {
     console.warn("[SYNC] Initial synchronisation deferred:", error.message);
+  }
+}
+
+async function signOutAfterWorkspaceDeclined() {
+  const token = getAuthToken();
+  clearAuthToken();
+  window.currentUser = null;
+  window.neuronetAccountReady = false;
+  window.neuronetDeviceMode = null;
+  setProfileUI(null);
+  if (token) {
+    fetch(`${BACKEND}/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: "omit",
+      cache: "no-store"
+    }).catch(() => {});
+  }
+}
+
+async function prepareAccountWorkspace(user) {
+  const accountId = String(user?.id || "");
+  if (!accountId) throw new Error("The signed-in account has no stable local workspace ID.");
+
+  const activeOwner = await getSyncState("activeAccount");
+  const hasLocalData = await hasCurrentWorkspaceData();
+  let claimCurrentWorkspace = false;
+
+  if (activeOwner && String(activeOwner) !== accountId) {
+    const confirmed = await dialog.confirm(
+      `This browser currently has a local NeuroNet workspace associated with another account.
+
+Switch to ${user.email || user.name || "this account"}? The previous account's database will be kept separately on this device, and its data will not be mixed with this account.`,
+      "Switch workspace",
+      "primary",
+      "Keep current workspace"
+    );
+    if (!confirmed) {
+      await signOutAfterWorkspaceDeclined();
+      toast("Stayed in the existing local workspace. Sign in again when you're ready to switch accounts.");
+      return false;
+    }
+  } else if (!activeOwner && hasLocalData) {
+    const confirmed = await dialog.confirm(
+      `This browser contains local NeuroNet data that is not yet linked to an account.
+
+Associate that existing workspace with ${user.email || user.name || "this account"}? Its local records and sync queue will move together into the account's separate workspace.`,
+      "Use this workspace",
+      "primary",
+      "Keep local only"
+    );
+    if (!confirmed) {
+      await signOutAfterWorkspaceDeclined();
+      toast("Your unlinked local workspace was left untouched.");
+      return false;
+    }
+    claimCurrentWorkspace = true;
+  }
+
+  const result = await switchDBToAccount(accountId, { claimCurrentWorkspace });
+  if (result.changed) {
+    // Rebuild all UI modules against the newly opened database. Persisting the
+    // selected database name means the next startup opens it immediately,
+    // before the network or account authentication is available.
+    window.location.reload();
+    return null;
+  }
+  return true;
+}
+
+function deviceTrustPromptMessage() {
+  return `This browser has not yet been assigned a trust mode for this NeuroNet account.
+
+PERSONAL DEVICE
+Keeps this account's local database after signing out. Best for a computer you own or control.
+
+GUEST WORKSTATION
+Attempts a final sync, then removes this account's local database when you sign out. Best for school, public or shared computers.
+
+This setting controls local data retention; it does not prevent a device administrator from monitoring an active session.`;
+}
+
+async function registerCurrentDevice(user) {
+  const accountId = String(user.id);
+  let mode = getDeviceMode(accountId);
+  const deviceId = getOrCreateDeviceId();
+
+  const register = async (nextMode = null) => {
+    const response = await fetch(`${BACKEND}/api/devices/register`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      credentials: "omit",
+      cache: "no-store",
+      body: JSON.stringify({ deviceId, ...(nextMode ? { mode: nextMode } : {}) })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Device registration failed (HTTP ${response.status}).`);
+    return data;
+  };
+
+  try {
+    const registered = await register(mode);
+    mode = mode || registered.device?.mode || null;
+  } catch (error) {
+    console.warn("[DEVICE] Server registration unavailable; retaining local trust preference:", error.message);
+  }
+
+  if (!mode) {
+    const personal = await dialog.confirm(
+      deviceTrustPromptMessage(),
+      "Personal device",
+      "primary",
+      "Guest workstation"
+    );
+    mode = personal ? "personal" : "guest";
+  }
+
+  setDeviceMode(accountId, mode);
+  window.neuronetDeviceMode = mode;
+
+  // Re-register with the selected mode. If the service is temporarily down,
+  // the local preference still governs this browser and will be sent next time.
+  try {
+    await register(mode);
+  } catch (error) {
+    console.warn("[DEVICE] Trust preference is saved locally and will retry registration later:", error.message);
+  }
+  return mode;
+}
+
+async function activateAuthenticatedAccount() {
+  if (!USE_AUTH) return;
+  const user = await fetchUser();
+  if (!user) return;
+
+  try {
+    const workspaceReady = await prepareAccountWorkspace(user);
+    if (workspaceReady !== true) return;
+
+    await registerCurrentDevice(user);
+    window.neuronetAccountReady = true;
+    if (USE_CLOUD_SYNC) {
+      syncAfterLogin();
+    }
+  } catch (error) {
+    window.neuronetAccountReady = false;
+    console.error("[ACCOUNT] Workspace activation failed:", error);
+    toast(`Account workspace could not be opened: ${error?.message || "unknown error"}`);
   }
 }
 
@@ -3079,32 +3231,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     cards: tagCards
   });
 
-  loadingMessage.textContent = "Authenticating with the cloud...";
-  let user;
-  if (USE_AUTH) {
-    try {
-      user = await fetchUser();
-    } finally {
-      loadingMessage.textContent = "Loading page content complete!";
-      loadingCheckmark.classList.add("show");
-    }
-
-    await new Promise(r => setTimeout(r, 800));
-
-    loadingOverlay.classList.add("fade-out");
-
-    await new Promise(r => setTimeout(r, 800));
-
-    if (user) {
-      await syncAfterLogin();
-    }
-  } else {
-    loadingMessage.textContent = "Loading page content complete!";
-    loadingCheckmark.classList.add("show");
-    await new Promise(r => setTimeout(r, 800));
-    loadingOverlay.classList.add("fade-out");
-    await new Promise(r => setTimeout(r, 800));
-  }
+  // Local workspace loading is the startup critical path. Authentication,
+  // device registration, backend wake-up and cloud sync happen afterwards so
+  // an existing local workspace is usable even while the network is unavailable.
+  loadingMessage.textContent = "Local workspace ready!";
+  loadingCheckmark.classList.add("show");
+  await new Promise(r => setTimeout(r, 250));
+  loadingOverlay.classList.add("fade-out");
+  await new Promise(r => setTimeout(r, 250));
 
   loadingOverlay.classList.add("completed");
   loadingOverlay.style.display = "none";
@@ -3341,27 +3475,49 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
+      const user = window.currentUser;
+      const token = getAuthToken();
+      const mode = user ? (window.neuronetDeviceMode || getDeviceMode(user.id) || "personal") : "personal";
 
-      if (USE_AUTH) {
-        const token = getAuthToken();
-        if (token) {
-          try {
-            await fetch(`${BACKEND}/auth/logout`, {
-              method: "POST",
-              headers: { Authorization: `Bearer ${token}` },
-              credentials: "omit",
-              cache: "no-store"
-            });
-          } catch (error) {
-            console.log("Logout request failed; the server token will expire automatically", error);
-          }
+      // Give the existing outbox one last ordinary sync attempt. Guest mode
+      // intentionally favours a clean workstation over retaining a failed queue.
+      if (user && mode === "guest" && USE_CLOUD_SYNC && window.neuronetAccountReady) {
+        clearTimeout(syncDebounceTimer);
+        try { await syncNow(user); }
+        catch (error) {
+          console.warn("[DEVICE] Final guest-workstation sync did not complete; proceeding with local cleanup:", error.message);
         }
       }
-      clearAuthToken();
 
+      if (USE_AUTH && token) {
+        try {
+          await fetch(`${BACKEND}/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: "omit",
+            cache: "no-store"
+          });
+        } catch (error) {
+          console.log("Logout request failed; the server token will expire automatically", error);
+        }
+      }
+
+      clearAuthToken();
       window.currentUser = null;
+      window.neuronetAccountReady = false;
+      window.neuronetDeviceMode = null;
       setProfileUI(null);
       setProfileDropdown(false);
+
+      if (user && mode === "guest") {
+        try {
+          await deleteCurrentAccountDatabase(user.id);
+          window.location.reload();
+        } catch (error) {
+          console.error("[DEVICE] Guest database cleanup failed:", error);
+          dialog.alert(`You have been signed out, but this browser could not remove the local guest database: ${error.message}`);
+        }
+      }
     });
   }
 
@@ -3534,4 +3690,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
   } catch (e) { /* ignore */ }
+
+  // Start account activation only after the interface and local database are
+  // ready. This must never hold the app behind a cold backend or unavailable
+  // network connection.
+  void activateAuthenticatedAccount();
 });

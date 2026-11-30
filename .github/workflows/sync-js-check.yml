@@ -43,6 +43,7 @@ jobs:
       - name: Check browser module syntax
         run: |
           node --input-type=module --check < src/db.js
+          node --input-type=module --check < src/device.js
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
           node --input-type=module --check < src/auth.js
