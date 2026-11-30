@@ -479,6 +479,7 @@ async function registerCurrentDevice(user) {
           value: "personal",
           title: "Personal device",
           tag: "Recommended for your own PC",
+          recommended: true,
           glyph: "⌂",
           description: "Keep this account's local workspace on this computer, even after you sign out.",
           detail: "Your subjects, study records and journals stay available here."
