@@ -69,6 +69,13 @@ function databaseHasUserData(database) {
   });
 }
 
+// Public check used by account activation before choosing whether an
+// unowned local workspace needs to be claimed. Sync metadata alone does not
+// count as user data; actual records in any other object store do.
+export function hasCurrentWorkspaceData() {
+  return db ? databaseHasUserData(db) : Promise.resolve(false);
+}
+
 function snapshotDatabase(database) {
   const names = Array.from(database?.objectStoreNames || []);
   if (!names.length) return Promise.resolve({});
