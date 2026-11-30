@@ -1,10 +1,223 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, migrateSubjectIdentity, compareSubjectRecords } from "./subjectModel.js";
 let db;
+let activeDBName = null;
 
-// Structural schema only: store/index creation. Data-shape changes are handled
-// on write (promoteTags / promoteStudyPriority) and old profiles are reset by
-// importing the committed demo dataset, not migrated in place.
 const DB_VERSION = 20;
+const LEGACY_DB_NAME = "neuronet";
+const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
+function getDBName() {
+  if (window.DEMO_MODE) return `neuronet-${window.APP_VERSION}`;
+  try {
+    const remembered = window.localStorage.getItem(ACTIVE_DB_NAME_KEY);
+    if (typeof remembered === "string" &&
+        /^(?:neuronet|neuronet-account-[A-Za-z0-9_-]{1,128}|neuronet-guest-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
+      return remembered;
+    }
+  } catch {}
+  return LEGACY_DB_NAME;
+}
+
+export function getAccountDatabaseName(accountId) {
+  const id = String(accountId || "").trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
+    throw new Error("A valid stable NeuroNet account ID is required for its local workspace.");
+  }
+  return `neuronet-account-${id}`;
+}
+
+export function getCurrentDBName() {
+  return activeDBName || getDBName();
+}
+
+export function closeDB() {
+  if (db) {
+    try { db.close(); } catch {}
+  }
+  db = null;
+  activeDBName = null;
+}
+
+function persistActiveDBName(name) {
+  try { window.localStorage.setItem(ACTIVE_DB_NAME_KEY, name); } catch {}
+}
+
+function databaseStateValue(database, key) {
+  return new Promise((resolve, reject) => {
+    if (!database?.objectStoreNames.contains("syncState")) return resolve(null);
+    const tx = database.transaction("syncState", "readonly");
+    const request = tx.objectStore("syncState").get(String(key));
+    request.onsuccess = () => resolve(request.result?.value ?? null);
+    request.onerror = () => reject(request.error || tx.error);
+  });
+}
+
+function databaseHasUserData(database) {
+  const names = Array.from(database?.objectStoreNames || [])
+    .filter((name) => name !== "syncState");
+  if (!names.length) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(names, "readonly");
+    let found = false;
+    for (const name of names) {
+      const request = tx.objectStore(name).count();
+      request.onsuccess = () => { if (request.result > 0) found = true; };
+      request.onerror = () => reject(request.error || tx.error);
+    }
+    tx.oncomplete = () => resolve(found);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to inspect the local workspace."));
+  });
+}
+
+function snapshotDatabase(database) {
+  const names = Array.from(database?.objectStoreNames || []);
+  if (!names.length) return Promise.resolve({});
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(names, "readonly");
+    const snapshot = {};
+    for (const name of names) {
+      const store = tx.objectStore(name);
+      const values = store.getAll();
+      const keys = store.getAllKeys();
+      values.onerror = () => reject(values.error || tx.error);
+      keys.onerror = () => reject(keys.error || tx.error);
+      snapshot[name] = { keyPath: store.keyPath, values, keys };
+    }
+    tx.oncomplete = () => {
+      const result = {};
+      for (const [name, data] of Object.entries(snapshot)) {
+        result[name] = {
+          keyPath: data.keyPath,
+          rows: (data.values.result || []).map((value, index) => ({
+            value,
+            key: data.keys.result?.[index]
+          }))
+        };
+      }
+      resolve(result);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to read the current local workspace."));
+  });
+}
+
+function restoreDatabaseSnapshot(snapshot) {
+  const names = Object.keys(snapshot || {}).filter((name) => db?.objectStoreNames.contains(name));
+  if (!names.length) return Promise.resolve(0);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(names, "readwrite");
+    let restored = 0;
+    for (const name of names) {
+      const store = tx.objectStore(name);
+      for (const row of snapshot[name]?.rows || []) {
+        if (store.keyPath === null) store.put(row.value, row.key);
+        else store.put(row.value);
+        restored += 1;
+      }
+    }
+    tx.oncomplete = () => resolve(restored);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Workspace migration was rolled back."));
+  });
+}
+
+function writeDatabaseState(database, key, value) {
+  return new Promise((resolve, reject) => {
+    if (!database?.objectStoreNames.contains("syncState")) return reject(new Error("Workspace state is unavailable."));
+    const tx = database.transaction("syncState", "readwrite");
+    tx.objectStore("syncState").put({ key: String(key), value, updatedAt: Date.now() });
+    tx.oncomplete = () => resolve(value);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to update workspace metadata."));
+  });
+}
+
+function deleteDatabase(name) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve(true);
+    request.onerror = () => reject(request.error || new Error(`Unable to delete local database ${name}.`));
+    request.onblocked = () => reject(new Error("Another NeuroNet tab is still using this workspace. Close the other tab before guest cleanup."));
+  });
+}
+
+export async function switchDBToAccount(accountId, { claimCurrentWorkspace = false } = {}) {
+  const targetName = getAccountDatabaseName(accountId);
+  if (!db) throw new Error("The local NeuroNet workspace has not been opened yet.");
+  if (activeDBName === targetName) {
+    const owner = await databaseStateValue(db, "activeAccount");
+    if (owner && owner !== String(accountId)) throw new Error("This local database is marked as belonging to another account.");
+    if (!owner) await writeDatabaseState(db, "activeAccount", String(accountId));
+    persistActiveDBName(targetName);
+    return { changed: false, migrated: false, databaseName: targetName };
+  }
+
+  const sourceName = activeDBName || getDBName();
+  const sourceOwner = await databaseStateValue(db, "activeAccount");
+  const sourceHasData = await databaseHasUserData(db);
+  const shouldMigrateOwnedLegacy = sourceName === LEGACY_DB_NAME && !!sourceOwner;
+  const shouldClaimLocal = !sourceOwner && sourceHasData && claimCurrentWorkspace;
+  const migrationOwner = shouldMigrateOwnedLegacy ? String(sourceOwner) :
+    shouldClaimLocal ? String(accountId) : null;
+  const snapshot = migrationOwner ? await snapshotDatabase(db) : null;
+
+  closeDB();
+  let migrated = false;
+  let migrationSource = null;
+
+  try {
+    // A legacy shared database is copied into its recorded owner's partition
+    // before another account is opened. The original is left intact until the
+    // copy has completed and is recorded in the destination.
+    if (snapshot && migrationOwner) {
+      const migrationName = getAccountDatabaseName(migrationOwner);
+      await initDB(migrationName);
+      const priorSource = await databaseStateValue(db, "legacyMigrationSource");
+      const targetHasData = await databaseHasUserData(db);
+      if (!priorSource && !targetHasData) {
+        await restoreDatabaseSnapshot(snapshot);
+        await writeDatabaseState(db, "activeAccount", migrationOwner);
+        await writeDatabaseState(db, "legacyMigrationSource", sourceName);
+        await writeDatabaseState(db, "legacyMigrationCompletedAt", Date.now());
+        migrated = true;
+        migrationSource = sourceName;
+      }
+    }
+
+    if (activeDBName !== targetName) await initDB(targetName);
+    const targetOwner = await databaseStateValue(db, "activeAccount");
+    if (targetOwner && targetOwner !== String(accountId)) {
+      throw new Error("The requested local workspace is already associated with a different account.");
+    }
+    if (!targetOwner) await writeDatabaseState(db, "activeAccount", String(accountId));
+    persistActiveDBName(targetName);
+    return { changed: true, migrated, migrationSource, databaseName: targetName };
+  } catch (error) {
+    closeDB();
+    await initDB(sourceName).catch(() => {});
+    persistActiveDBName(sourceName);
+    throw error;
+  }
+}
+
+export async function deleteCurrentAccountDatabase(accountId) {
+  const expectedName = getAccountDatabaseName(accountId);
+  if (activeDBName !== expectedName) throw new Error("Refusing to delete a workspace that is not the signed-in account's database.");
+  const owner = await databaseStateValue(db, "activeAccount");
+  if (owner && owner !== String(accountId)) throw new Error("Refusing to delete a workspace owned by another account.");
+  const migrationSource = await databaseStateValue(db, "legacyMigrationSource");
+  closeDB();
+  await deleteDatabase(expectedName);
+  if (typeof migrationSource === "string" && migrationSource === LEGACY_DB_NAME) {
+    await deleteDatabase(migrationSource).catch(() => false);
+  }
+  let deviceId = "local";
+  try { deviceId = window.localStorage.getItem("neuronet.device-id.v1") || "local"; } catch {}
+  const guestName = `neuronet-guest-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
+  persistActiveDBName(guestName);
+  await initDB(guestName);
+  return { deleted: expectedName, guestDatabase: guestName };
+}
 
 // Decks are canonical folders inside a subject. Cards point at one deck via
 // deckId; the legacy `card.deck` string remains the subject owner until the
@@ -203,9 +416,15 @@ function queueSyncClear(tx, collection, recordStore) {
   request.onsuccess = () => { for (const record of request.result || []) queueSyncDelete(tx, collection, record.id); };
 }
 
-export function initDB() {
+export function initDB(nameOverride = null) {
+  const requestedName = typeof nameOverride === "string" && nameOverride
+    ? nameOverride
+    : getDBName();
+  if (db && activeDBName === requestedName) return Promise.resolve(db);
+  if (db && activeDBName !== requestedName) closeDB();
+
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(getDBName(), DB_VERSION);
+    const request = indexedDB.open(requestedName, DB_VERSION);
 
     request.onupgradeneeded = (e) => {
       db = e.target.result;
@@ -374,6 +593,15 @@ export function initDB() {
 
     request.onsuccess = (e) => {
       db = e.target.result;
+      activeDBName = requestedName;
+      db.onversionchange = () => {
+        const opened = db;
+        try { opened?.close(); } catch {}
+        if (db === opened) {
+          db = null;
+          activeDBName = null;
+        }
+      };
       if (!db.objectStoreNames.contains("syncState")) {
         resolve(db);
         return;
@@ -398,7 +626,10 @@ export function initDB() {
 
     request.onerror = (e) => {
         console.error("IndexedDB failed:", e);
-        reject(e);
+        reject(request.error || e);
+    };
+    request.onblocked = () => {
+      reject(new Error("Another NeuroNet tab is holding the local database open. Close the other tab and try again."));
     };
   });
 }
