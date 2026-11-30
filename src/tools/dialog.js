@@ -93,6 +93,8 @@ function show({ message, prompt, okLabel, okClass, cancel, cancelLabel }) {
   standard.hidden = false;
   choice.hidden = true;
   box.classList.remove("nn-choice-dialog");
+  box.setAttribute("aria-labelledby", "nnDialogMsg");
+  box.removeAttribute("aria-describedby");
   const msg = document.getElementById("nnDialogMsg");
   const input = document.getElementById("nnDialogInput");
   const actions = document.getElementById("nnDialogActions");
@@ -145,6 +147,8 @@ function showChoice({ eyebrow = "DEVICE SETUP", title, description, options, foo
   standard.hidden = true;
   choice.hidden = false;
   box.classList.add("nn-choice-dialog");
+  box.setAttribute("aria-labelledby", "nnChoiceTitle");
+  box.setAttribute("aria-describedby", "nnChoiceDescription");
 
   document.getElementById("nnChoiceEyebrow").textContent = eyebrow;
   document.getElementById("nnChoiceTitle").textContent = title;
@@ -219,7 +223,20 @@ function showChoice({ eyebrow = "DEVICE SETUP", title, description, options, foo
     // This is a required setup decision. Escape and backdrop clicks do not
     // silently select a mode (especially the destructive guest option).
     const onKey = (event) => {
-      if (event.key === "Escape") event.preventDefault();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     root.setAttribute("aria-hidden", "false");
