@@ -471,30 +471,23 @@ async function registerCurrentDevice(user) {
 
   if (!mode) {
     mode = await dialog.choose({
-      eyebrow: "DEVICE SETUP · ONE-TIME CHOICE",
-      title: "How should this device handle your data?",
-      description: "Choose how NeuroNet keeps this account's local workspace on this browser.",
-      options: [
+      title: "Set up this device",
+      description: "Choose how NeuroNet should handle this account's local data on this computer.",
+      details: [
         {
-          value: "personal",
           title: "Personal device",
-          tag: "Recommended for your own PC",
-          recommended: true,
-          glyph: "⌂",
-          description: "Keep this account's local workspace on this computer, even after you sign out.",
-          detail: "Your subjects, study records and journals stay available here."
+          description: "Keeps this account's workspace on this computer after you sign out."
         },
         {
-          value: "guest",
           title: "Guest workstation",
-          tag: "For school or shared PCs",
-          tone: "warning",
-          glyph: "⇄",
-          description: "On sign-out, NeuroNet attempts one final sync and then removes this account's local database.",
-          detail: "This also deletes local-only data (including journals) and anything that did not successfully sync."
+          description: "On sign-out, NeuroNet attempts a final sync, then deletes this account's local database. Journals and anything that did not sync are deleted too."
         }
       ],
-      footer: "This controls local data retention, not device security. A school or device administrator may still monitor an active session."
+      note: "A school or device administrator may still monitor an active session.",
+      options: [
+        { value: "personal", label: "Personal device", icon: "fa-house-laptop", primary: true },
+        { value: "guest", label: "Guest workstation", icon: "fa-users" }
+      ]
     });
   }
 
