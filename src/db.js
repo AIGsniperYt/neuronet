@@ -137,7 +137,7 @@ function deleteDatabase(name) {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve(true);
     request.onerror = () => reject(request.error || new Error(`Unable to delete local database ${name}.`));
-    request.onblocked = () => reject(new Error("Another NeuroNet tab is still using this workspace. Close the other tab before guest cleanup."));
+    request.onblocked = () => console.warn("[DEVICE] Guest cleanup is waiting for other NeuroNet tabs to close.");
   });
 }
 
