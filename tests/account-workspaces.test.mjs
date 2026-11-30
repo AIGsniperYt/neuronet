@@ -16,6 +16,25 @@ globalThis.document = { dispatchEvent() {} };
 
 const db = await import("../src/db.js?account-workspace-test");
 
+test("hasCurrentWorkspaceData distinguishes empty workspaces from stored records", async () => {
+  db.closeDB();
+  await db.initDB("neuronet-has-data-test");
+  assert.equal(await db.hasCurrentWorkspaceData(), false);
+
+  // Account metadata alone is not user data and must not trigger a claim prompt.
+  await db.setSyncState("activeAccount", "account-user-check");
+  assert.equal(await db.hasCurrentWorkspaceData(), false);
+
+  await db.addNode({
+    id: "has-data-check-record",
+    type: "definition",
+    text: "A real local record",
+    subject: "Biology"
+  });
+  assert.equal(await db.hasCurrentWorkspaceData(), true);
+  db.closeDB();
+});
+
 test("legacy account data is copied into its own database before a different account opens", async () => {
   await db.initDB();
   await db.addNode({
