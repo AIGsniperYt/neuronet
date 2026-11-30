@@ -449,7 +449,7 @@ PERSONAL DEVICE
 Keeps this account's local database after signing out. Best for a computer you own or control.
 
 GUEST WORKSTATION
-Attempts a final sync, then removes this account's local database when you sign out. Best for school, public or shared computers.
+Attempts a final sync, then removes this account's local database when you sign out. This also removes local-only data (including journals) that NeuroNet has not synchronised. Best for school, public or shared computers.
 
 This setting controls local data retention; it does not prevent a device administrator from monitoring an active session.`;
 }
