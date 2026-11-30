@@ -49,3 +49,11 @@ test.after(() => {
   if (originalWindow === undefined) delete globalThis.window;
   else globalThis.window = originalWindow;
 });
+
+
+test("device identifiers are random UUIDs and persist within a browser profile", () => {
+  const first = auth.getOrCreateDeviceId();
+  assert.match(first, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.equal(auth.getOrCreateDeviceId(), first);
+  assert.equal(values.get("neuronet.device-id.v1"), first);
+});
