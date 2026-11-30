@@ -88,10 +88,12 @@ function snapshotDatabase(database) {
       for (const [name, data] of Object.entries(snapshot)) {
         result[name] = {
           keyPath: data.keyPath,
-          rows: (data.values.result || []).map((value, index) => ({
-            value,
-            key: data.keys.result?.[index]
-          }))
+          rows: (data.values.result || [])
+            .map((value, index) => ({ value, key: data.keys.result?.[index] }))
+            // A sync lock belongs to the running browser process, not the
+            // account's portable data. Never carry an active lease into a
+            // freshly partitioned workspace.
+            .filter((row) => !(name === "syncState" && row.value?.key === "syncLock"))
         };
       }
       resolve(result);
