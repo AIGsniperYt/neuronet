@@ -80,6 +80,37 @@ test("an unowned local workspace is not silently assigned to an account", async 
   db.closeDB();
 });
 
+
+
+test("guest cleanup deletes only the selected account database and opens a blank guest workspace", async () => {
+  await db.initDB("neuronet-account-account-user-d");
+  await db.setSyncState("activeAccount", "account-user-d");
+  await db.addNode({
+    id: "guest-cleanup-record",
+    type: "definition",
+    text: "This account's local data should be removed",
+    subject: "Biology"
+  });
+  values.set("neuronet.device-id.v1", "123e4567-e89b-42d3-a456-426614174000");
+
+  const result = await db.deleteCurrentAccountDatabase("account-user-d");
+  assert.equal(result.deleted, "neuronet-account-account-user-d");
+  assert.equal(db.getCurrentDBName(), "neuronet-guest-123e4567-e89b-42d3-a456-426614174000");
+  assert.deepEqual(await db.getAllNodes(), []);
+
+  db.closeDB();
+  await db.initDB("neuronet-account-account-user-d");
+  assert.deepEqual(await db.getAllNodes(), []);
+  db.closeDB();
+
+  await db.initDB("neuronet-account-account-user-b");
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["account-b-record"]
+  );
+  db.closeDB();
+});
+
 test.after(() => {
   db.closeDB();
 });
