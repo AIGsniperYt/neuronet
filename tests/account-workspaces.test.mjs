@@ -79,6 +79,22 @@ test("an unowned local workspace is not silently assigned to an account", async 
     (await db.getAllNodes()).map((record) => record.id),
     ["unclaimed-local-record"]
   );
+
+  const claimed = await db.switchDBToAccount("account-user-c", {
+    claimCurrentWorkspace: true
+  });
+  assert.equal(claimed.migrated, true);
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["unclaimed-local-record"]
+  );
+
+  db.closeDB();
+  await db.initDB("neuronet-unclaimed-test");
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["unclaimed-local-record"]
+  );
   db.closeDB();
 });
 
