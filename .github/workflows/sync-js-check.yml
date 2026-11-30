@@ -8,6 +8,7 @@ on:
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
+      - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
       - "src/tools/dataObservatory.js"
@@ -23,6 +24,7 @@ on:
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
+      - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
       - "src/tools/dataObservatory.js"
@@ -46,6 +48,7 @@ jobs:
           node --input-type=module --check < src/device.js
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
+          node --input-type=module --check < src/tools/dialog.js
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
