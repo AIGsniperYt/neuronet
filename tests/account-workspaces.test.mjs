@@ -54,12 +54,9 @@ test("legacy account data is copied into its own database before a different acc
   );
 });
 
-test("an unowned legacy workspace is not silently assigned to an account", async () => {
-  // The first test left the account-B database active. Open a separate
-  // legacy database with no activeAccount marker and verify no implicit claim.
+test("an unowned local workspace is not silently assigned to an account", async () => {
   db.closeDB();
-  values.delete("neuronet.active-db-name.v1");
-  await db.initDB("neuronet");
+  await db.initDB("neuronet-unclaimed-test");
   await db.addNode({
     id: "unclaimed-local-record",
     type: "definition",
@@ -74,6 +71,12 @@ test("an unowned legacy workspace is not silently assigned to an account", async
   assert.equal(db.getCurrentDBName(), "neuronet-account-account-user-c");
   assert.deepEqual(await db.getAllNodes(), []);
 
+  db.closeDB();
+  await db.initDB("neuronet-unclaimed-test");
+  assert.deepEqual(
+    (await db.getAllNodes()).map((record) => record.id),
+    ["unclaimed-local-record"]
+  );
   db.closeDB();
 });
 
