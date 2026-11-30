@@ -224,10 +224,6 @@ export async function deleteCurrentAccountDatabase(accountId) {
 // UI move is complete. Heaps are a separate, non-owning study layer.
 export const UNSORTED_DECK_NAME = "Unsorted";
 
-function getDBName() {
-  return window.DEMO_MODE ? `neuronet-${window.APP_VERSION}` : "neuronet";
-}
-
 function emitDBChange(detail) {
   if (typeof document !== "undefined") {
     document.dispatchEvent(new CustomEvent("db-change", { detail }));
@@ -629,7 +625,7 @@ export function initDB(nameOverride = null) {
         reject(request.error || e);
     };
     request.onblocked = () => {
-      reject(new Error("Another NeuroNet tab is holding the local database open. Close the other tab and try again."));
+      console.warn("[WORKSPACE] Database opening is waiting for another NeuroNet tab to release its connection.");
     };
   });
 }
