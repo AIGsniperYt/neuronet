@@ -54,6 +54,17 @@ test("legacy account data is copied into its own database before a different acc
     (await db.getAllNodes()).map((record) => record.id),
     ["account-b-record"]
   );
+
+  await db.switchDBToAccount("account-user-a");
+  const cleanup = await db.deleteCurrentAccountDatabase("account-user-a");
+  assert.equal(cleanup.deleted, "neuronet-account-account-user-a");
+  assert.equal(db.getCurrentDBName(), "neuronet-guest-local");
+  assert.deepEqual(await db.getAllNodes(), []);
+
+  db.closeDB();
+  await db.initDB("neuronet");
+  assert.deepEqual(await db.getAllNodes(), []);
+  db.closeDB();
 });
 
 test("an unowned local workspace is not silently assigned to an account", async () => {
