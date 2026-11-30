@@ -442,17 +442,7 @@ Associate that existing workspace with ${user.email || user.name || "this accoun
   return true;
 }
 
-function deviceTrustPromptMessage() {
-  return `This browser has not yet been assigned a trust mode for this NeuroNet account.
 
-PERSONAL DEVICE
-Keeps this account's local database after signing out. Best for a computer you own or control.
-
-GUEST WORKSTATION
-Attempts a final sync, then removes this account's local database when you sign out. This also removes local-only data (including journals) that NeuroNet has not synchronised. Best for school, public or shared computers.
-
-This setting controls local data retention; it does not prevent a device administrator from monitoring an active session.`;
-}
 
 async function registerCurrentDevice(user) {
   const accountId = String(user.id);
@@ -480,13 +470,32 @@ async function registerCurrentDevice(user) {
   }
 
   if (!mode) {
-    const personal = await dialog.confirm(
-      deviceTrustPromptMessage(),
-      "Personal device",
-      "primary",
-      "Guest workstation"
-    );
-    mode = personal ? "personal" : "guest";
+    mode = await dialog.choose({
+      eyebrow: "DEVICE SETUP · ONE-TIME CHOICE",
+      title: "How should this device handle your data?",
+      description: "Choose how NeuroNet keeps this account's local workspace on this browser.",
+      options: [
+        {
+          value: "personal",
+          title: "Personal device",
+          tag: "Recommended for your own PC",
+          recommended: true,
+          glyph: "⌂",
+          description: "Keep this account's local workspace on this computer, even after you sign out.",
+          detail: "Your subjects, study records and journals stay available here."
+        },
+        {
+          value: "guest",
+          title: "Guest workstation",
+          tag: "For school or shared PCs",
+          tone: "warning",
+          glyph: "⇄",
+          description: "On sign-out, NeuroNet attempts one final sync and then removes this account's local database.",
+          detail: "This also deletes local-only data (including journals) and anything that did not successfully sync."
+        }
+      ],
+      footer: "This controls local data retention, not device security. A school or device administrator may still monitor an active session."
+    });
   }
 
   setDeviceMode(accountId, mode);
