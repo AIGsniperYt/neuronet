@@ -67,7 +67,7 @@ Inspect the selected repository's `inbox/` folder in Dolphin or VS Code. If no d
 ./desktop/linux/plasmoid/uninstall.sh
 ```
 
-Uninstalling the widget does not remove `~/NeuroNet/` or any captures.
+Uninstalling the widget does not remove the configured repository or any captures.
 
 ## Acceptance checklist
 
