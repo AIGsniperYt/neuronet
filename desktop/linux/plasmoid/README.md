@@ -1,0 +1,84 @@
+# NeuroNet Quick Capture — KDE Plasma 6 prototype
+
+A Plasma 6 panel widget with a global shortcut and a local Markdown writer.
+
+## What it does
+
+- Panel icon and expanded popup.
+- Default global shortcut: Meta+Shift+N (change it in KDE if it conflicts).
+- Focuses the input when opened.
+- Enter saves; Shift+Enter inserts a newline.
+- Pin keeps the popup open when focus changes.
+- Every capture becomes a separate Markdown file.
+- Works offline; no database or cloud connection is involved.
+
+## Storage
+
+Captures are written under `~/NeuroNet/inbox/YYYY/MM/DD/`. Each Markdown
+file contains YAML frontmatter (UUID, timestamp, unprocessed status, type and
+source), followed by the original text. The widget creates captures only; it
+does not scan, move, rename or delete existing records.
+
+## Requirements
+
+- KDE Plasma 6, Python 3, `kpackagetool6`.
+- Plasma5Support QML module for the executable data source.
+- Optional `plasma-sdk` for `plasmoidviewer`.
+
+## Install on Kubuntu
+
+From the NeuroNet repository root:
+
+```bash
+chmod +x desktop/linux/plasmoid/install.sh desktop/linux/plasmoid/uninstall.sh
+./desktop/linux/plasmoid/install.sh
+```
+
+Right-click the KDE panel, enter Edit Mode, choose Add Widgets, search for
+NeuroNet Quick Capture and add it. Change the widget shortcut in KDE settings
+if Meta+Shift+N conflicts with an existing shortcut.
+
+## Preview
+
+```bash
+sudo apt install plasma-sdk
+plasmoidviewer -a desktop/linux/plasmoid/package
+```
+
+Use the actual panel installation for the most representative shortcut test.
+
+## Test the Markdown writer
+
+```bash
+python3 -m unittest discover -s desktop/linux/plasmoid/tests -p 'test_*.py' -v
+printf 'hello from NeuroNet\\n' | python3 desktop/linux/plasmoid/package/contents/code/save_capture.py --stdin
+```
+
+Inspect `~/NeuroNet/inbox/` in Dolphin or VS Code.
+
+## Upgrade and uninstall
+
+```bash
+./desktop/linux/plasmoid/install.sh upgrade
+./desktop/linux/plasmoid/uninstall.sh
+```
+
+Uninstalling the widget does not remove `~/NeuroNet/` or any captures.
+
+## Acceptance checklist
+
+- [ ] Widget appears in KDE's widget chooser and can be added to the panel.
+- [ ] Clicking the icon opens the popup.
+- [ ] Shortcut summons it while VS Code or Firefox is focused.
+- [ ] Input receives focus immediately.
+- [ ] Enter saves and closes; Shift+Enter inserts a newline.
+- [ ] Exact text and metadata appear in a Markdown file.
+- [ ] Pinning keeps popup open when switching applications.
+- [ ] Widget remains installed after logging out and back in.
+
+## Prototype limitations
+
+No resident daemon, notification scheduler, task/journal triage, cloud sync or
+archive browser yet. The helper launches for each save; Plasma must be running.
+This has not yet been exercised on the target Kubuntu/Wayland machine, so the
+acceptance test is intended to catch distribution-specific QML/API differences.
