@@ -73,7 +73,7 @@ PlasmoidItem {
                     icon.name: "window-close"
                     onClicked: {
                         root.pinned = false
-                        root.expanded = false
+                        Plasmoid.expanded = false
                     }
                 }
             }
@@ -165,7 +165,7 @@ PlasmoidItem {
         interval: 650
         onTriggered: {
             root.pinned = false
-            root.expanded = false
+            Plasmoid.expanded = false
         }
     }
 
