@@ -1,7 +1,6 @@
 use tauri::{
-    webview::PageLoadEvent,
+    webview::{PageLoadEvent, WebviewWindowBuilder},
     WebviewUrl,
-    WebviewWindowBuilder,
 };
 
 const READY_SCRIPT: &str = r#"
