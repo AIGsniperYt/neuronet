@@ -23,8 +23,11 @@ mkdir -p "$POC_CACHE/source" "$POC_CACHE/build"
 rm -rf "$SOURCE_COPY"
 cp -a "$POC_DIR/tauri" "$SOURCE_COPY"
 
+BUILD_JOBS="$(printenv CARGO_BUILD_JOBS || true)"
+if [ -z "$BUILD_JOBS" ]; then BUILD_JOBS=2; fi
 export CARGO_TARGET_DIR="$TARGET_DIR"
-echo "Building Tauri release executable outside the repository..."
+export CARGO_BUILD_JOBS="$BUILD_JOBS"
+echo "Building Tauri release executable outside the repository (jobs: $CARGO_BUILD_JOBS)..."
 cargo build --release --manifest-path "$SOURCE_COPY/src-tauri/Cargo.toml"
 
 BIN="$TARGET_DIR/release/neuronet-native-poc-tauri"
