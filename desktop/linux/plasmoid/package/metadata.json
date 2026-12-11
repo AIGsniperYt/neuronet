@@ -1,14 +1,20 @@
 {
   "KPackageStructure": "Plasma/Applet",
   "KPlugin": {
-    "Authors": [{"Email": "141169891+AIGsniperYt@users.noreply.github.com", "Name": "AIGsniper"}],
+    "Authors": [
+      {
+        "Email": "141169891+AIGsniperYt@users.noreply.github.com",
+        "Name": "AIGsniper"
+      }
+    ],
     "Category": "Utilities",
     "Description": "A system-wide quick-capture surface that saves notes into a local Markdown inbox.",
     "Icon": "document-edit",
     "Id": "org.aigsniper.neuronet.quickcapture",
     "License": "Proprietary",
     "Name": "NeuroNet Quick Capture",
-    "Version": "0.1.0",
+    "Version": "0.1.1",
     "Website": "https://github.com/AIGsniperYt/neuronet"
-  }
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
 }
