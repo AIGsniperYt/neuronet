@@ -73,7 +73,7 @@ PlasmoidItem {
                 }
                 QQC2.ToolButton {
                     icon.name: "window-close"
-                    onClicked: root.Plasmoid.expanded = false
+                    onClicked: root.expanded = false
                 }
             }
 
@@ -164,7 +164,7 @@ PlasmoidItem {
         interval: 650
         onTriggered: {
             root.pinned = false
-            root.Plasmoid.expanded = false
+            root.expanded = false
         }
     }
 
