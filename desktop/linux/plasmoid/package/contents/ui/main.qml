@@ -12,6 +12,7 @@ PlasmoidItem {
     switchWidth: 120
     switchHeight: 44
     activationTogglesExpanded: true
+    Plasmoid.preferredRepresentation: Plasmoid.compactRepresentation
     hideOnWindowDeactivate: !pinned
 
     property bool pinned: false
@@ -23,7 +24,7 @@ PlasmoidItem {
     Plasmoid.title: "NeuroNet Quick Capture"
     Plasmoid.icon: "document-edit"
     toolTipMainText: "NeuroNet Quick Capture"
-    toolTipSubText: "Meta+Shift+N to capture a thought"
+    toolTipSubText: "Win+Shift+N to capture a thought"
     Plasmoid.globalShortcut: Plasmoid.configuration.globalShortcut
 
     compactRepresentation: Item {
@@ -38,7 +39,7 @@ PlasmoidItem {
             id: mouse
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: Plasmoid.expanded = !Plasmoid.expanded
+            onClicked: root.Plasmoid.expanded = !root.Plasmoid.expanded
         }
     }
 
@@ -89,7 +90,7 @@ PlasmoidItem {
                 }
                 QQC2.ToolButton {
                     icon.name: "window-close"
-                    onClicked: Plasmoid.expanded = false
+                    onClicked: root.Plasmoid.expanded = false
                 }
             }
 
@@ -180,7 +181,7 @@ PlasmoidItem {
         interval: 650
         onTriggered: {
             root.pinned = false
-            Plasmoid.expanded = false
+            root.Plasmoid.expanded = false
         }
     }
 
