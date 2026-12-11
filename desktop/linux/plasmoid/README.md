@@ -5,7 +5,7 @@ A Plasma 6 panel widget with a global shortcut and a local Markdown writer.
 ## What it does
 
 - Panel icon and expanded popup.
-- Default global shortcut: Meta+Shift+N (change it in KDE if it conflicts).
+- Set the global shortcut from the widget's built-in **Configure → Shortcuts** page. The Windows key is called **Meta** by KDE (for example, Win+Shift+N).
 - Focuses the input when opened.
 - Enter saves; Shift+Enter inserts a newline.
 - Pin keeps the popup open when focus changes.
@@ -41,8 +41,7 @@ chmod +x desktop/linux/plasmoid/install.sh desktop/linux/plasmoid/uninstall.sh
 ```
 
 Right-click the KDE panel, enter Edit Mode, choose Add Widgets, search for
-NeuroNet Quick Capture and add it. Change the widget shortcut in KDE settings
-if Meta+Shift+N conflicts with an existing shortcut.
+NeuroNet Quick Capture and add it. Right-click the panel widget and open **Configure → Shortcuts** to assign a key combination. KDE calls the Windows key **Meta**.
 
 ## Preview
 
