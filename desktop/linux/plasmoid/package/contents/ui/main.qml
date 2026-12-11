@@ -16,7 +16,7 @@ PlasmoidItem {
     property bool pinned: false
     property bool saving: false
     property string captureText: ""
-    property string statusText: "Saved locally to ~/NeuroNet/inbox/"
+    property string statusText: "Ready · captures are saved locally on this PC"
     property color statusColor: Kirigami.Theme.disabledTextColor
 
     Plasmoid.title: "NeuroNet Quick Capture"
