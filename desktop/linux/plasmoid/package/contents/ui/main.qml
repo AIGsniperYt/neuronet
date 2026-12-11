@@ -10,7 +10,7 @@ PlasmoidItem {
     // Keep switchWidth/switchHeight unset: Plasma uses the preferred compact
     // representation for the panel icon, then opens fullRepresentation on activation.
     activationTogglesExpanded: true
-    Plasmoid.preferredRepresentation: Plasmoid.compactRepresentation
+    preferredRepresentation: compactRepresentation
     hideOnWindowDeactivate: !pinned
 
     property bool pinned: false
