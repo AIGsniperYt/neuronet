@@ -7,10 +7,10 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 PlasmoidItem {
     id: root
-    // Keep switchWidth/switchHeight unset: Plasma uses the preferred compact
-    // representation for the panel icon, then opens fullRepresentation on activation.
+    // Let Plasma supply its own DefaultCompactRepresentation. Its native
+    // Kirigami.Icon + MouseArea implementation handles panel hit-testing and
+    // toggles the full popup using the owning PlasmoidItem's expanded state.
     activationTogglesExpanded: true
-    preferredRepresentation: compactRepresentation
     hideOnWindowDeactivate: !pinned
 
     property bool pinned: false
@@ -23,35 +23,6 @@ PlasmoidItem {
     Plasmoid.icon: "document-edit"
     toolTipMainText: "NeuroNet Quick Capture"
     toolTipSubText: "Click to capture. Configure a shortcut in widget settings."
-
-    // Match the panel slot to the actual icon's hit area. Plasma bug 518024
-    // documented that unconstrained compact-item size hints can leave the
-    // visible icon outside the effective clickable area.
-    compactRepresentation: Item {
-        id: compactRoot
-        implicitWidth: Kirigami.Units.iconSizes.medium
-        implicitHeight: Kirigami.Units.iconSizes.medium
-
-        Layout.fillWidth: false
-        Layout.fillHeight: false
-        Layout.minimumWidth: implicitWidth
-        Layout.preferredWidth: implicitWidth
-        Layout.maximumWidth: implicitWidth
-        Layout.minimumHeight: implicitHeight
-        Layout.preferredHeight: implicitHeight
-        Layout.maximumHeight: implicitHeight
-
-        Kirigami.Icon {
-            id: compactIcon
-            anchors.fill: parent
-            source: "document-edit"
-        }
-
-        TapHandler {
-            acceptedButtons: Qt.LeftButton
-            onTapped: root.expanded = !root.expanded
-        }
-    }
 
     fullRepresentation: Item {
         Layout.minimumWidth: 420
