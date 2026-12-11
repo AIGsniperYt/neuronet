@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write one NeuroNet quick capture into ~/NeuroNet/inbox."""
+"""Write one NeuroNet quick capture into the configured Markdown repository inbox."""
 import argparse
 import base64
 import binascii
