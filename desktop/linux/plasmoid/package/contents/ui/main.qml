@@ -216,7 +216,7 @@ PlasmoidItem {
         const rootOption = configuredRoot ? " --root " + shellQuote(configuredRoot) : ""
         const command = "python3 " + shellQuote(helper) + rootOption + " --content-base64 " + payload
         root.saving = true
-        root.statusText = "Saving to ~/NeuroNet/inbox/…"
+        root.statusText = "Saving to your Markdown repository inbox…"
         executableSource.connectSource(command)
     }
 }
