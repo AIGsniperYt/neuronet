@@ -219,7 +219,7 @@ PlasmoidItem {
 
     function closePopup() {
         root.pinned = false
-        Plasmoid.expanded = false
+        root.expanded = false
     }
 
     function shellQuote(value) {
