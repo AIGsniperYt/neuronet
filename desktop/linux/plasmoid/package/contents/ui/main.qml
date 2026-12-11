@@ -29,10 +29,11 @@ PlasmoidItem {
     // visible icon outside the effective clickable area.
     compactRepresentation: Item {
         id: compactRoot
-        implicitWidth: compactIcon.implicitWidth
-        implicitHeight: compactIcon.implicitHeight
+        implicitWidth: Kirigami.Units.iconSizes.medium
+        implicitHeight: Kirigami.Units.iconSizes.medium
 
         Layout.fillWidth: false
+        Layout.fillHeight: false
         Layout.minimumWidth: implicitWidth
         Layout.preferredWidth: implicitWidth
         Layout.maximumWidth: implicitWidth
