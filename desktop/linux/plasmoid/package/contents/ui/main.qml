@@ -16,6 +16,7 @@ PlasmoidItem {
 
     property bool pinned: false
     property bool saving: false
+    property string captureText: ""
     property string statusText: "Saved locally to ~/NeuroNet/inbox/"
     property color statusColor: Kirigami.Theme.disabledTextColor
 
@@ -94,6 +95,8 @@ PlasmoidItem {
 
             QQC2.TextArea {
                 id: captureField
+                text: root.captureText
+                onTextChanged: root.captureText = text
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 placeholderText: "An idea, reminder, task, question..."
@@ -161,7 +164,7 @@ PlasmoidItem {
             if (code === 0 && result && result.ok) {
                 root.statusText = "Saved · " + result.display_path
                 root.statusColor = Kirigami.Theme.positiveTextColor
-                captureField.text = ""
+                root.captureText = ""
                 closeTimer.start()
             } else {
                 root.statusText = result && result.error
@@ -181,24 +184,15 @@ PlasmoidItem {
         }
     }
 
-    Connections {
-        target: Plasmoid
-        function onExpandedChanged() {
-            if (Plasmoid.expanded)
-                Qt.callLater(() => captureField.forceActiveFocus())
-        }
-    }
-
     function shellQuote(value) {
         return "'" + String(value).replace(/'/g, "'\\''") + "'"
     }
 
     function saveCapture() {
         if (root.saving) return
-        const text = captureField.text
+        const text = root.captureText
         if (!text || !text.trim()) {
             root.statusText = "Write something first."
-            captureField.forceActiveFocus()
             return
         }
         if (text.length > 40000) {
