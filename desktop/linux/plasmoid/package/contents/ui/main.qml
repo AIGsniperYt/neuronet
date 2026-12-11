@@ -7,10 +7,8 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 PlasmoidItem {
     id: root
-    width: 440
-    height: 330
-    switchWidth: 120
-    switchHeight: 44
+    // Keep switchWidth/switchHeight unset: Plasma uses the preferred compact
+    // representation for the panel icon, then opens fullRepresentation on activation.
     activationTogglesExpanded: true
     Plasmoid.preferredRepresentation: Plasmoid.compactRepresentation
     hideOnWindowDeactivate: !pinned
@@ -73,7 +71,10 @@ PlasmoidItem {
                 }
                 QQC2.ToolButton {
                     icon.name: "window-close"
-                    onClicked: root.expanded = false
+                    onClicked: {
+                        root.pinned = false
+                        root.expanded = false
+                    }
                 }
             }
 
