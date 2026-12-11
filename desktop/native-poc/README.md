@@ -1,39 +1,60 @@
 # NeuroNet native host comparison (experimental)
 
-This directory contains two tiny native hosts for the same staged NeuroNet frontend:
+This directory contains two isolated native-host prototypes for the same staged NeuroNet frontend:
 
 - tauri/: Rust + Tauri 2 + the system WebKitGTK webview.
 - qt/: C++ + Qt 6 Widgets + Qt WebEngine (Chromium).
 
-This is an isolated experiment. It does not change src/, the Quick Capture plasmoid, the journal repository, or the production build. Do not merge either host into the application until the comparison is complete.
+This is an experiment, not a product decision. It does not alter src/, Quick Capture, the journal repository or the production build.
 
-## What is compared
+## Keep the goal in view
 
-Both hosts:
-1. Load the same checkout of NeuroNet, staged from the current Git working tree.
-2. Use the same local HTTP origin on a temporary free port.
-3. Use separate, disposable webview profiles under the user's cache directory.
-4. Show the actual NeuroNet application in a normal resizable desktop window.
-5. Report when NeuroNet's own startup overlay has completed.
+The objective is a pleasant, responsive, reasonably lightweight native home for NeuroNet's existing tools and future local-first companions. It is not to win a benchmark contest or optimise every millisecond. We want a host that keeps the existing SPA useful, offers sound native filesystem/media integration, supports independent windows, looks modern and remains maintainable.
 
-The runner automatically records app-launch-to-NeuroNet-ready time, process-tree proportional set size (PSS), and idle CPU over a short sample. Results are stored outside the repository at $XDG_CACHE_HOME/neuronet-native-poc/results.jsonl (or ~/.cache/...).
+CPU and memory numbers are evidence, not the objective. A small difference is not worth architectural churn if both hosts feel good. Compatibility, responsiveness, visual quality, window behaviour, native integration and long-term maintainability matter more than shaving off tiny fractions of a second.
 
-The runner then leaves the window open so you can judge responsiveness, scrolling, resizing, input feel, rendering and visual correctness. Close the window to finish.
+The current app can animate its neural canvas when enabled. The POC uses fresh isolated profiles and the same default appearance in each host; do not change appearance settings between candidates. The new idle test distinguishes sustained work from transient startup activity. Do not infer a persistent CPU problem from the earlier short sample alone.
 
-## Safety and isolation
+## Updated comparison method
 
-- The site is copied to $XDG_CACHE_HOME/neuronet-native-poc/site; the repository is never patched.
-- The staged copy disables Google authentication and cloud sync. Do not sign in during this experiment.
-- Tauri and Qt use separate webview profiles and separate cache folders.
-- Build products, Cargo's target directory, CMake's build directory and downloaded Rust crates are kept outside this repository.
-- No files in the journal repository are read or changed.
-- clean.sh removes only the named native-POC cache directory.
+Each host runs three fresh application launches:
 
-The staged app creates its own empty local browser database. It is not your normal browser profile and it is not your production NeuroNet data.
+1. Launch the native host and wait for NeuroNet's own startup overlay to report that the local workspace is ready.
+2. Leave the UI untouched for 30 seconds so startup activity can settle.
+3. Sample for 60 seconds at 2-second intervals.
+4. On the third launch only, collect a 45-second interactive sample while opening the Memory tool, scrolling it and resizing the window.
 
-## Kubuntu prerequisites
+The app is closed automatically after each repeat. This keeps the process clean and avoids making you manually relaunch it three times.
 
-Run scripts/check-dependencies.sh first. On Ubuntu/Kubuntu 24.04, the combined development dependencies are:
+The harness records:
+- Startup-to-NeuroNet-ready time for every repeat.
+- Whole process-tree PSS (proportional set size) over time.
+- Whole process-tree CPU as a percentage of one logical CPU for each sample interval (it can exceed 100% if multiple cores are used).
+- Per-process PSS and CPU time series, with PID, process name and command line.
+- Min/median/max distributions across observations for startup, idle and interactive phases.
+- Host stdout/stderr logs and matching Intel Mesa/Haswell/Vulkan warning lines.
+
+PSS is used instead of summed RSS because it apportions shared pages. The process-tree total can still miss helpers that are re-parented outside the host tree, so use it as a consistent comparison rather than perfect system-wide accounting.
+
+## Interpreting the earlier CPU observation
+
+The initial short run reported Tauri at 23.64% and Qt at 4.87% idle CPU. Those readings were taken shortly after startup over a short interval and should be treated as provisional. This version waits 30 seconds and samples a full minute. If Tauri's median CPU remains high across that settled period, it is worth investigating; if it drops substantially, it was likely dominated by transient startup activity. We do not assume either outcome in advance.
+
+A previous Qt launch emitted an Intel Mesa warning mentioning Haswell and Vulkan. The runner captures matching output lines from each host. This is an environment/driver warning to record, not proof by itself that Qt is faulty. It matters if accompanied by rendering problems, fallback behaviour or persistently poor interaction.
+
+## Isolation
+
+- The frontend is copied to ~/.cache/neuronet-native-poc/site; source files are not patched.
+- Google authentication and cloud sync are disabled in the staged copy. Do not sign in during this experiment.
+- Each host has a separate webview profile/cache.
+- Build products, staged source copies, logs, JSON results and time-series are all kept under ~/.cache/neuronet-native-poc.
+- The journal repository and normal browser profile are not read or changed.
+- The staged app uses an empty disposable browser database, not production NeuroNet data.
+- clean.sh removes only the native-POC cache directory.
+
+## Kubuntu dependencies
+
+Run scripts/check-dependencies.sh first. On Ubuntu/Kubuntu 24.04, the combined development packages are:
 
 ~~~bash
 sudo apt update
@@ -44,51 +65,52 @@ sudo apt install \
   qt6-base-dev qt6-webengine-dev
 ~~~
 
-The Qt WebEngine development package pulls in its Qt/Chromium runtime dependencies. These are system packages, not copied into this repository.
+Tauri also needs Rust/Cargo. Install Rust using the official rustup instructions if it is not already present: https://www.rust-lang.org/tools/install
 
-Tauri also needs a Rust toolchain. If rustc and cargo are missing, install Rust using the official rustup instructions: https://www.rust-lang.org/tools/install
+No Node.js, npm, Electron, Python virtualenv or global Tauri CLI is required.
 
-No Node.js, npm, Electron, Python virtualenv, global Tauri CLI or globally installed Python packages are required.
+## Run the comparison
 
-## Build and run
-
-Open a terminal in the NeuroNet frontend repository.
-
-Tauri candidate:
+Run from the isolated worktree:
 
 ~~~bash
 ./desktop/native-poc/scripts/run-tauri.sh
 ~~~
 
-Close its window after trying the interface.
+Let the three relaunches finish. On the third, open Memory, scroll and resize when prompted.
 
-Qt candidate:
+Then:
 
 ~~~bash
 ./desktop/native-poc/scripts/run-qt.sh
 ~~~
 
-Close its window after trying the interface.
+Repeat the same interaction in Qt. Run candidates sequentially, not simultaneously.
 
-Each script stages the current checkout, builds into the user's cache, starts a temporary localhost server, runs the host and collects metrics. The first build will take longer because Rust/C++ dependencies need compiling; do not compare build time. Compare the time from launching the already-built application to the NeuroNet interface becoming ready.
+Build time is excluded. The measured startup is from native process launch to NeuroNet's own ready state. The first run includes initial creation of that host's disposable webview profile; all three runs are retained, with the median and later runs giving a better view of ordinary relaunches.
 
-Run the two candidates sequentially, not simultaneously.
+For a quick harness smoke test only, shorten timings:
 
-## What to judge
+~~~bash
+NEURONET_POC_REPEATS=1 NEURONET_POC_SETTLE_SECONDS=2 NEURONET_POC_IDLE_SECONDS=8 \
+NEURONET_POC_INTERACTIVE_SECONDS=10 \
+  ./desktop/native-poc/scripts/run-tauri.sh
+~~~
 
-The automatic results cover the basic numbers. The human comparison should be simple:
+Do not use shortened timings for the real comparison.
 
-- Does the window appear promptly?
-- How long until the NeuroNet launchpad is usable?
-- Does the interface feel responsive when opening a tool, scrolling and resizing?
-- Are fonts, graphics, canvas effects, dialogs and menus correct?
-- Does the window feel visually native enough, without looking dated?
-- Does anything crash, flicker or behave differently?
+## Result files
 
-The engines are intentionally different: Tauri uses the installed WebKitGTK runtime; Qt WebEngine uses Qt's Chromium-based runtime. This is the comparison we want to make on the actual Kubuntu machine.
+- ~/.cache/neuronet-native-poc/tauri-results.json
+- ~/.cache/neuronet-native-poc/qt-results.json
+- ~/.cache/neuronet-native-poc/logs/
+
+The JSON contains all time-series samples and process details, not just final summaries.
+
+## Decision
+
+Choose the host that feels responsive, renders the existing app correctly, integrates cleanly with KDE and gives us the best long-term foundation for the workspace/filesystem/media service. If both are comfortably good, prefer the simpler architecture that reuses the SPA and supports the Rust backend cleanly. Do not keep benchmarking once the evidence is sufficient.
 
 ## Scope limits
 
-This proof of concept is not the final desktop application. It has no toolbar, tray, global shortcut, filesystem bridge, media manager, multi-window tool routing or data migration. Those would bias the comparison and are deliberately postponed.
-
-The winner is selected on overall suitability, not on one benchmark number. If neither has an obvious advantage, prefer Tauri for reusing the existing web application and using Rust for the future filesystem service; choose Qt only if its measured user experience or integration is materially better.
+This is not the final desktop application. It intentionally has no master toolbar, tray, global shortcut, filesystem bridge, media manager, multiple-tool window routing or data migration. Those remain later milestones.
