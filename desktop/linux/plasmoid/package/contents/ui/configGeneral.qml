@@ -3,11 +3,11 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs as QQD
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCM
 import org.kde.plasma.plasmoid
 
-Item {
+KCM.SimpleKCM {
     id: page
-    anchors.fill: parent
 
     property string currentPath: String(Plasmoid.configuration.dataRoot || "")
 
@@ -32,38 +32,35 @@ Item {
         Plasmoid.configuration.dataRoot = chosenPath
     }
 
-    // The config dialog can construct its page before the applet's config
-    // property map has finished its first binding pass. Refresh once the event
-    // loop is running so the initial Storage tab is immediately usable.
+    // The Plasma configuration host can instantiate the page before its
+    // applet configuration map has completed the first binding pass.
     Component.onCompleted: Qt.callLater(page.refreshFromConfiguration)
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Kirigami.Units.largeSpacing * 2
-        spacing: Kirigami.Units.largeSpacing
+    // Plasma 6 requires configuration pages to use a KCM root component.
+    // SimpleKCM supplies the correct ScrollablePage sizing, content width and
+    // margins, preventing the first-open layout collapse seen with a plain Item.
+    Kirigami.FormLayout {
+        id: form
 
-        QQC2.Label {
-            Layout.fillWidth: true
+        Kirigami.Heading {
             text: i18n("Markdown repository")
-            font.bold: true
-            font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.15
+            level: 2
+            Layout.fillWidth: true
         }
 
         QQC2.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            color: Kirigami.Theme.disabledTextColor
             text: i18n("Choose the local folder where NeuroNet should keep captures, tasks, journal material and other Markdown records. Select the root of your cloned repository, not its .git folder.")
         }
 
         RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            Kirigami.FormData.label: i18n("Repository folder:")
 
             QQC2.TextField {
                 id: repositoryPath
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
+                Layout.minimumWidth: 180
                 text: page.currentPath
                 placeholderText: i18n("Default: ~/NeuroNet")
                 selectByMouse: true
@@ -73,7 +70,6 @@ Item {
 
             QQC2.Button {
                 Layout.minimumWidth: 112
-                Layout.alignment: Qt.AlignVCenter
                 text: i18n("Browse…")
                 icon.name: "folder-open"
                 onClicked: folderDialogLoader.active = true
@@ -81,45 +77,45 @@ Item {
         }
 
         QQC2.Label {
+            Kirigami.FormData.label: i18n("Capture location:")
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            color: Kirigami.Theme.disabledTextColor
             text: page.currentPath.length > 0
-                ? i18n("Captures will be saved in: %1/inbox/YYYY/MM/DD", page.currentPath)
-                : i18n("No custom folder selected. Captures will be saved in ~/NeuroNet/inbox/YYYY/MM/DD.")
+                ? i18n("%1/inbox/YYYY/MM/DD", page.currentPath)
+                : i18n("~/NeuroNet/inbox/YYYY/MM/DD (default)")
         }
 
         QQC2.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: Kirigami.Theme.disabledTextColor
-            text: i18n("The folder is used as a local storage location. NeuroNet creates its own inbox folder inside it and does not move or overwrite your existing journal, tasklist or todo files.")
+            text: i18n("NeuroNet creates its own inbox folder inside this repository. Existing journal entries, tasklist.md and todo.md files are not moved or overwritten.")
         }
 
-        Item {
-            Layout.fillHeight: true
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.disabledTextColor
+            text: i18n("Changing this setting only changes where future captures are saved. It does not move previous captures.")
         }
-    }
 
-    // Load the native dialog only on demand. KDE's widget documentation uses
-    // this Loader pattern for file pickers; Component.onCompleted opens it
-    // after its transient parent and native dialog platform integration exist.
-    Loader {
-        id: folderDialogLoader
-        active: false
+        Loader {
+            id: folderDialogLoader
+            active: false
 
-        sourceComponent: Component {
-            QQD.FolderDialog {
-                title: i18n("Choose your Markdown repository")
+            sourceComponent: Component {
+                QQD.FolderDialog {
+                    title: i18n("Choose your Markdown repository")
 
-                onAccepted: {
-                    page.setRepositoryPath(page.localPathFromUrl(selectedFolder))
-                    folderDialogLoader.active = false
+                    onAccepted: {
+                        page.setRepositoryPath(page.localPathFromUrl(selectedFolder))
+                        folderDialogLoader.active = false
+                    }
+
+                    onRejected: folderDialogLoader.active = false
+
+                    Component.onCompleted: open()
                 }
-
-                onRejected: folderDialogLoader.active = false
-
-                Component.onCompleted: open()
             }
         }
     }
