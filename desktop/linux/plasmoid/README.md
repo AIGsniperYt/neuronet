@@ -21,9 +21,15 @@ does not scan, move, rename or delete existing records.
 
 ## Requirements
 
-- KDE Plasma 6, Python 3, `kpackagetool6`.
-- Plasma5Support QML module for the executable data source.
-- Optional `plasma-sdk` for `plasmoidviewer`.
+- KDE Plasma 6 and Python 3.
+- `kpackagetool6` for installation and the Plasma5Support QML module for launching the writer.
+- `plasma-sdk` is optional and provides `plasmoidviewer` for previewing.
+
+On Kubuntu, install the development/compatibility tools if missing:
+
+```bash
+sudo apt install plasma-sdk qml6-module-org-kde-plasma-plasma5support
+```
 
 ## Install on Kubuntu
 
