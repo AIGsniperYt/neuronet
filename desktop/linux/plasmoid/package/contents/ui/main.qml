@@ -24,27 +24,31 @@ PlasmoidItem {
     toolTipMainText: "NeuroNet Quick Capture"
     toolTipSubText: "Click to capture. Configure a shortcut in widget settings."
 
-    // A custom compact representation is necessary here because some Plasma 6
-    // themes/builds let Kirigami.Icon consume pointer events. Keep the MouseArea
-    // inside the icon itself so panel clicks always reach the toggle.
+    // Match the panel slot to the actual icon's hit area. Plasma bug 518024
+    // documented that unconstrained compact-item size hints can leave the
+    // visible icon outside the effective clickable area.
     compactRepresentation: Item {
-        implicitWidth: Kirigami.Units.iconSizes.medium
-        implicitHeight: Kirigami.Units.iconSizes.medium
+        id: compactRoot
+        implicitWidth: compactIcon.implicitWidth
+        implicitHeight: compactIcon.implicitHeight
+
+        Layout.fillWidth: false
+        Layout.minimumWidth: implicitWidth
+        Layout.preferredWidth: implicitWidth
+        Layout.maximumWidth: implicitWidth
+        Layout.minimumHeight: implicitHeight
+        Layout.preferredHeight: implicitHeight
+        Layout.maximumHeight: implicitHeight
 
         Kirigami.Icon {
             id: compactIcon
             anchors.fill: parent
             source: "document-edit"
-            active: compactClickArea.containsMouse
+        }
 
-            MouseArea {
-                id: compactClickArea
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.LeftButton
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.expanded = !root.expanded
-            }
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            onTapped: root.expanded = !root.expanded
         }
     }
 
@@ -214,7 +218,7 @@ PlasmoidItem {
 
     function closePopup() {
         root.pinned = false
-        root.expanded = false
+        Plasmoid.expanded = false
     }
 
     function shellQuote(value) {
