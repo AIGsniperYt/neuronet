@@ -24,6 +24,30 @@ PlasmoidItem {
     toolTipMainText: "NeuroNet Quick Capture"
     toolTipSubText: "Click to capture. Configure a shortcut in widget settings."
 
+    // A custom compact representation is necessary here because some Plasma 6
+    // themes/builds let Kirigami.Icon consume pointer events. Keep the MouseArea
+    // inside the icon itself so panel clicks always reach the toggle.
+    compactRepresentation: Item {
+        implicitWidth: Kirigami.Units.iconSizes.medium
+        implicitHeight: Kirigami.Units.iconSizes.medium
+
+        Kirigami.Icon {
+            id: compactIcon
+            anchors.fill: parent
+            source: "document-edit"
+            active: compactClickArea.containsMouse
+
+            MouseArea {
+                id: compactClickArea
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.expanded = !root.expanded
+            }
+        }
+    }
+
     fullRepresentation: Item {
         Layout.minimumWidth: 420
         Layout.preferredWidth: 440
@@ -43,16 +67,28 @@ PlasmoidItem {
             anchors.margins: 18
             spacing: 10
 
-            RowLayout {
+            Item {
+                id: header
                 Layout.fillWidth: true
+                Layout.preferredHeight: 42
+
                 Kirigami.Icon {
+                    id: headerIcon
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 26
+                    height: 26
                     source: "document-edit"
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 26
                 }
+
                 ColumnLayout {
-                    Layout.fillWidth: true
+                    anchors.left: headerIcon.right
+                    anchors.leftMargin: 9
+                    anchors.right: pinButton.left
+                    anchors.rightMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
+
                     QQC2.Label {
                         text: "Quick capture"
                         font.bold: true
@@ -64,17 +100,27 @@ PlasmoidItem {
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                     }
                 }
+
                 QQC2.ToolButton {
+                    id: closeButton
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    width: 36
+                    height: 36
+                    icon.name: "window-close"
+                    display: QQC2.AbstractButton.IconOnly
+                    onClicked: root.closePopup()
+                }
+
+                QQC2.ToolButton {
+                    id: pinButton
+                    anchors.right: closeButton.left
+                    anchors.top: parent.top
+                    width: 76
+                    height: 36
                     text: root.pinned ? "Unpin" : "Pin"
                     icon.name: root.pinned ? "pin-down" : "pin"
                     onClicked: root.pinned = !root.pinned
-                }
-                QQC2.ToolButton {
-                    icon.name: "window-close"
-                    onClicked: {
-                        root.pinned = false
-                        Plasmoid.expanded = false
-                    }
                 }
             }
 
@@ -163,10 +209,12 @@ PlasmoidItem {
     Timer {
         id: closeTimer
         interval: 650
-        onTriggered: {
-            root.pinned = false
-            Plasmoid.expanded = false
-        }
+        onTriggered: root.closePopup()
+    }
+
+    function closePopup() {
+        root.pinned = false
+        root.expanded = false
     }
 
     function shellQuote(value) {
