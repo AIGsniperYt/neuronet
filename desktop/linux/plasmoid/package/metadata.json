@@ -13,7 +13,7 @@
     "Id": "org.aigsniper.neuronet.quickcapture",
     "License": "Proprietary",
     "Name": "NeuroNet Quick Capture",
-    "Version": "0.1.6",
+    "Version": "0.1.7",
     "Website": "https://github.com/AIGsniperYt/neuronet"
   },
   "X-Plasma-API-Minimum-Version": "6.0"
