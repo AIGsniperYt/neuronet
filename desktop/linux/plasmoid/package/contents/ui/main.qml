@@ -25,7 +25,6 @@ PlasmoidItem {
     Plasmoid.icon: "document-edit"
     toolTipMainText: "NeuroNet Quick Capture"
     toolTipSubText: "Win+Shift+N to capture a thought"
-    Plasmoid.globalShortcut: Plasmoid.configuration.globalShortcut
 
     compactRepresentation: Item {
         implicitWidth: Kirigami.Units.iconSizes.medium
