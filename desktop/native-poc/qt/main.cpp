@@ -1,7 +1,6 @@
 #include <QApplication>
 #include <QDir>
 #include <QMainWindow>
-#include <QStandardPaths>
 #include <QWebEnginePage>
 #include <QWebEngineProfile>
 #include <QWebEngineSettings>
@@ -83,5 +82,7 @@ int main(int argc, char *argv[]) {
     window->show();
 
     view->load(target);
-    return app.exec();
+    const int exitCode = app.exec();
+    delete window;
+    return exitCode;
 }

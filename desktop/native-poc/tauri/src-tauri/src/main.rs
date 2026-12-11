@@ -1,4 +1,8 @@
-use tauri::{PageLoadEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    webview::PageLoadEvent,
+    WebviewUrl,
+    WebviewWindowBuilder,
+};
 
 const READY_SCRIPT: &str = r#"
 (() => {
@@ -32,19 +36,19 @@ fn main() {
         .expect("NEURONET_POC_URL must be a valid URL");
 
     tauri::Builder::default()
-        .on_page_load(|webview, payload| {
-            if payload.event() == PageLoadEvent::Finished
-                && payload.url().host_str() == Some("127.0.0.1")
-            {
-                let _ = webview.eval(READY_SCRIPT);
-            }
-        })
         .setup(move |app| {
             WebviewWindowBuilder::new(
                 app,
                 "main",
                 WebviewUrl::External(target_url.clone()),
             )
+            .on_page_load(|webview, payload| {
+                if payload.event() == PageLoadEvent::Finished
+                    && payload.url().host_str() == Some("127.0.0.1")
+                {
+                    let _ = webview.eval(READY_SCRIPT);
+                }
+            })
             .title("NeuroNet — Tauri native host POC")
             .inner_size(1320.0, 860.0)
             .min_inner_size(960.0, 620.0)
