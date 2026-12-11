@@ -1,3 +1,4 @@
+import os
 import sys
 import base64
 import json
@@ -5,9 +6,11 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'package' / 'contents' / 'code'))
-from save_capture import MAX_CAPTURE_CHARACTERS, save_capture
+from save_capture import MAX_CAPTURE_CHARACTERS, normalise_root, save_capture
+
 
 class SaveCaptureTests(unittest.TestCase):
     def setUp(self):
@@ -47,7 +50,21 @@ class SaveCaptureTests(unittest.TestCase):
         response = json.loads(result.stdout)
         self.assertTrue(response["ok"])
         self.assertTrue(Path(response["path"]).is_relative_to(root))
+        self.assertEqual(response["repository_root"], str(root))
         self.assertEqual(len(list((root / "inbox").rglob("*.md"))), 1)
+
+    def test_accepts_local_file_url(self):
+        root = self.root / "Journal With Spaces"
+        url = root.as_uri()
+        self.assertEqual(normalise_root(url), root)
+
+    def test_expands_home_token(self):
+        expected = Path.home() / "journal"
+        self.assertEqual(normalise_root("$HOME/journal"), expected)
+
+    def test_rejects_relative_custom_root(self):
+        with self.assertRaises(ValueError):
+            normalise_root("journal")
 
     def test_rejects_blank_capture(self):
         with self.assertRaises(ValueError):
@@ -56,6 +73,7 @@ class SaveCaptureTests(unittest.TestCase):
     def test_rejects_oversized_capture(self):
         with self.assertRaises(ValueError):
             save_capture('x' * (MAX_CAPTURE_CHARACTERS + 1), self.root)
+
 
 if __name__ == '__main__':
     unittest.main()
