@@ -21,8 +21,8 @@ PlasmoidItem {
 
     Plasmoid.title: "NeuroNet Quick Capture"
     Plasmoid.icon: "document-edit"
-    Plasmoid.toolTipMainText: "NeuroNet Quick Capture"
-    Plasmoid.toolTipSubText: "Meta+Shift+N to capture a thought"
+    toolTipMainText: "NeuroNet Quick Capture"
+    toolTipSubText: "Meta+Shift+N to capture a thought"
     Plasmoid.globalShortcut: "Meta+Shift+N"
 
     compactRepresentation: Item {
