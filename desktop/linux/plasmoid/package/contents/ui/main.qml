@@ -212,7 +212,9 @@ PlasmoidItem {
         const url = String(Qt.resolvedUrl("../code/save_capture.py"))
         const helper = decodeURIComponent(url.replace(/^file:\/\//, ""))
         const payload = Qt.btoa(unescape(encodeURIComponent(text)))
-        const command = "python3 " + shellQuote(helper) + " --content-base64 " + payload
+        const configuredRoot = String(Plasmoid.configuration.dataRoot || "").trim()
+        const rootOption = configuredRoot ? " --root " + shellQuote(configuredRoot) : ""
+        const command = "python3 " + shellQuote(helper) + rootOption + " --content-base64 " + payload
         root.saving = true
         root.statusText = "Saving to ~/NeuroNet/inbox/…"
         executableSource.connectSource(command)
