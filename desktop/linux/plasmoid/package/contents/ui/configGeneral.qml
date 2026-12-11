@@ -59,7 +59,8 @@ Item {
             }
 
             QQC2.Button {
-                Layout.fillShrink: false
+                    Layout.minimumWidth: 112
+                Layout.alignment: Qt.AlignVCenter
                 text: i18n("Browse…")
                 icon.name: "folder-open"
                 onClicked: folderDialog.open()
