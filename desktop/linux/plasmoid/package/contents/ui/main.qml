@@ -26,22 +26,6 @@ PlasmoidItem {
     toolTipMainText: "NeuroNet Quick Capture"
     toolTipSubText: "Win+Shift+N to capture a thought"
 
-    compactRepresentation: Item {
-        implicitWidth: Kirigami.Units.iconSizes.medium
-        implicitHeight: Kirigami.Units.iconSizes.medium
-        Kirigami.Icon {
-            anchors.fill: parent
-            source: "document-edit"
-            active: mouse.containsMouse
-        }
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: root.Plasmoid.expanded = !root.Plasmoid.expanded
-        }
-    }
-
     fullRepresentation: Item {
         Layout.minimumWidth: 420
         Layout.preferredWidth: 440
