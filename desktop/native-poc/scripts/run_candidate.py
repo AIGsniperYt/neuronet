@@ -120,20 +120,19 @@ def main():
         raise SystemExit(f"Build executable not found: {command[0]}")
 
     POC_CACHE.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError as error:
+        raise SystemExit(
+            f"Cannot start the POC server on 127.0.0.1:{PORT}. "
+            "Close another process using port 4173, then retry."
+        ) from error
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
 
     env = os.environ.copy()
     env["NEURONET_POC_URL"] = f"http://127.0.0.1:{PORT}/"
     env["NEURONET_POC_HOST"] = host
-    if host == "tauri":
-        # Tauri/WebKitGTK's XDG-backed application data and cache are redirected
-        # into this experiment. The runner's own results remain in POC_CACHE.
-        env["XDG_DATA_HOME"] = str(POC_CACHE / "tauri" / "data-home")
-        env["XDG_CACHE_HOME"] = str(POC_CACHE / "tauri" / "cache-home")
-        Path(env["XDG_DATA_HOME"]).mkdir(parents=True, exist_ok=True)
-        Path(env["XDG_CACHE_HOME"]).mkdir(parents=True, exist_ok=True)
 
     print(f"Candidate: {host.upper()}")
     print(f"Frontend: {env['NEURONET_POC_URL']}")

@@ -8,6 +8,13 @@
     "frontendDist": "poc-assets"
   },
   "app": {
+    "appDirectoriesOverride": {
+      "config": "$CACHE/neuronet-native-poc/tauri/config",
+      "data": "$CACHE/neuronet-native-poc/tauri/data",
+      "localData": "$CACHE/neuronet-native-poc/tauri/local-data",
+      "cache": "$CACHE/neuronet-native-poc/tauri/cache",
+      "log": "$CACHE/neuronet-native-poc/tauri/log"
+    },
     "windows": [],
     "security": {
       "csp": null
