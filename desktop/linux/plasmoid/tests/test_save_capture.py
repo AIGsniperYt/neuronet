@@ -1,4 +1,7 @@
 import sys
+import base64
+import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -29,6 +32,22 @@ class SaveCaptureTests(unittest.TestCase):
         second = save_capture('two', self.root)
         self.assertNotEqual(first['path'], second['path'])
         self.assertEqual(len(list((self.root / 'inbox').rglob('*.md'))), 2)
+
+    def test_cli_honours_custom_root_with_spaces(self):
+        root = self.root / "My Journal Repository"
+        script = Path(__file__).resolve().parents[1] / 'package' / 'contents' / 'code' / 'save_capture.py'
+        payload = base64.b64encode("capture from custom repo".encode("utf-8")).decode("ascii")
+        result = subprocess.run(
+            [sys.executable, str(script), "--root", str(root), "--content-base64", payload],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        response = json.loads(result.stdout)
+        self.assertTrue(response["ok"])
+        self.assertTrue(Path(response["path"]).is_relative_to(root))
+        self.assertEqual(len(list((root / "inbox").rglob("*.md"))), 1)
 
     def test_rejects_blank_capture(self):
         with self.assertRaises(ValueError):
