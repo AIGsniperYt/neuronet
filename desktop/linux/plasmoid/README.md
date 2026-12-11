@@ -14,10 +14,9 @@ A Plasma 6 panel widget with a global shortcut and a local Markdown writer.
 
 ## Storage
 
-Captures are written under `~/NeuroNet/inbox/YYYY/MM/DD/`. Each Markdown
-file contains YAML frontmatter (UUID, timestamp, unprocessed status, type and
-source), followed by the original text. The widget creates captures only; it
-does not scan, move, rename or delete existing records.
+By default, captures are written under `~/NeuroNet/inbox/YYYY/MM/DD/`. You can change the destination in the widget's **Configure → Storage** settings and choose the root of any local Markdown repository (for example, your local clone of `AIGsniperYt/journal`). NeuroNet writes new captures under that repository's `inbox/YYYY/MM/DD/` folder. Changing the destination affects future captures only; existing files are not moved.
+
+Each Markdown file contains YAML frontmatter (UUID, timestamp, unprocessed status, type and source), followed by the original text. The widget creates captures only; it does not scan, move, rename or delete existing records.
 
 ## Requirements
 
@@ -28,7 +27,7 @@ does not scan, move, rename or delete existing records.
 On Kubuntu, install the development/compatibility tools if missing:
 
 ```bash
-sudo apt install plasma-sdk qml6-module-org-kde-plasma-plasma5support
+sudo apt install plasma-sdk qml6-module-org-kde-plasma-plasma5support qml6-module-qtquick-dialogs
 ```
 
 ## Install on Kubuntu
@@ -59,7 +58,7 @@ python3 -m unittest discover -s desktop/linux/plasmoid/tests -p 'test_*.py' -v
 printf 'hello from NeuroNet\\n' | python3 desktop/linux/plasmoid/package/contents/code/save_capture.py --stdin
 ```
 
-Inspect `~/NeuroNet/inbox/` in Dolphin or VS Code.
+Inspect the selected repository's `inbox/` folder in Dolphin or VS Code. If no destination is configured, the default is `~/NeuroNet/inbox/`.
 
 ## Upgrade and uninstall
 
