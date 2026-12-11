@@ -9,8 +9,6 @@ Item {
     id: page
     anchors.fill: parent
 
-    // This page writes directly to the widget's KConfig-backed property.
-    // That avoids depending on the dialog's deferred cfg_ / Apply copy step.
     property string currentPath: String(Plasmoid.configuration.dataRoot || "")
 
     function localPathFromUrl(value) {
@@ -20,6 +18,24 @@ Item {
         }
         return url
     }
+
+    function refreshFromConfiguration() {
+        const savedPath = String(Plasmoid.configuration.dataRoot || "")
+        page.currentPath = savedPath
+        repositoryPath.text = savedPath
+    }
+
+    function setRepositoryPath(value) {
+        const chosenPath = String(value).trim()
+        page.currentPath = chosenPath
+        repositoryPath.text = chosenPath
+        Plasmoid.configuration.dataRoot = chosenPath
+    }
+
+    // The config dialog can construct its page before the applet's config
+    // property map has finished its first binding pass. Refresh once the event
+    // loop is running so the initial Storage tab is immediately usable.
+    Component.onCompleted: Qt.callLater(page.refreshFromConfiguration)
 
     ColumnLayout {
         anchors.fill: parent
@@ -52,18 +68,15 @@ Item {
                 placeholderText: i18n("Default: ~/NeuroNet")
                 selectByMouse: true
                 onTextEdited: page.currentPath = text
-                onEditingFinished: {
-                    page.currentPath = text.trim()
-                    Plasmoid.configuration.dataRoot = page.currentPath
-                }
+                onEditingFinished: page.setRepositoryPath(text)
             }
 
             QQC2.Button {
-                    Layout.minimumWidth: 112
+                Layout.minimumWidth: 112
                 Layout.alignment: Qt.AlignVCenter
                 text: i18n("Browse…")
                 icon.name: "folder-open"
-                onClicked: folderDialog.open()
+                onClicked: folderDialogLoader.active = true
             }
         }
 
@@ -88,14 +101,26 @@ Item {
         }
     }
 
-    QQD.FolderDialog {
-        id: folderDialog
-        title: i18n("Choose your Markdown repository")
-        onAccepted: {
-            const chosenPath = page.localPathFromUrl(selectedFolder)
-            page.currentPath = chosenPath
-            repositoryPath.text = chosenPath
-            Plasmoid.configuration.dataRoot = chosenPath
+    // Load the native dialog only on demand. KDE's widget documentation uses
+    // this Loader pattern for file pickers; Component.onCompleted opens it
+    // after its transient parent and native dialog platform integration exist.
+    Loader {
+        id: folderDialogLoader
+        active: false
+
+        sourceComponent: Component {
+            QQD.FolderDialog {
+                title: i18n("Choose your Markdown repository")
+
+                onAccepted: {
+                    page.setRepositoryPath(page.localPathFromUrl(selectedFolder))
+                    folderDialogLoader.active = false
+                }
+
+                onRejected: folderDialogLoader.active = false
+
+                Component.onCompleted: open()
+            }
         }
     }
 }
