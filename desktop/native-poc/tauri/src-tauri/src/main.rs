@@ -50,7 +50,7 @@ fn main() {
             })
             .title("NeuroNet — Tauri native host POC")
             .inner_size(1320.0, 860.0)
-            .min_inner_size(960.0, 620.0)
+            // No min size: allow narrow/mobile-width testing like a browser.
             .resizable(true)
             .center()
             .build()?;
