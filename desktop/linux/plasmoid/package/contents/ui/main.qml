@@ -24,7 +24,7 @@ PlasmoidItem {
     Plasmoid.title: "NeuroNet Quick Capture"
     Plasmoid.icon: "document-edit"
     toolTipMainText: "NeuroNet Quick Capture"
-    toolTipSubText: "Win+Shift+N to capture a thought"
+    toolTipSubText: "Click to capture. Configure a shortcut in widget settings."
 
     fullRepresentation: Item {
         Layout.minimumWidth: 420
