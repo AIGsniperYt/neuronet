@@ -88,3 +88,35 @@ test("native Google sign-in is delegated to the narrow Qt bridge", () => {
   delete globalThis.window.__NEURONET_NATIVE_HOST__;
   delete globalThis.window.neuronetNativeAuth;
 });
+
+
+test("verified account sessions remain bound to the token that authenticated them", () => {
+  const tokenA = "A".repeat(43);
+  const tokenB = "B".repeat(43);
+  auth.saveAuthToken(tokenA);
+  const session = auth.rememberVerifiedAuthSession({ id: "account-a" }, tokenA);
+
+  assert.equal(session.accountId, "account-a");
+  assert.equal(session.token, tokenA);
+  assert.equal(auth.getVerifiedAuthSession({ id: "account-a" }), session);
+  assert.equal(auth.authHeaders({ Accept: "application/json" }, session.token).Authorization, `Bearer ${tokenA}`);
+
+  // Model another tab replacing the shared localStorage token. A request can
+  // still be built with A's captured token, but the old session may not proceed.
+  values.set(auth.AUTH_TOKEN_KEY, tokenB);
+  assert.throws(() => auth.assertAuthSessionCurrent(session), /session changed in another tab/i);
+});
+
+test("saving or clearing a token invalidates the previously verified session", () => {
+  const tokenA = "A".repeat(43);
+  auth.saveAuthToken(tokenA);
+  const session = auth.rememberVerifiedAuthSession({ id: "account-a" }, tokenA);
+
+  auth.saveAuthToken("B".repeat(43));
+  assert.throws(() => auth.assertAuthSessionCurrent(session), /session changed in another tab/i);
+
+  auth.saveAuthToken(tokenA);
+  const nextSession = auth.rememberVerifiedAuthSession({ id: "account-a" }, tokenA);
+  auth.clearAuthToken();
+  assert.throws(() => auth.assertAuthSessionCurrent(nextSession), /session changed in another tab/i);
+});
