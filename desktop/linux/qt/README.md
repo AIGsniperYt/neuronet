@@ -16,7 +16,7 @@ same SPA and tools in a native Qt window rather than maintaining a second UI.
 - The application can use the source checkout during development or installed files under `share/neuronet/frontend`.
 
 The Linux host is packaged as a Debian installer for Ubuntu/Kubuntu 24.04 and
-26.04 on x86-64. The 0.1.2 package has been installed and exercised on Ubuntu
+26.04 on x86-64. The 0.1.3 package has been installed and exercised on Ubuntu
 26.04. Test builds are distributed through GitHub Actions artifacts; these are
 temporary validation downloads, not yet permanent GitHub Releases.
 
