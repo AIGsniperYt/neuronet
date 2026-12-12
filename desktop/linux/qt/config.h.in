@@ -1,0 +1,3 @@
+#pragma once
+
+#define NEURONET_SOURCE_FRONTEND_DIR "@NEURONET_REPO_ROOT@"

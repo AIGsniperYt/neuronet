@@ -1,0 +1,89 @@
+# NeuroNet native desktop host (Qt)
+
+This is the first real Linux desktop host, built around the existing NeuroNet
+frontend rather than a second implementation of its tools.
+
+## Current scope
+
+- C++ and Qt 6 Widgets provide the native application window.
+- Qt WebEngine (Chromium) displays the existing root \`index.html\`.
+- A small read-only HTTP server runs inside the application and serves only
+  files beneath the selected frontend directory.
+- The server binds to \`127.0.0.1:4173\`; it does not listen on the LAN.
+- A persistent Qt WebEngine profile stores this app's cookies, localStorage
+  and IndexedDB separately from normal browser profiles.
+- Browser popups are hosted in native windows, and downloads use a native
+  save dialog.
+- The application can use the source checkout during development or the
+  frontend files installed under \`share/neuronet/frontend\`.
+
+It does not yet add a tray icon, global shortcut, workspace/media filesystem
+bridge, independent tool windows, automatic browser-data migration or a
+packaged installer.
+
+## Build and run on Kubuntu
+
+Install the development dependencies:
+
+\`\`\`bash
+sudo apt update
+sudo apt install build-essential cmake pkg-config qt6-base-dev qt6-webengine-dev
+\`\`\`
+
+From the repository root:
+
+\`\`\`bash
+./desktop/linux/qt/run.sh
+\`\`\`
+
+The build directory and CMake cache are kept under
+\`~/.cache/neuronet-desktop-qt/build\`, not inside the repository.
+
+To use another checkout:
+
+\`\`\`bash
+./desktop/linux/qt/run.sh --frontend-dir /absolute/path/to/neuronet
+\`\`\`
+
+Close any previous native-host POC server before launching: the application
+reserves port 4173 for its stable local origin.
+
+## Data separation and sign-in
+
+The embedded browser profile is stored beneath Qt's
+\`QStandardPaths::AppLocalDataLocation\` for the AIGsniper / NeuroNet
+application. It is intentionally separate from Chrome/Brave and from any
+other browser profile.
+
+Consequently, this app starts with its own IndexedDB database and local
+preferences. It does **not** read, overwrite or migrate the data in your
+existing browser. Do not assume your browser's existing local data is already
+available here.
+
+The stable origin is \`http://127.0.0.1:4173\`. Keeping the same host and port
+is important because browser storage is origin-scoped. Do not change the port
+casually after using the app.
+
+The existing frontend still contains its normal authentication and cloud-sync
+code. However, Google OAuth and backend CORS acceptance for this local origin
+have not yet been verified. Treat sign-in and cross-device sync as pending
+acceptance tests; local guest-mode behaviour is the first test. No existing
+browser database should be cleared as part of this work.
+
+## Security boundary
+
+The local server accepts only GET and HEAD, validates the Host header, rejects
+paths that resolve outside the frontend directory (including symlink escapes),
+and binds only to the IPv4 loopback interface. It has no file-write endpoint
+and is not a general-purpose file server. The native filesystem bridge will be
+designed separately rather than exposing arbitrary paths over HTTP.
+
+## Next milestones
+
+1. Build and launch on the target Kubuntu machine; fix any Qt/WebEngine
+   compatibility issues found there.
+2. Verify first-run local storage, restart persistence and responsive resizing.
+3. Verify Google OAuth, backend CORS and cloud sync from the stable local origin.
+4. Add a narrow, permission-conscious native filesystem service for the shared
+   NeuroNet workspace; keep binary media out of IndexedDB and cloud sync.
+5. Add KDE integration (launcher/tray/shortcut) only after the core host works.
