@@ -448,27 +448,12 @@ Switch to ${user.email || user.name || "this account"}? The other account's data
   } else if (!activeOwner && hasLocalData && !pendingCloudRestore) {
     const accountLabel = user.email || user.name || "this account";
     const choice = await dialog.choose({
-      title: "Choose which data to use",
-      description: `You're signed in as ${accountLabel}. This browser already has saved NeuroNet data that isn't linked to an account.`,
-      details: [
-        {
-          title: "Use this browser's data",
-          description: "Keep these records and changes waiting to sync, link them to this Google account, and make them available on your other devices."
-        },
-        {
-          title: "Use the account's cloud data",
-          description: "Switch to this account's workspace and restore the data already saved there. Your unlinked local workspace stays separate and is not uploaded."
-        },
-        {
-          title: "Keep local only",
-          description: "Stay signed out and continue using the data already saved in this browser."
-        }
-      ],
-      note: "Journals and other device-only data already in the account workspace are not part of cloud sync and are not replaced.",
+      title: "Choose your data",
+      description: "This browser has unlinked data. Link it to this account, restore the cloud copy here, or keep it local.",
       options: [
-        { value: "use-local", label: "Use this browser's data", primary: true },
-        { value: "use-cloud", label: "Use the account's cloud data" },
-        { value: "local-only", label: "Keep local only" }
+        { value: "use-local", label: "Link browser data", primary: true },
+        { value: "use-cloud", label: "Restore cloud data" },
+        { value: "local-only", label: "Stay local" }
       ]
     });
 
@@ -480,11 +465,9 @@ Switch to ${user.email || user.name || "this account"}? The other account's data
 
     if (choice === "use-cloud") {
       const confirmed = await dialog.confirm(
-        `Replace this device's cloud-synced study data with the copy stored in ${accountLabel}?
+        `Replace this device's synced study data with the copy in ${accountLabel}?
 
-Any local study changes waiting to sync, and unresolved sync conflicts in the account workspace, will be discarded from this device. Journals and other device-only data already in that account workspace will remain. Your unlinked local workspace will stay separate and will not be uploaded. The cloud account itself will not be changed.
-
-This is a replacement, not a merge.`,
+Unsynced changes and sync conflicts in this account workspace will be lost from this device. Journals and other device-only data will stay. Your separate, unlinked workspace and the cloud copy will not be changed.`,
         "Replace with cloud data",
         "danger",
         "Cancel"
