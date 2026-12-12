@@ -2826,14 +2826,11 @@ async function renameSubjectFromShell(id) {
 }
 async function deleteSubjectFromShell(id) {
   const record = (await readSubjects()).find((s) => s.id === id || s.key === id); if (!record) return;
-  const label = `${record.name} — ${record.level || "General"}`;
-  if (!await dialog.confirm(`Permanently delete “${label}” and all its content?`, "Continue", "danger")) return;
-  if (await dialog.prompt(`Type exactly to confirm deletion:
-${label}`, "") !== label) return;
-  if (!await dialog.confirm(`Last chance — delete “${label}”?`, "Delete forever", "danger")) return;
+  const name = record.name;
+  if ((await dialog.prompt(`Type the subject name to confirm deletion:\n${name}`, "") || "").trim() !== name) return;
+  if (!await dialog.confirm(`Permanently delete “${name}” and all its content?`, "Delete subject", "danger")) return;
   await deleteSubject(record.id); if (currentSubjectId === record.id) await selectSidebarSubject(null); else { await renderSidebarSubjects(); await renderDashboard(); }
 }
-
 function setSubjectEditMode(enabled) {
   subjectEditMode = !!enabled;
   const btn = document.getElementById("sidebarSubjectEdit");
