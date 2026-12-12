@@ -54,10 +54,10 @@ install(DIRECTORY
 # A system package installs the native host and the frontend snapshot used
 # to build it. Frontend-only releases can reuse the native build.
 install(FILES packaging/neuronet.desktop
-    DESTINATION "\${CMAKE_INSTALL_DATADIR}/applications"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
 )
 install(FILES packaging/neuronet.svg
-    DESTINATION "\${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
 )
 
 # Kubuntu / Ubuntu DEB package. Runtime library dependencies are discovered
@@ -68,7 +68,7 @@ set(CPACK_PACKAGE_NAME "neuronet-desktop")
 set(CPACK_PACKAGE_VENDOR "AIGsniperYt")
 set(CPACK_PACKAGE_CONTACT "AIGsniperYt")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NeuroNet native desktop application")
-set(CPACK_PACKAGE_VERSION "\${PROJECT_VERSION}")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_DESCRIPTION
     "Native Qt desktop host for NeuroNet, including the web frontend.")
 set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
