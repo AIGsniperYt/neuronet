@@ -10,6 +10,14 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function hasPendingCloudRestore() {
+  try {
+    return !!window.localStorage.getItem("neuronet.pending-cloud-restore.v1");
+  } catch {
+    return true;
+  }
+}
+
 function formatBytes(value) {
   const bytes = Math.max(0, Number(value) || 0);
   if (bytes < 1024) return bytes + " B";
@@ -419,19 +427,26 @@ export async function initDataObservatory() {
       updateProgress(liveStatus || queue.lastSyncStatus);
       renderDiagnostics(cloudResult, queue);
       const busy = ["syncing", "snapshotting", "waking"].includes(liveStatus?.status);
+      const restorePending = hasPendingCloudRestore();
+      const accountReady = window.neuronetAccountReady === true && !restorePending;
       const cloudVerified = !!latestCloudMetrics;
       const replacementReady = latestCloudMetrics?.replacementEnabled === true &&
         latestCloudMetrics?.replacementApiAvailable === true;
-      if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy;
+      if (syncButton) syncButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || !accountReady || busy;
       if (forcePushButton) {
-        forcePushButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy || !replacementReady;
+        forcePushButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || !accountReady || busy || !replacementReady;
       }
       if (restoreCloudButton) {
+        // Restore is the one recovery action that must remain available while
+        // a previous restore is pending; all other cloud mutations stay locked.
         restoreCloudButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy || !cloudVerified;
       }
       if (undoReplacementButton) {
-        undoReplacementButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || busy ||
+        undoReplacementButton.disabled = !window.currentUser || !window.CLOUD_SYNC_ENABLED || !accountReady || busy ||
           !replacementReady || !latestCloudMetrics?.replacementCheckpoint?.checkpointId;
+      }
+      if (restorePending) {
+        setNotice("A cloud restore is pending. Ordinary sync and cloud replacement are paused; retry Restore cloud to complete recovery.", "error");
       }
     } catch (error) {
       setNotice(`Unable to read the local sync queue: ${error?.message || "Unknown error"}`, "error");
@@ -538,8 +553,10 @@ export async function initDataObservatory() {
     updateProgress(liveStatus);
     let finalMessage = successMessage;
     let finalState = "synced";
+    let succeeded = false;
     try {
       await action();
+      succeeded = true;
     } catch (error) {
       finalMessage = error?.message || "Cloud recovery failed. Your local data remains on this device.";
       finalState = "error";
@@ -551,6 +568,7 @@ export async function initDataObservatory() {
       // conflict/pending status.
       setNotice(finalMessage, finalState);
     }
+    return succeeded;
   }
 
   forcePushButton?.addEventListener("click", async () => {
@@ -585,11 +603,12 @@ export async function initDataObservatory() {
       finalLabel: "Confirm Cloud Restore"
     });
     if (!confirmed) return;
-    await runRecoveryAction(
+    const restored = await runRecoveryAction(
       restoreCloudButton,
       () => restoreCloudToDevice(window.currentUser),
       "This device has been restored from the cloud snapshot. The cloud dataset was not changed."
     );
+    if (restored) window.location.reload();
   });
 
   undoReplacementButton?.addEventListener("click", async () => {
