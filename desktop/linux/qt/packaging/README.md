@@ -1,8 +1,10 @@
 # NeuroNet Linux desktop package
 
 The first distributable target is a native Debian installer for Kubuntu and
-Ubuntu 24.04 or newer on x86-64. It is intended for ordinary desktop users;
-they do not need Git, CMake, a compiler or Qt development packages.
+Ubuntu 24.04 and 26.04 on x86-64. Each release is built on its target Ubuntu
+version so its Qt runtime dependency names match that release. It is intended
+for ordinary desktop users; they do not need Git, CMake, a compiler or Qt
+development packages.
 
 ## What the package contains
 
@@ -20,13 +22,14 @@ not intentionally delete the user's NeuroNet workspace.
 
 ## Testing a CI package
 
-The Qt Linux desktop package workflow builds a .deb and uploads it as a
-short-lived GitHub Actions artifact. Download the artifact, open the .deb
-with Discover, and install it. The app should then appear in the application
+The Qt Linux desktop package workflow builds separate .deb packages for
+Ubuntu 24.04 and 26.04 and uploads them as short-lived GitHub Actions
+artifacts. Choose the artifact matching your Ubuntu release. Open the .deb
+with Discover to install it; the app should then appear in the application
 launcher as NeuroNet.
 
-This first packaging milestone creates test artifacts; it does not publish a
-public release or configure automatic updates yet.
+These are testing artifacts; this workflow does not publish a public release
+or configure automatic updates yet.
 
 ## Release and update direction
 
