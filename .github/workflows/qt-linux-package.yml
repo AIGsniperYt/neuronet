@@ -39,6 +39,12 @@ jobs:
 
       - name: Install Qt build dependencies
         run: |
+          # GitHub's Ubuntu 26.04 image may include a Microsoft feed that can
+          # return 403. This package uses only Ubuntu repositories; disable that
+          # unrelated preconfigured source on the disposable runner.
+          while IFS= read -r source; do
+            sudo rm -f "$source"
+          done < <(grep -Rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
 
