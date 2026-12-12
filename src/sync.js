@@ -9,7 +9,7 @@ import {
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
   acquireSyncLock, renewSyncLock, releaseSyncLock
 } from "./db.js";
-import { authHeaders } from "./auth.js";
+import { authHeaders, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 
 const BACKEND = "https://neuronet-backend.onrender.com";
 const PENDING_CLOUD_RESTORE_KEY = "neuronet.pending-cloud-restore.v1";
@@ -269,9 +269,14 @@ async function withSyncLock(action) {
 }
 
 async function post(path, payload = {}, requiresSyncLock = true) {
+  const session = getVerifiedAuthSession(
+    typeof window !== "undefined" ? window.currentUser : null
+  );
   await waitForBackendReady();
+  assertAuthSessionCurrent(session);
 
   const send = async () => {
+    assertAuthSessionCurrent(session);
     if (requiresSyncLock && !await renewSyncLock(SYNC_LOCK_OWNER)) {
       throw new Error("Cloud sync lost its browser-tab lock. Your local changes remain safe; retry sync.");
     }
@@ -282,7 +287,7 @@ async function post(path, payload = {}, requiresSyncLock = true) {
     try {
       response = await fetch(BACKEND + "/api/sync/" + path, {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
+        headers: authHeaders({ "Content-Type": "application/json" }, session.token),
         credentials: "omit",
         cache: "no-store",
         body: JSON.stringify(payload),
@@ -319,6 +324,7 @@ async function post(path, payload = {}, requiresSyncLock = true) {
       error.retryable = [502, 503, 504].includes(response.status);
       throw error;
     }
+    assertAuthSessionCurrent(session);
     return result;
   };
 
@@ -621,8 +627,10 @@ async function runSyncUnlocked(user) {
     throw new Error("You're offline. Your changes remain saved on this device.");
   }
 
+  const session = getVerifiedAuthSession(user);
   const accountId = String(user.id);
   const activeAccount = await getSyncState("activeAccount");
+  assertAuthSessionCurrent(session);
   if (activeAccount && activeAccount !== accountId) {
     throw new Error("This device's local NeuroNet data is associated with a different Google account. Sign back into that account before synchronising.");
   }
@@ -700,6 +708,8 @@ async function runSync(user) {
     throw new Error("You're offline. Your changes remain saved on this device.");
   }
 
+  const session = getVerifiedAuthSession(user);
+
   // Announce the run before waiting for Render. The UI may be opened after an
   // automatic background sync starts, so its current phase must be recoverable.
   emitStatus("syncing", { phase: "connecting" });
@@ -707,8 +717,12 @@ async function runSync(user) {
   // Wake and verify Render before taking the cross-tab sync lock. A cold start
   // can take about a minute, so never hold the short-lived lock while waiting.
   await waitForBackendReady();
+  assertAuthSessionCurrent(session);
 
-  const locked = await withSyncLock(() => runSyncUnlocked(user));
+  const locked = await withSyncLock(async () => {
+    assertAuthSessionCurrent(session);
+    return runSyncUnlocked(user);
+  });
   if (!locked.acquired) {
     emitStatus("busy", {
       message: "Another browser tab is already synchronising this account."
@@ -743,8 +757,11 @@ function runExclusiveSyncAction(user, action, { allowPendingCloudRestore = false
       throw new Error("You're offline. Your local data remains safe.");
     }
     if (!allowPendingCloudRestore) assertNoPendingCloudRestore();
+    const session = getVerifiedAuthSession(user);
     await waitForBackendReady();
+    assertAuthSessionCurrent(session);
     const locked = await withSyncLock(async () => {
+      assertAuthSessionCurrent(session);
       const accountId = await assertSyncAccount(user);
       // Recheck after acquiring the cross-tab lock: a restore may have been
       // requested while this action was waiting for the backend to wake.
