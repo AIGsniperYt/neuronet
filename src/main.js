@@ -449,7 +449,7 @@ Switch to ${user.email || user.name || "this account"}? The other account's data
     const accountLabel = user.email || user.name || "this account";
     const choice = await dialog.choose({
       title: "Choose your data",
-      description: "This browser has unlinked data. Link it to this account, restore the cloud copy here, or keep it local.",
+      description: "This device already has NeuroNet data that isn't linked to your Google account. Choose whether to link this existing workspace to your account, replace it with the data saved in the cloud, or leave it separate and continue locally.",
       options: [
         { value: "use-local", label: "Link browser data", primary: true },
         { value: "use-cloud", label: "Restore cloud data" },
@@ -2826,14 +2826,11 @@ async function renameSubjectFromShell(id) {
 }
 async function deleteSubjectFromShell(id) {
   const record = (await readSubjects()).find((s) => s.id === id || s.key === id); if (!record) return;
-  const label = `${record.name} — ${record.level || "General"}`;
-  if (!await dialog.confirm(`Permanently delete “${label}” and all its content?`, "Continue", "danger")) return;
-  if (await dialog.prompt(`Type exactly to confirm deletion:
-${label}`, "") !== label) return;
-  if (!await dialog.confirm(`Last chance — delete “${label}”?`, "Delete forever", "danger")) return;
+  const name = record.name;
+  if ((await dialog.prompt(`Type the subject name to confirm deletion:\n${name}`, "") || "").trim() !== name) return;
+  if (!await dialog.confirm(`Permanently delete “${name}” and all its content?`, "Delete subject", "danger")) return;
   await deleteSubject(record.id); if (currentSubjectId === record.id) await selectSidebarSubject(null); else { await renderSidebarSubjects(); await renderDashboard(); }
 }
-
 function setSubjectEditMode(enabled) {
   subjectEditMode = !!enabled;
   const btn = document.getElementById("sidebarSubjectEdit");
