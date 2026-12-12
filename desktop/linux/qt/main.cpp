@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QIcon>
 #include <QHostAddress>
 #include <QMainWindow>
 #include <QMessageBox>
@@ -343,6 +344,7 @@ public:
         : profile_(profile) {
         nativeAuthBridge_ = new NativeAuthBridge(this);
         setWindowTitle(QStringLiteral("NeuroNet"));
+        setWindowIcon(QIcon::fromTheme(QStringLiteral("neuronet")));
         resize(1320, 860);
         setMinimumSize(360, 480);
 
