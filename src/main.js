@@ -457,14 +457,14 @@ Switch to ${user.email || user.name || "this account"}? The other account's data
         },
         {
           title: "Use the account's cloud data",
-          description: "Load the version already saved in this account instead. The local study data will not be uploaded."
+          description: "Switch to this account's workspace and restore the data already saved there. Your unlinked local workspace stays separate and is not uploaded."
         },
         {
           title: "Keep local only",
           description: "Stay signed out and continue using the data already saved in this browser."
         }
       ],
-      note: "Journals and other device-only data are not part of cloud sync and are not replaced by a cloud restore.",
+      note: "Journals and other device-only data already in the account workspace are not part of cloud sync and are not replaced.",
       options: [
         { value: "use-local", label: "Use this browser's data", primary: true },
         { value: "use-cloud", label: "Use the account's cloud data" },
@@ -482,7 +482,7 @@ Switch to ${user.email || user.name || "this account"}? The other account's data
       const confirmed = await dialog.confirm(
         `Replace this device's cloud-synced study data with the copy stored in ${accountLabel}?
 
-Any local study changes waiting to sync, and unresolved sync conflicts, will be discarded from this device. Journals and other device-only data will remain. The cloud account itself will not be changed.
+Any local study changes waiting to sync, and unresolved sync conflicts in the account workspace, will be discarded from this device. Journals and other device-only data already in that account workspace will remain. Your unlinked local workspace will stay separate and will not be uploaded. The cloud account itself will not be changed.
 
 This is a replacement, not a merge.`,
         "Replace with cloud data",
