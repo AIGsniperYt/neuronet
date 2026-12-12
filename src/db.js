@@ -4,7 +4,7 @@ let activeDBName = null;
 
 const DB_VERSION = 20;
 const LEGACY_DB_NAME = "neuronet";
-const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
+export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
   if (window.DEMO_MODE) return `neuronet-${window.APP_VERSION}`;
   try {
@@ -110,8 +110,11 @@ function snapshotDatabase(database) {
   });
 }
 
-function restoreDatabaseSnapshot(snapshot) {
-  const names = Object.keys(snapshot || {}).filter((name) => db?.objectStoreNames.contains(name));
+function restoreDatabaseSnapshot(snapshot, migrationMetadata = null) {
+  const names = Object.keys(snapshot || []).filter((name) => db?.objectStoreNames.contains(name));
+  if (migrationMetadata && db?.objectStoreNames.contains("syncState") && !names.includes("syncState")) {
+    names.push("syncState");
+  }
   if (!names.length) return Promise.resolve(0);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(names, "readwrite");
@@ -122,6 +125,15 @@ function restoreDatabaseSnapshot(snapshot) {
         if (store.keyPath === null) store.put(row.value, row.key);
         else store.put(row.value);
         restored += 1;
+      }
+    }
+    // Data and its ownership/completion markers commit together. A crash or
+    // quota error therefore cannot leave a copied workspace looking unclaimed.
+    if (migrationMetadata) {
+      const state = tx.objectStore("syncState");
+      const now = Date.now();
+      for (const [key, value] of Object.entries(migrationMetadata)) {
+        state.put({ key, value, updatedAt: now });
       }
     }
     tx.oncomplete = () => resolve(restored);
@@ -182,12 +194,23 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
       const migrationName = getAccountDatabaseName(migrationOwner);
       await initDB(migrationName);
       const priorSource = await databaseStateValue(db, "legacyMigrationSource");
+      const priorCompletion = await databaseStateValue(db, "legacyMigrationCompletedAt");
       const targetHasData = await databaseHasUserData(db);
-      if (!priorSource && !targetHasData) {
-        await restoreDatabaseSnapshot(snapshot);
-        await writeDatabaseState(db, "activeAccount", migrationOwner);
-        await writeDatabaseState(db, "legacyMigrationSource", sourceName);
-        await writeDatabaseState(db, "legacyMigrationCompletedAt", Date.now());
+      if (priorSource) {
+        if (priorSource !== sourceName || !priorCompletion) {
+          throw new Error("This account workspace has an incomplete or unrelated migration record. Both local workspaces have been preserved; resolve the existing workspace before linking again.");
+        }
+        migrated = true;
+        migrationSource = sourceName;
+      } else {
+        if (targetHasData) {
+          throw new Error("The account workspace already contains local data. NeuroNet has not merged or overwritten either workspace. Export or move the existing data before linking this browser's data.");
+        }
+        await restoreDatabaseSnapshot(snapshot, {
+          activeAccount: migrationOwner,
+          legacyMigrationSource: sourceName,
+          legacyMigrationCompletedAt: Date.now()
+        });
         migrated = true;
         migrationSource = sourceName;
       }
@@ -197,6 +220,9 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
     const targetOwner = await databaseStateValue(db, "activeAccount");
     if (targetOwner && targetOwner !== String(accountId)) {
       throw new Error("The requested local workspace is already associated with a different account.");
+    }
+    if (!targetOwner && await databaseHasUserData(db)) {
+      throw new Error("The requested account workspace already contains unowned local data. NeuroNet has preserved it rather than silently claiming or merging it.");
     }
     if (!targetOwner) await writeDatabaseState(db, "activeAccount", String(accountId));
     persistActiveDBName(targetName);
