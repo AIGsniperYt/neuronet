@@ -15,8 +15,13 @@ same SPA and tools in a native Qt window rather than maintaining a second UI.
 - External top-level links open in the system browser; external frames are blocked from inheriting the native WebChannel.
 - The application can use the source checkout during development or installed files under `share/neuronet/frontend`.
 
-It does not yet add a tray icon, global shortcut, workspace/media filesystem bridge,
-independent tool windows, automatic browser-data migration or a packaged installer.
+The Linux host is packaged as a Debian installer for Ubuntu/Kubuntu 24.04 and
+26.04 on x86-64. The 0.1.3 package has been installed and exercised on Ubuntu
+26.04. Test builds are distributed through GitHub Actions artifacts; these are
+temporary validation downloads, not yet permanent GitHub Releases.
+
+It does not yet add a tray icon, global shortcut, workspace/media filesystem
+bridge, independent tool windows or automatic browser-data migration.
 
 ## Build and run on Kubuntu
 
