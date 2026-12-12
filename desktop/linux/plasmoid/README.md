@@ -69,14 +69,19 @@ Inspect the selected repository's `inbox/` folder in Dolphin or VS Code. If no d
 
 Uninstalling the widget does not remove the configured repository or any captures.
 
-## Acceptance checklist
+## Current status
+
+The widget is installed and actively used on the maintainer's Kubuntu system. Saving captures to a configured repository folder has been confirmed in regular use. The core capture-and-write path is established; remaining work is polish and integration with NeuroNet triage. Do not treat this as an untested prototype or replace the working storage path during that work.
+
+The checklist below records additional behaviours to verify when making changes:
 
 - [ ] Widget appears in KDE's widget chooser and can be added to the panel.
 - [ ] Clicking the icon opens the popup.
-- [ ] Shortcut summons it while VS Code or Firefox is focused.
+- [ ] Shortcut summons it while another application is focused.
 - [ ] Input receives focus immediately.
-- [ ] Enter saves and closes; Shift+Enter inserts a newline.
-- [ ] Exact text and metadata appear in a Markdown file.
+- [x] Enter saves and closes; Shift+Enter inserts a newline (basic capture workflow confirmed).
+- [x] Captures are saved to the configured repository folder.
+- [ ] Exact text and metadata are checked after edge-case captures.
 - [ ] Pinning keeps popup open when switching applications.
 - [ ] Widget remains installed after logging out and back in.
 
@@ -84,5 +89,4 @@ Uninstalling the widget does not remove the configured repository or any capture
 
 No resident daemon, notification scheduler, task/journal triage, cloud sync or
 archive browser yet. The helper launches for each save; Plasma must be running.
-This has not yet been exercised on the target Kubuntu/Wayland machine, so the
-acceptance test is intended to catch distribution-specific QML/API differences.
+This has been exercised in regular use on the maintainer's Kubuntu system. Further acceptance checks should focus on edge cases and regressions as polish and triage integration are developed.
