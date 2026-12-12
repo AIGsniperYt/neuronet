@@ -1,5 +1,6 @@
 const BACKEND = "https://neuronet-backend.onrender.com";
-const TOKEN_KEY = "neuronet.auth-token.v1";
+export const AUTH_TOKEN_KEY = "neuronet.auth-token.v1";
+const TOKEN_KEY = AUTH_TOKEN_KEY;
 const DEVICE_ID_KEY = "neuronet.device-id.v1";
 
 export function getOrCreateDeviceId() {
@@ -36,6 +37,7 @@ let googleScriptReady = null;
 let googleAuthError = null;
 let nativeAuthSignalsConnected = false;
 let nativeLoginErrorHandler = null;
+let verifiedAuthSession = null;
 
 export function getAuthToken() {
   try {
@@ -51,12 +53,14 @@ export function saveAuthToken(token) {
   }
   try {
     window.localStorage.setItem(TOKEN_KEY, token);
+    verifiedAuthSession = null;
   } catch {
     throw new Error("This browser could not save the sign-in session. Please enable local site storage and try again.");
   }
 }
 
 export function clearAuthToken() {
+  verifiedAuthSession = null;
   try {
     window.localStorage.removeItem(TOKEN_KEY);
   } catch {
@@ -64,8 +68,33 @@ export function clearAuthToken() {
   }
 }
 
-export function authHeaders(headers = {}) {
-  const token = getAuthToken();
+export function rememberVerifiedAuthSession(user, token = getAuthToken()) {
+  const accountId = String(user?.id || "");
+  if (!accountId || !token || getAuthToken() !== token) {
+    verifiedAuthSession = null;
+    throw new Error("The account session changed during authentication. Reload NeuroNet and try again.");
+  }
+  verifiedAuthSession = Object.freeze({ accountId, token });
+  return verifiedAuthSession;
+}
+
+export function getVerifiedAuthSession(user) {
+  const session = verifiedAuthSession;
+  if (!session || !user?.id || String(user.id) !== session.accountId) {
+    throw new Error("NeuroNet has no verified session for this account. Reload and sign in again.");
+  }
+  assertAuthSessionCurrent(session);
+  return session;
+}
+
+export function assertAuthSessionCurrent(session) {
+  if (!session || verifiedAuthSession !== session || getAuthToken() !== session.token) {
+    throw new Error("The NeuroNet account session changed in another tab. Reload before continuing.");
+  }
+  return true;
+}
+
+export function authHeaders(headers = {}, token = getAuthToken()) {
   return token
     ? { ...headers, Authorization: `Bearer ${token}` }
     : { ...headers };
