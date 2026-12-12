@@ -25,6 +25,7 @@ add desktop app mode and so neuronet task manager is a thing:
 
 ## Next
 
+- Account-workspace activation tests: add browser-level coverage for the complete sign-in decision flow (link existing data, restore cloud data, stay local, switch accounts and choose device trust), including interrupted restore/resume. Existing database isolation, migration, guest-cleanup and sync-recovery tests cover lower layers; this closes the orchestration gap without changing the current data flow.
 - Tune the study-signal thresholds (weak `<50%`, strong `≥80%`, important `4–5`) after a week of real sessions; change them before anything else builds on the current defaults.
 - Real iPad/Safari pass: double-tap zoom, pinch, Lock mode ergonomics, toolbar crowding, heap drag-release feel, and the Timer tool/dock layout (size menu, stopwatch, focused-session transition, hover sidebar).
 
