@@ -360,12 +360,18 @@ public:
         page->settings()->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
 
         connect(page, &QWebEnginePage::loadFinished, this, [this](bool ok) {
-            if (ok) {
-                statusBar()->clearMessage();
-            } else {
+            if (!ok) {
                 statusBar()->showMessage(
                     QStringLiteral("NeuroNet could not load its local frontend. Check the application log.")
                 );
+                return;
+            }
+
+            // Do not create a blank native status bar on every successful load.
+            // If a previous failure created one, clear and hide it again.
+            if (auto *bar = findChild<QStatusBar *>()) {
+                bar->clearMessage();
+                bar->hide();
             }
         });
 
