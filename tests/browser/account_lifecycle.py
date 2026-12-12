@@ -50,10 +50,12 @@ class BackendMock:
         self.snapshot_finishes = 0
         self.device_registrations = 0
         self.push_batches = []
+        self.request_paths = []
 
     async def handle(self, route):
         request = route.request
         path = urlparse(request.url).path
+        self.request_paths.append(path)
 
         async def reply(value, status=200):
             await route.fulfill(
@@ -450,6 +452,10 @@ async def test_interrupted_restore_resumes(browser, base_url):
     context = await browser.new_context()
     await configure_context(context, backend)
     page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+    page.on("console", lambda message: browser_errors.append(message.text)
+            if message.type == "error" else None)
     await seed_account(
         page, base_url, account_id, TOKEN_A,
         records=[{
@@ -488,7 +494,40 @@ async def test_interrupted_restore_resumes(browser, base_url):
     )
 
     await page.reload()
-    await assert_ready(page, account_id)
+    try:
+        await assert_ready(page, account_id)
+    except Exception:
+        state = await page.evaluate(
+            """async (id) => {
+              const db = await import("/src/db.js");
+              const tokenKey = "neuronet.auth-token.v1";
+              const pendingKey = "neuronet.pending-cloud-restore.v1";
+              return {
+                accountReady: window.neuronetAccountReady,
+                currentUserId: window.currentUser?.id || null,
+                tokenPresent: !!localStorage.getItem(tokenKey),
+                pendingRestore: localStorage.getItem(pendingKey),
+                activeDatabase: localStorage.getItem("neuronet.active-db-name.v1"),
+                overlayDisplay: document.getElementById("loadingOverlay")?.style.display,
+                loadingMessage: document.getElementById("loadingMessage")?.textContent,
+                activeAccount: await db.getSyncState("activeAccount"),
+                activeSnapshot: await db.getSyncState("activeSnapshot"),
+                restoreQueueToken: await db.getSyncState("cloudRestoreQueueToken:" + id),
+                nodes: await db.getAllNodes()
+              };
+            }""",
+            account_id
+        )
+        print("RESTORE RETRY DEBUG: " + json.dumps(state, default=str), flush=True)
+        print("RESTORE REQUEST PATHS: " + json.dumps(backend.request_paths), flush=True)
+        print("RESTORE SNAPSHOT COUNTS: " + json.dumps({
+            "starts": backend.snapshot_starts,
+            "pages": backend.snapshot_pages,
+            "finishes": backend.snapshot_finishes
+        }), flush=True)
+        print("RESTORE BROWSER ERRORS: " + json.dumps(browser_errors), flush=True)
+        raise
+
     marker = await page.evaluate(
         "(key) => localStorage.getItem(key)",
         PENDING_RESTORE_KEY
