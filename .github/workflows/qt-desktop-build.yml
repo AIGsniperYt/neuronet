@@ -2,7 +2,7 @@ name: Qt desktop build
 
 on:
   push:
-    branches: [feature/qt-desktop-host]
+    branches: [main, feature/qt-desktop-host]
     paths:
       - "desktop/linux/qt/**"
       - ".github/workflows/qt-desktop-build.yml"
