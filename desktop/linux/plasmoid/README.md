@@ -1,4 +1,4 @@
-# NeuroNet Quick Capture — KDE Plasma 6 prototype
+# NeuroNet Quick Capture — KDE Plasma 6 widget
 
 A Plasma 6 panel widget with a global shortcut and a local Markdown writer.
 
