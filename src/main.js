@@ -596,6 +596,7 @@ async function activateAuthenticatedAccount() {
     showPendingCloudRestoreRecovery("A cloud restore is pending for a different Google account. Sign in with the account that originally chose Restore cloud data.");
     return;
   }
+  const accountId = String(user.id);
 
   try {
     const workspaceReady = await prepareAccountWorkspace(user);
