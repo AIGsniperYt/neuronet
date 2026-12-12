@@ -1,6 +1,6 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
-import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId } from "./auth.js";
+import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
 import { dialog } from "./tools/dialog.js";
@@ -323,31 +323,37 @@ async function fetchUser() {
     setProfileUI(null);
     return null;
   }
+  const token = getAuthToken();
+  if (!token) {
+    window.currentUser = null;
+    setProfileUI(null);
+    return null;
+  }
   try {
-    if (!getAuthToken()) {
-      window.currentUser = null;
-      setProfileUI(null);
-      return null;
-    }
-
     const res = await fetch(`${BACKEND}/auth/user`, {
-      headers: authHeaders(),
+      headers: authHeaders({}, token),
       credentials: "omit",
       cache: "no-store"
     });
+    if (getAuthToken() !== token) {
+      throw new Error("The account changed while NeuroNet was verifying your session. Reload and try again.");
+    }
     if (!res.ok) {
-      if (res.status === 401) clearAuthToken();
+      if (res.status === 401 && getAuthToken() === token) clearAuthToken();
       throw new Error("Not logged in");
     }
 
     const user = await res.json();
+    rememberVerifiedAuthSession(user, token);
     window.currentUser = user;
     setProfileUI(user);
     return user;
   } catch (error) {
     console.warn("[AUTH] Account session unavailable; continuing offline:", error.message);
-    window.currentUser = null;
-    setProfileUI(null);
+    if (getAuthToken() === token) {
+      window.currentUser = null;
+      setProfileUI(null);
+    }
     return null;
   }
 }
@@ -448,7 +454,8 @@ function clearPendingCloudRestore(accountId) {
   }
 }
 
-async function prepareAccountWorkspace(user) {
+async function prepareAccountWorkspace(user, session = getVerifiedAuthSession(user)) {
+  assertAuthSessionCurrent(session);
   const accountId = String(user?.id || "");
   if (!accountId) throw new Error("The signed-in account has no stable local workspace ID.");
 
@@ -518,6 +525,7 @@ Unsynced changes and sync conflicts in this account workspace will be lost from 
     markPendingCloudRestore(accountId);
   }
 
+  assertAuthSessionCurrent(session);
   const result = await switchDBToAccount(accountId, { claimCurrentWorkspace });
   if (result.changed) {
     // Rebuild all UI modules against the newly opened database. A pending cloud
@@ -538,20 +546,23 @@ Unsynced changes and sync conflicts in this account workspace will be lost from 
 }
 
 
-async function registerCurrentDevice(user) {
+async function registerCurrentDevice(user, session = getVerifiedAuthSession(user)) {
   const accountId = String(user.id);
+  assertAuthSessionCurrent(session);
   let mode = getDeviceMode(accountId);
   const deviceId = getOrCreateDeviceId();
 
   const register = async (nextMode = null) => {
     const response = await fetch(`${BACKEND}/api/devices/register`, {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: authHeaders({ "Content-Type": "application/json" }, session.token),
       credentials: "omit",
       cache: "no-store",
       body: JSON.stringify({ deviceId, ...(nextMode ? { mode: nextMode } : {}) })
     });
+    assertAuthSessionCurrent(session);
     const data = await response.json().catch(() => ({}));
+    assertAuthSessionCurrent(session);
     if (!response.ok) throw new Error(data.error || `Device registration failed (HTTP ${response.status}).`);
     return data;
   };
@@ -560,6 +571,7 @@ async function registerCurrentDevice(user) {
     const registered = await register(mode);
     mode = mode || registered.device?.mode || null;
   } catch (error) {
+    assertAuthSessionCurrent(session);
     console.warn("[DEVICE] Server registration unavailable; retaining local trust preference:", error.message);
   }
 
@@ -585,6 +597,7 @@ async function registerCurrentDevice(user) {
     });
   }
 
+  assertAuthSessionCurrent(session);
   setDeviceMode(accountId, mode);
   window.neuronetDeviceMode = mode;
 
@@ -593,6 +606,7 @@ async function registerCurrentDevice(user) {
   try {
     await register(mode);
   } catch (error) {
+    assertAuthSessionCurrent(session);
     console.warn("[DEVICE] Trust preference is saved locally and will retry registration later:", error.message);
   }
   return mode;
@@ -624,17 +638,21 @@ async function activateAuthenticatedAccount() {
   }
   const accountId = String(user.id);
 
+  const session = getVerifiedAuthSession(user);
   try {
-    const workspaceReady = await prepareAccountWorkspace(user);
+    const workspaceReady = await prepareAccountWorkspace(user, session);
+    assertAuthSessionCurrent(session);
     if (workspaceReady !== true) return;
 
-    await registerCurrentDevice(user);
+    await registerCurrentDevice(user, session);
+    assertAuthSessionCurrent(session);
     window.neuronetAccountReady = true;
     if (USE_CLOUD_SYNC) {
       syncAfterLogin();
     }
   } catch (error) {
     window.neuronetAccountReady = false;
+    if (getAuthToken() !== session.token) return;
     console.error("[ACCOUNT] Workspace activation failed:", error);
     if (getPendingCloudRestoreAccount() === accountId) {
       showPendingCloudRestoreRecovery("Cloud restore could not finish: " + (error?.message || "unknown error"));
@@ -3772,6 +3790,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("storage", (e) => {
+    if ([AUTH_TOKEN_KEY, ACTIVE_DB_NAME_KEY, PENDING_CLOUD_RESTORE_KEY].includes(e.key)) {
+      // Authentication and workspace selection are shared by every tab in this
+      // browser profile. Rebuild stale tabs from the selected identity/database.
+      window.neuronetAccountReady = false;
+      window.currentUser = null;
+      window.location.reload();
+      return;
+    }
     if (e.key === THEME_KEY) {
       const next = THEMES.some((theme) => theme.id === e.newValue) ? e.newValue : "forest";
       applyTheme(next, { persist: false });
