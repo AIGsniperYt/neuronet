@@ -449,7 +449,7 @@ Switch to ${user.email || user.name || "this account"}? The other account's data
     const accountLabel = user.email || user.name || "this account";
     const choice = await dialog.choose({
       title: "Choose your data",
-      description: "This browser has unlinked data. Link it to this account, restore the cloud copy here, or keep it local.",
+      description: "This device already has NeuroNet data that isn't linked to your Google account. Choose whether to link this existing workspace to your account, replace it with the data saved in the cloud, or leave it separate and continue locally.",
       options: [
         { value: "use-local", label: "Link browser data", primary: true },
         { value: "use-cloud", label: "Restore cloud data" },
