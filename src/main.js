@@ -1,5 +1,5 @@
 import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
-import { syncLocalWithCloud, syncNow } from "./sync.js";
+import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
@@ -35,6 +35,7 @@ const canvasEl = window.__neuronetCanvas.getCanvas();
 const ctx = window.__neuronetCanvas.getCtx();
 
 const BACKEND = "https://neuronet-backend.onrender.com";
+const PENDING_CLOUD_RESTORE_KEY = "neuronet.pending-cloud-restore.v1";
 let DB_READY = false;
 const DEMO_MODE = false; // production uses the canonical "neuronet" local database
 window.APP_VERSION = "v10"; // change per branch
@@ -392,56 +393,139 @@ async function signOutAfterWorkspaceDeclined() {
   }
 }
 
+function getPendingCloudRestoreAccount() {
+  try {
+    return window.localStorage.getItem(PENDING_CLOUD_RESTORE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function markPendingCloudRestore(accountId) {
+  try {
+    window.localStorage.setItem(PENDING_CLOUD_RESTORE_KEY, String(accountId));
+  } catch {
+    throw new Error("NeuroNet could not save the cloud-restore request. No workspace was changed.");
+  }
+}
+
+function clearPendingCloudRestore(accountId) {
+  try {
+    if (getPendingCloudRestoreAccount() === String(accountId)) {
+      window.localStorage.removeItem(PENDING_CLOUD_RESTORE_KEY);
+    }
+  } catch (error) {
+    // A repeated restore is safer than accidentally starting an ordinary sync
+    // before the confirmed cloud-authoritative restore has been completed.
+    console.warn("[ACCOUNT] Could not clear the completed cloud-restore marker:", error?.message || error);
+  }
+}
+
 async function prepareAccountWorkspace(user) {
   const accountId = String(user?.id || "");
   if (!accountId) throw new Error("The signed-in account has no stable local workspace ID.");
 
   const activeOwner = await getSyncState("activeAccount");
   const hasLocalData = await hasCurrentWorkspaceData();
+  const pendingCloudRestore = getPendingCloudRestoreAccount() === accountId;
   let claimCurrentWorkspace = false;
+  let restoreCloud = pendingCloudRestore;
 
   if (activeOwner && String(activeOwner) !== accountId) {
     const confirmed = await dialog.confirm(
-      `This browser currently has a local NeuroNet workspace associated with another account.
+      `This browser is currently using data linked to another Google account.
 
-Switch to ${user.email || user.name || "this account"}? The previous account's database will be kept separately on this device, and its data will not be mixed with this account.`,
-      "Switch workspace",
+Switch to ${user.email || user.name || "this account"}? The other account's data will stay saved separately on this device and will not be mixed with this account.`,
+      "Switch account",
       "primary",
-      "Keep current workspace"
+      "Stay with current account"
     );
     if (!confirmed) {
       await signOutAfterWorkspaceDeclined();
-      toast("Stayed in the existing local workspace. Sign in again when you're ready to switch accounts.");
+      toast("Stayed in the current workspace. Sign in again when you're ready to switch accounts.");
       return false;
     }
-  } else if (!activeOwner && hasLocalData) {
-    const confirmed = await dialog.confirm(
-      `This browser contains local NeuroNet data that is not yet linked to an account.
+  } else if (!activeOwner && hasLocalData && !pendingCloudRestore) {
+    const accountLabel = user.email || user.name || "this account";
+    const choice = await dialog.choose({
+      title: "Choose which data to use",
+      description: `You're signed in as ${accountLabel}. This browser already has saved NeuroNet data that isn't linked to an account.`,
+      details: [
+        {
+          title: "Use this browser's data",
+          description: "Keep these records and changes waiting to sync, link them to this Google account, and make them available on your other devices."
+        },
+        {
+          title: "Use the account's cloud data",
+          description: "Load the version already saved in this account instead. The local study data will not be uploaded."
+        },
+        {
+          title: "Keep local only",
+          description: "Stay signed out and continue using the data already saved in this browser."
+        }
+      ],
+      note: "Journals and other device-only data are not part of cloud sync and are not replaced by a cloud restore.",
+      options: [
+        { value: "use-local", label: "Use this browser's data", primary: true },
+        { value: "use-cloud", label: "Use the account's cloud data" },
+        { value: "local-only", label: "Keep local only" }
+      ]
+    });
 
-Associate that existing workspace with ${user.email || user.name || "this account"}? Its local records and sync queue will move together into the account's separate workspace.`,
-      "Use this workspace",
-      "primary",
-      "Keep local only"
-    );
-    if (!confirmed) {
+    if (choice === "local-only") {
       await signOutAfterWorkspaceDeclined();
-      toast("Your unlinked local workspace was left untouched.");
+      toast("Your local workspace was left untouched.");
       return false;
     }
-    claimCurrentWorkspace = true;
+
+    if (choice === "use-cloud") {
+      const confirmed = await dialog.confirm(
+        `Replace this device's cloud-synced study data with the copy stored in ${accountLabel}?
+
+Any local study changes waiting to sync, and unresolved sync conflicts, will be discarded from this device. Journals and other device-only data will remain. The cloud account itself will not be changed.
+
+This is a replacement, not a merge.`,
+        "Replace with cloud data",
+        "danger",
+        "Cancel"
+      );
+      if (!confirmed) {
+        await signOutAfterWorkspaceDeclined();
+        toast("No data was changed. Your local workspace remains untouched.");
+        return false;
+      }
+      restoreCloud = true;
+      markPendingCloudRestore(accountId);
+    } else {
+      claimCurrentWorkspace = true;
+    }
+  }
+
+  // A cloud restore is deliberately resumed before normal sync. The marker is
+  // persisted before switching databases, so a restart cannot accidentally
+  // upload the unlinked local dataset after the user chose the cloud copy.
+  if (restoreCloud && !pendingCloudRestore) {
+    markPendingCloudRestore(accountId);
   }
 
   const result = await switchDBToAccount(accountId, { claimCurrentWorkspace });
   if (result.changed) {
-    // Rebuild all UI modules against the newly opened database. Persisting the
-    // selected database name means the next startup opens it immediately,
-    // before the network or account authentication is available.
+    // Rebuild all UI modules against the newly opened database. A pending cloud
+    // restore is completed on the next startup before ordinary sync is allowed.
     window.location.reload();
     return null;
   }
+
+  if (restoreCloud) {
+    await restoreCloudToDevice(user);
+    clearPendingCloudRestore(accountId);
+    // Rebuild views only after the authoritative snapshot has been applied.
+    window.location.reload();
+    return null;
+  }
+
   return true;
 }
-
 
 
 async function registerCurrentDevice(user) {
