@@ -31,7 +31,7 @@ Install the development dependencies:
 
 \`\`\`bash
 sudo apt update
-sudo apt install build-essential cmake pkg-config qt6-base-dev qt6-webengine-dev
+sudo apt install build-essential cmake pkg-config qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
 \`\`\`
 
 From the repository root:

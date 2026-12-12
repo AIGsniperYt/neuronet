@@ -14,9 +14,9 @@ command -v cmake >/dev/null 2>&1 || {
   exit 1
 }
 
-pkg-config --exists Qt6Widgets Qt6Network Qt6WebEngineWidgets || {
+pkg-config --exists Qt6Widgets Qt6Network Qt6WebChannel Qt6WebEngineWidgets || {
   echo "Qt 6 Widgets, Network or WebEngine development files are missing." >&2
-  echo "Install them with: sudo apt install qt6-base-dev qt6-webengine-dev" >&2
+  echo "Install them with: sudo apt install qt6-base-dev qt6-webengine-dev qt6-webchannel-dev" >&2
   exit 1
 }
 
