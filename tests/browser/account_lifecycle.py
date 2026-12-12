@@ -194,9 +194,8 @@ async def configure_context(context, backend):
         "https://neuronet-backend.onrender.com/**",
         backend.handle
     )
-    await context.route(
-        "https://accounts.google.com/gsi/client",
-        lambda route: route.fulfill(
+    async def google_identity_stub(route):
+        await route.fulfill(
             status=200,
             content_type="application/javascript",
             body=(
@@ -205,6 +204,10 @@ async def configure_context(context, backend):
                 "}}};"
             )
         )
+
+    await context.route(
+        "https://accounts.google.com/gsi/client",
+        google_identity_stub
     )
 
 
