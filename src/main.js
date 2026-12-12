@@ -401,15 +401,31 @@ function getPendingCloudRestoreAccount() {
   }
 }
 
-function showPendingCloudRestoreRecovery(message) {
+function showPendingCloudRestoreRecovery(
+  message,
+  actionLabel = "Reload NeuroNet",
+  action = () => window.location.reload()
+) {
   const overlay = document.getElementById("loadingOverlay");
   const loadingMessage = document.getElementById("loadingMessage");
   const checkmark = document.getElementById("loadingCheckmark");
   if (!overlay || !loadingMessage) return;
   overlay.style.display = "flex";
   overlay.classList.remove("fade-out", "completed");
-  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Reload NeuroNet while online to retry the restore.";
+  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Complete recovery before using this workspace.";
   checkmark?.classList.remove("show");
+
+  let actionButton = document.getElementById("pendingCloudRestoreAction");
+  if (!actionButton) {
+    actionButton = document.createElement("button");
+    actionButton.id = "pendingCloudRestoreAction";
+    actionButton.type = "button";
+    actionButton.className = "btn primary";
+    actionButton.style.marginTop = "8px";
+    overlay.appendChild(actionButton);
+  }
+  actionButton.textContent = actionLabel;
+  actionButton.onclick = action;
 }
 
 function markPendingCloudRestore(accountId) {
@@ -588,12 +604,22 @@ async function activateAuthenticatedAccount() {
   const user = await fetchUser();
   if (!user) {
     if (pendingRestoreAccount) {
-      showPendingCloudRestoreRecovery("A cloud restore is waiting to resume, but NeuroNet could not verify the signed-in account. Check your connection and reload.");
+      const needsSignIn = !getAuthToken();
+      showPendingCloudRestoreRecovery(
+        "A cloud restore is waiting to resume, but NeuroNet could not verify the signed-in account. " +
+          (needsSignIn ? "Sign in again to continue." : "Check your connection and retry."),
+        needsSignIn ? "Sign in to resume" : "Retry restore",
+        needsSignIn ? () => startGoogleLogin() : () => window.location.reload()
+      );
     }
     return;
   }
   if (pendingRestoreAccount && pendingRestoreAccount !== String(user.id)) {
-    showPendingCloudRestoreRecovery("A cloud restore is pending for a different Google account. Sign in with the account that originally chose Restore cloud data.");
+    showPendingCloudRestoreRecovery(
+      "A cloud restore is pending for a different Google account. Sign in with the account that originally chose Restore cloud data.",
+      "Switch Google account",
+      () => { clearAuthToken(); startGoogleLogin(); }
+    );
     return;
   }
   const accountId = String(user.id);
