@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/qt-desktop-host]
     paths:
       - "src/db.js"
       - "src/sync.js"
@@ -18,7 +18,7 @@ on:
       - "tests/**"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/qt-desktop-host]
     paths:
       - "src/db.js"
       - "src/sync.js"

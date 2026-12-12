@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "NeuroNet Native POC Tauri",
+  "version": "0.1.0",
+  "identifier": "org.aigsniper.neuronet.nativepoc.tauri",
+  "build": {
+    "devUrl": "http://127.0.0.1:4173",
+    "frontendDist": "poc-assets"
+  },
+  "app": {
+    "appDirectoriesOverride": {
+      "config": "$CACHE/neuronet-native-poc/tauri/config",
+      "data": "$CACHE/neuronet-native-poc/tauri/data",
+      "localData": "$CACHE/neuronet-native-poc/tauri/local-data",
+      "cache": "$CACHE/neuronet-native-poc/tauri/cache",
+      "log": "$CACHE/neuronet-native-poc/tauri/log"
+    },
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

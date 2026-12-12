@@ -57,3 +57,34 @@ test("device identifiers are random UUIDs and persist within a browser profile",
   assert.equal(auth.getOrCreateDeviceId(), first);
   assert.equal(values.get("neuronet.device-id.v1"), first);
 });
+
+
+test("native host does not load the embedded Google Identity Services flow", async () => {
+  globalThis.window.__NEURONET_NATIVE_HOST__ = true;
+  assert.equal(await auth.prepareGoogleAuth(), true);
+  delete globalThis.window.__NEURONET_NATIVE_HOST__;
+});
+
+test("native Google sign-in is delegated to the narrow Qt bridge", () => {
+  let started = false;
+  let failureSignal = null;
+  globalThis.window.__NEURONET_NATIVE_HOST__ = true;
+  globalThis.window.neuronetNativeAuth = {
+    startGoogleLogin() { started = true; },
+    loginSucceeded: { connect() {} },
+    loginFailed: {
+      connect(callback) { failureSignal = callback; }
+    }
+  };
+
+  let reportedError = "";
+  assert.equal(auth.startGoogleLogin({
+    onError(message) { reportedError = message; }
+  }), true);
+  assert.equal(started, true);
+  failureSignal("Native sign-in is not configured yet.");
+  assert.equal(reportedError, "Native sign-in is not configured yet.");
+
+  delete globalThis.window.__NEURONET_NATIVE_HOST__;
+  delete globalThis.window.neuronetNativeAuth;
+});

@@ -1,0 +1,46 @@
+name: Qt desktop build
+
+on:
+  push:
+    branches: [main, feature/qt-desktop-host]
+    paths:
+      - "desktop/linux/qt/**"
+      - ".github/workflows/qt-desktop-build.yml"
+  pull_request:
+    paths:
+      - "desktop/linux/qt/**"
+      - ".github/workflows/qt-desktop-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out NeuroNet
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6 development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential cmake qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
+
+      - name: Configure
+        run: |
+          cmake -S desktop/linux/qt -B build/qt \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DNEURONET_REPO_ROOT="$GITHUB_WORKSPACE"
+
+      - name: Build
+        run: cmake --build build/qt --parallel 2
+
+      - name: Verify installation layout
+        run: |
+          cmake --install build/qt --prefix "$RUNNER_TEMP/neuronet-install"
+          test -f "$RUNNER_TEMP/neuronet-install/bin/neuronet-desktop"
+          test -f "$RUNNER_TEMP/neuronet-install/share/neuronet/frontend/index.html"
+          test -f "$RUNNER_TEMP/neuronet-install/share/neuronet/frontend/src/main.js"
+          test -f "$RUNNER_TEMP/neuronet-install/share/neuronet/frontend/tools/memory.html"

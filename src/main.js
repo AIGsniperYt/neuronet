@@ -1,5 +1,5 @@
 import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
-import { syncLocalWithCloud, syncNow } from "./sync.js";
+import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
@@ -35,6 +35,7 @@ const canvasEl = window.__neuronetCanvas.getCanvas();
 const ctx = window.__neuronetCanvas.getCtx();
 
 const BACKEND = "https://neuronet-backend.onrender.com";
+const PENDING_CLOUD_RESTORE_KEY = "neuronet.pending-cloud-restore.v1";
 let DB_READY = false;
 const DEMO_MODE = false; // production uses the canonical "neuronet" local database
 window.APP_VERSION = "v10"; // change per branch
@@ -392,56 +393,149 @@ async function signOutAfterWorkspaceDeclined() {
   }
 }
 
+function getPendingCloudRestoreAccount() {
+  try {
+    return window.localStorage.getItem(PENDING_CLOUD_RESTORE_KEY) || "";
+  } catch {
+    return "__unreadable__";
+  }
+}
+
+function showPendingCloudRestoreRecovery(
+  message,
+  actionLabel = "Reload NeuroNet",
+  action = () => window.location.reload()
+) {
+  const overlay = document.getElementById("loadingOverlay");
+  const loadingMessage = document.getElementById("loadingMessage");
+  const checkmark = document.getElementById("loadingCheckmark");
+  if (!overlay || !loadingMessage) return;
+  overlay.style.display = "flex";
+  overlay.classList.remove("fade-out", "completed");
+  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Complete recovery before using this workspace.";
+  checkmark?.classList.remove("show");
+
+  let actionButton = document.getElementById("pendingCloudRestoreAction");
+  if (!actionButton) {
+    actionButton = document.createElement("button");
+    actionButton.id = "pendingCloudRestoreAction";
+    actionButton.type = "button";
+    actionButton.className = "btn primary";
+    actionButton.style.marginTop = "8px";
+    overlay.appendChild(actionButton);
+  }
+  actionButton.textContent = actionLabel;
+  actionButton.onclick = action;
+}
+
+function markPendingCloudRestore(accountId) {
+  try {
+    window.localStorage.setItem(PENDING_CLOUD_RESTORE_KEY, String(accountId));
+  } catch {
+    throw new Error("NeuroNet could not save the cloud-restore request. No workspace was changed.");
+  }
+}
+
+function clearPendingCloudRestore(accountId) {
+  try {
+    if (getPendingCloudRestoreAccount() === String(accountId)) {
+      window.localStorage.removeItem(PENDING_CLOUD_RESTORE_KEY);
+    }
+  } catch (error) {
+    // A repeated restore is safer than accidentally starting an ordinary sync
+    // before the confirmed cloud-authoritative restore has been completed.
+    console.warn("[ACCOUNT] Could not clear the completed cloud-restore marker:", error?.message || error);
+  }
+}
+
 async function prepareAccountWorkspace(user) {
   const accountId = String(user?.id || "");
   if (!accountId) throw new Error("The signed-in account has no stable local workspace ID.");
 
   const activeOwner = await getSyncState("activeAccount");
   const hasLocalData = await hasCurrentWorkspaceData();
+  const pendingCloudRestore = getPendingCloudRestoreAccount() === accountId;
   let claimCurrentWorkspace = false;
+  let restoreCloud = pendingCloudRestore;
 
   if (activeOwner && String(activeOwner) !== accountId) {
     const confirmed = await dialog.confirm(
-      `This browser currently has a local NeuroNet workspace associated with another account.
+      `This browser is currently using data linked to another Google account.
 
-Switch to ${user.email || user.name || "this account"}? The previous account's database will be kept separately on this device, and its data will not be mixed with this account.`,
-      "Switch workspace",
+Switch to ${user.email || user.name || "this account"}? The other account's data will stay saved separately on this device and will not be mixed with this account.`,
+      "Switch account",
       "primary",
-      "Keep current workspace"
+      "Stay with current account"
     );
     if (!confirmed) {
       await signOutAfterWorkspaceDeclined();
-      toast("Stayed in the existing local workspace. Sign in again when you're ready to switch accounts.");
+      toast("Stayed in the current workspace. Sign in again when you're ready to switch accounts.");
       return false;
     }
-  } else if (!activeOwner && hasLocalData) {
-    const confirmed = await dialog.confirm(
-      `This browser contains local NeuroNet data that is not yet linked to an account.
+  } else if (!activeOwner && hasLocalData && !pendingCloudRestore) {
+    const accountLabel = user.email || user.name || "this account";
+    const choice = await dialog.choose({
+      title: "Choose your data",
+      description: "This device already has NeuroNet data that isn't linked to your Google account. Choose whether to link this existing workspace to your account, replace it with the data saved in the cloud, or leave it separate and continue locally.",
+      options: [
+        { value: "use-local", label: "Link browser data", primary: true },
+        { value: "use-cloud", label: "Restore cloud data" },
+        { value: "local-only", label: "Stay local" }
+      ]
+    });
 
-Associate that existing workspace with ${user.email || user.name || "this account"}? Its local records and sync queue will move together into the account's separate workspace.`,
-      "Use this workspace",
-      "primary",
-      "Keep local only"
-    );
-    if (!confirmed) {
+    if (choice === "local-only") {
       await signOutAfterWorkspaceDeclined();
-      toast("Your unlinked local workspace was left untouched.");
+      toast("Your local workspace was left untouched.");
       return false;
     }
-    claimCurrentWorkspace = true;
+
+    if (choice === "use-cloud") {
+      const confirmed = await dialog.confirm(
+        `Replace this device's synced study data with the copy in ${accountLabel}?
+
+Unsynced changes and sync conflicts in this account workspace will be lost from this device. Journals and other device-only data will stay. Your separate, unlinked workspace and the cloud copy will not be changed.`,
+        "Replace with cloud data",
+        "danger",
+        "Cancel"
+      );
+      if (!confirmed) {
+        await signOutAfterWorkspaceDeclined();
+        toast("No data was changed. Your local workspace remains untouched.");
+        return false;
+      }
+      restoreCloud = true;
+      markPendingCloudRestore(accountId);
+    } else {
+      claimCurrentWorkspace = true;
+    }
+  }
+
+  // A cloud restore is deliberately resumed before normal sync. The marker is
+  // persisted before switching databases, so a restart cannot accidentally
+  // upload the unlinked local dataset after the user chose the cloud copy.
+  if (restoreCloud && !pendingCloudRestore) {
+    markPendingCloudRestore(accountId);
   }
 
   const result = await switchDBToAccount(accountId, { claimCurrentWorkspace });
   if (result.changed) {
-    // Rebuild all UI modules against the newly opened database. Persisting the
-    // selected database name means the next startup opens it immediately,
-    // before the network or account authentication is available.
+    // Rebuild all UI modules against the newly opened database. A pending cloud
+    // restore is completed on the next startup before ordinary sync is allowed.
     window.location.reload();
     return null;
   }
+
+  if (restoreCloud) {
+    await restoreCloudToDevice(user);
+    clearPendingCloudRestore(accountId);
+    // Rebuild views only after the authoritative snapshot has been applied.
+    window.location.reload();
+    return null;
+  }
+
   return true;
 }
-
 
 
 async function registerCurrentDevice(user) {
@@ -506,8 +600,29 @@ async function registerCurrentDevice(user) {
 
 async function activateAuthenticatedAccount() {
   if (!USE_AUTH) return;
+  const pendingRestoreAccount = getPendingCloudRestoreAccount();
   const user = await fetchUser();
-  if (!user) return;
+  if (!user) {
+    if (pendingRestoreAccount) {
+      const needsSignIn = !getAuthToken();
+      showPendingCloudRestoreRecovery(
+        "A cloud restore is waiting to resume, but NeuroNet could not verify the signed-in account. " +
+          (needsSignIn ? "Sign in again to continue." : "Check your connection and retry."),
+        needsSignIn ? "Sign in to resume" : "Retry restore",
+        needsSignIn ? () => startGoogleLogin() : () => window.location.reload()
+      );
+    }
+    return;
+  }
+  if (pendingRestoreAccount && pendingRestoreAccount !== String(user.id)) {
+    showPendingCloudRestoreRecovery(
+      "A cloud restore is pending for a different Google account. Sign in with the account that originally chose Restore cloud data.",
+      "Switch Google account",
+      () => { clearAuthToken(); startGoogleLogin(); }
+    );
+    return;
+  }
+  const accountId = String(user.id);
 
   try {
     const workspaceReady = await prepareAccountWorkspace(user);
@@ -521,7 +636,11 @@ async function activateAuthenticatedAccount() {
   } catch (error) {
     window.neuronetAccountReady = false;
     console.error("[ACCOUNT] Workspace activation failed:", error);
-    toast(`Account workspace could not be opened: ${error?.message || "unknown error"}`);
+    if (getPendingCloudRestoreAccount() === accountId) {
+      showPendingCloudRestoreRecovery("Cloud restore could not finish: " + (error?.message || "unknown error"));
+    } else {
+      toast(`Account workspace could not be opened: ${error?.message || "unknown error"}`);
+    }
   }
 }
 
@@ -2759,14 +2878,11 @@ async function renameSubjectFromShell(id) {
 }
 async function deleteSubjectFromShell(id) {
   const record = (await readSubjects()).find((s) => s.id === id || s.key === id); if (!record) return;
-  const label = `${record.name} — ${record.level || "General"}`;
-  if (!await dialog.confirm(`Permanently delete “${label}” and all its content?`, "Continue", "danger")) return;
-  if (await dialog.prompt(`Type exactly to confirm deletion:
-${label}`, "") !== label) return;
-  if (!await dialog.confirm(`Last chance — delete “${label}”?`, "Delete forever", "danger")) return;
+  const name = record.name;
+  if ((await dialog.prompt(`Type the subject name to confirm deletion:\n${name}`, "") || "").trim() !== name) return;
+  if (!await dialog.confirm(`Permanently delete “${name}” and all its content?`, "Delete subject", "danger")) return;
   await deleteSubject(record.id); if (currentSubjectId === record.id) await selectSidebarSubject(null); else { await renderSidebarSubjects(); await renderDashboard(); }
 }
-
 function setSubjectEditMode(enabled) {
   subjectEditMode = !!enabled;
   const btn = document.getElementById("sidebarSubjectEdit");
@@ -3172,11 +3288,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   const loadingMessage = document.getElementById("loadingMessage");
   const loadingCheckmark = document.getElementById("loadingCheckmark");
   const appElement = document.getElementById("app");
+  const pendingRestoreAtStartup = Boolean(getPendingCloudRestoreAccount());
+  if (pendingRestoreAtStartup) {
+    window.neuronetAccountReady = false;
+    loadingMessage.textContent = "Resuming the cloud restore before enabling this workspace...";
+    loadingCheckmark.classList.remove("show");
+  }
 
   // Origin validation. Only the official GitHub Pages host and localhost are
   // allowed. Localhost is allowed on any port so Live Server and other local
-  // static servers work; a small watermark links the local build back to the
-  // portfolio. Every other host is denied.
+  // static servers work. Non-native local copies show a small ownership badge;
+  // the Qt host injects its marker at DocumentCreation and suppresses that badge.
   const OFFICIAL_HOST = "aigsniperyt.github.io";
   const hostname = window.location.hostname;
   const isOfficialHost = hostname === OFFICIAL_HOST;
@@ -3187,7 +3309,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     hostname === "::1";
   const isAllowed = isOfficialHost || isLocalhost;
 
-  if (isLocalhost) installDevWatermark();
+  if (isLocalhost && !window.__NEURONET_NATIVE_HOST__) installDevWatermark();
 
   if (!isAllowed) {
     loadingOverlay.style.display = "flex";
@@ -3233,17 +3355,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     cards: tagCards
   });
 
-  // Local workspace loading is the startup critical path. Authentication,
-  // device registration, backend wake-up and cloud sync happen afterwards so
-  // an existing local workspace is usable even while the network is unavailable.
-  loadingMessage.textContent = "Local workspace ready!";
-  loadingCheckmark.classList.add("show");
-  await new Promise(r => setTimeout(r, 250));
-  loadingOverlay.classList.add("fade-out");
-  await new Promise(r => setTimeout(r, 250));
-
-  loadingOverlay.classList.add("completed");
-  loadingOverlay.style.display = "none";
+  // Local workspace loading is normally the startup critical path. A pending
+  // cloud-authoritative restore is the exception: keep the loading overlay in
+  // place so the user cannot edit a partially restored workspace before the
+  // saved recovery operation has resumed.
+  if (pendingRestoreAtStartup) {
+    loadingMessage.textContent = "Local workspace ready. Finishing the pending cloud restore...";
+    loadingCheckmark.classList.remove("show");
+  } else {
+    loadingMessage.textContent = "Local workspace ready!";
+    loadingCheckmark.classList.add("show");
+    await new Promise(r => setTimeout(r, 250));
+    loadingOverlay.classList.add("fade-out");
+    await new Promise(r => setTimeout(r, 250));
+    loadingOverlay.classList.add("completed");
+    loadingOverlay.style.display = "none";
+  }
 
   if (canvasEl) {
     canvasEl.style.filter = "brightness(0.85) contrast(1.15)";
