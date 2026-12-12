@@ -114,8 +114,8 @@ designed separately rather than exposing arbitrary paths over HTTP.
 
 ## Next milestones
 
-1. Complete the first local native sign-in test on the target Kubuntu machine.
-2. Verify account persistence, sign-out/account switching and the native profile's data separation.
-3. Verify cloud sync independently after confirming the Cloudflare Worker/D1 health check.
+1. **Completed:** first native Google sign-in and launch confirmed on the maintainer's Ubuntu 26.04/Kubuntu system.
+2. Verify account persistence, sign-out/account switching and the native profile's data separation across longer-term use.
+3. Verify cross-device cloud sync independently after confirming the Cloudflare Worker/D1 health check.
 4. Add a narrow, permission-conscious native filesystem service for the shared NeuroNet workspace; keep binary media out of IndexedDB and cloud sync.
 5. Add KDE integration (launcher/tray/shortcut) only after the core host works.
