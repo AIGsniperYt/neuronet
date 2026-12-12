@@ -3826,6 +3826,91 @@ export function getLocalSyncReplacementBundle() {
   });
 }
 
+// A cloud-authoritative restore may be retried after a partial download. Keep
+// the original pre-restore queue identity in IndexedDB so retries clear only
+// operations that existed before the first attempt; later edits remain queued.
+const CLOUD_RESTORE_QUEUE_TOKEN_PREFIX = "cloudRestoreQueueToken:";
+
+export function getOrCreateCloudRestoreQueueToken(accountId) {
+  const id = String(accountId || "");
+  if (!id) return Promise.reject(new Error("A cloud restore requires an account ID."));
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncOutbox") ||
+        !db.objectStoreNames.contains("syncConflicts") ||
+        !db.objectStoreNames.contains("syncState")) {
+      reject(new Error("Cloud restore recovery storage is unavailable"));
+      return;
+    }
+
+    const key = CLOUD_RESTORE_QUEUE_TOKEN_PREFIX + id;
+    const tx = db.transaction(["syncOutbox", "syncConflicts", "syncState"], "readwrite");
+    const state = tx.objectStore("syncState");
+    let token = null;
+    let failed = false;
+    const existingRequest = state.get(key);
+
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result?.value;
+      if (existing && Array.isArray(existing.outbox) && Array.isArray(existing.conflicts)) {
+        token = existing;
+        return;
+      }
+
+      const outboxRequest = tx.objectStore("syncOutbox").getAll();
+      const conflictsRequest = tx.objectStore("syncConflicts").getAll();
+      let remaining = 2;
+      const finishCapture = () => {
+        remaining -= 1;
+        if (remaining !== 0 || failed) return;
+        token = {
+          outbox: outboxRequest.result.map((entry) => ({
+            key: entry.key,
+            operationId: String(entry.operationId || "")
+          })),
+          conflicts: conflictsRequest.result.map((entry) => ({
+            key: entry.key,
+            operationId: String(entry.localOperation?.operationId || ""),
+            updatedAt: Number(entry.updatedAt) || 0
+          }))
+        };
+        state.put({ key, value: token, updatedAt: Date.now() });
+      };
+      for (const request of [outboxRequest, conflictsRequest]) {
+        request.onsuccess = finishCapture;
+        request.onerror = () => {
+          failed = true;
+          reject(request.error || new Error("Unable to capture the cloud restore queue."));
+        };
+      }
+    };
+    existingRequest.onerror = () => {
+      failed = true;
+      reject(existingRequest.error || new Error("Unable to read the cloud restore recovery token."));
+    };
+    tx.oncomplete = () => {
+      if (!failed) resolve(token);
+    };
+    tx.onerror = () => reject(tx.error || new Error("Unable to save the cloud restore recovery token."));
+    tx.onabort = () => reject(tx.error || new Error("Cloud restore recovery token transaction aborted."));
+  });
+}
+
+export function clearCloudRestoreQueueToken(accountId) {
+  const id = String(accountId || "");
+  if (!id) return Promise.reject(new Error("A cloud restore requires an account ID."));
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncState")) {
+      reject(new Error("Cloud restore recovery storage is unavailable"));
+      return;
+    }
+    const tx = db.transaction("syncState", "readwrite");
+    tx.objectStore("syncState").delete(CLOUD_RESTORE_QUEUE_TOKEN_PREFIX + id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Cloud restore recovery token cleanup aborted."));
+  });
+}
+
 export function resolveSyncConflict(collection, recordId, choice) {
   if (choice !== "local" && choice !== "remote") {
     return Promise.reject(new Error("Choice must be local or remote"));
