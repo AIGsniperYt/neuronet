@@ -51,6 +51,18 @@ function markPendingCloudRestore(accountId) {
   }
 }
 
+function showPendingCloudRestoreBlocker(message) {
+  if (typeof document === "undefined") return;
+  const overlay = document.getElementById("loadingOverlay");
+  const loadingMessage = document.getElementById("loadingMessage");
+  const checkmark = document.getElementById("loadingCheckmark");
+  if (!overlay || !loadingMessage) return;
+  overlay.style.display = "flex";
+  overlay.classList.remove("fade-out", "completed");
+  loadingMessage.textContent = message + "\\n\\nYour cloud copy has not been changed. Reload NeuroNet while online to retry the restore.";
+  checkmark?.classList.remove("show");
+}
+
 function clearPendingCloudRestore(accountId) {
   if (typeof window === "undefined") throw new Error("Cloud restore state is unavailable.");
   const id = String(accountId || "");
@@ -938,6 +950,8 @@ export function restoreCloudToDevice(user = (typeof window !== "undefined" ? win
     // Mark the restore before any network wait so every tab immediately blocks
     // ordinary uploads and cloud replacement until this operation succeeds.
     markPendingCloudRestore(accountId);
+    window.neuronetAccountReady = false;
+    showPendingCloudRestoreBlocker("Restoring cloud data on this device. Keep NeuroNet open until the restore finishes...");
   } catch (error) {
     return Promise.reject(error);
   }
@@ -961,7 +975,12 @@ export function restoreCloudToDevice(user = (typeof window !== "undefined" ? win
       return result;
     })
     .catch((error) => {
-      if (typeof window !== "undefined") window.neuronetAccountReady = false;
+      if (typeof window !== "undefined") {
+        window.neuronetAccountReady = false;
+        if (pendingCloudRestoreAccount() === accountId) {
+          showPendingCloudRestoreBlocker("Cloud restore could not finish: " + (error?.message || "unknown error"));
+        }
+      }
       throw error;
     });
 }
