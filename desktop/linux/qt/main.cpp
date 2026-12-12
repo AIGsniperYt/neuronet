@@ -334,7 +334,8 @@ private:
     QWebEnginePage *createPopupPage(QWebEnginePage::WebWindowType type) {
         Q_UNUSED(type);
 
-        auto *popupView = new QWebEngineView();
+        auto *popupView = new QWebEngineView(this);
+        popupView->setWindowFlags(Qt::Window);
         popupView->setAttribute(Qt::WA_DeleteOnClose, true);
         popupView->resize(520, 700);
         popupView->setWindowTitle(QStringLiteral("NeuroNet"));

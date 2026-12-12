@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 
 include(GNUInstallDirs)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network WebEngineWidgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network WebEngineCore WebEngineWidgets)
 
 get_filename_component(
     NEURONET_REPO_ROOT
@@ -30,6 +30,7 @@ target_include_directories(neuronet-desktop PRIVATE
 target_link_libraries(neuronet-desktop PRIVATE
     Qt6::Widgets
     Qt6::Network
+    Qt6::WebEngineCore
     Qt6::WebEngineWidgets
 )
 

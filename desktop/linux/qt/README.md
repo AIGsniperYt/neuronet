@@ -64,11 +64,18 @@ The stable origin is \`http://127.0.0.1:4173\`. Keeping the same host and port
 is important because browser storage is origin-scoped. Do not change the port
 casually after using the app.
 
-The existing frontend still contains its normal authentication and cloud-sync
-code. However, Google OAuth and backend CORS acceptance for this local origin
-have not yet been verified. Treat sign-in and cross-device sync as pending
-acceptance tests; local guest-mode behaviour is the first test. No existing
-browser database should be cleared as part of this work.
+Do not attempt Google sign-in from this embedded-WebEngine prototype. The
+existing frontend uses Google Identity Services inside the embedded page, but
+Google's OAuth policies prohibit directing authorization requests to an
+application-controlled embedded user-agent. A desktop app must instead launch
+the user's system browser and use the Desktop-app OAuth flow with PKCE and a
+loopback callback. This requires a native sign-in bridge and likely a matching
+backend exchange path; neither is implemented yet.
+
+The app can currently be tested in local guest/offline mode. Cloud sync also
+remains unverified because the backend must explicitly accept requests from
+the local origin. No existing browser database should be cleared as part of
+this work.
 
 ## Security boundary
 
@@ -83,7 +90,10 @@ designed separately rather than exposing arbitrary paths over HTTP.
 1. Build and launch on the target Kubuntu machine; fix any Qt/WebEngine
    compatibility issues found there.
 2. Verify first-run local storage, restart persistence and responsive resizing.
-3. Verify Google OAuth, backend CORS and cloud sync from the stable local origin.
-4. Add a narrow, permission-conscious native filesystem service for the shared
+3. Implement native Google sign-in: launch the system browser, use a Desktop-app
+   OAuth client with PKCE and a loopback callback, and extend the backend token
+   exchange only as needed.
+4. Verify backend CORS and cloud sync from the stable local origin.
+5. Add a narrow, permission-conscious native filesystem service for the shared
    NeuroNet workspace; keep binary media out of IndexedDB and cloud sync.
-5. Add KDE integration (launcher/tray/shortcut) only after the core host works.
+6. Add KDE integration (launcher/tray/shortcut) only after the core host works.
