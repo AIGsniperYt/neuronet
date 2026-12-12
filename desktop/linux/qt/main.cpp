@@ -463,7 +463,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("AIGsniper"));
     QCoreApplication::setApplicationName(QStringLiteral("NeuroNet"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.1"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
