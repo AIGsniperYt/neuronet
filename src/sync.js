@@ -59,7 +59,7 @@ function showPendingCloudRestoreBlocker(message) {
   if (!overlay || !loadingMessage) return;
   overlay.style.display = "flex";
   overlay.classList.remove("fade-out", "completed");
-  loadingMessage.textContent = message + "\\n\\nYour cloud copy has not been changed. Reload NeuroNet while online to retry the restore.";
+  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Reload NeuroNet while online to retry the restore.";
   checkmark?.classList.remove("show");
 }
 
@@ -887,7 +887,7 @@ async function restoreCloudToDeviceUnlocked(accountId) {
     });
   } catch (error) {
     throw new Error(
-      "The cloud copy was not changed. This device may be partly refreshed; run Sync again to retry the cloud restore: " +
+      "The cloud copy was not changed. This device may be partly refreshed; reload NeuroNet while online to retry the cloud restore: " +
       (error?.message || "unknown error")
     );
   }
@@ -970,8 +970,8 @@ export function restoreCloudToDevice(user = (typeof window !== "undefined" ? win
     .then(async (result) => {
       // Clear the shared marker only after both the authoritative snapshot and
       // its catch-up pull have completed. The token is kept across all failures.
-      clearPendingCloudRestore(accountId);
       await clearCloudRestoreQueueToken(accountId);
+      clearPendingCloudRestore(accountId);
       return result;
     })
     .catch((error) => {
