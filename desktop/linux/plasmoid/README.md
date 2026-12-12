@@ -85,7 +85,7 @@ The checklist below records additional behaviours to verify when making changes:
 - [ ] Pinning keeps popup open when switching applications.
 - [ ] Widget remains installed after logging out and back in.
 
-## Prototype limitations
+## Current limitations
 
 No resident daemon, notification scheduler, task/journal triage, cloud sync or
 archive browser yet. The helper launches for each save; Plasma must be running.
