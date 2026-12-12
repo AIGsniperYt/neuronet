@@ -929,6 +929,11 @@ export function restoreCloudToDevice(user = (typeof window !== "undefined" ? win
   }
 
   const accountId = String(user.id);
+  const existingMarker = pendingCloudRestoreAccount();
+  if (existingMarker && existingMarker !== accountId) {
+    return Promise.reject(new Error("A cloud restore for another account is already pending on this device."));
+  }
+  const isRetry = existingMarker === accountId;
   try {
     // Mark the restore before any network wait so every tab immediately blocks
     // ordinary uploads and cloud replacement until this operation succeeds.
@@ -937,7 +942,12 @@ export function restoreCloudToDevice(user = (typeof window !== "undefined" ? win
     return Promise.reject(error);
   }
 
-  return getOrCreateCloudRestoreQueueToken(accountId)
+  // A token left behind after a successful restore is stale. A still-pending
+  // marker, however, means this is a retry and must retain the original token.
+  const prepareQueueToken = isRetry
+    ? Promise.resolve()
+    : clearCloudRestoreQueueToken(accountId);
+  return prepareQueueToken.then(() => getOrCreateCloudRestoreQueueToken(accountId))
     .then(() => runExclusiveSyncAction(
       user,
       restoreCloudToDeviceUnlocked,
