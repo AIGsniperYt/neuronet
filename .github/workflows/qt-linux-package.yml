@@ -24,7 +24,15 @@ permissions:
 
 jobs:
   build-deb:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ubuntu: "24.04"
+            runner: ubuntu-24.04
+          - ubuntu: "26.04"
+            runner: ubuntu-26.04
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Check out NeuroNet
         uses: actions/checkout@v4
@@ -40,14 +48,25 @@ jobs:
       - name: Build native desktop host
         run: cmake --build build/linux-qt --parallel 2
 
-      - name: Package Debian installer
+      - name: Package and validate Debian installer
+        env:
+          UBUNTU_VERSION: ${{ matrix.ubuntu }}
         run: |
+          set -euo pipefail
           mkdir -p dist
           cpack --config build/linux-qt/CPackConfig.cmake -B dist --verbose
           package="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
           test -n "$package"
           dpkg-deb --info "$package"
-          dpkg-deb --field "$package" Depends | grep -q 'libqt6webenginecore6-bin'
+          depends="$(dpkg-deb --field "$package" Depends)"
+          printf 'Package dependencies for Ubuntu %s:\n%s\n' "$UBUNTU_VERSION" "$depends"
+          grep -q 'libqt6webenginecore6-bin' <<< "$depends"
+          if [ "$UBUNTU_VERSION" = "24.04" ]; then
+            grep -q 'libqt6gui6t64' <<< "$depends"
+          elif [ "$UBUNTU_VERSION" = "26.04" ]; then
+            grep -q 'libqt6gui6' <<< "$depends"
+            ! grep -q 'libqt6gui6t64' <<< "$depends"
+          fi
           dpkg-deb --contents "$package" | grep -q '/usr/bin/neuronet-desktop'
           dpkg-deb --contents "$package" | grep -q '/usr/share/applications/neuronet.desktop'
           dpkg-deb --contents "$package" | grep -q '/usr/share/neuronet/frontend/index.html'
@@ -56,7 +75,7 @@ jobs:
       - name: Upload installable package for testing
         uses: actions/upload-artifact@v4
         with:
-          name: neuronet-linux-amd64-deb
+          name: neuronet-linux-ubuntu-${{ matrix.ubuntu }}-amd64-deb
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 14
