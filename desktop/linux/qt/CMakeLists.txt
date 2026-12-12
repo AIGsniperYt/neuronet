@@ -50,3 +50,33 @@ install(DIRECTORY
     "${NEURONET_REPO_ROOT}/tools"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/neuronet/frontend"
 )
+
+# A system package installs the native host and the frontend snapshot used
+# to build it. Frontend-only releases can reuse the native build.
+install(FILES packaging/neuronet.desktop
+    DESTINATION "\${CMAKE_INSTALL_DATADIR}/applications"
+)
+install(FILES packaging/neuronet.svg
+    DESTINATION "\${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+)
+
+# Kubuntu / Ubuntu DEB package. Runtime library dependencies are discovered
+# from the executable; WebEngine's helper process is an explicit dependency
+# because Qt launches it separately from the main executable.
+set(CPACK_GENERATOR "DEB")
+set(CPACK_PACKAGE_NAME "neuronet-desktop")
+set(CPACK_PACKAGE_VENDOR "AIGsniperYt")
+set(CPACK_PACKAGE_CONTACT "AIGsniperYt")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NeuroNet native desktop application")
+set(CPACK_PACKAGE_VERSION "\${PROJECT_VERSION}")
+set(CPACK_PACKAGE_DESCRIPTION
+    "Native Qt desktop host for NeuroNet, including the web frontend.")
+set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "AIGsniperYt")
+set(CPACK_DEBIAN_PACKAGE_SECTION "education")
+set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6webenginecore6-bin")
+set(CPACK_DEBIAN_PACKAGE_CONTROL_STRICT_PERMISSION TRUE)
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+include(CPack)
