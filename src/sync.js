@@ -59,8 +59,19 @@ function showPendingCloudRestoreBlocker(message) {
   if (!overlay || !loadingMessage) return;
   overlay.style.display = "flex";
   overlay.classList.remove("fade-out", "completed");
-  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Reload NeuroNet while online to retry the restore.";
+  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Complete recovery before using this workspace.";
   checkmark?.classList.remove("show");
+  let actionButton = document.getElementById("pendingCloudRestoreAction");
+  if (!actionButton) {
+    actionButton = document.createElement("button");
+    actionButton.id = "pendingCloudRestoreAction";
+    actionButton.type = "button";
+    actionButton.className = "btn primary";
+    actionButton.style.marginTop = "8px";
+    overlay.appendChild(actionButton);
+  }
+  actionButton.textContent = "Retry restore";
+  actionButton.onclick = () => window.location.reload();
 }
 
 function clearPendingCloudRestore(accountId) {
