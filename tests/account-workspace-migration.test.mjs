@@ -112,3 +112,49 @@ test("linking copies data and commits ownership markers atomically", async () =>
     await deleteDatabase(targetName);
   }
 });
+
+
+test("a session invalidated during migration cannot select the new workspace", async () => {
+  const accountId = "stale-session-migration-test";
+  const targetName = db.getAccountDatabaseName(accountId);
+  const sourceName = "neuronet-unlinked-source-stale-session-test";
+
+  try {
+    await putNode(sourceName, "source-record", "Keep source workspace active");
+    await db.initDB(sourceName);
+    values.set(db.ACTIVE_DB_NAME_KEY, sourceName);
+
+    let checks = 0;
+    await assert.rejects(
+      db.switchDBToAccount(accountId, {
+        claimCurrentWorkspace: true,
+        assertSessionCurrent() {
+          checks += 1;
+          if (checks === 3) throw new Error("session changed during account switch");
+        }
+      }),
+      /session changed during account switch/i
+    );
+
+    assert.equal(db.getCurrentDBName(), sourceName);
+    assert.equal(values.get(db.ACTIVE_DB_NAME_KEY), sourceName);
+    assert.equal(
+      (await db.getAllNodes()).find((row) => row.id === "source-record")?.text,
+      "Keep source workspace active"
+    );
+
+    // The committed copy is still safely owned by the original target account;
+    // a later valid login can recognise the completed migration and retry.
+    await db.initDB(targetName);
+    assert.equal(await db.getSyncState("activeAccount"), accountId);
+    assert.equal(await db.getSyncState("legacyMigrationSource"), sourceName);
+    assert.equal(
+      (await db.getAllNodes()).find((row) => row.id === "source-record")?.text,
+      "Keep source workspace active"
+    );
+  } finally {
+    await deleteDatabase(sourceName);
+    await deleteDatabase(targetName);
+    values.delete(db.ACTIVE_DB_NAME_KEY);
+  }
+});
