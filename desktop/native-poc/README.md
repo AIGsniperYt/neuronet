@@ -5,7 +5,7 @@ This directory contains two isolated native-host prototypes for the same staged 
 - tauri/: Rust + Tauri 2 + the system WebKitGTK webview.
 - qt/: C++ + Qt 6 Widgets + Qt WebEngine (Chromium).
 
-This is an experiment, not a product decision. It does not alter src/, Quick Capture, the journal repository or the production build.
+This comparison is complete: **Qt 6 Widgets + Qt WebEngine is the selected Linux desktop host**. The maintained implementation lives in `desktop/linux/qt/`, with Debian packaging in the same directory and CI in `.github/workflows/`. This directory is retained as a historical research record and reproducibility harness; it is not part of the application runtime or package build.
 
 ## Keep the goal in view
 
@@ -109,8 +109,8 @@ The JSON contains all time-series samples and process details, not just final su
 
 ## Decision
 
-Choose the host that feels responsive, renders the existing app correctly, integrates cleanly with KDE and gives us the best long-term foundation for the workspace/filesystem/media service. If both are comfortably good, prefer the simpler architecture that reuses the SPA and supports the Rust backend cleanly. Do not keep benchmarking once the evidence is sufficient.
+**Selected: Qt 6 Widgets + Qt WebEngine.** The settled-idle comparison showed substantially lower idle CPU use for Qt on the target Haswell/Kubuntu machine, while the existing SPA rendered and remained interactive. Tauri used less memory, but its measured idle CPU activity made Qt the better fit for this machine and the chosen native-host direction. The decision has been implemented and the Qt desktop package is now installed and tested on Ubuntu 26.04. Reopen this comparison only if a material platform or runtime change justifies reconsidering the host.
 
-## Scope limits
+## Prototype scope limits
 
-This is not the final desktop application. It intentionally has no master toolbar, tray, global shortcut, filesystem bridge, media manager, multiple-tool window routing or data migration. Those remain later milestones.
+These prototypes are not the final desktop application. They intentionally omit the master toolbar, tray, global shortcut, filesystem bridge, media manager, multiple-tool window routing and data migration. Some of those capabilities remain future product milestones in the maintained Qt host.
