@@ -526,7 +526,10 @@ Unsynced changes and sync conflicts in this account workspace will be lost from 
   }
 
   assertAuthSessionCurrent(session);
-  const result = await switchDBToAccount(accountId, { claimCurrentWorkspace });
+  const result = await switchDBToAccount(accountId, {
+    claimCurrentWorkspace,
+    assertSessionCurrent: () => assertAuthSessionCurrent(session)
+  });
   if (result.changed) {
     // Rebuild all UI modules against the newly opened database. A pending cloud
     // restore is completed on the next startup before ordinary sync is allowed.
