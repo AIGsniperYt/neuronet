@@ -4,7 +4,7 @@ Linux desktop integrations live here, separately from the browser application
 and its IndexedDB/cloud-sync implementation.
 
 - [Qt 6 native desktop host](qt/README.md)
-- [KDE Plasma 6 Quick Capture prototype](plasmoid/README.md)
+- [KDE Plasma 6 Quick Capture widget](plasmoid/README.md)
 
 The Qt host embeds the existing NeuroNet SPA in Qt WebEngine, with its own
 persistent browser profile and a loopback-only local frontend server. Its
