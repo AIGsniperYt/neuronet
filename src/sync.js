@@ -731,6 +731,9 @@ function runExclusiveSyncAction(user, action, { allowPendingCloudRestore = false
     await waitForBackendReady();
     const locked = await withSyncLock(async () => {
       const accountId = await assertSyncAccount(user);
+      // Recheck after acquiring the cross-tab lock: a restore may have been
+      // requested while this action was waiting for the backend to wake.
+      if (!allowPendingCloudRestore) assertNoPendingCloudRestore();
       return action(accountId);
     });
     if (!locked.acquired) {
