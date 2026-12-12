@@ -816,7 +816,7 @@ function splitReplacementBatches(records) {
 }
 
 async function actionSummary(accountId, extra = {}) {
-  const [cloud, pending, conflicts, localRecordCount] = await Promise.all([
+  const [cloud, pending, conflicts, localCount] = await Promise.all([
     post("inspect", {}, false),
     getSyncOutbox(100),
     getSyncConflicts(),
@@ -830,7 +830,7 @@ async function actionSummary(accountId, extra = {}) {
     pending: pending.length,
     cloudRevision: Number(cloud.revision) || 0,
     cloudRecordCount: Number(cloud.liveRecordCount) || 0,
-    localRecordCount,
+    localRecordCount: localCount,
     pullCursor: await getSyncCursor(),
     ...extra
   };
