@@ -3622,19 +3622,46 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
+      if (logoutBtn.disabled) return;
+      logoutBtn.disabled = true;
+
       const user = window.currentUser;
+      const session = user ? getVerifiedAuthSession(user) : null;
       const token = getAuthToken();
       const mode = user ? (window.neuronetDeviceMode || getDeviceMode(user.id) || "personal") : "personal";
+      const guestCleanupEligible = !!(
+        user && mode === "guest" && window.neuronetAccountReady && session
+      );
 
-      // Give the existing outbox one last ordinary sync attempt. Guest mode
-      // intentionally favours a clean workstation over retaining a failed queue.
-      if (user && mode === "guest" && USE_CLOUD_SYNC && window.neuronetAccountReady) {
+      // A fully activated guest session keeps its existing final-sync policy.
+      // An incomplete activation is signed out without deleting its workspace.
+      if (guestCleanupEligible && USE_CLOUD_SYNC) {
         clearTimeout(syncDebounceTimer);
         try { await syncNow(user); }
         catch (error) {
           console.warn("[DEVICE] Final guest-workstation sync did not complete; proceeding with local cleanup:", error.message);
         }
       }
+
+      let mayDeleteGuestWorkspace = guestCleanupEligible;
+      if (mayDeleteGuestWorkspace) {
+        try {
+          assertAuthSessionCurrent(session);
+        } catch {
+          // Another tab may have selected a different account during the final
+          // sync. Preserve this workspace rather than deleting under a stale login.
+          mayDeleteGuestWorkspace = false;
+        }
+      }
+
+      // Invalidate this tab's activation immediately, before the logout request
+      // or any database cleanup can yield to another asynchronous task.
+      clearAuthToken();
+      window.currentUser = null;
+      window.neuronetAccountReady = false;
+      window.neuronetDeviceMode = null;
+      setProfileUI(null);
+      setProfileDropdown(false);
 
       if (USE_AUTH && token) {
         try {
@@ -3649,14 +3676,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       }
 
-      clearAuthToken();
-      window.currentUser = null;
-      window.neuronetAccountReady = false;
-      window.neuronetDeviceMode = null;
-      setProfileUI(null);
-      setProfileDropdown(false);
-
-      if (user && mode === "guest") {
+      if (user && mode === "guest" && mayDeleteGuestWorkspace) {
         try {
           await deleteCurrentAccountDatabase(user.id);
           window.location.reload();
@@ -3664,7 +3684,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           console.error("[DEVICE] Guest database cleanup failed:", error);
           dialog.alert(`You have been signed out, but this browser could not remove the local guest database: ${error.message}`);
         }
+      } else if (user && mode === "guest") {
+        toast("You have been signed out. The local workspace was preserved because account activation or session verification was incomplete.");
       }
+      logoutBtn.disabled = false;
     });
   }
 
