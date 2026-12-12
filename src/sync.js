@@ -62,16 +62,20 @@ function showPendingCloudRestoreBlocker(message) {
   loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Complete recovery before using this workspace.";
   checkmark?.classList.remove("show");
   let actionButton = document.getElementById("pendingCloudRestoreAction");
-  if (!actionButton) {
-    actionButton = document.createElement("button");
-    actionButton.id = "pendingCloudRestoreAction";
-    actionButton.type = "button";
-    actionButton.className = "btn primary";
-    actionButton.style.marginTop = "8px";
-    overlay.appendChild(actionButton);
+  if (/could not finish|failed|unable/i.test(message)) {
+    if (!actionButton) {
+      actionButton = document.createElement("button");
+      actionButton.id = "pendingCloudRestoreAction";
+      actionButton.type = "button";
+      actionButton.className = "btn primary";
+      actionButton.style.marginTop = "8px";
+      overlay.appendChild(actionButton);
+    }
+    actionButton.textContent = "Retry restore";
+    actionButton.onclick = () => window.location.reload();
+  } else {
+    actionButton?.remove();
   }
-  actionButton.textContent = "Retry restore";
-  actionButton.onclick = () => window.location.reload();
 }
 
 function clearPendingCloudRestore(accountId) {
