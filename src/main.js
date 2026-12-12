@@ -3239,8 +3239,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Origin validation. Only the official GitHub Pages host and localhost are
   // allowed. Localhost is allowed on any port so Live Server and other local
-  // static servers work; a small watermark links the local build back to the
-  // portfolio. Every other host is denied.
+  // static servers work. Non-native local copies show a small ownership badge;
+  // the Qt host injects its marker at DocumentCreation and suppresses that badge.
   const OFFICIAL_HOST = "aigsniperyt.github.io";
   const hostname = window.location.hostname;
   const isOfficialHost = hostname === OFFICIAL_HOST;
@@ -3251,7 +3251,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     hostname === "::1";
   const isAllowed = isOfficialHost || isLocalhost;
 
-  if (isLocalhost) installDevWatermark();
+  if (isLocalhost && !window.__NEURONET_NATIVE_HOST__) installDevWatermark();
 
   if (!isAllowed) {
     loadingOverlay.style.display = "flex";
