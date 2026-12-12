@@ -59,7 +59,7 @@ jobs:
           test -n "$package"
           dpkg-deb --info "$package"
           depends="$(dpkg-deb --field "$package" Depends)"
-          printf 'Package dependencies for Ubuntu %s:\n%s\n' "$UBUNTU_VERSION" "$depends"
+          printf 'Package dependencies for Ubuntu %s:\\n%s\\n' "$UBUNTU_VERSION" "$depends"
           grep -q 'libqt6webenginecore6-bin' <<< "$depends"
           if [ "$UBUNTU_VERSION" = "24.04" ]; then
             grep -q 'libqt6gui6t64' <<< "$depends"
@@ -67,10 +67,14 @@ jobs:
             grep -q 'libqt6gui6' <<< "$depends"
             ! grep -q 'libqt6gui6t64' <<< "$depends"
           fi
-          dpkg-deb --contents "$package" | grep -q '/usr/bin/neuronet-desktop'
-          dpkg-deb --contents "$package" | grep -q '/usr/share/applications/neuronet.desktop'
-          dpkg-deb --contents "$package" | grep -q '/usr/share/neuronet/frontend/index.html'
-          dpkg-deb --contents "$package" | grep -q '/usr/share/icons/hicolor/scalable/apps/neuronet.svg'
+
+          # Capture the full listing before grepping. Piping dpkg-deb directly
+          # into grep -q makes grep close early and dpkg-deb fail with SIGPIPE.
+          contents="$(dpkg-deb --contents "$package")"
+          grep -q '/usr/bin/neuronet-desktop' <<< "$contents"
+          grep -q '/usr/share/applications/neuronet.desktop' <<< "$contents"
+          grep -q '/usr/share/neuronet/frontend/index.html' <<< "$contents"
+          grep -q '/usr/share/icons/hicolor/scalable/apps/neuronet.svg' <<< "$contents"
 
       - name: Upload installable package for testing
         uses: actions/upload-artifact@v4
