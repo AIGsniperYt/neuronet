@@ -162,13 +162,22 @@ function deleteDatabase(name) {
   });
 }
 
-export async function switchDBToAccount(accountId, { claimCurrentWorkspace = false } = {}) {
+export async function switchDBToAccount(accountId, {
+  claimCurrentWorkspace = false,
+  assertSessionCurrent = null
+} = {}) {
+  const assertCurrent = typeof assertSessionCurrent === "function"
+    ? assertSessionCurrent
+    : () => {};
+  assertCurrent();
   const targetName = getAccountDatabaseName(accountId);
   if (!db) throw new Error("The local NeuroNet workspace has not been opened yet.");
   if (activeDBName === targetName) {
     const owner = await databaseStateValue(db, "activeAccount");
+    assertCurrent();
     if (owner && owner !== String(accountId)) throw new Error("This local database is marked as belonging to another account.");
     if (!owner) await writeDatabaseState(db, "activeAccount", String(accountId));
+    assertCurrent();
     persistActiveDBName(targetName);
     return { changed: false, migrated: false, databaseName: targetName };
   }
@@ -181,6 +190,7 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
   const migrationOwner = shouldMigrateOwnedLegacy ? String(sourceOwner) :
     shouldClaimLocal ? String(accountId) : null;
   const snapshot = migrationOwner ? await snapshotDatabase(db) : null;
+  assertCurrent();
 
   closeDB();
   let migrated = false;
@@ -211,6 +221,7 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
           legacyMigrationSource: sourceName,
           legacyMigrationCompletedAt: Date.now()
         });
+        assertCurrent();
         migrated = true;
         migrationSource = sourceName;
       }
@@ -218,6 +229,7 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
 
     if (activeDBName !== targetName) await initDB(targetName);
     const targetOwner = await databaseStateValue(db, "activeAccount");
+    assertCurrent();
     if (targetOwner && targetOwner !== String(accountId)) {
       throw new Error("The requested local workspace is already associated with a different account.");
     }
@@ -225,12 +237,16 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
       throw new Error("The requested account workspace already contains unowned local data. NeuroNet has preserved it rather than silently claiming or merging it.");
     }
     if (!targetOwner) await writeDatabaseState(db, "activeAccount", String(accountId));
+    assertCurrent();
     persistActiveDBName(targetName);
     return { changed: true, migrated, migrationSource, databaseName: targetName };
   } catch (error) {
+    // Do not overwrite another tab's newer workspace selection while restoring
+    // this operation's source after an interrupted or stale account switch.
+    const selectedName = getDBName();
     closeDB();
     await initDB(sourceName).catch(() => {});
-    persistActiveDBName(sourceName);
+    if (selectedName === sourceName) persistActiveDBName(sourceName);
     throw error;
   }
 }
