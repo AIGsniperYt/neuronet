@@ -1,0 +1,60 @@
+name: Qt Linux desktop package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/qt-desktop-host, feat/linux-desktop-installer]
+    paths:
+      - "desktop/linux/qt/**"
+      - "index.html"
+      - "src/**"
+      - "tools/**"
+  pull_request:
+    branches: [feature/qt-desktop-host]
+    paths:
+      - "desktop/linux/qt/**"
+      - "index.html"
+      - "src/**"
+      - "tools/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out NeuroNet
+        uses: actions/checkout@v4
+
+      - name: Install Qt build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
+
+      - name: Configure
+        run: cmake -S desktop/linux/qt -B build/linux-qt -DCMAKE_BUILD_TYPE=Release -DNEURONET_REPO_ROOT="$GITHUB_WORKSPACE"
+
+      - name: Build native desktop host
+        run: cmake --build build/linux-qt --parallel 2
+
+      - name: Package Debian installer
+        run: |
+          mkdir -p dist
+          cpack --config build/linux-qt/CPackConfig.cmake --output-directory dist --verbose
+          package="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$package"
+          dpkg-deb --info "$package"
+          dpkg-deb --field "$package" Depends | grep -q 'libqt6webenginecore6-bin'
+          dpkg-deb --contents "$package" | grep -q '/usr/bin/neuronet-desktop'
+          dpkg-deb --contents "$package" | grep -q '/usr/share/applications/neuronet.desktop'
+          dpkg-deb --contents "$package" | grep -q '/usr/share/neuronet/frontend/index.html'
+          dpkg-deb --contents "$package" | grep -q '/usr/share/icons/hicolor/scalable/apps/neuronet.svg'
+
+      - name: Upload installable package for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuronet-linux-amd64-deb
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
