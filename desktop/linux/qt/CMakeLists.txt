@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 
 include(GNUInstallDirs)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network WebEngineCore WebEngineWidgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network WebChannel WebEngineCore WebEngineWidgets)
 
 get_filename_component(
     NEURONET_REPO_ROOT
@@ -21,6 +21,8 @@ configure_file(config.h.in "${CMAKE_CURRENT_BINARY_DIR}/config.h" @ONLY)
 
 add_executable(neuronet-desktop
     main.cpp
+    nativeAuthBridge.cpp
+    nativeAuthBridge.h
 )
 
 target_include_directories(neuronet-desktop PRIVATE
@@ -30,6 +32,7 @@ target_include_directories(neuronet-desktop PRIVATE
 target_link_libraries(neuronet-desktop PRIVATE
     Qt6::Widgets
     Qt6::Network
+    Qt6::WebChannel
     Qt6::WebEngineCore
     Qt6::WebEngineWidgets
 )

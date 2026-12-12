@@ -1,8 +1,10 @@
 #include "config.h"
+#include "nativeAuthBridge.h"
 
 #include <QApplication>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -14,12 +16,15 @@
 #include <QMimeType>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QTimer>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QUrl>
+#include <QWebChannel>
 #include <QWebEngineDownloadRequest>
 #include <QWebEnginePage>
 #include <QWebEngineProfile>
+#include <QWebEngineScript>
 #include <QWebEngineSettings>
 #include <QWebEngineView>
 
@@ -283,23 +288,59 @@ public:
     using PopupFactory = std::function<QWebEnginePage *(WebWindowType)>;
 
     HostPage(QWebEngineProfile *profile, QObject *parent,
-             PopupFactory popupFactory = {})
+             PopupFactory popupFactory = {}, bool closeOnExternalNavigation = false)
         : QWebEnginePage(profile, parent),
-          popupFactory_(std::move(popupFactory)) {}
+          popupFactory_(std::move(popupFactory)),
+          closeOnExternalNavigation_(closeOnExternalNavigation) {}
 
 protected:
     QWebEnginePage *createWindow(WebWindowType type) override {
         return popupFactory_ ? popupFactory_(type) : nullptr;
     }
 
+    bool acceptNavigationRequest(const QUrl &url, NavigationType type,
+                                 bool isMainFrame) override {
+        const bool localFrontend =
+            url.scheme() == QStringLiteral("http") &&
+            url.host() == QStringLiteral("127.0.0.1") &&
+            url.port() == 4173;
+        const bool localBlob =
+            url.scheme() == QStringLiteral("blob") &&
+            url.toString().startsWith(QStringLiteral("blob:http://127.0.0.1:4173/"));
+        if (localFrontend || localBlob) {
+            return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+        }
+
+        // Keep the privileged native bridge confined to NeuroNet's own origin.
+        // External top-level links go to the user's system browser; external
+        // iframes are blocked so they cannot reach the page's WebChannel.
+        if (isMainFrame &&
+            (url.scheme() == QStringLiteral("https") ||
+             url.scheme() == QStringLiteral("http") ||
+             url.scheme() == QStringLiteral("mailto"))) {
+            QDesktopServices::openUrl(url);
+        }
+
+        if (isMainFrame && closeOnExternalNavigation_) {
+            QTimer::singleShot(0, this, [this]() {
+                if (auto *window = qobject_cast<QWidget *>(parent())) {
+                    window->close();
+                }
+            });
+        }
+        return false;
+    }
+
 private:
     PopupFactory popupFactory_;
+    bool closeOnExternalNavigation_ = false;
 };
 
 class NeuroNetWindow final : public QMainWindow {
 public:
     explicit NeuroNetWindow(QWebEngineProfile *profile, const QUrl &homeUrl)
         : profile_(profile) {
+        nativeAuthBridge_ = new NativeAuthBridge(this);
         setWindowTitle(QStringLiteral("NeuroNet"));
         resize(1320, 860);
         setMinimumSize(360, 480);
@@ -312,6 +353,7 @@ public:
             }
         );
         view->setPage(page);
+        installNativeAuthBridge(page);
         page->settings()->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
         page->settings()->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
         page->settings()->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
@@ -331,6 +373,49 @@ public:
     }
 
 private:
+    void installNativeAuthBridge(QWebEnginePage *page) {
+        auto *channel = new QWebChannel(page);
+        channel->registerObject(QStringLiteral("neuronetNativeAuth"), nativeAuthBridge_);
+        page->setWebChannel(channel);
+
+        QWebEngineScript nativeMarker;
+        nativeMarker.setName(QStringLiteral("neuronet-native-host-marker"));
+        nativeMarker.setInjectionPoint(QWebEngineScript::DocumentCreation);
+        nativeMarker.setWorldId(QWebEngineScript::MainWorld);
+        nativeMarker.setRunsOnSubFrames(false);
+        nativeMarker.setSourceCode(QStringLiteral(
+            "window.__NEURONET_NATIVE_HOST__ = true;"
+        ));
+        page->scripts().insert(nativeMarker);
+
+        QWebEngineScript bridgeLoader;
+        bridgeLoader.setName(QStringLiteral("neuronet-native-auth-channel"));
+        bridgeLoader.setInjectionPoint(QWebEngineScript::DocumentReady);
+        bridgeLoader.setWorldId(QWebEngineScript::MainWorld);
+        bridgeLoader.setRunsOnSubFrames(false);
+        bridgeLoader.setSourceCode(QString::fromUtf8(R"JS(
+            (() => {
+                if (window.__NEURONET_QT_CHANNEL_STARTED__) return;
+                window.__NEURONET_QT_CHANNEL_STARTED__ = true;
+                const script = document.createElement("script");
+                script.src = "qrc:///qtwebchannel/qwebchannel.js";
+                script.onload = () => {
+                    if (!window.qt?.webChannelTransport || typeof QWebChannel !== "function") {
+                        console.error("[NeuroNet] Qt WebChannel transport unavailable.");
+                        return;
+                    }
+                    new QWebChannel(qt.webChannelTransport, (channel) => {
+                        window.neuronetNativeAuth = channel.objects.neuronetNativeAuth;
+                        window.dispatchEvent(new Event("neuronet-native-auth-ready"));
+                    });
+                };
+                script.onerror = () => console.error("[NeuroNet] Could not load Qt WebChannel client.");
+                (document.head || document.documentElement).appendChild(script);
+            })();
+        )JS"));
+        page->scripts().insert(bridgeLoader);
+    }
+
     QWebEnginePage *createPopupPage(QWebEnginePage::WebWindowType type) {
         Q_UNUSED(type);
 
@@ -344,7 +429,8 @@ private:
             profile_, popupView,
             [this](QWebEnginePage::WebWindowType nestedType) {
                 return createPopupPage(nestedType);
-            }
+            },
+            true
         );
         popupView->setPage(popupPage);
 
@@ -360,6 +446,7 @@ private:
     }
 
     QWebEngineProfile *profile_;
+    NativeAuthBridge *nativeAuthBridge_ = nullptr;
 };
 } // namespace
 

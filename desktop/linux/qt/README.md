@@ -9,11 +9,15 @@ frontend rather than a second implementation of its tools.
 - Qt WebEngine (Chromium) displays the existing root \`index.html\`.
 - A small read-only HTTP server runs inside the application and serves only
   files beneath the selected frontend directory.
+- Top-level external links open in the system browser; external frames are
+  blocked so they cannot inherit the native WebChannel.
 - The server binds to \`127.0.0.1:4173\`; it does not listen on the LAN.
 - A persistent Qt WebEngine profile stores this app's cookies, localStorage
   and IndexedDB separately from normal browser profiles.
 - Browser popups are hosted in native windows, and downloads use a native
   save dialog.
+- A narrow Qt WebChannel bridge delegates Google desktop sign-in to the native
+  host using the system browser, a random loopback callback and PKCE S256.
 - The application can use the source checkout during development or the
   frontend files installed under \`share/neuronet/frontend\`.
 
@@ -90,10 +94,10 @@ designed separately rather than exposing arbitrary paths over HTTP.
 1. Build and launch on the target Kubuntu machine; fix any Qt/WebEngine
    compatibility issues found there.
 2. Verify first-run local storage, restart persistence and responsive resizing.
-3. Implement native Google sign-in: launch the system browser, use a Desktop-app
-   OAuth client with PKCE and a loopback callback, and extend the backend token
-   exchange only as needed.
-4. Verify backend CORS and cloud sync from the stable local origin.
+3. Merge and deploy the backend desktop OAuth exchange, create a Google Desktop
+   OAuth client, and set `GOOGLE_DESKTOP_CLIENT_ID` in Render.
+4. Test the native system-browser sign-in and verify account switching and
+   cloud sync from the native profile.
 5. Add a narrow, permission-conscious native filesystem service for the shared
    NeuroNet workspace; keep binary media out of IndexedDB and cloud sync.
 6. Add KDE integration (launcher/tray/shortcut) only after the core host works.

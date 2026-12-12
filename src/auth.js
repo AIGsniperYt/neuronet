@@ -34,6 +34,8 @@ let googleClientId = "";
 let googleAuthReady = null;
 let googleScriptReady = null;
 let googleAuthError = null;
+let nativeAuthSignalsConnected = false;
+let nativeLoginErrorHandler = null;
 
 export function getAuthToken() {
   try {
@@ -101,6 +103,10 @@ function loadGoogleIdentityServices() {
 }
 
 export function prepareGoogleAuth() {
+  if (window.__NEURONET_NATIVE_HOST__ === true) {
+    googleAuthReady = Promise.resolve(true);
+    return googleAuthReady;
+  }
   if (googleAuthReady) return googleAuthReady;
 
   googleAuthReady = Promise.all([
@@ -171,6 +177,33 @@ async function exchangeGoogleCode(response, expectedState, onError) {
 // Called directly from the sign-in button, so requestCode() retains the
 // browser's user-gesture context and can open Google's popup.
 export function startGoogleLogin({ onError } = {}) {
+  if (window.__NEURONET_NATIVE_HOST__ === true) {
+    const bridge = window.neuronetNativeAuth;
+    if (!bridge || typeof bridge.startGoogleLogin !== "function") {
+      onError?.("The native sign-in service is still starting. Please try again.");
+      return false;
+    }
+
+    nativeLoginErrorHandler = onError;
+    if (!nativeAuthSignalsConnected) {
+      bridge.loginSucceeded.connect((token) => {
+        try {
+          saveAuthToken(token);
+          window.location.reload();
+        } catch (error) {
+          nativeLoginErrorHandler?.(error.message || "Could not save the sign-in session.");
+        }
+      });
+      bridge.loginFailed.connect((message) => {
+        nativeLoginErrorHandler?.(message || "Google sign-in failed.");
+      });
+      nativeAuthSignalsConnected = true;
+    }
+
+    bridge.startGoogleLogin();
+    return true;
+  }
+
   if (!googleClientId || !window.google?.accounts?.oauth2?.initCodeClient) {
     void prepareGoogleAuth().catch(() => {});
     onError?.(googleAuthError?.message || "Google sign-in is still initialising. Please try again in a moment.");
