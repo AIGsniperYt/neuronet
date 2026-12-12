@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(neuronet_desktop_qt VERSION 0.1.1 LANGUAGES CXX)
+project(neuronet_desktop_qt VERSION 0.1.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,8 +56,8 @@ install(DIRECTORY
 install(FILES packaging/neuronet.desktop
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
 )
-install(FILES packaging/neuronet.svg
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+install(FILES packaging/neuronet.png
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps"
 )
 
 # Kubuntu / Ubuntu DEB package. Runtime library dependencies are discovered

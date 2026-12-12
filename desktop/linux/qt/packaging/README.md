@@ -10,7 +10,7 @@ development packages.
 
 - The native Qt desktop executable.
 - The exact NeuroNet frontend snapshot used for that release.
-- A KDE / desktop application launcher entry and scalable app icon.
+- A KDE / desktop application launcher entry and the existing NeuroNet 512×512 application icon.
 - Debian dependency metadata for the Qt runtime libraries and the Qt WebEngine
   helper process. Discover or APT should resolve these dependencies.
 
