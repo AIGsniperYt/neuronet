@@ -41,7 +41,7 @@ jobs:
       - name: Package Debian installer
         run: |
           mkdir -p dist
-          cpack --config build/linux-qt/CPackConfig.cmake --output-directory dist --verbose
+          cpack --config build/linux-qt/CPackConfig.cmake -B dist --verbose
           package="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
           test -n "$package"
           dpkg-deb --info "$package"
