@@ -6,6 +6,7 @@ on:
     branches: [feature/qt-desktop-host, feat/linux-desktop-installer]
     paths:
       - "desktop/linux/qt/**"
+      - ".github/workflows/qt-linux-package.yml"
       - "index.html"
       - "src/**"
       - "tools/**"
@@ -13,6 +14,7 @@ on:
     branches: [feature/qt-desktop-host]
     paths:
       - "desktop/linux/qt/**"
+      - ".github/workflows/qt-linux-package.yml"
       - "index.html"
       - "src/**"
       - "tools/**"
