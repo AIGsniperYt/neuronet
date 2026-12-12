@@ -10,7 +10,7 @@ development packages.
 
 - The native Qt desktop executable.
 - The exact NeuroNet frontend snapshot used for that release.
-- A KDE / desktop application launcher entry and the existing NeuroNet 512×512 application icon.
+- A KDE / desktop application launcher entry and the existing NeuroNet 512×512 application icon. The Qt window loads that exact installed PNG rather than performing an independent theme lookup.
 - Debian dependency metadata for the Qt runtime libraries and the Qt WebEngine
   helper process. Discover or APT should resolve these dependencies.
 
@@ -27,6 +27,8 @@ Ubuntu 24.04 and 26.04 and uploads them as short-lived GitHub Actions
 artifacts. Choose the artifact matching your Ubuntu release. Open the .deb
 with Discover to install it; the app should then appear in the application
 launcher as NeuroNet.
+
+The launcher references the icon by its hicolor theme name (`neuronet`); the Qt host locates the same file from the shared data directory and applies it as the application and window icon. The desktop-file identity is also explicitly set to `neuronet` for window-manager association.
 
 These are testing artifacts; this workflow does not publish a public release
 or configure automatic updates yet.

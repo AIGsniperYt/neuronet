@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QHostAddress>
 #include <QMainWindow>
@@ -44,6 +45,24 @@ QString canonicalFrontendRoot(const QString &candidate) {
         return {};
     }
     return QDir(candidate).canonicalPath();
+}
+
+QIcon resolveApplicationIcon() {
+    const QString installedIcon = QStandardPaths::locate(
+        QStandardPaths::GenericDataLocation,
+        QStringLiteral("icons/hicolor/512x512/apps/neuronet.png")
+    );
+    if (!installedIcon.isEmpty()) {
+        return QIcon(installedIcon);
+    }
+
+    // Developer builds use the exact same PNG directly from the checkout.
+    const QString sourceIcon = QString::fromUtf8(NEURONET_SOURCE_ICON_PATH);
+    if (QFileInfo(sourceIcon).isFile()) {
+        return QIcon(sourceIcon);
+    }
+
+    return {};
 }
 
 QString resolveFrontendRoot(const QCommandLineParser &parser) {
@@ -344,7 +363,7 @@ public:
         : profile_(profile) {
         nativeAuthBridge_ = new NativeAuthBridge(this);
         setWindowTitle(QStringLiteral("NeuroNet"));
-        setWindowIcon(QIcon::fromTheme(QStringLiteral("neuronet")));
+        setWindowIcon(QGuiApplication::windowIcon());
         resize(1320, 860);
         setMinimumSize(360, 480);
 
@@ -463,7 +482,13 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("AIGsniper"));
     QCoreApplication::setApplicationName(QStringLiteral("NeuroNet"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.1"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.3"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("neuronet"));
+
+    const QIcon applicationIcon = resolveApplicationIcon();
+    if (!applicationIcon.isNull()) {
+        QGuiApplication::setWindowIcon(applicationIcon);
+    }
 
     QCommandLineParser parser;
     parser.setApplicationDescription(

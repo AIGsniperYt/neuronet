@@ -76,6 +76,15 @@ jobs:
           grep -q '/usr/share/neuronet/frontend/index.html' <<< "$contents"
           grep -q '/usr/share/icons/hicolor/512x512/apps/neuronet.png' <<< "$contents"
 
+          # Verify both desktop integration paths reference the same packaged PNG.
+          extracted="$RUNNER_TEMP/neuronet-package"
+          mkdir -p "$extracted"
+          dpkg-deb --extract "$package" "$extracted"
+          grep -qx 'Icon=neuronet' "$extracted/usr/share/applications/neuronet.desktop"
+          cmp --silent \
+            desktop/linux/qt/packaging/neuronet.png \
+            "$extracted/usr/share/icons/hicolor/512x512/apps/neuronet.png"
+
       - name: Upload installable package for testing
         uses: actions/upload-artifact@v4
         with:

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(neuronet_desktop_qt VERSION 0.1.2 LANGUAGES CXX)
+project(neuronet_desktop_qt VERSION 0.1.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,10 @@ get_filename_component(
 set(NEURONET_REPO_ROOT "${NEURONET_REPO_ROOT}" CACHE PATH
     "NeuroNet repository root containing index.html, src/ and tools/")
 
+file(TO_CMAKE_PATH
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/neuronet.png"
+    NEURONET_SOURCE_ICON_PATH
+)
 configure_file(config.h.in "${CMAKE_CURRENT_BINARY_DIR}/config.h" @ONLY)
 
 add_executable(neuronet-desktop
