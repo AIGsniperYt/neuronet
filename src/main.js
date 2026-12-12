@@ -397,8 +397,19 @@ function getPendingCloudRestoreAccount() {
   try {
     return window.localStorage.getItem(PENDING_CLOUD_RESTORE_KEY) || "";
   } catch {
-    return "";
+    return "__unreadable__";
   }
+}
+
+function showPendingCloudRestoreRecovery(message) {
+  const overlay = document.getElementById("loadingOverlay");
+  const loadingMessage = document.getElementById("loadingMessage");
+  const checkmark = document.getElementById("loadingCheckmark");
+  if (!overlay || !loadingMessage) return;
+  overlay.style.display = "flex";
+  overlay.classList.remove("fade-out", "completed");
+  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Reload NeuroNet while online to retry the restore.";
+  checkmark?.classList.remove("show");
 }
 
 function markPendingCloudRestore(accountId) {
@@ -573,8 +584,18 @@ async function registerCurrentDevice(user) {
 
 async function activateAuthenticatedAccount() {
   if (!USE_AUTH) return;
+  const pendingRestoreAccount = getPendingCloudRestoreAccount();
   const user = await fetchUser();
-  if (!user) return;
+  if (!user) {
+    if (pendingRestoreAccount) {
+      showPendingCloudRestoreRecovery("A cloud restore is waiting to resume, but NeuroNet could not verify the signed-in account. Check your connection and reload.");
+    }
+    return;
+  }
+  if (pendingRestoreAccount && pendingRestoreAccount !== String(user.id)) {
+    showPendingCloudRestoreRecovery("A cloud restore is pending for a different Google account. Sign in with the account that originally chose Restore cloud data.");
+    return;
+  }
 
   try {
     const workspaceReady = await prepareAccountWorkspace(user);
@@ -588,7 +609,11 @@ async function activateAuthenticatedAccount() {
   } catch (error) {
     window.neuronetAccountReady = false;
     console.error("[ACCOUNT] Workspace activation failed:", error);
-    toast(`Account workspace could not be opened: ${error?.message || "unknown error"}`);
+    if (getPendingCloudRestoreAccount() === accountId) {
+      showPendingCloudRestoreRecovery("Cloud restore could not finish: " + (error?.message || "unknown error"));
+    } else {
+      toast(`Account workspace could not be opened: ${error?.message || "unknown error"}`);
+    }
   }
 }
 
@@ -3236,6 +3261,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const loadingMessage = document.getElementById("loadingMessage");
   const loadingCheckmark = document.getElementById("loadingCheckmark");
   const appElement = document.getElementById("app");
+  const pendingRestoreAtStartup = Boolean(getPendingCloudRestoreAccount());
+  if (pendingRestoreAtStartup) {
+    window.neuronetAccountReady = false;
+    loadingMessage.textContent = "Resuming the cloud restore before enabling this workspace...";
+    loadingCheckmark.classList.remove("show");
+  }
 
   // Origin validation. Only the official GitHub Pages host and localhost are
   // allowed. Localhost is allowed on any port so Live Server and other local
@@ -3297,17 +3328,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     cards: tagCards
   });
 
-  // Local workspace loading is the startup critical path. Authentication,
-  // device registration, backend wake-up and cloud sync happen afterwards so
-  // an existing local workspace is usable even while the network is unavailable.
-  loadingMessage.textContent = "Local workspace ready!";
-  loadingCheckmark.classList.add("show");
-  await new Promise(r => setTimeout(r, 250));
-  loadingOverlay.classList.add("fade-out");
-  await new Promise(r => setTimeout(r, 250));
-
-  loadingOverlay.classList.add("completed");
-  loadingOverlay.style.display = "none";
+  // Local workspace loading is normally the startup critical path. A pending
+  // cloud-authoritative restore is the exception: keep the loading overlay in
+  // place so the user cannot edit a partially restored workspace before the
+  // saved recovery operation has resumed.
+  if (pendingRestoreAtStartup) {
+    loadingMessage.textContent = "Local workspace ready. Finishing the pending cloud restore...";
+    loadingCheckmark.classList.remove("show");
+  } else {
+    loadingMessage.textContent = "Local workspace ready!";
+    loadingCheckmark.classList.add("show");
+    await new Promise(r => setTimeout(r, 250));
+    loadingOverlay.classList.add("fade-out");
+    await new Promise(r => setTimeout(r, 250));
+    loadingOverlay.classList.add("completed");
+    loadingOverlay.style.display = "none";
+  }
 
   if (canvasEl) {
     canvasEl.style.filter = "brightness(0.85) contrast(1.15)";
