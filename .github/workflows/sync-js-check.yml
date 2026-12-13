@@ -11,6 +11,7 @@ on:
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
+      - "src/learningEvidence.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -55,6 +56,7 @@ jobs:
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
+          node --input-type=module --check < src/learningEvidence.js
           node --check scripts/build-showcase.mjs
           node --check tests/sync-recovery.test.mjs
           node --check tests/sync-scheduling.test.mjs
