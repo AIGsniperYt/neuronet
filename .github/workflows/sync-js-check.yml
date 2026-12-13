@@ -5,6 +5,8 @@ on:
     branches: [main, feature/qt-desktop-host]
     paths:
       - "src/db.js"
+      - "src/learningEvidence.js"
+      - "src/schema.js"
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
@@ -22,6 +24,8 @@ on:
     branches: [main, feature/qt-desktop-host]
     paths:
       - "src/db.js"
+      - "src/learningEvidence.js"
+      - "src/schema.js"
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
@@ -50,6 +54,8 @@ jobs:
       - name: Check browser module syntax
         run: |
           node --input-type=module --check < src/db.js
+          node --input-type=module --check < src/learningEvidence.js
+          node --input-type=module --check < src/schema.js
           node --input-type=module --check < src/device.js
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
@@ -68,6 +74,8 @@ jobs:
         run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
       - name: Exercise IndexedDB recovery and cross-tab locking
         run: node --test tests/*.test.mjs
+      - name: Run pure model and data-contract suites
+        run: node tests/run.mjs
       - name: Install Playwright and Chromium
         run: |
           python -m pip install --disable-pip-version-check playwright==1.57.0
