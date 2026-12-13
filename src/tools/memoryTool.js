@@ -3000,7 +3000,9 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   function shouldReinsertReviewedCard(card, grade, route) {
-    const focusedBlockComplete = route?.mode === "focused_block" && grade === "easy"
+    const focusedBlockComplete = card?.memoryState
+      && route?.mode === "focused_block"
+      && grade === "easy"
       ? isFocusedBlockComplete()
       : false;
     return shouldReinsertCardByPolicy(card, grade, route, { focusedBlockComplete });

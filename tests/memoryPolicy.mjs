@@ -108,6 +108,22 @@ export async function run() {
   check("unclassified middle state falls back to focused block", selectLearningRoutePolicy({
     heapSize: 40, startType: "warm_start", systemState: {}
   }).mode, "focused_block");
+  check("cold-start new-card ratio strictly above 0.35 selects aggressive focused block", selectLearningRoutePolicy({
+    heapSize: 40, startType: "cold_start", systemState: { newCardRatio: 0.36 }
+  }).aggressiveness, 0.72);
+  check("cold-start new-card ratio exactly 0.35 does not take the aggressive branch", selectLearningRoutePolicy({
+    heapSize: 40, startType: "cold_start", systemState: { newCardRatio: 0.35 }
+  }).aggressiveness, 0.58);
+  check("warm-start new-card ratio exactly 0.6 does not take the aggressive branch", selectLearningRoutePolicy({
+    heapSize: 40, startType: "warm_start", systemState: { newCardRatio: 0.6 }
+  }).aggressiveness, 0.58);
+  check("rapid-sweep entropy threshold is strict", selectLearningRoutePolicy({
+    heapSize: 80, startType: "cold_start", systemState: { clusterEntropy: 1 }
+  }).mode, "focused_block");
+  check("repair-cycle thresholds are strict", selectLearningRoutePolicy({
+    heapSize: 40, startType: "warm_start",
+    systemState: { decayingMasteredRatio: 0.08, recentFailureRate: 0.18, instabilityScore: 0.95 }
+  }).mode, "focused_block");
 
   const card = (U) => ({ memoryState: { U } });
   check("missing memory state is never reinserted", shouldReinsertReviewedCard({}, "didnt_know", { mode: "global_srs" }), false);
