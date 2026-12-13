@@ -63,7 +63,7 @@ export function normalizeUserLearningProfile(
   return merged;
 }
 
-export function updateUserLearningModel(userProfile, outcome = {}) {
+export function updateUserLearningModel(userProfile, outcome) {
   const profile = normalizeUserLearningProfile(userProfile);
   const previous = outcome.previousMemoryState || {};
   const updated = outcome.updatedMemoryState || {};
