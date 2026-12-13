@@ -123,7 +123,7 @@ export async function run() {
   approx("successful profile update recalculates mastery stability threshold", easy.phaseThresholds.masteredStability, 6.94);
   check("profile update does not mutate its input", easyInput, easyBefore);
 
-  const failed = updateUserLearningModel({}, {
+  const failedProfile = updateUserLearningModel({}, {
     previousMemoryState: { S: 4, expectedTime: 4, reviewCount: 5 },
     updatedMemoryState: { S: 4, reviewCount: 6, L_phase: "stabilising" },
     grade: "didnt_know",
@@ -132,11 +132,11 @@ export async function run() {
     updatedAt: 12345
   });
   check("repeated failure follows the existing conservative learner-factor path", rounded([
-    failed.learningSpeedFactor, failed.stabilityGainRate, failed.forgettingResistance,
-    failed.noiseTolerance, failed.expectedTrialsToMastery, failed.heapSensitivity,
-    failed.phaseDistributionHistory.stabilising
+    failedProfile.learningSpeedFactor, failedProfile.stabilityGainRate, failedProfile.forgettingResistance,
+    failedProfile.noiseTolerance, failedProfile.expectedTrialsToMastery, failedProfile.heapSensitivity,
+    failedProfile.phaseDistributionHistory.stabilising
   ]), [0.992, 0.9944, 0.994, 0.647, 5.3, 1.01, 1]);
-  check("failed retrieval preserves its supplied event timestamp", failed.updatedAt, 12345);
+  check("failed retrieval preserves its supplied event timestamp", failedProfile.updatedAt, 12345);
 
   const uncertain = updateUserLearningModel({}, {
     previousMemoryState: { S: 1, expectedTime: 4, reviewCount: 3 },
