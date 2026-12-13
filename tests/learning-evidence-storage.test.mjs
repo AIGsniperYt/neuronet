@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { createMemoryAttemptEvidence } from "../src/learningEvidence.js";
-import { DB_VERSION } from "../src/db.js";
 
 const dbEvents = [];
 globalThis.window = {
