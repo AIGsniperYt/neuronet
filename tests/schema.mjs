@@ -45,7 +45,7 @@ export async function run() {
 
   throws("old schema 12 export is rejected", () => assertCurrentDataset({ schemaVersion: 12 }));
   throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
-  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 12, commitments: {} }));
+  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 13, commitments: {} }));
   throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 13, journals: {} }));
   throws("non-array learningEvidence is rejected", () => assertCurrentDataset({ schemaVersion: 13, learningEvidence: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
