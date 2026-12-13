@@ -1,0 +1,173 @@
+// Pure Memory policy functions extracted from memoryTool.js.
+// Keep these policies deterministic and independently testable. This extraction
+// intentionally preserves the pre-M1 behaviour; changes to learning behaviour
+// should be proposed and validated separately.
+
+export const DEFAULT_MEMORY_PHASE_THRESHOLDS = Object.freeze({
+  warmingReviews: 2,
+  stabilisingReviews: 5,
+  stableUncertainty: 0.32,
+  masteredStability: 8,
+  masteredEasyStreak: 3
+});
+
+function clampNumber(value, min, max) {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+export function getUserLearningPhase(cardOrMemoryState, userProfile = {}) {
+  const ms = cardOrMemoryState?.memoryState || cardOrMemoryState || {};
+  const reviewCount = Number(ms.reviewCount || 0);
+  const recentGrades = Array.isArray(ms.recentGrades) ? ms.recentGrades : [];
+  const easyCount = recentGrades.filter((grade) => grade === "easy").length;
+  const gradeVariety = new Set(recentGrades).size;
+  const easyStreak = Number(ms.easyStreak || 0);
+  const thresholds = userProfile.phaseThresholds || DEFAULT_MEMORY_PHASE_THRESHOLDS;
+
+  if (reviewCount === 0) return "new";
+  if (reviewCount <= thresholds.warmingReviews) return "warming";
+  if (
+    Number(ms.S || 0) >= thresholds.masteredStability
+    && easyStreak >= thresholds.masteredEasyStreak
+    && Number(ms.U ?? 1) < thresholds.stableUncertainty
+  ) {
+    return "mastered";
+  }
+  if (
+    (easyCount >= Math.max(2, recentGrades.length - 1) && Number(ms.U ?? 1) <= thresholds.stableUncertainty)
+    || easyStreak >= thresholds.masteredEasyStreak
+  ) {
+    return "stable";
+  }
+  if (
+    reviewCount <= Math.max(thresholds.stabilisingReviews, Math.round(userProfile.expectedTrialsToMastery || 5))
+    || gradeVariety > 1
+  ) {
+    return "stabilising";
+  }
+  return Number(ms.U ?? 1) <= thresholds.stableUncertainty ? "stable" : "stabilising";
+}
+
+export function getPhaseMultiplier(phase) {
+  switch (phase) {
+    case "new": return 0.45;
+    case "warming": return 0.85;
+    case "stabilising": return 1.1;
+    case "stable": return 1.35;
+    case "mastered": return 0.9;
+    default: return 1;
+  }
+}
+
+export function getAdaptiveWeights(userProfile = {}, phase, heapSize = 0) {
+  const heapFactor = Math.max(1, Math.log((heapSize || 0) + 1));
+  const phaseMultiplier = getPhaseMultiplier(phase);
+  const learningSpeed = clampNumber(Number(userProfile.learningSpeedFactor || 1), 0.45, 1.8);
+  const stabilityGain = clampNumber(Number(userProfile.stabilityGainRate || 1), 0.5, 1.8);
+  const forgettingResistance = clampNumber(Number(userProfile.forgettingResistance || 1), 0.5, 1.8);
+  const heapSensitivity = clampNumber(Number(userProfile.heapSensitivity || 1), 0.45, 1.8);
+
+  return {
+    alphaEffective: 0.25 * learningSpeed * phaseMultiplier * stabilityGain,
+    betaEffective: 0.2 * learningSpeed * phaseMultiplier,
+    gammaEffective: 0.2 * phaseMultiplier / forgettingResistance,
+    heapFactor,
+    phaseMultiplier,
+    intervalScale: 1 / Math.max(1, heapFactor * heapSensitivity)
+  };
+}
+
+export function computeMemoryPriority(memoryState = {}, nowMs = Date.now(), quotePriority = null, context = {}, userProfile = {}) {
+  let overdueDays;
+  if (Number.isFinite(Number(memoryState.nextReview)) && memoryState.nextReview > 0) {
+    overdueDays = (nowMs - Number(memoryState.nextReview)) / 86400000;
+  } else {
+    // New card - give it priority comparable to exactly due cards.
+    overdueDays = 0;
+  }
+  const uncertainty = clampNumber(Number(memoryState.U ?? 0.5), 0, 1);
+  const phase = context.phase || getUserLearningPhase(memoryState, userProfile);
+  const heapSize = Number(context.heapSize ?? 0);
+  const heapFactor = Math.max(1, Math.log(heapSize + 1));
+  const phaseBoost = phase === "new" ? 0.6
+    : phase === "warming" ? 0.45
+      : phase === "stabilising" ? 0.3
+        : phase === "mastered" ? -0.4
+          : 0;
+  let result = 1 + overdueDays + uncertainty * 0.8 + phaseBoost;
+
+  // Factor in quote priority (1-5 scale, 5 = highest user priority).
+  if (quotePriority !== null && quotePriority !== undefined) {
+    const priority = clampNumber(Number(quotePriority), 1, 5);
+    result += (priority - 1) * 2;
+  }
+
+  return result / Math.sqrt(heapFactor);
+}
+
+// Return policy settings only. memoryTool.js still builds the route scope from
+// live system-state summaries.
+export function selectLearningRoutePolicy({ systemState = {}, startType = "cold_start", heapSize = 0 } = {}) {
+  let mode = "global_srs";
+  let heapConstruction = "global";
+  let samplingStrategy = "mixed";
+  let aggressiveness = 0.35;
+  let interleaveRate = 0.08;
+
+  if (heapSize < 20) {
+    mode = "global_srs";
+    heapConstruction = "global";
+    samplingStrategy = "priority";
+    aggressiveness = 0.25;
+    interleaveRate = 0.05;
+  } else if (startType === "cold_start" && heapSize >= 80 && systemState.clusterEntropy > 1) {
+    mode = "rapid_sweep";
+    heapConstruction = "sampled";
+    samplingStrategy = "stratified";
+    aggressiveness = 0.55;
+    interleaveRate = 0.12;
+  } else if (systemState.newCardRatio > 0.6 || (startType === "cold_start" && systemState.newCardRatio > 0.35)) {
+    mode = "focused_block";
+    heapConstruction = "local";
+    samplingStrategy = "mixed";
+    aggressiveness = 0.72;
+    interleaveRate = 0.15;
+  } else if (
+    startType === "warm_start"
+    && (systemState.decayingMasteredRatio > 0.08
+      || systemState.recentFailureRate > 0.18
+      || systemState.instabilityScore > 0.95)
+  ) {
+    mode = "repair_cycle";
+    heapConstruction = "clustered";
+    samplingStrategy = "uncertainty";
+    aggressiveness = 0.62;
+    interleaveRate = 0.22;
+  } else if (systemState.masteryRatio > 0.55 && systemState.avgUncertainty < 0.42) {
+    mode = "global_srs";
+    heapConstruction = "global";
+    samplingStrategy = "priority";
+    aggressiveness = 0.3;
+    interleaveRate = 0.08;
+  } else {
+    mode = "focused_block";
+    heapConstruction = "local";
+    samplingStrategy = "mixed";
+    aggressiveness = 0.58;
+    interleaveRate = 0.16;
+  }
+
+  return { mode, startType, heapConstruction, samplingStrategy, aggressiveness, interleaveRate };
+}
+
+export function shouldReinsertReviewedCard(card, grade, route, { focusedBlockComplete = false } = {}) {
+  if (!card?.memoryState) return false;
+  // Manual heaps are studied once, in the exact saved order.
+  if (route?.mode === "manual_heap") return false;
+  if (grade === "didnt_know") return true;
+  if (route?.mode === "rapid_sweep") return grade !== "easy" || Number(card.memoryState.U ?? 1) > 0.65;
+  if (route?.mode === "repair_cycle") return grade !== "easy" || Number(card.memoryState.U ?? 1) > 0.42;
+  if (route?.mode === "focused_block") return grade !== "easy" || !focusedBlockComplete;
+  return true;
+}
