@@ -11,6 +11,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
+const DB_VERSION = db.DB_VERSION;
 
 async function openTestDatabase() {
   await db.initDB();
@@ -25,7 +26,7 @@ async function waitForRequest(request) {
 }
 
 async function updateOutboxRecord(databaseName, recordId, patch) {
-  const connection = await waitForRequest(indexedDB.open(databaseName, 20));
+  const connection = await waitForRequest(indexedDB.open(databaseName, DB_VERSION));
   try {
     await new Promise((resolve, reject) => {
       const tx = connection.transaction("syncOutbox", "readwrite");
@@ -46,7 +47,7 @@ async function updateOutboxRecord(databaseName, recordId, patch) {
 }
 
 async function injectLegacyLocalNode(databaseName, record) {
-  const connection = await waitForRequest(indexedDB.open(databaseName, 20));
+  const connection = await waitForRequest(indexedDB.open(databaseName, DB_VERSION));
   try {
     await new Promise((resolve, reject) => {
       const tx = connection.transaction("nodes", "readwrite");
