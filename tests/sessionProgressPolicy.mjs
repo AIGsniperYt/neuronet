@@ -20,7 +20,7 @@ const card = (id, { graded = false, kind = "card" } = {}) => ({
   memoryKind: kind,
   review: { required: true, graded }
 });
-const key = (item) => item ? `${item.memoryKind || "card"}:${item.id}` : null;
+const key = (item) => item?.id ? `${item.memoryKind || "card"}:${item.id}` : null;
 
 export async function run() {
   check("empty progress has no first-pass or queued work", getMemorySessionProgress({
