@@ -5,7 +5,7 @@ at the site root; old builds live under `/showcase/<version>/`.
 
 - Latest app: <https://aigsniperyt.github.io/neuronet/>
 - Gallery: <https://aigsniperyt.github.io/neuronet/showcase/>
-- Snapshots: `/showcase/v0/` through `/showcase/v9/`
+- Snapshots: `/showcase/v0/` through `/showcase/v10/`
 
 The gallery is ordered by the snapshot commit date, not by version number. The
 numbers are not chronological: v6 and v7 landed before v2. The page uses the
@@ -45,6 +45,7 @@ same origin. They stay separate because each one uses a different database
 name:
 
 - Latest app: `neuronet`
+- v10 snapshot: `neuronet-showcase-v10`
 - v9 snapshot: `neuronet-showcase-v9`
 - v8 snapshot: `neuronet-showcase-v8`
 - v0 snapshot: `neuronet-showcase-v0`
@@ -117,6 +118,23 @@ If a snapshot branch has its own `demo-data.json`, the build uses that file.
 Otherwise it uses the canonical `demo-data.json` from `main`. That is how v8 and
 v5 get the current demo dataset even though those branches predate it.
 
+## Release tags
+
+Use annotated Git tags to mark the exact source commit for a formal version.
+For v10, the tag points to the merged browser-app source commit, not to later
+showcase-maintenance commits:
+
+```bash
+git fetch origin main
+git tag -a v10 d53114ac9d5b0b289e04b809e06af6de5f1fc3eb -m "NeuroNet v10: Connected learning workspace"
+git push origin v10
+```
+
+A tag is an immutable version marker; it is not a Pages deployment or a
+downloadable GitHub Release by itself. To build or refresh its playable
+snapshot, start **Deploy NeuroNet showcase** from `main` and use
+`ref=v10`, `version=v10`. A tag push alone does not deploy Pages.
+
 ## Add or update a snapshot
 
 Use the GitHub website; no local checkout is required.
@@ -146,12 +164,12 @@ Examples:
 
 - New snapshot from the current app: `ref=main`, `version=v10`.
 - Old branch: `ref=v8`, `version=v8`.
-- Tagged build: `ref=demo-v9`, `version=v9`.
+- Tagged build: `ref=v10`, `version=v10` (v9 retains its historical `demo-v9` ref).
 - Update an existing snapshot: run again with the same `version`. The folder is
   replaced and the `versions.json` entry is updated.
 
 Leave `version` blank only when the auto-detected name is what you want. For a
-`main` snapshot, auto-detection reads `window.APP_VERSION` (currently `v9`), so
+`main` snapshot, auto-detection reads `window.APP_VERSION` (currently `v10`), so
 set `version` explicitly when adding a new version from `main`.
 
 Tags do not auto-deploy. GitHub Pages environment protection only allows
