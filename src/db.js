@@ -1,8 +1,8 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, migrateSubjectIdentity, compareSubjectRecords } from "./subjectModel.js";
+import { createLearnerProfileRecord } from "./learningEvidence.js";
+
 let db;
 let activeDBName = null;
-
-import { createLearnerProfileRecord } from "./learningEvidence.js";
 
 export const DB_VERSION = 21;
 const LEGACY_DB_NAME = "neuronet";
