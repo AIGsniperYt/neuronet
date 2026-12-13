@@ -173,6 +173,10 @@ test("replaying an identical attempt is idempotent and a conflicting replay roll
 });
 
 test("profile and evidence follow the owned local workspace but never leak into another account", async () => {
+  // Isolate this workspace-migration scenario from evidence written by the
+  // earlier atomicity/replay tests in this same test database.
+  await db.clearLearningEvidence();
+  await db.clearLearnerProfiles();
   const evidence = evidenceRecord({
     id: "attempt-account-isolation",
     targetId: "card-account-isolation"
