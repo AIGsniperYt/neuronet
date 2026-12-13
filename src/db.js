@@ -2,6 +2,8 @@ import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, m
 let db;
 let activeDBName = null;
 
+import { createLearnerProfileRecord } from "./learningEvidence.js";
+
 const DB_VERSION = 21;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
@@ -4782,13 +4784,7 @@ export function setSyncState(key,value) {
 // ---------------------------------------------------------------------------
 
 function learnerProfileRecord(profile, updatedAt = Date.now()) {
-  return {
-    id: "current",
-    schemaVersion: 1,
-    modelVersion: "memory-srs-current",
-    updatedAt: Number(updatedAt) || Date.now(),
-    profile
-  };
+  return createLearnerProfileRecord(profile, { updatedAt });
 }
 
 export function getLearnerProfile() {
