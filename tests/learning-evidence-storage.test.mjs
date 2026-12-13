@@ -198,6 +198,21 @@ test("profile and evidence follow the owned local workspace but never leak into 
   assert.equal((await db.getAllLearningEvidence())[0].id, evidence.id);
 });
 
+test("full deletion clears local learning history and queues cloud tombstones", async () => {
+  await db.clearLearningEvidence();
+  await db.clearLearnerProfiles();
+  assert.deepEqual(await db.getAllLearningEvidence(), []);
+  assert.equal(await db.getLearnerProfile(), null);
+
+  const pending = await db.getSyncOutbox(100);
+  assert.ok(pending.some((operation) =>
+    operation.collection === "learningEvidence" && operation.type === "delete"
+  ));
+  assert.ok(pending.some((operation) =>
+    operation.collection === "learnerProfiles" && operation.type === "delete"
+  ));
+});
+
 test.after(async () => {
   db.closeDB();
   for (const name of [
