@@ -62,6 +62,8 @@ jobs:
           node --check tests/sync-recovery.test.mjs
           node --check tests/sync-scheduling.test.mjs
           node --check tests/data-insights.test.mjs
+      - name: Run zero-dependency model and schema suites
+        run: node tests/run.mjs
       - name: Install isolated IndexedDB test dependency
         run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
       - name: Exercise IndexedDB recovery and cross-tab locking
