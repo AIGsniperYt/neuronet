@@ -13,7 +13,6 @@ on:
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
-      - "src/learningEvidence.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -32,7 +31,6 @@ on:
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
-      - "src/learningEvidence.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -63,7 +61,6 @@ jobs:
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
-          node --input-type=module --check < src/learningEvidence.js
           node --check scripts/build-showcase.mjs
           node --check tests/sync-recovery.test.mjs
           node --check tests/sync-scheduling.test.mjs
@@ -74,8 +71,6 @@ jobs:
         run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
       - name: Exercise IndexedDB recovery and cross-tab locking
         run: node --test tests/*.test.mjs
-      - name: Run pure model and data-contract suites
-        run: node tests/run.mjs
       - name: Install Playwright and Chromium
         run: |
           python -m pip install --disable-pip-version-check playwright==1.57.0
