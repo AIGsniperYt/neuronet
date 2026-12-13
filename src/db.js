@@ -4776,3 +4776,239 @@ export function setSyncState(key,value) {
     tx.onabort=()=>reject(tx.error);
   });
 }
+
+
+// ---------------------------------------------------------------------------
+// Learning evidence and account-scoped learner profile
+// ---------------------------------------------------------------------------
+
+function learnerProfileRecord(profile, updatedAt = Date.now()) {
+  return {
+    id: "current",
+    schemaVersion: 1,
+    modelVersion: "memory-srs-current",
+    updatedAt: Number(updatedAt) || Date.now(),
+    profile
+  };
+}
+
+export function getLearnerProfile() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learnerProfiles")) return resolve(null);
+    const tx = db.transaction("learnerProfiles", "readonly");
+    const request = tx.objectStore("learnerProfiles").get("current");
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getAllLearnerProfiles() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learnerProfiles")) return resolve([]);
+    const tx = db.transaction("learnerProfiles", "readonly");
+    const request = tx.objectStore("learnerProfiles").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function saveLearnerProfile(profile) {
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+    return Promise.reject(new TypeError("A learner profile object is required."));
+  }
+  const record = learnerProfileRecord(profile);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learnerProfiles")) {
+      return reject(new Error("Learner profile storage is unavailable"));
+    }
+    const tx = mutationTransaction("learnerProfiles");
+    tx.objectStore("learnerProfiles").put(record);
+    queueSyncUpsert(tx, "learnerProfiles", record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-learner-profile", store: "learnerProfiles", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function getAllLearningEvidence() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningEvidence")) return resolve([]);
+    const tx = db.transaction("learningEvidence", "readonly");
+    const request = tx.objectStore("learningEvidence").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((a, b) => Number(a.occurredAt || 0) - Number(b.occurredAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function recordsEqual(left, right) {
+  return JSON.stringify(stableSyncValue(left)) === JSON.stringify(stableSyncValue(right));
+}
+
+/**
+ * Commit one completed Memory attempt as an atomic local change:
+ * updated target projection + immutable evidence + current learner profile.
+ * Cloud delivery remains asynchronous through the normal sync outbox.
+ */
+export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learnerProfile } = {}) {
+  const collectionByKind = { card: "cards", quote: "quotes", analysis: "nodes" };
+  const collection = collectionByKind[String(targetKind || "")];
+  if (!collection || !targetRecord?.id || !evidence?.id || !learnerProfile) {
+    return Promise.reject(new TypeError("A valid target, evidence record and learner profile are required."));
+  }
+  if (!db || !db.objectStoreNames.contains("learningEvidence") ||
+      !db.objectStoreNames.contains("learnerProfiles")) {
+    return Promise.reject(new Error("Learning evidence storage is unavailable"));
+  }
+
+  return new Promise((resolve, reject) => {
+    const tx = mutationTransaction([collection, "learningEvidence", "learnerProfiles"]);
+    const targetStore = tx.objectStore(collection);
+    const evidenceStore = tx.objectStore("learningEvidence");
+    const profileStore = tx.objectStore("learnerProfiles");
+    const profileRecord = learnerProfileRecord(learnerProfile, learnerProfile.updatedAt);
+    let abortReason = null;
+
+    const existingEvidence = evidenceStore.get(String(evidence.id));
+    existingEvidence.onsuccess = () => {
+      const previous = existingEvidence.result;
+      if (previous) {
+        if (!recordsEqual(previous, evidence)) {
+          abortReason = new Error("This attempt ID already exists with different evidence; the attempt was not overwritten.");
+          try { tx.abort(); } catch {}
+        }
+        return;
+      }
+      evidenceStore.add(evidence);
+      queueSyncUpsert(tx, "learningEvidence", evidence);
+    };
+    existingEvidence.onerror = () => {
+      abortReason = existingEvidence.error || new Error("Unable to check duplicate learning evidence.");
+      try { tx.abort(); } catch {}
+    };
+
+    targetStore.put(targetRecord);
+    queueSyncUpsert(tx, collection, targetRecord);
+    profileStore.put(profileRecord);
+    queueSyncUpsert(tx, "learnerProfiles", profileRecord);
+    if (collection === "cards") {
+      queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
+    }
+
+    tx.oncomplete = () => {
+      const type = collection === "cards"
+        ? "upsert-card"
+        : collection === "quotes"
+          ? "upsert-quote"
+          : "upsert";
+      emitDBChange({ type, store: collection, ids: [targetRecord.id] });
+      emitDBChange({ type: "upsert-learner-profile", store: "learnerProfiles", ids: [profileRecord.id] });
+      emitDBChange({ type: "upsert-learning-evidence", store: "learningEvidence", ids: [evidence.id] });
+      resolve({ targetRecord, profileRecord, evidence });
+    };
+    tx.onerror = () => reject(abortReason || tx.error);
+    tx.onabort = () => reject(abortReason || tx.error || new Error("Memory attempt transaction was aborted."));
+  });
+}
+
+/**
+ * Full-backup restore path. Existing evidence is not silently rewritten:
+ * matching IDs must have identical payloads; missing rows are appended and
+ * rows absent from the imported full dataset are removed as part of the
+ * explicit workspace replacement operation.
+ */
+export function replaceLearningEvidence(records = []) {
+  const incoming = Array.isArray(records) ? records : [];
+  const byId = new Map();
+  for (const record of incoming) {
+    const id = String(record?.id || "");
+    if (!id) return Promise.reject(new TypeError("Every learning evidence record requires an id."));
+    if (byId.has(id)) return Promise.reject(new Error("Duplicate learning evidence ID in import: " + id));
+    byId.set(id, record);
+  }
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningEvidence")) {
+      return reject(new Error("Learning evidence storage is unavailable"));
+    }
+    const tx = mutationTransaction("learningEvidence");
+    const store = tx.objectStore("learningEvidence");
+    const request = store.getAll();
+    let abortReason = null;
+    request.onsuccess = () => {
+      const existing = new Map((request.result || []).map((record) => [String(record.id), record]));
+      for (const [id, record] of existing) {
+        if (!byId.has(id)) {
+          store.delete(id);
+          queueSyncDelete(tx, "learningEvidence", id);
+        } else if (!recordsEqual(record, byId.get(id))) {
+          abortReason = new Error("Imported learning evidence conflicts with an existing immutable attempt: " + id);
+          try { tx.abort(); } catch {}
+          return;
+        }
+      }
+      for (const [id, record] of byId) {
+        if (existing.has(id)) continue;
+        store.add(record);
+        queueSyncUpsert(tx, "learningEvidence", record);
+      }
+    };
+    request.onerror = () => {
+      abortReason = request.error || new Error("Unable to inspect existing learning evidence.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-learning-evidence", store: "learningEvidence", ids: [...byId.keys()] });
+      resolve(byId.size);
+    };
+    tx.onerror = () => reject(abortReason || tx.error);
+    tx.onabort = () => reject(abortReason || tx.error || new Error("Learning evidence restore was aborted."));
+  });
+}
+
+export function replaceLearnerProfiles(records = []) {
+  const incoming = Array.isArray(records) ? records : [];
+  const byId = new Map();
+  for (const record of incoming) {
+    const id = String(record?.id || "");
+    if (!id) return Promise.reject(new TypeError("Every learner profile record requires an id."));
+    if (byId.has(id)) return Promise.reject(new Error("Duplicate learner profile ID in import: " + id));
+    byId.set(id, record);
+  }
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learnerProfiles")) {
+      return reject(new Error("Learner profile storage is unavailable"));
+    }
+    const tx = mutationTransaction("learnerProfiles");
+    const store = tx.objectStore("learnerProfiles");
+    const request = store.getAll();
+    request.onsuccess = () => {
+      const existing = new Map((request.result || []).map((record) => [String(record.id), record]));
+      for (const id of existing.keys()) {
+        if (!byId.has(id)) {
+          store.delete(id);
+          queueSyncDelete(tx, "learnerProfiles", id);
+        }
+      }
+      for (const [id, record] of byId) {
+        store.put(record);
+        queueSyncUpsert(tx, "learnerProfiles", record);
+      }
+    };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-learner-profile", store: "learnerProfiles", ids: [...byId.keys()] });
+      resolve(byId.size);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
