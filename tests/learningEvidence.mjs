@@ -30,6 +30,7 @@ const after = {
   phaseDistributionHistory: { warming: 5 }
 };
 
+export async function run() {
 check("profile delta preserves only changed top-level values", () => {
   const delta = diffLearnerProfile(before, after);
   assert.deepEqual(Object.keys(delta), ["learningSpeedFactor", "phaseDistributionHistory"]);
@@ -117,4 +118,10 @@ check("invalid target types, grades and timing are rejected", () => {
 });
 
 console.log("\nEvidence contract tests: " + passed + " passed, " + failed + " failed.");
-if (failed > 0) process.exit(1);
+return { passed, failed };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const result = await run();
+  if (result.failed > 0) process.exit(1);
+}
