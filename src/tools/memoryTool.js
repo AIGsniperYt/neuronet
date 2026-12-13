@@ -11,6 +11,7 @@ import {
 import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
+import { createMemoryAttemptEvidence } from "./learningEvidence.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
@@ -45,6 +46,9 @@ export async function initMemoryTool(deps, context = {}) {
     addCard,
     addCards,
     getAllCards,
+    getLearnerProfile,
+    saveLearnerProfile,
+    persistMemoryAttempt,
     getCard,
     getCardsForDeck,
     getCardsForDeckId,
@@ -111,17 +115,32 @@ export async function initMemoryTool(deps, context = {}) {
     };
   }
 
-  function loadUserLearningProfile() {
+  async function loadUserLearningProfile() {
     const defaults = getDefaultUserLearningProfile();
     try {
-      const raw = window.localStorage?.getItem("neuronet:userLearningProfile");
-      if (!raw) return defaults;
-      const parsed = JSON.parse(raw);
-      return normalizeUserLearningProfile(parsed, defaults);
+      const stored = typeof getLearnerProfile === "function" ? await getLearnerProfile() : null;
+      if (stored?.profile) return normalizeUserLearningProfile(stored.profile, defaults);
     } catch (error) {
-      console.warn("Failed to load NeuroNet learning profile:", error);
-      return defaults;
+      console.warn("Failed to load the account-scoped NeuroNet learning profile:", error);
     }
+
+    // One-time claim of the old device-local profile by the active account
+    // workspace. Remove the global key only after the account record commits,
+    // so a failed migration cannot silently discard the learner's settings.
+    try {
+      const raw = window.localStorage?.getItem("neuronet:userLearningProfile");
+      if (raw) {
+        const migrated = normalizeUserLearningProfile(JSON.parse(raw), defaults);
+        if (typeof saveLearnerProfile === "function") {
+          await saveLearnerProfile(migrated);
+          window.localStorage?.removeItem("neuronet:userLearningProfile");
+        }
+        return migrated;
+      }
+    } catch (error) {
+      console.warn("Failed to migrate the legacy NeuroNet learning profile:", error);
+    }
+    return defaults;
   }
 
   function normalizeUserLearningProfile(profile = {}, defaults = getDefaultUserLearningProfile()) {
@@ -158,13 +177,7 @@ export async function initMemoryTool(deps, context = {}) {
     return merged;
   }
 
-  function saveUserLearningProfile(profile) {
-    try {
-      window.localStorage?.setItem("neuronet:userLearningProfile", JSON.stringify(profile));
-    } catch (error) {
-      console.warn("Failed to save NeuroNet learning profile:", error);
-    }
-  }
+  const initialUserProfile = await loadUserLearningProfile();
 
   const state = {
     view: contextSubject ? "study" : "launchpad",
@@ -190,6 +203,7 @@ export async function initMemoryTool(deps, context = {}) {
     showAnalysis: false,
     editMode: false,
     session: {
+      sessionId: null,
       heap: null,
       surprisePool: [],
       shownAt: null,
@@ -207,7 +221,7 @@ export async function initMemoryTool(deps, context = {}) {
       eta: createEtaSessionState()
     },
     etaVisibilityBound: false,
-    userProfile: loadUserLearningProfile(),
+    userProfile: initialUserProfile,
     stats: {
       totalStudied: 0,
       correctAnswers: 0,
@@ -1421,15 +1435,22 @@ export async function initMemoryTool(deps, context = {}) {
     const currentCard = state.flashcards[state.currentIndex];
     if (!currentCard?.review?.required || currentCard.review.graded) return;
     if (!state.isFlipped) return;
-    if (typeof addQuote !== "function" || typeof addNode !== "function" || typeof addCard !== "function") {
-      console.warn("Memory grading is unavailable: addQuote/addNode/addCard not provided to Memory Tool.");
+    if (typeof persistMemoryAttempt !== "function") {
+      console.warn("Memory grading is unavailable: persistMemoryAttempt was not provided.");
+      dialog.alert("NeuroNet could not save this review because learning evidence storage is unavailable.");
       return;
     }
 
-    const nowMs = Date.now();
+    // Keep the attempt ID and timestamp stable if the IndexedDB transaction
+    // fails and the learner retries the same grade action.
+    const attemptId = currentCard.review.attemptId || crypto.randomUUID();
+    currentCard.review.attemptId = attemptId;
+    const nowMs = Number(currentCard.review.attemptedAt) || Date.now();
+    currentCard.review.attemptedAt = nowMs;
     const shownAt = state.session.shownAt ?? nowMs;
     const revealedAt = state.session.revealedAt ?? nowMs;
-    const responseTimeMs = clampNumber(revealedAt - shownAt, 200, 240000) * 1;
+    const observedResponseTimeMs = Math.max(0, revealedAt - shownAt);
+    const responseTimeMs = clampNumber(observedResponseTimeMs, 200, 240000);
     const dwellMs = Math.max(0, nowMs - revealedAt);
 
     const isBlurt = currentCard.type === "blurt";
@@ -1441,66 +1462,85 @@ export async function initMemoryTool(deps, context = {}) {
     const phase = getUserLearningPhase(currentCard, state.userProfile);
     const weights = getSessionWeightCache(currentCard, phase, heapSize);
     const previousMemoryState = { ...currentCard.memoryState };
+    const previousProfile = { ...state.userProfile };
     const updatedMemoryState = updateCardMemoryState(
       currentCard.memoryState,
       { grade, responseTimeMs, confidence: null, phase, weights },
       nowMs
     );
-    state.userProfile = updateUserLearningModel(state.userProfile, {
+    const updatedProfile = updateUserLearningModel(previousProfile, {
       previousMemoryState,
       updatedMemoryState,
       grade,
       responseTimeMs,
       phase,
-      heapSize
+      heapSize,
+      updatedAt: nowMs
     });
-    saveUserLearningProfile(state.userProfile);
 
+    let updatedRecord;
+    if (persistKind === "card") {
+      updatedRecord = {
+        ...persistRecord,
+        meta: mergeMemoryStateIntoMeta(persistRecord.meta || {}, updatedMemoryState),
+        updatedAt: nowMs
+      };
+    } else if (persistKind === "quote" || persistKind === "analysis") {
+      updatedRecord = {
+        ...persistRecord,
+        meta: mergeMemoryStateIntoMeta(persistRecord.meta || {}, updatedMemoryState),
+        updatedAt: nowMs
+      };
+    } else {
+      return;
+    }
+
+    const evidence = createMemoryAttemptEvidence({
+      attemptId,
+      occurredAt: nowMs,
+      sessionId: state.session.sessionId || crypto.randomUUID(),
+      targetKind: persistKind,
+      targetId: persistRecord.id,
+      actionType: isBlurt ? "blurt-recall" : "retrieval",
+      grade,
+      observedResponseTimeMs,
+      responseTimeMsUsedForSrs: responseTimeMs,
+      answerReviewDwellMs: dwellMs,
+      memoryBefore: previousMemoryState,
+      memoryAfter: updatedMemoryState,
+      profileBefore: previousProfile,
+      profileAfter: updatedProfile,
+      context: {
+        subjectId: state.currentSubjectId,
+        deckId: state.currentDeckId,
+        studyMode: state.currentMode,
+        routeMode: state.session.learningRoute?.mode || "manual_heap",
+        activeQueueSize: heapSize
+      }
+    });
+
+    state.session.suppressDBChange++;
+    try {
+      await persistMemoryAttempt({
+        targetKind: persistKind,
+        targetRecord: updatedRecord,
+        evidence,
+        learnerProfile: updatedProfile
+      });
+    } catch (error) {
+      state.session.suppressDBChange = Math.max(0, state.session.suppressDBChange - 1);
+      console.error("Memory attempt and evidence could not be saved:", error);
+      dialog.alert("NeuroNet couldn't save this review and its learning record. It has not been marked complete; please try again.");
+      return;
+    }
+
+    state.userProfile = updatedProfile;
     currentCard.review.graded = true;
     currentCard.review.grade = grade;
     currentCard.review.responseTimeMs = responseTimeMs;
     currentCard.memoryState = updatedMemoryState;
-
-    if (persistKind === "card") {
-      const updatedCard = {
-        ...persistRecord,
-        meta: mergeMemoryStateIntoMeta(persistRecord.meta || {}, updatedMemoryState),
-        updatedAt: nowMs
-      };
-      state.session.suppressDBChange++;
-      await addCard(updatedCard, { activity: "review" });
-      if (isBlurt) {
-        currentCard.targetRecord = updatedCard;
-      } else {
-        currentCard.record = updatedCard;
-      }
-    } else if (persistKind === "quote") {
-      const updatedQuote = {
-        ...persistRecord,
-        meta: mergeMemoryStateIntoMeta(persistRecord.meta || {}, updatedMemoryState),
-        updatedAt: nowMs
-      };
-      state.session.suppressDBChange++;
-      await addQuote(updatedQuote);
-      if (isBlurt) {
-        currentCard.targetRecord = updatedQuote;
-      } else {
-        currentCard.record = updatedQuote;
-      }
-    } else if (persistKind === "analysis") {
-      const updatedNode = {
-        ...persistRecord,
-        meta: mergeMemoryStateIntoMeta(persistRecord.meta || {}, updatedMemoryState),
-        updatedAt: nowMs
-      };
-      state.session.suppressDBChange++;
-      await addNode(updatedNode);
-      if (isBlurt) {
-        currentCard.targetRecord = updatedNode;
-      } else {
-        currentCard.record = updatedNode;
-      }
-    }
+    if (isBlurt) currentCard.targetRecord = updatedRecord;
+    else currentCard.record = updatedRecord;
 
     state.stats.totalStudied++;
     if (grade === "easy") {
@@ -1959,6 +1999,7 @@ export async function initMemoryTool(deps, context = {}) {
       return;
     }
 
+    state.session.sessionId = crypto.randomUUID();
     state.flashcards = [];
     state.currentIndex = 0;
     state.isFlipped = false;
@@ -2592,7 +2633,7 @@ export async function initMemoryTool(deps, context = {}) {
       masteredStability: clampNumber(7 + (profile.expectedTrialsToMastery - 5) * 0.6, 5, 12),
       masteredEasyStreak: clampNumber(Math.round(profile.expectedTrialsToMastery / 2), 2, 5)
     };
-    profile.updatedAt = Date.now();
+    profile.updatedAt = Number(outcome.updatedAt) || Date.now();
     return normalizeUserLearningProfile(profile);
   }
 
