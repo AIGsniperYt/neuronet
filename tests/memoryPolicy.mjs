@@ -7,6 +7,7 @@ import {
   getAdaptiveWeights,
   computeMemoryPriority,
   selectLearningRoutePolicy,
+  updateCardMemoryState,
   shouldReinsertReviewedCard
 } from "../src/tools/memoryPolicy.js";
 
@@ -66,6 +67,73 @@ export async function run() {
   approx("profile weights are bounded", getAdaptiveWeights({
     learningSpeedFactor: 99, stabilityGainRate: 99, forgettingResistance: 0, heapSensitivity: 0
   }, "stable", 0).alphaEffective, 0.25 * 1.8 * 1.35 * 1.8);
+
+  // Item-level S/D/U transition: these values pin the existing formula before M1.
+  const initialMemory = {
+    S: 2, D: 1, U: 0.4, expectedTime: 4, reviewCount: 2,
+    consistency: 0.7, avgTime: 4, timeVariance: 0.5, confidence: 0.8,
+    recentGrades: ["easy"], easyStreak: 1, interval: 0.2
+  };
+  const fixedWeights = {
+    alphaEffective: 0.25, betaEffective: 0.2, gammaEffective: 0.2,
+    intervalScale: 1
+  };
+  const attempt = (grade) => updateCardMemoryState(
+    initialMemory,
+    { grade, responseTimeMs: 4000, confidence: null, phase: "stabilising", weights: fixedWeights },
+    1_000_000_000
+  );
+  const easyUpdate = attempt("easy");
+  approx("easy retrieval increases S under the existing rule", easyUpdate.S, 2.16);
+  approx("easy retrieval reduces D under the existing rule", easyUpdate.D, 0.9);
+  approx("easy retrieval updates uncertainty from consistency and response speed", easyUpdate.U, 0.532);
+  approx("early easy retrieval uses the current 1.05 interval multiplier", easyUpdate.interval, 1.62);
+  approx("next review includes the current uncertainty factor", easyUpdate.nextReview, 1_125_075_404.8, 1e-5);
+  approx("response-time average follows the existing 80/20 update", easyUpdate.avgTime, 4);
+  approx("response-time variance is updated", easyUpdate.timeVariance, 0.4);
+  approx("easy retrieval raises confidence", easyUpdate.confidence, 0.845);
+  check("easy retrieval advances review count and streak", [easyUpdate.reviewCount, easyUpdate.easyStreak], [3, 2]);
+  check("easy retrieval appends grade and classifies the new phase", [easyUpdate.recentGrades, easyUpdate.L_phase], [["easy", "easy"], "stabilising"]);
+
+  const partialUpdate = attempt("kinda");
+  approx("partial recall weakens S slightly", partialUpdate.S, 1.985);
+  approx("partial recall increases D", partialUpdate.D, 1.05);
+  approx("partial recall updates U", partialUpdate.U, 0.537);
+  approx("partial recall produces the current early interval", partialUpdate.interval, 1.344677419354839);
+  approx("partial recall lowers confidence", partialUpdate.confidence, 0.785);
+
+  const failedUpdate = attempt("didnt_know");
+  approx("failed retrieval reduces S", failedUpdate.S, 1.66);
+  approx("failed retrieval increases D", failedUpdate.D, 1.1);
+  approx("failed retrieval raises uncertainty", failedUpdate.U, 0.542);
+  approx("failed retrieval uses the current 0.9 early interval multiplier", failedUpdate.interval, 0.93375);
+  approx("failed retrieval lowers confidence", failedUpdate.confidence, 0.725);
+  check("non-easy outcome resets easy streak", failedUpdate.easyStreak, 0);
+
+  const lateUpdate = updateCardMemoryState(
+    { ...initialMemory, reviewCount: 3 },
+    { grade: "easy", responseTimeMs: 4000, phase: "stabilising", weights: fixedWeights },
+    1_000_000_000
+  );
+  approx("later reviews use the performance-sensitive interval multiplier", lateUpdate.interval, 2.16);
+
+  const fastUpdate = updateCardMemoryState(
+    initialMemory,
+    { grade: "easy", responseTimeMs: 1000, phase: "stabilising", weights: fixedWeights },
+    1_000_000_000
+  );
+  const slowUpdate = updateCardMemoryState(
+    initialMemory,
+    { grade: "easy", responseTimeMs: 16000, phase: "stabilising", weights: fixedWeights },
+    1_000_000_000
+  );
+  check("faster response strengthens the S update", fastUpdate.S > easyUpdate.S, true);
+  check("slower response weakens the S update", slowUpdate.S < easyUpdate.S, true);
+  check("S/D/U transition does not mutate source memory state", initialMemory, {
+    S: 2, D: 1, U: 0.4, expectedTime: 4, reviewCount: 2,
+    consistency: 0.7, avgTime: 4, timeVariance: 0.5, confidence: 0.8,
+    recentGrades: ["easy"], easyStreak: 1, interval: 0.2
+  });
 
   const now = 1_000_000_000;
   approx("due item priority uses uncertainty and warming boost",

@@ -171,3 +171,81 @@ export function shouldReinsertReviewedCard(card, grade, route, { focusedBlockCom
   if (route?.mode === "focused_block") return grade !== "easy" || !focusedBlockComplete;
   return true;
 }
+
+
+// Current item-level S/D/U transition. Extracted unchanged from the Memory UI
+// so its mathematics can be regression-tested before M1 calibration.
+export function updateCardMemoryState(
+  memoryState,
+  { grade, responseTimeMs, confidence, phase = null, weights = null },
+  nowMs,
+  { userProfile = {}, heapSize = 0 } = {}
+) {
+    const gradeNorm = grade === "easy" ? 1 : grade === "kinda" ? 0 : -1;
+    const gradeAbs = Math.abs(gradeNorm);
+    const effectivePhase = phase || getUserLearningPhase(memoryState, userProfile);
+    const adaptiveWeights = weights || getAdaptiveWeights(userProfile, effectivePhase, heapSize);
+
+    const expectedSeconds = clampNumber(Number(memoryState.expectedTime ?? 4), 1, 120);
+    const actualSeconds = clampNumber(Number(responseTimeMs ?? 4000) / 1000, 0.2, 240);
+
+    const TF = actualSeconds / expectedSeconds;
+    const T_effect = 1 / (1 + Math.exp(2 * (TF - 1)));
+
+    let S = memoryState.S;
+    S = S * (1 + adaptiveWeights.alphaEffective * gradeNorm * T_effect) - 0.15 * (1 - T_effect) * (gradeAbs + 0.2);
+    S = clampNumber(S, 0.1, 1000);
+
+    let D = memoryState.D;
+    D = D * (1 - adaptiveWeights.betaEffective * gradeNorm * T_effect) + 0.1 * (1 - gradeAbs) * (1 - T_effect);
+    D = clampNumber(D, 0.1, 1000);
+
+    let consistency = clampNumber(memoryState.consistency ?? 0.7, 0, 1);
+    consistency = clampNumber(consistency + 0.05 * gradeNorm * T_effect - 0.02 * (1 - T_effect), 0, 1);
+
+    let U = memoryState.U;
+    U = U + adaptiveWeights.gammaEffective * (1 - consistency) + 0.15 * (1 - T_effect);
+    U = clampNumber(U, 0, 1);
+
+    const I_base = S / (D + 0.5);
+    const earlyLearningGate = Number(memoryState.reviewCount || 0) < 3;
+    const earlyMultiplier = earlyLearningGate ? (gradeNorm < 0 ? 0.9 : 1.05) : (1 + 0.8 * gradeNorm * T_effect);
+    let intervalDays = I_base * earlyMultiplier * adaptiveWeights.intervalScale;
+    intervalDays = clampNumber(intervalDays, 0.1, 365);
+
+    const intervalMs = intervalDays * 86400000;
+    const uncertaintyFactor = 1 - 0.2 * U;
+    const nextReview = nowMs + intervalMs * uncertaintyFactor;
+
+    const avgTimePrev = clampNumber(Number(memoryState.avgTime ?? expectedSeconds), 0.2, 240);
+    const avgTime = clampNumber(avgTimePrev * 0.8 + actualSeconds * 0.2, 0.2, 240);
+    const timeVariancePrev = clampNumber(Number(memoryState.timeVariance ?? 0.7), 0, 1000);
+    const timeVariance = clampNumber(timeVariancePrev * 0.8 + Math.pow(actualSeconds - avgTime, 2) * 0.2, 0, 1000);
+
+    const reviewCount = (memoryState.reviewCount ?? 0) + 1;
+    const confidenceBase = confidence ?? memoryState.confidence ?? 0.7;
+    const confidenceOut = clampNumber(confidenceBase + 0.06 * gradeNorm - 0.03 * (1 - T_effect), 0, 1);
+    const recentGrades = [...(Array.isArray(memoryState.recentGrades) ? memoryState.recentGrades : []), grade].slice(-6);
+    const easyStreak = grade === "easy" ? Number(memoryState.easyStreak || 0) + 1 : 0;
+    const L_phase = getUserLearningPhase({ ...memoryState, S, U, reviewCount, recentGrades, easyStreak }, userProfile);
+
+    return {
+      ...memoryState,
+      S,
+      D,
+      U,
+      interval: intervalDays,
+      nextReview,
+      lastReview: nowMs,
+      reviewCount,
+      avgTime,
+      timeVariance,
+      consistency,
+      confidence: confidenceOut,
+      L_phase,
+      easyStreak,
+      recentGrades,
+      lastGrade: grade
+    };
+  }
+
