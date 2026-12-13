@@ -17,6 +17,7 @@ import { run as runSchema } from "./schema.mjs";
 import { run as runStudyItem } from "./studyItem.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
+import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
 import { run as runLearningEvidence } from "./learningEvidence.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
@@ -47,6 +48,7 @@ async function main() {
     { name: "studyItem", fn: runStudyItem },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
+    { name: "learnerProfilePolicy", fn: runLearnerProfilePolicy },
     { name: "learningEvidence", fn: runLearningEvidence },
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },

@@ -4,6 +4,7 @@
 
 - `node tests/run.mjs` — zero-dependency ExamData, tracker, model/schema and Memory policy regression harness.
 - `node tests/memoryPolicy.mjs` — standalone Memory phase, weighting, priority, route-selection and re-queue policy regression checks.
+- `node tests/learnerProfilePolicy.mjs` — learner-profile defaults, normalisation and current adaptation heuristic regression checks.
 - `node tests/boundary_conformance.mjs` — resolution, exact-year, manual, projection, and tier behavior.
 - `node tests/boundary_identity.mjs` — exact request identity and key validation.
 - `node tests/boundary_integration.mjs` — deterministic published-value conversion to canonical records and repository decisions; no network calls.
