@@ -4845,6 +4845,40 @@ export function getAllLearningEvidence() {
   });
 }
 
+export function clearLearningEvidence() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningEvidence")) return resolve(0);
+    const tx = mutationTransaction("learningEvidence");
+    const store = tx.objectStore("learningEvidence");
+    queueSyncClear(tx, "learningEvidence", store);
+    const request = store.clear();
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "learningEvidence" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function clearLearnerProfiles() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learnerProfiles")) return resolve(0);
+    const tx = mutationTransaction("learnerProfiles");
+    const store = tx.objectStore("learnerProfiles");
+    queueSyncClear(tx, "learnerProfiles", store);
+    const request = store.clear();
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "learnerProfiles" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 function recordsEqual(left, right) {
   return JSON.stringify(stableSyncValue(left)) === JSON.stringify(stableSyncValue(right));
 }
