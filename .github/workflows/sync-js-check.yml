@@ -28,6 +28,7 @@ on:
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
+      - "src/learningEvidence.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
