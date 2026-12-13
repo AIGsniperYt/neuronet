@@ -2,7 +2,7 @@ import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, m
 let db;
 let activeDBName = null;
 
-const DB_VERSION = 20;
+const DB_VERSION = 21;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -281,7 +281,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -291,6 +291,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-heap", "bulk-upsert-heap", "delete-heap",
   "upsert-task", "bulk-upsert-task", "delete-task",
   "upsert-commitment", "bulk-upsert-commitment", "delete-commitment",
+  "upsert-learning-evidence", "bulk-upsert-learning-evidence", "upsert-learner-profile",
   "sync-conflict-resolved"
 ]);
 
@@ -627,6 +628,16 @@ export function initDB(nameOverride = null) {
         activityStore.createIndex("day", "day", { unique: false });
         activityStore.createIndex("kind", "kind", { unique: false });
         activityStore.createIndex("occurredAt", "occurredAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningEvidence")) {
+        const evidenceStore = db.createObjectStore("learningEvidence", { keyPath: "id" });
+        evidenceStore.createIndex("occurredAt", "occurredAt", { unique: false });
+        evidenceStore.createIndex("sessionId", "sessionId", { unique: false });
+        evidenceStore.createIndex("targetId", "targetId", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learnerProfiles")) {
+        const profileStore = db.createObjectStore("learnerProfiles", { keyPath: "id" });
+        profileStore.createIndex("updatedAt", "updatedAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
