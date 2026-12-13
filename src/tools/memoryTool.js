@@ -10,6 +10,7 @@ import {
 } from "./sessionEta.js";
 import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
+import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
@@ -2415,28 +2416,6 @@ export async function initMemoryTool(deps, context = {}) {
       </div>`;
     }
     return html;
-  }
-
-  function mergeMemoryStateIntoMeta(existingMeta = {}, memoryState) {
-    return {
-      ...existingMeta,
-      S: memoryState.S,
-      D: memoryState.D,
-      U: memoryState.U,
-      interval: memoryState.interval,
-      nextReview: memoryState.nextReview,
-      lastReview: memoryState.lastReview,
-      reviewCount: memoryState.reviewCount,
-      expectedTime: memoryState.expectedTime,
-      avgTime: memoryState.avgTime,
-      timeVariance: memoryState.timeVariance,
-      consistency: memoryState.consistency,
-      confidence: memoryState.confidence,
-      L_phase: memoryState.L_phase,
-      easyStreak: memoryState.easyStreak,
-      recentGrades: memoryState.recentGrades,
-      lastGrade: memoryState.lastGrade
-    };
   }
 
   function getUserLearningPhase(cardOrMemoryState, userProfile = state.userProfile) {
@@ -4926,18 +4905,6 @@ export async function initMemoryTool(deps, context = {}) {
     if (!card) return "new";
     const ms = card.memoryState || {};
     return ms.L_phase || getUserLearningPhase(card, state.userProfile) || "new";
-  }
-
-  function getMemoryStateFromMeta(meta = {}, kind = "quote") {
-    return {
-      S: Number(meta?.S || 1),
-      D: Number(meta?.D || 1),
-      U: Number(meta?.U ?? 0.5),
-      nextReview: meta?.nextReview || null,
-      interval: Number(meta?.interval || 0),
-      reviewCount: Number(meta?.reviewCount || 0),
-      recentGrades: Array.isArray(meta?.recentGrades) ? meta.recentGrades : []
-    };
   }
 
   function formatSidebarLabel(value) {
