@@ -19,25 +19,35 @@ const throws = (name, fn) => {
 };
 
 export async function run() {
-  eq("schema version is 12", SCHEMA_VERSION, 12);
+  eq("schema version is 13", SCHEMA_VERSION, 13);
 
-  const minimal = assertCurrentDataset({ schemaVersion: 12 });
-  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals"].every((key) => Array.isArray(minimal[key])));
+  const minimal = assertCurrentDataset({ schemaVersion: 13 });
+  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence"].every((key) => Array.isArray(minimal[key])));
   eq("commitments defaults to empty", minimal.commitments, []);
   eq("journals defaults to empty", minimal.journals, []);
+  eq("learnerProfiles defaults to empty", minimal.learnerProfiles, []);
+  eq("learningEvidence defaults to empty", minimal.learningEvidence, []);
 
   const withCommitments = assertCurrentDataset({
-    schemaVersion: 12,
+    schemaVersion: 13,
     commitments: [{ id: "c1", type: "commitment", title: "Biology recall" }]
   });
   eq("commitments are preserved", withCommitments.commitments.length, 1);
-  const withJournal = assertCurrentDataset({ schemaVersion: 12, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
+  const withJournal = assertCurrentDataset({ schemaVersion: 13, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
   eq("journals are preserved", withJournal.journals.length, 1);
+  const withLearningData = assertCurrentDataset({
+    schemaVersion: 13,
+    learnerProfiles: [{ id: "current", profile: { learningSpeedFactor: 1 } }],
+    learningEvidence: [{ id: "attempt-1", target: { kind: "card", id: "card-1" } }]
+  });
+  eq("learner profile is preserved", withLearningData.learnerProfiles.length, 1);
+  eq("learning evidence is preserved", withLearningData.learningEvidence.length, 1);
 
-  throws("old schema 11 export is rejected", () => assertCurrentDataset({ schemaVersion: 11 }));
+  throws("old schema 12 export is rejected", () => assertCurrentDataset({ schemaVersion: 12 }));
   throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
   throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 12, commitments: {} }));
-  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 12, journals: {} }));
+  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 13, journals: {} }));
+  throws("non-array learningEvidence is rejected", () => assertCurrentDataset({ schemaVersion: 13, learningEvidence: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
 
   return { passed, failed };
