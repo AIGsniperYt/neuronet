@@ -4,7 +4,7 @@ import {
   createMemoryAttemptEvidence,
   diffLearnerProfile,
   evidenceRecordsEqual
-} from "../src/tools/learningEvidence.js";
+} from "../src/learningEvidence.js";
 
 let passed = 0;
 let failed = 0;
