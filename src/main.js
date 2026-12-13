@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, getCurrentDBName, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -3361,33 +3361,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await initDB();
   DB_READY = true;
-
-  // The old Memory profile lived in one browser-global localStorage key. Move
-  // it only into an unowned local workspace, before account activation asks
-  // whether that workspace should be linked or replaced. Never claim it from
-  // an already account-named database: its original owner cannot be inferred.
-  try {
-    const workspaceName = String(getCurrentDBName() || "");
-    const activeOwner = await getSyncState("activeAccount");
-    if (!workspaceName.startsWith("neuronet-account-") && !activeOwner) {
-      const legacyProfile = window.localStorage.getItem("neuronet:userLearningProfile");
-      if (legacyProfile) {
-        const currentProfile = await getLearnerProfile();
-        if (!currentProfile) {
-          const parsedProfile = JSON.parse(legacyProfile);
-          if (!parsedProfile || typeof parsedProfile !== "object" || Array.isArray(parsedProfile)) {
-            throw new Error("The legacy profile is not a valid object.");
-          }
-          await saveLearnerProfile(parsedProfile);
-        }
-        window.localStorage.removeItem("neuronet:userLearningProfile");
-      }
-    }
-  } catch (error) {
-    // Preserve the legacy key if the workspace cannot safely claim it. Memory
-    // will use defaults until the profile can be recovered without ambiguity.
-    console.warn("[MEMORY] Legacy profile migration was deferred:", error.message);
-  }
 
   // Every card needs a canonical deck home. This is idempotent and backfills
   // pre-deck databases into an Unsorted deck per subject.
