@@ -4874,6 +4874,7 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
     const profileStore = tx.objectStore("learnerProfiles");
     const profileRecord = learnerProfileRecord(learnerProfile, learnerProfile.updatedAt);
     let abortReason = null;
+    let duplicate = false;
 
     const existingEvidence = evidenceStore.get(String(evidence.id));
     existingEvidence.onsuccess = () => {
@@ -4882,36 +4883,42 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
         if (!recordsEqual(previous, evidence)) {
           abortReason = new Error("This attempt ID already exists with different evidence; the attempt was not overwritten.");
           try { tx.abort(); } catch {}
+          return;
         }
+        // An exact replay is a true no-op. In particular, it must not restore
+        // an older card/profile projection over more recent learning updates.
+        duplicate = true;
         return;
       }
+
       evidenceStore.add(evidence);
       queueSyncUpsert(tx, "learningEvidence", evidence);
+      targetStore.put(targetRecord);
+      queueSyncUpsert(tx, collection, targetRecord);
+      profileStore.put(profileRecord);
+      queueSyncUpsert(tx, "learnerProfiles", profileRecord);
+      if (collection === "cards") {
+        queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
+      }
     };
     existingEvidence.onerror = () => {
       abortReason = existingEvidence.error || new Error("Unable to check duplicate learning evidence.");
       try { tx.abort(); } catch {}
     };
 
-    targetStore.put(targetRecord);
-    queueSyncUpsert(tx, collection, targetRecord);
-    profileStore.put(profileRecord);
-    queueSyncUpsert(tx, "learnerProfiles", profileRecord);
-    if (collection === "cards") {
-      queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
-    }
-
     tx.oncomplete = () => {
-      const type = collection === "cards"
-        ? "upsert-card"
-        : collection === "quotes"
-          ? "upsert-quote"
-          : "upsert";
-      // One notification represents the atomic attempt transaction. The
-      // target store identifies a sync-relevant mutation; profile/evidence
-      // outbox rows were written in the same transaction.
-      emitDBChange({ type, store: collection, ids: [targetRecord.id] });
-      resolve({ targetRecord, profileRecord, evidence });
+      if (!duplicate) {
+        const type = collection === "cards"
+          ? "upsert-card"
+          : collection === "quotes"
+            ? "upsert-quote"
+            : "upsert";
+        // One notification represents the atomic attempt transaction. The
+        // target store identifies a sync-relevant mutation; profile/evidence
+        // outbox rows were written in the same transaction.
+        emitDBChange({ type, store: collection, ids: [targetRecord.id] });
+      }
+      resolve({ duplicate, targetRecord, profileRecord, evidence });
     };
     tx.onerror = () => reject(abortReason || tx.error);
     tx.onabort = () => reject(abortReason || tx.error || new Error("Memory attempt transaction was aborted."));
