@@ -11,7 +11,7 @@ import {
 import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
-import { createMemoryAttemptEvidence } from "./learningEvidence.js";
+import { createMemoryAttemptEvidence } from "../learningEvidence.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
