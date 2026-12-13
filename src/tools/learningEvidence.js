@@ -11,15 +11,15 @@ export const MEMORY_EVIDENCE_MODEL_VERSION = "memory-srs-current";
 const GRADE_INTERPRETATIONS = Object.freeze({
   easy: {
     label: "Confident recall",
-    sentence: "You reported that you recalled this confidently before revealing the answer."
+    sentence: "You marked this as a confident recall."
   },
   kinda: {
     label: "Partial recall",
-    sentence: "You reported partial recall, so NeuroNet will treat this as incomplete consolidation."
+    sentence: "You marked this as partial recall."
   },
   didnt_know: {
     label: "Recall not achieved",
-    sentence: "You reported that you could not recall this before seeing the answer; NeuroNet will prioritise repair."
+    sentence: "You marked this as not recalled; NeuroNet will treat it as a repair need."
   }
 });
 
