@@ -47,7 +47,6 @@ export async function initMemoryTool(deps, context = {}) {
     addCards,
     getAllCards,
     getLearnerProfile,
-    saveLearnerProfile,
     persistMemoryAttempt,
     getCard,
     getCardsForDeck,
@@ -121,24 +120,7 @@ export async function initMemoryTool(deps, context = {}) {
       const stored = typeof getLearnerProfile === "function" ? await getLearnerProfile() : null;
       if (stored?.profile) return normalizeUserLearningProfile(stored.profile, defaults);
     } catch (error) {
-      console.warn("Failed to load the account-scoped NeuroNet learning profile:", error);
-    }
-
-    // One-time claim of the old device-local profile by the active account
-    // workspace. Remove the global key only after the account record commits,
-    // so a failed migration cannot silently discard the learner's settings.
-    try {
-      const raw = window.localStorage?.getItem("neuronet:userLearningProfile");
-      if (raw) {
-        const migrated = normalizeUserLearningProfile(JSON.parse(raw), defaults);
-        if (typeof saveLearnerProfile === "function") {
-          await saveLearnerProfile(migrated);
-          window.localStorage?.removeItem("neuronet:userLearningProfile");
-        }
-        return migrated;
-      }
-    } catch (error) {
-      console.warn("Failed to migrate the legacy NeuroNet learning profile:", error);
+      console.warn("Failed to load the active workspace's NeuroNet learning profile:", error);
     }
     return defaults;
   }
