@@ -4,7 +4,7 @@ let activeDBName = null;
 
 const DB_VERSION = 20;
 const LEGACY_DB_NAME = "neuronet";
-const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
+export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
   if (window.DEMO_MODE) return `neuronet-${window.APP_VERSION}`;
   try {
@@ -110,8 +110,11 @@ function snapshotDatabase(database) {
   });
 }
 
-function restoreDatabaseSnapshot(snapshot) {
-  const names = Object.keys(snapshot || {}).filter((name) => db?.objectStoreNames.contains(name));
+function restoreDatabaseSnapshot(snapshot, migrationMetadata = null) {
+  const names = Object.keys(snapshot || []).filter((name) => db?.objectStoreNames.contains(name));
+  if (migrationMetadata && db?.objectStoreNames.contains("syncState") && !names.includes("syncState")) {
+    names.push("syncState");
+  }
   if (!names.length) return Promise.resolve(0);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(names, "readwrite");
@@ -122,6 +125,15 @@ function restoreDatabaseSnapshot(snapshot) {
         if (store.keyPath === null) store.put(row.value, row.key);
         else store.put(row.value);
         restored += 1;
+      }
+    }
+    // Data and its ownership/completion markers commit together. A crash or
+    // quota error therefore cannot leave a copied workspace looking unclaimed.
+    if (migrationMetadata) {
+      const state = tx.objectStore("syncState");
+      const now = Date.now();
+      for (const [key, value] of Object.entries(migrationMetadata)) {
+        state.put({ key, value, updatedAt: now });
       }
     }
     tx.oncomplete = () => resolve(restored);
@@ -150,13 +162,22 @@ function deleteDatabase(name) {
   });
 }
 
-export async function switchDBToAccount(accountId, { claimCurrentWorkspace = false } = {}) {
+export async function switchDBToAccount(accountId, {
+  claimCurrentWorkspace = false,
+  assertSessionCurrent = null
+} = {}) {
+  const assertCurrent = typeof assertSessionCurrent === "function"
+    ? assertSessionCurrent
+    : () => {};
+  assertCurrent();
   const targetName = getAccountDatabaseName(accountId);
   if (!db) throw new Error("The local NeuroNet workspace has not been opened yet.");
   if (activeDBName === targetName) {
     const owner = await databaseStateValue(db, "activeAccount");
+    assertCurrent();
     if (owner && owner !== String(accountId)) throw new Error("This local database is marked as belonging to another account.");
     if (!owner) await writeDatabaseState(db, "activeAccount", String(accountId));
+    assertCurrent();
     persistActiveDBName(targetName);
     return { changed: false, migrated: false, databaseName: targetName };
   }
@@ -169,6 +190,7 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
   const migrationOwner = shouldMigrateOwnedLegacy ? String(sourceOwner) :
     shouldClaimLocal ? String(accountId) : null;
   const snapshot = migrationOwner ? await snapshotDatabase(db) : null;
+  assertCurrent();
 
   closeDB();
   let migrated = false;
@@ -182,12 +204,24 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
       const migrationName = getAccountDatabaseName(migrationOwner);
       await initDB(migrationName);
       const priorSource = await databaseStateValue(db, "legacyMigrationSource");
+      const priorCompletion = await databaseStateValue(db, "legacyMigrationCompletedAt");
       const targetHasData = await databaseHasUserData(db);
-      if (!priorSource && !targetHasData) {
-        await restoreDatabaseSnapshot(snapshot);
-        await writeDatabaseState(db, "activeAccount", migrationOwner);
-        await writeDatabaseState(db, "legacyMigrationSource", sourceName);
-        await writeDatabaseState(db, "legacyMigrationCompletedAt", Date.now());
+      if (priorSource) {
+        if (priorSource !== sourceName || !priorCompletion) {
+          throw new Error("This account workspace has an incomplete or unrelated migration record. Both local workspaces have been preserved; resolve the existing workspace before linking again.");
+        }
+        migrated = true;
+        migrationSource = sourceName;
+      } else {
+        if (targetHasData) {
+          throw new Error("The account workspace already contains local data. NeuroNet has not merged or overwritten either workspace. Export or move the existing data before linking this browser's data.");
+        }
+        await restoreDatabaseSnapshot(snapshot, {
+          activeAccount: migrationOwner,
+          legacyMigrationSource: sourceName,
+          legacyMigrationCompletedAt: Date.now()
+        });
+        assertCurrent();
         migrated = true;
         migrationSource = sourceName;
       }
@@ -195,16 +229,24 @@ export async function switchDBToAccount(accountId, { claimCurrentWorkspace = fal
 
     if (activeDBName !== targetName) await initDB(targetName);
     const targetOwner = await databaseStateValue(db, "activeAccount");
+    assertCurrent();
     if (targetOwner && targetOwner !== String(accountId)) {
       throw new Error("The requested local workspace is already associated with a different account.");
     }
+    if (!targetOwner && await databaseHasUserData(db)) {
+      throw new Error("The requested account workspace already contains unowned local data. NeuroNet has preserved it rather than silently claiming or merging it.");
+    }
     if (!targetOwner) await writeDatabaseState(db, "activeAccount", String(accountId));
+    assertCurrent();
     persistActiveDBName(targetName);
     return { changed: true, migrated, migrationSource, databaseName: targetName };
   } catch (error) {
+    // Do not overwrite another tab's newer workspace selection while restoring
+    // this operation's source after an interrupted or stale account switch.
+    const selectedName = getDBName();
     closeDB();
     await initDB(sourceName).catch(() => {});
-    persistActiveDBName(sourceName);
+    if (selectedName === sourceName) persistActiveDBName(sourceName);
     throw error;
   }
 }
@@ -3823,6 +3865,91 @@ export function getLocalSyncReplacementBundle() {
     tx.oncomplete = () => resolve(result);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error("Unable to capture the local replacement dataset"));
+  });
+}
+
+// A cloud-authoritative restore may be retried after a partial download. Keep
+// the original pre-restore queue identity in IndexedDB so retries clear only
+// operations that existed before the first attempt; later edits remain queued.
+const CLOUD_RESTORE_QUEUE_TOKEN_PREFIX = "cloudRestoreQueueToken:";
+
+export function getOrCreateCloudRestoreQueueToken(accountId) {
+  const id = String(accountId || "");
+  if (!id) return Promise.reject(new Error("A cloud restore requires an account ID."));
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncOutbox") ||
+        !db.objectStoreNames.contains("syncConflicts") ||
+        !db.objectStoreNames.contains("syncState")) {
+      reject(new Error("Cloud restore recovery storage is unavailable"));
+      return;
+    }
+
+    const key = CLOUD_RESTORE_QUEUE_TOKEN_PREFIX + id;
+    const tx = db.transaction(["syncOutbox", "syncConflicts", "syncState"], "readwrite");
+    const state = tx.objectStore("syncState");
+    let token = null;
+    let failed = false;
+    const existingRequest = state.get(key);
+
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result?.value;
+      if (existing && Array.isArray(existing.outbox) && Array.isArray(existing.conflicts)) {
+        token = existing;
+        return;
+      }
+
+      const outboxRequest = tx.objectStore("syncOutbox").getAll();
+      const conflictsRequest = tx.objectStore("syncConflicts").getAll();
+      let remaining = 2;
+      const finishCapture = () => {
+        remaining -= 1;
+        if (remaining !== 0 || failed) return;
+        token = {
+          outbox: outboxRequest.result.map((entry) => ({
+            key: entry.key,
+            operationId: String(entry.operationId || "")
+          })),
+          conflicts: conflictsRequest.result.map((entry) => ({
+            key: entry.key,
+            operationId: String(entry.localOperation?.operationId || ""),
+            updatedAt: Number(entry.updatedAt) || 0
+          }))
+        };
+        state.put({ key, value: token, updatedAt: Date.now() });
+      };
+      for (const request of [outboxRequest, conflictsRequest]) {
+        request.onsuccess = finishCapture;
+        request.onerror = () => {
+          failed = true;
+          reject(request.error || new Error("Unable to capture the cloud restore queue."));
+        };
+      }
+    };
+    existingRequest.onerror = () => {
+      failed = true;
+      reject(existingRequest.error || new Error("Unable to read the cloud restore recovery token."));
+    };
+    tx.oncomplete = () => {
+      if (!failed) resolve(token);
+    };
+    tx.onerror = () => reject(tx.error || new Error("Unable to save the cloud restore recovery token."));
+    tx.onabort = () => reject(tx.error || new Error("Cloud restore recovery token transaction aborted."));
+  });
+}
+
+export function clearCloudRestoreQueueToken(accountId) {
+  const id = String(accountId || "");
+  if (!id) return Promise.reject(new Error("A cloud restore requires an account ID."));
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("syncState")) {
+      reject(new Error("Cloud restore recovery storage is unavailable"));
+      return;
+    }
+    const tx = db.transaction("syncState", "readwrite");
+    tx.objectStore("syncState").delete(CLOUD_RESTORE_QUEUE_TOKEN_PREFIX + id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Cloud restore recovery token cleanup aborted."));
   });
 }
 

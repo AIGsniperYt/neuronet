@@ -4,13 +4,94 @@ import {
   getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
-  getLocalSyncReplacementBundle,
+  getLocalSyncReplacementBundle, getOrCreateCloudRestoreQueueToken,
+  clearCloudRestoreQueueToken,
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
   acquireSyncLock, renewSyncLock, releaseSyncLock
 } from "./db.js";
-import { authHeaders } from "./auth.js";
+import { authHeaders, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 
 const BACKEND = "https://neuronet-backend.onrender.com";
+const PENDING_CLOUD_RESTORE_KEY = "neuronet.pending-cloud-restore.v1";
+
+function pendingCloudRestoreAccount() {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(PENDING_CLOUD_RESTORE_KEY) || "";
+  } catch {
+    return null;
+  }
+}
+
+function assertNoPendingCloudRestore() {
+  const pending = pendingCloudRestoreAccount();
+  if (pending === null) {
+    throw new Error("NeuroNet cannot verify whether a cloud restore is pending. Cloud sync is paused for safety.");
+  }
+  if (pending) {
+    throw new Error("A cloud restore for this device is still pending. Complete or retry that restore before ordinary sync or cloud replacement.");
+  }
+}
+
+function markPendingCloudRestore(accountId) {
+  if (typeof window === "undefined") {
+    throw new Error("Cloud restore state cannot be persisted in this environment.");
+  }
+  const id = String(accountId || "");
+  if (!id) throw new Error("A cloud restore requires an account ID.");
+  const pending = pendingCloudRestoreAccount();
+  if (pending === null) throw new Error("NeuroNet could not read its cloud restore recovery marker.");
+  if (pending && pending !== id) {
+    throw new Error("A cloud restore for another account is already pending on this device.");
+  }
+  try {
+    window.localStorage.setItem(PENDING_CLOUD_RESTORE_KEY, id);
+  } catch {
+    throw new Error("NeuroNet could not save the cloud restore recovery marker. No restore was started.");
+  }
+}
+
+function showPendingCloudRestoreBlocker(message) {
+  if (typeof document === "undefined") return;
+  const overlay = document.getElementById("loadingOverlay");
+  const loadingMessage = document.getElementById("loadingMessage");
+  const checkmark = document.getElementById("loadingCheckmark");
+  if (!overlay || !loadingMessage) return;
+  overlay.style.display = "flex";
+  overlay.classList.remove("fade-out", "completed");
+  loadingMessage.textContent = message + "\n\nYour cloud copy has not been changed. Complete recovery before using this workspace.";
+  checkmark?.classList.remove("show");
+  let actionButton = document.getElementById("pendingCloudRestoreAction");
+  if (/could not finish|failed|unable/i.test(message)) {
+    if (!actionButton) {
+      actionButton = document.createElement("button");
+      actionButton.id = "pendingCloudRestoreAction";
+      actionButton.type = "button";
+      actionButton.className = "btn primary";
+      actionButton.style.marginTop = "8px";
+      overlay.appendChild(actionButton);
+    }
+    actionButton.textContent = "Retry restore";
+    actionButton.onclick = () => window.location.reload();
+  } else {
+    actionButton?.remove();
+  }
+}
+
+function clearPendingCloudRestore(accountId) {
+  if (typeof window === "undefined") throw new Error("Cloud restore state is unavailable.");
+  const id = String(accountId || "");
+  const pending = pendingCloudRestoreAccount();
+  if (pending === null) throw new Error("NeuroNet could not verify its cloud restore recovery marker.");
+  if (pending && pending !== id) {
+    throw new Error("A cloud restore for another account remains pending on this device.");
+  }
+  try {
+    if (pending === id) window.localStorage.removeItem(PENDING_CLOUD_RESTORE_KEY);
+  } catch {
+    throw new Error("The cloud restore completed, but NeuroNet could not clear its recovery marker. Reload the app to finish recovery.");
+  }
+}
 const MAX_PULL_PAGES = 20;
 const MAX_PUSH_BODY_BYTES = 360 * 1024;
 const SYNC_LOCK_OWNER = crypto.randomUUID();
@@ -188,9 +269,14 @@ async function withSyncLock(action) {
 }
 
 async function post(path, payload = {}, requiresSyncLock = true) {
+  const session = getVerifiedAuthSession(
+    typeof window !== "undefined" ? window.currentUser : null
+  );
   await waitForBackendReady();
+  assertAuthSessionCurrent(session);
 
   const send = async () => {
+    assertAuthSessionCurrent(session);
     if (requiresSyncLock && !await renewSyncLock(SYNC_LOCK_OWNER)) {
       throw new Error("Cloud sync lost its browser-tab lock. Your local changes remain safe; retry sync.");
     }
@@ -201,7 +287,7 @@ async function post(path, payload = {}, requiresSyncLock = true) {
     try {
       response = await fetch(BACKEND + "/api/sync/" + path, {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
+        headers: authHeaders({ "Content-Type": "application/json" }, session.token),
         credentials: "omit",
         cache: "no-store",
         body: JSON.stringify(payload),
@@ -238,6 +324,7 @@ async function post(path, payload = {}, requiresSyncLock = true) {
       error.retryable = [502, 503, 504].includes(response.status);
       throw error;
     }
+    assertAuthSessionCurrent(session);
     return result;
   };
 
@@ -531,6 +618,7 @@ async function pushChanges(total = 0) {
 }
 
 async function runSyncUnlocked(user) {
+  assertNoPendingCloudRestore();
   if (!user || !user.id) {
     throw new Error("The signed-in account has no stable account ID. Please sign in again.");
   }
@@ -539,8 +627,10 @@ async function runSyncUnlocked(user) {
     throw new Error("You're offline. Your changes remain saved on this device.");
   }
 
+  const session = getVerifiedAuthSession(user);
   const accountId = String(user.id);
   const activeAccount = await getSyncState("activeAccount");
+  assertAuthSessionCurrent(session);
   if (activeAccount && activeAccount !== accountId) {
     throw new Error("This device's local NeuroNet data is associated with a different Google account. Sign back into that account before synchronising.");
   }
@@ -609,6 +699,7 @@ async function runSyncUnlocked(user) {
 
 
 async function runSync(user) {
+  assertNoPendingCloudRestore();
   if (!user || !user.id) {
     throw new Error("The signed-in account has no stable account ID. Please sign in again.");
   }
@@ -617,6 +708,8 @@ async function runSync(user) {
     throw new Error("You're offline. Your changes remain saved on this device.");
   }
 
+  const session = getVerifiedAuthSession(user);
+
   // Announce the run before waiting for Render. The UI may be opened after an
   // automatic background sync starts, so its current phase must be recoverable.
   emitStatus("syncing", { phase: "connecting" });
@@ -624,8 +717,12 @@ async function runSync(user) {
   // Wake and verify Render before taking the cross-tab sync lock. A cold start
   // can take about a minute, so never hold the short-lived lock while waiting.
   await waitForBackendReady();
+  assertAuthSessionCurrent(session);
 
-  const locked = await withSyncLock(() => runSyncUnlocked(user));
+  const locked = await withSyncLock(async () => {
+    assertAuthSessionCurrent(session);
+    return runSyncUnlocked(user);
+  });
   if (!locked.acquired) {
     emitStatus("busy", {
       message: "Another browser tab is already synchronising this account."
@@ -648,7 +745,7 @@ async function assertSyncAccount(user) {
   return accountId;
 }
 
-function runExclusiveSyncAction(user, action) {
+function runExclusiveSyncAction(user, action, { allowPendingCloudRestore = false } = {}) {
   if (activeSync) {
     return Promise.reject(new Error("Another cloud sync operation is already running. Let it finish before starting recovery."));
   }
@@ -659,9 +756,16 @@ function runExclusiveSyncAction(user, action) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       throw new Error("You're offline. Your local data remains safe.");
     }
+    if (!allowPendingCloudRestore) assertNoPendingCloudRestore();
+    const session = getVerifiedAuthSession(user);
     await waitForBackendReady();
+    assertAuthSessionCurrent(session);
     const locked = await withSyncLock(async () => {
+      assertAuthSessionCurrent(session);
       const accountId = await assertSyncAccount(user);
+      // Recheck after acquiring the cross-tab lock: a restore may have been
+      // requested while this action was waiting for the backend to wake.
+      if (!allowPendingCloudRestore) assertNoPendingCloudRestore();
       return action(accountId);
     });
     if (!locked.acquired) {
@@ -712,7 +816,7 @@ function splitReplacementBatches(records) {
 }
 
 async function actionSummary(accountId, extra = {}) {
-  const [cloud, pending, conflicts, localRecordCount] = await Promise.all([
+  const [cloud, pending, conflicts, localCount] = await Promise.all([
     post("inspect", {}, false),
     getSyncOutbox(100),
     getSyncConflicts(),
@@ -726,7 +830,7 @@ async function actionSummary(accountId, extra = {}) {
     pending: pending.length,
     cloudRevision: Number(cloud.revision) || 0,
     cloudRecordCount: Number(cloud.liveRecordCount) || 0,
-    localRecordCount,
+    localRecordCount: localCount,
     pullCursor: await getSyncCursor(),
     ...extra
   };
@@ -803,12 +907,12 @@ async function replaceCloudWithLocalUnlocked(accountId) {
 }
 
 async function restoreCloudToDeviceUnlocked(accountId) {
-  const bundle = await getLocalSyncReplacementBundle();
+  const queueToken = await getOrCreateCloudRestoreQueueToken(accountId);
   emitStatus("snapshotting", { replacement: "cloud-to-local" });
   try {
     const restored = await restoreSnapshot({
       authoritative: true,
-      queueToken: bundle.queueToken
+      queueToken
     });
     await pullWithSnapshotRecovery();
     return actionSummary(accountId, {
@@ -818,7 +922,7 @@ async function restoreCloudToDeviceUnlocked(accountId) {
     });
   } catch (error) {
     throw new Error(
-      "The cloud copy was not changed. This device may be partly refreshed; run Sync again to retry the cloud restore: " +
+      "The cloud copy was not changed. This device may be partly refreshed; reload NeuroNet while online to retry the cloud restore: " +
       (error?.message || "unknown error")
     );
   }
@@ -864,7 +968,56 @@ export function forcePushLocalToCloud(user = (typeof window !== "undefined" ? wi
 }
 
 export function restoreCloudToDevice(user = (typeof window !== "undefined" ? window.currentUser : null)) {
-  return runExclusiveSyncAction(user, restoreCloudToDeviceUnlocked);
+  if (!user || !user.id) {
+    return Promise.reject(new Error("The signed-in account has no stable account ID. Please sign in again."));
+  }
+  if (activeSync) {
+    return Promise.reject(new Error("Another cloud sync operation is already running. Let it finish before starting recovery."));
+  }
+
+  const accountId = String(user.id);
+  const existingMarker = pendingCloudRestoreAccount();
+  if (existingMarker && existingMarker !== accountId) {
+    return Promise.reject(new Error("A cloud restore for another account is already pending on this device."));
+  }
+  const isRetry = existingMarker === accountId;
+  try {
+    // Mark the restore before any network wait so every tab immediately blocks
+    // ordinary uploads and cloud replacement until this operation succeeds.
+    markPendingCloudRestore(accountId);
+    window.neuronetAccountReady = false;
+    showPendingCloudRestoreBlocker("Restoring cloud data on this device. Keep NeuroNet open until the restore finishes...");
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  // A token left behind after a successful restore is stale. A still-pending
+  // marker, however, means this is a retry and must retain the original token.
+  const prepareQueueToken = isRetry
+    ? Promise.resolve()
+    : clearCloudRestoreQueueToken(accountId);
+  return prepareQueueToken.then(() => getOrCreateCloudRestoreQueueToken(accountId))
+    .then(() => runExclusiveSyncAction(
+      user,
+      restoreCloudToDeviceUnlocked,
+      { allowPendingCloudRestore: true }
+    ))
+    .then(async (result) => {
+      // Clear the shared marker only after both the authoritative snapshot and
+      // its catch-up pull have completed. The token is kept across all failures.
+      await clearCloudRestoreQueueToken(accountId);
+      clearPendingCloudRestore(accountId);
+      return result;
+    })
+    .catch((error) => {
+      if (typeof window !== "undefined") {
+        window.neuronetAccountReady = false;
+        if (pendingCloudRestoreAccount() === accountId) {
+          showPendingCloudRestoreBlocker("Cloud restore could not finish: " + (error?.message || "unknown error"));
+        }
+      }
+      throw error;
+    });
 }
 
 export function undoLastCloudReplacement(

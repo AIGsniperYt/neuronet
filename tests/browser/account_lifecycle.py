@@ -1,0 +1,572 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import socket
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+TOKEN_A = "A" * 43
+TOKEN_B = "B" * 43
+ACTIVE_DB_KEY = "neuronet.active-db-name.v1"
+AUTH_TOKEN_KEY = "neuronet.auth-token.v1"
+PENDING_RESTORE_KEY = "neuronet.pending-cloud-restore.v1"
+DEVICE_MODES_KEY = "neuronet.device-modes.v1"
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+def start_static_server():
+    handler = partial(QuietHandler, directory=str(ROOT))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, f"http://127.0.0.1:{server.server_port}"
+
+
+class BackendMock:
+    def __init__(self, users, *, hold_device_registration=False,
+                 fail_snapshot_pages=0, snapshot_records=None):
+        self.users = users
+        self.hold_device_registration = hold_device_registration
+        self.registration_started = asyncio.Event()
+        self.release_registration = asyncio.Event()
+        if not hold_device_registration:
+            self.release_registration.set()
+
+        self.fail_snapshot_pages = fail_snapshot_pages
+        self.snapshot_records = snapshot_records or []
+        self.snapshot_pages = 0
+        self.snapshot_starts = 0
+        self.snapshot_finishes = 0
+        self.device_registrations = 0
+        self.push_batches = []
+        self.request_paths = []
+
+    async def handle(self, route):
+        request = route.request
+        path = urlparse(request.url).path
+        self.request_paths.append(path)
+
+        async def reply(value, status=200):
+            await route.fulfill(
+                status=status,
+                content_type="application/json",
+                body=json.dumps(value)
+            )
+
+        if path == "/health":
+            await reply({
+                "service": "neuronet-backend",
+                "status": "ok",
+                "database": "connected"
+            })
+            return
+
+        if path == "/auth/config":
+            await reply({"clientId": "browser-test-client.apps.googleusercontent.com"})
+            return
+
+        if path == "/auth/user":
+            token = request.headers.get("authorization", "").removeprefix("Bearer ")
+            user = self.users.get(token)
+            if user:
+                await reply(user)
+            else:
+                await reply({"error": "Invalid test session"}, 401)
+            return
+
+        if path == "/auth/logout":
+            await reply({"success": True})
+            return
+
+        if path == "/api/devices/register":
+            self.device_registrations += 1
+            self.registration_started.set()
+            if self.hold_device_registration:
+                await self.release_registration.wait()
+            try:
+                body = json.loads(request.post_data or "{}")
+            except json.JSONDecodeError:
+                body = {}
+            mode = body.get("mode") or "personal"
+            await reply({"device": {"mode": mode}})
+            return
+
+        if path == "/api/sync/bootstrap":
+            await reply({
+                "recordCount": len(self.snapshot_records),
+                "revision": 3 if self.snapshot_records else 0,
+                "baselineRevision": 0
+            })
+            return
+
+        if path == "/api/sync/pull":
+            try:
+                body = json.loads(request.post_data or "{}")
+            except json.JSONDecodeError:
+                body = {}
+            cursor = int(body.get("cursor") or 0)
+            await reply({
+                "changes": [],
+                "nextCursor": cursor,
+                "revision": 3 if self.snapshot_records else 0,
+                "baselineRevision": 0,
+                "hasMore": False
+            })
+            return
+
+        if path == "/api/sync/push":
+            try:
+                body = json.loads(request.post_data or "{}")
+            except json.JSONDecodeError:
+                body = {}
+            operations = body.get("operations") or []
+            self.push_batches.append(operations)
+            await reply({
+                "results": [
+                    {
+                        "operationId": operation.get("operationId"),
+                        "status": "applied",
+                        "version": 1,
+                        "revision": 3
+                    }
+                    for operation in operations
+                ]
+            })
+            return
+
+        if path == "/api/sync/snapshot/start":
+            self.snapshot_starts += 1
+            await reply({
+                "snapshotId": f"browser-e2e-snapshot-{self.snapshot_starts}",
+                "revision": 3,
+                "baselineRevision": 0,
+                "recordCount": len(self.snapshot_records),
+                "lastCompactedAt": 0
+            })
+            return
+
+        if path == "/api/sync/snapshot/page":
+            self.snapshot_pages += 1
+            if self.fail_snapshot_pages:
+                self.fail_snapshot_pages -= 1
+                await reply({"error": "Simulated interrupted snapshot"}, 500)
+                return
+            try:
+                body = json.loads(request.post_data or "{}")
+            except json.JSONDecodeError:
+                body = {}
+            await reply({
+                "snapshotId": body.get("snapshotId"),
+                "revision": 3,
+                "records": self.snapshot_records,
+                "hasMore": False,
+                "nextCursor": None
+            })
+            return
+
+        if path == "/api/sync/snapshot/finish":
+            self.snapshot_finishes += 1
+            await reply({"finished": True})
+            return
+
+        if path == "/api/sync/inspect":
+            await reply({
+                "revision": 3 if self.snapshot_records else 0,
+                "liveRecordCount": len(self.snapshot_records),
+                "replacementCheckpoint": None
+            })
+            return
+
+        await reply({"error": f"Unexpected backend request: {path}"}, 404)
+
+
+async def configure_context(context, backend):
+    await context.route(
+        "https://neuronet-backend.onrender.com/**",
+        backend.handle
+    )
+    async def google_identity_stub(route):
+        await route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body=(
+                "window.google={accounts:{oauth2:{"
+                "initCodeClient:()=>({requestCode:()=>{}})"
+                "}}};"
+            )
+        )
+
+    await context.route(
+        "https://accounts.google.com/gsi/client",
+        google_identity_stub
+    )
+
+
+async def seed_account(page, base_url, account_id, token, *,
+                       mode="personal", records=None, pending_restore=False):
+    await page.goto(base_url + "/__browser_test_seed__")
+    await page.evaluate(
+        """async (config) => {
+          window.DEMO_MODE = false;
+          window.APP_VERSION = "v10";
+          const db = await import("/src/db.js");
+          const databaseName = "neuronet-account-" + config.accountId;
+          await db.initDB(databaseName);
+          await db.setSyncState("activeAccount", config.accountId);
+          for (const record of config.records) await db.addNode(record);
+          db.closeDB();
+
+          localStorage.setItem("neuronet.active-db-name.v1", databaseName);
+          localStorage.setItem("neuronet.auth-token.v1", config.token);
+          localStorage.setItem("neuronet.device-modes.v1",
+            JSON.stringify({ [config.accountId]: config.mode }));
+          localStorage.setItem("nn-first-visit", "1");
+          localStorage.setItem("nn-data-hint-dismissed", "1");
+
+          if (config.pendingRestore) {
+            localStorage.setItem("neuronet.pending-cloud-restore.v1", config.accountId);
+          } else {
+            localStorage.removeItem("neuronet.pending-cloud-restore.v1");
+          }
+        }""",
+        {
+            "accountId": account_id,
+            "token": token,
+            "mode": mode,
+            "records": records or [],
+            "pendingRestore": pending_restore
+        }
+    )
+
+
+async def assert_ready(page, account_id):
+    await page.wait_for_function(
+        "(id) => window.neuronetAccountReady === true && window.currentUser?.id === id",
+        arg=account_id,
+        timeout=45_000
+    )
+
+
+async def test_account_activation(browser, base_url):
+    account_id = "browser-e2e-activation"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "activation@example.test",
+            "name": "Activation Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+
+    await seed_account(
+        page, base_url, account_id, TOKEN_A,
+        records=[{
+            "id": "activation-local-record",
+            "type": "definition",
+            "text": "Existing local study data",
+            "subject": "Biology"
+        }]
+    )
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    selected_db = await page.evaluate(
+        "(key) => localStorage.getItem(key)",
+        ACTIVE_DB_KEY
+    )
+    assert selected_db == "neuronet-account-" + account_id, selected_db
+    assert backend.device_registrations >= 1
+    print("PASS: authenticated startup activates the correct account workspace")
+
+    await context.close()
+
+
+async def test_cross_tab_account_switch(browser, base_url):
+    account_a = "browser-e2e-tab-a"
+    account_b = "browser-e2e-tab-b"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_a,
+            "email": "account-a@example.test",
+            "name": "Account A",
+            "picture": ""
+        },
+        TOKEN_B: {
+            "id": account_b,
+            "email": "account-b@example.test",
+            "name": "Account B",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    await seed_account(
+        page, base_url, account_a, TOKEN_A,
+        records=[{
+            "id": "account-a-record",
+            "type": "definition",
+            "text": "Account A must remain separate",
+            "subject": "Biology"
+        }]
+    )
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_a)
+
+    controller = await context.new_page()
+    await controller.goto(base_url + "/__browser_test_controller__")
+    await controller.evaluate(
+        "(token) => localStorage.setItem('neuronet.auth-token.v1', token)",
+        TOKEN_B
+    )
+
+    await page.wait_for_function(
+        """(id) => window.currentUser?.id === id &&
+          document.getElementById("nnDialogRoot")?.style.display === "flex" """,
+        arg=account_b,
+        timeout=45_000
+    )
+    message = await page.locator("#nnDialogMsg").inner_text()
+    assert "account-b@example.test" in message, message
+    assert await page.evaluate("window.neuronetAccountReady") is False
+
+    await page.locator("#nnDialogActions button").last.click()
+    await assert_ready(page, account_b)
+    selected_db = await page.evaluate(
+        "(key) => localStorage.getItem(key)",
+        ACTIVE_DB_KEY
+    )
+    assert selected_db == "neuronet-account-" + account_b, selected_db
+
+    original_rows = await page.evaluate(
+        """async (name) => {
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open(name);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const rows = await new Promise((resolve, reject) => {
+            const request = db.transaction("nodes", "readonly")
+              .objectStore("nodes").getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+          return rows;
+        }""",
+        "neuronet-account-" + account_a
+    )
+    assert any(row.get("id") == "account-a-record" for row in original_rows)
+    print("PASS: a token change in another tab reloads into the new account without mixing data")
+
+    await context.close()
+
+
+async def test_guest_signout_during_activation(browser, base_url):
+    account_id = "browser-e2e-guest-activation"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "guest@example.test",
+            "name": "Guest Test",
+            "picture": ""
+        }
+    }, hold_device_registration=True)
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    await seed_account(
+        page, base_url, account_id, TOKEN_A,
+        mode="guest",
+        records=[{
+            "id": "guest-data-to-preserve",
+            "type": "definition",
+            "text": "Preserve this during incomplete activation",
+            "subject": "Chemistry"
+        }]
+    )
+    await page.goto(base_url + "/")
+    await asyncio.wait_for(backend.registration_started.wait(), timeout=30)
+    assert await page.evaluate("window.neuronetAccountReady") is False
+
+    await page.locator("#sidebarProfile").click()
+    await page.locator("#logoutBtn").click()
+    await page.wait_for_function(
+        """() => localStorage.getItem("neuronet.auth-token.v1") === null &&
+          window.currentUser === null""",
+        timeout=15_000
+    )
+
+    backend.release_registration.set()
+    await page.wait_for_timeout(250)
+    rows = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllNodes();
+        }"""
+    )
+    assert any(row.get("id") == "guest-data-to-preserve" for row in rows), rows
+    assert await page.evaluate("window.neuronetAccountReady") is False
+    print("PASS: signing out during guest activation preserves the local workspace")
+
+    await context.close()
+
+
+async def test_interrupted_restore_resumes(browser, base_url):
+    account_id = "browser-e2e-restore"
+    cloud_record = {
+        "collection": "nodes",
+        "recordId": "cloud-record",
+        "payload": {
+            "id": "cloud-record",
+            "type": "definition",
+            "text": "Restored from the cloud snapshot",
+            "subject": "Biology"
+        },
+        "version": 1,
+        "revision": 3,
+        "updatedAt": 1
+    }
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "restore@example.test",
+            "name": "Restore Test",
+            "picture": ""
+        }
+    }, fail_snapshot_pages=1, snapshot_records=[cloud_record])
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+    page.on("console", lambda message: browser_errors.append(message.text)
+            if message.type == "error" else None)
+    await seed_account(
+        page, base_url, account_id, TOKEN_A,
+        records=[{
+            "id": "local-before-restore",
+            "type": "definition",
+            "text": "This pre-restore record should be replaced",
+            "subject": "Biology"
+        }],
+        pending_restore=True
+    )
+    await page.goto(base_url + "/")
+
+    await page.wait_for_function(
+        """() => document.getElementById("loadingMessage")?.textContent
+          .includes("Cloud restore could not finish")""",
+        timeout=45_000
+    )
+    assert await page.evaluate("window.neuronetAccountReady") is False
+    marker = await page.evaluate(
+        "(key) => localStorage.getItem(key)",
+        PENDING_RESTORE_KEY
+    )
+    assert marker == account_id, marker
+    assert backend.snapshot_pages == 1
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          await db.addNode({
+            id: "local-edit-after-failed-restore",
+            type: "definition",
+            text: "A later local edit must survive the retry",
+            subject: "Chemistry"
+          });
+        }"""
+    )
+
+    await page.reload()
+    try:
+        await assert_ready(page, account_id)
+    except Exception:
+        state = await page.evaluate(
+            """async (id) => {
+              const db = await import("/src/db.js");
+              const tokenKey = "neuronet.auth-token.v1";
+              const pendingKey = "neuronet.pending-cloud-restore.v1";
+              return {
+                accountReady: window.neuronetAccountReady,
+                currentUserId: window.currentUser?.id || null,
+                tokenPresent: !!localStorage.getItem(tokenKey),
+                pendingRestore: localStorage.getItem(pendingKey),
+                activeDatabase: localStorage.getItem("neuronet.active-db-name.v1"),
+                overlayDisplay: document.getElementById("loadingOverlay")?.style.display,
+                loadingMessage: document.getElementById("loadingMessage")?.textContent,
+                activeAccount: await db.getSyncState("activeAccount"),
+                activeSnapshot: await db.getSyncState("activeSnapshot"),
+                restoreQueueToken: await db.getSyncState("cloudRestoreQueueToken:" + id),
+                nodes: await db.getAllNodes()
+              };
+            }""",
+            account_id
+        )
+        print("RESTORE RETRY DEBUG: " + json.dumps(state, default=str), flush=True)
+        print("RESTORE REQUEST PATHS: " + json.dumps(backend.request_paths), flush=True)
+        print("RESTORE SNAPSHOT COUNTS: " + json.dumps({
+            "starts": backend.snapshot_starts,
+            "pages": backend.snapshot_pages,
+            "finishes": backend.snapshot_finishes
+        }), flush=True)
+        print("RESTORE BROWSER ERRORS: " + json.dumps(browser_errors), flush=True)
+        raise
+
+    marker = await page.evaluate(
+        "(key) => localStorage.getItem(key)",
+        PENDING_RESTORE_KEY
+    )
+    assert marker is None, marker
+
+    rows = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllNodes();
+        }"""
+    )
+    row_ids = {row.get("id") for row in rows}
+    assert "cloud-record" in row_ids, row_ids
+    assert "local-edit-after-failed-restore" in row_ids, row_ids
+    assert "local-before-restore" not in row_ids, row_ids
+    assert backend.snapshot_starts == 2, backend.snapshot_starts
+    assert backend.snapshot_pages == 2, backend.snapshot_pages
+    print("PASS: an interrupted restore resumes after reload and preserves edits made after the first attempt")
+
+    await context.close()
+
+
+async def main():
+    server, base_url = start_static_server()
+    try:
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch(headless=True)
+            try:
+                await test_account_activation(browser, base_url)
+                await test_cross_tab_account_switch(browser, base_url)
+                await test_guest_signout_during_activation(browser, base_url)
+                await test_interrupted_restore_resumes(browser, base_url)
+            finally:
+                await browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

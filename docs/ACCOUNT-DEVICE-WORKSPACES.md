@@ -18,10 +18,21 @@ After sign-in, NeuroNet compares the authenticated account ID with the local dat
 
 - Matching account: continue in that account's workspace.
 - Different account: ask before switching. The previous account's database is retained separately.
-- Unowned local data: ask before associating it with an account. Declining leaves the local workspace untouched and signs out.
+- Unowned local data: offer to link it to the signed-in account, restore that account's cloud copy onto this device, or stay signed out. The cloud-restore choice does not upload the unlinked local dataset.
 - Legacy database with a recorded owner: copy its complete contents into that owner's account database before opening the new account's database.
 
 The migration copies all object stores, including the sync outbox, sync metadata, journals, tags and activity data. The legacy source is not removed during migration. The sync engine's existing `activeAccount` check remains a second line of defence against cross-account uploads.
+
+
+## Choosing data at sign-in
+
+When this browser has records but no recorded account owner, sign-in offers three choices:
+
+- **Use this browser's data:** copy the complete local workspace, including its sync outbox and device-only stores, into the account's local database. Ordinary sync can then upload the queued changes.
+- **Use the account's cloud data:** open the account's own local database and restore an authoritative cloud snapshot before ordinary sync is enabled. This replaces cloud-synchronised records and discards their unsent local changes/conflicts on this device; it does not change the cloud dataset. The unlinked source database is not migrated or uploaded. Journals and other device-only stores are outside cloud sync and are not replaced.
+- **Keep local only:** leave the existing workspace active and sign out.
+
+A confirmed cloud restore is recorded in localStorage before switching databases. On startup, NeuroNet completes that restore before allowing ordinary sync, so an interrupted choice cannot accidentally turn the unlinked local dataset into an upload.
 
 ## Browser device identity
 

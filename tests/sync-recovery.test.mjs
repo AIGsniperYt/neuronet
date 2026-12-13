@@ -478,6 +478,91 @@ test("replacement snapshot clears only captured queue entries atomically and pre
   }
 });
 
+test("cloud restore retries preserve edits made after the first attempt", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "cloud-restore-retry-preservation-tests";
+  try {
+    await openTestDatabase();
+    await db.setSyncState("cloudBaselineRevision", 4);
+
+    const editedAfterStart = await syncNode(
+      "restore-retry-edit",
+      "Local version before restore"
+    );
+    const originalQueueToken = await db.getOrCreateCloudRestoreQueueToken("restore-account");
+    const capturedOperation = originalQueueToken.outbox.find(
+      (entry) => entry.key === "nodes\u001f" + editedAfterStart.id
+    );
+    assert.ok(capturedOperation?.operationId);
+
+    // Model edits made after a failed first attempt. The record's outbox
+    // operation gets a new ID, while a newly created record gets its own entry.
+    await syncNode("restore-retry-edit", "Newer local edit after failed restore");
+    const createdAfterStart = await syncNode(
+      "restore-retry-new",
+      "New local record after failed restore"
+    );
+
+    const retryQueueToken = await db.getOrCreateCloudRestoreQueueToken("restore-account");
+    assert.deepEqual(retryQueueToken, originalQueueToken);
+
+    await db.beginSyncSnapshot("cloud-restore-retry-snapshot", 12);
+    await db.stageSyncSnapshotPage("cloud-restore-retry-snapshot", [{
+      collection: "nodes",
+      recordId: "cloud-only-record",
+      payload: {
+        id: "cloud-only-record",
+        type: "definition",
+        text: "Authoritative cloud version",
+        subject: "Biology"
+      },
+      version: 1,
+      revision: 12,
+      updatedAt: Date.now()
+    }]);
+
+    const summary = await db.completeSyncSnapshot(
+      "cloud-restore-retry-snapshot",
+      12,
+      0,
+      4,
+      { authoritative: true, queueToken: retryQueueToken }
+    );
+    assert.equal(summary.recordCount, 1);
+
+    const localRows = await db.getAllNodes();
+    assert.equal(
+      localRows.find((record) => record.id === editedAfterStart.id)?.text,
+      "Newer local edit after failed restore"
+    );
+    assert.equal(
+      localRows.find((record) => record.id === createdAfterStart.id)?.text,
+      "New local record after failed restore"
+    );
+    assert.equal(
+      localRows.find((record) => record.id === "cloud-only-record")?.text,
+      "Authoritative cloud version"
+    );
+
+    const pending = await db.getSyncOutbox(100);
+    const editedOperation = pending.find((entry) => entry.recordId === editedAfterStart.id);
+    const createdOperation = pending.find((entry) => entry.recordId === createdAfterStart.id);
+    assert.ok(editedOperation, "the post-start edit must remain queued");
+    assert.notEqual(editedOperation.operationId, capturedOperation.operationId);
+    assert.ok(createdOperation, "the post-start record must remain queued");
+
+    await db.clearCloudRestoreQueueToken("restore-account");
+    assert.equal(
+      await db.getSyncState("cloudRestoreQueueToken:restore-account"),
+      null
+    );
+  } finally {
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});
+
+
 test("failed replacement snapshot commit does not clear captured sync queue entries", async () => {
   const previousVersion = window.APP_VERSION;
   window.APP_VERSION = "sync-replacement-atomicity-tests";

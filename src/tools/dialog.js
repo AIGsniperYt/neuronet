@@ -46,6 +46,7 @@ function resetDialogLayout() {
   const choice = document.getElementById("nnDialogChoice");
   standard.hidden = false;
   choice.hidden = true;
+  document.getElementById("nnDialogBox").classList.remove("nn-choice-dialog");
   document.getElementById("nnDialogBox").setAttribute("aria-labelledby", "nnDialogMsg");
   document.getElementById("nnDialogBox").removeAttribute("aria-describedby");
 }
@@ -118,6 +119,7 @@ function showChoice({ title, description, details = [], note = "", options }) {
   const box = document.getElementById("nnDialogBox");
   standard.hidden = true;
   choice.hidden = false;
+  box.classList.add("nn-choice-dialog");
   box.setAttribute("aria-labelledby", "nnChoiceTitle");
   box.setAttribute("aria-describedby", "nnChoiceDescription");
 

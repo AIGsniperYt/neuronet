@@ -2219,6 +2219,42 @@ select {
   justify-content: flex-end;
 }
 
+/* Account workspace choices use compact controls instead of the larger
+   capsule buttons used elsewhere in the app. */
+.nn-choice-dialog {
+  max-width: 440px;
+}
+.nn-choice-dialog .modal-title {
+  margin-bottom: 8px;
+}
+.nn-choice-dialog .modal-desc {
+  margin-bottom: 14px;
+  line-height: 1.45;
+}
+.nn-choice-dialog #nnChoiceActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.nn-choice-dialog #nnChoiceActions .btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 6px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+@media (max-width: 460px) {
+  .nn-choice-dialog #nnChoiceActions {
+    grid-template-columns: 1fr;
+  }
+  .nn-choice-dialog #nnChoiceActions .btn {
+    padding: 8px 10px;
+    text-align: left;
+  }
+}
+
 .btn-danger {
   background: rgba(255, 77, 77, 0.2);
   border-color: rgba(255, 77, 77, 0.5);

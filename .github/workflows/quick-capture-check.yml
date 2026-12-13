@@ -1,0 +1,36 @@
+name: Quick Capture checks
+
+on:
+  push:
+    branches: [main, feature/qt-desktop-host]
+    paths:
+      - "desktop/linux/plasmoid/**"
+      - ".github/workflows/quick-capture-check.yml"
+  pull_request:
+    branches: [main, feature/qt-desktop-host]
+    paths:
+      - "desktop/linux/plasmoid/**"
+      - ".github/workflows/quick-capture-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  writer-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out NeuroNet
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check installer scripts
+        run: |
+          bash -n desktop/linux/plasmoid/install.sh
+          bash -n desktop/linux/plasmoid/uninstall.sh
+
+      - name: Test Markdown capture writer
+        run: python -m unittest discover -s desktop/linux/plasmoid/tests -p 'test_*.py' -v
