@@ -122,7 +122,7 @@ export async function run() {
   check("focused block always reinserts non-easy cards", shouldReinsertReviewedCard(card(0.1), "kinda", { mode: "focused_block" }, { focusedBlockComplete: true }), true);
   check("global SRS currently reinserts even easy cards", shouldReinsertReviewedCard(card(0.1), "easy", { mode: "global_srs" }), true);
 
-  console.log("\\nMemory policy regression tests: " + passed + " passed, " + failed + " failed.");
+  console.log("\nMemory policy regression tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
 
