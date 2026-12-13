@@ -24,7 +24,8 @@ globalThis.document = {
   dispatchEvent(event) { dbEvents.push(event); }
 };
 
-const db = await import("../src/db.js?learning-evidence-storage-tests");
+const db = await import("../src/db.js");
+const DB_VERSION = db.DB_VERSION;
 
 const initialMemory = { S: 1, D: 1, U: 0.5, interval: 0, reviewCount: 0, L_phase: "new" };
 const learnedMemory = { S: 1.4, D: 0.95, U: 0.42, interval: 0.2, reviewCount: 1, L_phase: "warming" };
@@ -137,13 +138,23 @@ test("replaying an identical attempt is idempotent and a conflicting replay roll
     learnerProfile: profileAfter
   });
 
-  await db.persistMemoryAttempt({
+  // Simulate a newer attempt/projection. Replaying an old attempt ID must
+  // not roll either current state backwards.
+  const newerCard = cardRecord("card-evidence-1", { ...learnedMemory, S: 2.2 });
+  await db.addCard(newerCard);
+  const newerProfile = { learningSpeedFactor: 1.2, forgettingResistance: 1.1, updatedAt: 2000 };
+  await db.saveLearnerProfile(newerProfile);
+
+  const replayResult = await db.persistMemoryAttempt({
     targetKind: "card",
     targetRecord,
     evidence,
     learnerProfile: profileAfter
   });
+  assert.equal(replayResult.duplicate, true);
   assert.equal((await db.getAllLearningEvidence()).filter((row) => row.id === evidence.id).length, 1);
+  assert.equal((await db.getCard(targetRecord.id)).meta.S, 2.2);
+  assert.deepEqual((await db.getLearnerProfile()).profile, newerProfile);
 
   const changedEvidence = evidenceRecord({ grade: "didnt_know" });
   const changedTarget = cardRecord("card-evidence-1", { ...learnedMemory, S: 99 });
@@ -157,8 +168,8 @@ test("replaying an identical attempt is idempotent and a conflicting replay roll
     /different evidence/
   );
 
-  assert.equal((await db.getCard(targetRecord.id)).meta.S, learnedMemory.S);
-  assert.deepEqual((await db.getLearnerProfile()).profile, profileAfter);
+  assert.equal((await db.getCard(targetRecord.id)).meta.S, 2.2);
+  assert.deepEqual((await db.getLearnerProfile()).profile, newerProfile);
   assert.equal((await db.getAllLearningEvidence()).length, 1);
 });
 
