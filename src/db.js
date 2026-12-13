@@ -636,8 +636,7 @@ export function initDB(nameOverride = null) {
         evidenceStore.createIndex("targetId", "targetId", { unique: false });
       }
       if (!db.objectStoreNames.contains("learnerProfiles")) {
-        const profileStore = db.createObjectStore("learnerProfiles", { keyPath: "id" });
-        profileStore.createIndex("updatedAt", "updatedAt", { unique: false });
+        db.createObjectStore("learnerProfiles", { keyPath: "id" });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
@@ -4862,8 +4861,10 @@ function recordsEqual(left, right) {
 export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learnerProfile } = {}) {
   const collectionByKind = { card: "cards", quote: "quotes", analysis: "nodes" };
   const collection = collectionByKind[String(targetKind || "")];
-  if (!collection || !targetRecord?.id || !evidence?.id || !learnerProfile) {
-    return Promise.reject(new TypeError("A valid target, evidence record and learner profile are required."));
+  if (!collection || !targetRecord?.id || !evidence?.id || !learnerProfile ||
+      String(evidence.target?.id || "") !== String(targetRecord.id) ||
+      String(evidence.target?.kind || "") !== String(targetKind)) {
+    return Promise.reject(new TypeError("Target, evidence and learner profile must be valid and refer to the same learning item."));
   }
   if (!db || !db.objectStoreNames.contains("learningEvidence") ||
       !db.objectStoreNames.contains("learnerProfiles")) {
