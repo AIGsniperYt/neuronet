@@ -151,6 +151,17 @@ const VERSION_META = {
       "Unified graph view",
       "Grades still feed SRS scheduling"
     ]
+  },
+  v10: {
+    label: "Connected learning workspace",
+    description:
+      "NeuroNet grows from a card-first study app into a connected, account-aware learning workspace with recoverable cloud sync and a richer daily study workflow.",
+    features: [
+      "Google sign-in and account-separated local workspaces",
+      "Versioned cloud sync, durable outbox and conflict recovery",
+      "Transparent Cloud Sync diagnostics and activity insights",
+      "Journal, Tasks, Timer and session handover"
+    ]
   }
 };
 
