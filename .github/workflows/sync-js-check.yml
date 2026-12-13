@@ -5,6 +5,8 @@ on:
     branches: [main, feature/qt-desktop-host]
     paths:
       - "src/db.js"
+      - "src/learningEvidence.js"
+      - "src/schema.js"
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
@@ -21,6 +23,8 @@ on:
     branches: [main, feature/qt-desktop-host]
     paths:
       - "src/db.js"
+      - "src/learningEvidence.js"
+      - "src/schema.js"
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
@@ -48,6 +52,8 @@ jobs:
       - name: Check browser module syntax
         run: |
           node --input-type=module --check < src/db.js
+          node --input-type=module --check < src/learningEvidence.js
+          node --input-type=module --check < src/schema.js
           node --input-type=module --check < src/device.js
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
@@ -59,6 +65,8 @@ jobs:
           node --check tests/sync-recovery.test.mjs
           node --check tests/sync-scheduling.test.mjs
           node --check tests/data-insights.test.mjs
+      - name: Run zero-dependency model and schema suites
+        run: node tests/run.mjs
       - name: Install isolated IndexedDB test dependency
         run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
       - name: Exercise IndexedDB recovery and cross-tab locking

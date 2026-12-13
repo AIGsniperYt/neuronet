@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -164,6 +164,9 @@ const tools = {
       addCard,
       addCards,
       getAllCards,
+      getLearnerProfile,
+      saveLearnerProfile,
+      persistMemoryAttempt,
       getCard,
       getCardsForDeck,
       getCardsForDeckId,
@@ -531,6 +534,29 @@ Unsynced changes and sync conflicts in this account workspace will be lost from 
     assertSessionCurrent: () => assertAuthSessionCurrent(session)
   });
   if (result.changed) {
+    // The old profile was browser-global, so it has no trustworthy owner by
+    // itself. Only move it when this user explicitly chose to link an
+    // unowned local workspace; never attach it during a cloud restore or an
+    // automatic switch from another account's owned workspace.
+    if (!activeOwner && claimCurrentWorkspace && result.migrated) {
+      try {
+        const rawProfile = window.localStorage.getItem("neuronet:userLearningProfile");
+        if (rawProfile) {
+          const legacyProfile = JSON.parse(rawProfile);
+          if (!legacyProfile || typeof legacyProfile !== "object" || Array.isArray(legacyProfile)) {
+            throw new Error("The legacy profile is not a valid object.");
+          }
+          if (!await getLearnerProfile()) {
+            await saveLearnerProfile(legacyProfile);
+          }
+          window.localStorage.removeItem("neuronet:userLearningProfile");
+        }
+      } catch (error) {
+        // Keep the device-local source intact if ownership or persistence is
+        // uncertain. The newly linked account uses its own safe profile.
+        console.warn("[MEMORY] Legacy learner profile was preserved but not migrated:", error.message);
+      }
+    }
     // Rebuild all UI modules against the newly opened database. A pending cloud
     // restore is completed on the next startup before ordinary sync is allowed.
     window.location.reload();
@@ -1302,7 +1328,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1312,7 +1338,9 @@ async function exportDatabaseJson() {
     getAllSubjects(),
     getAllTasks(),
     getAllCommitments(),
-    getAllJournals()
+    getAllJournals(),
+    getAllLearnerProfiles(),
+    getAllLearningEvidence()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1328,7 +1356,9 @@ async function exportDatabaseJson() {
     commitments,
     // STUB: personal reflections, exported so they survive the move to
     // PC/file-based storage. Never sent to the cloud sync.
-    journals
+    journals,
+    learnerProfiles,
+    learningEvidence
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1403,6 +1433,8 @@ async function importPayload(payload) {
   const tasks = dataset.tasks;
   const commitments = dataset.commitments;
   const journals = dataset.journals || [];
+  const learnerProfiles = dataset.learnerProfiles || [];
+  const learningEvidence = dataset.learningEvidence || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1425,6 +1457,8 @@ async function importPayload(payload) {
   await addTasks(tasks);
   await addCommitments(commitments);
   await addJournals(journals);
+  await replaceLearnerProfiles(learnerProfiles);
+  await replaceLearningEvidence(learningEvidence);
   await ensureSubjectIdentity();
   await ensureDeckMembership();
   // Rebuild the derived tag index from the final imported records. This also
@@ -1501,7 +1535,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, past paper, task and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task and journal entry from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1569,6 +1603,8 @@ async function wipeDatabase() {
   await clearSubjects();
   await clearTasks();
   await clearCommitments();
+  await clearLearningEvidence();
+  await clearLearnerProfiles();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
