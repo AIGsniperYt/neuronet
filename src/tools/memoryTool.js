@@ -14,6 +14,7 @@ import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.
 import { createMemoryAttemptEvidence } from "../learningEvidence.js";
 import { updateCardMemoryState as updateMemoryStateFromPolicy } from "./memoryPolicy.js";
 import { createDefaultUserLearningProfile, normalizeUserLearningProfile, updateUserLearningModel } from "./learnerProfilePolicy.js";
+import { getMemorySessionProgress } from "./sessionProgressPolicy.js";
 import {
   getUserLearningPhase as getMemoryLearningPhase,
   getAdaptiveWeights as calculateAdaptiveWeights,
@@ -2182,19 +2183,14 @@ export async function initMemoryTool(deps, context = {}) {
   function getEtaRemainingCards() {
     if (!isEtaModeEligible()) return 0;
     const eta = state.session.eta;
-    const gradedKeys = eta?.gradedKeys || new Set();
-    const pendingKeys = new Set();
-
-    const consider = (card) => {
-      const key = getCardQueueKey(card);
-      if (key && !gradedKeys.has(key)) pendingKeys.add(key);
-    };
-
-    (state.session.heap?.items || []).forEach((item) => consider(item?.card));
-    (state.session.surprisePool || []).forEach(consider);
-    consider(state.flashcards[state.currentIndex]);
-
-    return pendingKeys.size;
+    const progress = getMemorySessionProgress({
+      heapItems: state.session.heap?.items || [],
+      surpriseCards: state.session.surprisePool || [],
+      currentCard: state.flashcards[state.currentIndex],
+      gradedKeys: eta?.gradedKeys || new Set(),
+      getCardQueueKey
+    });
+    return progress.firstPassRemainingCount;
   }
 
   function markEtaCardGraded(card) {
