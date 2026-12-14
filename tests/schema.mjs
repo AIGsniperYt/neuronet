@@ -22,11 +22,13 @@ export async function run() {
   eq("schema version is 13", SCHEMA_VERSION, 13);
 
   const minimal = assertCurrentDataset({ schemaVersion: 13 });
-  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence"].every((key) => Array.isArray(minimal[key])));
+  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts"].every((key) => Array.isArray(minimal[key])));
   eq("commitments defaults to empty", minimal.commitments, []);
   eq("journals defaults to empty", minimal.journals, []);
   eq("learnerProfiles defaults to empty", minimal.learnerProfiles, []);
   eq("learningEvidence defaults to empty", minimal.learningEvidence, []);
+  eq("examQuestions default to empty", minimal.examQuestions, []);
+  eq("examQuestionAttempts default to empty", minimal.examQuestionAttempts, []);
 
   const withCommitments = assertCurrentDataset({
     schemaVersion: 13,
@@ -42,12 +44,21 @@ export async function run() {
   });
   eq("learner profile is preserved", withLearningData.learnerProfiles.length, 1);
   eq("learning evidence is preserved", withLearningData.learningEvidence.length, 1);
+  const withExamData = assertCurrentDataset({
+    schemaVersion: 13,
+    examQuestions: [{ id: "q1", prompt: "Explain diffusion." }],
+    examQuestionAttempts: [{ id: "attempt-q1", target: { kind: "exam-question", id: "q1" } }]
+  });
+  eq("exam questions are preserved", withExamData.examQuestions.length, 1);
+  eq("exam question attempts are preserved", withExamData.examQuestionAttempts.length, 1);
 
   throws("old schema 12 export is rejected", () => assertCurrentDataset({ schemaVersion: 12 }));
   throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
   throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 13, commitments: {} }));
   throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 13, journals: {} }));
   throws("non-array learningEvidence is rejected", () => assertCurrentDataset({ schemaVersion: 13, learningEvidence: {} }));
+  throws("non-array examQuestions is rejected", () => assertCurrentDataset({ schemaVersion: 13, examQuestions: {} }));
+  throws("non-array examQuestionAttempts is rejected", () => assertCurrentDataset({ schemaVersion: 13, examQuestionAttempts: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
 
   return { passed, failed };
