@@ -143,6 +143,9 @@ export function buildMicroSessionPlan({
       nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
       relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
       strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
+      futureObligation: item.futureObligation === true,
+      futureObligationAdjustment: Number.isFinite(Number(item.futureObligationAdjustment)) ? Number(item.futureObligationAdjustment) : 0,
+      futureObligationSources: Array.isArray(item.futureObligationSources) ? [...new Set(item.futureObligationSources.map(String))] : [],
       priorityReasons: Array.isArray(item.reasons) ? item.reasons.map((reason) => ({
         code: String(reason.code || ""),
         label: String(reason.label || ""),
