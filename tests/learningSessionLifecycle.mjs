@@ -92,6 +92,69 @@ check("first pass must cover the finite planned scope before repair begins", () 
   ]));
 });
 
+check("first-pass events retain forecasts and prediction-error calibration even when the session completes", () => {
+  const singleItem = {
+    index: 1,
+    items: [{
+      id: "memory:card-retention",
+      kind: "flashcard",
+      activity: "memory",
+      estimatedDurationMs: 9000,
+      priorityScore: 1
+    }]
+  };
+  const prediction = {
+    id: "forecast-next-review",
+    available: true,
+    modelVersion: "memory-exponential-survival-v1",
+    policyVersion: 1,
+    target: { kind: "card", id: "card-retention" },
+    predictedAt: 100,
+    scheduledFor: 1000,
+    predictedRecallProbability: 0.72,
+    intervalMultiplier: 1
+  };
+  const evaluation = {
+    predictionId: "forecast-prior-review",
+    target: { kind: "card", id: "card-retention" },
+    predictedRecallProbability: 0.8,
+    observedRecallProbability: 1,
+    observedAt: 100,
+    predictionError: 0.2,
+    evidenceWeight: 1,
+    comparable: true
+  };
+  const calibrationOptions = { minimumEffectiveObservations: 3 };
+  const calibrationUpdate = {
+    parameterBefore: 1,
+    parameterAfter: 1.01,
+    adjustment: 0.01,
+    applied: true,
+    policyVersion: 1
+  };
+  const started = startLearningSession(createLearningSession({
+    id: "retention-event-session",
+    planSession: singleItem,
+    now: 50
+  }), { now: 60 });
+  const completed = recordFirstPassOutcome(started, {
+    itemId: "memory:card-retention",
+    outcome: "correct",
+    confidence: 1,
+    now: 100,
+    retentionPrediction: prediction,
+    retentionEvaluation: evaluation,
+    retentionCalibrationOptions: calibrationOptions,
+    retentionCalibrationUpdate: calibrationUpdate
+  });
+  assert.equal(completed.status, "completed");
+  const event = completed.events.find((entry) => entry.type === "first-pass-outcome-recorded");
+  assert.deepEqual(event.retentionPrediction, prediction);
+  assert.deepEqual(event.retentionEvaluation, evaluation);
+  assert.deepEqual(event.retentionCalibrationOptions, calibrationOptions);
+  assert.deepEqual(event.retentionCalibrationUpdate, calibrationUpdate);
+});
+
 check("repair sweep includes partial and meaningfully uncertain correct outcomes", () => {
   let session = startLearningSession(createLearningSession({
     id: "session-3", planSession: plannedSession, now: 100
