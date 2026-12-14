@@ -32,4 +32,4 @@ There is **not yet a maintained live-network acceptance suite** for real board a
 
 ## Learning-allocation policy scope
 
-The new learning-allocation suites test pure foundations only. They do not claim that exam-question capture, durable question-attempt storage, Memory session stopping or micro-session UI has shipped. See \`docs/LEARNING-ALLOCATION-ARCHITECTURE.md\` for the intended boundaries and next integration work.
+The learning-allocation suites cover pure policies plus the current local question-bank persistence boundary. They do not claim that question capture, answering/marking UI, live adaptive selection, Memory session stopping or micro-session UI has shipped. Cloudflare Worker acceptance of the new exam collections is still unverified. See \`docs/LEARNING-ALLOCATION-ARCHITECTURE.md\` for the intended boundaries and next integration work.
