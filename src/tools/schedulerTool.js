@@ -1,6 +1,16 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
+import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
+import {
+  DEFAULT_RETENTION_CALIBRATION_OPTIONS,
+  evaluateRetentionPrediction,
+  updateRetentionCalibration
+} from "./retentionCalibrationPolicy.js";
+import {
+  getRetentionCalibrationState,
+  rebuildRetentionCalibrationStates
+} from "./retentionCalibrationHistory.js";
 import {
   createLearningSession,
   startLearningSession,
@@ -67,6 +77,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     questionAttempts: [],
     memoryEvidence: [],
     sessions: [],
+    retentionCalibrationStates: new Map(),
+    retentionCalibrationDiagnostics: null,
     selectedSubjectId: String(context.subjectId || ""),
     currentSessionId: null,
     latestPlan: null,
