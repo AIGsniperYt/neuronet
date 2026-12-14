@@ -1116,14 +1116,58 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   async function exportDecisionTrace() {
-    const sessions = await getAllLearningSessions();
+    const [sessions, memoryEvidence, questionAttempts] = await Promise.all([
+      getAllLearningSessions(),
+      getAllLearningEvidence(),
+      getAllExamQuestionAttempts()
+    ]);
+    const sessionIds = new Set(sessions.map((session) => String(session.id)));
+    const linkedMemoryEvidence = (memoryEvidence || [])
+      .filter((record) => sessionIds.has(String(record.sessionId)))
+      .map((record) => ({
+        id: record.id,
+        occurredAt: record.occurredAt,
+        sessionId: record.sessionId,
+        target: record.target,
+        action: record.action,
+        outcome: record.outcome,
+        memoryBefore: record.memoryBefore,
+        memoryAfter: record.memoryAfter,
+        profileDelta: record.profileDelta,
+        context: record.context,
+        interpretation: record.interpretation,
+        provenance: record.provenance
+      }));
+    const linkedExamAttempts = (questionAttempts || [])
+      .filter((record) => sessionIds.has(String(record.sessionId)))
+      .map((record) => ({
+        id: record.id,
+        occurredAt: record.occurredAt,
+        sessionId: record.sessionId,
+        target: record.target,
+        questionVersion: record.questionVersion,
+        attempt: record.attempt,
+        timing: record.timing,
+        outcome: record.outcome,
+        parts: record.parts,
+        context: record.context,
+        provenance: record.provenance
+      }));
     const payload = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportType: "neuronet-scheduler-decision-history",
       exportedAt: new Date().toISOString(),
-      description: "Scheduler planning inputs, policy versions, item-level score factors, evidence references, session outcomes and append-only session events. Learning content is referenced by stable IDs and is not copied into this export.",
+      description: "Scheduler planning inputs, policy versions, item-level score factors, evidence references, session outcomes and source attempt evidence. Prompts, mark schemes, written responses and review notes are intentionally omitted; stable learning-object IDs are preserved.",
       sessionCount: sessions.length,
-      sessions
+      evidenceCounts: {
+        memoryAttempts: linkedMemoryEvidence.length,
+        examAttempts: linkedExamAttempts.length
+      },
+      sessions,
+      sourceEvidence: {
+        memoryAttempts: linkedMemoryEvidence,
+        examAttempts: linkedExamAttempts
+      }
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json"
