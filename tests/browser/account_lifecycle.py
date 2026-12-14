@@ -403,6 +403,38 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqBuildMixedPlan").click()
     await page.locator("#eqMixedPlanList").wait_for(state="visible")
     mixed_text = await page.locator("#eqMixedPlanList").inner_text()
+    mixed_summary = await page.locator("#eqMixedPlanSummary").inner_text()
+    mixed_status = await page.locator("#eqStatus").inner_text()
+    memory_diagnostics = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const subjects = await db.getSubjects();
+          const cards = await db.getAllCards();
+          const nodes = await db.getAllNodes();
+          const selectedId = document.querySelector("#eqSubjectFilter")?.value || "";
+          const selected = subjects.find((item) => item.id === selectedId);
+          return {
+            selectedId,
+            selectedKey: selected?.key || null,
+            matchingCards: selected ? cards.filter((card) => card.deck === selected.key).map((card) => ({
+              id: card.id, deck: card.deck, nextReview: card.meta?.nextReview
+            })) : [],
+            dueCards: selected ? (await db.getDueCardsForDeck(selected.key, { limit: 999 })).map((card) => ({
+              id: card.id, deck: card.deck, nextReview: card.meta?.nextReview
+            })) : [],
+            matchingAnalyses: selected ? nodes.filter((node) => node.type === "analysis" && (node.subject === selected.key || node.subjectId === selected.id)).map((node) => ({
+              id: node.id, subject: node.subject, subjectId: node.subjectId, nextReview: node.meta?.nextReview
+            })) : []
+          };
+        }"""
+    )
+    print("DEBUG mixed-only preview:", {
+        "summary": mixed_summary,
+        "status": mixed_status,
+        "filter": await page.locator("#eqSubjectFilter").input_value(),
+        "list": mixed_text,
+        "memory": memory_diagnostics
+    })
     assert "What is active transport?" in mixed_text, mixed_text
     assert "Paper 1" in mixed_text and "Q4" in mixed_text, mixed_text
     assert "Explain membrane transport" in mixed_text, mixed_text
