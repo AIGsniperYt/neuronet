@@ -360,6 +360,12 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
     await page.wait_for_timeout(120)
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
+    await page.locator('#eqAttemptForm textarea[name="responseText"]').fill(
+        "ATP hydrolysis releases energy, allowing the cell to move substances against the concentration gradient."
+    )
+    await page.locator('#eqAttemptForm textarea[name="reviewNotes"]').fill(
+        "I need to connect ATP hydrolysis to the transport protein more precisely."
+    )
     await page.locator("#eqAwardedMarks").fill("2")
     await page.locator("#eqMarkingSource").select_option("official-mark-scheme")
     await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
@@ -387,6 +393,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert first_attempt["timing"]["answeringTimeMs"] >= 100, first_attempt
     assert first_attempt["timing"]["markingDwellMs"] >= 100, first_attempt
     assert first_attempt["parts"][0]["awardedMarks"] == 1, first_attempt
+    assert "ATP hydrolysis releases energy" in first_attempt["responseText"], first_attempt
+    assert "transport protein" in first_attempt["reviewNotes"], first_attempt
 
     await page.locator('#eqDetail [data-action="edit"]').click()
     await page.locator("#eqPrompt").fill(
