@@ -314,8 +314,41 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.goto(base_url + "/")
     await assert_ready(page, account_id)
 
+    subject = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const biology = await db.addSubject({ name: "Biology", level: "A-level" });
+          await db.addCard({
+            id: "mixed-preview-biology-card",
+            front: "What is active transport?",
+            back: "Movement against a concentration gradient using energy.",
+            deck: biology.key,
+            priority: 5,
+            meta: {
+              nextReview: 0,
+              U: 0.85,
+              S: 0.7,
+              D: 2,
+              reviewCount: 2,
+              recentGrades: ["didnt_know"]
+            }
+          });
+          await db.addNode({
+            id: "mixed-preview-biology-analysis",
+            type: "analysis",
+            title: "Explain membrane transport",
+            analysis: "Connect ATP hydrolysis to the transport protein.",
+            subject: biology.key,
+            subjectId: biology.id,
+            meta: { nextReview: 0, U: 0.75, S: 1, D: 2, reviewCount: 1 }
+          });
+          return { id: biology.id, key: biology.key };
+        }"""
+    )
+
     await page.locator('.tool-btn[data-tool="exam"]').click()
     await page.locator("#eqAddQuestion").wait_for(state="visible", timeout=15_000)
+    await page.locator("#eqSubjectFilter").select_option(subject["id"])
     await page.locator("#eqAddQuestion").click()
     await page.locator("#eqPrompt").fill(
         "Explain how active transport moves substances across a cell membrane."
@@ -332,6 +365,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator('input[name="examBoard"]').fill("AQA")
     await page.locator('input[name="qualification"]').fill("A-level")
     await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
+    await page.locator('input[name="topicIds"]').fill("membranes")
     await page.locator('input[name="questionNumber"]').fill("4")
     await page.locator('input[name="questionSourceLabel"]').fill("Official question paper")
     await page.locator('input[name="markSchemeSourceLabel"]').fill("Official mark scheme")
@@ -359,6 +393,22 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqBuildPracticeQueue").click()
     await page.locator("#eqPracticeList .eq-practice-item").wait_for(state="visible")
     assert "Not yet attempted" in await page.locator("#eqPracticeList").inner_text()
+
+    await page.locator("#eqMixedSessionPanel").evaluate("(node) => node.open = true")
+    await page.locator("#eqStudyAvailableMinutes").fill("30")
+    await page.locator("#eqStudySessionMinutes").fill("5")
+    await page.locator("#eqStudyBreakAfterMinutes").fill("5")
+    await page.locator("#eqStudyBreakMinutes").fill("2")
+    await page.locator("#eqBuildMixedPlan").click()
+    await page.locator("#eqMixedPlanList").wait_for(state="visible")
+    mixed_text = await page.locator("#eqMixedPlanList").inner_text()
+    assert "What is active transport?" in mixed_text, mixed_text
+    assert "Paper 1" in mixed_text and "Q4" in mixed_text, mixed_text
+    assert "Explain membrane transport" in mixed_text, mixed_text
+    assert "Needs a duration estimate" in mixed_text, mixed_text
+    assert "Suggested recovery" in mixed_text, mixed_text
+    mixed_summary = await page.locator("#eqMixedPlanSummary").inner_text()
+    assert "without a time estimate" in mixed_summary, mixed_summary
 
     await page.get_by_text("Reveal mark scheme").click()
     assert "ATP supplies energy" in await page.locator(".eq-mark-scheme").inner_text()
