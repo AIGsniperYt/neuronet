@@ -491,8 +491,31 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert history["question"]["contentHistory"][0]["prompt"] == first_question_text
     assert history["attempts"][0]["questionVersion"] == 1
     assert history["question"]["contentVersion"] == 2
+
+    # Today exposes a separate optional entry point; it does not alter the
+    # required task checklist. The launcher carries the most-relevant due
+    # review subject into the session-preview surface.
+    await page.evaluate("window.__neuronetReturnToLaunchpad?.()")
+    await page.locator("#dashPlanSession").wait_for(state="visible", timeout=15_000)
+    await page.locator("#dashPlanSession").click()
+    await page.locator("#eqAddQuestion").wait_for(state="visible", timeout=15_000)
+    assert await page.locator("#eqSubjectFilter").input_value() == subject["id"]
+    assert await page.locator("#eqPracticePanel").evaluate("(node) => node.open")
+    assert await page.locator("#eqMixedSessionPanel").evaluate("(node) => node.open")
+
+    # Memory-only previews remain available without an exam-question scope.
+    await page.locator("#eqMixedContentMode").select_option("memory-only")
+    await page.locator("#eqStudyAvailableMinutes").fill("20")
+    await page.locator("#eqStudySessionMinutes").fill("10")
+    await page.locator("#eqBuildMixedPlan").click()
+    mixed_text = await page.locator("#eqMixedPlanList").inner_text()
+    assert "What is active transport?" in mixed_text, mixed_text
+    assert "Explain membrane transport" in mixed_text, mixed_text
+    assert "Describe how ATP provides energy for active transport" not in mixed_text, mixed_text
+    assert "without a time estimate" in await page.locator("#eqMixedPlanSummary").inner_text()
+
     assert not browser_errors, browser_errors
-    print("PASS: question capture, separate answer/marking timing, attempt history and content-version edits")
+    print("PASS: question capture, mixed exam/Memory preview, Today launch and Memory-only preview")
 
     await context.close()
 
