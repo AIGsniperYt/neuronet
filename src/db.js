@@ -5099,6 +5099,7 @@ function normalizeStoredExamQuestionAttempt(record) {
     exposure: record.attempt?.exposure,
     answeringTimeMs: record.timing?.answeringTimeMs,
     markingDwellMs: record.timing?.markingDwellMs,
+    plannedDurationMs: record.timing?.plannedDurationMs,
     confidence: record.outcome?.confidence,
     awardedMarks: record.outcome?.awardedMarks,
     availableMarks: record.outcome?.availableMarks,
