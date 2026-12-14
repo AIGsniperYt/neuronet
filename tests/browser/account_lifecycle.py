@@ -455,9 +455,12 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
 
     await page.wait_for_timeout(120)
     await page.locator('#eqDetail [data-action="answer-timer"]').click()
-    # The UI stops answering when marking begins, so measure these phases in
-    # sequence and independently. Keep answer time above the 500 ms trust gate.
-    await page.wait_for_timeout(650)
+    # Wait for the UI's own elapsed-time display to prove the answer phase
+    # crossed the policy's 500 ms trust threshold before stopping it.
+    await page.wait_for_function(
+        "() => document.querySelector('#eqAnswerTimer')?.textContent.includes('1s · running')",
+        timeout=5_000
+    )
     await page.locator('#eqDetail [data-action="answer-timer"]').click()
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
     await page.wait_for_timeout(120)
@@ -498,7 +501,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     first_attempt = saved["attempts"][0]
     assert first_attempt["questionVersion"] == 1, first_attempt
     assert first_attempt["outcome"]["awardedMarks"] == 2, first_attempt
-    assert first_attempt["timing"]["answeringTimeMs"] >= 100, first_attempt
+    assert first_attempt["timing"]["answeringTimeMs"] >= 500, first_attempt
     assert first_attempt["timing"]["markingDwellMs"] >= 100, first_attempt
     assert first_attempt["timing"]["plannedDurationMs"] == 240000, first_attempt
     assert first_attempt["parts"][0]["awardedMarks"] == 1, first_attempt
