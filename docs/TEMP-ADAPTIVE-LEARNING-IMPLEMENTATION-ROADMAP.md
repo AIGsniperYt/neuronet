@@ -10,6 +10,7 @@
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
 **Latest verified code head:** dee46cbdaf2c8a802814d9f09449b475aaa278b0 (PR #24 subsequently advanced to 7dd299495d223850b091013028e0d3e98a8c7039 with an architecture-documentation update). On 14 December 2026, frontend workflow run #49395684791 passed: **845 model assertions, 0 failures**, the IndexedDB/browser-storage suite passed, and all real-browser account-lifecycle checks passed, including Scheduler creation, persistence, reload/resume and exact analysis launch. Qt package run #49395684767 passed on Ubuntu 24.04 and 26.04. Backend PR #10's Worker tests passed on its current draft head. The frontend and backend PRs remain unmerged/undeployed; no live cloud round-trip is claimed.
+**Latest implementation update:** unresolved future obligations now feed back into later Scheduler plans. The first implementation deduplicates by stable target, retains source sessions/reasons, honours the selected subject/topic/specification/paper scope, leaves unestimated work visible and suppresses obligations after later strong activity-specific success. This retirement gate is provisional and not equivalent to durable mastery.
 
 ---
 
@@ -566,7 +567,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 ## Phase 5 — unified priority resolution
 
 - [x] Define a common mixed-activity candidate shape while retaining activity-specific evidence and meaning.
-- [x] Bring due Memory candidates and scoped exam-question coverage/weakness candidates into one plan; deferred session obligations are persisted.
+- [x] Bring due Memory candidates, scoped exam-question coverage/weakness candidates and unresolved future obligations into later plans; preserve their source rationale and deduplicate targets.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
@@ -611,6 +612,7 @@ Verified on code head dee46cbdaf2c8a802814d9f09449b475aaa278b0:
 - [x] Persist in-flight progress across page reloads/tool transitions.
 - [x] Run a shuffled repair sweep for incorrect, partial and meaningfully uncertain work; exam partial marks require an explicit repair decision rather than repeating the whole question automatically.
 - [x] Bound retries; unresolved work becomes a persisted future obligation.
+- [x] Feed unresolved obligations from prior sessions back into later plans, deduplicate by target, respect selected scope, and retire only after later strong activity-specific evidence.
 - [ ] Diagnose/retry question parts or skills where appropriate instead of repeating whole questions indiscriminately.
 - [ ] Keep answer time, marking dwell, feedback review and breaks separate.
 - [x] Allow pause, stop, defer and override; preserve the resulting session state.
