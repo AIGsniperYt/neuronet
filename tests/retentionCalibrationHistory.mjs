@@ -94,6 +94,41 @@ export async function run() {
     assert.deepEqual(rebuilt.adjustmentHistory, state.adjustmentHistory);
   });
 
+  check("delayed session writes replay calibration in observation chronology", () => {
+    const early = evaluated("chronological-early", "card-a", 0.9, 0, 10000);
+    const late = evaluated("chronological-late", "card-a", 0.9, 1, 20000);
+    const options = { minimumEffectiveObservations: 3, ewmaAlpha: 0.25 };
+    let expected = createRetentionCalibrationState({
+      target: { kind: "card", id: "card-a" }
+    });
+    expected = updateRetentionCalibration(expected, early, options).state;
+    expected = updateRetentionCalibration(expected, late, options).state;
+
+    const replay = rebuildRetentionCalibrationStates([{
+      id: "delayed-session",
+      events: [
+        {
+          type: "first-pass-outcome-recorded",
+          at: 40000,
+          retentionEvaluation: late,
+          retentionCalibrationOptions: options
+        },
+        {
+          type: "first-pass-outcome-recorded",
+          at: 50000,
+          retentionEvaluation: early,
+          retentionCalibrationOptions: options
+        }
+      ]
+    }]);
+    const actual = getRetentionCalibrationState(replay, {
+      kind: "card",
+      id: "card-a"
+    });
+    assert.equal(actual.calibrationErrorEwma, expected.calibrationErrorEwma);
+    assert.equal(replay.diagnostics.replayedEvaluations, 2);
+  });
+
   check("calibration history remains isolated by target", () => {
     const targetA = evaluated("p-a", "card-a", 0.9, 0, 10000);
     const targetB = evaluated("p-b", "card-b", 0.9, 1, 10000);
