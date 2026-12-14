@@ -203,6 +203,25 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return (subject ? subject + " · " : "") + "Micro-session" + index;
   }
 
+  function renderDecisionTrace(item) {
+    const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons : [];
+    const inputs = item?.decisionInputs;
+    if (!reasons.length && !inputs) return "";
+    const rows = reasons.map((reason) =>
+      '<div class="scheduler-note"><strong>' + escapeHtml(reason.label || reason.code || "Factor") +
+      "</strong> · contribution " +
+      escapeHtml(reason.contribution == null ? "not quantified" : Number(reason.contribution).toFixed(4)) +
+      (reason.rawContribution == null ? "" : " · raw " + escapeHtml(Number(reason.rawContribution).toFixed(4))) +
+      "</div>"
+    ).join("");
+    const snapshot = inputs
+      ? '<details class="scheduler-note"><summary>Inspect numerical decision trace</summary>' +
+        '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:320px;overflow:auto">' +
+        escapeHtml(JSON.stringify(inputs, null, 2)) + "</pre></details>"
+      : "";
+    return rows + snapshot;
+  }
+
   function itemLabel(item) {
     if (item.activity === "exam-question") {
       const question = state.questions.find((record) => record.id === item.targetId);
@@ -316,7 +335,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           '</strong><span>' + escapeHtml(item.kind) + " · ~" +
           escapeHtml(durationLabel(item.estimatedDurationMs)) + " · " +
           escapeHtml(priority + adjustment) + "</span></div>" +
-          '<div class="scheduler-note">' + escapeHtml(item.selectionReason) + "</div>";
+          '<div class="scheduler-note">' + escapeHtml(item.selectionReason) + "</div>" +
+          renderDecisionTrace(item);
       }).join("");
       blocks.push(
         '<article class="scheduler-session-card">' +
@@ -474,7 +494,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       '<p class="scheduler-note">Priority: ' + escapeHtml(Number(current.relativePriority ?? 0.5).toFixed(2)) +
       ' relative within its activity; native score ' + escapeHtml(current.nativePriorityScore == null ? "unavailable" : Number(current.nativePriorityScore).toFixed(2)) +
       (current.strategicAdjustment ? '; exam-practice adjustment +' + escapeHtml(Number(current.strategicAdjustment).toFixed(2)) : "") +
-      ".</p></div>" +
+      ".</p>" + renderDecisionTrace(current) + "</div>" +
       '<div class="scheduler-actions">' +
       '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' +
       escapeHtml(current.id) + '" data-tool="' + openContext + '">' + activityLabel + "</button>" +
@@ -806,6 +826,24 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             activityMode,
             examMode,
             examScope,
+            planningInputs: {
+              activityMode,
+              examMode,
+              examScope: { ...examScope },
+              availableMinutes,
+              sessionTargetMinutes: sessionMinutes,
+              recoveryBreakAfterMinutes: breakAfter,
+              recoveryBreakLengthMinutes: breakLength
+            },
+            policyVersions: {
+              mixedLearningSession: plan.policyVersion,
+              crossActivityPriority: plan.priorityResolution.version,
+              memoryPriority: 1,
+              examQuestionSelection: 1,
+              microSessionAllocation: 1,
+              learningSessionLifecycle: 1
+            },
+            budgetSnapshot: { ...plan.budget },
             selfReportedAvailableMs: availableMinutes * 60000,
             observedCapacityMedianMs: plan.budget.historicalMedianMs,
             capacityHistoryDays: plan.budget.historyDays,
