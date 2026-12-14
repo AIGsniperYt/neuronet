@@ -38,6 +38,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   const el = {
     subject: $("schedulerSubject"),
     activities: $("schedulerActivities"),
+    examMode: $("schedulerExamMode"),
+    topicIds: $("schedulerTopicIds"),
+    specificationRefs: $("schedulerSpecificationRefs"),
+    paperId: $("schedulerPaperId"),
     available: $("schedulerAvailable"),
     target: $("schedulerTarget"),
     breakAfter: $("schedulerBreakAfter"),
@@ -467,6 +471,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const activityMode = el.activities?.value || "mixed";
     const includeMemory = activityMode !== "exam-only";
     const includeExam = activityMode !== "memory-only";
+    const examMode = el.examMode?.value || "mixed";
+    const examScope = {
+      subjectId: subject.id,
+      topicIds: list(el.topicIds?.value),
+      specificationRefs: list(el.specificationRefs?.value),
+      paperId: String(el.paperId?.value || "").trim()
+    };
     const availableMinutes = Number(el.available?.value);
     const sessionMinutes = Number(el.target?.value);
     if (!Number.isFinite(availableMinutes) || availableMinutes <= 0) {
@@ -507,8 +518,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       questions: includeExam ? state.questions : [],
       attempts: includeExam ? state.questionAttempts : [],
-      examScope: includeExam ? { subjectId: subject.id } : {},
-      examMode: "mixed",
+      examScope: includeExam ? examScope : {},
+      examMode,
       durationEstimateByQuestionId: durationEstimates,
       selfReportedAvailableMs: availableMinutes * 60000,
       historicalDailySamples: [],
@@ -532,6 +543,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           subjectKey: subject.key,
           planning: {
             activityMode,
+            examMode,
+            examScope,
             selfReportedAvailableMs: availableMinutes * 60000,
             sessionTargetMs: sessionMinutes * 60000,
             maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
