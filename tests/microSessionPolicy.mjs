@@ -111,7 +111,11 @@ export async function run() {
       ]
     });
     assert.equal(plan.scheduledItemCount, 1);
-    assert.deepEqual(plan.deferred, [{ id: "second", reason: "daily-study-budget-exhausted" }]);
+    assert.equal(plan.deferred.length, 1);
+    assert.equal(plan.deferred[0].id, "second");
+    assert.equal(plan.deferred[0].reason, "daily-study-budget-exhausted");
+    assert.equal(plan.deferred[0].priorityScore, 1);
+    assert.equal(plan.deferred[0].estimatedDurationMs, 3 * minute);
   });
 
   check("duplicates are removed and invalid-duration items are not scheduled", () => {
