@@ -223,6 +223,19 @@ export function harmonizeMixedActivityPriorities(candidates = [], {
       strategicAdjustment,
       futureObligationAdjustment,
       priorityScore,
+      decisionInputs: {
+        ...(candidate.decisionInputs && typeof candidate.decisionInputs === "object"
+          ? candidate.decisionInputs
+          : {}),
+        crossActivity: {
+          method: "within-activity-percentile",
+          nativePriorityScore,
+          relativePriority,
+          examFocusBonus: strategicAdjustment,
+          futureObligationBonus: futureObligationAdjustment,
+          finalPriorityScore: priorityScore
+        }
+      },
       selectionReason: [
         candidate.selectionReason,
         "Cross-activity rank " + relativePriority.toFixed(2) + "; " + adjustmentText
