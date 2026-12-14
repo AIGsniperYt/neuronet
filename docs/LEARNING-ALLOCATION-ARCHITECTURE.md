@@ -80,20 +80,26 @@ A progress acknowledgement needs stronger evidence than a faster stopwatch readi
 
 This is a per-learner estimate. A question's marks or generic difficulty may inform a prior, but neither is a substitute for observed duration.
 
-### Retention prediction and prediction-error calibration — experimental pure foundations
+### Retention prediction and the in-application adaptation loop — experimental integration
 
-**src/tools/retentionPredictionModel.js** now supplies a first interpretable recall-forecast baseline. It derives survival observations from Memory evidence without relabelling S/D/U as probabilities:
+**src/tools/retentionPredictionModel.js** supplies an interpretable recall-forecast baseline. It derives survival observations from Memory evidence without relabelling S/D/U as probabilities:
 - a learner-reported `easy` retrieval after a previous confident retrieval is right-censored evidence: recall still succeeded at that elapsed interval;
 - a subsequent `kinda` or `didnt_know` is interval-censored evidence that confident retrieval was lost sometime between the last confident retrieval and the observed failure;
 - repeated failures in the same unresolved interval are not counted as independent forgetting events; a later confident retrieval establishes the next interval anchor;
-- an item-specific exponential survival rate is fitted from these observations and, where peer evidence exists, regularised toward a pooled rate from other targets of the same Memory target kind;
-- the forecast is (P(\text{confident retrieval at }t)=e^{-\lambda t}), with a constant-hazard assumption. Partial `kinda` evidence currently receives a provisional weight of 0.5.
+- an item-specific exponential survival rate is fitted from these observations and, where peer evidence exists, regularised toward a pooled rate from other targets with the same Memory kind, subject and retrieval action where that context is known;
+- the forecast is (P(\text{confident retrieval at }t)=e^{-\lambda t}), with a constant-hazard assumption. Partial `kinda` evidence currently maps to a provisional recall value of 0.5 and evidence weight of 0.5.
 
-The model only uses evidence available at forecast time, requires a previous confident-retrieval anchor and sufficient successful/failure evidence, and returns unavailable rather than fabricating a probability when those conditions are not met. It records model version, evidence references, half-life, rate, pooling scope and assumptions. It is a simple baseline to challenge against more flexible survival curves and real learner trajectories, not a validated final forgetting law.
+The model only uses evidence available at forecast time, requires a previous confident-retrieval anchor and sufficient successful/failure evidence, and returns unavailable rather than fabricating a probability when those conditions are not met. It records model version, evidence references, half-life, rate, context/pooling scope and assumptions. It is a baseline to challenge against more flexible survival curves and real learner trajectories, not a validated final forgetting law.
 
-**src/tools/retentionCalibrationPolicy.js** provides a separate, testable item-local prediction-error calibration engine. It records forecast time, target/context, model/policy version and assumptions; compares later activity-mapped outcomes only within the configured forecast-time window; uses explicit evidence-quality weights; smooths prediction error; waits for sufficient effective evidence; bounds interval-multiplier updates; and records the full before/after adjustment and convergence/revisited-value history.
+**src/tools/retentionSessionAdapter.js** connects this model to the Scheduler's Memory first-pass event:
+1. It finds the most recent available, not-yet-evaluated forecast for that target.
+2. It compares the forecast with the next actual Memory grade at the observed retrieval time. The current provisional mapping is `easy → 1.0`, `kinda → 0.5`, and `didnt_know → 0.0`, with explicit evidence weights of 1.0, 0.5 and 1.0 respectively.
+3. It updates the target-local calibration state only when the evaluation is comparable and sufficient effective evidence has accumulated.
+4. It creates a new forecast for the next review time proposed by Memory's existing post-attempt state (`memoryAfter.nextReview`), using the updated item-local interval multiplier.
 
-These are now complementary pure foundations, but they are **not yet integrated into live Memory scheduling or SRS**. Forecast persistence at actual session start, mapping of activity-specific outcomes to the forecast target, use of last-confident/first-failure intervals, calibration of partial/confident grades, cohort/context effects and longitudinal evaluation are still required. Existing SRS formulas and live review scheduling remain unchanged.
+The forecast, prior evaluation, calibration options and before/after parameter summary are stored in the same append-only first-pass event. This ensures the record exists even when the last item completes the session and terminal records become immutable. Scheduler displays the forecast/evaluation/update history in an expandable section and includes it in JSON decision-history export. **src/tools/retentionCalibrationHistory.js** deterministically rebuilds item-local state from saved session events in observed-time order, so the derived calibration state is reconstructable rather than an opaque cache.
+
+The calibration multiplier changes the *next experimental forecast's time scale only*. It does not alter the live Memory SRS interval or due date. The exponential constant-hazard assumption, grade-to-probability mapping, partial-recall weight, one-hour timing comparability window and context pooling remain provisional. This is the first usable in-app parameter-adaptation loop, not a validated memory model. Longer-term evaluation, alternative survival curves, broader learner/context factors and developer-led model improvements remain essential.
 
 ## 4. Finite session repair
 
