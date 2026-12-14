@@ -989,10 +989,10 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
     await page.locator("#schedulerRefresh").click()
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        "() => {
+        """() => {
           const status = document.querySelector('#schedulerStatus')?.textContent || '';
           return status.includes('Prepared') || status.includes('No timed sessions');
-        }",
+        }""",
         timeout=15_000
     )
     second_plan = await page.locator("#schedulerPlanList").inner_text()
