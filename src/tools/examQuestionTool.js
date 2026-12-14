@@ -1,5 +1,7 @@
 import { createExamQuestionAttemptEvidence } from "./examQuestionEvidence.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
+import { estimateQuestionDurationMs } from "./attemptTimingPolicy.js";
+import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 
 // First local-first question-bank surface. Question content is saved once; each
 // attempt is appended separately and pinned to the exact content version shown.
@@ -10,7 +12,11 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     saveExamQuestion,
     archiveExamQuestion,
     persistExamQuestionAttempt,
-    getSubjects
+    getSubjects,
+    getDueCardsForDeck,
+    getDueAnalysisNodesForSubject,
+    getLearnerProfile,
+    getMemoryEtaHistory
   } = deps;
   const root = document.getElementById("examQuestionTool");
   if (!root) return;
@@ -53,7 +59,15 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     buildPractice: $("eqBuildPracticeQueue"),
     clearPractice: $("eqClearPracticeQueue"),
     practiceSummary: $("eqPracticeSummary"),
-    practiceList: $("eqPracticeList")
+    practiceList: $("eqPracticeList"),
+    studyAvailableMinutes: $("eqStudyAvailableMinutes"),
+    studySessionMinutes: $("eqStudySessionMinutes"),
+    studyBreakAfterMinutes: $("eqStudyBreakAfterMinutes"),
+    studyBreakMinutes: $("eqStudyBreakMinutes"),
+    buildMixedPlan: $("eqBuildMixedPlan"),
+    clearMixedPlan: $("eqClearMixedPlan"),
+    mixedPlanSummary: $("eqMixedPlanSummary"),
+    mixedPlanList: $("eqMixedPlanList")
   };
 
   const state = {
@@ -72,6 +86,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     markingDwellMs: null,
     practiceQueue: null,
     practiceConfig: null,
+    mixedPlan: null,
+    mixedMemoryRecords: [],
     disposed: false
   };
   let statusTimer = null;
