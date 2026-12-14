@@ -710,29 +710,54 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function collectHistoricalDailySamples({ windowDays = 30 } = {}) {
     const now = Date.now();
     const cutoff = now - Math.max(1, Number(windowDays) || 30) * 86400000;
-    const linkedSessionIds = new Set(
-      state.sessions
-        .filter((session) => ["active", "paused", "completed", "stopped"].includes(session.status))
-        .map((session) => String(session.id))
-    );
     const byDate = new Map();
 
-    const add = (occurredAt, durationMs, sessionId) => {
+    const add = (occurredAt, answeringMs, reviewMs, sessionId, activity) => {
       const timestamp = Number(occurredAt);
-      const duration = Number(durationMs);
       // Include real work completed in either Scheduler sessions or the
       // existing standalone Memory/Exam workflows. A missing session ID cannot
       // establish that the duration belongs to a genuine learning activity.
       if (!sessionId) return;
       if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now + 60000) return;
-      if (!Number.isFinite(duration) || duration < 500 || duration > 4 * 60 * 60 * 1000) return;
+      const validDuration = (value) => {
+        const duration = Number(value);
+        return Number.isFinite(duration) && duration >= 500 && duration <= 4 * 60 * 60 * 1000
+          ? duration
+          : 0;
+      };
+      const answer = validDuration(answeringMs);
+      const review = validDuration(reviewMs);
+      if (answer + review <= 0) return;
+
       const date = new Date(timestamp);
       const key = [
         date.getFullYear(),
         String(date.getMonth() + 1).padStart(2, "0"),
         String(date.getDate()).padStart(2, "0")
       ].join("-");
-      byDate.set(key, (byDate.get(key) || 0) + duration);
+      const sample = byDate.get(key) || {
+        date: key,
+        productiveStudyMs: 0,
+        answeringMs: 0,
+        reviewMs: 0,
+        memoryAnsweringMs: 0,
+        memoryReviewMs: 0,
+        examAnsweringMs: 0,
+        examReviewMs: 0,
+        evidenceCount: 0
+      };
+      sample.productiveStudyMs += answer + review;
+      sample.answeringMs += answer;
+      sample.reviewMs += review;
+      if (activity === "memory") {
+        sample.memoryAnsweringMs += answer;
+        sample.memoryReviewMs += review;
+      } else {
+        sample.examAnsweringMs += answer;
+        sample.examReviewMs += review;
+      }
+      sample.evidenceCount += 1;
+      byDate.set(key, sample);
     };
 
     for (const evidence of state.memoryEvidence) {
@@ -742,22 +767,22 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         evidence.outcome?.responseTimeMsUsedForSrs
       );
       const reviewMs = Number(evidence.outcome?.answerReviewDwellMs ?? 0);
-      if (Number.isFinite(responseMs) && responseMs > 0) {
-        add(evidence.occurredAt, responseMs + (Number.isFinite(reviewMs) ? Math.max(0, reviewMs) : 0), evidence.sessionId);
-      }
+      add(evidence.occurredAt, responseMs, reviewMs, evidence.sessionId, "memory");
     }
 
     for (const attempt of state.questionAttempts) {
       add(
         attempt.occurredAt,
         attempt.timing?.answeringTimeMs,
-        attempt.sessionId
+        attempt.timing?.markingDwellMs,
+        attempt.sessionId,
+        "exam"
       );
     }
 
     return [...byDate.entries()]
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([date, productiveStudyMs]) => ({ date, productiveStudyMs }));
+      .map(([, sample]) => sample);
   }
 
   async function buildPlan() {
@@ -864,6 +889,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               learningSessionLifecycle: 1
             },
             budgetSnapshot: { ...plan.budget },
+            historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
             selfReportedAvailableMs: availableMinutes * 60000,
             observedCapacityMedianMs: plan.budget.historicalMedianMs,
             capacityHistoryDays: plan.budget.historyDays,
