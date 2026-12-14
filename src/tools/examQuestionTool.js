@@ -564,6 +564,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
 
   async function buildMixedSessionPreview() {
     try {
+      // Give the learner immediate feedback while local history and candidate
+      // estimates are being collected. The build itself is asynchronous.
+      if (el.mixedPlanSummary) el.mixedPlanSummary.textContent = "Building mixed session…";
+      if (el.mixedPlanList) el.mixedPlanList.innerHTML = "";
+      setStatus("Building mixed study session…");
+
       const includeExamQuestions = el.mixedContentMode?.value !== "memory-only";
       if (includeExamQuestions && !state.practiceConfig && !buildPracticeQueue()) return;
       const selected = includeExamQuestions
