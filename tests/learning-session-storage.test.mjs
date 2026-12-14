@@ -141,6 +141,71 @@ test("saving progress appends events and cannot rewrite existing history", async
   await assert.rejects(db.saveLearningSession(silentMutation), /must append an audit event/);
 });
 
+test("saved planning context and numerical decision traces cannot be rewritten", async () => {
+  const original = session({
+    context: {
+      subjectId: "biology",
+      planning: {
+        activityMode: "mixed",
+        budgetSnapshot: { suggestedStudyMs: 1200000, basis: "observed-capacity" }
+      }
+    },
+    items: [{
+      ...session().items[0],
+      priorityReasons: [{
+        code: "recent-mark-loss",
+        label: "Recent marks",
+        contribution: 0.3,
+        rawContribution: 12
+      }],
+      decisionInputs: {
+        model: "exam-question-selection",
+        policyVersion: 1,
+        score: 12,
+        evidenceReferences: [{ id: "attempt-1", questionVersion: 2 }]
+      }
+    }]
+  });
+  await db.saveLearningSession(original);
+
+  const appendAuditEvent = (patch) => ({
+    ...original,
+    ...patch,
+    updatedAt: 200,
+    events: [...original.events, { type: "test-audit-update", at: 200 }]
+  });
+
+  await assert.rejects(db.saveLearningSession(appendAuditEvent({
+    context: {
+      ...original.context,
+      planning: {
+        ...original.context.planning,
+        budgetSnapshot: { suggestedStudyMs: 9999999, basis: "invented" }
+      }
+    }
+  })), /planning field cannot be rewritten: context/);
+
+  await assert.rejects(db.saveLearningSession(appendAuditEvent({
+    items: [{
+      ...original.items[0],
+      decisionInputs: { ...original.items[0].decisionInputs, score: 999 }
+    }]
+  })), /decision field cannot be rewritten: exam-question:question-1.decisionInputs/);
+
+  await assert.rejects(db.saveLearningSession(appendAuditEvent({
+    items: [{
+      ...original.items[0],
+      priorityReasons: [{
+        code: "different-factor",
+        label: "Rewritten reason",
+        contribution: 999
+      }]
+    }]
+  })), /decision field cannot be rewritten: exam-question:question-1.priorityReasons/);
+
+  assert.deepEqual(await db.getLearningSession(original.id), original);
+});
+
 test("completed sessions cannot be reopened or changed to another terminal state", async () => {
   const original = session();
   await db.saveLearningSession(original);
