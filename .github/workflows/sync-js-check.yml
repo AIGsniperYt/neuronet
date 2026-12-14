@@ -17,6 +17,7 @@ on:
       - "src/tools/learnerProfilePolicy.js"
       - "src/tools/sessionProgressPolicy.js"
       - "src/tools/examQuestionEvidence.js"
+      - "src/tools/examQuestionModel.js"
       - "src/tools/attemptTimingPolicy.js"
       - "src/tools/sessionRepairPolicy.js"
       - "src/tools/microSessionPolicy.js"
@@ -42,6 +43,7 @@ on:
       - "src/tools/learnerProfilePolicy.js"
       - "src/tools/sessionProgressPolicy.js"
       - "src/tools/examQuestionEvidence.js"
+      - "src/tools/examQuestionModel.js"
       - "src/tools/attemptTimingPolicy.js"
       - "src/tools/sessionRepairPolicy.js"
       - "src/tools/microSessionPolicy.js"
@@ -77,6 +79,7 @@ jobs:
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
           node --input-type=module --check < src/tools/examQuestionEvidence.js
+          node --input-type=module --check < src/tools/examQuestionModel.js
           node --input-type=module --check < src/tools/attemptTimingPolicy.js
           node --input-type=module --check < src/tools/sessionRepairPolicy.js
           node --input-type=module --check < src/tools/microSessionPolicy.js
