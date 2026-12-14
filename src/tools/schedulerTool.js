@@ -594,7 +594,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       '<div class="scheduler-summary">' +
       '<span class="scheduler-stat">' + progress.firstPassCompleted + "/" + session.items.length + " first pass</span>" +
       '<span class="scheduler-stat">' + progress.repairRequired + " repair items</span>" +
-      '<span class="scheduler-stat">' + progress.futureObligationCount + " future obligations</span></div>' +
+      '<span class="scheduler-stat">' + progress.futureObligationCount + " future obligations</span></div>" +
       renderRetentionHistory(session);
     if (!current) {
       const nextPlan = state.sessions.find((item) =>
