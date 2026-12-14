@@ -80,6 +80,20 @@ A progress acknowledgement needs stronger evidence than a faster stopwatch readi
 
 This is a per-learner estimate. A question's marks or generic difficulty may inform a prior, but neither is a substitute for observed duration.
 
+### Retention prediction-error calibration — pure foundation only
+
+**src/tools/retentionCalibrationPolicy.js** now provides a separate, testable calibration engine for a future predictor. It deliberately requires a caller-supplied recall probability and records its forecast time, target, item context, model/policy version and assumptions. It does not claim that existing Memory S/D/U values are already calibrated probabilities.
+
+When an activity outcome is evaluated, the policy:
+- checks whether the observation occurred within the configured window around the forecast time; late/early observations outside that window remain recorded but are not treated as comparable prediction errors;
+- accepts an activity-mapped observed recall probability and explicit evidence-quality weight rather than imposing a generic conversion from marks or Memory grades;
+- maintains a weighted, smoothed prediction-error estimate for the specific target;
+- waits for sufficient effective evidence before adjusting an item-local interval multiplier;
+- bounds each adjustment and the multiplier range, and records prior/new values, evidence, source, time and policy version;
+- records when a parameter value is revisited, which may indicate convergence rather than regression.
+
+This is an independent policy foundation with synthetic tests for overestimation, underestimation, weak evidence, timing mismatch, bounded updates and convergence. It is **not yet integrated into Memory scheduling**: a grounded forecast model, forecast persistence at scheduling time, activity-specific outcome mapping and interval-censored forgetting evidence still need to be designed and evaluated. Existing SRS formulas and live scheduling remain unchanged until that work is validated.
+
 ## 4. Finite session repair
 
 The new module **src/tools/sessionRepairPolicy.js** separates three stages:
