@@ -48,6 +48,13 @@ export async function run() {
     assert.equal(result.candidates[0].priorityScore > result.candidates[1].priorityScore, true);
     assert.equal(result.candidates[0].estimatedDurationMs, 10000);
     assert.equal(result.candidates[0].durationSource, "observed-session-pace");
+    assert.equal(result.candidates[0].decisionInputs.model, "memory-priority");
+    assert.equal(result.candidates[0].decisionInputs.inputs.overdueDays, 8);
+    assert.equal(result.candidates[0].decisionInputs.uncertainty, 0.9);
+    assert.equal(result.candidates[0].decisionInputs.score, result.candidates[0].priorityScore);
+    assert.ok(result.candidates[0].reasons.some((reason) => reason.code === "uncertainty"));
+    assert.ok(Math.abs(result.candidates[0].reasons.reduce((sum, reason) => sum + reason.contribution, 0) -
+      result.candidates[0].priorityScore) < 1e-10);
     assert.match(result.candidates[0].selectionReason, /8 days overdue/);
     assert.match(result.candidates[0].selectionReason, /high uncertainty/);
     assert.equal(result.counts.dueCards, 2);
