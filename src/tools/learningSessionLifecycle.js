@@ -74,6 +74,9 @@ function normalizePlanItem(item, index) {
     futureObligationAdjustment: Number.isFinite(Number(item.futureObligationAdjustment)) ? Number(item.futureObligationAdjustment) : 0,
     futureObligationSources: Array.isArray(item.futureObligationSources) ? [...new Set(item.futureObligationSources.map(String))] : [],
     priorityReasons: Array.isArray(item.priorityReasons) ? item.priorityReasons.map((reason) => ({ ...reason })) : [],
+    decisionInputs: item.decisionInputs && typeof item.decisionInputs === "object"
+      ? JSON.parse(JSON.stringify(item.decisionInputs))
+      : null,
     selectionReason: String(item.selectionReason || "Selected by the learning planner."),
     contentVersion: item.contentVersion == null ? null : Number(item.contentVersion),
     firstPass: null,
