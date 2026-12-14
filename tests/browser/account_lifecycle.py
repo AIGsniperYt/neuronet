@@ -405,6 +405,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     mixed_text = await page.locator("#eqMixedPlanList").inner_text()
     mixed_summary = await page.locator("#eqMixedPlanSummary").inner_text()
     mixed_status = await page.locator("#eqStatus").inner_text()
+    mixed_mode_value = await page.locator("#eqMixedContentMode").input_value()
     memory_diagnostics = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
@@ -432,7 +433,10 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "summary": mixed_summary,
         "status": mixed_status,
         "filter": await page.locator("#eqSubjectFilter").input_value(),
-        "list": mixed_text,
+        "mode": mixed_mode_value,
+        "containsExpectedCard": "What is active transport?" in mixed_text,
+        "containsExpectedAnalysis": "Explain membrane transport" in mixed_text,
+        "repr": repr(mixed_text),
         "memory": memory_diagnostics
     })
     assert "What is active transport?" in mixed_text, mixed_text
