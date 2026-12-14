@@ -62,6 +62,36 @@ export async function run() {
     assert.ok(result.sessions.every((session) => session.items.every((item) => item.selectionReason)));
   });
 
+  check("mixed planning can derive due Memory candidates from existing records without changing SRS", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCards: [
+        {
+          id: "due-card",
+          priority: 4,
+          meta: { nextReview: 0, U: 0.7, reviewCount: 2 }
+        }
+      ],
+      memoryAnalyses: [
+        {
+          id: "due-analysis",
+          meta: { nextReview: 0, U: 0.8, reviewCount: 1 }
+        }
+      ],
+      memoryEtaHistory: [{ actualMs: 60000, graded: 6 }],
+      selfReportedAvailableMs: 10 * minute,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    assert.equal(result.memorySelection.dueCards, 1);
+    assert.equal(result.memorySelection.dueAnalyses, 1);
+    assert.equal(result.memorySelection.unestimatedAnalyses, 1);
+    assert.equal(result.candidateCounts.memory, 2);
+    assert.equal(result.scheduledByActivity.memory, 1);
+    assert.equal(result.unestimated[0].id, "memory:due-analysis");
+    const scheduled = result.sessions.flatMap((session) => session.items);
+    assert.equal(scheduled[0].id, "memory:due-card");
+  });
+
   check("Memory candidates keep the caller's ordering rationale and priority", () => {
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [{
