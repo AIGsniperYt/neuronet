@@ -5618,7 +5618,8 @@ function assertLearningSessionHistoryAppendOnly(previous, next) {
   if (Number(previous.createdAt) !== Number(next.createdAt)) {
     throw new Error("A saved learning session cannot change its creation time.");
   }
-  if (LEARNING_SESSION_TERMINAL_STATUSES.has(previous.status) && next.status !== previous.status) {
+  if (LEARNING_SESSION_TERMINAL_STATUSES.has(previous.status) &&
+      JSON.stringify(previous) !== JSON.stringify(next)) {
     throw new Error("A completed or stopped learning session is immutable.");
   }
   if (Number(next.updatedAt) < Number(previous.updatedAt)) {
@@ -5631,6 +5632,10 @@ function assertLearningSessionHistoryAppendOnly(previous, next) {
     if (JSON.stringify(previous.events[index]) !== JSON.stringify(next.events[index])) {
       throw new Error("Existing learning-session events cannot be edited or reordered.");
     }
+  }
+  if (JSON.stringify(previous) !== JSON.stringify(next) &&
+      next.events.length === previous.events.length) {
+    throw new Error("Every learning-session state change must append an audit event.");
   }
 }
 
