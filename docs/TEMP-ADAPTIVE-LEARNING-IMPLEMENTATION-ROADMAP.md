@@ -9,8 +9,9 @@
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
-**Latest verified code head:** dee46cbdaf2c8a802814d9f09449b475aaa278b0 (PR #24 subsequently advanced to 7dd299495d223850b091013028e0d3e98a8c7039 with an architecture-documentation update). On 14 December 2026, frontend workflow run #49395684791 passed: **845 model assertions, 0 failures**, the IndexedDB/browser-storage suite passed, and all real-browser account-lifecycle checks passed, including Scheduler creation, persistence, reload/resume and exact analysis launch. Qt package run #49395684767 passed on Ubuntu 24.04 and 26.04. Backend PR #10's Worker tests passed on its current draft head. The frontend and backend PRs remain unmerged/undeployed; no live cloud round-trip is claimed.
-**Latest implementation update:** unresolved future obligations now feed back into later Scheduler plans. The first implementation deduplicates by stable target, retains source sessions/reasons, honours the selected subject/topic/specification/paper scope, leaves unestimated work visible and suppresses obligations after later strong activity-specific success. This retirement gate is provisional and not equivalent to durable mastery.
+**Last fully verified code head:** 8841aa268cf01becaba268050c4d653a4d9add5c. On 14 December 2026, frontend workflow run #49412538708 passed the frontend model/schema, IndexedDB and real-browser account-lifecycle suites. Qt workflow run #49412538827 passed on Ubuntu 24.04 and 26.04. These runs verify the code at that head only, not the later audit, capacity and E2E additions.
+**Current feature-branch head at this update:** 27cf84a122326b033670b5a5859d4a57a15d2f37 (draft PR #24). Its latest CI result has not yet been returned; do not describe the newest tranche as green until workflows for this exact head complete. Previous later runs exposed a test-fixture error in timer sequencing and a validation-order expectation; both have been corrected on subsequent commits, but must be rechecked.
+**Latest implementation update:** unresolved future obligations feed back into later Scheduler plans; Memory and exam candidates now retain factor-level decision inputs and source evidence references; deferred/unestimated work keeps its rationale; the Scheduler exports saved decision history as JSON; session storage prevents silent rewrites of planning decisions and prior evidence; historical capacity uses answer-phase time as its current proxy and preserves review/marking dwell separately. These additions are implemented on the draft branch but awaiting full verification on its current head. The obligation-retirement gate remains provisional and is not equivalent to durable mastery.
 
 ---
 
@@ -519,7 +520,7 @@ This sequence is intended to bring the full vision into reality without mistakin
 
 - [x] Verify current PR #24 head, base, ancestry, changed-file set and branch status.
 - [x] Reconcile the implementation tranche against intended scope; keep changes on the feature branch and leave main untouched.
-- [x] Check exact frontend CI and Qt package status; the prior preview race was fixed and real-browser acceptance is green.
+- [ ] Verify frontend CI and Qt package workflows on the current PR #24 head; prior verified runs do not establish that later audit/capacity/E2E changes are green.
 - [x] Verify backend PR #10's Worker allowlist/tests and record that deployment/live round-trip are still unverified.
 - [x] Record current live Memory S/D/U behaviour and the legacy learner-profile heuristic as baselines, not as the target adaptive model.
 - [x] Update the architecture document to distinguish Scheduler v1 from the full rolling-horizon design.
@@ -571,7 +572,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 ## Phase 4 — develop cognitive capacity and workload regulation
 
 - [ ] Separate availability from productive cognitive capacity in the data model and policies.
-- [ ] Combine self-reported availability, observed productive history and recent workload/recovery context.
+- [x] Connect historical daily Memory/Exam answer-phase observations to the Scheduler's soft capacity anchor after four observed days; preserve review/marking dwell separately in the audit sample.
+- [ ] Validate the answer-phase proxy against real learner workload, compare alternative capacity definitions, and combine with recent workload/recovery context.
 - [x] Model multiple manageable sessions rather than a single daily block; a learner can finish one without committing to the whole day.
 - [ ] Develop gradual stretch and bounded adaptation without freezing the learner at historical capacity.
 - [x] Incorporate breaks as optional recovery recommendations, separately from study time, with learner override; defaults remain unvalidated.
@@ -589,6 +591,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
 - [ ] Stratify topic coverage so large topics do not monopolise selection.
 - [x] Preserve source selection rationale, native scores, cross-activity percentile, provisional exam adjustment and explicit unknown/unestimated states.
+- [x] Retain factor-level Memory and exam score decompositions, state/configuration snapshots, evidence references, content versions and cross-activity adjustments through the saved session manifest.
 - [ ] Simulate diverse learners and compare with simpler baselines before trusting weights; the +0.08 exam preference is only a provisional starting parameter.
 
 **Exit:** one coherent resolver can explain which action deserves attention and why, without dictating a time slot.
@@ -608,17 +611,22 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 ## Phase 6.1 — Scheduler v1 integration checkpoint
 
-Verified on code head dee46cbdaf2c8a802814d9f09449b475aaa278b0:
+**Implementation is present on the current feature branch; newest acceptance tranche is pending CI verification.** The last fully verified head is recorded at the top of this file.
 - Dedicated Scheduler surface with subject, activity-mode, topic, specification and paper scope inputs.
 - Mixed/coverage/weakness exam selection modes.
 - Cross-activity percentile normalisation because Memory S/D/U and exam weighted scores have incompatible native scales. The +0.08 exam-practice preference is explicit, visible and provisional; it is not a quota or a validated optimum.
 - Question duration estimates from exact/related/subject/global attempt evidence.
 - Memory analysis estimates from repeated exact-item shown-to-grade elapsed-time observations.
 - Unestimated work is not given fabricated duration.
+- Historical daily capacity sample is retained by date and activity phase; only observed answer-phase duration contributes to the current capacity anchor. Memory review and exam marking dwell are separately retained and excluded from that proxy. The initial budget uses a historical median after four observed days, bounded by learner-reported availability.
+- Saved plan context includes planning inputs, budget snapshot, policy versions, evidence samples and obligation summary.
 - Account-owned `learningSessions` IndexedDB snapshots with backup/export/restore, sync outbox support and append-only events.
-- Browser-tested save/start/full-page reload/resume and direct opening of a scheduled analysis item.
+- Item-level Memory/Exam decision factor decompositions and source evidence references survive allocation into saved session records.
+- Scheduler can show expandable decision traces and export saved session decision history as JSON.
+- Storage validation protects saved planning context, numerical decision traces, first-pass outcomes, repair history, future obligations and terminal session state from silent rewriting.
+- Browser acceptance covers session reload/resume, complete multi-item Memory session, Scheduler-led exam attempt, capacity sample persistence, future-obligation provenance and JSON decision-history export; latest current-head CI is still required to verify these checks together.
 
-**Known v1 limitations:** the planner currently uses learner-reported available time as its hard ceiling and does not yet feed historical daily capacity samples into the budget. It does not yet integrate fixed calendar events, assessment deadlines, Todo, Timer interruption context or Mindmap prerequisites. A fully durable whole-day plan manifest and automatic replanning are also outstanding.
+**Known v1 limitations:** no fixed calendar events, assessment deadlines, Todo, Timer interruption context or Mindmap prerequisites; no complete durable whole-day plan manifest and automatic rolling-horizon replanning. The historical answer-phase capacity proxy, minimum-history rule and stretch ratio remain provisional and need longitudinal evaluation.
 
 ## Phase 7 — executable learning controller and mixed sessions
 
@@ -633,7 +641,7 @@ Verified on code head dee46cbdaf2c8a802814d9f09449b475aaa278b0:
 - [ ] Keep answer time, marking dwell, feedback review and breaks separate.
 - [x] Allow pause, stop, defer and override; preserve the resulting session state.
 - [x] Record activity-specific outcomes and confirm them in the session controller without converting exam marks into Memory grades.
-- [x] Test session creation, persistence, reload/resume, bounded repair and direct analysis launch in real-browser acceptance.
+- [x] Add real-browser acceptance for session creation, persistence, reload/resume, bounded repair, direct analysis launch, multi-item Memory completion and Scheduler-led exam attempt/evidence correlation (latest full suite verification pending).
 - [ ] Improve part/skill-targeted exam repair, auto-refresh outcome state on return, and test a wider interruption/deadline/queue-exhaustion scenario matrix.
 
 **Exit:** the learner can complete a real, resumable, bounded mixed learning session and its outcomes feed the system.
@@ -646,8 +654,10 @@ Verified on code head dee46cbdaf2c8a802814d9f09449b475aaa278b0:
 - [ ] Distinguish first/latest/best attempt and full-paper/topic-practice context.
 - [ ] Add learner-profile trends with definitions, units, directionality and uncertainty.
 - [x] Persist per-session item priority traces, policy versions, timing estimates, planning constraints and selection rationale.
-- [x] Show the current activity's cross-activity priority rank and explicit provisional exam adjustment in Scheduler.
-- [ ] Build the full inspectable/exportable learner-level decision-trace and prediction history.
+- [x] Preserve factor-level numerical inputs, recent source-evidence references and question content-version history behind Memory/Exam selection.
+- [x] Show expandable decision traces for selected, unestimated and deferred work in Scheduler.
+- [x] Export saved session decision history, policy versions and outcome/event records as JSON.
+- [ ] Build the full inspectable/exportable learner-level decision-trace and prediction history, including excluded candidate populations, policy replay and review findings.
 - [ ] Gate positive claims of improved learning effectiveness on durable evidence.
 
 **Exit:** learner can inspect what the system believes, why it acted, and how the evidence supports or limits that belief.
