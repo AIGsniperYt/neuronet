@@ -68,7 +68,7 @@ export async function run() {
       id: "q-duplicate-parts",
       prompt: "Question",
       parts: [{ id: "a" }, { id: "a" }]
-    }), /part IDs must be unique/);
+    }), /parts IDs must be unique/);
   });
 
   check("marks and content versions reject invalid values", () => {
