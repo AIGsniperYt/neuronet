@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Pure policies and account-owned question/attempt persistence added on PR #24; capture, practice and planner UI integration remain outstanding.  
+**Status:** Pure policies, account-owned question/attempt persistence and a first capture/attempt UI are added on PR #24; attachments and live planner integration remain outstanding.  
 **Date:** 2026-12-14
 
 ## 1. Product scope
@@ -34,7 +34,11 @@ Each event identifies:
 
 The event deliberately does not copy the prompt, answer or mark-scheme text; those belong in the question and source records. Nor does it convert marks into a Memory grade. A 7/10 exam response is not equivalent to a particular flashcard recall grade.
 
-The record currently stores text content and provenance URLs/labels. File attachment ingestion and source-range extraction are not yet implemented. The persistence layer supports local account isolation, backup/export and restore, IndexedDB snapshot handling and local sync-outbox queuing. Remote Cloudflare Worker acceptance of the two new collection names has not yet been verified, so this tranche does not claim a successful cloud round-trip.
+The first learner-facing surface is **tools/exam.html**, initialised by **src/tools/examQuestionTool.js**. It supports manual question capture/editing, optional part structures and part mark schemes, source labels/URLs, subject and specification metadata, archive/restore, mark-scheme reveal, attempt marking and a per-question attempt history. The answer and marking timers are explicitly separate. Attempts can be recorded unmarked, and optional part marks are retained with their skill links.
+
+This is a usable first pass, not the finished exam workflow: it does not ingest PDF/image attachments or source ranges, capture the learner's full written response, handle full-paper attempts as a single structured object, or support teacher-marking workflows beyond recording their provenance. Those require a proper attachment and response model. The persistence layer supports local account isolation, backup/export and restore, IndexedDB snapshots and local sync-outbox queuing.
+
+The Cloudflare Worker allowlist change and its unit coverage are in the separate draft backend PR #10. The backend code accepts the new collection names on that branch, but neither PR is merged/deployed and a live remote cloud round-trip is not claimed.
 
 ### Scoped exam-question candidate selection
 
@@ -44,7 +48,7 @@ The first policy supports mixed, coverage, weakness, due-only and learner-select
 
 Recent marked attempts provide an aggregate marks ratio; confidence remains learner-reported; and part-level mark loss can identify weak skill links. Unmarked attempts are not treated as zero marks. Due dates and duration estimates are supplied by the wider planner/caller: this module does not invent a spaced-review date or estimate time from marks.
 
-Each candidate exposes component reasons and score contributions, current question version, coverage/exposure state, recent evidence and optional duration. Initial weights and thresholds are configurable starting heuristics, not validated learner-specific parameters. They require scenario simulation and later calibration against real learner outcomes before being treated as an optimal policy. The candidate shape is compatible with the mixed micro-session allocator, but selection is not yet wired into the live Today/Memory workflow.
+Each candidate exposes component reasons and score contributions, current question version, coverage/exposure state, recent evidence and optional duration. Initial weights and thresholds are configurable starting heuristics, not validated learner-specific parameters. They require scenario simulation and later calibration against real learner outcomes before being treated as an optimal policy. The candidate shape is compatible with the mixed micro-session allocator, and a test covers exam questions and flashcards in the same plan. Selection is not yet wired into the live Today/Memory workflow.
 
 ### Important interpretation rules
 
@@ -150,6 +154,7 @@ This PR now adds pure contracts and policies plus local account-owned question/a
 - Replace the existing S/D/U or learner-profile calculations.
 - Change flashcard timing semantics or feed new timing signals into the legacy SRS model.
 - Automatically decide the full planner's priority weights or a universal session duration.
+- Treat the first manual capture/attempt form as a full PDF, diagram, long-answer or complete-paper workflow.
 - Validate the initial exam-question candidate weights against real learner outcomes or personalize them yet.
 - Add forced break gates to the live UI.
 
