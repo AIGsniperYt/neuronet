@@ -433,7 +433,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "summary": mixed_summary,
         "status": mixed_status,
         "filter": await page.locator("#eqSubjectFilter").input_value(),
-        "mode": mixed_mode_value,
+        "modeImmediatelyAfterSelect": mode_immediately_after_select,
+        "modeAfterBuild": mixed_mode_value,
         "containsExpectedCard": "What is active transport?" in mixed_text,
         "containsExpectedAnalysis": "Explain membrane transport" in mixed_text,
         "repr": repr(mixed_text),
@@ -533,6 +534,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqPracticePanel").evaluate("(node) => node.open = true")
     await page.locator("#eqMixedSessionPanel").evaluate("(node) => node.open = true")
     await page.locator("#eqMixedContentMode").select_option("memory-only")
+    mode_immediately_after_select = await page.locator("#eqMixedContentMode").input_value()
     await page.locator("#eqStudyAvailableMinutes").fill("20")
     await page.locator("#eqStudySessionMinutes").fill("10")
     await page.locator("#eqBuildMixedPlan").click()
