@@ -402,6 +402,12 @@ export function buildExamQuestionCandidates({
             lostMarkReasons: Array.isArray(part.lostMarkReasons) ? [...part.lostMarkReasons] : []
           }))
         })),
+        attemptHistoryReferences: questionAttempts.slice(0, limit).map((attempt) => ({
+          id: String(attempt.id || ""),
+          occurredAt: Number(attempt.occurredAt) || null,
+          questionVersion: Number(attempt.questionVersion) || 1,
+          markingStatus: String(attempt.outcome?.markingStatus || "unknown")
+        })),
         coverage: isCoverage,
         changedContentVersion: isNewContentVersion,
         dueAt,
