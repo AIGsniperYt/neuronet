@@ -435,14 +435,21 @@ export function predictMemoryRecallProbability({
   }
   if (!Array.isArray(evidence)) throw new TypeError("evidence must be an array.");
   const config = normalizeOptions(options);
-  const bundle = buildMemoryRecallObservations(evidence, config);
+  // Only information available at forecast time may influence the model.
+  // Future attempts are reserved for later evaluation, never leaked backwards.
+  const evidenceAtForecast = evidence.filter((record) => {
+    const occurredAt = evidenceTime(record);
+    return occurredAt !== null && occurredAt <= forecastAt;
+  });
+  const bundle = buildMemoryRecallObservations(evidenceAtForecast, config);
   const targetObservations = bundle.observations.filter((row) =>
     row.target.kind === requestedTarget.kind && row.target.id === requestedTarget.id
   );
-  // Leave the current target out of its own pooled prior to avoid counting
-  // the same evidence once in the prior and again in the item-specific fit.
+  // Leave the current target out of its own pooled prior and pool only the
+  // same Memory target kind. This avoids double-counting and mixing unlike
+  // activity types in the first baseline.
   const peerObservations = bundle.observations.filter((row) =>
-    row.target.kind !== requestedTarget.kind || row.target.id !== requestedTarget.id
+    row.target.kind === requestedTarget.kind && row.target.id !== requestedTarget.id
   );
   const pooledModel = fitExponentialRecallModel(peerObservations, config);
   const targetModel = fitExponentialRecallModel(targetObservations, {
@@ -525,7 +532,9 @@ export function predictMemoryRecallProbability({
       distribution: "exponential",
       hazard: "constant within fitted context",
       targetMeaning: "confident Memory retrieval as reported by the learner",
+      pooledAcross: "other targets of the same Memory target kind",
       partialOutcomeWeight: config.partialRecallWeight,
+      futureEvidenceExcludedAtForecastTime: true,
       modelIsProvisional: true,
       excludesRepeatedFailuresWithinOneUnresolvedForgettingInterval: true
     },
