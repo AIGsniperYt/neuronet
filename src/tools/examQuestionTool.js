@@ -1,4 +1,5 @@
 import { createExamQuestionAttemptEvidence } from "./examQuestionEvidence.js";
+import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 
 // First local-first question-bank surface. Question content is saved once; each
 // attempt is appended separately and pinned to the exact content version shown.
@@ -41,7 +42,15 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     availableMarks: $("eqAvailableMarks"),
     confidence: $("eqConfidence"),
     answerTimer: $("eqAnswerTimer"),
-    markingTimer: $("eqMarkingTimer")
+    markingTimer: $("eqMarkingTimer"),
+    practiceMode: $("eqPracticeMode"),
+    scopeTopics: $("eqScopeTopics"),
+    scopeSpecs: $("eqScopeSpecs"),
+    scopePaperId: $("eqScopePaperId"),
+    buildPractice: $("eqBuildPracticeQueue"),
+    clearPractice: $("eqClearPracticeQueue"),
+    practiceSummary: $("eqPracticeSummary"),
+    practiceList: $("eqPracticeList")
   };
 
   const state = {
@@ -58,6 +67,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     answeringTimeMs: null,
     markingStartedAt: null,
     markingDwellMs: null,
+    practiceQueue: null,
+    practiceConfig: null,
     disposed: false
   };
   let statusTimer = null;
@@ -208,6 +219,98 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         </button>
       `;
     }).join("");
+  }
+
+  function renderPracticeQueue() {
+    if (!el.practiceList) return;
+    const candidates = Array.isArray(state.practiceQueue) ? state.practiceQueue : [];
+    if (!state.practiceConfig) {
+      el.practiceList.innerHTML = "";
+      if (el.practiceSummary) el.practiceSummary.textContent = "";
+      return;
+    }
+    if (!candidates.length) {
+      el.practiceList.innerHTML = '<div class="eq-empty">No questions in this scope currently match the selected practice mode.</div>';
+      return;
+    }
+    el.practiceList.innerHTML = candidates.map((candidate, index) => {
+      const question = state.questions.find((item) => item.id === candidate.questionId);
+      if (!question) return "";
+      const stateLabel = candidate.coverageState === "never-attempted"
+        ? "Not yet attempted"
+        : candidate.coverageState === "new-content-version"
+          ? "Question content changed"
+          : candidate.dueAt != null
+            ? "Review due"
+            : "Weakness / uncertainty signal";
+      return `
+        <button type="button" class="eq-practice-item" data-practice-question-id="${esc(candidate.questionId)}">
+          <strong>${index + 1}. ${esc(questionTitle(question))}</strong>
+          <span>${esc(stateLabel)} · v${esc(candidate.questionVersion)}</span>
+          <span class="eq-practice-reason">${esc(candidate.selectionReason)}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  function buildPracticeQueue({ silent = false, useStored = false } = {}) {
+    const selected = useStored && state.practiceConfig ? state.practiceConfig : {
+      mode: el.practiceMode?.value || "mixed",
+      subjectId: state.subjectFilter,
+      topicIds: list(el.scopeTopics?.value),
+      specificationRefs: list(el.scopeSpecs?.value),
+      paperId: String(el.scopePaperId?.value || "").trim()
+    };
+    if (!selected.topicIds.length && !selected.specificationRefs.length && !selected.paperId) {
+      if (el.practiceSummary) {
+        el.practiceSummary.textContent = "Add at least one topic, specification reference or paper ID to keep this list within a finite scope.";
+      }
+      if (!silent) setStatus("Choose a topic, specification reference or paper before building a practice list.", true);
+      return false;
+    }
+
+    try {
+      const candidates = buildExamQuestionCandidates({
+        questions: state.questions,
+        attempts: state.attempts,
+        scope: {
+          subjectId: selected.subjectId || "",
+          topicIds: selected.topicIds,
+          specificationRefs: selected.specificationRefs,
+          paperId: selected.paperId
+        },
+        mode: selected.mode,
+        now: Date.now()
+      });
+      state.practiceConfig = {
+        mode: selected.mode,
+        subjectId: selected.subjectId || "",
+        topicIds: [...selected.topicIds],
+        specificationRefs: [...selected.specificationRefs],
+        paperId: selected.paperId
+      };
+      state.practiceQueue = candidates;
+      if (el.practiceSummary) {
+        const subject = subjectLabel(state.practiceConfig.subjectId);
+        const parts = [
+          subject,
+          selected.topicIds.length ? "topics: " + selected.topicIds.join(", ") : "",
+          selected.specificationRefs.length ? "spec: " + selected.specificationRefs.join(", ") : "",
+          selected.paperId ? "paper: " + selected.paperId : ""
+        ].filter(Boolean);
+        el.practiceSummary.textContent = candidates.length
+          ? candidates.length + " question" + (candidates.length === 1 ? "" : "s") + " · " + parts.join(" · ")
+          : "No questions in this scope currently match the selected practice mode.";
+      }
+      renderPracticeQueue();
+      return true;
+    } catch (error) {
+      state.practiceQueue = null;
+      renderPracticeQueue();
+      if (el.practiceSummary) el.practiceSummary.textContent = error.message || "Could not build this practice list.";
+      if (!silent) setStatus(error.message || "Could not build this practice list.", true);
+      return false;
+    }
   }
 
   function currentQuestion() {
@@ -377,6 +480,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           try {
             await archiveExamQuestion(question.id);
             await reload();
+            if (state.practiceConfig) buildPracticeQueue({ silent: true, useStored: true });
             render();
             setStatus("Question archived.");
           } catch (error) { setStatus(error.message || "Could not archive question.", true); }
@@ -489,6 +593,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       });
       await persistExamQuestionAttempt(evidence);
       await reload();
+      if (state.practiceConfig) buildPracticeQueue({ silent: true, useStored: true });
       resetAttemptTiming();
       render();
       setStatus("Attempt saved.");
@@ -611,6 +716,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       });
       state.selectedId = saved.id;
       await reload();
+      if (state.practiceConfig) buildPracticeQueue({ silent: true, useStored: true });
       closeEditor();
       render();
       setStatus(existing ? "Question updated." : "Question saved.");
@@ -621,6 +727,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
 
   function render() {
     renderList();
+    renderPracticeQueue();
     renderDetail();
     renderAttemptTiming();
   }
@@ -638,6 +745,22 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   }
 
   el.add?.addEventListener("click", () => openEditor());
+  el.buildPractice?.addEventListener("click", () => buildPracticeQueue());
+  el.clearPractice?.addEventListener("click", () => {
+    state.practiceQueue = null;
+    state.practiceConfig = null;
+    renderPracticeQueue();
+    if (el.scopeTopics) el.scopeTopics.value = "";
+    if (el.scopeSpecs) el.scopeSpecs.value = "";
+    if (el.scopePaperId) el.scopePaperId.value = "";
+  });
+  el.practiceList?.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-practice-question-id]");
+    if (!row) return;
+    state.selectedId = row.dataset.practiceQuestionId;
+    resetAttemptTiming();
+    render();
+  });
   el.search?.addEventListener("input", () => {
     state.query = el.search.value.trim();
     renderList();
