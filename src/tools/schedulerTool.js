@@ -429,9 +429,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       '<div class="scheduler-actions">' +
       '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' +
       escapeHtml(current.id) + '" data-tool="' + openContext + '">' + activityLabel + "</button>" +
-      (session.phase === "first-pass"
-        ? '<button type="button" class="scheduler-btn" data-action="pause">Pause session</button>'
-        : "") +
+      '<button type="button" class="scheduler-btn" data-action="pause">Pause session</button>' +
       '<button type="button" class="scheduler-btn subtle" data-action="stop">Stop and defer unfinished work</button>' +
       "</div>" +
       (session.phase === "first-pass"
@@ -525,6 +523,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         planId,
         planSession,
         policy: { maxAdditionalAttempts: 1, includeUncertain: true },
+        context: { subjectId: subject.id, subjectKey: subject.key },
         now
       });
       saved.push(await saveLearningSession(session));
@@ -588,6 +587,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     let session = await sessionFor(id);
     if (!session) session = await (deps.getLearningSession?.(id));
     if (!session) throw new Error("This learning session is no longer available.");
+    if (session.context?.subjectId) {
+      state.selectedSubjectId = session.context.subjectId;
+      if (el.subject) el.subject.value = state.selectedSubjectId;
+    }
     if (start && session.status === "ready") {
       session = startLearningSession(session);
       await saveLearningSession(session);
@@ -604,7 +607,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function openCurrentActivity(item) {
     const session = sessionFor(state.currentSessionId);
     if (!session) return;
-    const subject = state.subjects.find((record) => record.id === state.selectedSubjectId) ||
+    const subject = state.subjects.find((record) => record.id === session.context?.subjectId) ||
+      state.subjects.find((record) => record.id === state.selectedSubjectId) ||
       state.subjects.find((record) => record.id === state.questions.find((q) => q.id === item.targetId)?.context?.subjectId);
     const contextData = {
       subject: subject?.key,
