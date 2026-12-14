@@ -83,6 +83,7 @@ export function createExamQuestionAttemptEvidence({
   exposure = "unknown",
   answeringTimeMs = null,
   markingDwellMs = null,
+  plannedDurationMs = null,
   confidence = null,
   awardedMarks = null,
   availableMarks = null,
@@ -136,7 +137,9 @@ export function createExamQuestionAttemptEvidence({
     timing: {
       // Active answer time only. Marking/review dwell is a separate observation.
       answeringTimeMs: optionalDuration(answeringTimeMs, "answeringTimeMs"),
-      markingDwellMs: optionalDuration(markingDwellMs, "markingDwellMs")
+      markingDwellMs: optionalDuration(markingDwellMs, "markingDwellMs"),
+      // Target allocation is a planning signal, not measured answer duration.
+      plannedDurationMs: optionalDuration(plannedDurationMs, "plannedDurationMs")
     },
     outcome: {
       awardedMarks: marks.awarded,
