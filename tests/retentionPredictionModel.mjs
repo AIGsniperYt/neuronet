@@ -171,6 +171,37 @@ export async function run() {
     assert.ok(near.halfLifeMs > 0);
   });
 
+  check("an internal interval multiplier changes forecasts without changing the fitted base hazard", () => {
+    const history = exampleHistory("card-calibrated");
+    const predictedAt = 12 * day;
+    const base = predictMemoryRecallProbability({
+      target: { kind: "card", id: "card-calibrated" },
+      evidence: history,
+      predictedAt,
+      scheduledFor: 14 * day,
+      intervalMultiplier: 1
+    });
+    const lengthened = predictMemoryRecallProbability({
+      target: { kind: "card", id: "card-calibrated" },
+      evidence: history,
+      predictedAt,
+      scheduledFor: 14 * day,
+      intervalMultiplier: 1.5
+    });
+    const shortened = predictMemoryRecallProbability({
+      target: { kind: "card", id: "card-calibrated" },
+      evidence: history,
+      predictedAt,
+      scheduledFor: 14 * day,
+      intervalMultiplier: 0.75
+    });
+    assert.equal(lengthened.baseRatePerMs, base.baseRatePerMs);
+    assert.equal(shortened.baseRatePerMs, base.baseRatePerMs);
+    assert.ok(lengthened.predictedRecallProbability > base.predictedRecallProbability);
+    assert.ok(base.predictedRecallProbability > shortened.predictedRecallProbability);
+    assert.equal(lengthened.assumptions.doesNotModifyLiveMemorySrs, true);
+  });
+
   check("a target without enough local history can use evidence from other targets of the same kind", () => {
     const targetHistory = evidence("new-card-anchor", "new-card", "easy", 11 * day);
     const peerHistory = exampleHistory("peer-card", 0);
