@@ -433,8 +433,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "summary": mixed_summary,
         "status": mixed_status,
         "filter": await page.locator("#eqSubjectFilter").input_value(),
-        "modeImmediatelyAfterSelect": mode_immediately_after_select,
-        "modeAfterBuild": mixed_mode_value,
+        "mode": mixed_mode_value,
         "containsExpectedCard": "What is active transport?" in mixed_text,
         "containsExpectedAnalysis": "Explain membrane transport" in mixed_text,
         "repr": repr(mixed_text),
@@ -537,8 +536,17 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     mode_immediately_after_select = await page.locator("#eqMixedContentMode").input_value()
     await page.locator("#eqStudyAvailableMinutes").fill("20")
     await page.locator("#eqStudySessionMinutes").fill("10")
+    mode_before_build = await page.locator("#eqMixedContentMode").input_value()
     await page.locator("#eqBuildMixedPlan").click()
     mixed_text = await page.locator("#eqMixedPlanList").inner_text()
+    print("DEBUG memory-only selection:", {
+        "modeImmediatelyAfterSelect": mode_immediately_after_select,
+        "modeBeforeBuild": mode_before_build,
+        "modeAfterBuild": await page.locator("#eqMixedContentMode").input_value(),
+        "list": repr(mixed_text),
+        "summary": await page.locator("#eqMixedPlanSummary").inner_text(),
+        "status": await page.locator("#eqStatus").inner_text()
+    })
     assert "What is active transport?" in mixed_text, mixed_text
     assert "Explain membrane transport" in mixed_text, mixed_text
     assert "Describe how ATP provides energy for active transport" not in mixed_text, mixed_text
