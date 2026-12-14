@@ -500,6 +500,15 @@ export function predictMemoryRecallProbability({
 
   const elapsedMs = forecastFor - evidenceTime(lastConfident);
   const predictedRecallProbability = Math.exp(-targetModel.ratePerMs * elapsedMs);
+  const modelObservationIds = new Set([
+    ...(targetModel.observationReferences || []),
+    ...(targetModel.priorObservationReferences || [])
+  ]);
+  const modelObservations = bundle.observations.filter((row) => modelObservationIds.has(row.id));
+  const evidenceReferences = [...new Set([
+    String(lastConfident.id || lastConfident.attemptId || ""),
+    ...modelObservations.flatMap((row) => [row.fromEvidenceId, row.toEvidenceId])
+  ].filter(Boolean))];
   return {
     available: true,
     schemaVersion: 1,
@@ -518,16 +527,8 @@ export function predictMemoryRecallProbability({
     evidenceLevel: targetModel.evidenceLevel,
     targetObservationCount: targetObservations.length,
     pooledObservationCount: peerObservations.length,
-    modelObservationReferences: [
-      ...(targetModel.observationReferences || []),
-      ...(targetModel.priorObservationReferences || [])
-    ],
-    evidenceReferences: [...new Set([
-      ...targetObservations.flatMap((row) => [row.fromEvidenceId, row.toEvidenceId]),
-      ...peerObservations
-        .filter((row) => (targetModel.priorObservationReferences || []).includes(String(row.id || "")))
-        .flatMap((row) => [row.fromEvidenceId, row.toEvidenceId])
-    ])],
+    modelObservationReferences: [...modelObservationIds],
+    evidenceReferences,
     assumptions: {
       distribution: "exponential",
       hazard: "constant within fitted context",
