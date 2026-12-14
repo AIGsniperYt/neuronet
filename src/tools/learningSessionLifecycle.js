@@ -427,6 +427,24 @@ export function stopLearningSession(session, {
         reason: "repair-sweep-not-completed",
         createdAt: timestamp
       });
+    } else if (
+      item.repairStatus === "not-assessed" &&
+      (
+        item.firstPass.needsRepair ||
+        item.firstPass.outcome === "incorrect" ||
+        item.firstPass.outcome === "partial" ||
+        (item.firstPass.confidence != null &&
+          item.firstPass.confidence <= session.policy.uncertaintyThreshold) ||
+        (item.firstPass.uncertainty != null &&
+          item.firstPass.uncertainty >= session.policy.uncertaintyThreshold)
+      )
+    ) {
+      futureObligations.push({
+        itemId: item.id,
+        activity: item.activity,
+        reason: "repair-sweep-not-reached",
+        createdAt: timestamp
+      });
     }
   }
   return appendEvent({
