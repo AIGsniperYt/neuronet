@@ -270,7 +270,11 @@ const tools = {
       saveExamQuestion,
       archiveExamQuestion,
       persistExamQuestionAttempt,
-      getSubjects
+      getSubjects,
+      getDueCardsForDeck,
+      getDueAnalysisNodesForSubject,
+      getLearnerProfile,
+      getMemoryEtaHistory: () => readEtaHistory()
     }, context)
   },
   timer: {
