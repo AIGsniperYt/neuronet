@@ -493,6 +493,9 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert history["question"]["contentVersion"] == 2
 
     # Memory-only previews remain available without an exam-question scope.
+    # The mixed-session controls are nested inside the scoped-practice details.
+    await page.locator("#eqPracticePanel").evaluate("(node) => node.open = true")
+    await page.locator("#eqMixedSessionPanel").evaluate("(node) => node.open = true")
     await page.locator("#eqMixedContentMode").select_option("memory-only")
     await page.locator("#eqStudyAvailableMinutes").fill("20")
     await page.locator("#eqStudySessionMinutes").fill("10")
