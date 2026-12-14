@@ -144,6 +144,23 @@ The new tests exercise these invariants:
 - Breaks sit between sessions, are not counted as study time and can be overridden.
 - Items that do not fit remain visible as deferred work.
 
+## 7. Current integration boundary
+
+The current branch includes a learner-facing **Exam Questions** tool:
+- Manually capture and edit question text, marks, optional parts, topic/skill links and source provenance.
+- Archive/restore questions without deleting their attempt history.
+- Reveal the stored mark scheme, record a written response and review notes, enter marks/confidence/optional part outcomes, and measure answering time separately from marking dwell.
+- Keep immutable, version-pinned attempt history visible on the question.
+- Build a finite-scope practice list using coverage, recent weakness or mixed-priority selection; the candidate rationale is visible.
+
+This is not yet a full question-paper ingestion pipeline. PDF/image attachments, extraction, source-range references, bulk metadata editing, teacher marking and richer full-paper sessions remain outstanding. A cold capture flow is available through the first-attempt mode, but the full one-step capture-first UI from issue #23 still needs further polish.
+
+The selection policy currently operates inside the Exam Questions tool. It is **not yet integrated into the live Today dashboard, live Memory queue or an overall mixed-activity daily planner**. The pure micro-session allocator and finite repair policy remain tested foundations rather than shipped session behaviour.
+
+The frontend adds both account-owned collections to the local sync outbox, remote change application, replacement snapshots and JSON export/import. The Cloudflare Worker's explicit allowlist support is in separate draft backend PR #10. Its unit tests pass, but neither PR is merged/deployed and a live remote cloud round-trip is not claimed.
+
+The remaining integration work is to connect the question candidates, Memory candidates and finite repair obligations to one explainable daily selector and micro-session launcher, while preserving current Today task/commitment ownership and not introducing a competing calendar.
+
 ## 8. Storage growth and cloud retention (deferred)
 
 NeuroNet should preserve complete local learning history for now. Rich attempt events are valuable for auditability, longitudinal analysis, calibration and reconstructing why the planner made a decision. Text-only question prompts and attempts are expected to be relatively small, but growth should be measured rather than guessed.
@@ -158,19 +175,3 @@ Keep these concerns distinct:
 - **Persisted learner state** can hold compact, reusable estimates and decision parameters so every session does not need to re-derive them from the full history. Summaries must retain policy/version provenance and remain rebuildable from their source evidence.
 
 Do not truncate local evidence, impose a cloud retention cap or add compression pre-emptively. If optimisation becomes necessary, measure collection growth and per-record size first, then compare incremental transfer, transport compression, storage compression and remote archival separately. Preserve event identity, time ranges, account isolation, deletion/restore behaviour and user export.
-
-## 7. Deliberate boundaries of this tranche
-
-This PR now adds pure contracts and policies plus local account-owned question/attempt persistence. It does not yet:
-- Add a question capture / answering / marking UI or attachment ingestion.
-- Integrate question selection into the live adaptive planner or Today workflow.
-- Verify Cloudflare Worker support for the new `examQuestions` and `examQuestionAttempts` sync collections.
-- Change the existing Memory queue or its user-facing stopping behaviour.
-- Replace the existing S/D/U or learner-profile calculations.
-- Change flashcard timing semantics or feed new timing signals into the legacy SRS model.
-- Automatically decide the full planner's priority weights or a universal session duration.
-- Treat the first manual capture/attempt form as a full PDF, diagram, long-answer or complete-paper workflow.
-- Validate the initial exam-question candidate weights against real learner outcomes or personalize them yet.
-- Add forced break gates to the live UI.
-
-The next integration work is a learner-facing capture and practice workflow, followed by an explainable mixed-activity selector and micro-session launcher. Those must consume the question and attempt records without forcing marks-based work into flashcard-shaped data. Cloud sync should only be described as complete after a Worker-level round-trip test confirms both collections are accepted and restored.
