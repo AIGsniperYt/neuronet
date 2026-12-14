@@ -391,7 +391,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           <div class="eq-form-grid">
             <label>Practice mode
               <select id="eqAttemptMode" name="mode">
-                <option value="cold-first-attempt">Cold first attempt</option>
+                <option value="cold-first-attempt" ${attempts.length ? "disabled" : ""}>${attempts.length ? "Cold first attempt (already attempted)" : "Cold first attempt"}</option>
                 <option value="topic-practice" selected>Topic practice</option>
                 <option value="paper-practice">Paper practice</option>
                 <option value="spaced-revisit">Spaced revisit</option>
@@ -551,6 +551,13 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         const unmarked = el.markingStatus.value === "unmarked";
         if (el.awardedMarks) el.awardedMarks.disabled = unmarked;
         if (el.availableMarks) el.availableMarks.disabled = unmarked;
+        const suggestedSource = {
+          "self-marked": "learner",
+          "teacher-marked": "teacher",
+          "externally-confirmed": "official-mark-scheme",
+          "unmarked": "unknown"
+        }[el.markingStatus.value];
+        if (suggestedSource && el.markingSource) el.markingSource.value = suggestedSource;
       }
     });
     el.attemptForm?.addEventListener("submit", saveAttempt);
@@ -570,6 +577,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const markedStatus = String(form.get("markingStatus") || "unmarked");
       const awardedRaw = String(form.get("awardedMarks") || "").trim();
       const availableRaw = String(form.get("availableMarks") || "").trim();
+      if (markedStatus !== "unmarked" && Boolean(awardedRaw) !== Boolean(availableRaw)) {
+        throw new Error("Enter both marks awarded and available marks, or leave both blank.");
+      }
+      if (markedStatus === "unmarked" && (awardedRaw || availableRaw)) {
+        throw new Error("Choose a marking status before saving entered marks.");
+      }
       const hasMarks = markedStatus !== "unmarked" && awardedRaw !== "" && availableRaw !== "";
       const partRows = [];
       el.attemptForm.querySelectorAll("[data-attempt-part]").forEach((input) => {
@@ -795,13 +808,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   el.archivedFilter?.addEventListener("change", () => {
     state.includeArchived = el.archivedFilter.checked;
     state.selectedId = null;
-    render();
-  });
-  el.practiceList?.addEventListener("click", (event) => {
-    const row = event.target.closest("[data-practice-question-id]");
-    if (!row) return;
-    state.selectedId = row.dataset.practiceQuestionId;
-    resetAttemptTiming();
     render();
   });
   el.list?.addEventListener("click", (event) => {
