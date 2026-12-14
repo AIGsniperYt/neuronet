@@ -86,6 +86,23 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
       model: "memory-priority",
       policyVersion: priorityDecision.policyVersion,
       ...priorityDecision.inputs,
+      memoryStateSnapshot: {
+        nextReview: finite(memoryState.nextReview),
+        S: finite(memoryState.S),
+        D: finite(memoryState.D),
+        U: finite(memoryState.U),
+        reviewCount: finite(memoryState.reviewCount),
+        recentGrades: Array.isArray(memoryState.recentGrades) ? [...memoryState.recentGrades] : [],
+        easyStreak: finite(memoryState.easyStreak),
+        consistency: finite(memoryState.consistency),
+        confidence: finite(memoryState.confidence)
+      },
+      phaseSettings: {
+        phaseThresholds: userProfile.phaseThresholds
+          ? { ...userProfile.phaseThresholds }
+          : null,
+        expectedTrialsToMastery: finite(userProfile.expectedTrialsToMastery)
+      },
       rawScore: priorityDecision.rawScore,
       normalizationFactor: priorityDecision.normalizationFactor,
       score: priorityDecision.score,
