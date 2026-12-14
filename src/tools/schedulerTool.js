@@ -552,8 +552,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!question || question.status === "archived") return false;
     const context = question.context || {};
     if (context.subjectId !== scope.subjectId) return false;
-    if (scope.topicIds?.length &&
-        !(context.topicIds || []).some((id) => scope.topicIds.includes(id))) return false;
+    if (scope.topicIds?.length) {
+      const questionTopics = new Set([
+        ...(context.topicIds || []),
+        ...(Array.isArray(question.parts) ? question.parts.flatMap((part) => part.topicIds || []) : [])
+      ].map(String));
+      if (![...questionTopics].some((id) => scope.topicIds.includes(id))) return false;
+    }
     if (scope.specificationRefs?.length &&
         !(context.specificationRefs || []).some((ref) => scope.specificationRefs.includes(ref))) return false;
     if (scope.paperId && String(context.paperId || "") !== String(scope.paperId)) return false;
