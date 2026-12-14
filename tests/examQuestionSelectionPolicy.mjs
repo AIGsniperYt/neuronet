@@ -213,6 +213,8 @@ export async function run() {
     assert.equal(result[0].coverageState, "new-content-version");
     assert.equal(result[0].exposureState, "previously-seen");
     assert.equal(result[0].currentVersionAttemptCount, 0);
+    assert.equal(result[0].decisionInputs.attemptHistoryReferences[0].id, "old-version-attempt");
+    assert.equal(result[0].decisionInputs.attemptHistoryReferences[0].questionVersion, 1);
     assert.ok(result[0].reasons.some((reason) => reason.code === "new-content-version"));
   });
 
