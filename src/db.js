@@ -5710,8 +5710,6 @@ function assertLearningSessionProgressAppendOnly(previous, next) {
 }
 
 function assertLearningSessionHistoryAppendOnly(previous, next) {
-  assertLearningSessionManifestUnchanged(previous, next);
-  assertLearningSessionProgressAppendOnly(previous, next);
   if (Number(previous.schemaVersion) !== Number(next.schemaVersion)) {
     throw new Error("A saved learning session cannot change schema version.");
   }
@@ -5722,6 +5720,8 @@ function assertLearningSessionHistoryAppendOnly(previous, next) {
       JSON.stringify(previous) !== JSON.stringify(next)) {
     throw new Error("A completed or stopped learning session is immutable.");
   }
+  assertLearningSessionManifestUnchanged(previous, next);
+  assertLearningSessionProgressAppendOnly(previous, next);
   if (Number(next.updatedAt) < Number(previous.updatedAt)) {
     throw new Error("A learning-session update cannot move backwards in time.");
   }
