@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { buildMixedLearningSessionPlan } from "../src/tools/mixedLearningSessionPolicy.js";
+import {
+  buildMixedLearningSessionPlan,
+  harmonizeMixedActivityPriorities
+} from "../src/tools/mixedLearningSessionPolicy.js";
 
 let passed = 0;
 let failed = 0;
@@ -92,6 +95,23 @@ export async function run() {
     assert.equal(scheduled[0].id, "memory:due-card");
   });
 
+  check("cross-activity ranking normalises incompatible native score scales and gives exam practice a visible provisional preference", () => {
+    const ranked = harmonizeMixedActivityPriorities([
+      { id: "memory:high-native", activity: "memory", priorityScore: 999, selectionReason: "High Memory priority." },
+      { id: "exam-question:lower-native", activity: "exam-question", priorityScore: 1, selectionReason: "Exam coverage." }
+    ]);
+    const memory = ranked.find((item) => item.activity === "memory");
+    const exam = ranked.find((item) => item.activity === "exam-question");
+    assert.equal(memory.relativePriority, 0.5);
+    assert.equal(exam.relativePriority, 0.5);
+    assert.equal(memory.priorityScore, 0.5);
+    assert.equal(exam.priorityScore, 0.58);
+    assert.equal(memory.nativePriorityScore, 999);
+    assert.equal(exam.nativePriorityScore, 1);
+    assert.match(exam.selectionReason, /Exam-practice strategic preference/);
+    assert.throws(() => harmonizeMixedActivityPriorities([], { examFocusBonus: 0.5 }), /between 0 and 0.25/);
+  });
+
   check("Memory candidates keep the caller's ordering rationale and priority", () => {
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [{
@@ -106,8 +126,10 @@ export async function run() {
     });
     const item = result.sessions[0].items[0];
     assert.equal(item.id, "memory:weak-card");
-    assert.equal(item.priorityScore, 99);
-    assert.equal(item.selectionReason, "High-importance and weak recall.");
+    assert.equal(item.nativePriorityScore, 99);
+    assert.equal(item.priorityScore, 0.5);
+    assert.match(item.selectionReason, /High-importance and weak recall/);
+    assert.match(item.selectionReason, /Cross-activity rank/);
   });
 
   check("unestimated items stay visible rather than silently disappearing", () => {
