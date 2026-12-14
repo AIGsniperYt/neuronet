@@ -84,6 +84,20 @@
     .eq-practice-body .eq-btn { width: 100%; }
     #eqPracticeSummary { color: var(--accent); font-size: var(--text-xs); }
     #eqPracticeList { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .eq-session-builder { display: grid; gap: 10px; padding-top: 10px; }
+    .eq-session-builder > p { margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; }
+    #eqMixedPlanSummary { color: var(--accent); font-size: var(--text-xs); }
+    #eqMixedPlanList { display: grid; gap: 10px; }
+    .eq-session-block { border: 1px solid var(--glass-border); border-radius: 12px; padding: 12px; background: var(--panel-surface); }
+    .eq-session-block h4 { margin: 0 0 9px; font-size: var(--text-sm); color: var(--accent); }
+    .eq-session-entry { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--glass-border); }
+    .eq-session-entry:first-of-type { border-top: 0; }
+    .eq-session-entry strong { font-size: var(--text-xs); }
+    .eq-session-entry span, .eq-session-entry p { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-session-warning { color: var(--warning) !important; }
+    .eq-session-builder .eq-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 720px) { .eq-session-builder .eq-form-grid { grid-template-columns: minmax(0, 1fr); } }
+
     .eq-practice-item { display: grid; gap: 4px; width: 100%; padding: 9px 10px; border: 1px solid var(--glass-border); border-radius: 9px; background: rgba(var(--overlay-rgb), .035); color: var(--text-main); text-align: left; cursor: pointer; }
     .eq-practice-item:hover { border-color: rgba(var(--accent-rgb), .4); background: rgba(var(--accent-rgb), .07); }
     .eq-practice-item strong { font-size: var(--text-xs); line-height: 1.4; }
@@ -227,6 +241,32 @@
             </div>
             <p id="eqPracticeSummary" role="status" aria-live="polite"></p>
             <div id="eqPracticeList" aria-label="Selected exam questions"></div>
+            <details id="eqMixedSessionPanel">
+              <summary>Preview a mixed study session</summary>
+              <div class="eq-session-builder">
+                <p>Combines due Memory items for the selected subject with questions in the scope above. This is a preview; it does not change Memory scheduling or start a timer.</p>
+                <div class="eq-form-grid">
+                  <label>Study time available (minutes)
+                    <input id="eqStudyAvailableMinutes" class="eq-field" type="number" min="1" step="1" placeholder="e.g. 45">
+                  </label>
+                  <label>Soft session target (minutes)
+                    <input id="eqStudySessionMinutes" class="eq-field" type="number" min="1" step="1" value="15">
+                  </label>
+                  <label>Suggest a break after (minutes, optional)
+                    <input id="eqStudyBreakAfterMinutes" class="eq-field" type="number" min="1" step="1" placeholder="e.g. 40">
+                  </label>
+                  <label>Break length (minutes, optional)
+                    <input id="eqStudyBreakMinutes" class="eq-field" type="number" min="1" step="1" placeholder="e.g. 5">
+                  </label>
+                </div>
+                <div class="eq-form-grid">
+                  <button type="button" id="eqBuildMixedPlan" class="eq-btn primary">Build mixed session preview</button>
+                  <button type="button" id="eqClearMixedPlan" class="eq-btn subtle">Clear preview</button>
+                </div>
+                <p id="eqMixedPlanSummary" role="status" aria-live="polite"></p>
+                <div id="eqMixedPlanList" aria-live="polite"></div>
+              </div>
+            </details>
           </div>
         </details>
         <label class="eq-filter-row"><input id="eqArchivedFilter" type="checkbox"> Show archived</label>
