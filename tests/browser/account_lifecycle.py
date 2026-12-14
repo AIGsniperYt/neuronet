@@ -738,8 +738,53 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert completed["items"][0]["firstPass"]["outcome"] == "correct", completed
     assert completed["status"] == "active", completed
     assert any(item["firstPass"] is None for item in completed["items"]), completed
+
+    # Finish the second planned activity as well. This proves the controller
+    # advances item-by-item and closes a finite session only after full coverage.
+    await page.locator('#schedulerRunner [data-action="open-activity"]').click()
+    await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
+    await page.locator("#flashcard").click()
+    await page.locator("#gradeEasyBtn").wait_for(state="visible", timeout=10_000)
+    await page.locator("#gradeEasyBtn").click()
+    await page.wait_for_function(
+        """async ({ targetId, sessionId }) => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllLearningEvidence();
+          return rows.some((row) =>
+            row.target?.id === targetId && row.sessionId === sessionId
+          );
+        }""",
+        arg={"targetId": "scheduler-biology-card", "sessionId": active["id"]},
+        timeout=15_000
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator('#schedulerRunner [data-action="record-first-pass"]').click()
+    await page.wait_for_function(
+        """async (sessionId) => {
+          const db = await import("/src/db.js");
+          const record = await db.getLearningSession(sessionId);
+          return record?.status === "completed" &&
+            record.items.length === 2 &&
+            record.items.every((item) => item.firstPass?.outcome === "correct");
+        }""",
+        arg=active["id"],
+        timeout=15_000
+    )
+    completed = await page.evaluate(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          return db.getLearningSession(id);
+        }""",
+        active["id"]
+    )
+    assert completed["status"] == "completed", completed
+    assert all(item["firstPass"]["outcome"] == "correct" for item in completed["items"]), completed
     assert not browser_errors, browser_errors
-    print("PASS: Scheduler builds, persists and resumes an account-owned micro-session")
+    print("PASS: Scheduler completes a mixed Memory micro-session after both activities are recorded")
 
     await context.close()
 
