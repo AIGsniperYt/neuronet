@@ -83,7 +83,7 @@ export async function initMemoryTool(deps, context = {}) {
     deleteHeap
   } = deps;
 
-  const { subject: contextSubject, cardId: contextCardId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
+  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
 
   const SIDEBAR_MODES = {
     FOCUS: "focus",
@@ -664,6 +664,19 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentSubject = "";
           clearDeckScope();
           state.view = "study";
+          await loadFlashcards();
+        }
+      } else if (contextAnalysisId) {
+        const analysis = await getNode(contextAnalysisId).catch(() => null);
+        if (analysis?.type === "analysis") {
+          state.currentSubject = analysis.subject || contextSubject || "";
+          state.currentSubjectId = analysis.subjectId || state.currentSubjectId;
+          clearDeckScope();
+          state.currentMode = "analysis-learning";
+          state.view = "study";
+          await loadFlashcards({ focusCardId: contextAnalysisId });
+        } else if (state.currentSubject) {
+          state.currentMode = "analysis-learning";
           await loadFlashcards();
         }
       } else if (contextCardId) {
@@ -1965,7 +1978,7 @@ export async function initMemoryTool(deps, context = {}) {
       await buildQuoteLearningQueue();
       drawNextCardFromHeap();
     } else if (state.currentMode === "analysis-learning") {
-      await buildAnalysisLearningQueue();
+      await buildAnalysisLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "blurt") {
       await buildBlurtQueue();
@@ -3158,7 +3171,7 @@ export async function initMemoryTool(deps, context = {}) {
     enqueueLearningCards(filteredCards, nowMs);
   }
 
-  async function buildAnalysisLearningQueue() {
+  async function buildAnalysisLearningQueue(focusAnalysisId = null) {
     const nowMs = Date.now();
     const allAnalyses = await getAnalysisNodesForSubject(state.currentSubject);
 
@@ -3197,7 +3210,7 @@ export async function initMemoryTool(deps, context = {}) {
       });
     }
 
-    enqueueLearningCards(filteredCards, nowMs);
+    enqueueLearningCards(filteredCards, nowMs, focusAnalysisId);
   }
 
   async function buildBlurtQueue() {
