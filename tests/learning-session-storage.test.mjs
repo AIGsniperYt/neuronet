@@ -72,6 +72,10 @@ test.before(async () => {
   await db.clearLearningSessions();
 });
 
+test.beforeEach(async () => {
+  await db.clearLearningSessions();
+});
+
 test.after(() => {
   db.closeDB();
 });
