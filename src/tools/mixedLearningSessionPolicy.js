@@ -382,7 +382,8 @@ export function buildMixedLearningSessionPlan({
       unestimated: memory.unestimated.length + exam.unestimated.length,
       deferred: plan.deferredItemCount,
       scheduledItems: plan.scheduledItemCount,
-      futureObligations: unrankedCandidates.filter((item) => item.futureObligation === true).length +
+      futureObligations: [...memory.scheduled, ...memory.unestimated]
+        .filter((item) => item.futureObligation === true).length +
         examCandidates.filter((item) => item.futureObligation === true).length
     },
     scheduledByActivity,
