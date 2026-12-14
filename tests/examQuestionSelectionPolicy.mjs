@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createExamQuestionRecord } from "../src/tools/examQuestionModel.js";
 import { createExamQuestionAttemptEvidence } from "../src/tools/examQuestionEvidence.js";
 import { buildExamQuestionCandidates } from "../src/tools/examQuestionSelectionPolicy.js";
+import { buildMicroSessionPlan } from "../src/tools/microSessionPolicy.js";
 
 let passed = 0;
 let failed = 0;
@@ -243,6 +244,35 @@ export async function run() {
       scope: { subjectId: "biology" },
       recentAttemptLimit: 0
     }), /between 1 and 50/);
+  });
+
+  check("exam-question candidates compose with flashcards in the mixed micro-session allocator", () => {
+    const exam = buildExamQuestionCandidates({
+      questions: [question("exam-q1")],
+      scope: { subjectId: "biology" },
+      now: 5000,
+      dueAtByQuestion: { "exam-q1": 4000 },
+      durationEstimateByQuestionId: { "exam-q1": 4 * 60 * 1000 }
+    });
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 10 * 60 * 1000,
+      sessionTargetMs: 10 * 60 * 1000,
+      candidates: [
+        ...exam,
+        {
+          id: "card:biology-cell-membrane",
+          kind: "flashcard",
+          estimatedDurationMs: 4 * 60 * 1000,
+          priorityScore: 50,
+          selectionReason: "Due compact retrieval."
+        }
+      ]
+    });
+    assert.equal(plan.scheduledItemCount, 2);
+    const scheduled = plan.sessions.flatMap((session) => session.items);
+    assert.deepEqual(scheduled.map((item) => item.kind).sort(), ["exam-question", "flashcard"]);
+    assert.ok(scheduled.some((item) => item.id === "exam-question:exam-q1"));
+    assert.ok(scheduled.some((item) => item.id === "card:biology-cell-membrane"));
   });
 
   check("duplicate question IDs are rejected instead of double-counted", () => {
