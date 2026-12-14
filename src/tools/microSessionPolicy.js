@@ -143,6 +143,11 @@ export function buildMicroSessionPlan({
       nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
       relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
       strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
+      priorityReasons: Array.isArray(item.reasons) ? item.reasons.map((reason) => ({
+        code: String(reason.code || ""),
+        label: String(reason.label || ""),
+        contribution: Number.isFinite(Number(reason.contribution)) ? Number(reason.contribution) : null
+      })) : [],
       selectionReason: String(item.selectionReason || "Selected by the learning planner.")
     });
     sessionMs += duration;
