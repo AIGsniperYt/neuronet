@@ -89,7 +89,8 @@ export async function run() {
       memoryEvidence("history-e", "easy", 11 * day)
     ];
     const evidence = [...history, currentEvidence];
-    const pending = createRetentionPrediction({
+    const pending = {
+      ...createRetentionPrediction({
       id: "pending-forecast",
       target,
       predictedRecallProbability: 0.2,
@@ -99,7 +100,9 @@ export async function run() {
       policyVersion: 1,
       context: { subjectId: "biology" },
       assumptions: { targetMeaning: "confident retrieval" }
-    });
+      }),
+      available: true
+    };
 
     const transition = processMemoryRetentionAttempt({
       item: { id: "memory:card-a", targetId: "card-a", activity: "memory", kind: "flashcard" },
@@ -142,7 +145,8 @@ export async function run() {
     const evidence = memoryEvidence("attempt-partial", "kinda", occurredAt, {
       nextReview: 8 * day
     });
-    const pending = createRetentionPrediction({
+    const pending = {
+      ...createRetentionPrediction({
       id: "pending-partial",
       target,
       predictedRecallProbability: 0.8,
@@ -150,7 +154,9 @@ export async function run() {
       scheduledFor: occurredAt,
       modelVersion: "memory-exponential-survival-v1",
       policyVersion: 1
-    });
+      }),
+      available: true
+    };
     const transition = processMemoryRetentionAttempt({
       item: { id: "memory:card-a", targetId: "card-a", activity: "memory", kind: "flashcard" },
       evidence,
