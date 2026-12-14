@@ -549,7 +549,89 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert "Describe how ATP provides energy for active transport" not in mixed_text, mixed_text
     assert "without a time estimate" in await page.locator("#eqMixedPlanSummary").inner_text()
 
+    # Exercise an actual Scheduler-led exam attempt. The saved question has a
+    # new content version, so coverage mode should select that current version.
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerSubject").select_option(subject["id"])
+    await page.locator("#schedulerActivities").select_option("exam-only")
+    await page.locator("#schedulerExamMode").select_option("coverage")
+    await page.locator("#schedulerTopicIds").fill("membranes")
+    await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
+    await page.locator("#schedulerAvailable").fill("25")
+    await page.locator("#schedulerTarget").fill("10")
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        timeout=15_000
+    )
+    scheduler_plan = await page.locator("#schedulerPlanList").inner_text()
+    assert "Describe how ATP provides energy for active transport" in scheduler_plan, scheduler_plan
+
+    scheduled = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllLearningSessions();
+        }"""
+    )
+    exam_session = next((record for record in scheduled if record["status"] == "ready"), None)
+    assert exam_session is not None, scheduled
+    assert len(exam_session["items"]) == 1, exam_session
+    assert exam_session["items"][0]["activity"] == "exam-question", exam_session
+    assert exam_session["items"][0]["targetId"] == question_id, exam_session
+
+    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.locator('#schedulerRunner [data-action="open-activity"]').click()
+    await page.locator("#eqAttemptForm").wait_for(state="visible", timeout=15_000)
+    await page.locator('#eqAttemptForm textarea[name="responseText"]').fill(
+        "ATP hydrolysis releases energy which powers active transport against the concentration gradient."
+    )
+    await page.locator("#eqAwardedMarks").fill("3")
+    await page.locator("#eqAvailableMarks").fill("3")
+    await page.locator("#eqConfidence").select_option("1")
+    await page.locator('#eqAttemptForm [data-attempt-part]').fill("2")
+    await page.locator('#eqAttemptForm button[type="submit"]').click()
+    await page.get_by_text("3 / 3 marks · 100%").wait_for(state="visible", timeout=15_000)
+
+    exam_attempt = await page.evaluate(
+        """async ({ questionId, sessionId }) => {
+          const db = await import("/src/db.js");
+          const rows = await db.getExamQuestionAttemptsForQuestion(questionId);
+          return rows.find((row) => row.sessionId === sessionId) || null;
+        }""",
+        arg={"questionId": question_id, "sessionId": exam_session["id"]}
+    )
+    assert exam_attempt is not None, exam_attempt
+    assert exam_attempt["outcome"]["awardedMarks"] == 3, exam_attempt
+    assert exam_attempt["outcome"]["availableMarks"] == 3, exam_attempt
+    assert exam_attempt["confidence"] == 1, exam_attempt
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator('#schedulerRunner [data-action="record-first-pass"]').click()
+    await page.wait_for_function(
+        """async (sessionId) => {
+          const db = await import("/src/db.js");
+          const record = await db.getLearningSession(sessionId);
+          const item = record?.items?.[0];
+          return record?.status === "completed" &&
+            item?.firstPass?.outcome === "correct";
+        }""",
+        arg=exam_session["id"],
+        timeout=15_000
+    )
+    exam_completed = await page.evaluate(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          return db.getLearningSession(id);
+        }""",
+        exam_session["id"]
+    )
+    assert exam_completed["items"][0]["firstPass"]["outcome"] == "correct", exam_completed
     assert not browser_errors, browser_errors
+    print("PASS: exam attempts retain marks and confidence and complete Scheduler sessions end-to-end")
     print("PASS: question capture, mixed exam/Memory preview and Memory-only preview")
 
     await context.close()
