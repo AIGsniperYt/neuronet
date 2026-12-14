@@ -654,6 +654,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     render();
   });
   el.editorForm?.addEventListener("submit", saveQuestion);
+  el.editor?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-cancel-editor]")) {
+      closeEditor();
+      render();
+    }
+  });
   el.editorForm?.addEventListener("click", (event) => {
     if (event.target.closest("[data-add-part]")) {
       const current = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => ({
@@ -674,12 +680,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     if (remove) {
       const row = remove.closest("[data-part-row]");
       row?.remove();
-    }
-  });
-  el.editorForm?.addEventListener("click", (event) => {
-    if (event.target.closest("[data-cancel-editor]")) {
-      closeEditor();
-      render();
     }
   });
   el.attemptMode?.addEventListener("change", () => {
