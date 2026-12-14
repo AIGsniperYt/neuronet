@@ -149,8 +149,12 @@ export function buildMicroSessionPlan({
       priorityReasons: Array.isArray(item.reasons) ? item.reasons.map((reason) => ({
         code: String(reason.code || ""),
         label: String(reason.label || ""),
-        contribution: Number.isFinite(Number(reason.contribution)) ? Number(reason.contribution) : null
+        contribution: Number.isFinite(Number(reason.contribution)) ? Number(reason.contribution) : null,
+        rawContribution: Number.isFinite(Number(reason.rawContribution)) ? Number(reason.rawContribution) : null
       })) : [],
+      decisionInputs: item.decisionInputs && typeof item.decisionInputs === "object"
+        ? JSON.parse(JSON.stringify(item.decisionInputs))
+        : null,
       selectionReason: String(item.selectionReason || "Selected by the learning planner.")
     });
     sessionMs += duration;
