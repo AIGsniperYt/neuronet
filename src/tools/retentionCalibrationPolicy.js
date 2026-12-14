@@ -235,9 +235,8 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
   if (reportedError !== null && Math.abs(reportedError - expectedError) > 1e-8) {
     throw new Error("Prediction error must equal observed minus predicted recall probability.");
   }
-  const comparable = evaluation.comparable === true &&
-    reportedError !== null &&
-    Number(evaluation.evidenceWeight) > 0;
+  const comparable = evaluation.comparable === true && reportedError !== null;
+  const calibrationEligible = comparable && Number(evaluation.evidenceWeight) > 0;
   const observedAt = nonNegativeTime(evaluation.observedAt, "observedAt");
   const previousMultiplier = finite(state.intervalMultiplier, "intervalMultiplier");
   if (previousMultiplier <= 0) throw new RangeError("Saved intervalMultiplier must be positive.");
@@ -255,6 +254,10 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
     predictionId,
     observedAt,
     comparable,
+    calibrationEligible,
+    exclusionReason: !comparable
+      ? String(evaluation.exclusionReason || "observation-outside-forecast-time-window")
+      : calibrationEligible ? null : "evidence-weight-is-zero",
     predictedRecallProbability: probability(
       evaluation.predictedRecallProbability, "predictedRecallProbability"
     ),
@@ -272,7 +275,7 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
     policyVersion: config.policyVersion || RETENTION_CALIBRATION_POLICY_VERSION
   };
 
-  if (!comparable) {
+  if (!calibrationEligible) {
     next.observationHistory.push(entry);
     next.lastUpdatedAt = observedAt;
     if (next.observationHistory.length > config.historyLimit) {
