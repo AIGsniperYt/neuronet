@@ -155,7 +155,7 @@ export async function run() {
           ]
         })
       ],
-      scope: { topicIds: ["membranes"] },
+      scope: { subjectId: "biology", topicIds: ["membranes"] },
       mode: "weakness"
     });
     assert.deepEqual(results.map((candidate) => candidate.questionId), ["weak"]);
