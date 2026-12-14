@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {
   createRetentionPrediction,
   evaluateRetentionPrediction,
-  updateRetentionCalibration
+  updateRetentionCalibration,
+  createRetentionCalibrationState
 } from "../src/tools/retentionCalibrationPolicy.js";
 import {
   getRetentionCalibrationState,
@@ -52,7 +53,7 @@ export async function run() {
       maxLogStep: 0.04
     };
     const target = { kind: "card", id: "card-a" };
-    let state;
+    let state = createRetentionCalibrationState({ target });
     const events = [];
     for (const [index, observed] of [0, 0, 1, 0].entries()) {
       const evaluation = evaluated(
@@ -64,7 +65,7 @@ export async function run() {
       );
       const before = state?.intervalMultiplier ?? 1;
       const result = updateRetentionCalibration(
-        state || (awaitNever()),
+        state,
         evaluation,
         options
       );
@@ -156,10 +157,6 @@ export async function run() {
   return { passed, failed };
 }
 
-function awaitNever() {
-  // A fresh target state is supplied below through the normal policy helper.
-  throw new Error("unexpected empty calibration state");
-}
 
 if (import.meta.url === "file://" + process.argv[1]) {
   const result = await run();
