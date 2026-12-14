@@ -70,6 +70,78 @@ function normalizeMemoryCandidates(candidates = []) {
   return { scheduled, unestimated };
 }
 
+/**
+ * The Memory S/D/U priority and Exam Question weighted score have different
+ * native units. Comparing their raw numbers would make the larger numeric
+ * scale win for accidental reasons.
+ *
+ * Convert each activity's native scores to within-activity percentile ranks,
+ * then apply a small, explicit provisional strategic preference to exam
+ * practice. This preserves each source policy's ordering, avoids hard modality
+ * quotas, and makes the only cross-domain adjustment inspectable/calibratable.
+ */
+export function harmonizeMixedActivityPriorities(candidates = [], {
+  examFocusBonus = 0.08
+} = {}) {
+  if (!Array.isArray(candidates)) throw new TypeError("candidates must be an array.");
+  const bonusNumber = Number(examFocusBonus);
+  if (!Number.isFinite(bonusNumber) || bonusNumber < 0 || bonusNumber > 0.25) {
+    throw new TypeError("examFocusBonus must be between 0 and 0.25.");
+  }
+
+  const groups = new Map();
+  for (const candidate of candidates) {
+    const activity = String(candidate?.activity || "");
+    if (!["memory", "exam-question"].includes(activity)) {
+      throw new TypeError("Mixed candidates require a supported activity.");
+    }
+    if (!groups.has(activity)) groups.set(activity, []);
+    groups.get(activity).push(candidate);
+  }
+
+  const percentileById = new Map();
+  for (const group of groups.values()) {
+    const ordered = group.slice().sort((a, b) =>
+      finiteScore(a.priorityScore) - finiteScore(b.priorityScore) ||
+      String(a.id).localeCompare(String(b.id))
+    );
+    let start = 0;
+    while (start < ordered.length) {
+      let end = start + 1;
+      const score = finiteScore(ordered[start].priorityScore);
+      while (end < ordered.length && finiteScore(ordered[end].priorityScore) === score) end += 1;
+      const rank = ordered.length <= 1
+        ? 0.5
+        : ((start + end - 1) / 2) / (ordered.length - 1);
+      for (let index = start; index < end; index += 1) {
+        percentileById.set(ordered[index].id, rank);
+      }
+      start = end;
+    }
+  }
+
+  return candidates.map((candidate) => {
+    const nativePriorityScore = finiteScore(candidate.priorityScore);
+    const relativePriority = percentileById.get(candidate.id) ?? 0.5;
+    const strategicAdjustment = candidate.activity === "exam-question" ? bonusNumber : 0;
+    const priorityScore = relativePriority + strategicAdjustment;
+    const adjustmentText = strategicAdjustment > 0
+      ? "Exam-practice strategic preference +" + strategicAdjustment.toFixed(2)
+      : "No cross-activity strategic adjustment";
+    return {
+      ...candidate,
+      nativePriorityScore,
+      relativePriority,
+      strategicAdjustment,
+      priorityScore,
+      selectionReason: [
+        candidate.selectionReason,
+        "Cross-activity rank " + relativePriority.toFixed(2) + "; " + adjustmentText
+      ].filter(Boolean).join(" · ")
+    };
+  });
+}
+
 function classifyExamCandidates(candidates) {
   const scheduled = [];
   const unestimated = [];
@@ -127,6 +199,7 @@ export function buildMixedLearningSessionPlan({
   maxContinuousStudyMs = null,
   recoveryBreakMs = null,
   maxItemsPerSession = Infinity,
+  examFocusBonus = 0.08,
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
@@ -175,7 +248,8 @@ export function buildMixedLearningSessionPlan({
     throw new TypeError("A positive sessionTargetMs is required.");
   }
 
-  const candidates = [...memory.scheduled, ...exam.scheduled];
+  const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
+  const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus });
   const plan = buildMicroSessionPlan({
     candidates,
     dailyStudyBudgetMs: budget.suggestedStudyMs,
@@ -193,7 +267,13 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 1,
+    policyVersion: 2,
+    priorityResolution: {
+      version: 1,
+      method: "within-activity-percentile",
+      examFocusBonus,
+      note: "Native policy scores are retained separately; modality ranking uses relative priority plus this explicit provisional exam-practice adjustment."
+    },
     budget,
     memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
