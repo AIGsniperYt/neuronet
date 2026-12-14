@@ -121,7 +121,7 @@ export async function run() {
     });
     assert.equal(result.available, false);
     assert.equal(result.reason, "insufficient-pooled-recall-and-failure-evidence");
-    assert.equal(result.pooledModelAvailable, false);
+    assert.equal(result.pooledObservationCount, 0);
   });
 
   check("exponential survival fitting requires both successful and failed interval evidence", () => {
