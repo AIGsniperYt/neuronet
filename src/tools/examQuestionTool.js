@@ -768,11 +768,22 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   el.subjectFilter?.addEventListener("change", () => {
     state.subjectFilter = el.subjectFilter.value;
     state.selectedId = null;
+    if (state.practiceConfig) {
+      state.practiceConfig.subjectId = state.subjectFilter;
+      buildPracticeQueue({ silent: true, useStored: true });
+    }
     render();
   });
   el.archivedFilter?.addEventListener("change", () => {
     state.includeArchived = el.archivedFilter.checked;
     state.selectedId = null;
+    render();
+  });
+  el.practiceList?.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-practice-question-id]");
+    if (!row) return;
+    state.selectedId = row.dataset.practiceQuestionId;
+    resetAttemptTiming();
     render();
   });
   el.list?.addEventListener("click", (event) => {
