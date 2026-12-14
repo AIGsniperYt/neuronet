@@ -203,11 +203,11 @@ Unresolved future obligations are also fed back into later plans. Scheduler gath
 
 ### Persistence, export and sync boundary
 
-The frontend has a separate account-owned `learningSessions` IndexedDB collection (database version 23). A session record stores stable learning-object references, subject/planning context, current phase/status, per-item progress, future obligations and an append-only event history. Existing event records cannot be rewritten; each state change must append an audit event; terminal sessions are immutable. Records are size-limited and included in the normal sync outbox and backup/export/restore path.
+The frontend has a separate account-owned `learningSessions` IndexedDB collection (database version 23). A session record stores stable learning-object references, immutable planning context and numerical decision traces, current phase/status, per-item progress, future obligations and an append-only event history. Existing event records cannot be rewritten; selected/deferred decision-time fields cannot be rewritten; first-pass outcomes cannot be retroactively edited; repair progress and future obligations are monotonic; terminal sessions are immutable. Every state change must append an audit event. Records are size-limited and included in the normal sync outbox and backup/export/restore path.
 
 The real-browser account lifecycle suite exercises Scheduler plan creation, saved session state, starting a session, full-page reload and restoration of the in-flight learning item. It also exercises the cold question capture/attempt flow and the read-only mixed preview. Pure policy and IndexedDB suites cover lifecycle transitions, repair limits, history immutability, backup replacement and workspace isolation.
 
-The real-browser acceptance tranche is being expanded to cover complete multi-item Memory sessions, Scheduler-led exam attempts retaining marks/confidence and returning outcomes to the controller, historical capacity data in the saved plan, and portable JSON decision-history export. These newest checks must be re-run on the final branch head before completion is claimed.
+The real-browser acceptance suite now contains checks for complete multi-item Memory sessions, Scheduler-led exam attempts retaining marks/confidence and returning outcomes to the controller, historical capacity samples in saved planning context, future-obligation provenance and portable JSON decision-history export. The newest version of these checks must pass on the final branch head before completion is claimed.
 
 The Cloudflare Worker's allowlist and tests now include `learningSessions` on backend draft PR #10. Neither frontend PR #24 nor backend PR #10 is merged or deployed; a live remote sync round-trip is not claimed.
 
@@ -217,11 +217,12 @@ This is a usable first execution slice, not the completed rolling-horizon learni
 - fixed events, assessments, deadlines and availability contracts from Todo/calendar sources;
 - Timer interruption/context and complete actual-duration observations;
 - Mindmap prerequisites and relationship-driven acquisition/reactivation;
-- broader historical capacity calibration: v1 now aggregates daily Memory response/review and exam answering/marking durations into separate components, then uses the combined daily total as a soft anchor after four distinct observed days. Self-reported availability remains the hard ceiling. This first estimate is implemented and traceable, but its interpretation and stretch behaviour still need longitudinal evaluation;
+- historical capacity validation: v1 aggregates daily Memory answer/review and exam answer/marking durations separately. Only answer-phase time contributes to the provisional productive-capacity anchor; review/marking dwell remains visible but does not inflate that estimate. The median is used after four observed days, with self-reported availability as a hard ceiling. This is a measurable proxy, not yet a validated cognitive-capacity model; evaluate its interpretation, minimum-history rule and stretch behaviour longitudinally;
 - replanning a persistent daily plan as work, deadlines and new evidence change;
 - automatic next-session sequencing with a complete durable plan manifest, including days where all work is unestimated;
 - more detailed skill/part-level exam repair and whole-paper practice;
-- a fully integrated Tracker/decision-trace surface and retention prediction-error calibration.
+- full Tracker and learner-level longitudinal analytics, broader candidate/constraint audit and policy replay; the current per-session numerical trace and JSON export are a foundation, not a completed developer evaluation workbench;
+- live retention prediction and calibrated adaptation; the current calibration state machine is not yet connected to a validated recall forecast model or live SRS intervals.
 
 The priority resolver, Scheduler allocator and learning-session controller remain logically separate. Scheduler coordinates; it must not take ownership of the underlying question/card/analysis/task records. The long-term Scheduler will consume canonical tasks/commitments from Todo, learning obligations from Memory/assessment, observed timing/context from Timer, and topic/prerequisite links from Mindmap.
 
@@ -259,7 +260,7 @@ Developer review findings must remain distinct from learner evidence. A develope
 
 ### 8.5 Current implementation boundary
 
-The Scheduler now preserves per-item Memory and exam score decompositions, source attempt references, content versions, cross-activity normalisation/adjustments, estimated-duration source, planning inputs, policy versions, capacity-history samples, deferred/unestimated explanations and lifecycle events. The **Export decision history** control downloads saved session snapshots as JSON. This is a portable per-session audit record, not yet a full learner-level decision-history system: it does not retain every out-of-scope/ineligible exam candidate, provide automated policy replay, or offer a dedicated developer review workbench. The pure retention-calibration foundation also retains forecast and adjustment provenance, but is not connected to a live validated predictor. Durable review findings, policy-version comparisons, broader evaluation reports and the integrated learner-level audit surface remain future work.
+The Scheduler now preserves per-item Memory and exam score decompositions, source attempt references, content versions, cross-activity normalisation/adjustments, estimated-duration source, planning inputs, policy versions, capacity-history samples, deferred/unestimated explanations and lifecycle events. The **Export decision history** control downloads saved session snapshots as JSON. Storage validation protects immutable planning inputs and score traces, first-pass outcomes, prior repair reasons, queue order and future-obligation history from silent rewriting. This is a portable per-session audit record, not yet a full learner-level decision-history system: it does not retain every out-of-scope/ineligible exam candidate, provide automated policy replay, or offer a dedicated developer review workbench. The pure retention-calibration foundation also retains forecast and adjustment provenance, but is not connected to a live validated predictor. Durable review findings, policy-version comparisons, broader evaluation reports and the integrated learner-level audit surface remain future work.
 
 ## 9. Storage growth and cloud retention (deferred)
 
