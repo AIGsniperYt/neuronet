@@ -523,7 +523,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         planId,
         planSession,
         policy: { maxAdditionalAttempts: 1, includeUncertain: true },
-        context: { subjectId: subject.id, subjectKey: subject.key },
+        context: {
+          subjectId: subject.id,
+          subjectKey: subject.key,
+          planning: {
+            activityMode,
+            selfReportedAvailableMs: availableMinutes * 60000,
+            sessionTargetMs: sessionMinutes * 60000,
+            maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
+            recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
+            policyVersion: plan.policyVersion,
+            candidateCounts: { ...plan.candidateCounts }
+          }
+        },
         now
       });
       saved.push(await saveLearningSession(session));
