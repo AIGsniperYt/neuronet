@@ -5296,8 +5296,8 @@ export function persistExamQuestionAttempt(attemptEvidence) {
         try { tx.abort(); } catch {}
         return;
       }
-      if (!getExamQuestionContentVersion(question, evidence.questionVersion)) {
-        failure = new Error("This attempt references a question content version that is no longer available.");
+      if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
+        failure = new Error("This question changed after it was opened. Refresh it before recording a new attempt.");
         try { tx.abort(); } catch {}
         return;
       }
