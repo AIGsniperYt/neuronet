@@ -2193,17 +2193,6 @@ async function renderToday() {
     const bestSubject = bestReview
       ? subjectById.get(bestReview.subjectId) || subjectByKey.get(bestReview.subject)
       : null;
-    const sessionLaunchSubject = bestSubject
-      || subjects.find((subject) => subject.id === currentSubjectId)
-      || null;
-    const sessionLaunchButton = document.getElementById("dashPlanSession");
-    if (sessionLaunchButton) {
-      sessionLaunchButton.dataset.subjectId = sessionLaunchSubject?.id || "";
-      sessionLaunchButton.dataset.subject = sessionLaunchSubject?.key || "";
-      sessionLaunchButton.title = sessionLaunchSubject
-        ? "Preview a study session for " + (sessionLaunchSubject.name || sessionLaunchSubject.key)
-        : "Choose a subject when building your mixed study session preview.";
-    }
     const showReviewTime = records.length > 0 && reviewCards >= 3 && plan.estimatedReviewMs > 0;
     const reviewEstimate = reviewRows.length
       ? {
@@ -2324,14 +2313,6 @@ async function handleTodayAction(event) {
   }
   if (action === "open-tasks") {
     loadTool("tasks");
-    return;
-  }
-  if (action === "plan-session") {
-    loadTool("exam", {
-      subject: button.dataset.subject || "",
-      subjectId: button.dataset.subjectId || "",
-      intent: "session-preview"
-    });
     return;
   }
   if (action === "new-habit") {
