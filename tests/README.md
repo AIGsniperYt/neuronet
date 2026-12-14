@@ -6,7 +6,9 @@
 - \`node tests/memoryPolicy.mjs\` — Memory phase, weighting, priority, route-selection and re-queue policy regression checks.
 - \`node tests/learnerProfilePolicy.mjs\` — learner-profile defaults, normalisation and current adaptation heuristic regression checks.
 - \`node tests/sessionProgressPolicy.mjs\` — first-pass coverage, queued work and current-card progress regression checks.
-- \`node tests/examQuestionEvidence.mjs\` — exam-question attempt evidence, marks, parts, timing and provenance validation.
+- \`node tests/examQuestionEvidence.mjs\` — exam-question attempt evidence, marks, parts, timing, version references and provenance validation.
+- \`node tests/examQuestionModel.mjs\` — question-record validation, content-version history and assessment-content signatures.
+- \`node --test tests/exam-question-storage.test.mjs\` — IndexedDB question/attempt persistence, immutability, version pinning, account isolation and backup replacement.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
 - \`node tests/microSessionPolicy.mjs\` — mixed-activity daily allocation, capacity and recovery-break policies.
