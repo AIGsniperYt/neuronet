@@ -2,6 +2,8 @@ import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, m
 import { createLearnerProfileRecord } from "./learningEvidence.js";
 import {
   createExamQuestionRecord,
+  createExamQuestionContentSnapshot,
+  getExamQuestionContentVersion,
   examQuestionContentSignature,
   examQuestionRecordsEqual
 } from "./tools/examQuestionModel.js";
@@ -5193,6 +5195,12 @@ export function saveExamQuestion(question = {}) {
           contentVersion: previous
             ? previousVersion + (changed ? 1 : 0)
             : candidate.contentVersion,
+          contentHistory: previous
+            ? [
+                ...(Array.isArray(previous.contentHistory) ? previous.contentHistory : []),
+                ...(changed ? [createExamQuestionContentSnapshot(previous, previousVersion)] : [])
+              ]
+            : candidate.contentHistory,
           updatedAt: now
         }, { now });
       } catch (error) {
@@ -5288,8 +5296,8 @@ export function persistExamQuestionAttempt(attemptEvidence) {
         try { tx.abort(); } catch {}
         return;
       }
-      if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
-        failure = new Error("This attempt references an outdated question version. Refresh the question before recording it.");
+      if (!getExamQuestionContentVersion(question, evidence.questionVersion)) {
+        failure = new Error("This attempt references a question content version that is no longer available.");
         try { tx.abort(); } catch {}
         return;
       }
@@ -5364,8 +5372,8 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
     for (const attempt of attemptRows) {
       const question = questionById.get(attempt.target.id);
       if (!question) throw new Error("Attempt " + attempt.id + " references a question missing from the imported question bank.");
-      if (question.contentVersion !== attempt.questionVersion) {
-        throw new Error("Attempt " + attempt.id + " references a different question content version.");
+      if (!getExamQuestionContentVersion(question, attempt.questionVersion)) {
+        throw new Error("Attempt " + attempt.id + " references a question content version missing from its record.");
       }
     }
   } catch (error) {
