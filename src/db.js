@@ -5661,8 +5661,57 @@ function assertLearningSessionManifestUnchanged(previous, next) {
   }
 }
 
+function assertLearningSessionProgressAppendOnly(previous, next) {
+  for (let index = 0; index < previous.items.length; index += 1) {
+    const before = previous.items[index];
+    const after = next.items[index];
+    if (before.firstPass != null &&
+        JSON.stringify(before.firstPass) !== JSON.stringify(after.firstPass)) {
+      throw new Error("A recorded first-pass outcome cannot be rewritten: " + before.id + ".");
+    }
+    if (Number(after.repairAttempts || 0) < Number(before.repairAttempts || 0)) {
+      throw new Error("Learning-session repair attempts cannot move backwards: " + before.id + ".");
+    }
+    if (Array.isArray(before.repairReasons) && before.repairReasons.length > 0 &&
+        JSON.stringify(before.repairReasons) !== JSON.stringify(after.repairReasons)) {
+      throw new Error("Recorded repair reasons cannot be rewritten: " + before.id + ".");
+    }
+    if (["resolved-for-now", "future-obligation", "not-required"].includes(before.repairStatus) &&
+        before.repairStatus !== after.repairStatus) {
+      throw new Error("A final repair disposition cannot be rewritten: " + before.id + ".");
+    }
+  }
+
+  if (next.repairCursor < previous.repairCursor) {
+    throw new Error("A learning-session repair cursor cannot move backwards.");
+  }
+  if (next.repairQueue.length < previous.repairQueue.length) {
+    throw new Error("A learning-session repair queue cannot be truncated.");
+  }
+  for (let index = 0; index < previous.repairQueue.length; index += 1) {
+    if (previous.repairQueue[index] !== next.repairQueue[index]) {
+      throw new Error("Existing repair-queue order cannot be rewritten.");
+    }
+  }
+  if (next.futureObligations.length < previous.futureObligations.length) {
+    throw new Error("Learning-session future obligations cannot be removed or truncated.");
+  }
+  for (let index = 0; index < previous.futureObligations.length; index += 1) {
+    if (JSON.stringify(previous.futureObligations[index]) !== JSON.stringify(next.futureObligations[index])) {
+      throw new Error("Existing future obligations cannot be rewritten or reordered.");
+    }
+  }
+
+  for (const field of ["startedAt", "completedAt", "stoppedAt"]) {
+    if (previous[field] != null && Number(previous[field]) !== Number(next[field])) {
+      throw new Error("A saved learning-session timestamp cannot be rewritten: " + field + ".");
+    }
+  }
+}
+
 function assertLearningSessionHistoryAppendOnly(previous, next) {
   assertLearningSessionManifestUnchanged(previous, next);
+  assertLearningSessionProgressAppendOnly(previous, next);
   if (Number(previous.schemaVersion) !== Number(next.schemaVersion)) {
     throw new Error("A saved learning session cannot change schema version.");
   }
