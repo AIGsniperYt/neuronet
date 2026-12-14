@@ -77,6 +77,18 @@
     .eq-filter-row { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--text-sm); }
     .eq-filter-row select { flex: 1; min-width: 0; }
     .eq-filter-row input { accent-color: var(--accent); }
+    #eqPracticePanel { margin: 4px 10px 8px; padding: 10px; border: 1px solid var(--glass-border); border-radius: 10px; background: rgba(var(--accent-rgb), .035); }
+    #eqPracticePanel > summary { color: var(--accent); cursor: pointer; font-size: var(--text-sm); font-weight: 650; }
+    .eq-practice-body { display: grid; gap: 8px; padding-top: 10px; }
+    .eq-practice-body p { margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; }
+    .eq-practice-body .eq-btn { width: 100%; }
+    #eqPracticeSummary { color: var(--accent); font-size: var(--text-xs); }
+    #eqPracticeList { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .eq-practice-item { display: grid; gap: 4px; width: 100%; padding: 9px 10px; border: 1px solid var(--glass-border); border-radius: 9px; background: rgba(var(--overlay-rgb), .035); color: var(--text-main); text-align: left; cursor: pointer; }
+    .eq-practice-item:hover { border-color: rgba(var(--accent-rgb), .4); background: rgba(var(--accent-rgb), .07); }
+    .eq-practice-item strong { font-size: var(--text-xs); line-height: 1.4; }
+    .eq-practice-item span { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.4; }
+    .eq-practice-item .eq-practice-reason { color: var(--accent); }
     #eqQuestionList { overflow-y: auto; min-height: 0; padding: 8px; }
     .eq-question-row {
       display: flex;
@@ -192,6 +204,23 @@
             <option value="">All subjects</option>
           </select>
         </div>
+        <details id="eqPracticePanel">
+          <summary>Build scoped practice list</summary>
+          <div class="eq-practice-body">
+            <p>Choose a topic, specification reference or paper. NeuroNet will only select questions linked to that scope.</p>
+            <select id="eqPracticeMode" class="eq-field" aria-label="Practice selection mode">
+              <option value="mixed">Mixed priorities</option>
+              <option value="coverage">Untouched coverage</option>
+              <option value="weakness">Recent weaknesses</option>
+            </select>
+            <input id="eqScopeTopics" class="eq-field" placeholder="Topic IDs, comma-separated" aria-label="Topic scope">
+            <input id="eqScopeSpecs" class="eq-field" placeholder="Specification refs, comma-separated" aria-label="Specification scope">
+            <input id="eqScopePaperId" class="eq-field" placeholder="Paper ID (optional)" aria-label="Paper scope">
+            <button type="button" id="eqBuildPracticeQueue" class="eq-btn">Build list</button>
+            <p id="eqPracticeSummary" role="status" aria-live="polite"></p>
+            <div id="eqPracticeList" aria-label="Selected exam questions"></div>
+          </div>
+        </details>
         <label class="eq-filter-row"><input id="eqArchivedFilter" type="checkbox"> Show archived</label>
       </div>
       <div id="eqQuestionList" aria-live="polite"></div>
