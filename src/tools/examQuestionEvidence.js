@@ -69,9 +69,9 @@ function normalizePart(part, index) {
 }
 
 /**
- * Create a privacy-conscious attempt record for one exam question.
- * Question content remains in its question record; this event stores IDs,
- * attempt evidence and the context required to interpret it.
+ * Create an attempt record for one exam question.
+ * Question prompt/mark-scheme content remains in the question record; the
+ * learner's own response and review notes remain on this attempt event.
  */
 export function createExamQuestionAttemptEvidence({
   attemptId,
