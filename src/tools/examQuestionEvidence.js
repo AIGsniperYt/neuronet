@@ -75,6 +75,7 @@ export function createExamQuestionAttemptEvidence({
   occurredAt = Date.now(),
   sessionId,
   questionId,
+  questionVersion = 1,
   mode = "topic-practice",
   exposure = "unknown",
   answeringTimeMs = null,
@@ -93,6 +94,10 @@ export function createExamQuestionAttemptEvidence({
   const question = String(questionId || "").trim();
   if (!id || !session || !question) {
     throw new TypeError("attemptId, sessionId and questionId are required.");
+  }
+  const contentVersion = Number(questionVersion);
+  if (!Number.isSafeInteger(contentVersion) || contentVersion < 1) {
+    throw new TypeError("questionVersion must be a positive safe integer.");
   }
   if (!ATTEMPT_MODES.has(mode)) throw new TypeError("Unsupported exam-question attempt mode.");
   if (!EXPOSURE_STATES.has(exposure)) throw new TypeError("Unsupported learner exposure state.");
@@ -121,6 +126,7 @@ export function createExamQuestionAttemptEvidence({
     occurredAt: finiteNonNegative(occurredAt, "occurredAt"),
     sessionId: session,
     target: { kind: "exam-question", id: question },
+    questionVersion: contentVersion,
     attempt: { mode, exposure },
     timing: {
       // Active answer time only. Marking/review dwell is a separate observation.
