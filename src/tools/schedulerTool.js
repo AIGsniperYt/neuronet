@@ -1219,6 +1219,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   async function recordCurrentFirstPass() {
+    // Preserve learner-entered session interpretation before refreshing the
+    // source evidence; refresh re-renders the runner controls.
+    const selectedOutcome = root.querySelector("#schedulerOutcome")?.value || "";
+    const selectedConfidence = String(root.querySelector("#schedulerConfidence")?.value ?? "");
+    const selectedNeedsRepair = Boolean(root.querySelector("#schedulerNeedsRepair")?.checked);
     await refreshEvidenceAndSessions();
     const session = sessionFor(state.currentSessionId);
     const item = session && getNextLearningSessionItem(session);
@@ -1226,10 +1231,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const attempts = evidenceFor(item, session);
     const evidence = attempts[0];
     if (!evidence) throw new Error("No saved attempt from this session was found. Complete the activity first.");
-    const outcome = String(root.querySelector("#schedulerOutcome")?.value || evidenceOutcome(item, evidence));
-    const confidenceRaw = String(root.querySelector("#schedulerConfidence")?.value ?? "");
+    const outcome = String(selectedOutcome || evidenceOutcome(item, evidence));
+    const confidenceRaw = selectedConfidence;
     const confidence = confidenceRaw === "" ? null : Number(confidenceRaw);
-    const needsRepair = Boolean(root.querySelector("#schedulerNeedsRepair")?.checked);
+    const needsRepair = selectedNeedsRepair;
 
     let retentionPrediction = null;
     let retentionEvaluation = null;
