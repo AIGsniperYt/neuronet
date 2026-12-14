@@ -1,10 +1,19 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, migrateSubjectIdentity, compareSubjectRecords } from "./subjectModel.js";
 import { createLearnerProfileRecord } from "./learningEvidence.js";
+import {
+  createExamQuestionRecord,
+  examQuestionContentSignature,
+  examQuestionRecordsEqual
+} from "./tools/examQuestionModel.js";
+import {
+  createExamQuestionAttemptEvidence,
+  examQuestionEvidenceEqual
+} from "./tools/examQuestionEvidence.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 21;
+export const DB_VERSION = 22;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -283,7 +292,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -294,6 +303,8 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-task", "bulk-upsert-task", "delete-task",
   "upsert-commitment", "bulk-upsert-commitment", "delete-commitment",
   "upsert-learning-evidence", "bulk-upsert-learning-evidence", "upsert-learner-profile",
+  "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
+  "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
   "sync-conflict-resolved"
 ]);
 
@@ -639,6 +650,21 @@ export function initDB(nameOverride = null) {
       }
       if (!db.objectStoreNames.contains("learnerProfiles")) {
         db.createObjectStore("learnerProfiles", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("examQuestions")) {
+        const questionStore = db.createObjectStore("examQuestions", { keyPath: "id" });
+        questionStore.createIndex("subjectId", "context.subjectId", { unique: false });
+        questionStore.createIndex("paperId", "context.paperId", { unique: false });
+        questionStore.createIndex("status", "status", { unique: false });
+        questionStore.createIndex("updatedAt", "updatedAt", { unique: false });
+        questionStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("examQuestionAttempts")) {
+        const attemptStore = db.createObjectStore("examQuestionAttempts", { keyPath: "id" });
+        attemptStore.createIndex("questionId", "target.id", { unique: false });
+        attemptStore.createIndex("occurredAt", "occurredAt", { unique: false });
+        attemptStore.createIndex("sessionId", "sessionId", { unique: false });
+        attemptStore.createIndex("mode", "attempt.mode", { unique: false });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
@@ -5049,5 +5075,424 @@ export function replaceLearnerProfiles(records = []) {
     };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
+  });
+}
+
+
+// ---------------------------------------------------------------------------
+// First-class exam-question bank and immutable attempt history
+// ---------------------------------------------------------------------------
+
+function normalizeStoredExamQuestionAttempt(record) {
+  if (!record || record.target?.kind !== "exam-question" || !record.target?.id) {
+    throw new TypeError("An exam-question attempt must reference an exam-question record.");
+  }
+  return createExamQuestionAttemptEvidence({
+    attemptId: record.id,
+    occurredAt: record.occurredAt,
+    sessionId: record.sessionId,
+    questionId: record.target.id,
+    questionVersion: record.questionVersion,
+    mode: record.attempt?.mode,
+    exposure: record.attempt?.exposure,
+    answeringTimeMs: record.timing?.answeringTimeMs,
+    markingDwellMs: record.timing?.markingDwellMs,
+    confidence: record.outcome?.confidence,
+    awardedMarks: record.outcome?.awardedMarks,
+    availableMarks: record.outcome?.availableMarks,
+    parts: record.parts,
+    markingStatus: record.outcome?.markingStatus,
+    markingSource: record.outcome?.markingSource,
+    context: record.context,
+    provenance: record.provenance
+  });
+}
+
+function uniqueRecordsById(records, createRecord, label) {
+  const result = [];
+  const ids = new Set();
+  for (const input of Array.isArray(records) ? records : []) {
+    const record = createRecord(input);
+    if (ids.has(record.id)) throw new Error("Duplicate " + label + " ID: " + record.id);
+    ids.add(record.id);
+    result.push(record);
+  }
+  return result;
+}
+
+export function getAllExamQuestions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) return resolve([]);
+    const tx = db.transaction("examQuestions", "readonly");
+    const request = tx.objectStore("examQuestions").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getExamQuestion(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) return resolve(null);
+    const tx = db.transaction("examQuestions", "readonly");
+    const request = tx.objectStore("examQuestions").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getExamQuestionsForSubject(subjectId, { includeArchived = false } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) return resolve([]);
+    const tx = db.transaction("examQuestions", "readonly");
+    const request = tx.objectStore("examQuestions").index("subjectId").getAll(String(subjectId || ""));
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      resolve(includeArchived ? rows : rows.filter((row) => row.status !== "archived"));
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Save one editable question record. The content version increments only when
+ * prompt, mark scheme, marks or part assessment content changes; taxonomy and
+ * display metadata edits do not invalidate existing attempt references.
+ */
+export function saveExamQuestion(question = {}) {
+  const id = String(question?.id || "").trim() || crypto.randomUUID();
+  const now = Date.now();
+  let candidate;
+  try {
+    candidate = createExamQuestionRecord({ ...question, id, updatedAt: now }, { now });
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) {
+      return reject(new Error("Exam-question storage is unavailable."));
+    }
+    const tx = mutationTransaction("examQuestions");
+    const store = tx.objectStore("examQuestions");
+    const request = store.get(id);
+    let saved = null;
+    let failure = null;
+
+    request.onsuccess = () => {
+      const previous = request.result || null;
+      const changed = previous &&
+        examQuestionContentSignature(previous) !== examQuestionContentSignature(candidate);
+      const previousVersion = Math.max(1, Math.floor(Number(previous?.contentVersion) || 1));
+      try {
+        saved = createExamQuestionRecord({
+          ...candidate,
+          createdAt: previous?.createdAt ?? candidate.createdAt,
+          contentVersion: previous
+            ? previousVersion + (changed ? 1 : 0)
+            : candidate.contentVersion,
+          updatedAt: now
+        }, { now });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      store.put(saved);
+      queueSyncUpsert(tx, "examQuestions", saved);
+    };
+    request.onerror = () => {
+      failure = request.error || new Error("Unable to read the existing exam question.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-exam-question", store: "examQuestions", ids: [id] });
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Exam-question save was aborted."));
+  });
+}
+
+export async function archiveExamQuestion(id) {
+  const existing = await getExamQuestion(id);
+  if (!existing) return null;
+  if (existing.status === "archived") return existing;
+  return saveExamQuestion({ ...existing, status: "archived" });
+}
+
+export function getAllExamQuestionAttempts() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestionAttempts")) return resolve([]);
+    const tx = db.transaction("examQuestionAttempts", "readonly");
+    const request = tx.objectStore("examQuestionAttempts").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => Number(left.occurredAt || 0) - Number(right.occurredAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getExamQuestionAttemptsForQuestion(questionId) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestionAttempts")) return resolve([]);
+    const tx = db.transaction("examQuestionAttempts", "readonly");
+    const request = tx.objectStore("examQuestionAttempts").index("questionId").getAll(String(questionId || ""));
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => Number(left.occurredAt || 0) - Number(right.occurredAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Append one immutable attempt. A write is accepted only when its question
+ * exists and the event references the question's current contentVersion.
+ */
+export function persistExamQuestionAttempt(attemptEvidence) {
+  let evidence;
+  try {
+    evidence = normalizeStoredExamQuestionAttempt(attemptEvidence);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) {
+      return reject(new Error("Exam-question attempt storage is unavailable."));
+    }
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questionRequest = tx.objectStore("examQuestions").get(evidence.target.id);
+    const existingRequest = tx.objectStore("examQuestionAttempts").get(evidence.id);
+    let questionReady = false;
+    let existingReady = false;
+    let question = null;
+    let existing = null;
+    let duplicate = false;
+    let failure = null;
+
+    const commitWhenReady = () => {
+      if (!questionReady || !existingReady || failure) return;
+      if (!question) {
+        failure = new Error("The exam question must be saved before recording an attempt.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
+        failure = new Error("This attempt references an outdated question version. Refresh the question before recording it.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (existing) {
+        if (!examQuestionEvidenceEqual(existing, evidence)) {
+          failure = new Error("This exam-question attempt ID already exists with different evidence; the attempt was not overwritten.");
+          try { tx.abort(); } catch {}
+          return;
+        }
+        duplicate = true;
+        return;
+      }
+
+      tx.objectStore("examQuestionAttempts").add(evidence);
+      queueSyncUpsert(tx, "examQuestionAttempts", evidence);
+    };
+
+    questionRequest.onsuccess = () => {
+      question = questionRequest.result || null;
+      questionReady = true;
+      commitWhenReady();
+    };
+    questionRequest.onerror = () => {
+      failure = questionRequest.error || new Error("Unable to verify the exam question.");
+      try { tx.abort(); } catch {}
+    };
+    existingRequest.onsuccess = () => {
+      existing = existingRequest.result || null;
+      existingReady = true;
+      commitWhenReady();
+    };
+    existingRequest.onerror = () => {
+      failure = existingRequest.error || new Error("Unable to check for a duplicate exam-question attempt.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      if (!duplicate) {
+        emitDBChange({
+          type: "upsert-exam-question-attempt",
+          store: "examQuestionAttempts",
+          ids: [evidence.id]
+        });
+      }
+      resolve({ duplicate, evidence });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Exam-question attempt was aborted."));
+  });
+}
+
+/**
+ * Explicit full-backup replacement for the two related collections. Questions
+ * are editable, but an existing attempt ID remains immutable. Attempts must
+ * point to an included question and matching contentVersion.
+ */
+export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) {
+  let questionRows;
+  let attemptRows;
+  try {
+    questionRows = uniqueRecordsById(
+      questions,
+      (record) => createExamQuestionRecord(record),
+      "exam-question"
+    );
+    attemptRows = uniqueRecordsById(
+      attempts,
+      normalizeStoredExamQuestionAttempt,
+      "exam-question attempt"
+    );
+    const questionById = new Map(questionRows.map((record) => [record.id, record]));
+    for (const attempt of attemptRows) {
+      const question = questionById.get(attempt.target.id);
+      if (!question) throw new Error("Attempt " + attempt.id + " references a question missing from the imported question bank.");
+      if (question.contentVersion !== attempt.questionVersion) {
+        throw new Error("Attempt " + attempt.id + " references a different question content version.");
+      }
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) {
+      return reject(new Error("Exam-question backup storage is unavailable."));
+    }
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questionStore = tx.objectStore("examQuestions");
+    const attemptStore = tx.objectStore("examQuestionAttempts");
+    const questionRead = questionStore.getAll();
+    const attemptRead = attemptStore.getAll();
+    let questionReadDone = false;
+    let attemptReadDone = false;
+    let failure = null;
+    const changedQuestionIds = [];
+    const changedAttemptIds = [];
+
+    const reconcile = () => {
+      if (!questionReadDone || !attemptReadDone || failure) return;
+      const existingQuestions = new Map((questionRead.result || []).map((row) => [String(row.id), row]));
+      const existingAttempts = new Map((attemptRead.result || []).map((row) => [String(row.id), row]));
+      const nextQuestions = new Map(questionRows.map((row) => [row.id, row]));
+      const nextAttempts = new Map(attemptRows.map((row) => [row.id, row]));
+
+      for (const [id, previous] of existingAttempts) {
+        const next = nextAttempts.get(id);
+        if (next && !examQuestionEvidenceEqual(previous, next)) {
+          failure = new Error("Imported data conflicts with immutable exam-question attempt: " + id);
+          try { tx.abort(); } catch {}
+          return;
+        }
+      }
+
+      for (const [id] of existingQuestions) {
+        if (nextQuestions.has(id)) continue;
+        questionStore.delete(id);
+        queueSyncDelete(tx, "examQuestions", id);
+        changedQuestionIds.push(id);
+      }
+      for (const [id, record] of nextQuestions) {
+        const previous = existingQuestions.get(id);
+        if (previous && examQuestionRecordsEqual(previous, record)) continue;
+        questionStore.put(record);
+        queueSyncUpsert(tx, "examQuestions", record);
+        changedQuestionIds.push(id);
+      }
+
+      for (const [id] of existingAttempts) {
+        if (nextAttempts.has(id)) continue;
+        attemptStore.delete(id);
+        queueSyncDelete(tx, "examQuestionAttempts", id);
+        changedAttemptIds.push(id);
+      }
+      for (const [id, record] of nextAttempts) {
+        if (existingAttempts.has(id)) continue;
+        attemptStore.add(record);
+        queueSyncUpsert(tx, "examQuestionAttempts", record);
+        changedAttemptIds.push(id);
+      }
+    };
+
+    questionRead.onsuccess = () => {
+      questionReadDone = true;
+      reconcile();
+    };
+    questionRead.onerror = () => {
+      failure = questionRead.error || new Error("Unable to inspect the existing question bank.");
+      try { tx.abort(); } catch {}
+    };
+    attemptRead.onsuccess = () => {
+      attemptReadDone = true;
+      reconcile();
+    };
+    attemptRead.onerror = () => {
+      failure = attemptRead.error || new Error("Unable to inspect existing question attempts.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      if (changedQuestionIds.length) {
+        emitDBChange({
+          type: "bulk-upsert-exam-question",
+          store: "examQuestions",
+          ids: [...new Set(changedQuestionIds)]
+        });
+      }
+      if (changedAttemptIds.length) {
+        emitDBChange({
+          type: "bulk-upsert-exam-question-attempt",
+          store: "examQuestionAttempts",
+          ids: [...new Set(changedAttemptIds)]
+        });
+      }
+      resolve({
+        questionCount: questionRows.length,
+        attemptCount: attemptRows.length,
+        changedQuestionCount: new Set(changedQuestionIds).size,
+        changedAttemptCount: new Set(changedAttemptIds).size
+      });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Exam-question backup replacement was aborted."));
+  });
+}
+
+export function clearExamQuestionData() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) return resolve(0);
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questions = tx.objectStore("examQuestions");
+    const attempts = tx.objectStore("examQuestionAttempts");
+    queueSyncClear(tx, "examQuestions", questions);
+    queueSyncClear(tx, "examQuestionAttempts", attempts);
+    questions.clear();
+    attempts.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "examQuestions" });
+      emitDBChange({ type: "clear", store: "examQuestionAttempts" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Exam-question data clear was aborted."));
   });
 }
