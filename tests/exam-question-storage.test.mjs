@@ -71,6 +71,7 @@ function attempt({
   occurredAt = 2000,
   responseText = "",
   reviewNotes = "",
+  plannedDurationMs = null,
   mode = "topic-practice",
   exposure = "unknown"
 } = {}) {
@@ -84,6 +85,7 @@ function attempt({
     exposure,
     answeringTimeMs: 245000,
     markingDwellMs: 31000,
+    plannedDurationMs,
     confidence: 0.65,
     awardedMarks,
     availableMarks: 3,
@@ -178,6 +180,7 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
   await db.clearExamQuestionData();
   const saved = await db.saveExamQuestion(question());
   const evidence = attempt({
+    plannedDurationMs: 180000,
     responseText: "ATP hydrolysis releases energy for transport against a gradient.",
     reviewNotes: "Explain how the transport protein uses that energy."
   });
@@ -187,6 +190,7 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
   assert.equal(first.evidence.outcome.scoreRatio, 2 / 3);
   assert.equal(first.evidence.timing.answeringTimeMs, 245000);
   assert.equal(first.evidence.timing.markingDwellMs, 31000);
+  assert.equal(first.evidence.timing.plannedDurationMs, 180000);
   assert.equal(first.evidence.parts.length, 2);
   assert.match(first.evidence.responseText, /ATP hydrolysis/);
   assert.match(first.evidence.reviewNotes, /transport protein/);
