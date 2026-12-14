@@ -695,11 +695,13 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
           const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
           for (const [index, responseTimeMs, answerReviewDwellMs] of [
             [1, 5000, 2000],
-            [2, 7000, 1000]
+            [2, 7000, 1000],
+            [3, 8000, 500],
+            [4, 6000, 1000]
           ]) {
             const evidence = createMemoryAttemptEvidence({
               attemptId: "scheduler-analysis-history-" + index,
-              occurredAt: Date.now() - (3 - index) * 86400000,
+              occurredAt: Date.now() - (5 - index) * 86400000,
               sessionId: "scheduler-historical-session-" + index,
               targetKind: "analysis",
               targetId: analysis.id,
