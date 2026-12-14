@@ -70,7 +70,9 @@ function attempt({
   awardedMarks = 2,
   occurredAt = 2000,
   responseText = "",
-  reviewNotes = ""
+  reviewNotes = "",
+  mode = "topic-practice",
+  exposure = "unknown"
 } = {}) {
   return createExamQuestionAttemptEvidence({
     attemptId: id,
@@ -78,8 +80,8 @@ function attempt({
     sessionId: "session-bio-1",
     questionId,
     questionVersion,
-    mode: "topic-practice",
-    exposure: "unknown",
+    mode,
+    exposure,
     answeringTimeMs: 245000,
     markingDwellMs: 31000,
     confidence: 0.65,
@@ -207,6 +209,39 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
   assert.ok(outbox.some((row) =>
     row.collection === "examQuestions" && row.recordId === saved.id
   ));
+});
+
+test("cold first-attempt mode is accepted only before any prior attempt", async () => {
+  await db.clearExamQuestionData();
+  const saved = await db.saveExamQuestion(question());
+  const cold = attempt({
+    id: "cold-first",
+    questionId: saved.id,
+    mode: "cold-first-attempt",
+    exposure: "unseen"
+  });
+  const first = await db.persistExamQuestionAttempt(cold);
+  assert.equal(first.duplicate, false);
+
+  await assert.rejects(
+    db.persistExamQuestionAttempt(attempt({
+      id: "cold-second",
+      questionId: saved.id,
+      mode: "cold-first-attempt",
+      exposure: "unseen"
+    })),
+    /cannot be recorded after this question already has a NeuroNet attempt/
+  );
+
+  const regular = await db.persistExamQuestionAttempt(attempt({
+    id: "later-practice",
+    questionId: saved.id,
+    mode: "topic-practice",
+    exposure: "previously-seen",
+    occurredAt: 3000
+  }));
+  assert.equal(regular.duplicate, false);
+  assert.equal((await db.getExamQuestionAttemptsForQuestion(saved.id)).length, 2);
 });
 
 test("historical attempts remain readable after edits; stale question views cannot append", async () => {
