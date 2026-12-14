@@ -5611,7 +5611,58 @@ function normalizeLearningSessionRecord(record) {
   return normalized;
 }
 
+const LEARNING_SESSION_IMMUTABLE_ITEM_FIELDS = Object.freeze([
+  "id",
+  "targetId",
+  "activity",
+  "kind",
+  "order",
+  "estimatedDurationMs",
+  "priorityScore",
+  "nativePriorityScore",
+  "relativePriority",
+  "strategicAdjustment",
+  "futureObligation",
+  "futureObligationAdjustment",
+  "futureObligationSources",
+  "priorityReasons",
+  "decisionInputs",
+  "selectionReason",
+  "contentVersion"
+]);
+
+function assertLearningSessionManifestUnchanged(previous, next) {
+  const immutableSessionFields = [
+    "planId",
+    "planSessionIndex",
+    "context",
+    "policy",
+    "estimatedStudyMs"
+  ];
+  for (const field of immutableSessionFields) {
+    if (JSON.stringify(previous[field] ?? null) !== JSON.stringify(next[field] ?? null)) {
+      throw new Error("A saved learning-session planning field cannot be rewritten: " + field + ".");
+    }
+  }
+  if (previous.items.length !== next.items.length) {
+    throw new Error("A saved learning-session manifest cannot add or remove items.");
+  }
+  for (let index = 0; index < previous.items.length; index += 1) {
+    const before = previous.items[index];
+    const after = next.items[index];
+    for (const field of LEARNING_SESSION_IMMUTABLE_ITEM_FIELDS) {
+      if (JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null)) {
+        throw new Error(
+          "A saved learning-session decision field cannot be rewritten: " +
+          String(before.id || index) + "." + field + "."
+        );
+      }
+    }
+  }
+}
+
 function assertLearningSessionHistoryAppendOnly(previous, next) {
+  assertLearningSessionManifestUnchanged(previous, next);
   if (Number(previous.schemaVersion) !== Number(next.schemaVersion)) {
     throw new Error("A saved learning session cannot change schema version.");
   }
