@@ -24,7 +24,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 22);
+assert.equal(db.DB_VERSION, 23);
 
 test.before(async () => {
   await db.initDB();
