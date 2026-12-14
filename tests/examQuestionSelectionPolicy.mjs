@@ -110,6 +110,10 @@ export async function run() {
   check("planner-provided due dates affect priority but future dates are not due", () => {
     const result = buildExamQuestionCandidates({
       questions: [question("due-now"), question("later")],
+      attempts: [
+        attempt({ id: "due-attempt", questionId: "due-now", awardedMarks: 3, availableMarks: 3, confidence: 0.9 }),
+        attempt({ id: "later-attempt", questionId: "later", awardedMarks: 3, availableMarks: 3, confidence: 0.9 })
+      ],
       scope: { subjectId: "biology" },
       now: Date.parse("2026-12-14T12:00:00Z"),
       dueAtByQuestion: {
