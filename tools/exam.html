@@ -256,6 +256,14 @@
               <select id="eqSubject" name="subjectId"><option value="">No subject linked</option></select>
             </label>
           </div>
+          <label class="eq-editor-field">Have you seen or attempted this question before?
+            <select id="eqInitialExposure" name="initialExposure">
+              <option value="unknown" selected>Not sure / not recorded</option>
+              <option value="unseen">No — this is genuinely new to me</option>
+              <option value="previously-seen">Yes — I have seen or attempted it before</option>
+            </select>
+          </label>
+          <p class="eq-helper">For a question you identify as unseen, you can save it and begin a timed first attempt immediately.</p>
           <label class="eq-editor-field">Mark scheme
             <textarea id="eqMarkScheme" name="markScheme" placeholder="Paste or write the marking criteria. You can add it later."></textarea>
           </label>
@@ -294,7 +302,8 @@
 
           <div class="eq-editor-actions">
             <button type="button" class="eq-btn subtle" data-cancel-editor>Cancel</button>
-            <button type="submit" class="eq-btn primary">Save question</button>
+            <button type="submit" class="eq-btn" name="saveAction" value="save-only">Save question</button>
+            <button type="submit" class="eq-btn primary" id="eqSaveStartCold" name="saveAction" value="start-cold" disabled>Save &amp; start timed first attempt</button>
           </div>
         </form>
       </section>
