@@ -5296,11 +5296,8 @@ export function persistExamQuestionAttempt(attemptEvidence) {
         try { tx.abort(); } catch {}
         return;
       }
-      if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
-        failure = new Error("This question changed after it was opened. Refresh it before recording a new attempt.");
-        try { tx.abort(); } catch {}
-        return;
-      }
+      // A retry of an already committed event remains idempotent even if the
+      // editable question has since advanced to a newer content version.
       if (existing) {
         if (!examQuestionEvidenceEqual(existing, evidence)) {
           failure = new Error("This exam-question attempt ID already exists with different evidence; the attempt was not overwritten.");
@@ -5308,6 +5305,11 @@ export function persistExamQuestionAttempt(attemptEvidence) {
           return;
         }
         duplicate = true;
+        return;
+      }
+      if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
+        failure = new Error("This question changed after it was opened. Refresh it before recording a new attempt.");
+        try { tx.abort(); } catch {}
         return;
       }
 
