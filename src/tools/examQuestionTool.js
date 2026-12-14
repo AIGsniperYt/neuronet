@@ -369,10 +369,13 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           : candidate.dueAt != null
             ? "Review due"
             : "Weakness / uncertainty signal";
+      const duration = candidate.estimatedDurationMs == null
+        ? "No reliable time estimate yet"
+        : "~" + durationLabel(candidate.estimatedDurationMs);
       return `
         <button type="button" class="eq-practice-item" data-practice-question-id="${esc(candidate.questionId)}">
           <strong>${index + 1}. ${esc(questionTitle(question))}</strong>
-          <span>${esc(stateLabel)} · v${esc(candidate.questionVersion)}</span>
+          <span>${esc(stateLabel)} · v${esc(candidate.questionVersion)} · ${esc(duration)}</span>
           <span class="eq-practice-reason">${esc(candidate.selectionReason)}</span>
         </button>
       `;
@@ -470,7 +473,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       return;
     }
 
-    const minuteLabel = (value) => Math.max(1, Math.round(Number(value || 0) / 60000)) + " min";
+    const minuteLabel = (value) => durationLabel(value);
     const sessionCount = plan.sessions.length;
     const parts = [
       plan.candidateCounts.scheduledItems + " items scheduled",
