@@ -11,7 +11,8 @@ const DEFAULT_WEIGHTS = Object.freeze({
   weakness: 30,
   uncertainty: 18,
   skillGap: 22,
-  userSelected: 100
+  userSelected: 100,
+  futureObligation: 125
 });
 
 const DEFAULT_THRESHOLDS = Object.freeze({
@@ -226,6 +227,7 @@ export function buildExamQuestionCandidates({
   now = Date.now(),
   dueAtByQuestion = {},
   preferredQuestionIds = [],
+  futureObligationQuestionIds = [],
   weights: weightInput = {},
   thresholds: thresholdInput = {},
   recentAttemptLimit = 3,
@@ -243,6 +245,7 @@ export function buildExamQuestionCandidates({
   const weights = normalizeWeights(weightInput);
   const thresholds = normalizeThresholds(thresholdInput);
   const preferred = stringSet(preferredQuestionIds);
+  const futureObligations = stringSet(futureObligationQuestionIds);
   const attemptsByQuestion = new Map();
 
   for (const attempt of Array.isArray(attempts) ? attempts : []) {
@@ -272,6 +275,7 @@ export function buildExamQuestionCandidates({
     const isCoverage = !hasAnyAttempt || !hasCurrentVersionAttempt;
     const isNewContentVersion = hasAnyAttempt && !hasCurrentVersionAttempt;
     const isSelected = preferred.has(id);
+    const isFutureObligation = futureObligations.has(id);
     const dueAt = timestamp(mappingValue(dueAtByQuestion, id));
     const isDue = dueAt != null && dueAt <= currentTime;
 
@@ -325,6 +329,10 @@ export function buildExamQuestionCandidates({
       priorityScore += weights.userSelected;
       reasons.push({ code: "user-selected", label: "Selected by the learner", contribution: weights.userSelected });
     }
+    if (isFutureObligation) {
+      priorityScore += weights.futureObligation;
+      reasons.push({ code: "future-obligation", label: "Unresolved from a previous learning session", contribution: weights.futureObligation });
+    }
 
     const hasWeakness = signals.recentScoreRatio != null &&
       signals.recentScoreRatio < thresholds.weaknessScoreRatio ||
@@ -335,9 +343,9 @@ export function buildExamQuestionCandidates({
     const eligible =
       mode === "mixed" ? (isCoverage || isDue || hasWeakness || isSelected) :
       mode === "coverage" ? (isCoverage || isSelected) :
-      mode === "weakness" ? (hasWeakness || isSelected) :
-      mode === "due" ? (isDue || isSelected) :
-      isSelected;
+      mode === "weakness" ? (hasWeakness || isSelected || isFutureObligation) :
+      mode === "due" ? (isDue || isSelected || isFutureObligation) :
+      isSelected || isFutureObligation;
     if (!eligible) continue;
 
     const historyLast = questionAttempts[0] || null;
@@ -351,6 +359,7 @@ export function buildExamQuestionCandidates({
     candidates.push({
       id: "exam-question:" + id,
       kind: "exam-question",
+      futureObligation: isFutureObligation,
       questionId: id,
       questionVersion,
       priorityScore,
