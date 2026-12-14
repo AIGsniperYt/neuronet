@@ -159,13 +159,15 @@ This is not yet a full question-paper ingestion pipeline. PDF/image attachments,
 
 The Exam Questions tool now includes a **read-only mixed-session preview**. It retrieves due Memory cards and analysis items for the selected subject, reuses the existing Memory S/D/U priority calculation and card-session pace history, adds scoped exam-question candidates, and passes the combined set through the shared budget/micro-session allocator. The learner supplies available study time and a soft session target; optional recovery-break guidance can be included. The preview displays session composition, reasons, over-target self-contained items, unestimated analysis items and work deferred by the available budget. It does not change SRS state, mark tasks complete or start timers.
 
-This preview is currently launched from the Exam Questions tool, not Today. The overall Today task/commitment checklist remains unchanged, and the mixed preview is not yet an executable session runner. The finite repair policy remains a tested foundation and is not yet applied to live mixed-session execution.
+Today now exposes a separate optional **Preview a study session** action outside the required task/commitment checklist. It opens the Exam Questions tool with the strongest due-review subject preselected where available; the learner can still change subject and define a finite exam scope. The preview offers Memory + scoped questions or an explicit Memory-only mode. Neither option changes Today completion state or Memory scheduling.
+
+The preview is not yet an executable session runner. It does not launch cards/questions sequentially, record session progress or apply the finite repair sweep to live mixed-session execution.
 
 The frontend adds both account-owned collections to the local sync outbox, remote change application, replacement snapshots and JSON export/import. The Cloudflare Worker's explicit allowlist support is in separate draft backend PR #10. Its unit tests pass, but neither PR is merged/deployed and a live remote cloud round-trip is not claimed.
 
 The composition layer, **src/tools/mixedLearningSessionPolicy.js**, can either accept caller-selected Memory candidates or derive due Memory candidates through **src/tools/memoryCandidatePolicy.js**. The adapter reuses existing S/D/U priority and the existing card-pace estimator, filters out future reviews, and explicitly leaves analysis durations unestimated unless a suitable item estimate is supplied. It does not modify Memory state or the active Memory queue.
 
-The remaining integration work is to surface the preview from Today without changing Today task/commitment ownership, turn the preview into a learner-controlled executable session (first pass + finite repair sweep + future obligations), and evaluate duration/priority calibration against real usage before treating the initial weights and priors as optimal.
+The remaining integration work is to turn the preview into a learner-controlled executable session (first pass + finite repair sweep + future obligations), preserve session progress across tool transitions/reloads, and evaluate duration/priority calibration against real usage before treating the initial weights and priors as optimal.
 
 ## 8. Storage growth and cloud retention (deferred)
 
