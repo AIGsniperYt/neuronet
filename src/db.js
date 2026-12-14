@@ -5105,6 +5105,8 @@ function normalizeStoredExamQuestionAttempt(record) {
     parts: record.parts,
     markingStatus: record.outcome?.markingStatus,
     markingSource: record.outcome?.markingSource,
+    responseText: record.responseText,
+    reviewNotes: record.reviewNotes,
     context: record.context,
     provenance: record.provenance
   });
