@@ -78,32 +78,69 @@ export function getAdaptiveWeights(userProfile = {}, phase, heapSize = 0) {
   };
 }
 
-export function computeMemoryPriority(memoryState = {}, nowMs = Date.now(), quotePriority = null, context = {}, userProfile = {}) {
+export const MEMORY_PRIORITY_POLICY_VERSION = 1;
+
+/**
+ * Return the exact components used by the existing Memory priority score.
+ * This is descriptive, not a new prioritisation policy: computeMemoryPriority
+ * delegates to it so the displayed factor contributions and live score cannot
+ * drift apart.
+ */
+export function explainMemoryPriority(memoryState = {}, nowMs = Date.now(), quotePriority = null, context = {}, userProfile = {}) {
   let overdueDays;
   if (Number.isFinite(Number(memoryState.nextReview)) && memoryState.nextReview > 0) {
     overdueDays = (nowMs - Number(memoryState.nextReview)) / 86400000;
   } else {
-    // New card - give it priority comparable to exactly due cards.
     overdueDays = 0;
   }
   const uncertainty = clampNumber(Number(memoryState.U ?? 0.5), 0, 1);
   const phase = context.phase || getUserLearningPhase(memoryState, userProfile);
   const heapSize = Number(context.heapSize ?? 0);
   const heapFactor = Math.max(1, Math.log(heapSize + 1));
+  const normalizationFactor = Math.sqrt(heapFactor);
   const phaseBoost = phase === "new" ? 0.6
     : phase === "warming" ? 0.45
       : phase === "stabilising" ? 0.3
         : phase === "mastered" ? -0.4
           : 0;
-  let result = 1 + overdueDays + uncertainty * 0.8 + phaseBoost;
+  const priority = quotePriority === null || quotePriority === undefined
+    ? null
+    : clampNumber(Number(quotePriority), 1, 5);
+  const components = [
+    { code: "base", label: "Baseline priority", rawContribution: 1 },
+    { code: "overdue", label: "Time overdue", rawContribution: overdueDays },
+    { code: "uncertainty", label: "Memory uncertainty", rawContribution: uncertainty * 0.8 },
+    { code: "learning-phase", label: "Learning phase adjustment", rawContribution: phaseBoost },
+    ...(priority === null ? [] : [{
+      code: "importance",
+      label: "Learner-assigned importance",
+      rawContribution: (priority - 1) * 2
+    }])
+  ];
+  const rawScore = components.reduce((sum, component) => sum + component.rawContribution, 0);
+  return {
+    policyVersion: MEMORY_PRIORITY_POLICY_VERSION,
+    score: rawScore / normalizationFactor,
+    rawScore,
+    normalizationFactor,
+    inputs: {
+      overdueDays,
+      uncertainty,
+      phase,
+      phaseBoost,
+      importance: priority,
+      heapSize,
+      heapFactor
+    },
+    factors: components.map((component) => ({
+      ...component,
+      contribution: component.rawContribution / normalizationFactor
+    }))
+  };
+}
 
-  // Factor in quote priority (1-5 scale, 5 = highest user priority).
-  if (quotePriority !== null && quotePriority !== undefined) {
-    const priority = clampNumber(Number(quotePriority), 1, 5);
-    result += (priority - 1) * 2;
-  }
-
-  return result / Math.sqrt(heapFactor);
+export function computeMemoryPriority(memoryState = {}, nowMs = Date.now(), quotePriority = null, context = {}, userProfile = {}) {
+  return explainMemoryPriority(memoryState, nowMs, quotePriority, context, userProfile).score;
 }
 
 // Return policy settings only. memoryTool.js still builds the route scope from
