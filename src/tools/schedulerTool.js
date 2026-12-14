@@ -651,6 +651,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       openTool("exam", { ...contextData, questionId: item.targetId });
     } else if (item.kind === "flashcard") {
       openTool("memory", { ...contextData, cardId: item.targetId });
+    } else if (item.kind === "analysis") {
+      openTool("memory", { ...contextData, analysisId: item.targetId });
     } else {
       openTool("memory", contextData);
     }
