@@ -36,6 +36,16 @@ The event deliberately does not copy the prompt, answer or mark-scheme text; tho
 
 The record currently stores text content and provenance URLs/labels. File attachment ingestion and source-range extraction are not yet implemented. The persistence layer supports local account isolation, backup/export and restore, IndexedDB snapshot handling and local sync-outbox queuing. Remote Cloudflare Worker acceptance of the two new collection names has not yet been verified, so this tranche does not claim a successful cloud round-trip.
 
+### Scoped exam-question candidate selection
+
+**src/tools/examQuestionSelectionPolicy.js** turns the saved question bank and attempt history into explainable planner candidates. It accepts a finite scope (subject, specification, topic, skill, paper or explicit question IDs); whole-bank selection must be explicitly requested. Archived questions are excluded.
+
+The first policy supports mixed, coverage, weakness, due-only and learner-selected modes. It distinguishes never-attempted questions from previously-seen questions whose content version has since changed. No NeuroNet attempt is recorded as unknown exposure, not proof that a learner has never encountered the question.
+
+Recent marked attempts provide an aggregate marks ratio; confidence remains learner-reported; and part-level mark loss can identify weak skill links. Unmarked attempts are not treated as zero marks. Due dates and duration estimates are supplied by the wider planner/caller: this module does not invent a spaced-review date or estimate time from marks.
+
+Each candidate exposes component reasons and score contributions, current question version, coverage/exposure state, recent evidence and optional duration. Initial weights and thresholds are configurable starting heuristics, not validated learner-specific parameters. They require scenario simulation and later calibration against real learner outcomes before being treated as an optimal policy. The candidate shape is compatible with the mixed micro-session allocator, but selection is not yet wired into the live Today/Memory workflow.
+
 ### Important interpretation rules
 
 - An unmarked attempt can be recorded without inventing a score.
@@ -113,6 +123,11 @@ Hydration, walking and stepping away from the desk are suggestions for the break
 The new tests exercise these invariants:
 
 - A question attempt retains marks, denominators, parts, confidence, timing and marking provenance separately.
+- Only content within an explicit scope can become an exam-question candidate; an unscoped whole-bank request is deliberate.
+- Never-attempted-in-NeuroNet remains exposure-unknown; edited question content is eligible for coverage again.
+- Unmarked question attempts do not become fabricated zero-mark weakness evidence.
+- Recent mark, confidence, part-skill, due-date and learner-selected reasons remain inspectable.
+- Due dates and duration estimates are caller-provided; the selection policy does not invent either.
 - Marking/review dwell never contaminates active answering time.
 - A median duration estimate is robust to a single long interruption.
 - Sparse per-question timing is pulled toward broader learner history.
@@ -135,6 +150,7 @@ This PR now adds pure contracts and policies plus local account-owned question/a
 - Replace the existing S/D/U or learner-profile calculations.
 - Change flashcard timing semantics or feed new timing signals into the legacy SRS model.
 - Automatically decide the full planner's priority weights or a universal session duration.
+- Validate the initial exam-question candidate weights against real learner outcomes or personalize them yet.
 - Add forced break gates to the live UI.
 
 The next integration work is a learner-facing capture and practice workflow, followed by an explainable mixed-activity selector and micro-session launcher. Those must consume the question and attempt records without forcing marks-based work into flashcard-shaped data. Cloud sync should only be described as complete after a Worker-level round-trip test confirms both collections are accepted and restored.
