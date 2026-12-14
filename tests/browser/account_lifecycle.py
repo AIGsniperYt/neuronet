@@ -324,6 +324,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "ATP supplies energy; substances move against the concentration gradient."
     )
     await page.locator("#eqTotalMarks").fill("3")
+    assert await page.locator("#eqSaveStartCold").is_disabled()
+    await page.locator("#eqInitialExposure").select_option("previously-seen")
+    assert await page.locator("#eqSaveStartCold").is_disabled()
+    await page.locator("#eqInitialExposure").select_option("unseen")
+    assert not await page.locator("#eqSaveStartCold").is_disabled()
     await page.locator('input[name="examBoard"]').fill("AQA")
     await page.locator('input[name="qualification"]').fill("A-level")
     await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
@@ -341,8 +346,12 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "ATP hydrolysis releases energy."
     )
     await page.locator("#eqParts [data-part-skills]").fill("explanation")
-    await page.locator('#eqEditorForm button[type="submit"]').click()
+    await page.locator("#eqSaveStartCold").click()
     await page.locator("#eqDetail .eq-content-block").wait_for(state="visible")
+    assert await page.locator("#eqAttemptMode").input_value() == "cold-first-attempt"
+    assert await page.locator("#eqExposure").input_value() == "unseen"
+    assert await page.locator("#eqPlannedDuration").input_value() == "3"
+    await page.locator("#eqPlannedDuration").fill("4")
 
     await page.locator("#eqPracticePanel").evaluate("(node) => node.open = true")
     await page.locator("#eqScopePaperId").fill("aqa-biology-2025-paper-1")
@@ -354,7 +363,6 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.get_by_text("Reveal mark scheme").click()
     assert "ATP supplies energy" in await page.locator(".eq-mark-scheme").inner_text()
 
-    await page.locator('#eqDetail [data-action="answer-timer"]').click()
     await page.wait_for_timeout(120)
     await page.locator('#eqDetail [data-action="answer-timer"]').click()
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
@@ -396,6 +404,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert first_attempt["outcome"]["awardedMarks"] == 2, first_attempt
     assert first_attempt["timing"]["answeringTimeMs"] >= 100, first_attempt
     assert first_attempt["timing"]["markingDwellMs"] >= 100, first_attempt
+    assert first_attempt["timing"]["plannedDurationMs"] == 240000, first_attempt
     assert first_attempt["parts"][0]["awardedMarks"] == 1, first_attempt
     assert "ATP hydrolysis releases energy" in first_attempt["responseText"], first_attempt
     assert "transport protein" in first_attempt["reviewNotes"], first_attempt
