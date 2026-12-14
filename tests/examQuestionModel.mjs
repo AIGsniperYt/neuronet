@@ -53,6 +53,10 @@ export async function run() {
     assert.deepEqual(record.context.specificationRefs, ["3.1", "3.2"]);
     assert.deepEqual(record.tags, ["transport", "exam"]);
     assert.equal(record.contentVersion, 1);
+    assert.equal(record.captureExposure, "unknown");
+    assert.equal(createExamQuestionRecord({
+      id: "q-previously-seen", prompt: "Describe a process.", captureExposure: "previously-seen"
+    }).captureExposure, "previously-seen");
     assert.equal(record.createdAt, 1000);
     assert.equal(record.updatedAt, 1000);
   });
@@ -61,6 +65,12 @@ export async function run() {
     const record = createExamQuestionRecord({ id: "q-empty-ms", prompt: "Describe osmosis." }, { now: 20 });
     assert.equal(record.markScheme, "");
     assert.throws(() => createExamQuestionRecord({ id: "q-empty", prompt: "  " }), /prompt content/);
+  });
+
+  check("capture exposure only accepts unseen, previously-seen or unknown", () => {
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-invalid-exposure", prompt: "Question", captureExposure: "maybe"
+    }), /captureExposure must be unseen, previously-seen or unknown/);
   });
 
   check("part identifiers must be unique", () => {
