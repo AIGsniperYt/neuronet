@@ -386,6 +386,22 @@ export function buildExamQuestionCandidates({
         recentConfidence: signals.recentConfidence,
         weakSkillIds: [...signals.weakSkillIds],
         meanSkillGap: signals.meanSkillGap,
+        evidenceReferences: signals.recent.map((attempt) => ({
+          id: String(attempt.id || ""),
+          occurredAt: Number(attempt.occurredAt) || null,
+          questionVersion: Number(attempt.questionVersion) || 1,
+          awardedMarks: attempt.outcome?.awardedMarks == null ? null : Number(attempt.outcome.awardedMarks),
+          availableMarks: attempt.outcome?.availableMarks == null ? null : Number(attempt.outcome.availableMarks),
+          confidence: attempt.outcome?.confidence == null ? null : Number(attempt.outcome.confidence),
+          markingStatus: String(attempt.outcome?.markingStatus || "unknown"),
+          parts: (Array.isArray(attempt.parts) ? attempt.parts : []).map((part) => ({
+            partId: String(part.partId || ""),
+            awardedMarks: part.awardedMarks == null ? null : Number(part.awardedMarks),
+            availableMarks: part.availableMarks == null ? null : Number(part.availableMarks),
+            skillIds: Array.isArray(part.skillIds) ? [...part.skillIds] : [],
+            lostMarkReasons: Array.isArray(part.lostMarkReasons) ? [...part.lostMarkReasons] : []
+          }))
+        })),
         coverage: isCoverage,
         changedContentVersion: isNewContentVersion,
         dueAt,
