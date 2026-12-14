@@ -73,6 +73,41 @@ function blend(local, prior, priorStrength) {
  * Hierarchical estimate: exact question → related task/skill → subject → global.
  * Sparse local histories shrink toward broader evidence instead of overreacting.
  */
+/**
+ * Estimate elapsed duration for Memory analysis items from their own
+ * historical evidence. responseTimeMs is shown→reveal and answerReviewDwellMs
+ * is reveal→grade, so their sum estimates the full shown→grade activity.
+ * This is elapsed activity duration, not a claim about uninterrupted effort.
+ * Require repeated exact-item observations; otherwise leave work unestimated.
+ */
+export function estimateMemoryActivityDurations(evidence = [], {
+  targetKind = "analysis",
+  minimumSamples = 2
+} = {}) {
+  if (!Array.isArray(evidence)) {
+    throw new TypeError("evidence must be an array.");
+  }
+  const minimum = Math.max(1, Math.floor(Number(minimumSamples) || 2));
+  const byTarget = new Map();
+  for (const record of evidence) {
+    if (record?.target?.kind !== targetKind || !record.target.id) continue;
+    const response = finite(record.outcome?.responseTimeMs);
+    const dwell = finite(record.outcome?.answerReviewDwellMs);
+    if (response === null || response < DEFAULT_MIN_TIMING_SAMPLE_MS) continue;
+    const elapsed = response + Math.max(0, dwell ?? 0);
+    if (!isTrustworthyTimingSample(elapsed)) continue;
+    const id = String(record.target.id);
+    if (!byTarget.has(id)) byTarget.set(id, []);
+    byTarget.get(id).push(elapsed);
+  }
+  const estimates = {};
+  for (const [id, samples] of byTarget) {
+    if (samples.length < minimum) continue;
+    estimates[id] = Math.round(median(samples));
+  }
+  return estimates;
+}
+
 export function estimateQuestionDurationMs({
   questionSamples = [],
   relatedSamples = [],
