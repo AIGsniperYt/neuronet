@@ -577,8 +577,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const markedStatus = String(form.get("markingStatus") || "unmarked");
       const awardedRaw = String(form.get("awardedMarks") || "").trim();
       const availableRaw = String(form.get("availableMarks") || "").trim();
-      if (markedStatus !== "unmarked" && Boolean(awardedRaw) !== Boolean(availableRaw)) {
-        throw new Error("Enter both marks awarded and available marks, or leave both blank.");
+      if (markedStatus !== "unmarked" && (!awardedRaw || !availableRaw)) {
+        throw new Error("Enter both marks awarded and available marks, or choose 'Not marked yet'.");
       }
       if (markedStatus === "unmarked" && (awardedRaw || availableRaw)) {
         throw new Error("Choose a marking status before saving entered marks.");
