@@ -365,6 +365,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator('input[name="examBoard"]').fill("AQA")
     await page.locator('input[name="qualification"]').fill("A-level")
     await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
+    await page.locator('input[name="paperNumber"]').fill("1")
     await page.locator('input[name="topicIds"]').fill("membranes")
     await page.locator('input[name="questionNumber"]').fill("4")
     await page.locator('input[name="questionSourceLabel"]').fill("Official question paper")
@@ -396,8 +397,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
 
     await page.locator("#eqMixedSessionPanel").evaluate("(node) => node.open = true")
     await page.locator("#eqStudyAvailableMinutes").fill("30")
-    await page.locator("#eqStudySessionMinutes").fill("5")
-    await page.locator("#eqStudyBreakAfterMinutes").fill("5")
+    await page.locator("#eqStudySessionMinutes").fill("1")
+    await page.locator("#eqStudyBreakAfterMinutes").fill("1")
     await page.locator("#eqStudyBreakMinutes").fill("2")
     await page.locator("#eqBuildMixedPlan").click()
     await page.locator("#eqMixedPlanList").wait_for(state="visible")
