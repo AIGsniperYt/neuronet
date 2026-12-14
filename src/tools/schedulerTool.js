@@ -524,6 +524,49 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     };
   }
 
+  function renderRetentionHistory(session) {
+    const records = (session.events || [])
+      .filter((event) =>
+        event.type === "first-pass-outcome-recorded" &&
+        (event.retentionPrediction || event.retentionEvaluation)
+      )
+      .slice(-8)
+      .reverse();
+    if (!records.length) return "";
+    const rows = records.map((event) => {
+      const prediction = event.retentionPrediction;
+      const evaluation = event.retentionEvaluation;
+      const targetId = String(event.itemId || prediction?.target?.id || evaluation?.target?.id || "Memory item");
+      const forecastText = prediction
+        ? prediction.available
+          ? "Forecast " + (Number(prediction.predictedRecallProbability) * 100).toFixed(1) +
+            "% at " + new Date(Number(prediction.scheduledFor)).toLocaleString() +
+            " · interval multiplier " + Number(prediction.intervalMultiplier || 1).toFixed(3)
+          : "Forecast unavailable: " + String(prediction.reason || "insufficient evidence")
+        : "No new forecast recorded";
+      const evaluationText = evaluation
+        ? "Prior forecast error " +
+          (evaluation.predictionError == null
+            ? "not comparable"
+            : (Number(evaluation.predictionError) * 100).toFixed(1) + " percentage points") +
+          " · evidence weight " + Number(evaluation.evidenceWeight || 0).toFixed(2)
+        : "No prior forecast to evaluate";
+      const update = event.retentionCalibrationUpdate;
+      const updateText = update
+        ? update.applied
+          ? "Calibration changed " + Number(update.parameterBefore).toFixed(3) +
+            " → " + Number(update.parameterAfter).toFixed(3)
+          : "Calibration unchanged · " + (update.exclusionReason || "threshold not reached")
+        : "No calibration update";
+      return '<div class="scheduler-note"><strong>' + escapeHtml(targetId) + "</strong>" +
+        "<br>" + escapeHtml(forecastText) +
+        "<br>" + escapeHtml(evaluationText) +
+        "<br>" + escapeHtml(updateText) + "</div>";
+    }).join("");
+    return '<details class="scheduler-note"><summary>Retention forecast and adaptation history (' +
+      records.length + ")</summary>" + rows + "</details>";
+  }
+
   function renderRunner() {
     if (!el.runnerPanel || !el.runner) return;
     const session = state.currentSessionId ? sessionFor(state.currentSessionId) : null;
@@ -542,7 +585,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       '<div class="scheduler-summary">' +
       '<span class="scheduler-stat">' + progress.firstPassCompleted + "/" + session.items.length + " first pass</span>" +
       '<span class="scheduler-stat">' + progress.repairRequired + " repair items</span>" +
-      '<span class="scheduler-stat">' + progress.futureObligationCount + " future obligations</span></div>";
+      '<span class="scheduler-stat">' + progress.futureObligationCount + " future obligations</span></div>' +
+      renderRetentionHistory(session);
     if (!current) {
       const nextPlan = state.sessions.find((item) =>
         item.planId === session.planId && item.planSessionIndex > session.planSessionIndex &&
@@ -1002,7 +1046,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               memoryPriority: 1,
               examQuestionSelection: 1,
               microSessionAllocation: 1,
-              learningSessionLifecycle: 1
+              learningSessionLifecycle: 1,
+              memoryRetentionPrediction: 1,
+              retentionCalibrationPolicy: 1,
+              retentionCalibrationHistory: 1
             },
             budgetSnapshot: { ...plan.budget },
             historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
