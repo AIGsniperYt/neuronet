@@ -739,6 +739,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const sample = byDate.get(key) || {
         date: key,
         productiveStudyMs: 0,
+        elapsedLearningActivityMs: 0,
         answeringMs: 0,
         reviewMs: 0,
         memoryAnsweringMs: 0,
@@ -747,7 +748,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         examReviewMs: 0,
         evidenceCount: 0
       };
-      sample.productiveStudyMs += answer + review;
+      // Capacity is anchored to observed answer-phase duration only.
+      // Marking/review dwell remains valuable activity evidence, but is not
+      // treated as equivalent to focused answering capacity.
+      sample.productiveStudyMs += answer;
+      sample.elapsedLearningActivityMs += answer + review;
       sample.answeringMs += answer;
       sample.reviewMs += review;
       if (activity === "memory") {
