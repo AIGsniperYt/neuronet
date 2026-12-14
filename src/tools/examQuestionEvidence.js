@@ -1,3 +1,5 @@
+import { EXAM_QUESTION_MAX_SYNC_RECORD_BYTES } from "./examQuestionModel.js";
+
 // Domain-specific evidence for exam-question attempts.
 // Exam marks, marking provenance and multi-part outcomes are not Memory grades.
 
@@ -125,7 +127,7 @@ export function createExamQuestionAttemptEvidence({
   const partIds = normalizedParts.map(part => part.partId);
   if (new Set(partIds).size !== partIds.length) throw new TypeError("Question part IDs must be unique.");
 
-  return {
+  const evidence = {
     id,
     schemaVersion: EXAM_QUESTION_EVIDENCE_VERSION,
     modelVersion: EXAM_QUESTION_EVIDENCE_MODEL,
@@ -176,8 +178,17 @@ export function createExamQuestionAttemptEvidence({
       questionSourceUrl: String(provenance.questionSourceUrl || ""),
       markSchemeSource: String(provenance.markSchemeSource || ""),
       markSchemeSourceUrl: String(provenance.markSchemeSourceUrl || "")
-    }
+    }    }
   };
+  const serializedBytes = new TextEncoder().encode(JSON.stringify(evidence)).byteLength;
+  if (serializedBytes > EXAM_QUESTION_MAX_SYNC_RECORD_BYTES) {
+    throw new RangeError(
+      "This attempt record is too large to sync safely (" +
+      Math.ceil(serializedBytes / 1024) + " KiB). Keep it below " +
+      Math.floor(EXAM_QUESTION_MAX_SYNC_RECORD_BYTES / 1024) + " KiB."
+    );
+  }
+  return evidence;
 }
 
 export function examQuestionEvidenceEqual(left, right) {
