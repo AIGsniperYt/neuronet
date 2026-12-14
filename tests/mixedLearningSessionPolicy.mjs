@@ -141,12 +141,12 @@ export async function run() {
         { id: "card-a", estimatedDurationMs: 6 * minute, priorityScore: 5 },
         { id: "card-b", estimatedDurationMs: 6 * minute, priorityScore: 4 }
       ],
-      selfReportedAvailableMs: 6 * minute,
-      historicalDailySamples: [30, 40, 50, 60].map((value) => value * minute),
+      selfReportedAvailableMs: 10 * minute,
+      historicalDailySamples: [5, 6, 7, 8].map((value) => value * minute),
       stretchRatio: 0.2,
       sessionTargetMs: 6 * minute
     });
-    assert.equal(result.dailyStudyBudgetMs, 52.8 * minute);
+    assert.equal(result.dailyStudyBudgetMs, 7.2 * minute);
     assert.equal(result.scheduledByActivity.memory, 1);
     assert.equal(result.deferred.length, 1);
     assert.equal(result.deferred[0].reason, "daily-study-budget-exhausted");
