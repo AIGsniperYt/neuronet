@@ -998,6 +998,18 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
     assert "Explain facilitated diffusion." in first_plan, first_plan
     assert "Future obligation" in first_plan, first_plan
     assert "Future-obligation priority" in first_plan, first_plan
+    planned_sessions = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllLearningSessions();
+        }"""
+    )
+    queued = next(record for record in planned_sessions if record["status"] == "ready")
+    queued_item = queued["items"][0]
+    assert queued_item["futureObligation"] is True, queued_item
+    assert queued_item["futureObligationSources"] == ["prior-stopped-session"], queued_item
+    assert queued_item["decisionInputs"]["model"] == "future-obligation-requeue", queued_item
+    assert queued_item["decisionInputs"]["originalReason"] == "first-pass-not-completed", queued_item
 
     await page.evaluate(
         """async ({ targetId, sessionId, obligationAt }) => {
