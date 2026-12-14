@@ -336,9 +336,15 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
     };
     next.adjustmentHistory.push(adjustmentRecord);
 
-    const returnedTo = next.adjustmentHistory.find((record) =>
-      record.predictionId !== predictionId &&
-      Math.abs(record.parameterBefore - updatedMultiplier) <= config.convergenceTolerance
+    const earlierValues = next.adjustmentHistory
+      .filter((record) => record.predictionId !== predictionId)
+      .flatMap((record) => [
+        { value: Number(record.parameterBefore), predictionId: record.predictionId },
+        { value: Number(record.parameterAfter), predictionId: record.predictionId }
+      ]);
+    const returnedTo = earlierValues.find((record) =>
+      Number.isFinite(record.value) &&
+      Math.abs(record.value - updatedMultiplier) <= config.convergenceTolerance
     );
     if (returnedTo) {
       next.convergenceEvents.push({
