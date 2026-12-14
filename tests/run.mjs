@@ -30,6 +30,7 @@ import { run as runMemoryCandidatePolicy } from "./memoryCandidatePolicy.mjs";
 import { run as runMixedLearningSessionPolicy } from "./mixedLearningSessionPolicy.mjs";
 import { run as runLearningSessionLifecycle } from "./learningSessionLifecycle.mjs";
 import { run as runLearningAllocationSimulation } from "./learningAllocationSimulation.mjs";
+import { run as runRetentionCalibrationPolicy } from "./retentionCalibrationPolicy.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
@@ -72,6 +73,7 @@ async function main() {
     { name: "mixedLearningSessionPolicy", fn: runMixedLearningSessionPolicy },
     { name: "learningSessionLifecycle", fn: runLearningSessionLifecycle },
     { name: "learningAllocationSimulation", fn: runLearningAllocationSimulation },
+    { name: "retentionCalibrationPolicy", fn: runRetentionCalibrationPolicy },
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal }
