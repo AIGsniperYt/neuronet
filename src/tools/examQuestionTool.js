@@ -331,7 +331,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks</h4>' + parts.map((part, index) => `
             <label class="eq-part-mark-row">
               <span>${esc(part.label || "Part " + (index + 1))} ${part.marks == null ? "" : " / " + esc(part.marks)}</span>
-              <input type="number" step="0.5" min="0" max="${part.marks == null ? "" : esc(part.marks)}" data-attempt-part="${esc(part.id)}" placeholder="Awarded">
+              <input type="number" step="0.5" min="0" max="${part.marks == null ? "" : esc(part.marks)}" data-attempt-part="${esc(part.id)}" placeholder="Awarded" ${part.marks == null ? "disabled" : ""}>
             </label>`).join("") + "</div>" : ""}
           <div class="eq-attempt-actions">
             <button type="submit" class="eq-btn primary">Save attempt</button>
@@ -354,6 +354,16 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       </section>
     `;
 
+    el.attemptForm = $("eqAttemptForm");
+    el.attemptMode = $("eqAttemptMode");
+    el.exposure = $("eqExposure");
+    el.markingStatus = $("eqMarkingStatus");
+    el.markingSource = $("eqMarkingSource");
+    el.awardedMarks = $("eqAwardedMarks");
+    el.availableMarks = $("eqAvailableMarks");
+    el.confidence = $("eqConfidence");
+    el.answerTimer = $("eqAnswerTimer");
+    el.markingTimer = $("eqMarkingTimer");
     bindDetailActions(question);
   }
 
@@ -482,7 +492,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   function renderPartEditor(parts = []) {
     if (!el.parts) return;
     const rows = parts.map((part, index) => `
-      <div class="eq-editor-part" data-part-row>
+      <div class="eq-editor-part" data-part-row data-part-id="${esc(part.id || "")}">
         <div class="eq-part-editor-heading"><strong>Part ${index + 1}</strong><button type="button" class="eq-btn subtle" data-remove-part>Remove</button></div>
         <div class="eq-form-grid">
           <label>Label<input name="partLabel" data-part-label value="${esc(part.label || "")}" placeholder="(a)"></label>
@@ -550,7 +560,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         id: row.dataset.partId || crypto.randomUUID(),
         label: input("[data-part-label]"),
         prompt: input("[data-part-prompt]"),
-        marks: input("[data-part-marks") === "" ? null : Number(input("[data-part-marks]")),
+        marks: input("[data-part-marks]") === "" ? null : Number(input("[data-part-marks]")),
         markScheme: input("[data-part-scheme]"),
         topicIds: list(input("[data-part-topics]")),
         skillIds: list(input("[data-part-skills]"))
@@ -676,6 +686,9 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
 
   try {
     state.subjects = (await getSubjects()) || [];
+    if (!state.subjectFilter && context.subject) {
+      state.subjectFilter = state.subjects.find((subject) => subject.key === context.subject)?.id || "";
+    }
     renderSubjects();
     await reload();
     render();
