@@ -124,6 +124,23 @@ export async function run() {
     }), /must be unique/);
   });
 
+  check("question and retained version history stay below the remote single-record sync limit", () => {
+    const oversizedText = "x".repeat(330 * 1024);
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-too-large",
+      prompt: oversizedText
+    }), /too large to sync safely/);
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-history-too-large",
+      contentVersion: 2,
+      prompt: "Current prompt.",
+      contentHistory: [{
+        version: 1,
+        prompt: oversizedText
+      }]
+    }), /too large to sync safely/);
+  });
+
   check("record equality is deterministic", () => {
     const first = createExamQuestionRecord(input, { now: 1000 });
     const second = createExamQuestionRecord(input, { now: 1000 });
