@@ -486,7 +486,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
                 (notes ? '<div><strong>Review notes</strong><p>' + esc(notes) + '</p></div>' : "") +
                 '</details>'
               : "";
-            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + savedText + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span><span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
+            const planned = attempt.timing?.plannedDurationMs == null
+              ? ""
+              : '<span>Target ' + esc(durationLabel(attempt.timing.plannedDurationMs)) + '</span>';
+            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + savedText + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span>' + planned + '<span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
           }).join("") : '<div class="eq-empty">No attempts recorded yet.</div>'}
         </div>
       </section>
@@ -794,6 +797,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         if (el.exposure) el.exposure.value = "unseen";
         state.answerStartedAt = Date.now();
         state.answeringTimeMs = null;
+        renderDetail();
         renderAttemptTiming();
         setStatus("Question saved. Your timed first attempt has started.");
       } else {
