@@ -11,7 +11,7 @@
 
 **Last fully verified code head:** 8841aa268cf01becaba268050c4d653a4d9add5c. On 14 December 2026, frontend workflow run #49412538708 passed the frontend model/schema, IndexedDB and real-browser account-lifecycle suites. Qt workflow run #49412538827 passed on Ubuntu 24.04 and 26.04. These runs verify the code at that head only, not the later audit, capacity and E2E additions.
 **Current feature-branch head at this update:** 27cf84a122326b033670b5a5859d4a57a15d2f37 (draft PR #24). Its latest CI result has not yet been returned; do not describe the newest tranche as green until workflows for this exact head complete. Previous later runs exposed a test-fixture error in timer sequencing and a validation-order expectation; both have been corrected on subsequent commits, but must be rechecked.
-**Latest implementation update:** unresolved future obligations feed back into later Scheduler plans; Memory and exam candidates now retain factor-level decision inputs and source evidence references; deferred/unestimated work keeps its rationale; the Scheduler exports saved decision history as JSON; session storage prevents silent rewrites of planning decisions and prior evidence; historical capacity uses answer-phase time as its current proxy and preserves review/marking dwell separately. These additions are implemented on the draft branch but awaiting full verification on its current head. The obligation-retirement gate remains provisional and is not equivalent to durable mastery.
+**Latest implementation update:** unresolved future obligations feed back into later Scheduler plans; Memory and exam candidates retain factor-level decision inputs and source evidence references; deferred/unestimated work keeps its rationale; the Scheduler exports saved decision history as JSON; session storage protects planning decisions and prior evidence from silent rewriting; historical capacity uses answer-phase time as its current proxy and preserves review/marking dwell separately; and an isolated interval-censored exponential recall predictor now supplies an interpretable first forecast model without touching live SRS. These additions are implemented on the draft branch but awaiting full verification on its current head. The obligation-retirement gate and recall-model assumptions remain provisional; neither is equivalent to durable mastery or validated memory prediction.
 
 ---
 
@@ -547,13 +547,15 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Exclude observations outside the forecast-time window rather than misclassifying late/early attempts as prediction errors.
 - [x] Add evidence-weighted smoothing, a minimum effective-evidence threshold, bounded interval-multiplier adjustments and convergence/revisited-value diagnostics.
 - [x] Simulate repeated overestimation, underestimation, noisy/low-weight observations, one-off anomalies, timing mismatch and parameter convergence in deterministic policy tests.
-- [ ] Define and validate the actual predicted quantity (independent retrieval/application success under a specified task and conditions).
-- [ ] Build a grounded forecast model; existing Memory S/D/U must not simply be relabelled as probability.
-- [ ] Persist forecasts at scheduling time and connect later activity-specific outcomes to the correct prediction.
-- [ ] Represent uncertain failure timing using last confident retrieval and subsequent observed failure.
-- [ ] Incorporate real learner confidence/metacognitive feedback and source-specific evidence quality.
-- [ ] Evaluate broader priors, diverse learner trajectories and calibration error against simple baselines before live SRS integration.
+- [x] Define a provisional forecast target: learner-reported confident Memory retrieval at a specified future time. Independent validation and transfer/application outcomes remain outside this first baseline.
+- [x] Add a grounded pure forecast baseline in `src/tools/retentionPredictionModel.js`: exponential survival fitted from retrieval history, with target-specific estimates shrunk toward a pooled model of other targets of the same Memory kind. Existing Memory S/D/U is not relabelled as probability.
+- [x] Represent the uncertain forgetting time as interval-censored evidence between the last confident retrieval and the first subsequent non-confident outcome; repeated failures in that unresolved interval are not double-counted.
+- [ ] Persist forecasts at actual session start and connect later activity-specific outcomes to the correct prediction.
+- [ ] Calibrate the provisional partial-retrieval weight and incorporate richer learner confidence/metacognitive feedback and source-specific evidence quality.
+- [ ] Compare exponential against more flexible survival curves, test prior/shrinkage sensitivity, diverse learner trajectories and calibration error against simple baselines before live SRS integration.
 - [ ] Keep live Memory SRS unchanged until the predictor and calibration behaviour pass simulation and acceptance.
+
+**Current status:** the pure forecast and calibration foundations now exist. The exponential model is explicitly experimental: constant hazard, learner-reported grade target, provisional 0.5 weight for partial retrieval, same-kind pooled prior and no live scheduling effect. Forecast persistence, outcome mapping, calibration integration, alternative-curve comparison and real learner validation remain outstanding.
 
 **Exit:** a validated, explainable retention predictor and calibration loop, integrated behind controlled rollout only after evidence supports it.
 
