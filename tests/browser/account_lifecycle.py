@@ -604,7 +604,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_attempt is not None, exam_attempt
     assert exam_attempt["outcome"]["awardedMarks"] == 3, exam_attempt
     assert exam_attempt["outcome"]["availableMarks"] == 3, exam_attempt
-    assert exam_attempt["confidence"] == 1, exam_attempt
+    assert exam_attempt["outcome"]["confidence"] == 1, exam_attempt
 
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
