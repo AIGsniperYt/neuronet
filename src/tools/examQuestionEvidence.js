@@ -33,9 +33,12 @@ function optionalScore(value, field) {
   return n;
 }
 
-function clonePlain(value) {
-  if (value == null) return value ?? null;
-  return JSON.parse(JSON.stringify(value));
+function boundedText(value, field, maxLength) {
+  const text = value == null ? "" : String(value);
+  if (text.length > maxLength) {
+    throw new RangeError(field + " cannot exceed " + maxLength + " characters.");
+  }
+  return text;
 }
 
 function normalizeMarks(awarded, available, field = "marks") {
@@ -86,6 +89,8 @@ export function createExamQuestionAttemptEvidence({
   parts = [],
   markingStatus = "unmarked",
   markingSource = "unknown",
+  responseText = "",
+  reviewNotes = "",
   context = {},
   provenance = {}
 } = {}) {
@@ -144,6 +149,8 @@ export function createExamQuestionAttemptEvidence({
       markingSource
     },
     parts: normalizedParts,
+    responseText: boundedText(responseText, "responseText", 16000),
+    reviewNotes: boundedText(reviewNotes, "reviewNotes", 4000),
     context: {
       subjectId: String(context.subjectId || ""),
       qualification: String(context.qualification || ""),
