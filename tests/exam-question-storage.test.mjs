@@ -26,6 +26,10 @@ globalThis.document = {
 const db = await import("../src/db.js");
 assert.equal(db.DB_VERSION, 22);
 
+test.before(async () => {
+  await db.initDB();
+});
+
 function question(overrides = {}) {
   return {
     id: "question-bio-1",
@@ -111,6 +115,7 @@ async function deleteDatabase(name) {
 }
 
 test("question bank stores canonical content, metadata and a subject index", async () => {
+  await db.clearExamQuestionData();
   const saved = await db.saveExamQuestion(question());
   assert.equal(saved.id, "question-bio-1");
   assert.equal(saved.contentVersion, 1);
@@ -132,6 +137,7 @@ test("question bank stores canonical content, metadata and a subject index", asy
 });
 
 test("metadata edits retain the content version while assessment edits create history", async () => {
+  await db.clearExamQuestionData();
   const original = await db.saveExamQuestion(question());
   const metadataOnly = await db.saveExamQuestion({
     ...original,
@@ -163,6 +169,7 @@ test("metadata edits retain the content version while assessment edits create hi
 });
 
 test("attempts are atomic, immutable, version-pinned and stored separately from Memory evidence", async () => {
+  await db.clearExamQuestionData();
   const saved = await db.saveExamQuestion(question());
   const evidence = attempt();
   const first = await db.persistExamQuestionAttempt(evidence);
@@ -194,6 +201,7 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
 });
 
 test("historical attempts remain readable after edits; stale question views cannot append", async () => {
+  await db.clearExamQuestionData();
   const original = await db.saveExamQuestion(question());
   const firstAttempt = attempt({ id: "attempt-version-1", questionVersion: original.contentVersion });
   await db.persistExamQuestionAttempt(firstAttempt);
@@ -229,6 +237,7 @@ test("historical attempts remain readable after edits; stale question views cann
 });
 
 test("backup replacement validates references and never rewrites an existing attempt", async () => {
+  await db.clearExamQuestionData();
   await db.clearExamQuestionData();
   const record = question({
     contentVersion: 2,
@@ -277,6 +286,7 @@ test("backup replacement validates references and never rewrites an existing att
 
 test("archiving preserves question records and their attempt history", async () => {
   await db.clearExamQuestionData();
+  await db.clearExamQuestionData();
   const saved = await db.saveExamQuestion(question());
   await db.persistExamQuestionAttempt(attempt({ id: "attempt-before-archive" }));
   const archived = await db.archiveExamQuestion(saved.id);
@@ -287,6 +297,7 @@ test("archiving preserves question records and their attempt history", async () 
 });
 
 test("question bank and attempt history follow account workspace isolation", async () => {
+  await db.clearExamQuestionData();
   await db.clearExamQuestionData();
   const saved = await db.saveExamQuestion(question({ id: "account-question" }));
   await db.persistExamQuestionAttempt(attempt({
