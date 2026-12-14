@@ -98,6 +98,7 @@ jobs:
           node --input-type=module --check < src/tools/memoryCandidatePolicy.js
           node --input-type=module --check < src/tools/mixedLearningSessionPolicy.js
           node --input-type=module --check < src/tools/learningSessionLifecycle.js
+          node --input-type=module --check < src/tools/schedulerTool.js
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
