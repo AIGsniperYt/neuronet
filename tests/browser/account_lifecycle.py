@@ -740,6 +740,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     plan_text = await page.locator("#schedulerPlanList").inner_text()
     assert "Due Memory review" in plan_text, plan_text
     assert "Relative priority" in plan_text, plan_text
+    plan_summary = await page.locator("#schedulerPlanSummary").inner_text()
+    assert "capacity anchored to 4 observed days" in plan_summary, plan_summary
 
     saved_before = await page.evaluate(
         """async () => {
@@ -749,6 +751,10 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     )
     assert len(saved_before) == 1, saved_before
     assert saved_before[0]["status"] == "ready", saved_before
+    planning = saved_before[0]["context"]["planning"]
+    assert planning["capacityHistoryDays"] == 4, planning
+    assert planning["capacityBasis"] == "reported-availability-with-observed-capacity", planning
+    assert planning["observedCapacityMedianMs"] == 7500, planning
     saved_item_ids = {item["targetId"] for item in saved_before[0]["items"]}
     assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
 
