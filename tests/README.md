@@ -10,6 +10,7 @@
 - \`node tests/examQuestionModel.mjs\` — question-record validation, content-version history and assessment-content signatures.
 - \`node tests/examQuestionSelectionPolicy.mjs\` — finite-scope coverage, planner-supplied due dates, recent-mark/skill signals and explainable candidate ranking.
 - \`node --test tests/exam-question-storage.test.mjs\` — IndexedDB question/attempt persistence, immutability, version pinning, account isolation and backup replacement.
+- \`python tests/browser/account_lifecycle.py\` — real-browser account lifecycle and the question capture, timed attempt, marking and version-history workflow.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
 - \`node tests/microSessionPolicy.mjs\` — mixed-activity daily allocation, capacity and recovery-break policies.
