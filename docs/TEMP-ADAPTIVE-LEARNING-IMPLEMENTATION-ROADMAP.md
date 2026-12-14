@@ -9,6 +9,8 @@
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
+**Latest baseline check:** 14 December 2026, PR head f0b0bacd2f09e617bfb68c21fdb6e1c1019e5951. Frontend syntax/model and IndexedDB workflow steps passed, but the real-browser account-lifecycle job failed at the Memory-only mixed-preview assertion (tests/browser/account_lifecycle.py:504, expected the seeded active-transport card in the rendered preview). Qt Linux package workflow passed. Treat the PR's previous all-green validation summary as stale until this failure is fixed and a new head has green checks.
+
 ---
 
 # 0. What we are actually building
@@ -103,6 +105,35 @@ The distinction was clarified in issue #26:
 PR #24 contains substantial exam-first foundations and a read-only mixed-session preview. The preview is not an executable session; it does not start activities, record per-item completion or execute the repair sweep. The next engineering step must be chosen from the integrated roadmap, not by treating the preview as the final Scheduler.
 
 A prior assistant response claimed the Launchpad integration had been removed. Treat that claim as unverified unless the actual branch diff and current PR metadata confirm it. The checked PR description and architecture note describe the preview as embedded in Exam Questions and explicitly not launched from Today. Issue #22 contains stale wording claiming a Today entry point; reconcile that issue before treating its old text as current implementation truth.
+
+## 1.5 Recovered authorisation and immediate implementation tranche
+
+The owner recovered the original go-ahead given after the December 13–14 learning-allocation discussion. This is not a request for another conceptual round: the direction was considered sufficiently clear to proceed with engineering.
+
+The recovered message reinforces these decisions:
+
+- **Multiple small sessions are the default planning unit.** The daily plan is the overall workload objective, distributed into several manageable, finite sessions. There is no fixed number of sessions. Each completed session should stand on its own; the learner can stop there without feeling that one enormous block remains unfinished.
+- **Keep a sensible next session ready.** The learner should not have to reconstruct the decision about what to study every time they return. The planner should prepare the next useful session from current priorities and evidence.
+- **More availability creates opportunity, not an unlimited obligation.** Additional sessions must still respect productive capacity, recovery, upcoming retention needs, priority and diminishing returns. More free clock time must not automatically become more prescribed work.
+- **Session boundaries are not recovery boundaries.** Moving from one small session to the next should not automatically impose a long cooldown. A separate recovery boundary may recommend a proper break after sustained learning.
+- **Recovery is a configurable recommendation, not a rigid universal ratio.** NeuroNet may recommend stepping away (for example, taking a short walk or getting water), allow the learner to continue/skip, and record the override. Simulations should inform defaults before the policy interrupts live work.
+- **Repair is evidence-led.** The repair sweep includes incorrect, partial and correct-but-meaningfully-uncertain responses, plus other explicitly identified evidence that merits verification. A slow response alone is not proof of uncertainty; speed and correctness remain distinct signals. NeuroNet should explain a revisit in ordinary language rather than silently requeueing it.
+- **Exam performance is a primary optimisation target from the outset.** Exam questions are not a late extension to flashcards. They deserve at least equal strategic priority, and often greater emphasis where exam application is the learner's objective. Memory remains important as one route to the knowledge needed for application.
+
+The agreed implementation tranche from that message was:
+
+1. Re-establish the real branch/CI baseline.
+2. Keep the learning architecture and issue records aligned with the decisions above.
+3. Implement finite session lifecycle and reinforcement policies.
+4. Build temporal evidence, including question-level answering duration and accuracy-aware interpretation.
+5. Build the daily micro-session allocation foundation, including availability, observed capacity and recovery boundaries.
+6. Simulate varied learner/workload scenarios before wiring unvalidated policy behaviour into live workflows.
+7. Integrate only where behaviour is clear, preserve data and existing Memory semantics, and prepare a reviewable feature-branch PR.
+
+The intended deliverable is a reviewable engineering tranche containing independent policies, simulation/regression coverage and safe integration where justified. Stop at unresolved consequential policy choices rather than silently inventing behaviour. Major UI redesigns and data-format changes require separate scrutiny. The main branch stays untouched; no merge or deployment without explicit approval.
+
+**Implementation sequencing clarification:** simulation is not merely a final polish phase. Each new nontrivial allocation, recovery or reinforcement policy should pass scenario tests before live integration. The final integrated evaluation phase remains necessary as well; it does not replace these earlier policy gates.
+
 
 ---
 
@@ -221,9 +252,9 @@ Agreed interpretation:
 - First-pass completion, repair completion and overall session completion are separate states.
 - In-flight work must not be lost when a queue temporarily empties.
 
-## 2.7 Exam assessment is co-equal with Memory, not a flashcard extension
+## 2.7 Exam assessment is a primary objective, not a flashcard extension
 
-This was explicitly reaffirmed in the December 13–14 implementation discussions and issue #17.
+This was explicitly reaffirmed in the December 13–14 implementation discussions and issue #17. Exam practice is a central outcome NeuroNet must optimise for from the beginning; it is not a secondary feature to be bolted onto a flashcard-first system. Depending on the learner's goals and assessment context, exam questions may deserve greater allocation than flashcards.
 
 Exam questions exercise application, calculation, interpretation, explanation, analysis, evaluation and exam execution. They are not reducible to a three-level Memory grade.
 
