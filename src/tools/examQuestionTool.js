@@ -30,6 +30,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     prompt: $("eqPrompt"),
     scheme: $("eqMarkScheme"),
     totalMarks: $("eqTotalMarks"),
+    captureExposure: $("eqInitialExposure"),
+    saveStartCold: $("eqSaveStartCold"),
     subject: $("eqSubject"),
     parts: $("eqParts"),
     status: $("eqStatus"),
@@ -41,6 +43,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     awardedMarks: $("eqAwardedMarks"),
     availableMarks: $("eqAvailableMarks"),
     confidence: $("eqConfidence"),
+    plannedDuration: $("eqPlannedDuration"),
     answerTimer: $("eqAnswerTimer"),
     markingTimer: $("eqMarkingTimer"),
     practiceMode: $("eqPracticeMode"),
@@ -116,6 +119,19 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         }
       }, 3200);
     }
+  }
+
+  function updateColdStartAvailability() {
+    if (!el.saveStartCold) return;
+    const marks = Number(el.totalMarks?.value);
+    const eligible = !state.editingId
+      && el.captureExposure?.value === "unseen"
+      && Number.isFinite(marks)
+      && marks > 0;
+    el.saveStartCold.disabled = !eligible;
+    el.saveStartCold.title = eligible
+      ? "Save this unseen question and start its timed first attempt."
+      : "Choose 'No — this is genuinely new to me' and enter the available marks first.";
   }
 
   function subjectLabel(subjectId) {
@@ -427,6 +443,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
             <label>Available marks
               <input id="eqAvailableMarks" name="availableMarks" type="number" min="0" step="0.5" value="${question.totalMarks == null ? "" : esc(question.totalMarks)}" placeholder="Total marks">
             </label>
+            <label>Planned time (minutes)
+              <input id="eqPlannedDuration" name="plannedDurationMinutes" type="number" min="0.5" step="0.5" value="${question.totalMarks == null ? "" : esc(question.totalMarks)}" placeholder="Adjust the time target">
+              <small>Initial guide for a cold first attempt: one minute per mark. Adjust it to suit the question.</small>
+            </label>
             <label>Confidence
               <select id="eqConfidence" name="confidence">
                 <option value="">Not recorded</option>
@@ -480,6 +500,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     el.awardedMarks = $("eqAwardedMarks");
     el.availableMarks = $("eqAvailableMarks");
     el.confidence = $("eqConfidence");
+    el.plannedDuration = $("eqPlannedDuration");
     el.answerTimer = $("eqAnswerTimer");
     el.markingTimer = $("eqMarkingTimer");
     bindDetailActions(question);
@@ -574,6 +595,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       let markingDwellMs = state.markingDwellMs;
       if (state.markingStartedAt != null) markingDwellMs = Math.max(0, Date.now() - state.markingStartedAt);
 
+      const plannedMinutesRaw = String(form.get("plannedDurationMinutes") || "").trim();
+      const plannedMinutes = plannedMinutesRaw === "" ? null : Number(plannedMinutesRaw);
+      if (plannedMinutes !== null && (!Number.isFinite(plannedMinutes) || plannedMinutes <= 0)) {
+        throw new Error("Planned time must be a positive number of minutes.");
+      }
+      const plannedDurationMs = plannedMinutes === null ? null : Math.round(plannedMinutes * 60000);
       const markedStatus = String(form.get("markingStatus") || "unmarked");
       const awardedRaw = String(form.get("awardedMarks") || "").trim();
       const availableRaw = String(form.get("availableMarks") || "").trim();
@@ -611,6 +638,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         exposure: form.get("exposure"),
         answeringTimeMs,
         markingDwellMs,
+        plannedDurationMs,
         confidence: form.get("confidence") === "" ? null : Number(form.get("confidence")),
         awardedMarks: hasMarks ? Number(awardedRaw) : null,
         availableMarks: hasMarks ? Number(availableRaw) : null,
@@ -668,6 +696,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     set("prompt", question?.prompt || "");
     set("markScheme", question?.markScheme || "");
     set("totalMarks", question?.totalMarks ?? "");
+    set("initialExposure", "unknown");
+    if (el.saveStartCold) el.saveStartCold.hidden = !!question;
     set("subjectId", question?.context?.subjectId || state.subjectFilter || "");
     set("qualification", question?.context?.qualification || "A-level");
     set("examBoard", question?.context?.examBoard || "");
@@ -686,6 +716,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     set("markSchemeSourceUrl", question?.provenance?.markSchemeSourceUrl || "");
     el.subject.value = question?.context?.subjectId || state.subjectFilter || "";
     renderPartEditor(question?.parts || []);
+    updateColdStartAvailability();
   }
 
   function closeEditor() {
@@ -698,6 +729,14 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     event.preventDefault();
     const form = new FormData(el.editorForm);
     const existing = state.questions.find((question) => question.id === state.editingId);
+    const initialExposure = String(form.get("initialExposure") || "unknown");
+    const startColdAttempt = !existing && event.submitter?.value === "start-cold";
+    const totalMarksRaw = String(form.get("totalMarks") || "").trim();
+    const totalMarks = totalMarksRaw === "" ? null : Number(totalMarksRaw);
+    if (startColdAttempt && (initialExposure !== "unseen" || !Number.isFinite(totalMarks) || totalMarks <= 0)) {
+      setStatus("A timed first attempt requires an explicitly unseen question and its available marks.", true);
+      return;
+    }
     const partRows = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => {
       const input = (selector) => row.querySelector(selector)?.value || "";
       return {
@@ -717,9 +756,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         id: state.editingId || undefined,
         prompt: String(form.get("prompt") || ""),
         markScheme: String(form.get("markScheme") || ""),
-        totalMarks: String(form.get("totalMarks") || "").trim() === ""
-          ? null
-          : Number(form.get("totalMarks")),
+        totalMarks,
         parts: partRows,
         context: {
           subjectId: String(form.get("subjectId") || ""),
@@ -750,7 +787,18 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       if (state.practiceConfig) buildPracticeQueue({ silent: true, useStored: true });
       closeEditor();
       render();
-      setStatus(existing ? "Question updated." : "Question saved.");
+      // Exposure is learner-supplied capture context, not inferred from upload.
+      if (el.exposure) el.exposure.value = initialExposure;
+      if (startColdAttempt) {
+        if (el.attemptMode) el.attemptMode.value = "cold-first-attempt";
+        if (el.exposure) el.exposure.value = "unseen";
+        state.answerStartedAt = Date.now();
+        state.answeringTimeMs = null;
+        renderAttemptTiming();
+        setStatus("Question saved. Your timed first attempt has started.");
+      } else {
+        setStatus(existing ? "Question updated." : "Question saved.");
+      }
     } catch (error) {
       setStatus(error.message || "Could not save question.", true);
     }
@@ -818,6 +866,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     render();
   });
   el.editorForm?.addEventListener("submit", saveQuestion);
+  el.captureExposure?.addEventListener("change", updateColdStartAvailability);
+  el.totalMarks?.addEventListener("input", updateColdStartAvailability);
   el.editor?.addEventListener("click", (event) => {
     if (event.target.closest("[data-cancel-editor]")) {
       closeEditor();
