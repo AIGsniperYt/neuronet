@@ -241,6 +241,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       if (planning.selfReportedAvailableMs > 0) {
         details.push(durationLabel(planning.selfReportedAvailableMs) + " originally available");
       }
+      if (planning.capacityHistoryDays > 0 && planning.observedCapacityMedianMs > 0) {
+        details.push(
+          durationLabel(planning.observedCapacityMedianMs) +
+          " observed daily median (" + planning.capacityHistoryDays + " days)"
+        );
+      }
       if (planning.unestimated?.length) {
         details.push(planning.unestimated.length + " unestimated in plan");
       }
@@ -279,7 +285,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       plan.candidateCounts.scheduledItems + " items scheduled",
       plan.sessions.length + " manageable sessions",
       "~" + durationLabel(plan.estimatedStudyMs) + " planned study",
-      durationLabel(plan.dailyStudyBudgetMs) + " available"
+      durationLabel(plan.dailyStudyBudgetMs) + " available",
+      plan.budget.historyDays
+        ? "capacity anchored to " + plan.budget.historyDays + " observed days"
+        : "capacity based on reported availability"
     ];
     if (plan.candidateCounts.unestimated) parts.push(plan.candidateCounts.unestimated + " without an estimate");
     if (plan.candidateCounts.deferred) parts.push(plan.candidateCounts.deferred + " deferred");
@@ -651,6 +660,56 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     };
   }
 
+  function collectHistoricalDailySamples({ windowDays = 30 } = {}) {
+    const now = Date.now();
+    const cutoff = now - Math.max(1, Number(windowDays) || 30) * 86400000;
+    const linkedSessionIds = new Set(
+      state.sessions
+        .filter((session) => ["active", "paused", "completed", "stopped"].includes(session.status))
+        .map((session) => String(session.id))
+    );
+    const byDate = new Map();
+
+    const add = (occurredAt, durationMs, sessionId) => {
+      const timestamp = Number(occurredAt);
+      const duration = Number(durationMs);
+      if (!sessionId || !linkedSessionIds.has(String(sessionId))) return;
+      if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now + 60000) return;
+      if (!Number.isFinite(duration) || duration < 500 || duration > 4 * 60 * 60 * 1000) return;
+      const date = new Date(timestamp);
+      const key = [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")
+      ].join("-");
+      byDate.set(key, (byDate.get(key) || 0) + duration);
+    };
+
+    for (const evidence of state.memoryEvidence) {
+      const responseMs = Number(
+        evidence.outcome?.responseTimeMs ??
+        evidence.outcome?.observedResponseTimeMs ??
+        evidence.outcome?.responseTimeMsUsedForSrs
+      );
+      const reviewMs = Number(evidence.outcome?.answerReviewDwellMs ?? 0);
+      if (Number.isFinite(responseMs) && responseMs > 0) {
+        add(evidence.occurredAt, responseMs + (Number.isFinite(reviewMs) ? Math.max(0, reviewMs) : 0), evidence.sessionId);
+      }
+    }
+
+    for (const attempt of state.questionAttempts) {
+      add(
+        attempt.occurredAt,
+        attempt.timing?.answeringTimeMs,
+        attempt.sessionId
+      );
+    }
+
+    return [...byDate.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([date, productiveStudyMs]) => ({ date, productiveStudyMs }));
+  }
+
   async function buildPlan() {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) throw new Error("Choose a subject before preparing sessions.");
@@ -698,6 +757,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const memoryDurationEstimates = includeMemory
       ? estimateMemoryActivityDurations(state.memoryEvidence)
       : {};
+    const historicalDailySamples = collectHistoricalDailySamples();
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
       memoryCards: cards || [],
@@ -713,7 +773,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       futureObligationQuestionIds: futureWork.examQuestionIds,
       durationEstimateByQuestionId: durationEstimates,
       selfReportedAvailableMs: availableMinutes * 60000,
-      historicalDailySamples: [],
+      historicalDailySamples,
       sessionTargetMs: sessionMinutes * 60000,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
@@ -737,6 +797,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             examMode,
             examScope,
             selfReportedAvailableMs: availableMinutes * 60000,
+            observedCapacityMedianMs: plan.budget.historicalMedianMs,
+            capacityHistoryDays: plan.budget.historyDays,
+            capacityBasis: plan.budget.basis,
             sessionTargetMs: sessionMinutes * 60000,
             maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
