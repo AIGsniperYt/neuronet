@@ -111,6 +111,7 @@ export function createLearningSession({
   planId = null,
   planSession,
   policy = {},
+  context = {},
   now = Date.now()
 } = {}) {
   const sessionId = requiredText(id, "Learning-session ID");
@@ -140,6 +141,10 @@ export function createLearningSession({
     id: sessionId,
     planId: planId == null ? null : String(planId),
     planSessionIndex: Number.isInteger(planSession?.index) ? planSession.index : null,
+    context: {
+      subjectId: String(context.subjectId || ""),
+      subjectKey: String(context.subjectKey || "")
+    },
     status: "ready",
     phase: "first-pass",
     createdAt: timestamp,
