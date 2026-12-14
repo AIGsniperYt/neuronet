@@ -144,6 +144,21 @@ The new tests exercise these invariants:
 - Breaks sit between sessions, are not counted as study time and can be overridden.
 - Items that do not fit remain visible as deferred work.
 
+## 8. Storage growth and cloud retention (deferred)
+
+NeuroNet should preserve complete local learning history for now. Rich attempt events are valuable for auditability, longitudinal analysis, calibration and reconstructing why the planner made a decision. Text-only question prompts and attempts are expected to be relatively small, but growth should be measured rather than guessed.
+
+The future scaling issue is tracked in [#26](https://github.com/AIGsniperYt/neuronet/issues/26). It is deliberately deferred until actual database growth, record sizes, sync payloads, backup duration and provider quotas show that optimisation is needed.
+
+Keep these concerns distinct:
+
+- **Incremental backup/sync** sends only changes since a known cursor or snapshot. It reduces repeated transfer and snapshot work; it does not reduce the remote data retained.
+- **Compression** reduces bytes transferred or stored, at the cost of CPU, latency and implementation complexity. Benchmark representative JSON before selecting a codec or compression boundary.
+- **Cloud compaction/retention** changes what the remote service keeps. Later designs may retain recent raw events and versioned summaries for older periods while preserving the complete local archive and export.
+- **Persisted learner state** can hold compact, reusable estimates and decision parameters so every session does not need to re-derive them from the full history. Summaries must retain policy/version provenance and remain rebuildable from their source evidence.
+
+Do not truncate local evidence, impose a cloud retention cap or add compression pre-emptively. If optimisation becomes necessary, measure collection growth and per-record size first, then compare incremental transfer, transport compression, storage compression and remote archival separately. Preserve event identity, time ranges, account isolation, deletion/restore behaviour and user export.
+
 ## 7. Deliberate boundaries of this tranche
 
 This PR now adds pure contracts and policies plus local account-owned question/attempt persistence. It does not yet:
