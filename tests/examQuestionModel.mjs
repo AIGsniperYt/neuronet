@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   createExamQuestionRecord,
+  getExamQuestionContentVersion,
   examQuestionContentSignature,
   examQuestionRecordsEqual
 } from "../src/tools/examQuestionModel.js";
@@ -96,6 +97,31 @@ export async function run() {
     assert.notEqual(examQuestionContentSignature(first), examQuestionContentSignature(promptEdit));
     const schemeEdit = createExamQuestionRecord({ ...input, markScheme: "Different criteria." }, { now: 2000 });
     assert.notEqual(examQuestionContentSignature(first), examQuestionContentSignature(schemeEdit));
+  });
+
+  check("historical assessment snapshots remain addressable after edits", () => {
+    const current = createExamQuestionRecord({
+      ...input,
+      contentVersion: 2,
+      contentHistory: [{
+        version: 1,
+        prompt: input.prompt,
+        markScheme: input.markScheme,
+        totalMarks: input.totalMarks,
+        parts: input.parts,
+        provenance: input.provenance
+      }],
+      prompt: "Revised prompt.",
+      markScheme: "Revised mark scheme."
+    }, { now: 2000 });
+    assert.equal(getExamQuestionContentVersion(current, 1).prompt, input.prompt);
+    assert.equal(getExamQuestionContentVersion(current, 1).markScheme, input.markScheme);
+    assert.equal(getExamQuestionContentVersion(current, 2).prompt, "Revised prompt.");
+    assert.equal(getExamQuestionContentVersion(current, 3), null);
+    assert.throws(() => createExamQuestionRecord({
+      ...current,
+      contentHistory: [...current.contentHistory, current.contentHistory[0]]
+    }), /must be unique/);
   });
 
   check("record equality is deterministic", () => {
