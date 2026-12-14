@@ -98,11 +98,10 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
         confidence: finite(memoryState.confidence)
       },
       phaseSettings: {
-        phaseThresholds: {
-          ...DEFAULT_MEMORY_PHASE_THRESHOLDS,
-          ...(userProfile.phaseThresholds || {})
-        },
-        expectedTrialsToMastery: finite(userProfile.expectedTrialsToMastery)
+        phaseThresholds: userProfile.phaseThresholds
+          ? { ...userProfile.phaseThresholds }
+          : { ...DEFAULT_MEMORY_PHASE_THRESHOLDS },
+        expectedTrialsToMastery: userProfile.expectedTrialsToMastery ?? null
       },
       evidenceReferences: evidenceReferences.map((evidence) => ({
         id: String(evidence.id || ""),
