@@ -46,6 +46,7 @@ export async function run() {
   check("exam question attempt keeps marks, parts and temporal signals distinct", () => {
     const event = createExamQuestionAttemptEvidence(valid);
     assert.deepEqual(event.target, { kind: "exam-question", id: "bio-q4" });
+    assert.equal(event.questionVersion, 1);
     assert.equal(event.outcome.awardedMarks, 7);
     assert.equal(event.outcome.availableMarks, 10);
     assert.equal(event.outcome.scoreRatio, 0.7);
@@ -78,6 +79,16 @@ export async function run() {
     assert.throws(() => createExamQuestionAttemptEvidence({
       ...valid, exposure: "previously-seen"
     }), /requires exposure/);
+  });
+
+  check("attempts preserve the exact positive question content version", () => {
+    const event = createExamQuestionAttemptEvidence({
+      ...valid, questionVersion: 4
+    });
+    assert.equal(event.questionVersion, 4);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      ...valid, questionVersion: 0
+    }), /positive safe integer/);
   });
 
   check("awarded marks cannot exceed the maximum", () => {
