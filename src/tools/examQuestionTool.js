@@ -1,0 +1,697 @@
+import { createExamQuestionAttemptEvidence } from "./examQuestionEvidence.js";
+
+// First local-first question-bank surface. Question content is saved once; each
+// attempt is appended separately and pinned to the exact content version shown.
+export async function initExamQuestionTool(deps = {}, context = {}) {
+  const {
+    getAllExamQuestions,
+    getAllExamQuestionAttempts,
+    getExamQuestionAttemptsForQuestion,
+    saveExamQuestion,
+    archiveExamQuestion,
+    persistExamQuestionAttempt,
+    getSubjects
+  } = deps;
+  const root = document.getElementById("examQuestionTool");
+  if (!root) return;
+
+  const $ = (id) => root.querySelector("#" + id);
+  const el = {
+    count: $("eqCount"),
+    search: $("eqSearch"),
+    subjectFilter: $("eqSubjectFilter"),
+    archivedFilter: $("eqArchivedFilter"),
+    add: $("eqAddQuestion"),
+    list: $("eqQuestionList"),
+    detail: $("eqDetail"),
+    editor: $("eqEditor"),
+    editorForm: $("eqEditorForm"),
+    editorTitle: $("eqEditorTitle"),
+    prompt: $("eqPrompt"),
+    scheme: $("eqMarkScheme"),
+    totalMarks: $("eqTotalMarks"),
+    subject: $("eqSubject"),
+    parts: $("eqParts"),
+    status: $("eqStatus"),
+    attemptForm: $("eqAttemptForm"),
+    attemptMode: $("eqAttemptMode"),
+    exposure: $("eqExposure"),
+    markingStatus: $("eqMarkingStatus"),
+    markingSource: $("eqMarkingSource"),
+    awardedMarks: $("eqAwardedMarks"),
+    availableMarks: $("eqAvailableMarks"),
+    confidence: $("eqConfidence"),
+    answerTimer: $("eqAnswerTimer"),
+    markingTimer: $("eqMarkingTimer"),
+    saveAttempt: $("eqSaveAttempt"),
+    attemptHistory: $("eqAttemptHistory")
+  };
+
+  const state = {
+    questions: [],
+    attempts: [],
+    subjects: [],
+    selectedId: null,
+    editingId: null,
+    query: "",
+    subjectFilter: String(context.subjectId || ""),
+    includeArchived: false,
+    sessionId: crypto.randomUUID(),
+    answerStartedAt: null,
+    answeringTimeMs: null,
+    markingStartedAt: null,
+    markingDwellMs: null,
+    disposed: false
+  };
+  let statusTimer = null;
+
+  const esc = (value) => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+  const list = (value) => String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const formatDate = (value) => {
+    const date = new Date(Number(value));
+    return Number.isNaN(date.getTime())
+      ? "Date unavailable"
+      : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  };
+
+  const durationLabel = (value) => {
+    if (!Number.isFinite(Number(value)) || value == null) return "Not recorded";
+    const seconds = Math.max(0, Math.round(Number(value) / 1000));
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return minutes ? minutes + "m " + remainder + "s" : seconds + "s";
+  };
+
+  function setStatus(message, isError = false) {
+    if (!el.status) return;
+    if (statusTimer) clearTimeout(statusTimer);
+    el.status.textContent = message || "";
+    el.status.classList.toggle("error", isError);
+    if (message) {
+      statusTimer = setTimeout(() => {
+        if (!state.disposed && el.status?.isConnected) {
+          el.status.textContent = "";
+          el.status.classList.remove("error");
+        }
+      }, 3200);
+    }
+  }
+
+  function subjectLabel(subjectId) {
+    const subject = state.subjects.find((item) => item.id === subjectId);
+    return subject?.name || subject?.key || "";
+  }
+
+  function questionTitle(question) {
+    const number = question.context?.questionNumber;
+    const paper = question.context?.paperNumber;
+    const prefix = [paper ? "Paper " + paper : "", number ? "Q" + number : ""].filter(Boolean).join(" · ");
+    const firstLine = String(question.prompt || "").trim().split("\n")[0].slice(0, 72);
+    return prefix ? prefix + " — " + firstLine : firstLine || "Untitled question";
+  }
+
+  function resetAttemptTiming() {
+    state.answerStartedAt = null;
+    state.answeringTimeMs = null;
+    state.markingStartedAt = null;
+    state.markingDwellMs = null;
+    renderAttemptTiming();
+  }
+
+  function renderAttemptTiming() {
+    const answering = state.answerStartedAt == null
+      ? state.answeringTimeMs == null ? "Not recorded" : durationLabel(state.answeringTimeMs)
+      : durationLabel(Date.now() - state.answerStartedAt) + " · running";
+    const marking = state.markingStartedAt == null
+      ? state.markingDwellMs == null ? "Not recorded" : durationLabel(state.markingDwellMs)
+      : durationLabel(Date.now() - state.markingStartedAt) + " · running";
+    if (el.answerTimer) el.answerTimer.textContent = answering;
+    if (el.markingTimer) el.markingTimer.textContent = marking;
+  }
+
+  function renderSubjects() {
+    const options = [
+      '<option value="">All subjects</option>',
+      ...state.subjects.map((subject) =>
+        '<option value="' + esc(subject.id) + '">' + esc(subject.name || subject.key) + "</option>"
+      )
+    ];
+    if (el.subjectFilter) {
+      el.subjectFilter.innerHTML = options.join("");
+      el.subjectFilter.value = state.subjectFilter;
+    }
+    if (el.subject) {
+      el.subject.innerHTML = [
+        '<option value="">No subject linked</option>',
+        ...state.subjects.map((subject) =>
+          '<option value="' + esc(subject.id) + '">' + esc(subject.name || subject.key) + "</option>"
+        )
+      ].join("");
+    }
+  }
+
+  function visibleQuestions() {
+    const query = state.query.toLowerCase();
+    return state.questions.filter((question) => {
+      if (!state.includeArchived && question.status === "archived") return false;
+      if (state.subjectFilter && question.context?.subjectId !== state.subjectFilter) return false;
+      if (!query) return true;
+      const searchable = [
+        question.prompt,
+        question.markScheme,
+        question.context?.questionNumber,
+        question.context?.paperId,
+        question.context?.topicIds?.join(" "),
+        question.tags?.join(" ")
+      ].join(" ").toLowerCase();
+      return searchable.includes(query);
+    }).sort((a, b) =>
+      Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0)
+    );
+  }
+
+  function renderList() {
+    const questions = visibleQuestions();
+    if (el.count) {
+      const active = state.questions.filter((question) => question.status !== "archived").length;
+      el.count.textContent = active + " active · " + state.questions.length + " total";
+    }
+    if (!el.list) return;
+    if (!questions.length) {
+      el.list.innerHTML = '<div class="eq-empty">' +
+        (state.questions.length ? "No questions match this filter." : "Your question bank is empty. Add a question to begin.") +
+        "</div>";
+      return;
+    }
+    el.list.innerHTML = questions.map((question) => {
+      const selected = question.id === state.selectedId ? " selected" : "";
+      const context = [
+        subjectLabel(question.context?.subjectId),
+        question.context?.examBoard,
+        question.context?.paperYear
+      ].filter(Boolean).join(" · ");
+      return `
+        <button type="button" class="eq-question-row${selected}" data-question-id="${esc(question.id)}">
+          <span class="eq-question-row-title">${esc(questionTitle(question))}</span>
+          <span class="eq-question-row-meta">${esc(context || "No subject metadata")}</span>
+          <span class="eq-question-row-meta">${Number(question.totalMarks) > 0 ? esc(question.totalMarks + " marks") + " · " : ""}v${esc(question.contentVersion || 1)}${question.status === "archived" ? " · archived" : ""}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  function currentQuestion() {
+    return state.questions.find((question) => question.id === state.selectedId) || null;
+  }
+
+  function renderDetail() {
+    const question = currentQuestion();
+    if (!el.detail) return;
+    if (!question) {
+      el.detail.innerHTML = '<div class="eq-empty-detail"><i class="fa-solid fa-file-circle-question" aria-hidden="true"></i><h2>Select a question</h2><p>Choose a saved exam question or add a new one.</p></div>';
+      return;
+    }
+
+    const metadata = [
+      subjectLabel(question.context?.subjectId),
+      question.context?.qualification,
+      question.context?.examBoard,
+      question.context?.paperYear,
+      question.context?.paperSeries,
+      question.context?.paperId ? "Paper " + question.context.paperId : "",
+      question.context?.questionNumber ? "Question " + question.context.questionNumber : ""
+    ].filter(Boolean);
+    const topics = Array.isArray(question.context?.topicIds) ? question.context.topicIds : [];
+    const skills = Array.isArray(question.context?.skillIds) ? question.context.skillIds : [];
+    const parts = Array.isArray(question.parts) ? question.parts : [];
+    const attempts = state.attempts
+      .filter((attempt) => attempt.target?.id === question.id)
+      .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+
+    el.detail.innerHTML = `
+      <div class="eq-detail-header">
+        <div>
+          <p class="eq-eyebrow">${esc(metadata.join(" · ") || "Exam question")}</p>
+          <h2>${esc(questionTitle(question))}</h2>
+          <p class="eq-detail-sub">${esc(question.totalMarks == null ? "Marks not set" : question.totalMarks + " marks")} · content v${esc(question.contentVersion || 1)} · added ${esc(formatDate(question.createdAt))}</p>
+        </div>
+        <div class="eq-detail-actions">
+          <button type="button" class="eq-btn" data-action="edit">Edit</button>
+          ${question.status === "archived" ? '<button type="button" class="eq-btn" data-action="restore">Restore</button>' : '<button type="button" class="eq-btn subtle" data-action="archive">Archive</button>'}
+        </div>
+      </div>
+      <section class="eq-content-block">
+        <h3>Question</h3>
+        <div class="eq-question-content">${esc(question.prompt)}</div>
+        ${parts.length ? '<div class="eq-parts">' + parts.map((part, index) => `
+          <div class="eq-part">
+            <div class="eq-part-heading">${esc(part.label || "(" + (index + 1) + ")")} ${part.marks == null ? "" : "· " + esc(part.marks) + " marks"}</div>
+            <div class="eq-question-content">${esc(part.prompt)}</div>
+          </div>`).join("") + "</div>" : ""}
+      </section>
+      <details class="eq-mark-scheme">
+        <summary>Reveal mark scheme</summary>
+        <div class="eq-question-content">${esc(question.markScheme || "No mark scheme saved yet.")}</div>
+        ${parts.some((part) => part.markScheme) ? '<div class="eq-parts">' + parts.map((part) => part.markScheme ? '<div class="eq-part"><strong>' + esc(part.label || "Part") + '</strong><div class="eq-question-content">' + esc(part.markScheme) + "</div></div>" : "").join("") + "</div>" : ""}
+      </details>
+      <div class="eq-meta-grid">
+        ${topics.length ? '<div><span>Topics</span><strong>' + esc(topics.join(", ")) + "</strong></div>" : ""}
+        ${skills.length ? '<div><span>Skills</span><strong>' + esc(skills.join(", ")) + "</strong></div>" : ""}
+        ${question.provenance?.questionSourceLabel ? '<div><span>Question source</span><strong>' + esc(question.provenance.questionSourceLabel) + "</strong></div>" : ""}
+        ${question.provenance?.markSchemeSourceLabel ? '<div><span>Mark scheme source</span><strong>' + esc(question.provenance.markSchemeSourceLabel) + "</strong></div>" : ""}
+      </div>
+      <section class="eq-attempt-section">
+        <div class="eq-section-heading"><div><h3>Attempt this question</h3><p>Answer time and marking time are recorded separately.</p></div></div>
+        <div class="eq-timing-row">
+          <div><span>Answering</span><strong id="eqAnswerTimer">${esc(state.answeringTimeMs == null ? "Not recorded" : durationLabel(state.answeringTimeMs))}</strong></div>
+          <button type="button" class="eq-btn" data-action="answer-timer">${state.answerStartedAt == null ? "Start answer timer" : "Finish answering"}</button>
+          <div><span>Marking / review</span><strong id="eqMarkingTimer">${esc(state.markingDwellMs == null ? "Not recorded" : durationLabel(state.markingDwellMs))}</strong></div>
+          <button type="button" class="eq-btn" data-action="marking-timer">${state.markingStartedAt == null ? "Start marking timer" : "Finish marking"}</button>
+        </div>
+        <form id="eqAttemptForm" class="eq-attempt-form">
+          <div class="eq-form-grid">
+            <label>Practice mode
+              <select id="eqAttemptMode" name="mode">
+                <option value="cold-first-attempt">Cold first attempt</option>
+                <option value="topic-practice" selected>Topic practice</option>
+                <option value="paper-practice">Paper practice</option>
+                <option value="spaced-revisit">Spaced revisit</option>
+              </select>
+            </label>
+            <label>Prior exposure
+              <select id="eqExposure" name="exposure">
+                <option value="unknown" selected>Unknown</option>
+                <option value="unseen">Not seen before</option>
+                <option value="previously-seen">Seen before</option>
+              </select>
+            </label>
+            <label>Marking status
+              <select id="eqMarkingStatus" name="markingStatus">
+                <option value="self-marked" selected>Self-marked</option>
+                <option value="teacher-marked">Teacher-marked</option>
+                <option value="externally-confirmed">Externally confirmed</option>
+                <option value="unmarked">Not marked yet</option>
+              </select>
+            </label>
+            <label>Marking source
+              <select id="eqMarkingSource" name="markingSource">
+                <option value="learner" selected>Myself</option>
+                <option value="official-mark-scheme">Official mark scheme</option>
+                <option value="teacher">Teacher</option>
+                <option value="other">Other</option>
+                <option value="unknown">Unknown</option>
+              </select>
+            </label>
+            <label>Marks awarded
+              <input id="eqAwardedMarks" name="awardedMarks" type="number" min="0" step="0.5" placeholder="e.g. 5">
+            </label>
+            <label>Available marks
+              <input id="eqAvailableMarks" name="availableMarks" type="number" min="0" step="0.5" value="${question.totalMarks == null ? "" : esc(question.totalMarks)}" placeholder="Total marks">
+            </label>
+            <label>Confidence
+              <select id="eqConfidence" name="confidence">
+                <option value="">Not recorded</option>
+                <option value="0.25">Low</option>
+                <option value="0.5" selected>Moderate</option>
+                <option value="0.75">High</option>
+                <option value="1">Very high</option>
+              </select>
+            </label>
+          </div>
+          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks</h4>' + parts.map((part, index) => `
+            <label class="eq-part-mark-row">
+              <span>${esc(part.label || "Part " + (index + 1))} ${part.marks == null ? "" : " / " + esc(part.marks)}</span>
+              <input type="number" step="0.5" min="0" max="${part.marks == null ? "" : esc(part.marks)}" data-attempt-part="${esc(part.id)}" placeholder="Awarded">
+            </label>`).join("") + "</div>" : ""}
+          <div class="eq-attempt-actions">
+            <button type="submit" class="eq-btn primary">Save attempt</button>
+            <button type="button" class="eq-btn subtle" data-action="reset-timers">Reset timings</button>
+          </div>
+        </form>
+      </section>
+      <section class="eq-history-section">
+        <div class="eq-section-heading"><div><h3>Attempt history</h3><p>${attempts.length} recorded ${attempts.length === 1 ? "attempt" : "attempts"}</p></div></div>
+        <div id="eqAttemptHistory">
+          ${attempts.length ? attempts.map((attempt) => {
+            const outcome = attempt.outcome || {};
+            const score = outcome.awardedMarks == null || outcome.availableMarks == null
+              ? "Unmarked"
+              : outcome.awardedMarks + " / " + outcome.availableMarks + " marks";
+            const ratio = outcome.scoreRatio == null ? "" : " · " + Math.round(outcome.scoreRatio * 100) + "%";
+            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span></div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span><span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
+          }).join("") : '<div class="eq-empty">No attempts recorded yet.</div>'}
+        </div>
+      </section>
+    `;
+
+    bindDetailActions(question);
+  }
+
+  function bindDetailActions(question) {
+    el.detail.querySelectorAll("[data-action]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const action = button.dataset.action;
+        if (action === "edit") openEditor(question);
+        if (action === "archive") {
+          if (!confirm("Archive this question? Its attempts will be preserved.")) return;
+          try {
+            await archiveExamQuestion(question.id);
+            await reload();
+            render();
+            setStatus("Question archived.");
+          } catch (error) { setStatus(error.message || "Could not archive question.", true); }
+        }
+        if (action === "restore") {
+          try {
+            await saveExamQuestion({ ...question, status: "active" });
+            await reload();
+            render();
+            setStatus("Question restored.");
+          } catch (error) { setStatus(error.message || "Could not restore question.", true); }
+        }
+        if (action === "answer-timer") {
+          if (state.answerStartedAt == null) {
+            state.answerStartedAt = Date.now();
+            state.answeringTimeMs = null;
+          } else {
+            state.answeringTimeMs = Math.max(0, Date.now() - state.answerStartedAt);
+            state.answerStartedAt = null;
+          }
+          renderDetail();
+          renderAttemptTiming();
+        }
+        if (action === "marking-timer") {
+          if (state.markingStartedAt == null) {
+            state.markingStartedAt = Date.now();
+            state.markingDwellMs = null;
+          } else {
+            state.markingDwellMs = Math.max(0, Date.now() - state.markingStartedAt);
+            state.markingStartedAt = null;
+          }
+          renderDetail();
+        }
+        if (action === "reset-timers") {
+          resetAttemptTiming();
+          renderDetail();
+        }
+      });
+    });
+    el.attemptForm?.addEventListener("change", (event) => {
+      if (event.target === el.attemptMode && el.exposure) {
+        if (el.attemptMode.value === "cold-first-attempt") el.exposure.value = "unseen";
+      }
+      if (event.target === el.markingStatus) {
+        const unmarked = el.markingStatus.value === "unmarked";
+        if (el.awardedMarks) el.awardedMarks.disabled = unmarked;
+        if (el.availableMarks) el.availableMarks.disabled = unmarked;
+      }
+    });
+    el.attemptForm?.addEventListener("submit", saveAttempt);
+  }
+
+  async function saveAttempt(event) {
+    event.preventDefault();
+    const question = currentQuestion();
+    if (!question) return;
+    try {
+      const form = new FormData(el.attemptForm);
+      let answeringTimeMs = state.answeringTimeMs;
+      if (state.answerStartedAt != null) answeringTimeMs = Math.max(0, Date.now() - state.answerStartedAt);
+      let markingDwellMs = state.markingDwellMs;
+      if (state.markingStartedAt != null) markingDwellMs = Math.max(0, Date.now() - state.markingStartedAt);
+
+      const markedStatus = String(form.get("markingStatus") || "unmarked");
+      const awardedRaw = String(form.get("awardedMarks") || "").trim();
+      const availableRaw = String(form.get("availableMarks") || "").trim();
+      const hasMarks = markedStatus !== "unmarked" && awardedRaw !== "" && availableRaw !== "";
+      const partRows = [];
+      if (hasMarks) {
+        el.attemptForm.querySelectorAll("[data-attempt-part]").forEach((input) => {
+          const value = String(input.value || "").trim();
+          if (!value) return;
+          const part = (question.parts || []).find((item) => item.id === input.dataset.attemptPart);
+          if (!part) return;
+          partRows.push({
+            partId: part.id,
+            awardedMarks: Number(value),
+            availableMarks: part.marks,
+            skillIds: part.skillIds || []
+          });
+        });
+      }
+
+      const evidence = createExamQuestionAttemptEvidence({
+        attemptId: crypto.randomUUID(),
+        occurredAt: Date.now(),
+        sessionId: state.sessionId,
+        questionId: question.id,
+        questionVersion: question.contentVersion,
+        mode: form.get("mode"),
+        exposure: form.get("exposure"),
+        answeringTimeMs,
+        markingDwellMs,
+        confidence: form.get("confidence") === "" ? null : Number(form.get("confidence")),
+        awardedMarks: hasMarks ? Number(awardedRaw) : null,
+        availableMarks: hasMarks ? Number(availableRaw) : null,
+        parts: partRows,
+        markingStatus: hasMarks ? markedStatus : "unmarked",
+        markingSource: hasMarks ? String(form.get("markingSource") || "unknown") : "unknown",
+        context: question.context,
+        provenance: question.provenance
+      });
+      await persistExamQuestionAttempt(evidence);
+      await reload();
+      resetAttemptTiming();
+      render();
+      setStatus("Attempt saved.");
+    } catch (error) {
+      setStatus(error.message || "Could not save attempt.", true);
+    }
+  }
+
+  function renderPartEditor(parts = []) {
+    if (!el.parts) return;
+    const rows = parts.map((part, index) => `
+      <div class="eq-editor-part" data-part-row>
+        <div class="eq-part-editor-heading"><strong>Part ${index + 1}</strong><button type="button" class="eq-btn subtle" data-remove-part>Remove</button></div>
+        <div class="eq-form-grid">
+          <label>Label<input name="partLabel" data-part-label value="${esc(part.label || "")}" placeholder="(a)"></label>
+          <label>Marks<input name="partMarks" data-part-marks type="number" min="0" step="0.5" value="${part.marks == null ? "" : esc(part.marks)}"></label>
+        </div>
+        <label>Part prompt<textarea data-part-prompt rows="2" placeholder="Enter the part prompt">${esc(part.prompt || "")}</textarea></label>
+        <label>Part mark scheme<textarea data-part-scheme rows="2" placeholder="Optional part mark scheme">${esc(part.markScheme || "")}</textarea></label>
+        <div class="eq-form-grid">
+          <label>Topic IDs<input data-part-topics value="${esc((part.topicIds || []).join(", "))}" placeholder="comma-separated"></label>
+          <label>Skill IDs<input data-part-skills value="${esc((part.skillIds || []).join(", "))}" placeholder="comma-separated"></label>
+        </div>
+      </div>
+    `).join("");
+    el.parts.innerHTML = rows || '<p class="eq-helper">No parts added. A single-question format works just as well.</p>';
+  }
+
+  function openEditor(question = null) {
+    state.editingId = question?.id || null;
+    el.editorTitle.textContent = question ? "Edit question" : "Add an exam question";
+    el.detail.hidden = true;
+    el.editor.hidden = false;
+    const form = el.editorForm;
+    form.reset();
+    const set = (name, value) => {
+      const field = form.elements.namedItem(name);
+      if (field) field.value = value == null ? "" : String(value);
+    };
+    set("prompt", question?.prompt || "");
+    set("markScheme", question?.markScheme || "");
+    set("totalMarks", question?.totalMarks ?? "");
+    set("subjectId", question?.context?.subjectId || state.subjectFilter || "");
+    set("qualification", question?.context?.qualification || "A-level");
+    set("examBoard", question?.context?.examBoard || "");
+    set("specificationRefs", (question?.context?.specificationRefs || []).join(", "));
+    set("topicIds", (question?.context?.topicIds || []).join(", "));
+    set("skillIds", (question?.context?.skillIds || []).join(", "));
+    set("paperId", question?.context?.paperId || "");
+    set("paperYear", question?.context?.paperYear || "");
+    set("paperSeries", question?.context?.paperSeries || "");
+    set("paperNumber", question?.context?.paperNumber || "");
+    set("questionNumber", question?.context?.questionNumber || "");
+    set("tags", (question?.tags || []).join(", "));
+    set("questionSourceLabel", question?.provenance?.questionSourceLabel || "");
+    set("questionSourceUrl", question?.provenance?.questionSourceUrl || "");
+    set("markSchemeSourceLabel", question?.provenance?.markSchemeSourceLabel || "");
+    set("markSchemeSourceUrl", question?.provenance?.markSchemeSourceUrl || "");
+    el.subject.value = question?.context?.subjectId || state.subjectFilter || "";
+    renderPartEditor(question?.parts || []);
+  }
+
+  function closeEditor() {
+    el.editor.hidden = true;
+    el.detail.hidden = false;
+    state.editingId = null;
+  }
+
+  async function saveQuestion(event) {
+    event.preventDefault();
+    const form = new FormData(el.editorForm);
+    const existing = state.questions.find((question) => question.id === state.editingId);
+    const partRows = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => {
+      const input = (selector) => row.querySelector(selector)?.value || "";
+      const existingPart = existing?.parts?.find((part) => part.id === row.dataset.partId);
+      return {
+        id: row.dataset.partId || crypto.randomUUID(),
+        label: input("[data-part-label]"),
+        prompt: input("[data-part-prompt]"),
+        marks: input("[data-part-marks") === "" ? null : Number(input("[data-part-marks]")),
+        markScheme: input("[data-part-scheme]"),
+        topicIds: list(input("[data-part-topics]")),
+        skillIds: list(input("[data-part-skills]"))
+      };
+    }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
+
+    try {
+      const saved = await saveExamQuestion({
+        ...(existing || {}),
+        id: state.editingId || undefined,
+        prompt: String(form.get("prompt") || ""),
+        markScheme: String(form.get("markScheme") || ""),
+        totalMarks: String(form.get("totalMarks") || "").trim() === ""
+          ? null
+          : Number(form.get("totalMarks")),
+        parts: partRows,
+        context: {
+          subjectId: String(form.get("subjectId") || ""),
+          qualification: String(form.get("qualification") || ""),
+          examBoard: String(form.get("examBoard") || ""),
+          specificationRefs: list(form.get("specificationRefs")),
+          topicIds: list(form.get("topicIds")),
+          skillIds: list(form.get("skillIds")),
+          paperId: String(form.get("paperId") || ""),
+          paperYear: String(form.get("paperYear") || ""),
+          paperSeries: String(form.get("paperSeries") || ""),
+          paperNumber: String(form.get("paperNumber") || ""),
+          questionNumber: String(form.get("questionNumber") || "")
+        },
+        provenance: {
+          questionSource: "user-captured",
+          questionSourceLabel: String(form.get("questionSourceLabel") || ""),
+          questionSourceUrl: String(form.get("questionSourceUrl") || ""),
+          markSchemeSource: String(form.get("markSchemeSourceLabel") || ""),
+          markSchemeSourceLabel: String(form.get("markSchemeSourceLabel") || ""),
+          markSchemeSourceUrl: String(form.get("markSchemeSourceUrl") || "")
+        },
+        tags: list(form.get("tags")),
+        status: existing?.status || "active"
+      });
+      state.selectedId = saved.id;
+      await reload();
+      closeEditor();
+      render();
+      setStatus(existing ? "Question updated." : "Question saved.");
+    } catch (error) {
+      setStatus(error.message || "Could not save question.", true);
+    }
+  }
+
+  function render() {
+    renderList();
+    renderDetail();
+    renderAttemptTiming();
+  }
+
+  async function reload() {
+    const [questions, attempts] = await Promise.all([
+      getAllExamQuestions(),
+      getAllExamQuestionAttempts()
+    ]);
+    state.questions = questions || [];
+    state.attempts = attempts || [];
+    if (!state.selectedId || !state.questions.some((question) => question.id === state.selectedId)) {
+      state.selectedId = visibleQuestions()[0]?.id || null;
+    }
+  }
+
+  el.add?.addEventListener("click", () => openEditor());
+  el.search?.addEventListener("input", () => {
+    state.query = el.search.value.trim();
+    renderList();
+  });
+  el.subjectFilter?.addEventListener("change", () => {
+    state.subjectFilter = el.subjectFilter.value;
+    state.selectedId = null;
+    render();
+  });
+  el.archivedFilter?.addEventListener("change", () => {
+    state.includeArchived = el.archivedFilter.checked;
+    state.selectedId = null;
+    render();
+  });
+  el.list?.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-question-id]");
+    if (!row) return;
+    state.selectedId = row.dataset.questionId;
+    resetAttemptTiming();
+    render();
+  });
+  el.editorForm?.addEventListener("submit", saveQuestion);
+  el.editorForm?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-add-part]")) {
+      const current = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => ({
+        id: row.dataset.partId || crypto.randomUUID(),
+        label: row.querySelector("[data-part-label]")?.value || "",
+        prompt: row.querySelector("[data-part-prompt]")?.value || "",
+        marks: row.querySelector("[data-part-marks]")?.value || null,
+        markScheme: row.querySelector("[data-part-scheme]")?.value || "",
+        topicIds: list(row.querySelector("[data-part-topics]")?.value),
+        skillIds: list(row.querySelector("[data-part-skills]")?.value)
+      }));
+      current.push({ id: crypto.randomUUID() });
+      renderPartEditor(current);
+      const rows = el.parts.querySelectorAll("[data-part-row]");
+      if (rows.length) rows[rows.length - 1].querySelector("[data-part-prompt]")?.focus();
+    }
+    const remove = event.target.closest("[data-remove-part]");
+    if (remove) {
+      const row = remove.closest("[data-part-row]");
+      row?.remove();
+    }
+  });
+  el.editorForm?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-cancel-editor]")) {
+      closeEditor();
+      render();
+    }
+  });
+  el.attemptMode?.addEventListener("change", () => {
+    if (el.attemptMode.value === "cold-first-attempt") el.exposure.value = "unseen";
+  });
+
+  try {
+    state.subjects = (await getSubjects()) || [];
+    renderSubjects();
+    await reload();
+    render();
+    if (context.subjectId) {
+      state.subjectFilter = context.subjectId;
+      el.subjectFilter.value = context.subjectId;
+      render();
+    } else if (context.intent === "new-question") {
+      openEditor();
+    }
+  } catch (error) {
+    setStatus(error.message || "Could not load the question bank.", true);
+  }
+
+  window.__neuronetExamQuestionCleanup = () => {
+    state.disposed = true;
+    if (statusTimer) clearTimeout(statusTimer);
+  };
+}
