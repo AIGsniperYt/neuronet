@@ -1709,6 +1709,7 @@ function hideLaunchpad() {
 }
 
 function openTool(toolName, context = {}) {
+  if (currentToolName === "exam") window.__neuronetExamQuestionCleanup?.();
   flushBoundaryCache();
   if (currentToolName && currentToolName !== toolName) previousToolName = currentToolName;
   currentToolName = toolName;
@@ -2788,6 +2789,7 @@ async function enterSubjectWorkspace(subject) {
 
 function returnToGlobalLaunchpad() {
   console.log("Returning to global launchpad");
+  if (currentToolName === "exam") window.__neuronetExamQuestionCleanup?.();
   previousToolName = "";
   currentToolName = "";
   currentSubject = null;
