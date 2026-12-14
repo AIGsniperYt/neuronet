@@ -34,7 +34,10 @@ export function rebuildRetentionCalibrationStates(sessions = []) {
       if (!key || !String(evaluation.predictionId || "").trim()) continue;
       records.push({
         key,
-        at: Number(event.at ?? evaluation.observedAt) || 0,
+        // Replay in observation time, not UI confirmation/ingestion time.
+        // Imported or delayed attempts may be recorded long after they occurred.
+        at: Number(evaluation.observedAt ?? event.at) || 0,
+        recordedAt: Number(event.at) || 0,
         predictionId: String(evaluation.predictionId),
         evaluation,
         options: event.retentionCalibrationOptions || {},
