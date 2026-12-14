@@ -59,6 +59,13 @@ function normalizeMemoryCandidates(candidates = []) {
         activity: "memory",
         kind,
         reason: "duration-estimate-unavailable",
+        priorityScore: normalized.priorityScore,
+        reasons: Array.isArray(normalized.reasons) ? normalized.reasons.map((reason) => ({ ...reason })) : [],
+        decisionInputs: normalized.decisionInputs && typeof normalized.decisionInputs === "object"
+          ? JSON.parse(JSON.stringify(normalized.decisionInputs))
+          : null,
+        futureObligation: normalized.futureObligation === true,
+        futureObligationSources: [...(normalized.futureObligationSources || [])],
         selectionReason: normalized.selectionReason
       });
     } else {
@@ -256,6 +263,12 @@ function classifyExamCandidates(candidates) {
         activity: "exam-question",
         kind: "exam-question",
         reason: "duration-estimate-unavailable",
+        priorityScore: candidate.priorityScore,
+        reasons: Array.isArray(candidate.reasons) ? candidate.reasons.map((reason) => ({ ...reason })) : [],
+        decisionInputs: candidate.decisionInputs && typeof candidate.decisionInputs === "object"
+          ? JSON.parse(JSON.stringify(candidate.decisionInputs))
+          : null,
+        futureObligation: candidate.futureObligation === true,
         selectionReason: candidate.selectionReason
       });
       continue;
