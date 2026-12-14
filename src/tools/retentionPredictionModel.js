@@ -425,13 +425,18 @@ export function predictMemoryRecallProbability({
   evidence = [],
   predictedAt = Date.now(),
   scheduledFor,
+  intervalMultiplier = 1,
   options = {}
 } = {}) {
   const requestedTarget = normalizeTarget(target);
   const forecastAt = finite(predictedAt, "predictedAt");
   const forecastFor = finite(scheduledFor, "scheduledFor");
+  const calibrationMultiplier = finite(intervalMultiplier, "intervalMultiplier");
   if (forecastAt < 0 || forecastFor < forecastAt) {
     throw new RangeError("scheduledFor must not precede predictedAt.");
+  }
+  if (calibrationMultiplier < 0.5 || calibrationMultiplier > 2) {
+    throw new RangeError("intervalMultiplier must be between 0.5 and 2.");
   }
   if (!Array.isArray(evidence)) throw new TypeError("evidence must be an array.");
   const config = normalizeOptions(options);
@@ -499,7 +504,11 @@ export function predictMemoryRecallProbability({
   }
 
   const elapsedMs = forecastFor - evidenceTime(lastConfident);
-  const predictedRecallProbability = Math.exp(-targetModel.ratePerMs * elapsedMs);
+  // The learned interval multiplier stretches/compresses only this experimental
+  // forecast time scale. It does not alter the live Memory SRS or due dates.
+  const baseRatePerMs = targetModel.ratePerMs;
+  const ratePerMs = baseRatePerMs / calibrationMultiplier;
+  const predictedRecallProbability = Math.exp(-ratePerMs * elapsedMs);
   const modelObservationIds = new Set([
     ...(targetModel.observationReferences || []),
     ...(targetModel.priorObservationReferences || [])
@@ -521,8 +530,11 @@ export function predictMemoryRecallProbability({
     lastConfidentEvidenceId: String(lastConfident.id || lastConfident.attemptId || ""),
     elapsedSinceLastConfidentRecallMs: elapsedMs,
     predictedRecallProbability,
-    ratePerMs: targetModel.ratePerMs,
-    halfLifeMs: targetModel.halfLifeMs,
+    baseRatePerMs,
+    ratePerMs,
+    baseHalfLifeMs: targetModel.halfLifeMs,
+    halfLifeMs: LOG_TWO / ratePerMs,
+    intervalMultiplier: calibrationMultiplier,
     fitScope: targetModel.fitScope,
     evidenceLevel: targetModel.evidenceLevel,
     targetObservationCount: targetObservations.length,
@@ -536,6 +548,8 @@ export function predictMemoryRecallProbability({
       pooledAcross: "other targets of the same Memory target kind",
       partialOutcomeWeight: config.partialRecallWeight,
       futureEvidenceExcludedAtForecastTime: true,
+      calibrationMultiplierApplication: "hazard-rate-divided-by-interval-multiplier",
+      doesNotModifyLiveMemorySrs: true,
       modelIsProvisional: true,
       excludesRepeatedFailuresWithinOneUnresolvedForgettingInterval: true
     },
