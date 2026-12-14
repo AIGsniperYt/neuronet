@@ -497,6 +497,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     # review subject into the session-preview surface.
     await page.evaluate("window.__neuronetReturnToLaunchpad?.()")
     await page.locator("#dashPlanSession").wait_for(state="visible", timeout=15_000)
+    await page.wait_for_function(
+        "(id) => document.getElementById('dashPlanSession')?.dataset.subjectId === id",
+        arg=subject["id"],
+        timeout=15_000
+    )
     await page.locator("#dashPlanSession").click()
     await page.locator("#eqAddQuestion").wait_for(state="visible", timeout=15_000)
     assert await page.locator("#eqSubjectFilter").input_value() == subject["id"]
