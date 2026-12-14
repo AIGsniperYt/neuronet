@@ -322,6 +322,22 @@ For important decisions, keep:
 
 The explanation must reflect the actual inputs and policy path, not invent a plausible story after the fact. Distinguish observed fact, learner report, model estimate and interpretation. Do not overbuild audit infrastructure for its own sake; the goal is trustworthy usefulness.
 
+### Two distinct improvement loops
+
+The owner has now explicitly reinforced a distinction that must remain visible throughout implementation:
+
+1. **Learner-level adaptation (inside NeuroNet):** the application observes the learner and adapts its estimates, priorities, review timing and future recommendations according to evidence and the active policies.
+2. **Developer-level improvement (outside the application):** the owner and assistant inspect NeuroNet's actual decisions, evidence and outcomes. The owner's expert learner intuition and the assistant's broader technical/scientific knowledge are used as complementary reviewers to identify what worked, what failed, what should improve and what should be retained.
+
+The second loop is not an autonomous self-modification feature. The assistant is an external reviewer, not a model assumed to run inside the app. NeuroNet must expose enough truthful decision-time evidence for this review to be meaningful. Human and AI judgements are hypotheses to examine against the record, not infallible labels.
+
+The “chess engine” comparison remains the intended mental model: place NeuroNet's decision beside the owner's independent judgement/reference view, inspect the grounds for agreement or disagreement, and use that comparison to improve the system. This requires decision traceability, not merely a friendly explanation string.
+
+For important decisions, preserve enough context to reconstruct what actually happened: source evidence and quality, estimates and uncertainty, factor contributions, active policy/version/parameters, scope, constraints and exclusions, selected/deferred result, timing/capacity assumptions, and the explanation based on the actual path. Link the decision to later outcomes where possible. Keep reviewer interpretations separate from learner evidence and from the application’s own estimates.
+
+A useful developer review should be able to produce a concrete finding: what to preserve, what to change, why, what evidence supports the change, and which scenario/regression test should prevent recurrence. A disagreement does not automatically mean the algorithm is wrong; it can expose a weak human assumption, ambiguous product goal, low-quality evidence or a true policy defect. Do not modify a policy merely to keep changing things.
+
+**Known versus not yet recovered:** the two-loop distinction and the complementary human/AI review are now explicit from the owner's latest clarification. The earlier notes independently confirm the chess-engine comparison and the fields to retain for decision audits. The exact earlier review ritual, scoring framework or named developer workflow has not been recovered; do not invent one.
 ---
 
 # 3. Older approved product work that remains relevant
