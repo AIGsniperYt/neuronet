@@ -80,7 +80,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     query: "",
     subjectFilter: String(context.subjectId || ""),
     includeArchived: false,
-    sessionId: crypto.randomUUID(),
+    sessionId: String(context.sessionId || crypto.randomUUID()),
     answerStartedAt: null,
     answeringTimeMs: null,
     markingStartedAt: null,
@@ -1236,6 +1236,9 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }
     renderSubjects();
     await reload();
+    if (context.questionId && state.questions.some((question) => question.id === context.questionId)) {
+      state.selectedId = context.questionId;
+    }
     render();
     if (context.subjectId) {
       state.subjectFilter = context.subjectId;
