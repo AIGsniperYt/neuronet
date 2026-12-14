@@ -120,6 +120,7 @@ export function buildMemoryRecallObservations(evidence = [], options = {}) {
       target: { kind, id },
       occurredAt,
       grade,
+      actionType: String(record?.action?.type || "retrieval"),
       context: {
         subjectId: String(record?.context?.subjectId || ""),
         deckId: String(record?.context?.deckId || ""),
@@ -159,7 +160,8 @@ export function buildMemoryRecallObservations(evidence = [], options = {}) {
               toEvidenceId: row.id,
               fromAt: lastConfident.occurredAt,
               observedAt: row.occurredAt,
-              context: { ...row.context }
+              context: { ...row.context },
+              actionType: row.actionType
             });
           }
         }
@@ -196,7 +198,8 @@ export function buildMemoryRecallObservations(evidence = [], options = {}) {
         toEvidenceId: row.id,
         fromAt: lastConfident.occurredAt,
         observedAt: row.occurredAt,
-        context: { ...row.context }
+        context: { ...row.context },
+        actionType: row.actionType
       });
       failureSinceAnchor = true;
     }
@@ -426,6 +429,7 @@ export function predictMemoryRecallProbability({
   predictedAt = Date.now(),
   scheduledFor,
   intervalMultiplier = 1,
+  context = {},
   options = {}
 } = {}) {
   const requestedTarget = normalizeTarget(target);
@@ -450,19 +454,7 @@ export function predictMemoryRecallProbability({
   const targetObservations = bundle.observations.filter((row) =>
     row.target.kind === requestedTarget.kind && row.target.id === requestedTarget.id
   );
-  // Leave the current target out of its own pooled prior and pool only the
-  // same Memory target kind. This avoids double-counting and mixing unlike
-  // activity types in the first baseline.
-  const peerObservations = bundle.observations.filter((row) =>
-    row.target.kind === requestedTarget.kind && row.target.id !== requestedTarget.id
-  );
-  const pooledModel = fitExponentialRecallModel(peerObservations, config);
-  const targetModel = fitExponentialRecallModel(targetObservations, {
-    ...config,
-    ...(pooledModel ? { priorModel: pooledModel } : {})
-  }) || (pooledModel ? { ...pooledModel, fitScope: "pooled-prior" } : null);
-
-  const targetEvidence = evidence
+  const targetEvidence = evidenceAtForecast
     .filter((record) =>
       String(record?.target?.kind || "") === requestedTarget.kind &&
       String(record?.target?.id || record?.targetId || "") === requestedTarget.id &&
@@ -472,6 +464,23 @@ export function predictMemoryRecallProbability({
     )
     .slice()
     .sort((left, right) => evidenceTime(right) - evidenceTime(left));
+  const contextSubjectId = String(context.subjectId || targetEvidence[0]?.context?.subjectId || "");
+  const contextActionType = String(context.actionType || targetEvidence[0]?.action?.type || "retrieval");
+  // Leave the current target out of its own pooled prior and, when available,
+  // pool only same-kind/same-subject/same-action observations. This avoids
+  // double-counting and mixing visibly different retrieval contexts.
+  const peerObservations = bundle.observations.filter((row) =>
+    row.target.kind === requestedTarget.kind &&
+    row.target.id !== requestedTarget.id &&
+    (!contextSubjectId || row.context.subjectId === contextSubjectId) &&
+    (!contextActionType || row.actionType === contextActionType)
+  );
+  const pooledModel = fitExponentialRecallModel(peerObservations, config);
+  const targetModel = fitExponentialRecallModel(targetObservations, {
+    ...config,
+    ...(pooledModel ? { priorModel: pooledModel } : {})
+  }) || (pooledModel ? { ...pooledModel, fitScope: "pooled-prior" } : null);
+
   const lastConfident = targetEvidence[0] || null;
 
   if (!lastConfident) {
@@ -545,7 +554,9 @@ export function predictMemoryRecallProbability({
       distribution: "exponential",
       hazard: "constant within fitted context",
       targetMeaning: "confident Memory retrieval as reported by the learner",
-      pooledAcross: "other targets of the same Memory target kind",
+      pooledAcross: "other targets of the same Memory kind, subject and retrieval action where available",
+      contextSubjectId,
+      contextActionType,
       partialOutcomeWeight: config.partialRecallWeight,
       futureEvidenceExcludedAtForecastTime: true,
       calibrationMultiplierApplication: "hazard-rate-divided-by-interval-multiplier",
