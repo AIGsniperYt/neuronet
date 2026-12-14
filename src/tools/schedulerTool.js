@@ -673,7 +673,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const add = (occurredAt, durationMs, sessionId) => {
       const timestamp = Number(occurredAt);
       const duration = Number(durationMs);
-      if (!sessionId || !linkedSessionIds.has(String(sessionId))) return;
+      // Include real work completed in either Scheduler sessions or the
+      // existing standalone Memory/Exam workflows. A missing session ID cannot
+      // establish that the duration belongs to a genuine learning activity.
+      if (!sessionId) return;
       if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now + 60000) return;
       if (!Number.isFinite(duration) || duration < 500 || duration > 4 * 60 * 60 * 1000) return;
       const date = new Date(timestamp);
