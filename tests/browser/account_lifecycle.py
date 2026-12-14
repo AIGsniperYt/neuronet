@@ -383,6 +383,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     history_text = await page.locator(".eq-attempt-response").inner_text()
     assert "ATP hydrolysis releases energy" in history_text, history_text
     assert "transport protein more precisely" in history_text, history_text
+    assert "Target 4m" in await page.locator(".eq-history-row").inner_text()
 
     await page.locator("#eqBuildPracticeQueue").click()
     assert "No questions in this scope" in await page.locator("#eqPracticeSummary").inner_text()
@@ -399,6 +400,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert len(saved["attempts"]) == 1, saved
     question_id = saved["questions"][0]["id"]
     first_question_text = saved["questions"][0]["prompt"]
+    assert saved["questions"][0]["captureExposure"] == "unseen", saved
     first_attempt = saved["attempts"][0]
     assert first_attempt["questionVersion"] == 1, first_attempt
     assert first_attempt["outcome"]["awardedMarks"] == 2, first_attempt
