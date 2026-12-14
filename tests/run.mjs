@@ -26,6 +26,7 @@ import { run as runExamQuestionSelectionPolicy } from "./examQuestionSelectionPo
 import { run as runAttemptTimingPolicy } from "./attemptTimingPolicy.mjs";
 import { run as runSessionRepairPolicy } from "./sessionRepairPolicy.mjs";
 import { run as runMicroSessionPolicy } from "./microSessionPolicy.mjs";
+import { run as runMixedLearningSessionPolicy } from "./mixedLearningSessionPolicy.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
@@ -64,6 +65,7 @@ async function main() {
     { name: "attemptTimingPolicy", fn: runAttemptTimingPolicy },
     { name: "sessionRepairPolicy", fn: runSessionRepairPolicy },
     { name: "microSessionPolicy", fn: runMicroSessionPolicy },
+    { name: "mixedLearningSessionPolicy", fn: runMixedLearningSessionPolicy },
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal }
