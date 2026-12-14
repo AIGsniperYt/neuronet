@@ -21,6 +21,7 @@ import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
 import { run as runSessionProgressPolicy } from "./sessionProgressPolicy.mjs";
 import { run as runLearningEvidence } from "./learningEvidence.mjs";
 import { run as runExamQuestionEvidence } from "./examQuestionEvidence.mjs";
+import { run as runExamQuestionModel } from "./examQuestionModel.mjs";
 import { run as runAttemptTimingPolicy } from "./attemptTimingPolicy.mjs";
 import { run as runSessionRepairPolicy } from "./sessionRepairPolicy.mjs";
 import { run as runMicroSessionPolicy } from "./microSessionPolicy.mjs";
@@ -57,6 +58,7 @@ async function main() {
     { name: "sessionProgressPolicy", fn: runSessionProgressPolicy },
     { name: "learningEvidence", fn: runLearningEvidence },
     { name: "examQuestionEvidence", fn: runExamQuestionEvidence },
+    { name: "examQuestionModel", fn: runExamQuestionModel },
     { name: "attemptTimingPolicy", fn: runAttemptTimingPolicy },
     { name: "sessionRepairPolicy", fn: runSessionRepairPolicy },
     { name: "microSessionPolicy", fn: runMicroSessionPolicy },
