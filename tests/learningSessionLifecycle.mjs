@@ -18,7 +18,8 @@ function check(name, fn) {
   catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
 }
 
-const plannedSession = {
+export async function run() {
+  const plannedSession = {
   index: 1,
   items: [
     { id: "memory:card-a", kind: "flashcard", estimatedDurationMs: 8000, priorityScore: 3, selectionReason: "Due retrieval." },
@@ -203,5 +204,11 @@ check("invalid duplicate IDs and out-of-session attempts are rejected", () => {
   }), /already been recorded/);
 });
 
-console.log("\nLearning-session lifecycle tests: " + passed + " passed, " + failed + " failed.");
-if (failed) process.exit(1);
+  console.log("\nLearning-session lifecycle tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}
