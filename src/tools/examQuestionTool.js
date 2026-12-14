@@ -460,7 +460,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               <input id="eqAvailableMarks" name="availableMarks" type="number" min="0" step="0.5" value="${question.totalMarks == null ? "" : esc(question.totalMarks)}" placeholder="Total marks">
             </label>
             <label>Planned time (minutes)
-              <input id="eqPlannedDuration" name="plannedDurationMinutes" type="number" min="0.5" step="0.5" value="${question.totalMarks == null ? "" : esc(question.totalMarks)}" placeholder="Adjust the time target">
+              <input id="eqPlannedDuration" name="plannedDurationMinutes" type="number" min="0.5" step="0.5" value="${coldFirstEligible && question.totalMarks != null ? esc(question.totalMarks) : ""}" placeholder="Adjust the time target">
               <small>Initial guide for a cold first attempt: one minute per mark. Adjust it to suit the question.</small>
             </label>
             <label>Confidence
