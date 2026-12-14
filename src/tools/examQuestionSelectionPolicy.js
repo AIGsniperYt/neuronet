@@ -365,6 +365,38 @@ export function buildExamQuestionCandidates({
       priorityScore,
       selectionReason: reasonText || "Selected by the requested practice mode",
       reasons,
+      decisionInputs: {
+        model: "exam-question-selection",
+        policyVersion: EXAM_QUESTION_SELECTION_POLICY_VERSION,
+        mode,
+        scope: {
+          questionIds: [...selectedScope.questionIds],
+          subjectId: selectedScope.subjectId,
+          qualification: selectedScope.qualification,
+          examBoard: selectedScope.examBoard,
+          specificationRefs: [...selectedScope.specificationRefs],
+          topicIds: [...selectedScope.topicIds],
+          skillIds: [...selectedScope.skillIds],
+          paperIds: [...selectedScope.paperIds]
+        },
+        questionVersion,
+        attemptCount: questionAttempts.length,
+        currentVersionAttemptCount: signals.currentVersionAttempts.length,
+        recentScoreRatio: signals.recentScoreRatio,
+        recentConfidence: signals.recentConfidence,
+        weakSkillIds: [...signals.weakSkillIds],
+        meanSkillGap: signals.meanSkillGap,
+        coverage: isCoverage,
+        changedContentVersion: isNewContentVersion,
+        dueAt,
+        learnerSelected: isSelected,
+        futureObligation: isFutureObligation,
+        weights: { ...weights },
+        thresholds: { ...thresholds },
+        factors: reasons.map((reason) => ({ ...reason })),
+        score: priorityScore,
+        durationEstimateMs: suppliedDuration
+      },
       exposureState: hasAnyAttempt ? "previously-seen" : "unknown",
       coverageState: !hasAnyAttempt
         ? "never-attempted"
