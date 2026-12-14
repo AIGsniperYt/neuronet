@@ -2,7 +2,7 @@
 // Ordering reuses the existing S/D/U priority function; this module does not
 // mutate memory state, alter review dates or replace the live Memory route.
 
-import { computeMemoryPriority, getUserLearningPhase } from "./memoryPolicy.js";
+import { explainMemoryPriority, getUserLearningPhase } from "./memoryPolicy.js";
 import { getMemoryStateFromMeta } from "./memoryState.js";
 import { estimateCardsMs } from "./sessionEta.js";
 
@@ -35,13 +35,14 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
 
   const phase = getUserLearningPhase(memoryState, userProfile);
   const importance = record.priority == null ? null : finite(record.priority);
-  const priorityScore = computeMemoryPriority(
+  const priorityDecision = explainMemoryPriority(
     memoryState,
     now,
     importance,
     { phase, heapSize },
     userProfile
   );
+  const priorityScore = priorityDecision.score;
   const overdueDays = dueAt > 0 ? Math.max(0, (now - dueAt) / 86400000) : 0;
   const uncertainty = Math.max(0, Math.min(1, finite(memoryState.U) ?? 0.5));
   const reasons = ["Due Memory review"];
@@ -75,6 +76,24 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
     estimatedDurationMs,
     durationSource,
     selectionReason: reasons.join("; "),
+    reasons: priorityDecision.factors.map((factor) => ({
+      code: factor.code,
+      label: factor.label,
+      contribution: factor.contribution,
+      rawContribution: factor.rawContribution
+    })),
+    decisionInputs: {
+      model: "memory-priority",
+      policyVersion: priorityDecision.policyVersion,
+      ...priorityDecision.inputs,
+      rawScore: priorityDecision.rawScore,
+      normalizationFactor: priorityDecision.normalizationFactor,
+      score: priorityDecision.score,
+      durationEstimate: {
+        estimatedMs: estimatedDurationMs,
+        source: durationSource
+      }
+    },
     memoryPhase: phase,
     uncertainty,
     overdueDays,
