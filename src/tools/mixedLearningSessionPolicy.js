@@ -26,7 +26,10 @@ function normalizeMemoryCandidates(candidates = []) {
   const unestimated = [];
 
   for (const candidate of candidates) {
-    const sourceId = String(candidate?.id || candidate?.targetId || "").trim();
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+      throw new TypeError("Every Memory candidate must be an object.");
+    }
+    const sourceId = String(candidate.id || candidate.targetId || "").trim();
     if (!sourceId) {
       throw new TypeError("Every Memory candidate requires a stable id or targetId.");
     }
@@ -121,18 +124,23 @@ export function buildMixedLearningSessionPlan({
   now = Date.now()
 } = {}) {
   const memory = normalizeMemoryCandidates(memoryCandidates);
-  const examCandidates = buildExamQuestionCandidates({
-    questions,
-    attempts,
-    scope: examScope,
-    mode: examMode,
-    dueAtByQuestion,
-    preferredQuestionIds,
-    weights: examWeights,
-    thresholds: examThresholds,
-    durationEstimateByQuestionId,
-    now
-  });
+  if (!Array.isArray(questions)) {
+    throw new TypeError("questions must be an array.");
+  }
+  const examCandidates = questions.length
+    ? buildExamQuestionCandidates({
+        questions,
+        attempts,
+        scope: examScope,
+        mode: examMode,
+        dueAtByQuestion,
+        preferredQuestionIds,
+        weights: examWeights,
+        thresholds: examThresholds,
+        durationEstimateByQuestionId,
+        now
+      })
+    : [];
   const exam = classifyExamCandidates(examCandidates);
 
   const budget = resolveDailyStudyBudget({
