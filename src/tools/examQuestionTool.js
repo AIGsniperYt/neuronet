@@ -441,6 +441,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
             <label class="eq-part-mark-row">
               <span>${esc(part.label || "Part " + (index + 1))} ${part.marks == null ? "" : " / " + esc(part.marks)}</span>
               <input type="number" step="0.5" min="0" max="${part.marks == null ? "" : esc(part.marks)}" data-attempt-part="${esc(part.id)}" placeholder="Awarded" ${part.marks == null ? "disabled" : ""}>
+              <input type="text" data-attempt-reason="${esc(part.id)}" placeholder="What was missing? (optional)" aria-label="Lost-mark reason for ${esc(part.label || "part " + (index + 1))}">
             </label>`).join("") + "</div>" : ""}
           <div class="eq-attempt-actions">
             <button type="submit" class="eq-btn primary">Save attempt</button>
@@ -571,20 +572,21 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const availableRaw = String(form.get("availableMarks") || "").trim();
       const hasMarks = markedStatus !== "unmarked" && awardedRaw !== "" && availableRaw !== "";
       const partRows = [];
-      if (hasMarks) {
-        el.attemptForm.querySelectorAll("[data-attempt-part]").forEach((input) => {
-          const value = String(input.value || "").trim();
-          if (!value) return;
-          const part = (question.parts || []).find((item) => item.id === input.dataset.attemptPart);
-          if (!part) return;
-          partRows.push({
-            partId: part.id,
-            awardedMarks: Number(value),
-            availableMarks: part.marks,
-            skillIds: part.skillIds || []
-          });
+      el.attemptForm.querySelectorAll("[data-attempt-part]").forEach((input) => {
+        const value = String(input.value || "").trim();
+        const reasonInput = el.attemptForm.querySelector('[data-attempt-reason="' + CSS.escape(input.dataset.attemptPart) + '"]');
+        const lostMarkReasons = list(reasonInput?.value);
+        if (!value && !lostMarkReasons.length) return;
+        const part = (question.parts || []).find((item) => item.id === input.dataset.attemptPart);
+        if (!part) return;
+        partRows.push({
+          partId: part.id,
+          awardedMarks: value ? Number(value) : null,
+          availableMarks: part.marks,
+          skillIds: part.skillIds || [],
+          lostMarkReasons
         });
-      }
+      });
 
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
