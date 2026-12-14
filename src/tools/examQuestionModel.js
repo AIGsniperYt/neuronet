@@ -3,6 +3,7 @@
 // attempts remain interpretable after the question or mark scheme is edited.
 
 export const EXAM_QUESTION_RECORD_SCHEMA_VERSION = 1;
+const CAPTURE_EXPOSURES = new Set(["unseen", "previously-seen", "unknown"]);
 // Keep a deliberate safety margin below the Cloudflare Worker’s 400 KiB
 // per-record ceiling so JSON metadata and sync envelopes cannot push a record
 // over the remote limit.
@@ -146,6 +147,10 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
   if (!["active", "archived"].includes(status)) {
     throw new TypeError("Exam-question status must be active or archived.");
   }
+  const captureExposure = text(input.captureExposure || "unknown");
+  if (!CAPTURE_EXPOSURES.has(captureExposure)) {
+    throw new TypeError("captureExposure must be unseen, previously-seen or unknown.");
+  }
 
   const context = input.context && typeof input.context === "object" && !Array.isArray(input.context)
     ? input.context
@@ -178,6 +183,7 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
     },
     provenance: normalizeProvenance(provenance),
     tags: stringList(input.tags),
+    captureExposure,
     status,
     createdAt,
     updatedAt
