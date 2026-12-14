@@ -840,6 +840,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryUserProfile: profile?.profile || {},
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
+      memoryEvidence: includeMemory ? state.memoryEvidence : [],
       additionalMemoryCandidates: futureWork.memoryCandidates,
       questions: includeExam ? state.questions : [],
       attempts: includeExam ? state.questionAttempts : [],
