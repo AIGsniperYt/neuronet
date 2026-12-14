@@ -1,5 +1,6 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
+import { estimateCardsMs } from "./sessionEta.js";
 import {
   createLearningSession,
   startLearningSession,
@@ -513,9 +514,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
         if (attempt.target?.id !== targetId || Number(attempt.occurredAt || 0) <= createdAt) return false;
-        const ratio = Number(attempt.outcome?.scoreRatio);
-        const confidence = Number(attempt.outcome?.confidence);
-        return Number.isFinite(ratio) && ratio >= 1 &&
+        const outcome = attempt.outcome || {};
+        const awarded = Number(outcome.awardedMarks);
+        const available = Number(outcome.availableMarks);
+        const explicitRatio = Number(outcome.scoreRatio);
+        const ratio = Number.isFinite(explicitRatio)
+          ? explicitRatio
+          : Number.isFinite(awarded) && Number.isFinite(available) && available > 0
+            ? awarded / available
+            : null;
+        const confidence = Number(outcome.confidence ?? attempt.confidence);
+        return ratio !== null && ratio >= 1 &&
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
@@ -763,8 +772,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       );
     }
     setStatus(saved.length
-      ? "Prepared and saved " + saved.length + " micro-session" + (saved.length === 1 ? "." : "s.")
-      : "No timed sessions were created. Unestimated work and deferrals remain visible.");
+      ? "Prepared and saved " + saved.length + " micro-session" + (saved.length === 1 ? "." : "s.") +
+        (futureWork.unresolved.length
+          ? " " + futureWork.unresolved.length + " unresolved prior obligation" + (futureWork.unresolved.length === 1 ? " included." : "s included.")
+          : "") +
+        (futureWork.satisfiedCount ? " " + futureWork.satisfiedCount + " already satisfied." : "") +
+        (futureWork.outOfScopeCount ? " " + futureWork.outOfScopeCount + " outside this scope." : "")
+      : "No timed sessions were created. Unestimated work and deferrals remain visible." );
   }
 
   function questionDurationEstimates(subjectId) {
