@@ -68,7 +68,9 @@ function attempt({
   questionId = "question-bio-1",
   questionVersion = 1,
   awardedMarks = 2,
-  occurredAt = 2000
+  occurredAt = 2000,
+  responseText = "",
+  reviewNotes = ""
 } = {}) {
   return createExamQuestionAttemptEvidence({
     attemptId: id,
@@ -89,6 +91,8 @@ function attempt({
     ],
     markingStatus: "self-marked",
     markingSource: "learner",
+    responseText,
+    reviewNotes,
     context: {
       subjectId: "biology",
       qualification: "A-level",
@@ -171,7 +175,10 @@ test("metadata edits retain the content version while assessment edits create hi
 test("attempts are atomic, immutable, version-pinned and stored separately from Memory evidence", async () => {
   await db.clearExamQuestionData();
   const saved = await db.saveExamQuestion(question());
-  const evidence = attempt();
+  const evidence = attempt({
+    responseText: "ATP hydrolysis releases energy for transport against a gradient.",
+    reviewNotes: "Explain how the transport protein uses that energy."
+  });
   const first = await db.persistExamQuestionAttempt(evidence);
   assert.equal(first.duplicate, false);
   assert.equal(first.evidence.questionVersion, 1);
@@ -179,6 +186,8 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
   assert.equal(first.evidence.timing.answeringTimeMs, 245000);
   assert.equal(first.evidence.timing.markingDwellMs, 31000);
   assert.equal(first.evidence.parts.length, 2);
+  assert.match(first.evidence.responseText, /ATP hydrolysis/);
+  assert.match(first.evidence.reviewNotes, /transport protein/);
 
   const replay = await db.persistExamQuestionAttempt(evidence);
   assert.equal(replay.duplicate, true);
@@ -251,7 +260,9 @@ test("backup replacement validates references and never rewrites an existing att
   });
   const historicalAttempt = attempt({
     id: "attempt-import-history",
-    questionVersion: 1
+    questionVersion: 1,
+    responseText: "Original submitted response.",
+    reviewNotes: "Original review note."
   });
 
   await assert.rejects(
@@ -272,7 +283,10 @@ test("backup replacement validates references and never rewrites an existing att
   });
   assert.equal(result.questionCount, 1);
   assert.equal(result.attemptCount, 1);
-  assert.equal((await db.getExamQuestionAttemptsForQuestion(record.id))[0].questionVersion, 1);
+  const restoredAttempt = (await db.getExamQuestionAttemptsForQuestion(record.id))[0];
+  assert.equal(restoredAttempt.questionVersion, 1);
+  assert.equal(restoredAttempt.responseText, "Original submitted response.");
+  assert.equal(restoredAttempt.reviewNotes, "Original review note.");
 
   await assert.rejects(
     db.replaceExamQuestionData({
