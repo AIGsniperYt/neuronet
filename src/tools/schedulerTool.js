@@ -1,5 +1,5 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
-import { estimateQuestionDurationMs } from "./attemptTimingPolicy.js";
+import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
 import {
   createLearningSession,
   startLearningSession,
@@ -495,12 +495,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ]);
 
     const durationEstimates = includeExam ? questionDurationEstimates(subject.id) : {};
+    const memoryDurationEstimates = includeMemory
+      ? estimateMemoryActivityDurations(state.memoryEvidence)
+      : {};
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
       memoryCards: cards || [],
       memoryAnalyses: analyses || [],
       memoryUserProfile: profile?.profile || {},
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
+      memoryDurationEstimateByItemId: memoryDurationEstimates,
       questions: includeExam ? state.questions : [],
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? { subjectId: subject.id } : {},
