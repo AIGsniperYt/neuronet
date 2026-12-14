@@ -91,6 +91,39 @@ export async function run() {
     assert.equal(result.observations[1].durationMs, 10000);
   });
 
+  check("different retrieval actions do not create a false continuous interval", () => {
+    const rows = [
+      evidence("retrieval-a", "card-context", "easy", 1000),
+      evidence("retrieval-b", "card-context", "easy", day + 1000),
+      {
+        ...evidence("blurt-failure", "card-context", "didnt_know", 2 * day + 1000),
+        action: { type: "blurt-recall" }
+      },
+      evidence("retrieval-c", "card-context", "easy", 3 * day + 1000)
+    ];
+    const result = buildMemoryRecallObservations(rows);
+    assert.equal(result.observations.length, 2);
+    assert.ok(result.observations.every((row) => row.type === "right-censored"));
+    assert.equal(result.exclusions.noPriorConfidentRetrieval, 1);
+  });
+
+  check("peer priors do not cross subject contexts when subject provenance exists", () => {
+    const targetAnchor = evidence("target-anchor", "new-card", "easy", 11 * day);
+    const chemistryPeer = exampleHistory("peer-card").map((record) => ({
+      ...record,
+      context: { ...record.context, subjectId: "chemistry" }
+    }));
+    const result = predictMemoryRecallProbability({
+      target: { kind: "card", id: "new-card" },
+      evidence: [targetAnchor, ...chemistryPeer],
+      predictedAt: 12 * day,
+      scheduledFor: 13 * day
+    });
+    assert.equal(result.available, false);
+    assert.equal(result.reason, "insufficient-pooled-recall-and-failure-evidence");
+    assert.equal(result.pooledModelAvailable, false);
+  });
+
   check("exponential survival fitting requires both successful and failed interval evidence", () => {
     const successOnly = [
       { type: "right-censored", durationMs: day, weight: 1 },
