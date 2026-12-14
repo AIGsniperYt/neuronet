@@ -1,0 +1,268 @@
+<div id="examQuestionTool">
+  <style>
+    #examQuestionTool {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      color: var(--text-main);
+      font-family: var(--font-ui, "Source Sans 3", Inter, system-ui, sans-serif);
+    }
+    #examQuestionTool * { box-sizing: border-box; }
+    #examQuestionTool button, #examQuestionTool input, #examQuestionTool textarea, #examQuestionTool select { font: inherit; }
+    #eqHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--glass-border);
+      background: var(--glass-surface);
+      backdrop-filter: blur(var(--glass-blur));
+    }
+    #eqHeader h1 { margin: 0; color: var(--accent); font-size: 1.45rem; font-weight: 650; }
+    #eqHeader p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+    .eq-header-actions { display: flex; align-items: center; gap: 12px; }
+    #eqCount { color: var(--text-muted); font-size: var(--text-sm); white-space: nowrap; }
+    .eq-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 8px 13px;
+      border: 1px solid rgba(var(--overlay-rgb), .14);
+      border-radius: 10px;
+      background: var(--field-surface);
+      color: var(--text-main);
+      cursor: pointer;
+      font-size: var(--text-sm);
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .eq-btn:hover { border-color: rgba(var(--accent-rgb), .5); background: rgba(var(--accent-rgb), .08); }
+    .eq-btn.primary { border-color: rgba(var(--accent-rgb), .48); background: rgba(var(--accent-rgb), .17); color: var(--accent); font-weight: 650; }
+    .eq-btn.subtle { color: var(--text-muted); }
+    .eq-btn:focus-visible, #examQuestionTool input:focus-visible, #examQuestionTool textarea:focus-visible, #examQuestionTool select:focus-visible, #examQuestionTool summary:focus-visible {
+      outline: 2px solid rgba(var(--accent-rgb), .52);
+      outline-offset: 2px;
+    }
+    .eq-workspace {
+      display: grid;
+      grid-template-columns: minmax(240px, 310px) minmax(0, 1fr);
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .eq-library {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--glass-border);
+      background: rgba(var(--surface-rgb), .18);
+    }
+    .eq-library-controls { display: grid; gap: 9px; padding: 14px; border-bottom: 1px solid var(--glass-border); }
+    .eq-field, .eq-editor-field input, .eq-editor-field textarea, .eq-editor-field select, .eq-form-grid input, .eq-form-grid select, .eq-editor-part input, .eq-editor-part textarea, .eq-attempt-form input, .eq-attempt-form select {
+      width: 100%;
+      min-width: 0;
+      padding: 9px 11px;
+      border: 1px solid rgba(var(--overlay-rgb), .14);
+      border-radius: 9px;
+      background: var(--field-surface);
+      color: var(--text-main);
+      font-size: max(16px, var(--text-base));
+    }
+    #examQuestionTool input::placeholder, #examQuestionTool textarea::placeholder { color: var(--text-muted); opacity: .7; }
+    #examQuestionTool select option { background: var(--panel-bg); color: var(--text-main); }
+    .eq-filter-row { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--text-sm); }
+    .eq-filter-row select { flex: 1; min-width: 0; }
+    .eq-filter-row input { accent-color: var(--accent); }
+    #eqQuestionList { overflow-y: auto; min-height: 0; padding: 8px; }
+    .eq-question-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      margin: 0 0 6px;
+      padding: 11px 12px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+    }
+    .eq-question-row:hover { background: rgba(var(--overlay-rgb), .045); }
+    .eq-question-row.selected { border-color: rgba(var(--accent-rgb), .36); background: rgba(var(--accent-rgb), .09); }
+    .eq-question-row-title { font-size: var(--text-base); font-weight: 650; line-height: 1.35; }
+    .eq-question-row-meta { color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-empty { padding: 18px 12px; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.55; }
+    .eq-main { min-width: 0; min-height: 0; overflow-y: auto; padding: 20px clamp(16px, 3vw, 34px) 32px; }
+    #eqDetail, #eqEditor { width: 100%; max-width: 940px; margin: 0 auto; }
+    #eqDetail[hidden], #eqEditor[hidden] { display: none; }
+    .eq-empty-detail { display: grid; place-items: center; min-height: 55vh; text-align: center; color: var(--text-muted); }
+    .eq-empty-detail > i { color: var(--accent); font-size: 2rem; }
+    .eq-empty-detail h2 { margin: 12px 0 3px; color: var(--text-main); font-size: 1.25rem; }
+    .eq-empty-detail p { margin: 0; font-size: var(--text-sm); }
+    .eq-detail-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; padding-bottom: 18px; border-bottom: 1px solid var(--glass-border); }
+    .eq-detail-header h2 { margin: 4px 0; font-size: 1.35rem; line-height: 1.3; }
+    .eq-eyebrow { margin: 0; color: var(--accent); font-size: var(--text-xs); font-weight: 650; letter-spacing: .035em; }
+    .eq-detail-sub { margin: 6px 0 0; color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-detail-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .eq-content-block { padding: 18px 0; }
+    .eq-content-block h3, .eq-section-heading h3, .eq-editor-heading h2 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+    .eq-question-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; margin-top: 9px; }
+    .eq-parts { display: grid; gap: 12px; margin-top: 14px; }
+    .eq-part { padding: 12px 14px; border-left: 2px solid rgba(var(--accent-rgb), .45); background: rgba(var(--overlay-rgb), .035); border-radius: 0 10px 10px 0; }
+    .eq-part-heading { color: var(--accent); font-size: var(--text-sm); font-weight: 650; }
+    .eq-mark-scheme { margin: 4px 0 18px; border: 1px solid var(--glass-border); border-radius: 11px; background: rgba(var(--overlay-rgb), .025); }
+    .eq-mark-scheme summary { padding: 12px 14px; color: var(--accent); cursor: pointer; font-size: var(--text-sm); font-weight: 650; }
+    .eq-mark-scheme > .eq-question-content, .eq-mark-scheme > .eq-parts { padding: 0 14px 14px; }
+    .eq-meta-grid { display: flex; flex-wrap: wrap; gap: 9px 18px; padding: 12px 0 18px; border-bottom: 1px solid var(--glass-border); }
+    .eq-meta-grid > div { display: grid; gap: 2px; max-width: 100%; }
+    .eq-meta-grid span { color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-meta-grid strong { font-size: var(--text-sm); font-weight: 550; overflow-wrap: anywhere; }
+    .eq-attempt-section, .eq-history-section { padding: 18px 0; border-bottom: 1px solid var(--glass-border); }
+    .eq-section-heading { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+    .eq-section-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-timing-row { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center; padding: 14px 0; }
+    .eq-timing-row > div { display: grid; gap: 3px; }
+    .eq-timing-row span { color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-timing-row strong { font-size: var(--text-sm); font-weight: 600; }
+    .eq-attempt-form { display: grid; gap: 13px; }
+    .eq-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .eq-attempt-form label, .eq-editor-field, .eq-form-grid label, .eq-editor-part label { display: grid; gap: 5px; color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-attempt-parts { display: grid; gap: 8px; }
+    .eq-attempt-parts h4 { margin: 0; color: var(--text-main); font-size: var(--text-sm); }
+    .eq-part-mark-row { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--glass-border); }
+    .eq-part-mark-row input { max-width: 130px; }
+    .eq-attempt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .eq-history-row { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--glass-border); }
+    .eq-history-row:last-child { border-bottom: 0; }
+    .eq-history-row > div { display: grid; align-content: start; gap: 3px; }
+    .eq-history-row strong { font-size: var(--text-sm); }
+    .eq-history-row span { color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .eq-editor-form { display: grid; gap: 12px; }
+    .eq-editor-field textarea, .eq-editor-part textarea { resize: vertical; min-height: 76px; line-height: 1.5; }
+    .eq-editor-field > textarea { min-height: 150px; }
+    .eq-editor-group { padding: 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: rgba(var(--overlay-rgb), .025); }
+    .eq-editor-group h3 { margin: 0 0 10px; font-size: var(--text-base); }
+    .eq-editor-part { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--glass-border); border-radius: 10px; margin-top: 9px; }
+    .eq-part-editor-heading { display: flex; justify-content: space-between; align-items: center; }
+    .eq-part-editor-heading strong { font-size: var(--text-sm); }
+    .eq-editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 5px; }
+    .eq-helper { color: var(--text-muted); font-size: var(--text-xs); }
+    #eqStatus { min-height: 20px; padding: 2px 22px 8px; color: var(--success); font-size: var(--text-xs); }
+    #eqStatus.error { color: var(--warning); }
+    @media (max-width: 820px) {
+      .eq-workspace { grid-template-columns: 220px minmax(0, 1fr); }
+      .eq-timing-row { grid-template-columns: 1fr auto; }
+    }
+    @media (max-width: 620px) {
+      #eqHeader { align-items: flex-start; padding: 14px; }
+      .eq-workspace { grid-template-columns: 1fr; grid-template-rows: minmax(150px, 28vh) minmax(0, 1fr); }
+      .eq-library { border-right: 0; border-bottom: 1px solid var(--glass-border); }
+      #eqQuestionList { display: flex; overflow-x: auto; gap: 7px; }
+      .eq-question-row { flex: 0 0 220px; margin: 0; }
+      .eq-main { padding: 14px; }
+      .eq-detail-header { flex-direction: column; }
+      .eq-form-grid { grid-template-columns: 1fr; }
+      #eqCount { display: none; }
+    }
+  </style>
+
+  <header id="eqHeader">
+    <div>
+      <h1><i class="fa-solid fa-file-circle-question" aria-hidden="true"></i> Exam questions</h1>
+      <p>A separate question bank and attempt history, built around exam practice.</p>
+    </div>
+    <div class="eq-header-actions">
+      <span id="eqCount" aria-live="polite">Loading…</span>
+      <button type="button" id="eqAddQuestion" class="eq-btn primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add question</button>
+    </div>
+  </header>
+
+  <div class="eq-workspace">
+    <aside class="eq-library" aria-label="Question bank">
+      <div class="eq-library-controls">
+        <input id="eqSearch" class="eq-field" type="search" placeholder="Search questions, topics or tags" aria-label="Search question bank">
+        <div class="eq-filter-row">
+          <select id="eqSubjectFilter" class="eq-field" aria-label="Filter by subject">
+            <option value="">All subjects</option>
+          </select>
+        </div>
+        <label class="eq-filter-row"><input id="eqArchivedFilter" type="checkbox"> Show archived</label>
+      </div>
+      <div id="eqQuestionList" aria-live="polite"></div>
+    </aside>
+
+    <main class="eq-main">
+      <section id="eqDetail">
+        <div class="eq-empty-detail"><i class="fa-solid fa-file-circle-question" aria-hidden="true"></i><h2>Your exam question bank</h2><p>Select a question or add one to start building your practice history.</p></div>
+      </section>
+
+      <section id="eqEditor" hidden>
+        <div class="eq-editor-heading">
+          <h2 id="eqEditorTitle">Add an exam question</h2>
+          <button type="button" class="eq-btn subtle" data-cancel-editor>Cancel</button>
+        </div>
+        <form id="eqEditorForm" class="eq-editor-form">
+          <label class="eq-editor-field">Question prompt
+            <textarea id="eqPrompt" name="prompt" required placeholder="Enter the complete question wording, including any data or instructions you can represent as text."></textarea>
+          </label>
+          <div class="eq-form-grid">
+            <label class="eq-editor-field">Total marks
+              <input id="eqTotalMarks" name="totalMarks" type="number" min="0" step="0.5" placeholder="e.g. 6">
+            </label>
+            <label class="eq-editor-field">Subject
+              <select id="eqSubject" name="subjectId"><option value="">No subject linked</option></select>
+            </label>
+          </div>
+          <label class="eq-editor-field">Mark scheme
+            <textarea id="eqMarkScheme" name="markScheme" placeholder="Paste or write the marking criteria. You can add it later."></textarea>
+          </label>
+
+          <section class="eq-editor-group">
+            <div class="eq-editor-heading"><h3>Question parts</h3><button type="button" class="eq-btn" data-add-part><i class="fa-solid fa-plus" aria-hidden="true"></i> Add part</button></div>
+            <div id="eqParts"><p class="eq-helper">No parts added. A single-question format works just as well.</p></div>
+          </section>
+
+          <section class="eq-editor-group">
+            <h3>Exam and specification context</h3>
+            <div class="eq-form-grid">
+              <label>Qualification<input name="qualification" placeholder="A-level"></label>
+              <label>Exam board<input name="examBoard" placeholder="AQA"></label>
+              <label>Specification references<input name="specificationRefs" placeholder="e.g. 3.1.4, 3.1.5"></label>
+              <label>Topic IDs<input name="topicIds" placeholder="e.g. membranes, transport"></label>
+              <label>Skill IDs<input name="skillIds" placeholder="e.g. explanation, calculation"></label>
+              <label>Paper ID<input name="paperId" placeholder="Stable paper identifier"></label>
+              <label>Paper year<input name="paperYear" placeholder="e.g. 2025"></label>
+              <label>Series<input name="paperSeries" placeholder="e.g. June"></label>
+              <label>Paper number<input name="paperNumber" placeholder="e.g. 1"></label>
+              <label>Question number<input name="questionNumber" placeholder="e.g. 04"></label>
+              <label>Tags<input name="tags" placeholder="e.g. membranes, transport"></label>
+            </div>
+          </section>
+
+          <section class="eq-editor-group">
+            <h3>Source provenance</h3>
+            <div class="eq-form-grid">
+              <label>Question source label<input name="questionSourceLabel" placeholder="e.g. Official paper"></label>
+              <label>Question source URL<input name="questionSourceUrl" type="url" placeholder="https://…"></label>
+              <label>Mark scheme source label<input name="markSchemeSourceLabel" placeholder="e.g. Official mark scheme"></label>
+              <label>Mark scheme source URL<input name="markSchemeSourceUrl" type="url" placeholder="https://…"></label>
+            </div>
+          </section>
+
+          <div class="eq-editor-actions">
+            <button type="button" class="eq-btn subtle" data-cancel-editor>Cancel</button>
+            <button type="submit" class="eq-btn primary">Save question</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="eqStatus" role="status" aria-live="polite"></div>
+</div>
