@@ -132,6 +132,13 @@ test("saving progress appends events and cannot rewrite existing history", async
     events: continued.events.slice(0, 1)
   };
   await assert.rejects(db.saveLearningSession(truncated), /append-only/);
+
+  const silentMutation = {
+    ...continued,
+    updatedAt: 300,
+    currentItemId: "a-different-item"
+  };
+  await assert.rejects(db.saveLearningSession(silentMutation), /must append an audit event/);
 });
 
 test("completed sessions cannot be reopened or changed to another terminal state", async () => {
