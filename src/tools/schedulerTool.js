@@ -223,11 +223,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function latestRetentionPrediction(target, beforeAt) {
     if (!target) return null;
     const candidates = [];
+    const processedPredictionIds = new Set();
+    for (const session of state.sessions) {
+      for (const event of session.events || []) {
+        const evaluatedId = String(event?.retentionEvaluation?.predictionId || "");
+        if (evaluatedId) processedPredictionIds.add(evaluatedId);
+      }
+    }
     for (const session of state.sessions) {
       for (const event of session.events || []) {
         const forecast = event?.retentionPrediction;
         if (event?.type !== "first-pass-outcome-recorded" ||
             forecast?.available !== true ||
+            !forecast.id ||
+            processedPredictionIds.has(String(forecast.id)) ||
             forecast.target?.kind !== target.kind ||
             forecast.target?.id !== target.id) continue;
         const predictedAt = Number(forecast.predictedAt ?? event.at);
