@@ -33,6 +33,7 @@ import { run as runLearningAllocationSimulation } from "./learningAllocationSimu
 import { run as runRetentionCalibrationPolicy } from "./retentionCalibrationPolicy.mjs";
 import { run as runRetentionPredictionModel } from "./retentionPredictionModel.mjs";
 import { run as runRetentionCalibrationHistory } from "./retentionCalibrationHistory.mjs";
+import { run as runRetentionSessionAdapter } from "./retentionSessionAdapter.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
@@ -78,6 +79,7 @@ async function main() {
     { name: "retentionCalibrationPolicy", fn: runRetentionCalibrationPolicy },
     { name: "retentionPredictionModel", fn: runRetentionPredictionModel },
     { name: "retentionCalibrationHistory", fn: runRetentionCalibrationHistory },
+    { name: "retentionSessionAdapter", fn: runRetentionSessionAdapter },
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal }
