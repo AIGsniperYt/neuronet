@@ -164,6 +164,8 @@ export async function run() {
     assert.equal(results[0].decisionInputs.model, "exam-question-selection");
     assert.equal(results[0].decisionInputs.recentScoreRatio, 1 / 3);
     assert.equal(results[0].decisionInputs.recentConfidence, 0.3);
+    assert.equal(results[0].decisionInputs.evidenceReferences[0].id, "weak-attempt");
+    assert.equal(results[0].decisionInputs.evidenceReferences[0].parts[0].skillIds[0], "explanation");
     assert.equal(results[0].decisionInputs.scope.subjectId, "biology");
     assert.equal(results[0].decisionInputs.score, results[0].priorityScore);
     assert.ok(results[0].decisionInputs.factors.some((factor) => factor.code === "recent-mark-loss"));
