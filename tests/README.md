@@ -14,6 +14,7 @@
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
 - \`node tests/microSessionPolicy.mjs\` — mixed-activity daily allocation, capacity and recovery-break policies.
+- \`node tests/memoryCandidatePolicy.mjs\` — read-only due Memory candidates using existing S/D/U priorities and observed card-pace history.
 - \`node tests/mixedLearningSessionPolicy.mjs\` — compose Memory-selected candidates and scoped exam questions into one bounded, explainable session plan.
 - \`node tests/boundary_conformance.mjs\` — resolution, exact-year, manual, projection, and tier behavior.
 - \`node tests/boundary_identity.mjs\` — exact request identity and key validation.
