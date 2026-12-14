@@ -1,0 +1,748 @@
+import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
+import { estimateQuestionDurationMs } from "./attemptTimingPolicy.js";
+import {
+  createLearningSession,
+  startLearningSession,
+  pauseLearningSession,
+  resumeLearningSession,
+  getNextLearningSessionItem,
+  recordFirstPassOutcome,
+  recordRepairOutcome,
+  stopLearningSession,
+  getLearningSessionProgress
+} from "./learningSessionLifecycle.js";
+
+export async function initSchedulerTool(deps = {}, context = {}) {
+  const {
+    getSubjects,
+    getDueCardsForDeck,
+    getDueAnalysisNodesForSubject,
+    getAllCards,
+    getAllNodes,
+    getAllExamQuestions,
+    getAllExamQuestionAttempts,
+    getAllLearningEvidence,
+    getAllLearningSessions,
+    saveLearningSession,
+    getLearnerProfile,
+    getMemoryEtaHistory,
+    openTool
+  } = deps;
+  const root = document.getElementById("schedulerTool");
+  if (!root) return;
+  if (typeof window.__neuronetSchedulerCleanup === "function") {
+    window.__neuronetSchedulerCleanup();
+  }
+
+  const $ = (id) => root.querySelector("#" + id);
+  const el = {
+    subject: $("schedulerSubject"),
+    activities: $("schedulerActivities"),
+    available: $("schedulerAvailable"),
+    target: $("schedulerTarget"),
+    breakAfter: $("schedulerBreakAfter"),
+    breakLength: $("schedulerBreakLength"),
+    build: $("schedulerBuild"),
+    refresh: $("schedulerRefresh"),
+    status: $("schedulerStatus"),
+    planPanel: $("schedulerPlanPanel"),
+    planSummary: $("schedulerPlanSummary"),
+    planList: $("schedulerPlanList"),
+    saved: $("schedulerSavedSessions"),
+    runnerPanel: $("schedulerRunnerPanel"),
+    runner: $("schedulerRunner")
+  };
+
+  const state = {
+    subjects: [],
+    cards: [],
+    nodes: [],
+    questions: [],
+    questionAttempts: [],
+    memoryEvidence: [],
+    sessions: [],
+    selectedSubjectId: String(context.subjectId || ""),
+    currentSessionId: null,
+    latestPlan: null,
+    disposed: false
+  };
+  let statusClearTimer = null;
+
+  const escapeHtml = (value) => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+  const list = (value) => String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  function setStatus(message, isError = false) {
+    if (!el.status) return;
+    if (statusClearTimer) clearTimeout(statusClearTimer);
+    el.status.textContent = message || "";
+    el.status.style.color = isError ? "var(--warning)" : "var(--accent)";
+    if (message && !isError) {
+      statusClearTimer = setTimeout(() => {
+        if (!state.disposed && el.status?.isConnected) el.status.textContent = "";
+      }, 4200);
+    }
+  }
+
+  function durationLabel(value) {
+    const ms = Number(value);
+    if (!Number.isFinite(ms) || ms < 0) return "Not estimated";
+    const minutes = Math.round(ms / 60000);
+    if (minutes < 1) return "<1 min";
+    if (minutes < 60) return minutes + " min";
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest ? hours + " h " + rest + " min" : hours + " h";
+  }
+
+  function subjectFor(id) {
+    return state.subjects.find((subject) => subject.id === id) || null;
+  }
+
+  function renderSubjects() {
+    if (!el.subject) return;
+    el.subject.innerHTML = [
+      '<option value="">Choose a subject</option>',
+      ...state.subjects.map((subject) =>
+        '<option value="' + escapeHtml(subject.id) + '">' +
+        escapeHtml([subject.name || subject.key, subject.level].filter(Boolean).join(" · ")) +
+        "</option>"
+      )
+    ].join("");
+    el.subject.value = state.selectedSubjectId;
+  }
+
+  function questionDurationEstimates(subjectId) {
+    const attempts = state.questionAttempts;
+    const allSamples = attempts
+      .map((attempt) => attempt.timing?.answeringTimeMs)
+      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+    const subjectAttempts = attempts.filter((attempt) =>
+      attempt.context?.subjectId === subjectId
+    );
+    const subjectSamples = subjectAttempts
+      .map((attempt) => attempt.timing?.answeringTimeMs)
+      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+    const result = {};
+
+    for (const question of state.questions) {
+      if (question.context?.subjectId !== subjectId) continue;
+      const exact = attempts.filter((attempt) => attempt.target?.id === question.id);
+      const questionSamples = exact
+        .map((attempt) => attempt.timing?.answeringTimeMs)
+        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+      const skills = new Set(question.context?.skillIds || []);
+      const related = subjectAttempts.filter((attempt) =>
+        (attempt.context?.skillIds || []).some((skill) => skills.has(skill))
+      );
+      const relatedSamples = related
+        .map((attempt) => attempt.timing?.answeringTimeMs)
+        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+      const estimate = estimateQuestionDurationMs({
+        questionSamples,
+        relatedSamples,
+        subjectSamples,
+        globalSamples: allSamples
+      });
+      if (estimate.estimatedMs != null) result[question.id] = estimate.estimatedMs;
+    }
+    return result;
+  }
+
+  async function loadData() {
+    const [
+      subjects, cards, nodes, questions, questionAttempts,
+      memoryEvidence, sessions
+    ] = await Promise.all([
+      getSubjects(),
+      getAllCards(),
+      getAllNodes(),
+      getAllExamQuestions(),
+      getAllExamQuestionAttempts(),
+      getAllLearningEvidence(),
+      getAllLearningSessions()
+    ]);
+    state.subjects = subjects || [];
+    state.cards = cards || [];
+    state.nodes = nodes || [];
+    state.questions = questions || [];
+    state.questionAttempts = questionAttempts || [];
+    state.memoryEvidence = memoryEvidence || [];
+    state.sessions = sessions || [];
+    if (!state.selectedSubjectId && context.subject) {
+      state.selectedSubjectId = state.subjects.find((subject) => subject.key === context.subject)?.id || "";
+    }
+    if (!state.selectedSubjectId && state.subjects.length === 1) {
+      state.selectedSubjectId = state.subjects[0].id;
+    }
+    renderSubjects();
+    renderSavedSessions();
+    renderRunner();
+  }
+
+  function sessionFor(id) {
+    return state.sessions.find((session) => session.id === id) || null;
+  }
+
+  function sessionTitle(session) {
+    const index = session.planSessionIndex == null ? "" : " " + session.planSessionIndex;
+    return "Micro-session" + index;
+  }
+
+  function itemLabel(item) {
+    if (item.activity === "exam-question") {
+      const question = state.questions.find((record) => record.id === item.targetId);
+      return question
+        ? String(question.prompt || "Exam question").replace(/\\s+/g, " ").slice(0, 115)
+        : "Exam question";
+    }
+    if (item.kind === "flashcard") {
+      const card = state.cards.find((record) => record.id === item.targetId);
+      return card ? String(card.front || "Memory card").replace(/\\s+/g, " ").slice(0, 115) : "Memory card";
+    }
+    const node = state.nodes.find((record) => record.id === item.targetId);
+    return node ? String(node.title || node.analysis || "Analysis item").replace(/\\s+/g, " ").slice(0, 115) : "Analysis item";
+  }
+
+  function renderSavedSessions() {
+    if (!el.saved) return;
+    const visible = state.sessions
+      .slice()
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+      .slice(0, 16);
+    if (!visible.length) {
+      el.saved.innerHTML = '<div class="scheduler-empty">No saved sessions yet. Build a learning plan above to prepare your next sessions.</div>';
+      return;
+    }
+    el.saved.innerHTML = visible.map((session) => {
+      const progress = getLearningSessionProgress(session);
+      const next = getNextLearningSessionItem(session);
+      const status = session.status.replace(/-/g, " ");
+      const details = [
+        progress.firstPassCompleted + "/" + session.items.length + " first pass",
+        progress.repairRequired ? progress.repairCompleted + "/" + progress.repairRequired + " repairs" : "No repair items",
+        session.futureObligations.length + " future obligations"
+      ];
+      const action = ["ready", "paused", "active"].includes(session.status)
+        ? '<button type="button" class="scheduler-btn primary" data-action="resume" data-session-id="' + escapeHtml(session.id) + '">' +
+          (session.status === "ready" ? "Start session" : "Continue session") + "</button>"
+        : "";
+      return '<article class="scheduler-session-card">' +
+        '<div class="scheduler-session-head"><strong>' + escapeHtml(sessionTitle(session)) +
+        '</strong><span class="scheduler-chip">' + escapeHtml(status) + "</span></div>" +
+        '<div class="scheduler-summary">' + details.map((detail) =>
+          '<span class="scheduler-stat">' + escapeHtml(detail) + "</span>"
+        ).join("") + "</div>" +
+        '<div class="scheduler-note">' +
+        (next ? "Next: " + escapeHtml(itemLabel(next)) : "This session has no pending activity.") +
+        "</div>" +
+        '<div class="scheduler-actions">' + action +
+        '<button type="button" class="scheduler-btn subtle" data-action="view" data-session-id="' + escapeHtml(session.id) + '">View progress</button>' +
+        "</div></article>";
+    }).join("");
+  }
+
+  function renderPlan(plan, savedSessions) {
+    if (!el.planPanel || !el.planSummary || !el.planList) return;
+    el.planPanel.hidden = false;
+    const parts = [
+      plan.candidateCounts.scheduledItems + " items scheduled",
+      plan.sessions.length + " manageable sessions",
+      "~" + durationLabel(plan.estimatedStudyMs) + " planned study",
+      durationLabel(plan.dailyStudyBudgetMs) + " available"
+    ];
+    if (plan.candidateCounts.unestimated) parts.push(plan.candidateCounts.unestimated + " without an estimate");
+    if (plan.candidateCounts.deferred) parts.push(plan.candidateCounts.deferred + " deferred");
+    el.planSummary.innerHTML = parts.map((part) =>
+      '<span class="scheduler-stat">' + escapeHtml(part) + "</span>"
+    ).join("");
+
+    const byIndex = new Map(savedSessions.map((session) => [session.planSessionIndex, session]));
+    const blocks = [];
+    for (const session of plan.sessions) {
+      const saved = byIndex.get(session.index);
+      const rows = session.items.map((item) =>
+        '<div class="scheduler-session-item"><strong>' + escapeHtml(itemLabel({
+          activity: item.id.startsWith("exam-question:") ? "exam-question" : "memory",
+          kind: item.kind,
+          targetId: item.id.startsWith("memory:") ? item.id.slice(7) : item.id.slice(14)
+        })) + '</strong><span>' + escapeHtml(item.kind) + " · ~" + escapeHtml(durationLabel(item.estimatedDurationMs)) + "</span></div>"
+      ).join("");
+      blocks.push(
+        '<article class="scheduler-session-card">' +
+        '<div class="scheduler-session-head"><strong>Session ' + session.index +
+        " · ~" + escapeHtml(durationLabel(session.estimatedStudyMs)) +
+        '</strong><span class="scheduler-chip">' + session.items.length + " items</span></div>" +
+        '<div class="scheduler-session-items">' + rows + "</div>" +
+        '<div class="scheduler-actions">' +
+        (saved ? '<button type="button" class="scheduler-btn primary" data-action="resume" data-session-id="' + escapeHtml(saved.id) + '">Start session</button>' : "") +
+        "</div></article>"
+      );
+      const recovery = plan.breaks.find((item) => item.afterSessionIndex === session.index);
+      if (recovery) {
+        blocks.push('<div class="scheduler-break">Suggested recovery after this session: ' +
+          escapeHtml(durationLabel(recovery.recommendedDurationMs)) +
+          '. This is guidance, not a compulsory cooldown.</div>');
+      }
+    }
+    if (plan.unestimated.length) {
+      blocks.push('<article class="scheduler-session-card"><strong>Needs a duration estimate</strong>' +
+        plan.unestimated.map((item) =>
+          '<div class="scheduler-session-item"><strong>' +
+          escapeHtml(item.activity === "exam-question"
+            ? itemLabel({activity:"exam-question",targetId:item.sourceId})
+            : itemLabel({activity:"memory",kind:item.kind,targetId:item.sourceId})) +
+          '</strong><span>Not packed into a timed session</span></div>'
+        ).join("") + "</article>");
+    }
+    if (plan.deferred.length) {
+      blocks.push('<article class="scheduler-session-card"><strong>Deferred by available time</strong>' +
+        plan.deferred.map((item) =>
+          '<div class="scheduler-session-item"><strong>' + escapeHtml(item.id) +
+          '</strong><span>Remaining budget is insufficient</span></div>'
+        ).join("") + "</article>");
+    }
+    el.planList.innerHTML = blocks.join("") || '<div class="scheduler-empty">No activities were eligible for this plan. Check the selected subject, due work and question scope.</div>';
+  }
+
+  function evidenceFor(item, session) {
+    const source = item.activity === "exam-question"
+      ? state.questionAttempts
+      : state.memoryEvidence;
+    return source
+      .filter((record) =>
+        record.sessionId === session.id &&
+        record.target?.id === item.targetId
+      )
+      .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+  }
+
+  function evidenceOutcome(item, evidence) {
+    if (item.activity === "exam-question") {
+      const ratio = Number(evidence?.outcome?.scoreRatio);
+      if (Number.isFinite(ratio)) {
+        if (ratio >= 1) return "correct";
+        if (ratio <= 0) return "incorrect";
+        return "partial";
+      }
+      return "unknown";
+    }
+    const grade = evidence?.outcome?.grade;
+    return grade === "easy" ? "correct" : grade === "kinda" ? "partial" : grade === "didnt_know" ? "incorrect" : "unknown";
+  }
+
+  function itemContent(item) {
+    if (item.activity === "exam-question") {
+      const question = state.questions.find((record) => record.id === item.targetId);
+      return {
+        title: question ? "Exam question · " + (question.totalMarks == null ? "marks not set" : question.totalMarks + " marks") : "Exam question",
+        body: question?.prompt || "Open the question bank to view this question.",
+        extra: question?.context?.topicIds?.length ? "Topics: " + question.context.topicIds.join(", ") : ""
+      };
+    }
+    if (item.kind === "flashcard") {
+      const card = state.cards.find((record) => record.id === item.targetId);
+      return {
+        title: "Memory retrieval",
+        body: card?.front || "Open Memory to retrieve this item.",
+        extra: "The answer remains in Memory so the existing retrieval and self-rating workflow is preserved."
+      };
+    }
+    const node = state.nodes.find((record) => record.id === item.targetId);
+    return {
+      title: "Analysis / explanation",
+      body: node?.title || node?.analysis || "Open Memory to work on this analysis item.",
+      extra: "Use the existing Memory workflow for retrieval and grading."
+    };
+  }
+
+  function renderRunner() {
+    if (!el.runnerPanel || !el.runner) return;
+    const session = state.currentSessionId ? sessionFor(state.currentSessionId) : null;
+    if (!session) {
+      el.runnerPanel.hidden = true;
+      el.runner.innerHTML = "";
+      return;
+    }
+    el.runnerPanel.hidden = false;
+    const progress = getLearningSessionProgress(session);
+    const current = getNextLearningSessionItem(session);
+    const head = '<div class="scheduler-session-head"><div><span class="scheduler-chip">' +
+      escapeHtml(session.status + " · " + session.phase) +
+      '</span><h2 style="margin:8px 0 0">' + escapeHtml(sessionTitle(session)) + "</h2></div>" +
+      '<button type="button" class="scheduler-btn subtle" data-action="close-runner">Close</button></div>' +
+      '<div class="scheduler-summary">' +
+      '<span class="scheduler-stat">' + progress.firstPassCompleted + "/" + session.items.length + " first pass</span>" +
+      '<span class="scheduler-stat">' + progress.repairRequired + " repair items</span>" +
+      '<span class="scheduler-stat">' + progress.futureObligationCount + " future obligations</span></div>";
+    if (!current) {
+      const nextPlan = state.sessions.find((item) =>
+        item.planId === session.planId && item.planSessionIndex > session.planSessionIndex &&
+        item.status === "ready"
+      );
+      el.runner.innerHTML = head +
+        '<div class="scheduler-current-item"><h3>' +
+        (session.status === "completed" ? "Session completed" : "No active learning item") +
+        '</h3><p>' +
+        (session.status === "completed"
+          ? "This finite session is complete. Any unresolved weaknesses remain visible as future obligations; a successful same-sitting repair is not long-term mastery."
+          : "There are no pending activities in this session.") +
+        "</p></div>" +
+        (nextPlan ? '<div class="scheduler-actions"><button type="button" class="scheduler-btn primary" data-action="resume" data-session-id="' + escapeHtml(nextPlan.id) + '">Start next prepared session</button></div>' : "") +
+        '<div class="scheduler-actions"><button type="button" class="scheduler-btn subtle" data-action="refresh">Refresh progress</button></div>';
+      return;
+    }
+
+    const content = itemContent(current);
+    const attempts = evidenceFor(current, session);
+    const firstEvidence = current.firstPass
+      ? null
+      : attempts[0] || null;
+    const repairEvidence = current.firstPass
+      ? attempts.find((record) => Number(record.occurredAt || 0) > Number(current.firstPass.occurredAt || 0)) || null
+      : null;
+    const canRecordFirst = Boolean(firstEvidence);
+    const canRecordRepair = Boolean(repairEvidence);
+    const activityLabel = current.activity === "exam-question"
+      ? "Open in Exam Questions"
+      : current.kind === "flashcard" ? "Open this card in Memory" : "Open Memory";
+    const openContext = current.activity === "exam-question"
+      ? "exam"
+      : "memory";
+    const selectedOutcome = canRecordFirst ? evidenceOutcome(current, firstEvidence) : "unknown";
+    const confidenceValue = Number(firstEvidence?.confidence);
+    const inferredConfidence = Number.isFinite(confidenceValue) ? confidenceValue : 0.65;
+
+    el.runner.innerHTML = head +
+      '<div class="scheduler-current-item"><h3>' + escapeHtml(content.title) + '</h3><p>' +
+      escapeHtml(content.body) + '</p>' +
+      (content.extra ? '<p class="scheduler-note">' + escapeHtml(content.extra) + "</p>" : "") +
+      '<p class="scheduler-note">Selected because: ' + escapeHtml(current.selectionReason) + "</p></div>" +
+      '<div class="scheduler-actions">' +
+      '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' +
+      escapeHtml(current.id) + '" data-tool="' + openContext + '">' + activityLabel + "</button>" +
+      (session.phase === "first-pass"
+        ? '<button type="button" class="scheduler-btn" data-action="pause">Pause session</button>'
+        : "") +
+      '<button type="button" class="scheduler-btn subtle" data-action="stop">Stop and defer unfinished work</button>' +
+      "</div>" +
+      (session.phase === "first-pass"
+        ? '<section class="scheduler-current-item"><h3>Record this activity</h3>' +
+          (canRecordFirst
+            ? '<p class="scheduler-note">NeuroNet found a saved attempt in this session. Confirm how it went before the controller moves on.</p>' +
+              '<div class="scheduler-evidence">' +
+              '<label class="scheduler-field">Outcome<select id="schedulerOutcome">' +
+              ["correct","partial","incorrect","unknown"].map((value) =>
+                '<option value="' + value + '"' + (value === selectedOutcome ? " selected" : "") + ">" + value + "</option>"
+              ).join("") + "</select></label>" +
+              '<label class="scheduler-field">Confidence<select id="schedulerConfidence">' +
+              [["0.35","Unsure"],["0.6","Somewhat sure"],["0.9","Confident"]].map(([value,label]) =>
+                '<option value="' + value + '"' + (Math.abs(Number(value)-inferredConfidence)<0.18 ? " selected" : "") + ">" + label + "</option>"
+              ).join("") + "</select></label>" +
+              '<label class="scheduler-field">Follow-up<input id="schedulerNeedsRepair" type="checkbox" ' +
+              (current.activity === "exam-question" && selectedOutcome === "partial" ? "" : "") +
+              '><span>Worth revisiting</span></label></div>' +
+              '<div class="scheduler-actions"><button type="button" class="scheduler-btn primary" data-action="record-first-pass">Save first-pass result</button></div>'
+            : '<p class="scheduler-note">Open the activity and complete its normal retrieval/attempt workflow. Once its result is saved with this session ID, you can record the outcome here.</p>') +
+          "</section>"
+        : '<section class="scheduler-current-item"><h3>Repair sweep</h3>' +
+          (canRecordRepair
+            ? '<p class="scheduler-note">A new attempt has been saved. Decide whether this item is resolved for now or still needs future work.</p>' +
+              '<label class="scheduler-field">Repair result<select id="schedulerRepairResult"><option value="yes">Resolved for now</option><option value="no">Still needs work</option></select></label>' +
+              '<div class="scheduler-actions"><button type="button" class="scheduler-btn primary" data-action="record-repair">Record repair result</button></div>'
+            : '<p class="scheduler-note">Revisit this item in its source tool and save another attempt before recording the repair result.</p>') +
+          "</section>");
+  }
+
+  async function buildPlan() {
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    if (!subject) throw new Error("Choose a subject before preparing sessions.");
+    state.selectedSubjectId = subject.id;
+    const activityMode = el.activities?.value || "mixed";
+    const includeMemory = activityMode !== "exam-only";
+    const includeExam = activityMode !== "memory-only";
+    const availableMinutes = Number(el.available?.value);
+    const sessionMinutes = Number(el.target?.value);
+    if (!Number.isFinite(availableMinutes) || availableMinutes <= 0) {
+      throw new Error("Enter a positive amount of available study time.");
+    }
+    if (!Number.isFinite(sessionMinutes) || sessionMinutes <= 0) {
+      throw new Error("Enter a positive soft session target.");
+    }
+    const breakAfterRaw = String(el.breakAfter?.value || "").trim();
+    const breakLengthRaw = String(el.breakLength?.value || "").trim();
+    if (Boolean(breakAfterRaw) !== Boolean(breakLengthRaw)) {
+      throw new Error("Enter both recovery-break settings, or leave both blank.");
+    }
+    const breakAfter = breakAfterRaw ? Number(breakAfterRaw) : null;
+    const breakLength = breakLengthRaw ? Number(breakLengthRaw) : null;
+    if (breakAfter !== null && (!Number.isFinite(breakAfter) || breakAfter <= 0 ||
+        !Number.isFinite(breakLength) || breakLength <= 0)) {
+      throw new Error("Recovery-break settings must be positive numbers.");
+    }
+
+    const [cards, analyses, profile, etaHistory] = await Promise.all([
+      includeMemory ? getDueCardsForDeck(subject.key, { limit: 999 }) : Promise.resolve([]),
+      includeMemory ? getDueAnalysisNodesForSubject(subject.key, { limit: 999 }) : Promise.resolve([]),
+      typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null),
+      typeof getMemoryEtaHistory === "function" ? getMemoryEtaHistory() : Promise.resolve([])
+    ]);
+
+    const durationEstimates = includeExam ? questionDurationEstimates(subject.id) : {};
+    const plan = buildMixedLearningSessionPlan({
+      memoryCandidates: includeMemory ? null : [],
+      memoryCards: cards || [],
+      memoryAnalyses: analyses || [],
+      memoryUserProfile: profile?.profile || {},
+      memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
+      questions: includeExam ? state.questions : [],
+      attempts: includeExam ? state.questionAttempts : [],
+      examScope: includeExam ? { subjectId: subject.id } : {},
+      examMode: "mixed",
+      durationEstimateByQuestionId: durationEstimates,
+      selfReportedAvailableMs: availableMinutes * 60000,
+      historicalDailySamples: [],
+      sessionTargetMs: sessionMinutes * 60000,
+      maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
+      recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
+      now: Date.now()
+    });
+
+    const planId = crypto.randomUUID();
+    const now = Date.now();
+    const saved = [];
+    for (const planSession of plan.sessions) {
+      const session = createLearningSession({
+        id: crypto.randomUUID(),
+        planId,
+        planSession,
+        policy: { maxAdditionalAttempts: 1, includeUncertain: true },
+        now
+      });
+      saved.push(await saveLearningSession(session));
+    }
+
+    state.latestPlan = { ...plan, planId, savedSessions: saved };
+    state.sessions = await getAllLearningSessions();
+    renderPlan(plan, saved);
+    renderSavedSessions();
+    setStatus(saved.length
+      ? "Prepared and saved " + saved.length + " micro-session" + (saved.length === 1 ? "." : "s.")
+      : "No timed sessions were created. Unestimated work and deferrals remain visible.");
+  }
+
+  function questionDurationEstimates(subjectId) {
+    const allSamples = state.questionAttempts
+      .map((attempt) => attempt.timing?.answeringTimeMs)
+      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+    const subjectAttempts = state.questionAttempts.filter((attempt) =>
+      attempt.context?.subjectId === subjectId
+    );
+    const subjectSamples = subjectAttempts
+      .map((attempt) => attempt.timing?.answeringTimeMs)
+      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+    const estimates = {};
+    for (const question of state.questions) {
+      if (question.context?.subjectId !== subjectId) continue;
+      const exact = state.questionAttempts.filter((attempt) => attempt.target?.id === question.id);
+      const questionSamples = exact
+        .map((attempt) => attempt.timing?.answeringTimeMs)
+        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
+      const skills = new Set(question.context?.skillIds || []);
+      const relatedSamples = subjectAttempts.filter((attempt) =>
+        (attempt.context?.skillIds || []).some((skill) => skills.has(skill))
+      ).map((attempt) => attempt.timing?.answeringTimeMs);
+      const estimate = estimateQuestionDurationMs({
+        questionSamples,
+        relatedSamples,
+        subjectSamples,
+        globalSamples: allSamples
+      });
+      if (estimate.estimatedMs != null) estimates[question.id] = estimate.estimatedMs;
+    }
+    return estimates;
+  }
+
+  async function refreshEvidenceAndSessions() {
+    const [sessions, memoryEvidence, questionAttempts] = await Promise.all([
+      getAllLearningSessions(),
+      getAllLearningEvidence(),
+      getAllExamQuestionAttempts()
+    ]);
+    state.sessions = sessions || [];
+    state.memoryEvidence = memoryEvidence || [];
+    state.questionAttempts = questionAttempts || [];
+    renderSavedSessions();
+    renderRunner();
+  }
+
+  async function selectSession(id, { start = false } = {}) {
+    let session = await sessionFor(id);
+    if (!session) session = await (deps.getLearningSession?.(id));
+    if (!session) throw new Error("This learning session is no longer available.");
+    if (start && session.status === "ready") {
+      session = startLearningSession(session);
+      await saveLearningSession(session);
+    } else if (start && session.status === "paused") {
+      session = resumeLearningSession(session);
+      await saveLearningSession(session);
+    }
+    state.currentSessionId = session.id;
+    state.sessions = await getAllLearningSessions();
+    renderSavedSessions();
+    renderRunner();
+  }
+
+  function openCurrentActivity(item) {
+    const session = sessionFor(state.currentSessionId);
+    if (!session) return;
+    const subject = state.subjects.find((record) => record.id === state.selectedSubjectId) ||
+      state.subjects.find((record) => record.id === state.questions.find((q) => q.id === item.targetId)?.context?.subjectId);
+    const contextData = {
+      subject: subject?.key,
+      subjectId: subject?.id,
+      sessionId: session.id
+    };
+    if (item.activity === "exam-question") {
+      openTool("exam", { ...contextData, questionId: item.targetId });
+    } else if (item.kind === "flashcard") {
+      openTool("memory", { ...contextData, cardId: item.targetId });
+    } else {
+      openTool("memory", contextData);
+    }
+  }
+
+  async function recordCurrentFirstPass() {
+    const session = sessionFor(state.currentSessionId);
+    const item = session && getNextLearningSessionItem(session);
+    if (!session || !item) return;
+    const attempts = evidenceFor(item, session);
+    const evidence = attempts[0];
+    if (!evidence) throw new Error("No saved attempt from this session was found. Complete the activity first.");
+    const outcome = String(root.querySelector("#schedulerOutcome")?.value || evidenceOutcome(item, evidence));
+    const confidence = Number(root.querySelector("#schedulerConfidence")?.value || 0.65);
+    const needsRepair = Boolean(root.querySelector("#schedulerNeedsRepair")?.checked);
+    const next = recordFirstPassOutcome(session, {
+      itemId: item.id,
+      outcome,
+      confidence,
+      uncertainty: 1 - confidence,
+      needsRepair: item.activity === "exam-question" ? needsRepair : false,
+      reason: needsRepair ? "Learner flagged a specific follow-up need." : null,
+      now: Date.now()
+    });
+    await saveLearningSession(next);
+    await refreshEvidenceAndSessions();
+    setStatus("First-pass result saved. " + (next.phase === "repair-sweep" ? "A shuffled repair sweep is ready." : "Next activity prepared."));
+  }
+
+  async function recordCurrentRepair() {
+    const session = sessionFor(state.currentSessionId);
+    const item = session && getNextLearningSessionItem(session);
+    if (!session || !item) return;
+    const attempts = evidenceFor(item, session);
+    const evidence = attempts.find((record) =>
+      Number(record.occurredAt || 0) > Number(item.firstPass?.occurredAt || 0)
+    );
+    if (!evidence) throw new Error("No later attempt from this session was found. Complete the repair first.");
+    const result = root.querySelector("#schedulerRepairResult")?.value || "no";
+    const confidence = Number(evidence.confidence ?? 0.65);
+    const next = recordRepairOutcome(session, {
+      itemId: item.id,
+      succeeded: result === "yes",
+      confidence,
+      uncertainty: 1 - confidence,
+      reason: result === "yes" ? "Learner judged the repair resolved for now." : "Repair remains unresolved.",
+      now: Date.now()
+    });
+    await saveLearningSession(next);
+    await refreshEvidenceAndSessions();
+    setStatus(next.status === "completed" ? "Session completed. Any remaining weaknesses are future obligations." : "Repair result saved.");
+  }
+
+  root.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const action = button.dataset.action;
+    try {
+      if (action === "resume") await selectSession(button.dataset.sessionId, { start: true });
+      if (action === "view") await selectSession(button.dataset.sessionId);
+      if (action === "close-runner") {
+        state.currentSessionId = null;
+        renderRunner();
+      }
+      if (action === "refresh") await refreshEvidenceAndSessions();
+      if (action === "open-activity") {
+        const session = sessionFor(state.currentSessionId);
+        const item = getNextLearningSessionItem(session);
+        if (item) openCurrentActivity(item);
+      }
+      if (action === "pause") {
+        const session = sessionFor(state.currentSessionId);
+        if (!session) return;
+        await saveLearningSession(pauseLearningSession(session));
+        await refreshEvidenceAndSessions();
+        setStatus("Session paused. Your progress is saved.");
+      }
+      if (action === "stop") {
+        const session = sessionFor(state.currentSessionId);
+        if (!session) return;
+        await saveLearningSession(stopLearningSession(session, { reason: "learner-stopped" }));
+        await refreshEvidenceAndSessions();
+        setStatus("Session stopped. Unfinished work has been preserved as future obligations.");
+      }
+      if (action === "record-first-pass") await recordCurrentFirstPass();
+      if (action === "record-repair") await recordCurrentRepair();
+    } catch (error) {
+      setStatus(error.message || "Scheduler could not complete that action.", true);
+    }
+  });
+
+  el.subject?.addEventListener("change", () => {
+    state.selectedSubjectId = el.subject.value;
+  });
+  el.build?.addEventListener("click", async () => {
+    try {
+      el.build.disabled = true;
+      setStatus("Preparing today's learning plan…");
+      await buildPlan();
+    } catch (error) {
+      setStatus(error.message || "Could not prepare the learning plan.", true);
+    } finally {
+      if (el.build) el.build.disabled = false;
+    }
+  });
+  el.refresh?.addEventListener("click", async () => {
+    try {
+      await loadData();
+      setStatus("Saved sessions refreshed.");
+    } catch (error) {
+      setStatus(error.message || "Could not refresh saved sessions.", true);
+    }
+  });
+
+  try {
+    await loadData();
+    if (context.sessionId) {
+      await selectSession(context.sessionId);
+    } else {
+      const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
+      if (resumable) await selectSession(resumable.id);
+    }
+  } catch (error) {
+    setStatus(error.message || "Could not load Scheduler.", true);
+  }
+
+  window.__neuronetSchedulerCleanup = () => {
+    state.disposed = true;
+    if (statusClearTimer) clearTimeout(statusClearTimer);
+  };
+}
