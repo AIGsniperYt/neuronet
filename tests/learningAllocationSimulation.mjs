@@ -83,7 +83,8 @@ const examBank = [
   }
 ];
 
-check("exam-focused learner receives exam application as a first-class scheduled activity", () => {
+export async function run() {
+  check("exam-focused learner receives exam application as a first-class scheduled activity", () => {
   const result = planFor({
     memory: [
       { id: "secure-card", kind: "flashcard", estimatedDurationMs: 2 * minute, priorityScore: 900, selectionReason: "Secure retrieval." },
@@ -249,5 +250,11 @@ check("plan generation is deterministic for identical evidence, scope and timest
   assert.equal(signature(first), signature(second));
 });
 
-console.log("\nLearning-allocation scenario simulations: " + passed + " passed, " + failed + " failed.");
-if (failed) process.exit(1);
+  console.log("\nLearning-allocation scenario simulations: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}
