@@ -579,6 +579,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert len(exam_session["items"]) == 1, exam_session
     assert exam_session["items"][0]["activity"] == "exam-question", exam_session
     assert exam_session["items"][0]["targetId"] == question_id, exam_session
+    exam_decision = exam_session["items"][0]["decisionInputs"]
+    assert exam_decision["model"] == "exam-question-selection", exam_decision
+    assert exam_decision["mode"] == "coverage", exam_decision
+    assert exam_decision["questionVersion"] == 2, exam_decision
+    assert exam_decision["scope"]["topicIds"] == ["membranes"], exam_decision
 
     await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
     await page.locator('#schedulerRunner [data-action="open-activity"]').click()
@@ -764,6 +769,12 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert sum(sample["productiveStudyMs"] for sample in capacity_samples) == 30500, capacity_samples
     saved_item_ids = {item["targetId"] for item in saved_before[0]["items"]}
     assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
+    assert planning["policyVersions"]["memoryPriority"] == 1, planning
+    assert planning["policyVersions"]["microSessionAllocation"] == 1, planning
+    analysis_item = next(item for item in saved_before[0]["items"] if item["targetId"] == "scheduler-biology-analysis")
+    assert analysis_item["decisionInputs"]["model"] == "memory-priority", analysis_item
+    assert analysis_item["decisionInputs"]["score"] == analysis_item["nativePriorityScore"], analysis_item
+    assert analysis_item["priorityReasons"], analysis_item
 
     await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
     await page.wait_for_function(
