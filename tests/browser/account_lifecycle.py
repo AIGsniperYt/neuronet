@@ -415,7 +415,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqPrompt").fill(
         "Describe how ATP provides energy for active transport."
     )
-    await page.locator('#eqEditorForm button[type="submit"]').click()
+    await page.locator('#eqEditorForm button[name="saveAction"][value="save-only"]').click()
     await page.wait_for_function(
         """async (id) => {
           const db = await import("/src/db.js");
