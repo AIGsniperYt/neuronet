@@ -152,6 +152,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     state.answeringTimeMs = null;
     state.markingStartedAt = null;
     state.markingDwellMs = null;
+    updateTimerButtons();
     renderAttemptTiming();
   }
 
@@ -164,6 +165,17 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       : durationLabel(Date.now() - state.markingStartedAt) + " · running";
     if (el.answerTimer) el.answerTimer.textContent = answering;
     if (el.markingTimer) el.markingTimer.textContent = marking;
+  }
+
+  function updateTimerButtons() {
+    const answerButton = el.detail?.querySelector('[data-action="answer-timer"]');
+    const markingButton = el.detail?.querySelector('[data-action="marking-timer"]');
+    if (answerButton) {
+      answerButton.textContent = state.answerStartedAt == null ? "Start answer timer" : "Finish answering";
+    }
+    if (markingButton) {
+      markingButton.textContent = state.markingStartedAt == null ? "Start marking timer" : "Finish marking";
+    }
   }
 
   function renderSubjects() {
@@ -548,7 +560,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
             state.answeringTimeMs = Math.max(0, Date.now() - state.answerStartedAt);
             state.answerStartedAt = null;
           }
-          renderDetail();
+          updateTimerButtons();
           renderAttemptTiming();
         }
         if (action === "marking-timer") {
@@ -563,11 +575,11 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
             state.markingDwellMs = Math.max(0, Date.now() - state.markingStartedAt);
             state.markingStartedAt = null;
           }
-          renderDetail();
+          updateTimerButtons();
+          renderAttemptTiming();
         }
         if (action === "reset-timers") {
           resetAttemptTiming();
-          renderDetail();
         }
       });
     });
