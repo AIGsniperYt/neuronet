@@ -115,6 +115,20 @@ export async function run() {
     }), /unique/);
   });
 
+  check("written responses and review notes are preserved with bounded lengths", () => {
+    const event = createExamQuestionAttemptEvidence({
+      ...valid,
+      responseText: "The cell uses ATP to move substances against a concentration gradient.",
+      reviewNotes: "I need to explain the hydrolysis link more clearly."
+    });
+    assert.match(event.responseText, /concentration gradient/);
+    assert.match(event.reviewNotes, /hydrolysis/);
+    assert.equal(createExamQuestionAttemptEvidence(valid).responseText, "");
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      ...valid, responseText: "x".repeat(16001)
+    }), /cannot exceed 16000/);
+  });
+
   check("confidence and durations are validated", () => {
     assert.throws(() => createExamQuestionAttemptEvidence({ ...valid, confidence: 1.2 }), /between 0 and 1/);
     assert.throws(() => createExamQuestionAttemptEvidence({ ...valid, answeringTimeMs: -1 }), /non-negative/);
