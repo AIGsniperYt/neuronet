@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { buildMixedLearningSessionPlan } from "../src/tools/mixedLearningSessionPolicy.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+  try { fn(); passed += 1; console.log("[PASS] " + name); }
+  catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+export async function run() {
+  const minute = 60 * 1000;
+  const availability = 30 * minute;
+  const history = [20, 24, 22, 26].map((value) => value * minute);
+
+  check("Memory and scoped exam questions enter one explainable session plan", () => {
+    const memoryCandidates = [
+      {
+        id: "card-1",
+        kind: "flashcard",
+        estimatedDurationMs: 3 * minute,
+        priorityScore: 40,
+        selectionReason: "Due Memory retrieval."
+      }
+    ];
+    const questions = [{
+      id: "bio-q1",
+      prompt: "Explain active transport.",
+      contentVersion: 1,
+      totalMarks: 4,
+      context: {
+        subjectId: "biology",
+        topicIds: ["membranes"],
+        specificationRefs: ["3.1.4"],
+        skillIds: ["explanation"]
+      },
+      status: "active"
+    }];
+    const before = JSON.stringify({ memoryCandidates, questions });
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates,
+      questions,
+      examScope: { subjectId: "biology", topicIds: ["membranes"] },
+      durationEstimateByQuestionId: { "bio-q1": 4 * minute },
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      maxContinuousStudyMs: 5 * minute,
+      recoveryBreakMs: 5 * minute,
+      now: 5000
+    });
+    const after = JSON.stringify({ memoryCandidates, questions });
+    assert.equal(before, after, "planning must not mutate its source records");
+    assert.equal(result.candidateCounts.memory, 1);
+    assert.equal(result.candidateCounts.examQuestions, 1);
+    assert.equal(result.scheduledByActivity.memory, 1);
+    assert.equal(result.scheduledByActivity["exam-question"], 1);
+    assert.equal(result.estimatedStudyMs, 7 * minute);
+    const ids = result.sessions.flatMap((session) => session.items.map((item) => item.id));
+    assert.ok(ids.includes("memory:card-1"));
+    assert.ok(ids.includes("exam-question:bio-q1"));
+    assert.ok(result.sessions.every((session) => session.items.every((item) => item.selectionReason)));
+  });
+
+  check("Memory candidates keep the caller's ordering rationale and priority", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "weak-card",
+        kind: "flashcard",
+        estimatedDurationMs: minute,
+        priorityScore: 99,
+        selectionReason: "High-importance and weak recall."
+      }],
+      selfReportedAvailableMs: 5 * minute,
+      sessionTargetMs: 5 * minute
+    });
+    const item = result.sessions[0].items[0];
+    assert.equal(item.id, "memory:weak-card");
+    assert.equal(item.priorityScore, 99);
+    assert.equal(item.selectionReason, "High-importance and weak recall.");
+  });
+
+  check("unestimated items stay visible rather than silently disappearing", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "unknown-card",
+        kind: "flashcard",
+        estimatedDurationMs: null,
+        priorityScore: 80,
+        selectionReason: "Due but duration not calibrated."
+      }],
+      questions: [{
+        id: "bio-q2",
+        prompt: "Discuss membranes.",
+        contentVersion: 1,
+        context: { subjectId: "biology", topicIds: ["membranes"] }
+      }],
+      examScope: { subjectId: "biology", topicIds: ["membranes"] },
+      selfReportedAvailableMs: 20 * minute,
+      sessionTargetMs: 10 * minute
+    });
+    assert.equal(result.candidateCounts.unestimated, 2);
+    assert.deepEqual(result.unestimated.map((item) => item.id).sort(), [
+      "exam-question:bio-q2",
+      "memory:unknown-card"
+    ]);
+    assert.equal(result.candidateCounts.scheduled, 0);
+    assert.equal(result.sessions.length, 0);
+  });
+
+  check("question scope remains finite when exam questions are included", () => {
+    assert.throws(() => buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      questions: [{
+        id: "q1", prompt: "Question", contentVersion: 1, context: {}
+      }],
+      examScope: {},
+      selfReportedAvailableMs: 5 * minute,
+      sessionTargetMs: minute
+    }), /finite taught-content scope/);
+  });
+
+  check("a Memory-only plan does not require a redundant exam scope", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "analysis-1",
+        kind: "analysis",
+        estimatedDurationMs: 2 * minute,
+        priorityScore: 5
+      }],
+      selfReportedAvailableMs: 5 * minute,
+      sessionTargetMs: 5 * minute
+    });
+    assert.equal(result.candidateCounts.examQuestions, 0);
+    assert.equal(result.scheduledByActivity.memory, 1);
+  });
+
+  check("daily availability remains a hard cap and unresolved work is explicitly deferred", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        { id: "card-a", estimatedDurationMs: 6 * minute, priorityScore: 5 },
+        { id: "card-b", estimatedDurationMs: 6 * minute, priorityScore: 4 }
+      ],
+      selfReportedAvailableMs: 6 * minute,
+      historicalDailySamples: [30, 40, 50, 60].map((value) => value * minute),
+      stretchRatio: 0.2,
+      sessionTargetMs: 6 * minute
+    });
+    assert.equal(result.dailyStudyBudgetMs, 52.8 * minute);
+    assert.equal(result.scheduledByActivity.memory, 1);
+    assert.equal(result.deferred.length, 1);
+    assert.equal(result.deferred[0].reason, "daily-study-budget-exhausted");
+  });
+
+  check("invalid candidate sets and missing study budgets are rejected", () => {
+    assert.throws(() => buildMixedLearningSessionPlan({
+      memoryCandidates: [{ kind: "flashcard" }],
+      selfReportedAvailableMs: minute,
+      sessionTargetMs: minute
+    }), /stable id/);
+    assert.throws(() => buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      selfReportedAvailableMs: null,
+      sessionTargetMs: minute
+    }), /positive self-reported or historically grounded/);
+    assert.throws(() => buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      selfReportedAvailableMs: minute,
+      sessionTargetMs: 0
+    }), /positive sessionTargetMs/);
+    assert.throws(() => buildMixedLearningSessionPlan({
+      memoryCandidates: [{ id: "same", estimatedDurationMs: minute }, { id: "same", estimatedDurationMs: minute }],
+      selfReportedAvailableMs: 5 * minute,
+      sessionTargetMs: 5 * minute
+    }), /Duplicate Memory candidate ID/);
+    assert.throws(() => buildMixedLearningSessionPlan({
+      memoryCandidates: [null],
+      selfReportedAvailableMs: minute,
+      sessionTargetMs: minute
+    }), /must be an object/);
+  });
+
+  console.log("\nMixed learning session policy tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}
