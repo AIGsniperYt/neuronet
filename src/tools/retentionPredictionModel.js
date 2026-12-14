@@ -113,19 +113,21 @@ export function buildMemoryRecallObservations(evidence = [], options = {}) {
       exclusions.unsupportedGrade += 1;
       return;
     }
-    const key = kind + ":" + id;
+    const actionType = String(record?.action?.type || "retrieval");
+    const context = {
+      subjectId: String(record?.context?.subjectId || ""),
+      deckId: String(record?.context?.deckId || ""),
+      studyMode: String(record?.context?.studyMode || "")
+    };
+    const key = JSON.stringify([kind, id, context.subjectId, actionType]);
     const rows = groups.get(key) || [];
     rows.push({
       id: evidenceId(record, index),
       target: { kind, id },
       occurredAt,
       grade,
-      actionType: String(record?.action?.type || "retrieval"),
-      context: {
-        subjectId: String(record?.context?.subjectId || ""),
-        deckId: String(record?.context?.deckId || ""),
-        studyMode: String(record?.context?.studyMode || "")
-      }
+      actionType,
+      context
     });
     groups.set(key, rows);
   });
@@ -451,8 +453,22 @@ export function predictMemoryRecallProbability({
     return occurredAt !== null && occurredAt <= forecastAt;
   });
   const bundle = buildMemoryRecallObservations(evidenceAtForecast, config);
+  const targetContextRecord = evidenceAtForecast
+    .filter((record) =>
+      String(record?.target?.kind || "") === requestedTarget.kind &&
+      String(record?.target?.id || record?.targetId || "") === requestedTarget.id &&
+      evidenceTime(record) !== null &&
+      evidenceTime(record) <= forecastAt
+    )
+    .slice()
+    .sort((left, right) => evidenceTime(right) - evidenceTime(left))[0] || null;
+  const contextSubjectId = String(context.subjectId || targetContextRecord?.context?.subjectId || "");
+  const contextActionType = String(context.actionType || targetContextRecord?.action?.type || "retrieval");
   const targetObservations = bundle.observations.filter((row) =>
-    row.target.kind === requestedTarget.kind && row.target.id === requestedTarget.id
+    row.target.kind === requestedTarget.kind &&
+    row.target.id === requestedTarget.id &&
+    (!contextSubjectId || row.context.subjectId === contextSubjectId) &&
+    (!contextActionType || row.actionType === contextActionType)
   );
   const targetEvidence = evidenceAtForecast
     .filter((record) =>
@@ -460,12 +476,12 @@ export function predictMemoryRecallProbability({
       String(record?.target?.id || record?.targetId || "") === requestedTarget.id &&
       gradeOf(record) === "easy" &&
       evidenceTime(record) !== null &&
-      evidenceTime(record) <= forecastAt
+      evidenceTime(record) <= forecastAt &&
+      (!contextSubjectId || String(record?.context?.subjectId || "") === contextSubjectId) &&
+      (!contextActionType || String(record?.action?.type || "retrieval") === contextActionType)
     )
     .slice()
     .sort((left, right) => evidenceTime(right) - evidenceTime(left));
-  const contextSubjectId = String(context.subjectId || targetEvidence[0]?.context?.subjectId || "");
-  const contextActionType = String(context.actionType || targetEvidence[0]?.action?.type || "retrieval");
   // Leave the current target out of its own pooled prior and, when available,
   // pool only same-kind/same-subject/same-action observations. This avoids
   // double-counting and mixing visibly different retrieval contexts.
