@@ -291,6 +291,7 @@ export function buildMixedLearningSessionPlan({
   recoveryBreakMs = null,
   maxItemsPerSession = Infinity,
   examFocusBonus = 0.08,
+  futureObligationBonus = 0.18,
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
