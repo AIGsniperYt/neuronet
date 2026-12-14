@@ -152,7 +152,7 @@ The current branch includes a learner-facing **Exam Questions** tool:
 - Reveal the stored mark scheme, record a written response and review notes, enter marks/confidence/optional part outcomes, and measure answering time separately from marking dwell.
 - Keep immutable, version-pinned attempt history visible on the question.
 - Build a finite-scope practice list using coverage, recent weakness or mixed-priority selection; the candidate rationale is visible.
-- Choose whether a newly captured question is unseen, previously seen or unknown. For an explicitly unseen question with available marks, **Save & start timed first attempt** saves the record and immediately starts the answer timer.
+- Choose whether a newly captured question is unseen, previously seen or unknown. That capture-time declaration is retained on the question record; each attempt also keeps its own exposure evidence. For an explicitly unseen question with available marks, **Save & start timed first attempt** saves the record and immediately starts the answer timer.
 - Use an editable planned-time target that defaults to one minute per mark for the cold-start path. Planned time is stored separately from measured answering duration and marking dwell.
 
 This is not yet a full question-paper ingestion pipeline. PDF/image attachments, extraction, source-range references, bulk metadata editing, importing prior attempts with their actual known historical dates/details, teacher marking and richer full-paper sessions remain outstanding. See [issue #23](https://github.com/AIGsniperYt/neuronet/issues/23) for the remaining capture-workflow acceptance.
