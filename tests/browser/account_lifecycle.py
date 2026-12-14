@@ -343,6 +343,14 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqParts [data-part-skills]").fill("explanation")
     await page.locator('#eqEditorForm button[type="submit"]').click()
     await page.locator("#eqDetail .eq-content-block").wait_for(state="visible")
+
+    await page.locator("#eqPracticePanel").evaluate("(node) => node.open = true")
+    await page.locator("#eqScopePaperId").fill("aqa-biology-2025-paper-1")
+    await page.locator("#eqPracticeMode").select_option("coverage")
+    await page.locator("#eqBuildPracticeQueue").click()
+    await page.locator("#eqPracticeList .eq-practice-item").wait_for(state="visible")
+    assert "Not yet attempted" in await page.locator("#eqPracticeList").inner_text()
+
     await page.get_by_text("Reveal mark scheme").click()
     assert "ATP supplies energy" in await page.locator(".eq-mark-scheme").inner_text()
 
@@ -357,6 +365,9 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
     await page.locator('#eqAttemptForm button[type="submit"]').click()
     await page.get_by_text("2 / 3 marks · 67%").wait_for(state="visible", timeout=15_000)
+
+    await page.locator("#eqBuildPracticeQueue").click()
+    assert "No questions in this scope" in await page.locator("#eqPracticeSummary").inner_text()
 
     saved = await page.evaluate(
         """async () => {
@@ -391,6 +402,9 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         arg=question_id,
         timeout=15_000
     )
+    await page.locator("#eqBuildPracticeQueue").click()
+    assert "Question content changed" in await page.locator("#eqPracticeList").inner_text()
+
     history = await page.evaluate(
         """async (id) => {
           const db = await import("/src/db.js");
