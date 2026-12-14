@@ -523,7 +523,7 @@ export function predictMemoryRecallProbability({
       lastConfidentRecallAt: evidenceTime(lastConfident),
       lastConfidentEvidenceId: String(lastConfident.id || lastConfident.attemptId || ""),
       observationCount: targetObservations.length,
-      pooledObservationCount: bundle.observations.length,
+      pooledObservationCount: peerObservations.length,
       exclusions: bundle.exclusions
     };
   }
