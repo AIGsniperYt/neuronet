@@ -704,11 +704,11 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
             }
           });
           const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
-          for (const [index, responseTimeMs, answerReviewDwellMs] of [
-            [1, 5000, 2000],
-            [2, 7000, 1000],
-            [3, 8000, 500],
-            [4, 6000, 1000]
+          for (const [index, responseTimeMs, answerReviewDwellMs, grade] of [
+            [1, 5000, 2000, "easy"],
+            [2, 7000, 1000, "easy"],
+            [3, 8000, 500, "didnt_know"],
+            [4, 6000, 1000, "easy"]
           ]) {
             const evidence = createMemoryAttemptEvidence({
               attemptId: "scheduler-analysis-history-" + index,
@@ -716,7 +716,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
               sessionId: "scheduler-historical-session-" + index,
               targetKind: "analysis",
               targetId: analysis.id,
-              grade: "easy",
+              grade,
               observedResponseTimeMs: responseTimeMs,
               responseTimeMsUsedForSrs: responseTimeMs,
               answerReviewDwellMs,
@@ -853,6 +853,18 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert completed["items"][0]["firstPass"]["outcome"] == "correct", completed
     assert completed["status"] == "active", completed
     assert any(item["firstPass"] is None for item in completed["items"]), completed
+    retention_event = next(
+        event for event in completed["events"]
+        if event["type"] == "first-pass-outcome-recorded" and
+        event.get("itemId") == "memory:scheduler-biology-analysis"
+    )
+    forecast = retention_event["retentionPrediction"]
+    assert forecast["available"] is True, forecast
+    assert forecast["modelVersion"] == "memory-exponential-survival-v1", forecast
+    assert forecast["target"] == {"kind": "analysis", "id": "scheduler-biology-analysis"}, forecast
+    assert forecast["scheduledFor"] > forecast["predictedAt"], forecast
+    assert forecast["intervalMultiplier"] == 1, forecast
+    assert retention_event.get("retentionEvaluation") is None, retention_event
 
     # Finish the second planned activity as well. This proves the controller
     # advances item-by-item and closes a finite session only after full coverage.
