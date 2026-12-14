@@ -429,7 +429,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       '<div class="scheduler-current-item"><h3>' + escapeHtml(content.title) + '</h3><p>' +
       escapeHtml(content.body) + '</p>' +
       (content.extra ? '<p class="scheduler-note">' + escapeHtml(content.extra) + "</p>" : "") +
-      '<p class="scheduler-note">Selected because: ' + escapeHtml(current.selectionReason) + "</p></div>" +
+      '<p class="scheduler-note">Selected because: ' + escapeHtml(current.selectionReason) + "</p>" +
+      '<p class="scheduler-note">Priority: ' + escapeHtml(Number(current.relativePriority ?? 0.5).toFixed(2)) +
+      ' relative within its activity; native score ' + escapeHtml(current.nativePriorityScore == null ? "unavailable" : Number(current.nativePriorityScore).toFixed(2)) +
+      (current.strategicAdjustment ? '; exam-practice adjustment +' + escapeHtml(Number(current.strategicAdjustment).toFixed(2)) : "") +
+      ".</p></div>" +
       '<div class="scheduler-actions">' +
       '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' +
       escapeHtml(current.id) + '" data-tool="' + openContext + '">' + activityLabel + "</button>" +
@@ -550,6 +554,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: plan.policyVersion,
+            priorityResolution: { ...plan.priorityResolution },
             candidateCounts: { ...plan.candidateCounts },
             recoveryBreaks: plan.breaks.map((item) => ({ ...item })),
             unestimated: plan.unestimated.map((item) => ({ ...item })),
