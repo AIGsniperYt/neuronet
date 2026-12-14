@@ -925,6 +925,15 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert exported_session["id"] == active["id"], exported_session
     assert exported_session["items"][0]["decisionInputs"]["model"] == "memory-priority", exported_session
     assert exported_session["events"], exported_session
+    assert exported["evidenceCounts"] == {"memoryAttempts": 2, "examAttempts": 0}, exported
+    source_memory = exported["sourceEvidence"]["memoryAttempts"]
+    assert {row["target"]["id"] for row in source_memory} == {
+        "scheduler-biology-analysis", "scheduler-biology-card"
+    }, source_memory
+    assert all(row["outcome"]["grade"] == "easy" for row in source_memory), source_memory
+    assert all("memoryBefore" in row and "memoryAfter" in row for row in source_memory), source_memory
+    assert all("responseText" not in row and "reviewNotes" not in row for row in source_memory), source_memory
+    assert exported["sourceEvidence"]["examAttempts"] == [], exported
     assert not browser_errors, browser_errors
     print("PASS: Scheduler decision history exports planning, factors and session events")
     print("PASS: Scheduler completes a mixed Memory micro-session after both activities are recorded")
