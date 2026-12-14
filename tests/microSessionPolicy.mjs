@@ -66,6 +66,31 @@ export async function run() {
     assert.equal(plan.estimatedStudyMs, 23 * minute);
   });
 
+  check("session allocation preserves the numerical decision trace for each selected activity", () => {
+    const decisionInputs = {
+      model: "exam-question-selection",
+      policyVersion: 1,
+      recentScoreRatio: 0.5,
+      factors: [{ code: "recent-mark-loss", contribution: 15 }]
+    };
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 10 * minute,
+      sessionTargetMs: 10 * minute,
+      candidates: [{
+        id: "exam-question:trace",
+        activity: "exam-question",
+        kind: "exam-question",
+        estimatedDurationMs: 3 * minute,
+        priorityScore: 15,
+        reasons: [{ code: "recent-mark-loss", label: "Recent marks", contribution: 15, rawContribution: 15 }],
+        decisionInputs
+      }]
+    });
+    const item = plan.sessions[0].items[0];
+    assert.deepEqual(item.decisionInputs, decisionInputs);
+    assert.equal(item.priorityReasons[0].rawContribution, 15);
+  });
+
   check("oversized item may form its own session when it fits the daily budget", () => {
     const plan = buildMicroSessionPlan({
       dailyStudyBudgetMs: 20 * minute,
