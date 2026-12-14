@@ -15,7 +15,8 @@ export const DEFAULT_RETENTION_CALIBRATION_OPTIONS = Object.freeze({
   minimumErrorToAdjust: 0.05,
   maximumTimingDriftMs: 60 * 60 * 1000,
   convergenceTolerance: 0.01,
-  historyLimit: 80
+  historyLimit: 80,
+  policyVersion: RETENTION_CALIBRATION_POLICY_VERSION
 });
 
 function finite(value, field) {
@@ -64,6 +65,7 @@ function normalizeOptions(input = {}) {
     options.convergenceTolerance, "convergenceTolerance"
   ), 0.0001, 0.1);
   options.historyLimit = Math.max(1, Math.floor(finite(options.historyLimit, "historyLimit")));
+  options.policyVersion = Math.max(1, Math.floor(finite(options.policyVersion, "policyVersion")));
   if (options.maximumIntervalMultiplier <= options.minimumIntervalMultiplier) {
     throw new RangeError("maximumIntervalMultiplier must exceed minimumIntervalMultiplier.");
   }
@@ -275,8 +277,8 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
   const previousEffectiveCount = Math.max(0, Number(state.effectiveObservationCount) || 0);
   const newEffectiveCount = previousEffectiveCount + weight;
   const alpha = config.ewmaAlpha * weight;
-  const errorEwma = Number(state.calibrationErrorEwma || 0) * (1 - alpha) +
-    weightedError * alpha;
+  const errorEwma = Number(state.calibrationErrorEwma || 0) +
+    alpha * (bounded(entry.predictionError, -1, 1) - Number(state.calibrationErrorEwma || 0));
 
   next.effectiveObservationCount = newEffectiveCount;
   next.comparableObservationCount = (Number(state.comparableObservationCount) || 0) + 1;
