@@ -40,6 +40,9 @@ There is **not yet a maintained live-network acceptance suite** for real board a
 
 - `node tests/learningSessionLifecycle.mjs` — finite, resumable mixed-session first pass, uncertainty-aware shuffled repair, bounded retries and future obligations.
 - `node tests/learningAllocationSimulation.mjs` — deterministic synthetic learner scenarios for exam/Memory balance, availability, session distribution, recovery, uncertainty repair, unestimated work and reproducibility.
+- `node tests/retentionPredictionModel.mjs` — Memory retrieval evidence mapped into right-/interval-censored observations, pooled and item-shrunk exponential survival fitting, forecast-time leakage prevention and evidence-gated recall probabilities.
 - `node tests/retentionCalibrationPolicy.mjs` — forecast/outcome matching, timing-window exclusions, evidence weighting, bounded item-local interval calibration and convergence audit records.
+
+The retention forecast module is an experimental, deterministic baseline only: it assumes a constant exponential forgetting hazard, weights partial Memory retrieval at a provisional 0.5, pools only within the same Memory target kind, and shrinks item estimates toward that pooled rate. It is not yet used to set live review intervals and has not been validated against a longitudinal learner dataset.
 
 The learning-allocation suites cover pure policies and the local question-bank persistence boundary. A first manual question capture/attempt UI is now integrated and exercised by the Playwright account lifecycle suite; attachment ingestion remains outstanding. Live adaptive selection, Today integration, Memory session stopping and micro-session UI remain outstanding. The backend Worker allowlist change is in draft PR #10; no deployed cloud round-trip is claimed. See \`docs/LEARNING-ALLOCATION-ARCHITECTURE.md\` for the intended boundaries and next integration work.
