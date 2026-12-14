@@ -533,7 +533,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: plan.policyVersion,
-            candidateCounts: { ...plan.candidateCounts }
+            candidateCounts: { ...plan.candidateCounts },
+            recoveryBreaks: plan.breaks.map((item) => ({ ...item })),
+            unestimated: plan.unestimated.map((item) => ({ ...item })),
+            deferred: plan.deferred.map((item) => ({ ...item }))
           }
         },
         now
