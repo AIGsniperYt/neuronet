@@ -49,6 +49,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     breakLength: $("schedulerBreakLength"),
     build: $("schedulerBuild"),
     refresh: $("schedulerRefresh"),
+    export: $("schedulerExport"),
     status: $("schedulerStatus"),
     planPanel: $("schedulerPlanPanel"),
     planSummary: $("schedulerPlanSummary"),
@@ -971,6 +972,32 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return estimates;
   }
 
+  async function exportDecisionTrace() {
+    const sessions = await getAllLearningSessions();
+    const payload = {
+      schemaVersion: 1,
+      exportType: "neuronet-scheduler-decision-history",
+      exportedAt: new Date().toISOString(),
+      description: "Scheduler planning inputs, policy versions, item-level score factors, evidence references, session outcomes and append-only session events. Learning content is referenced by stable IDs and is not copied into this export.",
+      sessionCount: sessions.length,
+      sessions
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json"
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "neuronet-scheduler-audit-" +
+      new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus("Exported " + sessions.length + " saved Scheduler session" +
+      (sessions.length === 1 ? "." : "s."));
+  }
+
   async function refreshEvidenceAndSessions() {
     const [sessions, memoryEvidence, questionAttempts] = await Promise.all([
       getAllLearningSessions(),
@@ -1135,6 +1162,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       setStatus("Saved sessions refreshed.");
     } catch (error) {
       setStatus(error.message || "Could not refresh saved sessions.", true);
+    }
+  });
+  el.export?.addEventListener("click", async () => {
+    try {
+      el.export.disabled = true;
+      await exportDecisionTrace();
+    } catch (error) {
+      setStatus(error.message || "Could not export Scheduler decision history.", true);
+    } finally {
+      if (el.export) el.export.disabled = false;
     }
   });
 
