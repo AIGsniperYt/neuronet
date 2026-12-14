@@ -5283,16 +5283,20 @@ export function persistExamQuestionAttempt(attemptEvidence) {
     }
     const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
     const questionRequest = tx.objectStore("examQuestions").get(evidence.target.id);
-    const existingRequest = tx.objectStore("examQuestionAttempts").get(evidence.id);
+    const attemptStore = tx.objectStore("examQuestionAttempts");
+    const existingRequest = attemptStore.get(evidence.id);
+    const priorAttemptsRequest = attemptStore.index("questionId").getAll(evidence.target.id);
     let questionReady = false;
     let existingReady = false;
+    let priorAttemptsReady = false;
     let question = null;
     let existing = null;
+    let priorAttempts = [];
     let duplicate = false;
     let failure = null;
 
     const commitWhenReady = () => {
-      if (!questionReady || !existingReady || failure) return;
+      if (!questionReady || !existingReady || !priorAttemptsReady || failure) return;
       if (!question) {
         failure = new Error("The exam question must be saved before recording an attempt.");
         try { tx.abort(); } catch {}
@@ -5309,13 +5313,18 @@ export function persistExamQuestionAttempt(attemptEvidence) {
         duplicate = true;
         return;
       }
+      if (evidence.attempt.mode === "cold-first-attempt" && priorAttempts.length > 0) {
+        failure = new Error("A cold first attempt cannot be recorded after this question already has a NeuroNet attempt.");
+        try { tx.abort(); } catch {}
+        return;
+      }
       if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
         failure = new Error("This question changed after it was opened. Refresh it before recording a new attempt.");
         try { tx.abort(); } catch {}
         return;
       }
 
-      tx.objectStore("examQuestionAttempts").add(evidence);
+      attemptStore.add(evidence);
       queueSyncUpsert(tx, "examQuestionAttempts", evidence);
     };
 
@@ -5335,6 +5344,15 @@ export function persistExamQuestionAttempt(attemptEvidence) {
     };
     existingRequest.onerror = () => {
       failure = existingRequest.error || new Error("Unable to check for a duplicate exam-question attempt.");
+      try { tx.abort(); } catch {}
+    };
+    priorAttemptsRequest.onsuccess = () => {
+      priorAttempts = priorAttemptsRequest.result || [];
+      priorAttemptsReady = true;
+      commitWhenReady();
+    };
+    priorAttemptsRequest.onerror = () => {
+      failure = priorAttemptsRequest.error || new Error("Unable to check prior question attempts.");
       try { tx.abort(); } catch {}
     };
 
