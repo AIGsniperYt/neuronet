@@ -64,6 +64,9 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     disposed: false
   };
   let statusTimer = null;
+  const elapsedTimer = setInterval(() => {
+    if (state.answerStartedAt != null || state.markingStartedAt != null) renderAttemptTiming();
+  }, 1000);
 
   const esc = (value) => String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -555,7 +558,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     const existing = state.questions.find((question) => question.id === state.editingId);
     const partRows = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => {
       const input = (selector) => row.querySelector(selector)?.value || "";
-      const existingPart = existing?.parts?.find((part) => part.id === row.dataset.partId);
       return {
         id: row.dataset.partId || crypto.randomUUID(),
         label: input("[data-part-label]"),
@@ -706,5 +708,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   window.__neuronetExamQuestionCleanup = () => {
     state.disposed = true;
     if (statusTimer) clearTimeout(statusTimer);
+    clearInterval(elapsedTimer);
   };
 }
