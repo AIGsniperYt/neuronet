@@ -382,6 +382,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           <button type="button" class="eq-btn" data-action="marking-timer">${state.markingStartedAt == null ? "Start marking timer" : "Finish marking"}</button>
         </div>
         <form id="eqAttemptForm" class="eq-attempt-form">
+          <label class="eq-editor-field">Your response
+            <textarea name="responseText" rows="5" placeholder="Write or paste your answer here. This response is saved with this attempt."></textarea>
+          </label>
+          <label class="eq-editor-field">Review notes
+            <textarea name="reviewNotes" rows="3" placeholder="What did you miss? What will you change or revisit?"></textarea>
+          </label>
           <div class="eq-form-grid">
             <label>Practice mode
               <select id="eqAttemptMode" name="mode">
@@ -451,7 +457,15 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               ? "Unmarked"
               : outcome.awardedMarks + " / " + outcome.availableMarks + " marks";
             const ratio = outcome.scoreRatio == null ? "" : " · " + Math.round(outcome.scoreRatio * 100) + "%";
-            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span></div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span><span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
+            const response = String(attempt.responseText || "");
+            const notes = String(attempt.reviewNotes || "");
+            const savedText = response || notes
+              ? '<details class="eq-attempt-response"><summary>View response and review notes</summary>' +
+                (response ? '<div><strong>Response</strong><p>' + esc(response) + '</p></div>' : "") +
+                (notes ? '<div><strong>Review notes</strong><p>' + esc(notes) + '</p></div>' : "") +
+                '</details>'
+              : "";
+            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + savedText + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span><span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
           }).join("") : '<div class="eq-empty">No attempts recorded yet.</div>'}
         </div>
       </section>
@@ -586,6 +600,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         awardedMarks: hasMarks ? Number(awardedRaw) : null,
         availableMarks: hasMarks ? Number(availableRaw) : null,
         parts: partRows,
+        responseText: form.get("responseText"),
+        reviewNotes: form.get("reviewNotes"),
         markingStatus: hasMarks ? markedStatus : "unmarked",
         markingSource: hasMarks ? String(form.get("markingSource") || "unknown") : "unknown",
         context: question.context,
