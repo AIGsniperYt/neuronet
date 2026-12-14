@@ -691,8 +691,50 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     runner_text = await page.locator("#schedulerRunner").inner_text()
     assert "first-pass" in runner_text, runner_text
     assert "Explain active transport" in runner_text, runner_text
+
+    # Complete the exact scheduled Memory analysis and verify its source
+    # evidence is correlated back to the Scheduler session.
     await page.locator('#schedulerRunner [data-action="open-activity"]').click()
-    await page.get_by_text("Explain active transport", exact=False).first.wait_for(state="visible", timeout=15_000)
+    await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
+    await page.locator("#flashcard").click()
+    await page.locator("#gradeEasyBtn").wait_for(state="visible", timeout=10_000)
+    await page.locator("#gradeEasyBtn").click()
+    await page.wait_for_function(
+        """async ({ targetId, sessionId }) => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllLearningEvidence();
+          return rows.some((row) =>
+            row.target?.id === targetId && row.sessionId === sessionId
+          );
+        }""",
+        arg={"targetId": subject["analysisId"], "sessionId": active["id"]},
+        timeout=15_000
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator('#schedulerRunner [data-action="record-first-pass"]').click()
+    await page.wait_for_function(
+        """async ({ sessionId, targetId }) => {
+          const db = await import("/src/db.js");
+          const record = await db.getLearningSession(sessionId);
+          const item = record?.items?.find((entry) => entry.targetId === targetId);
+          return item?.firstPass?.outcome === "correct" && record?.status === "completed";
+        }""",
+        arg={"targetId": subject["analysisId"], "sessionId": active["id"]},
+        timeout=15_000
+    )
+    completed = await page.evaluate(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          return db.getLearningSession(id);
+        }""",
+        active["id"]
+    )
+    assert completed["items"][0]["firstPass"]["outcome"] == "correct", completed
+    assert completed["status"] == "completed", completed
     assert not browser_errors, browser_errors
     print("PASS: Scheduler builds, persists and resumes an account-owned micro-session")
 
