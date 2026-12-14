@@ -653,6 +653,9 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
         timeout=15_000
     )
+    plan_text = await page.locator("#schedulerPlanList").inner_text()
+    assert "Due Memory review" in plan_text, plan_text
+    assert "Relative priority" in plan_text, plan_text
 
     saved_before = await page.evaluate(
         """async () => {
@@ -690,7 +693,6 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert "Explain active transport" in runner_text, runner_text
     await page.locator('#schedulerRunner [data-action="open-activity"]').click()
     await page.get_by_text("Explain active transport", exact=False).first.wait_for(state="visible", timeout=15_000)
-    assert not browser_errors, browser_errors
     assert not browser_errors, browser_errors
     print("PASS: Scheduler builds, persists and resumes an account-owned micro-session")
 
