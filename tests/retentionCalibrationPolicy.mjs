@@ -211,6 +211,34 @@ check("duplicate prediction events and cross-target updates are rejected", () =>
   ), /different target/);
 });
 
+check("returning near a previously visited parameter is recorded as possible convergence", () => {
+  const base = createRetentionCalibrationState({
+    target: { kind: "card", id: "card-a" },
+    intervalMultiplier: 1.05
+  });
+  const state = {
+    ...base,
+    effectiveObservationCount: 3,
+    comparableObservationCount: 3,
+    calibrationErrorEwma: 0,
+    adjustmentHistory: [{
+      predictionId: "earlier-adjustment",
+      parameterBefore: 1,
+      parameterAfter: 1.04
+    }]
+  };
+  const evaluated = observation("convergence-return", 0.9, 0, { evidenceWeight: 1 });
+  const result = updateRetentionCalibration(state, evaluated, {
+    minimumEffectiveObservations: 1,
+    learningRate: 0.0425,
+    ewmaAlpha: 0.25,
+    convergenceTolerance: 0.002
+  });
+  assert.ok(Math.abs(result.state.intervalMultiplier - 1.04) <= 0.002);
+  assert.equal(result.state.convergenceEvents.length, 1);
+  assert.equal(result.state.convergenceEvents[0].revisitedAdjustmentPredictionId, "earlier-adjustment");
+});
+
 check("non-comparable outcomes are stored without moving the parameter", () => {
   let state = createRetentionCalibrationState({
     target: { kind: "card", id: "card-a" }
