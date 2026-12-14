@@ -178,7 +178,7 @@ export function createExamQuestionAttemptEvidence({
       questionSourceUrl: String(provenance.questionSourceUrl || ""),
       markSchemeSource: String(provenance.markSchemeSource || ""),
       markSchemeSourceUrl: String(provenance.markSchemeSourceUrl || "")
-    }    }
+    }
   };
   const serializedBytes = new TextEncoder().encode(JSON.stringify(evidence)).byteLength;
   if (serializedBytes > EXAM_QUESTION_MAX_SYNC_RECORD_BYTES) {
