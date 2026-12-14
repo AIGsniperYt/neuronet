@@ -245,6 +245,12 @@
               <summary>Preview a mixed study session</summary>
               <div class="eq-session-builder">
                 <p>Combines due Memory items for the selected subject with questions in the scope above. This is a preview; it does not change Memory scheduling or start a timer.</p>
+                <label>Activities
+                  <select id="eqMixedContentMode" class="eq-field" aria-label="Activities to include in the session">
+                    <option value="mixed">Memory + scoped exam questions</option>
+                    <option value="memory-only">Memory only</option>
+                  </select>
+                </label>
                 <div class="eq-form-grid">
                   <label>Study time available (minutes)
                     <input id="eqStudyAvailableMinutes" class="eq-field" type="number" min="1" step="1" placeholder="e.g. 45">
