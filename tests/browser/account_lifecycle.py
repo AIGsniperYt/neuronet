@@ -583,17 +583,62 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
             front: "What is active transport?",
             back: "Movement against a concentration gradient using energy.",
             deck: biology.key,
+            priority: 1,
+            meta: {
+              nextReview: 0,
+              U: 0.2,
+              S: 0.7,
+              D: 2,
+              reviewCount: 1,
+              recentGrades: ["easy"]
+            }
+          });
+          const analysis = await db.addNode({
+            id: "scheduler-biology-analysis",
+            type: "analysis",
+            title: "Explain active transport",
+            analysis: "Explain how ATP hydrolysis powers a membrane transport protein.",
+            subject: biology.key,
+            subjectId: biology.id,
             priority: 5,
             meta: {
               nextReview: 0,
-              U: 0.8,
-              S: 0.7,
+              U: 0.95,
+              S: 0.5,
               D: 2,
               reviewCount: 1,
               recentGrades: ["didnt_know"]
             }
           });
-          return { id: biology.id, key: biology.key };
+          const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
+          for (const [index, responseTimeMs, answerReviewDwellMs] of [
+            [1, 5000, 2000],
+            [2, 7000, 1000]
+          ]) {
+            const evidence = createMemoryAttemptEvidence({
+              attemptId: "scheduler-analysis-history-" + index,
+              occurredAt: Date.now() - (3 - index) * 86400000,
+              sessionId: "scheduler-historical-session-" + index,
+              targetKind: "analysis",
+              targetId: analysis.id,
+              grade: "easy",
+              observedResponseTimeMs: responseTimeMs,
+              responseTimeMsUsedForSrs: responseTimeMs,
+              answerReviewDwellMs,
+              memoryBefore: analysis.meta,
+              memoryAfter: analysis.meta,
+              profileBefore: {},
+              profileAfter: {},
+              context: { subjectId: biology.id }
+            });
+            await db.persistMemoryAttempt({
+              targetKind: "analysis",
+              targetRecord: analysis,
+              evidence,
+              learnerProfile: {}
+            });
+          }
+          return { id: biology.id, key: biology.key, analysisId: analysis.id };
         }"""
     )
 
@@ -617,7 +662,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     )
     assert len(saved_before) == 1, saved_before
     assert saved_before[0]["status"] == "ready", saved_before
-    assert saved_before[0]["items"][0]["targetId"] == "scheduler-biology-card", saved_before
+    saved_item_ids = {item["targetId"] for item in saved_before[0]["items"]}
+    assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
 
     await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
     await page.wait_for_function(
@@ -640,8 +686,11 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     runner_text = await page.locator("#schedulerRunner").inner_text()
-    assert "What is active transport?" in runner_text, runner_text
     assert "first-pass" in runner_text, runner_text
+    assert "Explain active transport" in runner_text, runner_text
+    await page.locator('#schedulerRunner [data-action="open-activity"]').click()
+    await page.get_by_text("Explain active transport", exact=False).first.wait_for(state="visible", timeout=15_000)
+    assert not browser_errors, browser_errors
     assert not browser_errors, browser_errors
     print("PASS: Scheduler builds, persists and resumes an account-owned micro-session")
 
