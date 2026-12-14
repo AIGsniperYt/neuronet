@@ -22,7 +22,7 @@ function mappedEstimate(mapping, id) {
   return mapping && typeof mapping === "object" ? mapping[id] : undefined;
 }
 
-function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstimate) {
+function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstimate, etaHistory) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new TypeError("Memory " + kind + " records must be objects.");
   }
@@ -59,8 +59,12 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
   let durationSource = estimatedDurationMs === null ? "unavailable" : "explicit-item-estimate";
 
   if (kind === "card" && estimatedDurationMs === null) {
-    estimatedDurationMs = estimateCardsMs({ cards: 1 });
-    durationSource = "default-card-prior";
+    estimatedDurationMs = estimateCardsMs({ cards: 1, records: etaHistory });
+    const hasObservedPace = (Array.isArray(etaHistory) ? etaHistory : []).some((record) =>
+      Number(record?.actualMs) > 0 &&
+      Number(record?.graded ?? record?.cards ?? 0) > 0
+    );
+    durationSource = hasObservedPace ? "observed-session-pace" : "default-card-prior";
   }
 
   return {
@@ -95,8 +99,8 @@ export function buildMemoryReviewCandidates({
   durationEstimateByItemId = {},
   heapSize = null
 } = {}) {
-  if (!Array.isArray(cards) || !Array.isArray(analyses)) {
-    throw new TypeError("cards and analyses must be arrays.");
+  if (!Array.isArray(cards) || !Array.isArray(analyses) || !Array.isArray(etaHistory)) {
+    throw new TypeError("cards, analyses and etaHistory must be arrays.");
   }
   const all = [...cards, ...analyses];
   const ids = new Set();
@@ -126,7 +130,8 @@ export function buildMemoryReviewCandidates({
         currentTime,
         effectiveHeapSize,
         userProfile,
-        estimate
+        estimate,
+        etaHistory
       );
       if (!candidate) {
         futureCount[kind === "card" ? "cards" : "analyses"] += 1;
