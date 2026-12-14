@@ -81,14 +81,18 @@ function mergeMemoryCandidateSets(base, additional) {
         ...(current.futureObligationSources || []),
         ...(item.futureObligationSources || [])
       ]);
+      const previousReason = current.selectionReason;
+      const previousDuration = current.estimatedDurationMs;
+      const previousPriority = finiteScore(current.priorityScore);
+      const previousFuture = current.futureObligation === true;
       Object.assign(current, item, {
         id: current.id,
         sourceId: current.sourceId,
-        estimatedDurationMs: current.estimatedDurationMs || item.estimatedDurationMs,
-        priorityScore: Math.max(finiteScore(current.priorityScore), finiteScore(item.priorityScore)),
-        futureObligation: current.futureObligation === true || item.futureObligation === true,
+        estimatedDurationMs: previousDuration || item.estimatedDurationMs,
+        priorityScore: Math.max(previousPriority, finiteScore(item.priorityScore)),
+        futureObligation: previousFuture || item.futureObligation === true,
         futureObligationSources: [...sources],
-        selectionReason: [current.selectionReason, item.selectionReason].filter(Boolean).join(" · ")
+        selectionReason: [previousReason, item.selectionReason].filter(Boolean).join(" · ")
       });
       unestimated.delete(item.id);
       continue;
