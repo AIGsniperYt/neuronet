@@ -70,6 +70,79 @@ function normalizeMemoryCandidates(candidates = []) {
   return { scheduled, unestimated };
 }
 
+function mergeMemoryCandidateSets(base, additional) {
+  const scheduled = new Map(base.scheduled.map((item) => [item.id, { ...item }]));
+  const unestimated = new Map(base.unestimated.map((item) => [item.id, { ...item }]));
+
+  for (const item of additional.scheduled) {
+    const current = scheduled.get(item.id);
+    if (current) {
+      const sources = new Set([
+        ...(current.futureObligationSources || []),
+        ...(item.futureObligationSources || [])
+      ]);
+      Object.assign(current, item, {
+        id: current.id,
+        sourceId: current.sourceId,
+        estimatedDurationMs: current.estimatedDurationMs || item.estimatedDurationMs,
+        priorityScore: Math.max(finiteScore(current.priorityScore), finiteScore(item.priorityScore)),
+        futureObligation: current.futureObligation === true || item.futureObligation === true,
+        futureObligationSources: [...sources],
+        selectionReason: [current.selectionReason, item.selectionReason].filter(Boolean).join(" · ")
+      });
+      unestimated.delete(item.id);
+      continue;
+    }
+    const waiting = unestimated.get(item.id);
+    if (waiting) {
+      scheduled.set(item.id, {
+        ...waiting,
+        ...item,
+        futureObligation: waiting.futureObligation === true || item.futureObligation === true,
+        futureObligationSources: [...new Set([
+          ...(waiting.futureObligationSources || []),
+          ...(item.futureObligationSources || [])
+        ])],
+        selectionReason: [waiting.selectionReason, item.selectionReason].filter(Boolean).join(" · ")
+      });
+      unestimated.delete(item.id);
+    } else {
+      scheduled.set(item.id, { ...item });
+    }
+  }
+
+  for (const item of additional.unestimated) {
+    if (scheduled.has(item.id)) {
+      const current = scheduled.get(item.id);
+      current.futureObligation = current.futureObligation === true || item.futureObligation === true;
+      current.futureObligationSources = [...new Set([
+        ...(current.futureObligationSources || []),
+        ...(item.futureObligationSources || [])
+      ])];
+      current.selectionReason = [current.selectionReason, item.selectionReason].filter(Boolean).join(" · ");
+      continue;
+    }
+    const current = unestimated.get(item.id);
+    if (current) {
+      Object.assign(current, item, {
+        futureObligation: current.futureObligation === true || item.futureObligation === true,
+        futureObligationSources: [...new Set([
+          ...(current.futureObligationSources || []),
+          ...(item.futureObligationSources || [])
+        ])],
+        selectionReason: [current.selectionReason, item.selectionReason].filter(Boolean).join(" · ")
+      });
+    } else {
+      unestimated.set(item.id, { ...item });
+    }
+  }
+
+  return {
+    scheduled: [...scheduled.values()],
+    unestimated: [...unestimated.values()]
+  };
+}
+
 /**
  * The Memory S/D/U priority and Exam Question weighted score have different
  * native units. Comparing their raw numbers would make the larger numeric
@@ -81,12 +154,17 @@ function normalizeMemoryCandidates(candidates = []) {
  * quotas, and makes the only cross-domain adjustment inspectable/calibratable.
  */
 export function harmonizeMixedActivityPriorities(candidates = [], {
-  examFocusBonus = 0.08
+  examFocusBonus = 0.08,
+  futureObligationBonus = 0.18
 } = {}) {
   if (!Array.isArray(candidates)) throw new TypeError("candidates must be an array.");
   const bonusNumber = Number(examFocusBonus);
   if (!Number.isFinite(bonusNumber) || bonusNumber < 0 || bonusNumber > 0.25) {
     throw new TypeError("examFocusBonus must be between 0 and 0.25.");
+  }
+  const obligationBonus = Number(futureObligationBonus);
+  if (!Number.isFinite(obligationBonus) || obligationBonus < 0 || obligationBonus > 0.4) {
+    throw new TypeError("futureObligationBonus must be between 0 and 0.4.");
   }
 
   const groups = new Map();
@@ -124,15 +202,22 @@ export function harmonizeMixedActivityPriorities(candidates = [], {
     const nativePriorityScore = finiteScore(candidate.priorityScore);
     const relativePriority = percentileById.get(candidate.id) ?? 0.5;
     const strategicAdjustment = candidate.activity === "exam-question" ? bonusNumber : 0;
-    const priorityScore = relativePriority + strategicAdjustment;
-    const adjustmentText = strategicAdjustment > 0
-      ? "Exam-practice strategic preference +" + strategicAdjustment.toFixed(2)
-      : "No cross-activity strategic adjustment";
+    const futureObligationAdjustment = candidate.futureObligation === true ? obligationBonus : 0;
+    const priorityScore = relativePriority + strategicAdjustment + futureObligationAdjustment;
+    const adjustmentText = [
+      strategicAdjustment > 0
+        ? "Exam-practice strategic preference +" + strategicAdjustment.toFixed(2)
+        : null,
+      futureObligationAdjustment > 0
+        ? "Future-obligation priority +" + futureObligationAdjustment.toFixed(2)
+        : null
+    ].filter(Boolean).join("; ") || "No cross-activity strategic adjustment";
     return {
       ...candidate,
       nativePriorityScore,
       relativePriority,
       strategicAdjustment,
+      futureObligationAdjustment,
       priorityScore,
       selectionReason: [
         candidate.selectionReason,
@@ -182,12 +267,14 @@ export function buildMixedLearningSessionPlan({
   memoryUserProfile = {},
   memoryEtaHistory = [],
   memoryDurationEstimateByItemId = {},
+  additionalMemoryCandidates = [],
   questions = [],
   attempts = [],
   examScope = {},
   examMode = "mixed",
   dueAtByQuestion = {},
   preferredQuestionIds = [],
+  futureObligationQuestionIds = [],
   examWeights,
   examThresholds,
   durationEstimateByQuestionId = {},
@@ -215,7 +302,9 @@ export function buildMixedLearningSessionPlan({
   const selectedMemoryCandidates = memoryCandidates == null
     ? memorySelection.candidates
     : memoryCandidates;
-  const memory = normalizeMemoryCandidates(selectedMemoryCandidates);
+  const baseMemory = normalizeMemoryCandidates(selectedMemoryCandidates);
+  const additionalMemory = normalizeMemoryCandidates(additionalMemoryCandidates);
+  const memory = mergeMemoryCandidateSets(baseMemory, additionalMemory);
   if (!Array.isArray(questions)) {
     throw new TypeError("questions must be an array.");
   }
@@ -227,6 +316,7 @@ export function buildMixedLearningSessionPlan({
         mode: examMode,
         dueAtByQuestion,
         preferredQuestionIds,
+        futureObligationQuestionIds,
         weights: examWeights,
         thresholds: examThresholds,
         durationEstimateByQuestionId,
@@ -249,7 +339,7 @@ export function buildMixedLearningSessionPlan({
   }
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
-  const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus });
+  const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
   const plan = buildMicroSessionPlan({
     candidates,
     dailyStudyBudgetMs: budget.suggestedStudyMs,
@@ -272,7 +362,8 @@ export function buildMixedLearningSessionPlan({
       version: 1,
       method: "within-activity-percentile",
       examFocusBonus,
-      note: "Native policy scores are retained separately; modality ranking uses relative priority plus this explicit provisional exam-practice adjustment."
+      futureObligationBonus,
+      note: "Native policy scores are retained separately; modality ranking uses relative priority plus explicit provisional exam and unresolved-obligation adjustments."
     },
     budget,
     memorySelection: memorySelection?.counts || null,
@@ -286,7 +377,9 @@ export function buildMixedLearningSessionPlan({
       scheduled: candidates.length,
       unestimated: memory.unestimated.length + exam.unestimated.length,
       deferred: plan.deferredItemCount,
-      scheduledItems: plan.scheduledItemCount
+      scheduledItems: plan.scheduledItemCount,
+      futureObligations: unrankedCandidates.filter((item) => item.futureObligation === true).length +
+        examCandidates.filter((item) => item.futureObligation === true).length
     },
     scheduledByActivity,
     estimatedStudyMs: plan.estimatedStudyMs,
