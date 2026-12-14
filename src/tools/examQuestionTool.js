@@ -88,6 +88,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     practiceConfig: null,
     mixedPlan: null,
     mixedMemoryRecords: [],
+    questionTimingDetails: {},
     disposed: false
   };
   let statusTimer = null;
@@ -265,6 +266,87 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }).join("");
   }
 
+  function questionSkillSet(question) {
+    const skills = new Set((question?.context?.skillIds || []).map(String).filter(Boolean));
+    for (const part of Array.isArray(question?.parts) ? question.parts : []) {
+      for (const skill of Array.isArray(part.skillIds) ? part.skillIds : []) skills.add(String(skill));
+    }
+    return skills;
+  }
+
+  function attemptSkillSet(attempt) {
+    const skills = new Set((attempt?.context?.skillIds || []).map(String).filter(Boolean));
+    for (const part of Array.isArray(attempt?.parts) ? attempt.parts : []) {
+      for (const skill of Array.isArray(part.skillIds) ? part.skillIds : []) skills.add(String(skill));
+    }
+    return skills;
+  }
+
+  function answerDurationSample(attempt) {
+    const value = attempt?.timing?.answeringTimeMs;
+    return value == null ? null : Number(value);
+  }
+
+  function buildQuestionDurationEstimates(subjectIdFallback = "") {
+    const globalSamples = state.attempts
+      .map(answerDurationSample)
+      .filter((value) => Number.isFinite(value) && value > 0);
+    const estimates = {};
+    const details = {};
+
+    for (const question of state.questions) {
+      const questionId = String(question.id);
+      const subjectId = String(question.context?.subjectId || subjectIdFallback || "");
+      const skills = questionSkillSet(question);
+      const matchingSubject = state.attempts.filter((attempt) =>
+        subjectId && String(attempt.context?.subjectId || "") === subjectId
+      );
+      const questionSamples = state.attempts
+        .filter((attempt) =>
+          attempt.target?.kind === "exam-question" &&
+          attempt.target.id === questionId &&
+          Number(attempt.questionVersion || 1) === Number(question.contentVersion || 1)
+        )
+        .map(answerDurationSample)
+        .filter((value) => Number.isFinite(value) && value > 0);
+      const relatedSamples = skills.size
+        ? matchingSubject.filter((attempt) => {
+            if (attempt.target?.id === questionId) return false;
+            const attemptSkills = attemptSkillSet(attempt);
+            return [...skills].some((skill) => attemptSkills.has(skill));
+          }).map(answerDurationSample).filter((value) => Number.isFinite(value) && value > 0)
+        : [];
+      const subjectSamples = matchingSubject
+        .map(answerDurationSample)
+        .filter((value) => Number.isFinite(value) && value > 0);
+      const priorMarks = question.captureExposure === "unseen"
+        ? Number(question.totalMarks)
+        : NaN;
+      const priorMs = Number.isFinite(priorMarks) && priorMarks > 0
+        ? priorMarks * 60 * 1000
+        : null;
+      const estimate = estimateQuestionDurationMs({
+        questionSamples,
+        relatedSamples,
+        subjectSamples,
+        globalSamples,
+        priorMs
+      });
+      details[questionId] = estimate;
+      if (estimate.estimatedMs != null) estimates[questionId] = estimate.estimatedMs;
+    }
+
+    state.questionTimingDetails = details;
+    return estimates;
+  }
+
+  function clearMixedSessionPreview() {
+    state.mixedPlan = null;
+    state.mixedMemoryRecords = [];
+    if (el.mixedPlanSummary) el.mixedPlanSummary.textContent = "";
+    if (el.mixedPlanList) el.mixedPlanList.innerHTML = "";
+  }
+
   function renderPracticeQueue() {
     if (!el.practiceList) return;
     const candidates = Array.isArray(state.practiceQueue) ? state.practiceQueue : [];
@@ -298,6 +380,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   }
 
   function buildPracticeQueue({ silent = false, useStored = false } = {}) {
+    clearMixedSessionPreview();
     const selected = useStored && state.practiceConfig ? state.practiceConfig : {
       mode: el.practiceMode?.value || "mixed",
       subjectId: state.subjectFilter,
@@ -314,6 +397,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }
 
     try {
+      const durationEstimateByQuestionId = buildQuestionDurationEstimates(selected.subjectId || "");
       const candidates = buildExamQuestionCandidates({
         questions: state.questions,
         attempts: state.attempts,
@@ -324,6 +408,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           paperId: selected.paperId
         },
         mode: selected.mode,
+        durationEstimateByQuestionId,
         now: Date.now()
       });
       state.practiceConfig = {
@@ -354,6 +439,190 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       if (el.practiceSummary) el.practiceSummary.textContent = error.message || "Could not build this practice list.";
       if (!silent) setStatus(error.message || "Could not build this practice list.", true);
       return false;
+    }
+  }
+
+  function memoryItemLabel(id) {
+    const record = state.mixedMemoryRecords.find((item) => String(item.id) === String(id));
+    if (!record) return "Memory item";
+    const isAnalysis = record.type === "analysis";
+    const raw = isAnalysis
+      ? (record.title || record.analysis || "Analysis item")
+      : (typeof record.front === "string" ? record.front : (record.title || "Flashcard"));
+    return String(raw).replace(/\\s+/g, " ").trim().slice(0, 110) || "Memory item";
+  }
+
+  function mixedPlanItemLabel(item) {
+    if (item.id.startsWith("exam-question:")) {
+      const questionId = item.id.slice("exam-question:".length);
+      const question = state.questions.find((record) => record.id === questionId);
+      return question ? questionTitle(question) : "Exam question";
+    }
+    return memoryItemLabel(item.id.slice("memory:".length));
+  }
+
+  function renderMixedSessionPreview() {
+    if (!el.mixedPlanList || !el.mixedPlanSummary) return;
+    const plan = state.mixedPlan;
+    if (!plan) {
+      el.mixedPlanSummary.textContent = "";
+      el.mixedPlanList.innerHTML = "";
+      return;
+    }
+
+    const minuteLabel = (value) => Math.max(1, Math.round(Number(value || 0) / 60000)) + " min";
+    const sessionCount = plan.sessions.length;
+    const parts = [
+      plan.candidateCounts.scheduledItems + " items scheduled",
+      sessionCount + " " + (sessionCount === 1 ? "session" : "sessions"),
+      "~" + minuteLabel(plan.estimatedStudyMs) + " study",
+      "from " + minuteLabel(plan.dailyStudyBudgetMs) + " available"
+    ];
+    if (plan.candidateCounts.unestimated) {
+      parts.push(plan.candidateCounts.unestimated + " without a time estimate");
+    }
+    if (plan.candidateCounts.deferred) {
+      parts.push(plan.candidateCounts.deferred + " deferred");
+    }
+    el.mixedPlanSummary.textContent = parts.join(" · ");
+
+    const sections = [];
+    for (const session of plan.sessions) {
+      const rows = session.items.map((item) => `
+        <div class="eq-session-entry">
+          <strong>${esc(mixedPlanItemLabel(item))}</strong>
+          <span>${esc(item.kind)} · ~${esc(minuteLabel(item.estimatedDurationMs))}</span>
+          <p>${esc(item.selectionReason)}</p>
+        </div>
+      `).join("");
+      const warning = session.overTarget
+        ? '<p class="eq-session-warning">This item exceeds the soft session target; it is kept as one self-contained activity.</p>'
+        : "";
+      sections.push(`
+        <section class="eq-session-block">
+          <h4>Session ${session.index} · ~${esc(minuteLabel(session.estimatedStudyMs))}</h4>
+          ${warning}
+          ${rows}
+        </section>
+      `);
+    }
+
+    if (plan.breaks.length) {
+      sections.push(`
+        <section class="eq-session-block">
+          <h4>Suggested recovery</h4>
+          ${plan.breaks.map((item) => `<div class="eq-session-entry"><strong>After session ${item.afterSessionIndex}</strong><span>~${esc(minuteLabel(item.recommendedDurationMs))} break · sustained-study recovery</span></div>`).join("")}
+        </section>
+      `);
+    }
+
+    if (plan.unestimated.length) {
+      sections.push(`
+        <section class="eq-session-block">
+          <h4>Needs a duration estimate · not packed into sessions</h4>
+          ${plan.unestimated.map((item) => `
+            <div class="eq-session-entry">
+              <strong>${esc(item.activity === "exam-question"
+                ? mixedPlanItemLabel({ id: item.id })
+                : memoryItemLabel(item.sourceId))}</strong>
+              <span>${esc(item.activity)} · no trustworthy per-item duration yet</span>
+              <p>${esc(item.selectionReason || item.reason)}</p>
+            </div>
+          `).join("")}
+        </section>
+      `);
+    }
+
+    if (plan.deferred.length) {
+      sections.push(`
+        <section class="eq-session-block">
+          <h4>Deferred by available time</h4>
+          ${plan.deferred.map((item) => `
+            <div class="eq-session-entry">
+              <strong>${esc(item.id.startsWith("exam-question:")
+                ? mixedPlanItemLabel({ id: item.id })
+                : memoryItemLabel(item.id.replace(/^memory:/, "")))}</strong>
+              <span>Deferred · remaining daily study budget is insufficient</span>
+            </div>
+          `).join("")}
+        </section>
+      `);
+    }
+
+    if (!sections.length) {
+      sections.push('<div class="eq-empty">No selected activities have reliable duration estimates yet.</div>');
+    }
+    el.mixedPlanList.innerHTML = sections.join("");
+  }
+
+  async function buildMixedSessionPreview() {
+    try {
+      if (!state.practiceConfig && !buildPracticeQueue()) return;
+      const selected = state.practiceConfig;
+      if (!selected?.subjectId) {
+        throw new Error("Choose a subject in the filter before building a mixed session.");
+      }
+      const subject = state.subjects.find((record) => record.id === selected.subjectId);
+      if (!subject) throw new Error("The selected subject is no longer available.");
+
+      const availableMinutes = Number(el.studyAvailableMinutes?.value);
+      const sessionMinutes = Number(el.studySessionMinutes?.value);
+      if (!Number.isFinite(availableMinutes) || availableMinutes <= 0) {
+        throw new Error("Enter the study time you have available in minutes.");
+      }
+      if (!Number.isFinite(sessionMinutes) || sessionMinutes <= 0) {
+        throw new Error("Enter a positive soft session target in minutes.");
+      }
+
+      const breakAfterRaw = String(el.studyBreakAfterMinutes?.value || "").trim();
+      const breakLengthRaw = String(el.studyBreakMinutes?.value || "").trim();
+      if (Boolean(breakAfterRaw) !== Boolean(breakLengthRaw)) {
+        throw new Error("Enter both break settings, or leave both blank.");
+      }
+      const breakAfterMinutes = breakAfterRaw ? Number(breakAfterRaw) : null;
+      const breakLengthMinutes = breakLengthRaw ? Number(breakLengthRaw) : null;
+      if (breakAfterMinutes !== null &&
+          (!Number.isFinite(breakAfterMinutes) || breakAfterMinutes <= 0 ||
+           !Number.isFinite(breakLengthMinutes) || breakLengthMinutes <= 0)) {
+        throw new Error("Break settings must be positive numbers of minutes.");
+      }
+
+      const [cards, analyses, profileRecord, etaHistory] = await Promise.all([
+        getDueCardsForDeck(subject.key, { limit: 999 }),
+        getDueAnalysisNodesForSubject(subject.key, { limit: 999 }),
+        typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null),
+        typeof getMemoryEtaHistory === "function" ? getMemoryEtaHistory() : Promise.resolve([])
+      ]);
+      const durationEstimateByQuestionId = buildQuestionDurationEstimates(selected.subjectId);
+      const plan = buildMixedLearningSessionPlan({
+        memoryCards: cards || [],
+        memoryAnalyses: analyses || [],
+        memoryUserProfile: profileRecord?.profile || {},
+        memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
+        questions: state.questions,
+        attempts: state.attempts,
+        examScope: {
+          subjectId: selected.subjectId,
+          topicIds: selected.topicIds,
+          specificationRefs: selected.specificationRefs,
+          paperId: selected.paperId
+        },
+        examMode: selected.mode,
+        durationEstimateByQuestionId,
+        selfReportedAvailableMs: availableMinutes * 60000,
+        sessionTargetMs: sessionMinutes * 60000,
+        maxContinuousStudyMs: breakAfterMinutes == null ? null : breakAfterMinutes * 60000,
+        recoveryBreakMs: breakLengthMinutes == null ? null : breakLengthMinutes * 60000,
+        now: Date.now()
+      });
+
+      state.mixedMemoryRecords = [...(cards || []), ...(analyses || [])];
+      state.mixedPlan = plan;
+      renderMixedSessionPreview();
+      setStatus("Mixed study session preview built.");
+    } catch (error) {
+      clearMixedSessionPreview();
+      setStatus(error.message || "Could not build the mixed study session.", true);
     }
   }
 
