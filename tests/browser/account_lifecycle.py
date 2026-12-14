@@ -555,6 +555,99 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await context.close()
 
 
+async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url):
+    account_id = "browser-e2e-scheduler"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "scheduler@example.test",
+            "name": "Scheduler Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    subject = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const biology = await db.addSubject({ name: "Biology", level: "A-level" });
+          await db.addCard({
+            id: "scheduler-biology-card",
+            front: "What is active transport?",
+            back: "Movement against a concentration gradient using energy.",
+            deck: biology.key,
+            priority: 5,
+            meta: {
+              nextReview: 0,
+              U: 0.8,
+              S: 0.7,
+              D: 2,
+              reviewCount: 1,
+              recentGrades: ["didnt_know"]
+            }
+          });
+          return { id: biology.id, key: biology.key };
+        }"""
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerSubject").select_option(subject["id"])
+    await page.locator("#schedulerActivities").select_option("memory-only")
+    await page.locator("#schedulerAvailable").fill("25")
+    await page.locator("#schedulerTarget").fill("10")
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        timeout=15_000
+    )
+
+    saved_before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllLearningSessions();
+        }"""
+    )
+    assert len(saved_before) == 1, saved_before
+    assert saved_before[0]["status"] == "ready", saved_before
+    assert saved_before[0]["items"][0]["targetId"] == "scheduler-biology-card", saved_before
+
+    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerRunnerPanel')?.hidden === false",
+        timeout=10_000
+    )
+    active = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions[0];
+        }"""
+    )
+    assert active["status"] == "active", active
+    assert active["phase"] == "first-pass", active
+
+    # A page reload must restore the in-flight session from account-owned storage.
+    await page.reload()
+    await assert_ready(page, account_id)
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
+    runner_text = await page.locator("#schedulerRunner").inner_text()
+    assert "What is active transport?" in runner_text, runner_text
+    assert "first-pass" in runner_text, runner_text
+    assert not browser_errors, browser_errors
+    print("PASS: Scheduler builds, persists and resumes an account-owned micro-session")
+
+    await context.close()
+
+
 async def test_cross_tab_account_switch(browser, base_url):
     account_a = "browser-e2e-tab-a"
     account_b = "browser-e2e-tab-b"
@@ -819,6 +912,7 @@ async def main():
             try:
                 await test_account_activation(browser, base_url)
                 await test_exam_question_capture_and_attempt_history(browser, base_url)
+                await test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
                 await test_cross_tab_account_switch(browser, base_url)
                 await test_guest_signout_during_activation(browser, base_url)
                 await test_interrupted_restore_resumes(browser, base_url)
