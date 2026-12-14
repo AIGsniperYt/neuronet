@@ -83,7 +83,7 @@ export async function initMemoryTool(deps, context = {}) {
     deleteHeap
   } = deps;
 
-  const { subject: contextSubject, cardId: contextCardId, heapId: contextHeapId, createDeck, quickAdd } = context;
+  const { subject: contextSubject, cardId: contextCardId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
 
   const SIDEBAR_MODES = {
     FOCUS: "focus",
@@ -1935,7 +1935,7 @@ export async function initMemoryTool(deps, context = {}) {
       return;
     }
 
-    state.session.sessionId = crypto.randomUUID();
+    state.session.sessionId = contextSessionId || crypto.randomUUID();
     state.flashcards = [];
     state.currentIndex = 0;
     state.isFlipped = false;
