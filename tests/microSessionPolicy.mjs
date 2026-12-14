@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import {
+  resolveDailyStudyBudget,
+  buildMicroSessionPlan,
+  resolveRecoveryBreak
+} from "../src/tools/microSessionPolicy.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+  try { fn(); passed += 1; console.log("[PASS] " + name); }
+  catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+export async function run() {
+  const minute = 60 * 1000;
+
+  check("self-reported availability is the hard ceiling and history is a soft anchor", () => {
+    const budget = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 60 * minute,
+      historicalDailySamples: [30, 40, 50, 60].map(value => ({ productiveStudyMs: value * minute })),
+      stretchRatio: 0.25
+    });
+    assert.equal(budget.selfReportedAvailableMs, 60 * minute);
+    assert.equal(budget.historicalMedianMs, 45 * minute);
+    assert.equal(budget.suggestedStudyMs, 48.75 * minute);
+    assert.equal(budget.basis, "reported-availability-with-observed-capacity");
+  });
+
+  check("thin history does not pretend to know typical capacity", () => {
+    const budget = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 25 * minute,
+      historicalDailySamples: [10, 30].map(value => value * minute)
+    });
+    assert.equal(budget.suggestedStudyMs, 25 * minute);
+    assert.equal(budget.confidence, "self-reported");
+  });
+
+  check("without a self-report, enough history can provide a provisional target", () => {
+    const budget = resolveDailyStudyBudget({
+      historicalDailySamples: [20, 30, 40, 50].map(value => value * minute)
+    });
+    assert.equal(budget.suggestedStudyMs, 35 * minute);
+    assert.equal(budget.basis, "observed-capacity");
+  });
+
+  check("mixed flashcard and exam-question candidates form small ordered sessions", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 23 * minute,
+      sessionTargetMs: 12 * minute,
+      maxContinuousStudyMs: 12 * minute,
+      recoveryBreakMs: 5 * minute,
+      candidates: [
+        { id: "card-a", kind: "flashcard", estimatedDurationMs: 6 * minute, priorityScore: 4, selectionReason: "Due retrieval." },
+        { id: "question-b", kind: "exam-question", estimatedDurationMs: 7 * minute, priorityScore: 3, selectionReason: "Weak application skill." },
+        { id: "card-c", kind: "flashcard", estimatedDurationMs: 5 * minute, priorityScore: 2 },
+        { id: "question-d", kind: "exam-question", estimatedDurationMs: 5 * minute, priorityScore: 1 }
+      ]
+    });
+    assert.equal(plan.scheduledItemCount, 4);
+    assert.equal(plan.sessions.length, 3);
+    assert.deepEqual(plan.sessions[0].items.map(item => item.id), ["card-a"]);
+    assert.deepEqual(plan.sessions[1].items.map(item => item.id), ["question-b", "card-c"]);
+    assert.equal(plan.breaks.length, 1);
+    assert.equal(plan.breaks[0].afterSessionIndex, 2);
+    assert.equal(plan.estimatedStudyMs, 23 * minute);
+  });
+
+  check("oversized item may form its own session when it fits the daily budget", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 20 * minute,
+      sessionTargetMs: 10 * minute,
+      candidates: [{ id: "long-question", kind: "exam-question", estimatedDurationMs: 15 * minute }]
+    });
+    assert.equal(plan.sessions.length, 1);
+    assert.equal(plan.sessions[0].overTarget, true);
+  });
+
+  check("items beyond the daily budget are deferred with an explicit reason", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 5 * minute,
+      sessionTargetMs: 5 * minute,
+      candidates: [
+        { id: "first", estimatedDurationMs: 4 * minute, priorityScore: 2 },
+        { id: "second", estimatedDurationMs: 3 * minute, priorityScore: 1 }
+      ]
+    });
+    assert.equal(plan.scheduledItemCount, 1);
+    assert.deepEqual(plan.deferred, [{ id: "second", reason: "daily-study-budget-exhausted" }]);
+  });
+
+  check("duplicates are removed and invalid-duration items are not scheduled", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 10 * minute,
+      sessionTargetMs: 10 * minute,
+      candidates: [
+        { id: "same", estimatedDurationMs: 2 * minute },
+        { id: "same", estimatedDurationMs: 3 * minute },
+        { id: "unknown-time", estimatedDurationMs: null }
+      ]
+    });
+    assert.equal(plan.scheduledItemCount, 1);
+  });
+
+  check("recovery can be overridden and the override is recorded", () => {
+    assert.deepEqual(resolveRecoveryBreak({ recommended: true }), {
+      action: "take-break", overrideRecorded: false
+    });
+    assert.deepEqual(resolveRecoveryBreak({ recommended: true, override: "continue" }), {
+      action: "continue", overrideRecorded: true
+    });
+    assert.deepEqual(resolveRecoveryBreak({ recommended: false, override: "continue" }), {
+      action: "continue", overrideRecorded: false
+    });
+  });
+
+  console.log("\nMicro-session policy tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}

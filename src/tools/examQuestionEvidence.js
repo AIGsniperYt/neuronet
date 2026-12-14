@@ -1,0 +1,169 @@
+// Domain-specific evidence for exam-question attempts.
+// Exam marks, marking provenance and multi-part outcomes are not Memory grades.
+
+export const EXAM_QUESTION_EVIDENCE_VERSION = 1;
+export const EXAM_QUESTION_EVIDENCE_MODEL = "exam-question-attempt-v1";
+
+const ATTEMPT_MODES = new Set([
+  "cold-first-attempt",
+  "topic-practice",
+  "paper-practice",
+  "spaced-revisit"
+]);
+const EXPOSURE_STATES = new Set(["unseen", "previously-seen", "unknown"]);
+const MARKING_STATES = new Set(["unmarked", "self-marked", "teacher-marked", "externally-confirmed"]);
+const MARKING_SOURCES = new Set(["learner", "teacher", "official-mark-scheme", "other", "unknown"]);
+
+function finiteNonNegative(value, field) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) throw new TypeError(field + " must be a finite non-negative number.");
+  return n;
+}
+
+function optionalDuration(value, field) {
+  return value == null ? null : finiteNonNegative(value, field);
+}
+
+function optionalScore(value, field) {
+  if (value == null) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 1) {
+    throw new TypeError(field + " must be between 0 and 1.");
+  }
+  return n;
+}
+
+function clonePlain(value) {
+  if (value == null) return value ?? null;
+  return JSON.parse(JSON.stringify(value));
+}
+
+function normalizeMarks(awarded, available, field = "marks") {
+  if (awarded == null && available == null) return { awarded: null, available: null };
+  if (available == null) throw new TypeError(field + ".available is required when marks are supplied.");
+  const max = finiteNonNegative(available, field + ".available");
+  const score = awarded == null ? null : finiteNonNegative(awarded, field + ".awarded");
+  if (score !== null && score > max) throw new RangeError(field + ".awarded cannot exceed available marks.");
+  return { awarded: score, available: max };
+}
+
+function normalizePart(part, index) {
+  if (!part || typeof part !== "object" || Array.isArray(part)) {
+    throw new TypeError("parts[" + index + "] must be an object.");
+  }
+  const partId = String(part.partId || "").trim();
+  if (!partId) throw new TypeError("parts[" + index + "].partId is required.");
+  const marks = normalizeMarks(part.awardedMarks, part.availableMarks, "parts[" + index + "].marks");
+  return {
+    partId,
+    awardedMarks: marks.awarded,
+    availableMarks: marks.available,
+    skillIds: Array.isArray(part.skillIds) ? [...new Set(part.skillIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
+    lostMarkReasons: Array.isArray(part.lostMarkReasons)
+      ? [...new Set(part.lostMarkReasons.map(String).map(s => s.trim()).filter(Boolean))]
+      : []
+  };
+}
+
+/**
+ * Create a privacy-conscious attempt record for one exam question.
+ * Question content remains in its question record; this event stores IDs,
+ * attempt evidence and the context required to interpret it.
+ */
+export function createExamQuestionAttemptEvidence({
+  attemptId,
+  occurredAt = Date.now(),
+  sessionId,
+  questionId,
+  mode = "topic-practice",
+  exposure = "unknown",
+  answeringTimeMs = null,
+  markingDwellMs = null,
+  confidence = null,
+  awardedMarks = null,
+  availableMarks = null,
+  parts = [],
+  markingStatus = "unmarked",
+  markingSource = "unknown",
+  context = {},
+  provenance = {}
+} = {}) {
+  const id = String(attemptId || "").trim();
+  const session = String(sessionId || "").trim();
+  const question = String(questionId || "").trim();
+  if (!id || !session || !question) {
+    throw new TypeError("attemptId, sessionId and questionId are required.");
+  }
+  if (!ATTEMPT_MODES.has(mode)) throw new TypeError("Unsupported exam-question attempt mode.");
+  if (!EXPOSURE_STATES.has(exposure)) throw new TypeError("Unsupported learner exposure state.");
+  if (mode === "cold-first-attempt" && exposure !== "unseen") {
+    throw new TypeError("A cold first attempt requires exposure='unseen'.");
+  }
+  if (!MARKING_STATES.has(markingStatus)) throw new TypeError("Unsupported markingStatus.");
+  if (!MARKING_SOURCES.has(markingSource)) throw new TypeError("Unsupported markingSource.");
+
+  const marks = normalizeMarks(awardedMarks, availableMarks);
+  if (marks.awarded !== null && markingStatus === "unmarked") {
+    throw new TypeError("Marked outcomes require a non-unmarked markingStatus.");
+  }
+  if (marks.awarded === null && markingStatus !== "unmarked") {
+    throw new TypeError("A marked attempt requires awardedMarks and availableMarks.");
+  }
+
+  const normalizedParts = (Array.isArray(parts) ? parts : []).map(normalizePart);
+  const partIds = normalizedParts.map(part => part.partId);
+  if (new Set(partIds).size !== partIds.length) throw new TypeError("Question part IDs must be unique.");
+
+  return {
+    id,
+    schemaVersion: EXAM_QUESTION_EVIDENCE_VERSION,
+    modelVersion: EXAM_QUESTION_EVIDENCE_MODEL,
+    occurredAt: finiteNonNegative(occurredAt, "occurredAt"),
+    sessionId: session,
+    target: { kind: "exam-question", id: question },
+    attempt: { mode, exposure },
+    timing: {
+      // Active answer time only. Marking/review dwell is a separate observation.
+      answeringTimeMs: optionalDuration(answeringTimeMs, "answeringTimeMs"),
+      markingDwellMs: optionalDuration(markingDwellMs, "markingDwellMs")
+    },
+    outcome: {
+      awardedMarks: marks.awarded,
+      availableMarks: marks.available,
+      scoreRatio: marks.awarded === null || marks.available === 0
+        ? null
+        : marks.awarded / marks.available,
+      confidence: optionalScore(confidence, "confidence"),
+      markingStatus,
+      markingSource
+    },
+    parts: normalizedParts,
+    context: {
+      subjectId: String(context.subjectId || ""),
+      qualification: String(context.qualification || ""),
+      examBoard: String(context.examBoard || ""),
+      specificationRefs: Array.isArray(context.specificationRefs)
+        ? [...new Set(context.specificationRefs.map(String).map(s => s.trim()).filter(Boolean))]
+        : [],
+      topicIds: Array.isArray(context.topicIds)
+        ? [...new Set(context.topicIds.map(String).map(s => s.trim()).filter(Boolean))]
+        : [],
+      skillIds: Array.isArray(context.skillIds)
+        ? [...new Set(context.skillIds.map(String).map(s => s.trim()).filter(Boolean))]
+        : [],
+      paperId: String(context.paperId || ""),
+      paperAttemptId: String(context.paperAttemptId || ""),
+      questionNumber: String(context.questionNumber || "")
+    },
+    provenance: {
+      questionSource: String(provenance.questionSource || ""),
+      questionSourceUrl: String(provenance.questionSourceUrl || ""),
+      markSchemeSource: String(provenance.markSchemeSource || ""),
+      markSchemeSourceUrl: String(provenance.markSchemeSourceUrl || "")
+    }
+  };
+}
+
+export function examQuestionEvidenceEqual(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}

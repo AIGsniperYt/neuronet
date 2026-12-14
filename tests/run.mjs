@@ -1,5 +1,5 @@
 // tests/run.mjs — Zero-dependency test runner.
-// Runs the ExamData and tracker test suites and reports exact assertion counts.
+// Runs ExamData, Tracker, Memory and learning-allocation policy suites.
 
 import { run as runIdentity } from "./examdata/identity.mjs";
 import { run as runBoundaries } from "./examdata/boundaries.mjs";
@@ -20,13 +20,17 @@ import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
 import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
 import { run as runSessionProgressPolicy } from "./sessionProgressPolicy.mjs";
 import { run as runLearningEvidence } from "./learningEvidence.mjs";
+import { run as runExamQuestionEvidence } from "./examQuestionEvidence.mjs";
+import { run as runAttemptTimingPolicy } from "./attemptTimingPolicy.mjs";
+import { run as runSessionRepairPolicy } from "./sessionRepairPolicy.mjs";
+import { run as runMicroSessionPolicy } from "./microSessionPolicy.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
 
 async function main() {
   console.log("==================================================");
-  console.log("  EXAMDATA & TRACKER HARNESS RUNNER");
+  console.log("  EXAMDATA & LEARNING POLICY HARNESS");
   console.log("==================================================\n");
 
   let totalPassed = 0;
@@ -52,6 +56,10 @@ async function main() {
     { name: "learnerProfilePolicy", fn: runLearnerProfilePolicy },
     { name: "sessionProgressPolicy", fn: runSessionProgressPolicy },
     { name: "learningEvidence", fn: runLearningEvidence },
+    { name: "examQuestionEvidence", fn: runExamQuestionEvidence },
+    { name: "attemptTimingPolicy", fn: runAttemptTimingPolicy },
+    { name: "sessionRepairPolicy", fn: runSessionRepairPolicy },
+    { name: "microSessionPolicy", fn: runMicroSessionPolicy },
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal }
@@ -63,21 +71,18 @@ async function main() {
       totalPassed += result.passed || 0;
       totalFailed += result.failed || 0;
     } catch (err) {
-      console.error(`\n[FAIL] Suite '${suite.name}' threw an unexpected error:`);
+      console.error("\n[FAIL] Suite '" + suite.name + "' threw an unexpected error:");
       console.error(err);
       totalFailed += 1;
     }
   }
 
   console.log("\n==================================================");
-  console.log(`TOTAL RESULT: ${totalPassed} assertions PASSED, ${totalFailed} FAILED.`);
+  console.log("TOTAL RESULT: " + totalPassed + " assertions PASSED, " + totalFailed + " FAILED.");
   console.log("==================================================");
 
-  if (totalFailed > 0) {
-    process.exit(1);
-  } else {
-    process.exit(0);
-  }
+  if (totalFailed > 0) process.exit(1);
+  else process.exit(0);
 }
 
 main();

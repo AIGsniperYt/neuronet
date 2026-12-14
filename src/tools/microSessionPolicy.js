@@ -1,0 +1,185 @@
+// Explainable daily allocation into small, finite learning sessions.
+// Candidate priority is supplied by the wider learning planner; this module
+// packs mixed learning activities without assuming that every item is a card.
+
+function finiteNonNegative(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function candidateOrder(a, b) {
+  const scoreDelta = (Number(b.priorityScore) || 0) - (Number(a.priorityScore) || 0);
+  if (scoreDelta) return scoreDelta;
+  const aDue = a.dueAt == null || a.dueAt === "" ? Infinity : Number(a.dueAt);
+  const bDue = b.dueAt == null || b.dueAt === "" ? Infinity : Number(b.dueAt);
+  const normalizedADue = Number.isFinite(aDue) ? aDue : Infinity;
+  const normalizedBDue = Number.isFinite(bDue) ? bDue : Infinity;
+  if (normalizedADue !== normalizedBDue) return normalizedADue - normalizedBDue;
+  return String(a.id).localeCompare(String(b.id));
+}
+
+/**
+ * Use self-reported availability as the hard ceiling and observed typical
+ * productive time as a soft anchor. stretchRatio is deliberately configurable.
+ */
+export function resolveDailyStudyBudget({
+  selfReportedAvailableMs = null,
+  historicalDailySamples = [],
+  minHistoryDays = 4,
+  stretchRatio = 0.2
+} = {}) {
+  const reported = finiteNonNegative(selfReportedAvailableMs);
+  const validHistory = (Array.isArray(historicalDailySamples) ? historicalDailySamples : [])
+    .map(sample => finiteNonNegative(typeof sample === "number" ? sample : sample?.productiveStudyMs))
+    .filter(value => value !== null && value > 0);
+  const sorted = validHistory.slice().sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const historicalMedian = sorted.length === 0 ? null
+    : (sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+  const requiredHistory = Math.max(1, Math.floor(Number(minHistoryDays) || 4));
+  const enoughHistory = sorted.length >= requiredHistory;
+  const parsedStretch = Number(stretchRatio);
+  const stretch = Number.isFinite(parsedStretch) ? Math.max(0, Math.min(1, parsedStretch)) : 0.2;
+
+  let suggestedStudyMs = null;
+  let basis = "unavailable";
+  if (reported !== null && enoughHistory && historicalMedian !== null) {
+    suggestedStudyMs = Math.min(
+      reported,
+      historicalMedian + (reported - Math.min(reported, historicalMedian)) * stretch
+    );
+    basis = "reported-availability-with-observed-capacity";
+  } else if (reported !== null) {
+    suggestedStudyMs = reported;
+    basis = "self-reported-availability";
+  } else if (enoughHistory && historicalMedian !== null) {
+    suggestedStudyMs = historicalMedian;
+    basis = "observed-capacity";
+  }
+
+  return {
+    selfReportedAvailableMs: reported,
+    historicalMedianMs: historicalMedian,
+    historyDays: sorted.length,
+    suggestedStudyMs: suggestedStudyMs === null ? null : Math.round(suggestedStudyMs),
+    basis,
+    confidence: enoughHistory ? "historical" : reported !== null ? "self-reported" : "insufficient"
+  };
+}
+
+/**
+ * Allocate candidates into ordered micro-sessions.
+ * Durations are study time only; recovery breaks do not consume the study budget.
+ * Items exceeding the daily budget are deferred, never silently discarded.
+ */
+export function buildMicroSessionPlan({
+  candidates = [],
+  dailyStudyBudgetMs,
+  sessionTargetMs,
+  maxContinuousStudyMs = null,
+  recoveryBreakMs = null,
+  maxItemsPerSession = Infinity
+} = {}) {
+  const budget = finiteNonNegative(dailyStudyBudgetMs);
+  const target = finiteNonNegative(sessionTargetMs);
+  if (budget === null || target === null || budget <= 0 || target <= 0) {
+    throw new TypeError("Positive dailyStudyBudgetMs and sessionTargetMs are required.");
+  }
+
+  const seen = new Set();
+  const ordered = (Array.isArray(candidates) ? candidates : [])
+    .filter(item => item && String(item.id || "").trim())
+    .filter(item => {
+      const id = String(item.id).trim();
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
+    .filter(item => finiteNonNegative(item.estimatedDurationMs) !== null
+      && Number(item.estimatedDurationMs) > 0)
+    .slice()
+    .sort(candidateOrder);
+
+  const sessions = [];
+  const deferred = [];
+  let sessionItems = [];
+  let sessionMs = 0;
+  let totalStudyMs = 0;
+  const itemLimit = Number.isFinite(Number(maxItemsPerSession))
+    ? Math.max(1, Math.floor(Number(maxItemsPerSession)))
+    : Infinity;
+
+  const closeSession = () => {
+    if (!sessionItems.length) return;
+    sessions.push({
+      index: sessions.length + 1,
+      items: sessionItems,
+      estimatedStudyMs: sessionMs,
+      overTarget: sessionMs > target
+    });
+    totalStudyMs += sessionMs;
+    sessionItems = [];
+    sessionMs = 0;
+  };
+
+  for (const item of ordered) {
+    const duration = Number(item.estimatedDurationMs);
+    if (totalStudyMs + sessionMs + duration > budget) {
+      deferred.push({ id: String(item.id), reason: "daily-study-budget-exhausted" });
+      continue;
+    }
+
+    const wouldExceedTarget = sessionItems.length > 0
+      && (sessionMs + duration > target || sessionItems.length >= itemLimit);
+    if (wouldExceedTarget) closeSession();
+
+    sessionItems.push({
+      id: String(item.id),
+      kind: String(item.kind || "learning-item"),
+      estimatedDurationMs: duration,
+      priorityScore: Number(item.priorityScore) || 0,
+      selectionReason: String(item.selectionReason || "Selected by the learning planner.")
+    });
+    sessionMs += duration;
+
+    // An item longer than the target is allowed as its own finite session.
+    if (sessionMs >= target || sessionItems.length >= itemLimit) closeSession();
+  }
+  closeSession();
+
+  const breakLimit = finiteNonNegative(maxContinuousStudyMs);
+  const breakDuration = finiteNonNegative(recoveryBreakMs);
+  const breaks = [];
+  if (breakLimit !== null && breakLimit > 0 && breakDuration !== null && breakDuration > 0) {
+    let activeSinceBreak = 0;
+    for (let i = 0; i < sessions.length - 1; i += 1) {
+      activeSinceBreak += sessions[i].estimatedStudyMs;
+      if (activeSinceBreak >= breakLimit) {
+        breaks.push({
+          afterSessionIndex: sessions[i].index,
+          recommendedDurationMs: breakDuration,
+          reason: "sustained-study-recovery"
+        });
+        activeSinceBreak = 0;
+      }
+    }
+  }
+
+  return {
+    sessions,
+    breaks,
+    deferred,
+    scheduledItemCount: sessions.reduce((sum, session) => sum + session.items.length, 0),
+    deferredItemCount: deferred.length,
+    estimatedStudyMs: totalStudyMs,
+    dailyStudyBudgetMs: budget,
+    sessionTargetMs: target
+  };
+}
+
+export function resolveRecoveryBreak({ recommended = false, override = null } = {}) {
+  if (!recommended) return { action: "continue", overrideRecorded: false };
+  if (override === "continue") return { action: "continue", overrideRecorded: true };
+  if (override === "skip") return { action: "skip-break", overrideRecorded: true };
+  return { action: "take-break", overrideRecorded: false };
+}

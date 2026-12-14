@@ -16,6 +16,10 @@ on:
       - "src/tools/memoryPolicy.js"
       - "src/tools/learnerProfilePolicy.js"
       - "src/tools/sessionProgressPolicy.js"
+      - "src/tools/examQuestionEvidence.js"
+      - "src/tools/attemptTimingPolicy.js"
+      - "src/tools/sessionRepairPolicy.js"
+      - "src/tools/microSessionPolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -37,6 +41,10 @@ on:
       - "src/tools/memoryPolicy.js"
       - "src/tools/learnerProfilePolicy.js"
       - "src/tools/sessionProgressPolicy.js"
+      - "src/tools/examQuestionEvidence.js"
+      - "src/tools/attemptTimingPolicy.js"
+      - "src/tools/sessionRepairPolicy.js"
+      - "src/tools/microSessionPolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -68,6 +76,10 @@ jobs:
           node --input-type=module --check < src/tools/memoryPolicy.js
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
+          node --input-type=module --check < src/tools/examQuestionEvidence.js
+          node --input-type=module --check < src/tools/attemptTimingPolicy.js
+          node --input-type=module --check < src/tools/sessionRepairPolicy.js
+          node --input-type=module --check < src/tools/microSessionPolicy.js
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
