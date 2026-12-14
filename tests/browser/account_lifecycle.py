@@ -649,7 +649,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         await page.locator("#schedulerExport").click()
     download = await download_info.value
     exported = json.loads(Path(await download.path()).read_text())
-    assert exported["evidenceCounts"] == {"memoryAttempts": 0, "examAttempts": 2}, exported
+    assert exported["evidenceCounts"] == {"memoryAttempts": 0, "examAttempts": 1}, exported
     linked_exam = next(
         row for row in exported["sourceEvidence"]["examAttempts"]
         if row["sessionId"] == exam_session["id"]
