@@ -61,6 +61,22 @@
           <option value="exam-only">Exam questions only</option>
         </select>
       </label>
+      <label class="scheduler-field">Exam-question selection
+        <select id="schedulerExamMode">
+          <option value="mixed">Balanced priorities</option>
+          <option value="coverage">Untouched coverage</option>
+          <option value="weakness">Recent weaknesses</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Topic IDs (optional)
+        <input id="schedulerTopicIds" type="text" placeholder="e.g. membranes, transport">
+      </label>
+      <label class="scheduler-field">Specification references (optional)
+        <input id="schedulerSpecificationRefs" type="text" placeholder="e.g. 3.1.4, 3.1.5">
+      </label>
+      <label class="scheduler-field">Paper ID (optional)
+        <input id="schedulerPaperId" type="text" placeholder="Restrict practice to one paper">
+      </label>
       <label class="scheduler-field">Study time available (minutes)
         <input id="schedulerAvailable" type="number" min="1" step="1" value="45">
       </label>
@@ -74,7 +90,7 @@
         <input id="schedulerBreakLength" type="number" min="1" step="1" placeholder="e.g. 10">
       </label>
     </div>
-    <p class="scheduler-note">Exam practice is selected within the chosen subject. Duration estimates use observed question/skill/subject timing where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Productive-capacity calibration will become more personalised as NeuroNet accumulates reliable daily-work history.</p>
+    <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Productive-capacity calibration will become more personalised as NeuroNet accumulates reliable daily-work history.</p>
     <div class="scheduler-actions">
       <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build my learning plan</button>
       <button type="button" class="scheduler-btn subtle" id="schedulerRefresh">Refresh saved sessions</button>
