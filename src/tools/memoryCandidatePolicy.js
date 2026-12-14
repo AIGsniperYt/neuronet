@@ -2,7 +2,7 @@
 // Ordering reuses the existing S/D/U priority function; this module does not
 // mutate memory state, alter review dates or replace the live Memory route.
 
-import { explainMemoryPriority, getUserLearningPhase } from "./memoryPolicy.js";
+import { DEFAULT_MEMORY_PHASE_THRESHOLDS, explainMemoryPriority, getUserLearningPhase } from "./memoryPolicy.js";
 import { getMemoryStateFromMeta } from "./memoryState.js";
 import { estimateCardsMs } from "./sessionEta.js";
 
@@ -22,7 +22,7 @@ function mappedEstimate(mapping, id) {
   return mapping && typeof mapping === "object" ? mapping[id] : undefined;
 }
 
-function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstimate, etaHistory) {
+function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstimate, etaHistory, evidenceReferences = []) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new TypeError("Memory " + kind + " records must be objects.");
   }
@@ -98,11 +98,18 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
         confidence: finite(memoryState.confidence)
       },
       phaseSettings: {
-        phaseThresholds: userProfile.phaseThresholds
-          ? { ...userProfile.phaseThresholds }
-          : null,
+        phaseThresholds: {
+          ...DEFAULT_MEMORY_PHASE_THRESHOLDS,
+          ...(userProfile.phaseThresholds || {})
+        },
         expectedTrialsToMastery: finite(userProfile.expectedTrialsToMastery)
       },
+      evidenceReferences: evidenceReferences.map((evidence) => ({
+        id: String(evidence.id || ""),
+        occurredAt: Number(evidence.occurredAt) || null,
+        grade: String(evidence.outcome?.grade || ""),
+        modelVersion: String(evidence.provenance?.modelVersion || "")
+      })),
       rawScore: priorityDecision.rawScore,
       normalizationFactor: priorityDecision.normalizationFactor,
       score: priorityDecision.score,
@@ -133,6 +140,8 @@ export function buildMemoryReviewCandidates({
   userProfile = {},
   etaHistory = [],
   durationEstimateByItemId = {},
+  evidence = [],
+  evidenceLimit = 6,
   heapSize = null
 } = {}) {
   if (!Array.isArray(cards) || !Array.isArray(analyses) || !Array.isArray(etaHistory)) {
@@ -154,6 +163,18 @@ export function buildMemoryReviewCandidates({
   const effectiveHeapSize = heapSize == null
     ? all.length
     : Math.max(0, Number(heapSize) || 0);
+  const evidenceByTarget = new Map();
+  const limit = Math.max(1, Math.min(50, Math.floor(Number(evidenceLimit) || 6)));
+  for (const record of Array.isArray(evidence) ? evidence : []) {
+    const id = String(record?.target?.id || record?.targetId || "").trim();
+    if (!id) continue;
+    const rows = evidenceByTarget.get(id) || [];
+    rows.push(record);
+    evidenceByTarget.set(id, rows);
+  }
+  for (const rows of evidenceByTarget.values()) {
+    rows.sort((left, right) => Number(right.occurredAt || 0) - Number(left.occurredAt || 0));
+  }
 
   const candidates = [];
   const futureCount = { cards: 0, analyses: 0 };
@@ -167,7 +188,8 @@ export function buildMemoryReviewCandidates({
         effectiveHeapSize,
         userProfile,
         estimate,
-        etaHistory
+        etaHistory,
+        (evidenceByTarget.get(record.id) || []).slice(0, limit)
       );
       if (!candidate) {
         futureCount[kind === "card" ? "cards" : "analyses"] += 1;
