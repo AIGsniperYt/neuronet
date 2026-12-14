@@ -204,7 +204,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderDecisionTrace(item) {
-    const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons : [];
+    const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons :
+      Array.isArray(item?.reasons) ? item.reasons : [];
     const inputs = item?.decisionInputs;
     if (!reasons.length && !inputs) return "";
     const rows = reasons.map((reason) =>
@@ -357,20 +358,34 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     if (plan.unestimated.length) {
       blocks.push('<article class="scheduler-session-card"><strong>Needs a duration estimate</strong>' +
-        plan.unestimated.map((item) =>
-          '<div class="scheduler-session-item"><strong>' +
-          escapeHtml(item.activity === "exam-question"
-            ? itemLabel({activity:"exam-question",targetId:item.sourceId})
-            : itemLabel({activity:"memory",kind:item.kind,targetId:item.sourceId})) +
-          '</strong><span>Not packed into a timed session</span></div>'
-        ).join("") + "</article>");
+        plan.unestimated.map((item) => {
+          const title = itemLabel({
+            activity: item.activity,
+            kind: item.kind,
+            targetId: item.sourceId
+          });
+          return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
+            '</strong><span>Not packed into a timed session</span></div>' +
+            '<div class="scheduler-note">' + escapeHtml(item.selectionReason || item.reason || "No trustworthy duration estimate yet.") + "</div>" +
+            renderDecisionTrace(item);
+        }).join("") + "</article>");
     }
     if (plan.deferred.length) {
       blocks.push('<article class="scheduler-session-card"><strong>Deferred by available time</strong>' +
-        plan.deferred.map((item) =>
-          '<div class="scheduler-session-item"><strong>' + escapeHtml(item.id) +
-          '</strong><span>Remaining budget is insufficient</span></div>'
-        ).join("") + "</article>");
+        plan.deferred.map((item) => {
+          const isExam = String(item.id).startsWith("exam-question:");
+          const targetId = String(item.id).slice(isExam ? "exam-question:".length : "memory:".length);
+          const title = itemLabel({
+            activity: isExam ? "exam-question" : "memory",
+            kind: item.kind,
+            targetId
+          });
+          return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
+            '</strong><span>' + escapeHtml(item.reason || "Deferred") + " · ~" +
+            escapeHtml(durationLabel(item.estimatedDurationMs)) + "</span></div>" +
+            '<div class="scheduler-note">' + escapeHtml(item.selectionReason || "Selected but did not fit the available study budget.") + "</div>" +
+            renderDecisionTrace(item);
+        }).join("") + "</article>");
     }
     el.planList.innerHTML = blocks.join("") || '<div class="scheduler-empty">No activities were eligible for this plan. Check the selected subject, due work and question scope.</div>';
   }
