@@ -687,6 +687,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const estimatedDurationMs = card
         ? estimateCardsMs({ cards: 1, records: state.etaHistory || [] })
         : memoryDurationEstimates[obligation.targetId] ?? null;
+      const durationSource = card
+        ? ((state.etaHistory || []).some((entry) =>
+            Number(entry?.actualMs) > 0 && Number(entry?.graded ?? entry?.cards ?? 0) > 0
+          ) ? "observed-session-pace" : "default-card-prior")
+        : estimatedDurationMs == null ? "unavailable" : "repeated-exact-item-history";
       memoryCandidates.push({
         id: obligation.targetId,
         kind: card ? "flashcard" : "analysis",
@@ -695,6 +700,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         estimatedDurationMs,
         futureObligation: true,
         futureObligationSources: obligation.sourceSessionIds,
+        reasons: [{
+          code: "future-obligation",
+          label: "Unresolved work carried forward from an earlier learning session",
+          contribution: 0,
+          rawContribution: 0
+        }],
+        decisionInputs: {
+          model: "future-obligation-requeue",
+          policyVersion: 1,
+          targetId: obligation.targetId,
+          sourceSessionIds: [...obligation.sourceSessionIds],
+          originalReason: obligation.reason,
+          originalCreatedAt: obligation.createdAt,
+          planningScope: {
+            subjectId: subject.id,
+            subjectKey: subject.key
+          },
+          durationEstimate: {
+            estimatedMs: estimatedDurationMs,
+            source: durationSource
+          }
+        },
         selectionReason: "Future obligation: " + obligation.reason
       });
     }
