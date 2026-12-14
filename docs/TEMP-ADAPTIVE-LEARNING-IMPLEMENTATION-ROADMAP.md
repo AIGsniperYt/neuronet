@@ -9,7 +9,7 @@
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
-**Latest baseline check:** 14 December 2026, PR head f0b0bacd2f09e617bfb68c21fdb6e1c1019e5951. Frontend syntax/model and IndexedDB workflow steps passed, but the real-browser account-lifecycle job failed at the Memory-only mixed-preview assertion (tests/browser/account_lifecycle.py:504, expected the seeded active-transport card in the rendered preview). Qt Linux package workflow passed. Treat the PR's previous all-green validation summary as stale until this failure is fixed and a new head has green checks.
+**Latest code-baseline check:** 14 December 2026, code commit f0b0bacd2f09e617bfb68c21fdb6e1c1019e5951 (the branch subsequently advanced with a roadmap-only documentation commit, 0eccadf94d721085d180bcd768c28e2b60c61f72). Frontend syntax/model and IndexedDB workflow steps passed, but the real-browser account-lifecycle job failed at the Memory-only mixed-preview assertion (tests/browser/account_lifecycle.py:504, expected the seeded active-transport card in the rendered preview). Qt Linux package workflow passed. Treat the PR's previous all-green validation summary as stale until this failure is fixed and a new code head has green checks.
 
 ---
 
@@ -133,6 +133,28 @@ The agreed implementation tranche from that message was:
 The intended deliverable is a reviewable engineering tranche containing independent policies, simulation/regression coverage and safe integration where justified. Stop at unresolved consequential policy choices rather than silently inventing behaviour. Major UI redesigns and data-format changes require separate scrutiny. The main branch stays untouched; no merge or deployment without explicit approval.
 
 **Implementation sequencing clarification:** simulation is not merely a final polish phase. Each new nontrivial allocation, recovery or reinforcement policy should pass scenario tests before live integration. The final integrated evaluation phase remains necessary as well; it does not replace these earlier policy gates.
+
+## 1.6 Two distinct question-entry paths
+
+The owner clarified that question capture has two user-facing paths with ornamental names (the exact names have not been recovered, so do not invent them). They are about how the learner enters question-bank material, not about two PDF-ingestion workflows.
+
+**Path A — capture and learn in the same sitting**
+- Capture the question and available marks.
+- When explicitly identified as unseen, offer an immediate timed first attempt.
+- Use one minute per mark as an editable initial target, not a universal timing formula.
+- Let the learner attempt the question before requiring optional metadata or a complete mark-scheme entry.
+- Afterwards, add/reveal the mark scheme, self-mark and record marks awarded/available, timing, confidence and any useful review notes.
+
+**Path B — record learning that has already happened**
+- Capture the question and its mark scheme without forcing an immediate cold attempt.
+- Record the previous result and any known attempt history/details.
+- Preserve known historical dates and context; unknown dates/details must remain unknown rather than being assigned the current date or guessed.
+- Never misrepresent an already-seen question as unseen or as a cold first attempt.
+
+These paths are distinct from the older document-ingestion workflows: high-precision Paper Capture and bulk question-pack/PDF import. Do not collapse either pair into one generic importer.
+
+**Current PR #24 boundary:** the branch supports the cold capture-and-first-attempt flow and stores the capture exposure declaration. It does not yet provide full retrospective attempt import with known historical dates/details, nor PDF/image attachments and extraction. Track that as an explicit remaining acceptance item under issue #23; do not call the two-path workflow complete merely because previously-seen exposure can be recorded.
+
 
 
 ---
