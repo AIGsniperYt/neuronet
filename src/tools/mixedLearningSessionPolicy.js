@@ -5,6 +5,7 @@
 
 import { resolveDailyStudyBudget, buildMicroSessionPlan } from "./microSessionPolicy.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
+import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -103,7 +104,12 @@ function classifyExamCandidates(candidates) {
  * are returned explicitly for later timing calibration.
  */
 export function buildMixedLearningSessionPlan({
-  memoryCandidates = [],
+  memoryCandidates = null,
+  memoryCards = [],
+  memoryAnalyses = [],
+  memoryUserProfile = {},
+  memoryEtaHistory = [],
+  memoryDurationEstimateByItemId = {},
   questions = [],
   attempts = [],
   examScope = {},
@@ -123,7 +129,20 @@ export function buildMixedLearningSessionPlan({
   maxItemsPerSession = Infinity,
   now = Date.now()
 } = {}) {
-  const memory = normalizeMemoryCandidates(memoryCandidates);
+  const memorySelection = memoryCandidates == null
+    ? buildMemoryReviewCandidates({
+        cards: memoryCards,
+        analyses: memoryAnalyses,
+        now,
+        userProfile: memoryUserProfile,
+        etaHistory: memoryEtaHistory,
+        durationEstimateByItemId: memoryDurationEstimateByItemId
+      })
+    : null;
+  const selectedMemoryCandidates = memoryCandidates == null
+    ? memorySelection.candidates
+    : memoryCandidates;
+  const memory = normalizeMemoryCandidates(selectedMemoryCandidates);
   if (!Array.isArray(questions)) {
     throw new TypeError("questions must be an array.");
   }
@@ -176,12 +195,13 @@ export function buildMixedLearningSessionPlan({
   return {
     policyVersion: 1,
     budget,
+    memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
     breaks: plan.breaks,
     deferred: plan.deferred,
     unestimated: [...memory.unestimated, ...exam.unestimated],
     candidateCounts: {
-      memory: memoryCandidates.length,
+      memory: selectedMemoryCandidates.length,
       examQuestions: examCandidates.length,
       scheduled: candidates.length,
       unestimated: memory.unestimated.length + exam.unestimated.length,
