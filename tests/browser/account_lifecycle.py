@@ -644,8 +644,24 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         exam_session["id"]
     )
     assert exam_completed["items"][0]["firstPass"]["outcome"] == "correct", exam_completed
+
+    async with page.expect_download() as download_info:
+        await page.locator("#schedulerExport").click()
+    download = await download_info.value
+    exported = json.loads(Path(await download.path()).read_text())
+    assert exported["evidenceCounts"] == {"memoryAttempts": 0, "examAttempts": 2}, exported
+    linked_exam = next(
+        row for row in exported["sourceEvidence"]["examAttempts"]
+        if row["sessionId"] == exam_session["id"]
+    )
+    assert linked_exam["outcome"]["awardedMarks"] == 3, linked_exam
+    assert linked_exam["outcome"]["availableMarks"] == 3, linked_exam
+    assert linked_exam["outcome"]["confidence"] == 1, linked_exam
+    assert linked_exam["parts"][0]["awardedMarks"] == 2, linked_exam
+    assert "responseText" not in linked_exam and "reviewNotes" not in linked_exam, linked_exam
     assert not browser_errors, browser_errors
     print("PASS: exam attempts retain marks and confidence and complete Scheduler sessions end-to-end")
+    print("PASS: audit export includes marks, parts and confidence but omits written responses")
     print("PASS: question capture, mixed exam/Memory preview and Memory-only preview")
 
     await context.close()
