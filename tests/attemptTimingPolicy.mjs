@@ -3,7 +3,8 @@ import {
   isTrustworthyTimingSample,
   summarizeTimingHistory,
   estimateQuestionDurationMs,
-  interpretQuestionTimingChange
+  interpretQuestionTimingChange,
+  estimateMemoryActivityDurations
 } from "../src/tools/attemptTimingPolicy.js";
 
 let passed = 0;
@@ -95,6 +96,20 @@ export async function run() {
       baselineScoreRatios: [0.8, 0.8]
     });
     assert.equal(thin.acknowledgement, null);
+  });
+
+  check("analysis activity estimates require repeated exact-item elapsed-time evidence", () => {
+    const estimates = estimateMemoryActivityDurations([
+      { target: { kind: "analysis", id: "analysis-a" }, outcome: { responseTimeMs: 5000, answerReviewDwellMs: 2000 } },
+      { target: { kind: "analysis", id: "analysis-a" }, outcome: { responseTimeMs: 7000, answerReviewDwellMs: 1000 } },
+      { target: { kind: "analysis", id: "analysis-b" }, outcome: { responseTimeMs: 8000, answerReviewDwellMs: 2000 } },
+      { target: { kind: "card", id: "card-a" }, outcome: { responseTimeMs: 4000, answerReviewDwellMs: 1000 } },
+      { target: { kind: "analysis", id: "analysis-c" }, outcome: { responseTimeMs: 200, answerReviewDwellMs: 0 } }
+    ]);
+    assert.equal(estimates["analysis-a"], 7500);
+    assert.equal(estimates["analysis-b"], undefined);
+    assert.equal(estimates["analysis-c"], undefined);
+    assert.equal(estimates["card-a"], undefined);
   });
 
   console.log("\nAttempt timing policy tests: " + passed + " passed, " + failed + " failed.");
