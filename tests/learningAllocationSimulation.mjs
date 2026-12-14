@@ -139,7 +139,7 @@ check("limited availability stays a hard ceiling and leaves excess work explicit
   assert.ok(result.estimatedStudyMs <= 6 * minute);
   assert.equal(result.candidateCounts.scheduledItems, 1);
   assert.equal(result.deferred.length, 2);
-  assert.equal(result.deferredItemCount, 2);
+  assert.equal(result.candidateCounts.deferred, 2);
 });
 
 check("more availability permits additional useful sessions without changing item identity", () => {
