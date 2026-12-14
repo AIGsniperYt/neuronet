@@ -371,6 +371,10 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
     await page.locator('#eqAttemptForm button[type="submit"]').click()
     await page.get_by_text("2 / 3 marks · 67%").wait_for(state="visible", timeout=15_000)
+    await page.locator(".eq-attempt-response summary").click()
+    history_text = await page.locator(".eq-attempt-response").inner_text()
+    assert "ATP hydrolysis releases energy" in history_text, history_text
+    assert "transport protein more precisely" in history_text, history_text
 
     await page.locator("#eqBuildPracticeQueue").click()
     assert "No questions in this scope" in await page.locator("#eqPracticeSummary").inner_text()
