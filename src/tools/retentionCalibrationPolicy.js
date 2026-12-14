@@ -140,7 +140,7 @@ export function evaluateRetentionPrediction({
   prediction,
   observedRecallProbability,
   observedAt = Date.now(),
-  evidenceWeight = 0.6,
+  evidenceWeight,
   evidenceSource = "learner-reported",
   maximumTimingDriftMs = DEFAULT_RETENTION_CALIBRATION_OPTIONS.maximumTimingDriftMs
 } = {}) {
@@ -158,6 +158,7 @@ export function evaluateRetentionPrediction({
   const drift = observedTime - scheduledFor;
   const comparable = Math.abs(drift) <= maximumDrift;
   const observed = probability(observedRecallProbability, "observedRecallProbability");
+  if (!Number.isFinite(weight)) throw new TypeError("evidenceWeight is required and must be between 0 and 1.");
 
   return {
     schemaVersion: 1,
@@ -226,8 +227,16 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
     throw new Error("This retention prediction has already been processed.");
   }
 
+  const reportedError = evaluation.predictionError == null
+    ? null
+    : finite(evaluation.predictionError, "predictionError");
+  const expectedError = Number(evaluation.observedRecallProbability) -
+    Number(evaluation.predictedRecallProbability);
+  if (reportedError !== null && Math.abs(reportedError - expectedError) > 1e-8) {
+    throw new Error("Prediction error must equal observed minus predicted recall probability.");
+  }
   const comparable = evaluation.comparable === true &&
-    evaluation.predictionError != null &&
+    reportedError !== null &&
     Number(evaluation.evidenceWeight) > 0;
   const observedAt = nonNegativeTime(evaluation.observedAt, "observedAt");
   const previousMultiplier = finite(state.intervalMultiplier, "intervalMultiplier");
@@ -252,7 +261,7 @@ export function updateRetentionCalibration(state, evaluation, options = {}) {
     observedRecallProbability: probability(
       evaluation.observedRecallProbability, "observedRecallProbability"
     ),
-    predictionError: comparable ? finite(evaluation.predictionError, "predictionError") : null,
+    predictionError: comparable ? reportedError : null,
     evidenceWeight: comparable ? probability(evaluation.evidenceWeight, "evidenceWeight") : 0,
     evidenceSource: String(evaluation.evidenceSource || "unknown"),
     timingDriftMs: finite(evaluation.timingDriftMs, "timingDriftMs"),
