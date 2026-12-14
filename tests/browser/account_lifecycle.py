@@ -755,6 +755,13 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert planning["capacityHistoryDays"] == 4, planning
     assert planning["capacityBasis"] == "reported-availability-with-observed-capacity", planning
     assert planning["observedCapacityMedianMs"] == 7500, planning
+    capacity_samples = planning["historicalDailySamples"]
+    assert len(capacity_samples) == 4, capacity_samples
+    assert all(sample["evidenceCount"] == 1 for sample in capacity_samples), capacity_samples
+    assert sorted(sample["productiveStudyMs"] for sample in capacity_samples) == [7000, 7000, 8000, 8500], capacity_samples
+    assert sum(sample["memoryAnsweringMs"] for sample in capacity_samples) == 26000, capacity_samples
+    assert sum(sample["memoryReviewMs"] for sample in capacity_samples) == 4500, capacity_samples
+    assert sum(sample["productiveStudyMs"] for sample in capacity_samples) == 30500, capacity_samples
     saved_item_ids = {item["targetId"] for item in saved_before[0]["items"]}
     assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
 
