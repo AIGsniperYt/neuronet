@@ -39,5 +39,6 @@ There is **not yet a maintained live-network acceptance suite** for real board a
 ## Learning-allocation policy scope
 
 - `node tests/learningSessionLifecycle.mjs` — finite, resumable mixed-session first pass, uncertainty-aware shuffled repair, bounded retries and future obligations.
+- `node tests/learningAllocationSimulation.mjs` — deterministic synthetic learner scenarios for exam/Memory balance, availability, session distribution, recovery, uncertainty repair, unestimated work and reproducibility.
 
 The learning-allocation suites cover pure policies and the local question-bank persistence boundary. A first manual question capture/attempt UI is now integrated and exercised by the Playwright account lifecycle suite; attachment ingestion remains outstanding. Live adaptive selection, Today integration, Memory session stopping and micro-session UI remain outstanding. The backend Worker allowlist change is in draft PR #10; no deployed cloud round-trip is claimed. See \`docs/LEARNING-ALLOCATION-ARCHITECTURE.md\` for the intended boundaries and next integration work.
