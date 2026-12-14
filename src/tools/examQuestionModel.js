@@ -1,6 +1,6 @@
 // Canonical, account-owned exam-question record model.
-// Prompt and mark-scheme content live once on the question; attempts refer to
-// the immutable contentVersion they were assessed against.
+// Assessment content is versioned and old versions are retained so historical
+// attempts remain interpretable after the question or mark scheme is edited.
 
 export const EXAM_QUESTION_RECORD_SCHEMA_VERSION = 1;
 
@@ -36,20 +36,60 @@ function positiveVersion(value, field) {
   return version;
 }
 
-function normalizePart(part, index) {
+function normalizePart(part, index, { historical = false } = {}) {
   if (!part || typeof part !== "object" || Array.isArray(part)) {
     throw new TypeError("parts[" + index + "] must be an object.");
   }
   const id = text(part.id ?? part.partId ?? ("part-" + (index + 1))).trim();
   if (!id) throw new TypeError("parts[" + index + "].id is required.");
-  return {
+  const normalized = {
     id,
     label: text(part.label),
     prompt: text(part.prompt),
     marks: optionalNonNegative(part.marks, "parts[" + index + "].marks"),
-    markScheme: text(part.markScheme),
-    topicIds: stringList(part.topicIds),
-    skillIds: stringList(part.skillIds)
+    markScheme: text(part.markScheme)
+  };
+  if (!historical) {
+    normalized.topicIds = stringList(part.topicIds);
+    normalized.skillIds = stringList(part.skillIds);
+  }
+  return normalized;
+}
+
+function normalizeParts(parts, label = "parts", options = {}) {
+  const normalized = (Array.isArray(parts) ? parts : []).map((part, index) =>
+    normalizePart(part, index, options)
+  );
+  const ids = normalized.map((part) => part.id);
+  if (new Set(ids).size !== ids.length) {
+    throw new TypeError(label + " IDs must be unique.");
+  }
+  return normalized;
+}
+
+function normalizeProvenance(provenance = {}) {
+  return {
+    questionSource: text(provenance.questionSource).trim(),
+    questionSourceLabel: text(provenance.questionSourceLabel).trim(),
+    questionSourceUrl: text(provenance.questionSourceUrl).trim(),
+    markSchemeSource: text(provenance.markSchemeSource).trim(),
+    markSchemeSourceLabel: text(provenance.markSchemeSourceLabel).trim(),
+    markSchemeSourceUrl: text(provenance.markSchemeSourceUrl).trim()
+  };
+}
+
+export function createExamQuestionContentSnapshot(question, version = question?.contentVersion ?? 1) {
+  if (!question || typeof question !== "object" || Array.isArray(question)) {
+    throw new TypeError("A question record is required to create a content snapshot.");
+  }
+  const parts = normalizeParts(question.parts, "historical part", { historical: true });
+  return {
+    version: positiveVersion(version, "content snapshot version"),
+    prompt: text(question.prompt),
+    markScheme: text(question.markScheme),
+    totalMarks: optionalNonNegative(question.totalMarks, "totalMarks"),
+    parts,
+    provenance: normalizeProvenance(question.provenance)
   };
 }
 
@@ -69,11 +109,34 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
   const updatedAt = finiteNonNegative(input.updatedAt ?? timestamp, "updatedAt");
   const contentVersion = positiveVersion(input.contentVersion, "contentVersion");
   const totalMarks = optionalNonNegative(input.totalMarks, "totalMarks");
-  const parts = (Array.isArray(input.parts) ? input.parts : []).map(normalizePart);
-  const partIds = parts.map((part) => part.id);
-  if (new Set(partIds).size !== partIds.length) {
-    throw new TypeError("Exam-question part IDs must be unique.");
+  const parts = normalizeParts(input.parts);
+  const contentHistory = (Array.isArray(input.contentHistory) ? input.contentHistory : [])
+    .map((snapshot, index) => {
+      if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+        throw new TypeError("contentHistory[" + index + "] must be an object.");
+      }
+      const version = positiveVersion(snapshot.version, "contentHistory[" + index + "].version");
+      if (version >= contentVersion) {
+        throw new TypeError("Historical content versions must be older than the current version.");
+      }
+      const historicalPrompt = text(snapshot.prompt);
+      if (!historicalPrompt.trim()) {
+        throw new TypeError("Historical question versions require prompt content.");
+      }
+      return {
+        version,
+        prompt: historicalPrompt,
+        markScheme: text(snapshot.markScheme),
+        totalMarks: optionalNonNegative(snapshot.totalMarks, "contentHistory[" + index + "].totalMarks"),
+        parts: normalizeParts(snapshot.parts, "contentHistory[" + index + "].parts", { historical: true }),
+        provenance: normalizeProvenance(snapshot.provenance)
+      };
+    });
+  const historicalVersions = contentHistory.map((snapshot) => snapshot.version);
+  if (new Set(historicalVersions).size !== historicalVersions.length) {
+    throw new TypeError("Historical content versions must be unique.");
   }
+  contentHistory.sort((left, right) => left.version - right.version);
 
   const status = text(input.status || "active");
   if (!["active", "archived"].includes(status)) {
@@ -91,6 +154,7 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
     id,
     schemaVersion: EXAM_QUESTION_RECORD_SCHEMA_VERSION,
     contentVersion,
+    contentHistory,
     prompt,
     markScheme: text(input.markScheme),
     totalMarks,
@@ -108,14 +172,7 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
       paperNumber: text(context.paperNumber).trim(),
       questionNumber: text(context.questionNumber).trim()
     },
-    provenance: {
-      questionSource: text(provenance.questionSource).trim(),
-      questionSourceLabel: text(provenance.questionSourceLabel).trim(),
-      questionSourceUrl: text(provenance.questionSourceUrl).trim(),
-      markSchemeSource: text(provenance.markSchemeSource).trim(),
-      markSchemeSourceLabel: text(provenance.markSchemeSourceLabel).trim(),
-      markSchemeSourceUrl: text(provenance.markSchemeSourceUrl).trim()
-    },
+    provenance: normalizeProvenance(provenance),
     tags: stringList(input.tags),
     status,
     createdAt,
@@ -138,6 +195,18 @@ export function examQuestionContentSignature(question) {
       markScheme: text(part?.markScheme)
     }))
   });
+}
+
+export function getExamQuestionContentVersion(question, version) {
+  const requested = Number(version);
+  if (!Number.isSafeInteger(requested) || requested < 1) return null;
+  const currentVersion = Number(question?.contentVersion || 1);
+  if (requested === currentVersion) {
+    return createExamQuestionContentSnapshot(question, currentVersion);
+  }
+  const snapshot = (Array.isArray(question?.contentHistory) ? question.contentHistory : [])
+    .find((entry) => Number(entry?.version) === requested);
+  return snapshot ? createExamQuestionContentSnapshot(snapshot, snapshot.version) : null;
 }
 
 export function examQuestionRecordsEqual(left, right) {
