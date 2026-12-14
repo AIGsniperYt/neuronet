@@ -131,6 +131,13 @@ export async function run() {
     }), /cannot exceed 16000/);
   });
 
+  check("attempt evidence stays below the remote single-record sync limit", () => {
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      ...valid,
+      context: { topicIds: ["x".repeat(330 * 1024)] }
+    }), /too large to sync safely/);
+  });
+
   check("planned duration is optional, distinct and validated", () => {
     const event = createExamQuestionAttemptEvidence({
       ...valid, plannedDurationMs: 900000
