@@ -319,7 +319,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const subjectSamples = matchingSubject
         .map(answerDurationSample)
         .filter((value) => Number.isFinite(value) && value > 0);
-      const priorMarks = question.captureExposure === "unseen"
+      const hasPriorNeuroNetAttempt = state.attempts.some((attempt) =>
+        attempt.target?.kind === "exam-question" && attempt.target.id === questionId
+      );
+      const priorMarks = question.captureExposure === "unseen" && !hasPriorNeuroNetAttempt
         ? Number(question.totalMarks)
         : NaN;
       const priorMs = Number.isFinite(priorMarks) && priorMarks > 0
