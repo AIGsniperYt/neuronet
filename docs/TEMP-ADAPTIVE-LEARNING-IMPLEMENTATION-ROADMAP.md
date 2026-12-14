@@ -550,12 +550,15 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Define a provisional forecast target: learner-reported confident Memory retrieval at a specified future time. Independent validation and transfer/application outcomes remain outside this first baseline.
 - [x] Add a grounded pure forecast baseline in `src/tools/retentionPredictionModel.js`: exponential survival fitted from retrieval history, with target-specific estimates shrunk toward a pooled model of other targets of the same Memory kind. Existing Memory S/D/U is not relabelled as probability.
 - [x] Represent the uncertain forgetting time as interval-censored evidence between the last confident retrieval and the first subsequent non-confident outcome; repeated failures in that unresolved interval are not double-counted.
-- [ ] Persist forecasts at actual session start and connect later activity-specific outcomes to the correct prediction.
-- [ ] Calibrate the provisional partial-retrieval weight and incorporate richer learner confidence/metacognitive feedback and source-specific evidence quality.
-- [ ] Compare exponential against more flexible survival curves, test prior/shrinkage sensitivity, diverse learner trajectories and calibration error against simple baselines before live SRS integration.
-- [ ] Keep live Memory SRS unchanged until the predictor and calibration behaviour pass simulation and acceptance.
+- [x] Persist a forecast for the next Memory-proposed review time in the same append-only session first-pass event as the retrieval outcome; avoid a second write that could be blocked by terminal-session immutability.
+- [x] Connect later Memory grades to the latest pending target forecast, preserving early/late timing mismatch as non-comparable evidence rather than silently dropping it.
+- [x] Apply the item-local calibration multiplier to subsequent experimental forecast time scales; replay the state deterministically from saved events in observed-time order.
+- [x] Test the pure Memory-attempt adapter from prior prediction through evaluation, parameter update and next forecast; keep exam activity outside this model.
+- [ ] Calibrate the provisional partial-retrieval mapping/weight and timing-comparability window; incorporate richer learner confidence/metacognitive feedback and source-specific evidence quality.
+- [ ] Compare exponential against more flexible survival curves, test prior/shrinkage sensitivity, diverse learner trajectories and calibration error against simple baselines.
+- [x] Keep live Memory SRS unchanged; the new calibration multiplier affects experimental forecasts only, not existing review intervals or due dates.
 
-**Current status:** the pure forecast and calibration foundations now exist. The exponential model is explicitly experimental: constant hazard, learner-reported grade target, provisional 0.5 weight for partial retrieval, same-kind pooled prior and no live scheduling effect. Forecast persistence, outcome mapping, calibration integration, alternative-curve comparison and real learner validation remain outstanding.
+**Current status:** the in-app forecast/evaluation/calibration loop is implemented on the feature branch. Its assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. It is not a validated memory model and has no effect on live SRS. Latest browser and desktop verification must be green on the current head before marking the integration checkpoint complete.
 
 **Exit:** a validated, explainable retention predictor and calibration loop, integrated behind controlled rollout only after evidence supports it.
 
