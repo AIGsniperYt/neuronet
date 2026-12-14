@@ -139,7 +139,11 @@ export function buildMemoryRecallObservations(evidence = [], options = {}) {
 
     for (const row of rows) {
       if (row.grade === "easy") {
-        if (lastConfident) {
+        // Only a clean confident retrieval cycle contributes right-censored
+        // evidence. If a failure was already observed since the previous easy
+        // retrieval, do not bridge across it and mislabel the interval as
+        // uninterrupted successful retention.
+        if (lastConfident && !failureSinceAnchor) {
           const durationMs = row.occurredAt - lastConfident.occurredAt;
           if (durationMs < config.minimumGapMs) {
             exclusions.tooShortInterval += 1;
@@ -399,6 +403,8 @@ export function fitExponentialRecallModel(observations = [], options = {}) {
     effectiveObservationWeight: effectiveWeight,
     rightCensoredCount: right.length,
     intervalFailureCount: failures.length,
+    observationReferences: rows.map((row) => String(row.id || "")),
+    priorObservationReferences: priorModel?.observationReferences || [],
     priorRatePerMs: priorModel?.ratePerMs ?? null,
     priorLogSigma: priorModel ? config.priorLogSigma : null,
     options: {
@@ -433,11 +439,16 @@ export function predictMemoryRecallProbability({
   const targetObservations = bundle.observations.filter((row) =>
     row.target.kind === requestedTarget.kind && row.target.id === requestedTarget.id
   );
-  const pooledModel = fitExponentialRecallModel(bundle.observations, config);
+  // Leave the current target out of its own pooled prior to avoid counting
+  // the same evidence once in the prior and again in the item-specific fit.
+  const peerObservations = bundle.observations.filter((row) =>
+    row.target.kind !== requestedTarget.kind || row.target.id !== requestedTarget.id
+  );
+  const pooledModel = fitExponentialRecallModel(peerObservations, config);
   const targetModel = fitExponentialRecallModel(targetObservations, {
     ...config,
     ...(pooledModel ? { priorModel: pooledModel } : {})
-  });
+  }) || (pooledModel ? { ...pooledModel, fitScope: "pooled-prior" } : null);
 
   const targetEvidence = evidence
     .filter((record) =>
@@ -499,11 +510,17 @@ export function predictMemoryRecallProbability({
     fitScope: targetModel.fitScope,
     evidenceLevel: targetModel.evidenceLevel,
     targetObservationCount: targetObservations.length,
-    pooledObservationCount: bundle.observations.length,
-    evidenceReferences: [...new Set(targetObservations.flatMap((row) => [
-      row.fromEvidenceId,
-      row.toEvidenceId
-    ]))],
+    pooledObservationCount: peerObservations.length,
+    modelObservationReferences: [
+      ...(targetModel.observationReferences || []),
+      ...(targetModel.priorObservationReferences || [])
+    ],
+    evidenceReferences: [...new Set([
+      ...targetObservations.flatMap((row) => [row.fromEvidenceId, row.toEvidenceId]),
+      ...peerObservations
+        .filter((row) => (targetModel.priorObservationReferences || []).includes(String(row.id || "")))
+        .flatMap((row) => [row.fromEvidenceId, row.toEvidenceId])
+    ])],
     assumptions: {
       distribution: "exponential",
       hazard: "constant within fitted context",
