@@ -537,9 +537,20 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqStudyAvailableMinutes").fill("20")
     await page.locator("#eqStudySessionMinutes").fill("10")
     mode_before_build = await page.locator("#eqMixedContentMode").input_value()
+    button_diagnostics = await page.locator("#eqBuildMixedPlan").evaluate(
+        """button => {
+          window.__mixedBuildButtonClicks = 0;
+          button.addEventListener("click", () => { window.__mixedBuildButtonClicks += 1; }, true);
+          return { count: document.querySelectorAll("#eqBuildMixedPlan").length,
+            disabled: button.disabled, type: button.type, connected: button.isConnected };
+        }"""
+    )
     await page.locator("#eqBuildMixedPlan").click()
     mixed_text = await page.locator("#eqMixedPlanList").inner_text()
+    mixed_click_count = await page.evaluate("() => window.__mixedBuildButtonClicks")
     print("DEBUG memory-only selection:", {
+        "button": button_diagnostics,
+        "buttonClickCount": mixed_click_count,
         "modeImmediatelyAfterSelect": mode_immediately_after_select,
         "modeBeforeBuild": mode_before_build,
         "modeAfterBuild": await page.locator("#eqMixedContentMode").input_value(),
