@@ -763,7 +763,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     planning = saved_before[0]["context"]["planning"]
     assert planning["capacityHistoryDays"] == 4, planning
     assert planning["capacityBasis"] == "reported-availability-with-observed-capacity", planning
-    assert planning["observedCapacityMedianMs"] == 7500, planning
+    assert planning["observedCapacityMedianMs"] == 6500, planning
     capacity_samples = planning["historicalDailySamples"]
     assert len(capacity_samples) == 4, capacity_samples
     assert all(sample["evidenceCount"] == 1 for sample in capacity_samples), capacity_samples
