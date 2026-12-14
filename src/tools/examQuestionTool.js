@@ -793,11 +793,11 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       // Exposure is learner-supplied capture context, not inferred from upload.
       if (el.exposure) el.exposure.value = initialExposure;
       if (startColdAttempt) {
-        if (el.attemptMode) el.attemptMode.value = "cold-first-attempt";
-        if (el.exposure) el.exposure.value = "unseen";
         state.answerStartedAt = Date.now();
         state.answeringTimeMs = null;
         renderDetail();
+        if (el.attemptMode) el.attemptMode.value = "cold-first-attempt";
+        if (el.exposure) el.exposure.value = "unseen";
         renderAttemptTiming();
         setStatus("Question saved. Your timed first attempt has started.");
       } else {
