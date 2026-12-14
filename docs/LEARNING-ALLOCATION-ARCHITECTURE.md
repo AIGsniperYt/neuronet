@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Pure policies, account-owned question/attempt persistence and a first capture/attempt UI are added on PR #24; attachments and live planner integration remain outstanding.  
+**Status:** Pure policies, account-owned question/attempt persistence and a first capture/attempt UI are added on PR #24; attachments and live planner integration remain outstanding. A real-browser capture/attempt/version-history check is now part of the account lifecycle suite.  
 **Date:** 2026-12-14
 
 ## 1. Product scope
@@ -34,7 +34,7 @@ Each event identifies:
 
 The event deliberately does not copy the prompt, answer or mark-scheme text; those belong in the question and source records. Nor does it convert marks into a Memory grade. A 7/10 exam response is not equivalent to a particular flashcard recall grade.
 
-The first learner-facing surface is **tools/exam.html**, initialised by **src/tools/examQuestionTool.js**. It supports manual question capture/editing, optional part structures and part mark schemes, source labels/URLs, subject and specification metadata, archive/restore, mark-scheme reveal, attempt marking and a per-question attempt history. The answer and marking timers are explicitly separate. Attempts can be recorded unmarked, and optional part marks are retained with their skill links.
+The first learner-facing surface is **tools/exam.html**, initialised by **src/tools/examQuestionTool.js**. It supports manual question capture/editing, optional part structures and part mark schemes, source labels/URLs, subject and specification metadata, archive/restore, mark-scheme reveal, attempt marking and a per-question attempt history. The answer and marking timers are explicitly separate. Attempts can be recorded unmarked, optional part marks are retained with their skill links, and the real-browser lifecycle suite exercises capture, both timers, attempt persistence and content-version edits.
 
 This is a usable first pass, not the finished exam workflow: it does not ingest PDF/image attachments or source ranges, capture the learner's full written response, handle full-paper attempts as a single structured object, or support teacher-marking workflows beyond recording their provenance. Those require a proper attachment and response model. The persistence layer supports local account isolation, backup/export and restore, IndexedDB snapshots and local sync-outbox queuing.
 
