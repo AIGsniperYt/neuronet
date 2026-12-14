@@ -136,9 +136,13 @@ export function buildMicroSessionPlan({
 
     sessionItems.push({
       id: String(item.id),
+      activity: String(item.activity || (String(item.id).startsWith("exam-question:") ? "exam-question" : "memory")),
       kind: String(item.kind || "learning-item"),
       estimatedDurationMs: duration,
       priorityScore: Number(item.priorityScore) || 0,
+      nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
+      relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
+      strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
       selectionReason: String(item.selectionReason || "Selected by the learning planner.")
     });
     sessionMs += duration;
