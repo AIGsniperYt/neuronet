@@ -295,6 +295,120 @@ async def test_account_activation(browser, base_url):
     await context.close()
 
 
+async def test_exam_question_capture_and_attempt_history(browser, base_url):
+    account_id = "browser-e2e-exam-questions"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "exam-questions@example.test",
+            "name": "Exam Question Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    await page.locator('.tool-btn[data-tool="exam"]').click()
+    await page.locator("#eqAddQuestion").wait_for(state="visible", timeout=15_000)
+    await page.locator("#eqAddQuestion").click()
+    await page.locator("#eqPrompt").fill(
+        "Explain how active transport moves substances across a cell membrane."
+    )
+    await page.locator("#eqMarkScheme").fill(
+        "ATP supplies energy; substances move against the concentration gradient."
+    )
+    await page.locator("#eqTotalMarks").fill("3")
+    await page.locator('input[name="examBoard"]').fill("AQA")
+    await page.locator('input[name="qualification"]').fill("A-level")
+    await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
+    await page.locator('input[name="questionNumber"]').fill("4")
+    await page.locator('input[name="questionSourceLabel"]').fill("Official question paper")
+    await page.locator('input[name="markSchemeSourceLabel"]').fill("Official mark scheme")
+
+    await page.locator("[data-add-part]").click()
+    await page.locator("#eqParts [data-part-label]").fill("(a)")
+    await page.locator("#eqParts [data-part-prompt]").fill(
+        "Explain the role of ATP."
+    )
+    await page.locator("#eqParts [data-part-marks]").fill("2")
+    await page.locator("#eqParts [data-part-scheme]").fill(
+        "ATP hydrolysis releases energy."
+    )
+    await page.locator("#eqParts [data-part-skills]").fill("explanation")
+    await page.locator('#eqEditorForm button[type="submit"]').click()
+    await page.locator("#eqDetail .eq-content-block").wait_for(state="visible")
+    await page.get_by_text("Reveal mark scheme").click()
+    assert "ATP supplies energy" in await page.locator(".eq-mark-scheme").inner_text()
+
+    await page.locator('#eqDetail [data-action="answer-timer"]').click()
+    await page.wait_for_timeout(120)
+    await page.locator('#eqDetail [data-action="answer-timer"]').click()
+    await page.locator('#eqDetail [data-action="marking-timer"]').click()
+    await page.wait_for_timeout(120)
+    await page.locator('#eqDetail [data-action="marking-timer"]').click()
+    await page.locator("#eqAwardedMarks").fill("2")
+    await page.locator("#eqMarkingSource").select_option("official-mark-scheme")
+    await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
+    await page.locator('#eqAttemptForm button[type="submit"]').click()
+    await page.get_by_text("2 / 3 marks · 67%").wait_for(state="visible", timeout=15_000)
+
+    saved = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const questions = await db.getAllExamQuestions();
+          const attempts = await db.getAllExamQuestionAttempts();
+          return { questions, attempts };
+        }"""
+    )
+    assert len(saved["questions"]) == 1, saved
+    assert len(saved["attempts"]) == 1, saved
+    question_id = saved["questions"][0]["id"]
+    first_question_text = saved["questions"][0]["prompt"]
+    first_attempt = saved["attempts"][0]
+    assert first_attempt["questionVersion"] == 1, first_attempt
+    assert first_attempt["outcome"]["awardedMarks"] == 2, first_attempt
+    assert first_attempt["timing"]["answeringTimeMs"] >= 100, first_attempt
+    assert first_attempt["timing"]["markingDwellMs"] >= 100, first_attempt
+    assert first_attempt["parts"][0]["awardedMarks"] == 1, first_attempt
+
+    await page.locator('#eqDetail [data-action="edit"]').click()
+    await page.locator("#eqPrompt").fill(
+        "Describe how ATP provides energy for active transport."
+    )
+    await page.locator('#eqEditorForm button[type="submit"]').click()
+    await page.wait_for_function(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          const question = await db.getExamQuestion(id);
+          return question?.contentVersion === 2;
+        }""",
+        arg=question_id,
+        timeout=15_000
+    )
+    history = await page.evaluate(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          const question = await db.getExamQuestion(id);
+          const attempts = await db.getExamQuestionAttemptsForQuestion(id);
+          return { question, attempts };
+        }""",
+        question_id
+    )
+    assert history["question"]["contentHistory"][0]["prompt"] == first_question_text
+    assert history["attempts"][0]["questionVersion"] == 1
+    assert history["question"]["contentVersion"] == 2
+    assert not browser_errors, browser_errors
+    print("PASS: question capture, separate answer/marking timing, attempt history and content-version edits")
+
+    await context.close()
+
+
 async def test_cross_tab_account_switch(browser, base_url):
     account_a = "browser-e2e-tab-a"
     account_b = "browser-e2e-tab-b"
@@ -558,6 +672,7 @@ async def main():
             browser = await playwright.chromium.launch(headless=True)
             try:
                 await test_account_activation(browser, base_url)
+                await test_exam_question_capture_and_attempt_history(browser, base_url)
                 await test_cross_tab_account_switch(browser, base_url)
                 await test_guest_signout_during_activation(browser, base_url)
                 await test_interrupted_restore_resumes(browser, base_url)
