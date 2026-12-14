@@ -216,7 +216,10 @@
             <input id="eqScopeTopics" class="eq-field" placeholder="Topic IDs, comma-separated" aria-label="Topic scope">
             <input id="eqScopeSpecs" class="eq-field" placeholder="Specification refs, comma-separated" aria-label="Specification scope">
             <input id="eqScopePaperId" class="eq-field" placeholder="Paper ID (optional)" aria-label="Paper scope">
-            <button type="button" id="eqBuildPracticeQueue" class="eq-btn">Build list</button>
+            <div class="eq-form-grid">
+              <button type="button" id="eqBuildPracticeQueue" class="eq-btn">Build list</button>
+              <button type="button" id="eqClearPracticeQueue" class="eq-btn subtle">Clear</button>
+            </div>
             <p id="eqPracticeSummary" role="status" aria-live="polite"></p>
             <div id="eqPracticeList" aria-label="Selected exam questions"></div>
           </div>
