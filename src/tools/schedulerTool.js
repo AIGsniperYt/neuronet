@@ -460,8 +460,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ? "exam"
       : "memory";
     const selectedOutcome = canRecordFirst ? evidenceOutcome(current, firstEvidence) : "unknown";
-    const confidenceValue = Number(firstEvidence?.confidence);
-    const inferredConfidence = Number.isFinite(confidenceValue) ? confidenceValue : 0.65;
+    const confidenceRaw = firstEvidence?.outcome?.confidence ?? firstEvidence?.confidence;
+    const confidenceValue = confidenceRaw == null ? null : Number(confidenceRaw);
+    const inferredConfidence = Number.isFinite(confidenceValue) && confidenceValue >= 0 && confidenceValue <= 1
+      ? confidenceValue
+      : null;
 
     el.runner.innerHTML = head +
       '<div class="scheduler-current-item"><h3>' + escapeHtml(content.title) + '</h3><p>' +
@@ -488,8 +491,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 '<option value="' + value + '"' + (value === selectedOutcome ? " selected" : "") + ">" + value + "</option>"
               ).join("") + "</select></label>" +
               '<label class="scheduler-field">Confidence<select id="schedulerConfidence">' +
+              '<option value=""' + (inferredConfidence === null ? " selected" : "") + '>Not recorded</option>' +
               [["0.35","Unsure"],["0.6","Somewhat sure"],["0.9","Confident"]].map(([value,label]) =>
-                '<option value="' + value + '"' + (Math.abs(Number(value)-inferredConfidence)<0.18 ? " selected" : "") + ">" + label + "</option>"
+                '<option value="' + value + '"' + (inferredConfidence !== null && Math.abs(Number(value)-inferredConfidence)<0.18 ? " selected" : "") + ">" + label + "</option>"
               ).join("") + "</select></label>" +
               '<label class="scheduler-field">Follow-up<input id="schedulerNeedsRepair" type="checkbox" ' +
               (current.activity === "exam-question" && selectedOutcome === "partial" ? "" : "") +
@@ -943,13 +947,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const evidence = attempts[0];
     if (!evidence) throw new Error("No saved attempt from this session was found. Complete the activity first.");
     const outcome = String(root.querySelector("#schedulerOutcome")?.value || evidenceOutcome(item, evidence));
-    const confidence = Number(root.querySelector("#schedulerConfidence")?.value || 0.65);
+    const confidenceRaw = String(root.querySelector("#schedulerConfidence")?.value ?? "");
+    const confidence = confidenceRaw === "" ? null : Number(confidenceRaw);
     const needsRepair = Boolean(root.querySelector("#schedulerNeedsRepair")?.checked);
     const next = recordFirstPassOutcome(session, {
       itemId: item.id,
       outcome,
       confidence,
-      uncertainty: 1 - confidence,
+      uncertainty: confidence === null ? null : 1 - confidence,
       needsRepair: item.activity === "exam-question" ? needsRepair : false,
       reason: needsRepair ? "Learner flagged a specific follow-up need." : null,
       now: Date.now()
@@ -969,12 +974,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     );
     if (!evidence) throw new Error("No later attempt from this session was found. Complete the repair first.");
     const result = root.querySelector("#schedulerRepairResult")?.value || "no";
-    const confidence = Number(evidence.confidence ?? 0.65);
+    const confidenceRaw = evidence.outcome?.confidence ?? evidence.confidence;
+    const confidence = confidenceRaw == null ? null : Number(confidenceRaw);
     const next = recordRepairOutcome(session, {
       itemId: item.id,
       succeeded: result === "yes",
       confidence,
-      uncertainty: 1 - confidence,
+      uncertainty: confidence === null ? null : 1 - confidence,
       reason: result === "yes" ? "Learner judged the repair resolved for now." : "Repair remains unresolved.",
       now: Date.now()
     });
