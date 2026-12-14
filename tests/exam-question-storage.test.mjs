@@ -206,6 +206,9 @@ test("historical attempts remain readable after edits; stale question views cann
   assert.equal(revised.contentHistory[0].prompt, original.prompt);
   assert.equal(revised.contentHistory[0].markScheme, original.markScheme);
 
+  const replayAfterEdit = await db.persistExamQuestionAttempt(firstAttempt);
+  assert.equal(replayAfterEdit.duplicate, true, "a retry remains idempotent after the question is edited");
+
   await assert.rejects(
     db.persistExamQuestionAttempt(attempt({
       id: "attempt-from-stale-view",
