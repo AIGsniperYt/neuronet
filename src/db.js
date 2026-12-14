@@ -15,7 +15,7 @@ import {
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 22;
+export const DB_VERSION = 23;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -294,7 +294,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -307,6 +307,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-learning-evidence", "bulk-upsert-learning-evidence", "upsert-learner-profile",
   "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
+  "upsert-learning-session", "bulk-upsert-learning-session",
   "sync-conflict-resolved"
 ]);
 
@@ -667,6 +668,13 @@ export function initDB(nameOverride = null) {
         attemptStore.createIndex("occurredAt", "occurredAt", { unique: false });
         attemptStore.createIndex("sessionId", "sessionId", { unique: false });
         attemptStore.createIndex("mode", "attempt.mode", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningSessions")) {
+        const sessionStore = db.createObjectStore("learningSessions", { keyPath: "id" });
+        sessionStore.createIndex("planId", "planId", { unique: false });
+        sessionStore.createIndex("status", "status", { unique: false });
+        sessionStore.createIndex("updatedAt", "updatedAt", { unique: false });
+        sessionStore.createIndex("createdAt", "createdAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
@@ -5525,5 +5533,263 @@ export function clearExamQuestionData() {
     };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error("Exam-question data clear was aborted."));
+  });
+}
+
+
+// ---------------------------------------------------------------------------
+// Resumable learning-session snapshots
+// ---------------------------------------------------------------------------
+
+const LEARNING_SESSION_STORE_SCHEMA = 1;
+const LEARNING_SESSION_TERMINAL_STATUSES = new Set(["completed", "stopped"]);
+const MAX_LEARNING_SESSION_RECORD_BYTES = 320 * 1024;
+
+function normalizeLearningSessionRecord(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new TypeError("A learning-session record must be an object.");
+  }
+  const id = String(record.id || "").trim();
+  if (!id || id.length > 128) throw new TypeError("A learning-session record requires a valid ID.");
+  if (Number(record.schemaVersion) !== LEARNING_SESSION_STORE_SCHEMA) {
+    throw new TypeError("Unsupported learning-session record schema.");
+  }
+  const statuses = new Set(["ready", "active", "paused", "completed", "stopped"]);
+  if (!statuses.has(record.status)) throw new TypeError("Invalid learning-session status.");
+  if (!["first-pass", "repair-sweep", "completed", "stopped"].includes(record.phase)) {
+    throw new TypeError("Invalid learning-session phase.");
+  }
+  if (!Array.isArray(record.items) || record.items.length < 1) {
+    throw new TypeError("A learning session must contain at least one item.");
+  }
+  if (!Array.isArray(record.events) || !Array.isArray(record.repairQueue) ||
+      !Array.isArray(record.futureObligations)) {
+    throw new TypeError("Learning-session events and queues must be arrays.");
+  }
+  const itemIds = new Set();
+  for (const item of record.items) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        typeof item.id !== "string" || !item.id.trim()) {
+      throw new TypeError("Every learning-session item requires a stable ID.");
+    }
+    if (itemIds.has(item.id)) throw new TypeError("Duplicate learning-session item ID: " + item.id);
+    itemIds.add(item.id);
+    if (!["memory", "exam-question"].includes(item.activity)) {
+      throw new TypeError("Unsupported learning-session activity: " + item.activity);
+    }
+    if (!Number.isFinite(Number(item.estimatedDurationMs)) || Number(item.estimatedDurationMs) <= 0) {
+      throw new TypeError("Every learning-session item requires a positive duration estimate.");
+    }
+  }
+  for (const idValue of [...record.repairQueue, ...record.items.map((item) => item.id)]) {
+    if (!itemIds.has(idValue)) throw new TypeError("A learning-session queue references an item outside the session.");
+  }
+  for (const event of record.events) {
+    if (!event || typeof event !== "object" || typeof event.type !== "string" ||
+        !Number.isFinite(Number(event.at)) || Number(event.at) < 0) {
+      throw new TypeError("Every learning-session event requires a type and timestamp.");
+    }
+  }
+  const normalized = {
+    ...record,
+    id,
+    createdAt: Number(record.createdAt),
+    updatedAt: Number(record.updatedAt),
+    items: record.items,
+    events: record.events,
+    repairQueue: record.repairQueue,
+    futureObligations: record.futureObligations
+  };
+  if (!Number.isFinite(normalized.createdAt) || normalized.createdAt < 0 ||
+      !Number.isFinite(normalized.updatedAt) || normalized.updatedAt < normalized.createdAt) {
+    throw new TypeError("Learning-session timestamps are invalid.");
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(normalized)).byteLength;
+  if (bytes > MAX_LEARNING_SESSION_RECORD_BYTES) {
+    throw new RangeError("This learning-session record exceeds the 320 KiB storage limit.");
+  }
+  return normalized;
+}
+
+function assertLearningSessionHistoryAppendOnly(previous, next) {
+  if (Number(previous.schemaVersion) !== Number(next.schemaVersion)) {
+    throw new Error("A saved learning session cannot change schema version.");
+  }
+  if (Number(previous.createdAt) !== Number(next.createdAt)) {
+    throw new Error("A saved learning session cannot change its creation time.");
+  }
+  if (LEARNING_SESSION_TERMINAL_STATUSES.has(previous.status) && next.status !== previous.status) {
+    throw new Error("A completed or stopped learning session is immutable.");
+  }
+  if (Number(next.updatedAt) < Number(previous.updatedAt)) {
+    throw new Error("A learning-session update cannot move backwards in time.");
+  }
+  if (next.events.length < previous.events.length) {
+    throw new Error("Learning-session event history is append-only.");
+  }
+  for (let index = 0; index < previous.events.length; index += 1) {
+    if (JSON.stringify(previous.events[index]) !== JSON.stringify(next.events[index])) {
+      throw new Error("Existing learning-session events cannot be edited or reordered.");
+    }
+  }
+}
+
+/** Read one account-owned resumable session snapshot. */
+export function getLearningSession(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) return resolve(null);
+    const tx = db.transaction("learningSessions", "readonly");
+    const request = tx.objectStore("learningSessions").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Return session snapshots, most recently updated first. */
+export function getAllLearningSessions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) return resolve([]);
+    const tx = db.transaction("learningSessions", "readonly");
+    const request = tx.objectStore("learningSessions").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Persist the complete current session snapshot. The event history is an
+ * append-only audit trail; this operation may advance state but cannot rewrite
+ * previously recorded events.
+ */
+export function saveLearningSession(sessionRecord) {
+  let record;
+  try {
+    record = normalizeLearningSessionRecord(sessionRecord);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) {
+      return reject(new Error("Learning-session storage is unavailable."));
+    }
+    const tx = mutationTransaction("learningSessions");
+    const store = tx.objectStore("learningSessions");
+    const request = store.get(record.id);
+    let failure = null;
+    request.onsuccess = () => {
+      const previous = request.result || null;
+      if (previous) {
+        try {
+          assertLearningSessionHistoryAppendOnly(previous, record);
+        } catch (error) {
+          failure = error;
+          try { tx.abort(); } catch {}
+          return;
+        }
+      }
+      store.put(record);
+      queueSyncUpsert(tx, "learningSessions", record);
+    };
+    request.onerror = () => {
+      failure = request.error || new Error("Unable to inspect the existing learning session.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-learning-session", store: "learningSessions", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-session save was aborted."));
+  });
+}
+
+/**
+ * Explicit full-backup replacement for session snapshots. Existing events with
+ * matching session IDs must remain byte-for-byte identical prefixes. Sessions
+ * missing from the replacement are removed because the user explicitly chose
+ * to replace the full local dataset.
+ */
+export function replaceLearningSessions(sessions = []) {
+  let rows;
+  try {
+    rows = uniqueRecordsById(sessions, normalizeLearningSessionRecord, "learning session");
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) {
+      return reject(new Error("Learning-session backup storage is unavailable."));
+    }
+    const tx = mutationTransaction("learningSessions");
+    const store = tx.objectStore("learningSessions");
+    const read = store.getAll();
+    let failure = null;
+    read.onsuccess = () => {
+      const existing = new Map((read.result || []).map((item) => [item.id, item]));
+      const next = new Map(rows.map((item) => [item.id, item]));
+      for (const [id, previous] of existing) {
+        const replacement = next.get(id);
+        if (replacement) {
+          try {
+            assertLearningSessionHistoryAppendOnly(previous, replacement);
+          } catch (error) {
+            failure = error;
+            try { tx.abort(); } catch {}
+            return;
+          }
+        } else {
+          store.delete(id);
+          queueSyncDelete(tx, "learningSessions", id);
+        }
+      }
+      for (const [id, replacement] of next) {
+        if (existing.has(id)) continue;
+        store.add(replacement);
+        queueSyncUpsert(tx, "learningSessions", replacement);
+      }
+      for (const [id, replacement] of next) {
+        const previous = existing.get(id);
+        if (!previous || JSON.stringify(previous) === JSON.stringify(replacement)) continue;
+        store.put(replacement);
+        queueSyncUpsert(tx, "learningSessions", replacement);
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to inspect existing learning sessions.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "bulk-upsert-learning-session",
+        store: "learningSessions",
+        ids: rows.map((item) => item.id)
+      });
+      resolve(rows.length);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-session backup replacement was aborted."));
+  });
+}
+
+export function clearLearningSessions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) return resolve(0);
+    const tx = mutationTransaction("learningSessions");
+    const store = tx.objectStore("learningSessions");
+    queueSyncClear(tx, "learningSessions", store);
+    store.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "learningSessions" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Learning-session clear was aborted."));
   });
 }
