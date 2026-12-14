@@ -273,3 +273,49 @@ Keep these concerns distinct:
 - **Persisted learner state** can hold compact, reusable estimates and decision parameters so every session does not need to re-derive them from the full history. Summaries must retain policy/version provenance and remain rebuildable from their source evidence.
 
 Do not truncate local evidence, impose a cloud retention cap or add compression pre-emptively. If optimisation becomes necessary, measure collection growth and per-record size first, then compare incremental transfer, transport compression, storage compression and remote archival separately. Preserve event identity, time ranges, account isolation, deletion/restore behaviour and user export.
+
+## 8. Explainability, evaluation and the two improvement loops
+
+NeuroNet is intended to be an inspectable, deterministic learning engine whose behaviour can be evaluated and improved rather than a black box that emits study recommendations.
+
+The owner's chess-engine analogy is an important design reference: a chess engine such as Stockfish can search positions and tune the evaluation weights within an objective and feature vocabulary supplied by its designers. It can improve how it combines and weights known factors through repeated evaluation/self-play, but it does not thereby discover the complete theory of chess or independently decide which new strategic concepts should exist. NeuroNet should follow the analogous separation, without assuming chess-engine algorithms can be copied literally.
+
+### In-application adaptation
+
+The running application observes an individual learner and updates supported learner-specific estimates/parameters from evidence. Examples include item-local retention calibration, uncertainty estimates, duration estimates and learner-capacity estimates. Such adaptation must be:
+- deterministic/reproducible where the same version, inputs and evidence are supplied;
+- bounded, gradual and explicit about the parameters it is permitted to change;
+- based on activity-appropriate evidence, not a forced universal score;
+- versioned, with before/after values, evidence references, update reason and policy version retained;
+- reversible or rebuildable from retained evidence wherever practical;
+- evaluated against baselines and held-out/future observations to detect overfitting and harmful drift.
+
+This loop optimises within a developer-defined model: its objective, factors, relationships, constraints and permitted parameter ranges. It must not silently invent new objectives or claim that parameter tuning alone discovers missing learning theory.
+
+### Developer-led model improvement
+
+A separate improvement loop belongs to the developers. It uses the accumulated decision and outcome record to inspect whether the model's current concepts, factors, objectives, relationships and constraints are sufficient. The owner contributes expert-learner judgement and lived learning experience; an AI research/analysis assistant can contribute relevant scientific knowledge, alternative hypotheses, scrutiny and test design. Neither is treated as infallible ground truth.
+
+This loop may decide to retain the model, retune existing weights, change a factor's definition, introduce/remove a factor, alter relationships, revise constraints or replace a policy. Such structural changes are deliberate, reviewed model changes with a new version and regression/simulation coverage; they are not spontaneous in-app adaptation.
+
+### Decision and evidence record
+
+To make both loops possible, important planner/adaptation decisions should be inspectable after the fact. The record should identify, as applicable:
+- decision and target IDs, timestamp, learner/account scope and context;
+- candidate set, eligibility/exclusion and constraints;
+- input evidence references and the observed/predicted values used;
+- model, policy, objective and parameter-set versions;
+- factor contributions, weights, normalisation and any strategic adjustments;
+- chosen action, alternatives/deferred items and the reason for selection;
+- prediction made, expected outcome/time horizon and uncertainty;
+- subsequent outcome evidence, comparability/quality assessment and prediction error;
+- parameter changes, prior/new values, update rule and provenance;
+- developer review, hypothesis, experiment, decision and resulting model version.
+
+The exact record schema should be designed around real decisions and storage measurements rather than logging every intermediate computation indiscriminately. Preserve the ability to reconstruct why an important decision happened. Separate immutable learner evidence from derived estimates and policy outputs. Avoid claiming a decision is explainable merely because it has a prose label; retain the numerical contributions and source evidence needed to audit it.
+
+### Evaluation discipline
+
+Use deterministic scenario simulations and regression tests for known invariants; compare policy versions against baselines; inspect prediction calibration and downstream learning outcomes over time; and retain negative as well as positive findings. Distinguish correlation from causation, comparable from incomparable attempts, and same-session repair from durable retention or transfer. A proposed factor or weight change should state its hypothesis, expected benefit, risks, affected scenarios and evidence that would make us keep or revert it.
+
+The objective is not to make the algorithm endlessly complex. It is to make its decisions useful, empirically inspectable and improvable, while keeping the model comprehensible to the learner and developers.
