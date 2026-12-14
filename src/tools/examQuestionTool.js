@@ -1131,9 +1131,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
 
   el.add?.addEventListener("click", () => openEditor());
   el.buildPractice?.addEventListener("click", () => buildPracticeQueue());
+  el.buildMixedPlan?.addEventListener("click", buildMixedSessionPreview);
+  el.clearMixedPlan?.addEventListener("click", clearMixedSessionPreview);
   el.clearPractice?.addEventListener("click", () => {
     state.practiceQueue = null;
     state.practiceConfig = null;
+    clearMixedSessionPreview();
     renderPracticeQueue();
     if (el.scopeTopics) el.scopeTopics.value = "";
     if (el.scopeSpecs) el.scopeSpecs.value = "";
