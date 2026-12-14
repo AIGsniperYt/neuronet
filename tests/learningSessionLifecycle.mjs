@@ -1,0 +1,207 @@
+import assert from "node:assert/strict";
+import {
+  createLearningSession,
+  startLearningSession,
+  pauseLearningSession,
+  resumeLearningSession,
+  getNextLearningSessionItem,
+  recordFirstPassOutcome,
+  recordRepairOutcome,
+  stopLearningSession,
+  getLearningSessionProgress
+} from "../src/tools/learningSessionLifecycle.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+  try { fn(); passed += 1; console.log("[PASS] " + name); }
+  catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+const plannedSession = {
+  index: 1,
+  items: [
+    { id: "memory:card-a", kind: "flashcard", estimatedDurationMs: 8000, priorityScore: 3, selectionReason: "Due retrieval." },
+    { id: "memory:analysis-b", kind: "analysis", estimatedDurationMs: 90000, priorityScore: 2, selectionReason: "Weak explanation." },
+    { id: "exam-question:question-c", kind: "exam-question", estimatedDurationMs: 240000, priorityScore: 4, selectionReason: "Untouched exam coverage.", contentVersion: 1 }
+  ]
+};
+
+check("session manifest stores stable references, not copied learning content", () => {
+  const session = createLearningSession({ id: "session-1", planSession: plannedSession, now: 100 });
+  assert.equal(session.status, "ready");
+  assert.equal(session.items.length, 3);
+  assert.equal(session.items[0].activity, "memory");
+  assert.equal(session.items[0].targetId, "card-a");
+  assert.equal(session.items[2].activity, "exam-question");
+  assert.equal(session.items[2].contentVersion, 1);
+  assert.equal("prompt" in session.items[2], false);
+  assert.equal(getNextLearningSessionItem(session), null);
+});
+
+check("first pass must cover the finite planned scope before repair begins", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-2", planSession: plannedSession, now: 100
+  }), { now: 110 });
+  assert.equal(getNextLearningSessionItem(session).id, "memory:card-a");
+
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "correct", confidence: 0.95, now: 120
+  });
+  assert.equal(session.phase, "first-pass");
+  assert.equal(getNextLearningSessionItem(session).id, "memory:analysis-b");
+
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:analysis-b", outcome: "partial", confidence: 0.8, now: 130
+  });
+  assert.equal(session.phase, "first-pass");
+  assert.equal(getNextLearningSessionItem(session).id, "exam-question:question-c");
+
+  session = recordFirstPassOutcome(session, {
+    itemId: "exam-question:question-c",
+    outcome: "correct",
+    confidence: 0.4,
+    now: 140,
+    random: () => 0
+  });
+  assert.equal(session.phase, "repair-sweep");
+  assert.equal(session.status, "active");
+  assert.deepEqual(new Set(session.repairQueue), new Set([
+    "memory:analysis-b", "exam-question:question-c"
+  ]));
+});
+
+check("repair sweep includes partial and meaningfully uncertain correct outcomes", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-3", planSession: plannedSession, now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "correct", confidence: 1, now: 120,
+    reason: "Answered fluently."
+  });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:analysis-b", outcome: "partial", confidence: 0.9, now: 130
+  });
+  session = recordFirstPassOutcome(session, {
+    itemId: "exam-question:question-c", outcome: "correct", confidence: 0.3,
+    now: 140, random: () => 0
+  });
+  const reasons = new Map(session.items.map((item) => [item.id, item.repairReasons]));
+  assert.ok(reasons.get("memory:analysis-b").includes("partial"));
+  assert.ok(reasons.get("exam-question:question-c").includes("self-reported-uncertainty"));
+  assert.deepEqual(reasons.get("memory:card-a"), []);
+});
+
+check("successful repair resolves an item for now without claiming mastery", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-4", planSession: plannedSession, now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "incorrect", now: 120
+  });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:analysis-b", outcome: "correct", confidence: 0.95, now: 130
+  });
+  session = recordFirstPassOutcome(session, {
+    itemId: "exam-question:question-c", outcome: "correct", confidence: 0.95, now: 140,
+    random: () => 0
+  });
+  const repairId = getNextLearningSessionItem(session).id;
+  session = recordRepairOutcome(session, {
+    itemId: repairId, succeeded: true, confidence: 0.9, now: 150
+  });
+  const resolved = session.items.find((item) => item.id === repairId);
+  assert.equal(resolved.repairStatus, "resolved-for-now");
+  assert.equal(session.phase, "completed");
+  assert.equal(session.status, "completed");
+  assert.equal(session.futureObligations.length, 0);
+});
+
+check("one failed repair becomes a future obligation instead of looping indefinitely", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-5", planSession: plannedSession, now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "incorrect", now: 120
+  });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:analysis-b", outcome: "correct", confidence: 1, now: 130
+  });
+  session = recordFirstPassOutcome(session, {
+    itemId: "exam-question:question-c", outcome: "correct", confidence: 1, now: 140,
+    random: () => 0
+  });
+  const repairId = getNextLearningSessionItem(session).id;
+  session = recordRepairOutcome(session, { itemId: repairId, succeeded: false, now: 150 });
+  assert.equal(session.phase, "completed");
+  assert.equal(session.items.find((item) => item.id === repairId).repairStatus, "future-obligation");
+  assert.equal(session.futureObligations[0].itemId, repairId);
+  assert.equal(getLearningSessionProgress(session).completed, true);
+});
+
+check("an explicitly longer retry allowance remains bounded", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-6", planSession: plannedSession, policy: { maxAdditionalAttempts: 2 }, now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, { itemId: "memory:card-a", outcome: "incorrect", now: 120 });
+  session = recordFirstPassOutcome(session, { itemId: "memory:analysis-b", outcome: "correct", confidence: 1, now: 130 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "exam-question:question-c", outcome: "correct", confidence: 1, now: 140,
+    random: () => 0
+  });
+  const repairId = getNextLearningSessionItem(session).id;
+  session = recordRepairOutcome(session, { itemId: repairId, succeeded: false, now: 150 });
+  assert.equal(getNextLearningSessionItem(session).id, repairId);
+  session = recordRepairOutcome(session, { itemId: repairId, succeeded: false, now: 160 });
+  assert.equal(session.phase, "completed");
+  assert.equal(session.items.find((item) => item.id === repairId).repairAttempts, 2);
+  assert.equal(session.futureObligations.length, 1);
+});
+
+check("pause and resume preserve the exact current phase and next item", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-7", planSession: plannedSession, now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "correct", confidence: 1, now: 120
+  });
+  const nextId = getNextLearningSessionItem(session).id;
+  session = pauseLearningSession(session, { now: 130 });
+  assert.equal(getNextLearningSessionItem(session), null);
+  session = resumeLearningSession(session, { now: 140 });
+  assert.equal(getNextLearningSessionItem(session).id, nextId);
+});
+
+check("stopping early preserves unfinished activities as future obligations", () => {
+  let session = startLearningSession(createLearningSession({
+    id: "session-8", planSession: plannedSession, now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "incorrect", now: 120
+  });
+  session = stopLearningSession(session, { reason: "learner-ended-session", now: 130 });
+  assert.equal(session.status, "stopped");
+  assert.equal(session.futureObligations.length, 3);
+  assert.ok(session.futureObligations.some((item) => item.itemId === "memory:card-a"));
+  assert.ok(session.futureObligations.some((item) => item.itemId === "memory:analysis-b"));
+  assert.ok(session.futureObligations.some((item) => item.itemId === "exam-question:question-c"));
+});
+
+check("invalid duplicate IDs and out-of-session attempts are rejected", () => {
+  assert.throws(() => createLearningSession({
+    id: "bad-duplicate",
+    planSession: { items: [plannedSession.items[0], plannedSession.items[0]] }
+  }), /Duplicate/);
+  const session = startLearningSession(createLearningSession({
+    id: "session-9", planSession: plannedSession
+  }));
+  assert.throws(() => recordFirstPassOutcome(session, {
+    itemId: "not-in-session", outcome: "correct"
+  }), /not part/);
+  assert.throws(() => recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "correct"
+  }), /already been recorded/);
+});
+
+console.log("\nLearning-session lifecycle tests: " + passed + " passed, " + failed + " failed.");
+if (failed) process.exit(1);
