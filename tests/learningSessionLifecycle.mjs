@@ -199,7 +199,10 @@ check("invalid duplicate IDs and out-of-session attempts are rejected", () => {
   assert.throws(() => recordFirstPassOutcome(session, {
     itemId: "not-in-session", outcome: "correct"
   }), /not part/);
-  assert.throws(() => recordFirstPassOutcome(session, {
+  const attempted = recordFirstPassOutcome(session, {
+    itemId: "memory:card-a", outcome: "correct"
+  });
+  assert.throws(() => recordFirstPassOutcome(attempted, {
     itemId: "memory:card-a", outcome: "correct"
   }), /already been recorded/);
 });
