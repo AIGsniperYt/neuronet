@@ -60,6 +60,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     clearPractice: $("eqClearPracticeQueue"),
     practiceSummary: $("eqPracticeSummary"),
     practiceList: $("eqPracticeList"),
+    mixedContentMode: $("eqMixedContentMode"),
     studyAvailableMinutes: $("eqStudyAvailableMinutes"),
     studySessionMinutes: $("eqStudySessionMinutes"),
     studyBreakAfterMinutes: $("eqStudyBreakAfterMinutes"),
@@ -563,10 +564,19 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
 
   async function buildMixedSessionPreview() {
     try {
-      if (!state.practiceConfig && !buildPracticeQueue()) return;
-      const selected = state.practiceConfig;
+      const includeExamQuestions = el.mixedContentMode?.value !== "memory-only";
+      if (includeExamQuestions && !state.practiceConfig && !buildPracticeQueue()) return;
+      const selected = includeExamQuestions
+        ? state.practiceConfig
+        : {
+            subjectId: state.subjectFilter,
+            topicIds: [],
+            specificationRefs: [],
+            paperId: "",
+            mode: "mixed"
+          };
       if (!selected?.subjectId) {
-        throw new Error("Choose a subject in the filter before building a mixed session.");
+        throw new Error("Choose a subject in the filter before building a study session.");
       }
       const subject = state.subjects.find((record) => record.id === selected.subjectId);
       if (!subject) throw new Error("The selected subject is no longer available.");
@@ -599,20 +609,22 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null),
         typeof getMemoryEtaHistory === "function" ? getMemoryEtaHistory() : Promise.resolve([])
       ]);
-      const durationEstimateByQuestionId = buildQuestionDurationEstimates(selected.subjectId);
+      const durationEstimateByQuestionId = includeExamQuestions
+        ? buildQuestionDurationEstimates(selected.subjectId)
+        : {};
       const plan = buildMixedLearningSessionPlan({
         memoryCards: cards || [],
         memoryAnalyses: analyses || [],
         memoryUserProfile: profileRecord?.profile || {},
         memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
-        questions: state.questions,
-        attempts: state.attempts,
-        examScope: {
+        questions: includeExamQuestions ? state.questions : [],
+        attempts: includeExamQuestions ? state.attempts : [],
+        examScope: includeExamQuestions ? {
           subjectId: selected.subjectId,
           topicIds: selected.topicIds,
           specificationRefs: selected.specificationRefs,
           paperId: selected.paperId
-        },
+        } : {},
         examMode: selected.mode,
         durationEstimateByQuestionId,
         selfReportedAvailableMs: availableMinutes * 60000,
@@ -1225,6 +1237,15 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       render();
     } else if (context.intent === "new-question") {
       openEditor();
+    }
+    if (context.intent === "session-preview") {
+      const practicePanel = $("#eqPracticePanel");
+      const mixedPanel = $("#eqMixedSessionPanel");
+      if (practicePanel) practicePanel.open = true;
+      if (mixedPanel) mixedPanel.open = true;
+      if (el.practiceSummary) {
+        el.practiceSummary.textContent = "Choose a finite exam scope to include questions, or select Memory only below.";
+      }
     }
   } catch (error) {
     setStatus(error.message || "Could not load the question bank.", true);
