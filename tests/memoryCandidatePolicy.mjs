@@ -49,7 +49,7 @@ export async function run() {
     assert.equal(result.candidates[0].estimatedDurationMs, 10000);
     assert.equal(result.candidates[0].durationSource, "observed-session-pace");
     assert.equal(result.candidates[0].decisionInputs.model, "memory-priority");
-    assert.equal(result.candidates[0].decisionInputs.inputs.overdueDays, 8);
+    assert.equal(result.candidates[0].decisionInputs.overdueDays, 8);
     assert.equal(result.candidates[0].decisionInputs.uncertainty, 0.9);
     assert.equal(result.candidates[0].decisionInputs.memoryStateSnapshot.U, 0.9);
     assert.equal(result.candidates[0].decisionInputs.memoryStateSnapshot.reviewCount, 2);
