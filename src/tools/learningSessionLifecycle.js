@@ -298,6 +298,10 @@ export function recordFirstPassOutcome(session, {
   uncertainty = null,
   needsRepair = false,
   reason = null,
+  retentionPrediction = null,
+  retentionEvaluation = null,
+  retentionCalibrationOptions = null,
+  retentionCalibrationUpdate = null,
   now = Date.now(),
   random = Math.random
 } = {}) {
@@ -332,7 +336,19 @@ export function recordFirstPassOutcome(session, {
     itemId: id,
     activity: items[itemIndex].activity,
     outcome,
-    needsRepair
+    needsRepair,
+    ...(retentionPrediction && typeof retentionPrediction === "object"
+      ? { retentionPrediction: JSON.parse(JSON.stringify(retentionPrediction)) }
+      : {}),
+    ...(retentionEvaluation && typeof retentionEvaluation === "object"
+      ? { retentionEvaluation: JSON.parse(JSON.stringify(retentionEvaluation)) }
+      : {}),
+    ...(retentionCalibrationOptions && typeof retentionCalibrationOptions === "object"
+      ? { retentionCalibrationOptions: JSON.parse(JSON.stringify(retentionCalibrationOptions)) }
+      : {}),
+    ...(retentionCalibrationUpdate && typeof retentionCalibrationUpdate === "object"
+      ? { retentionCalibrationUpdate: JSON.parse(JSON.stringify(retentionCalibrationUpdate)) }
+      : {})
   });
   if (items.every((item) => item.firstPass !== null)) {
     return buildRepairPhase(next, timestamp, random);
