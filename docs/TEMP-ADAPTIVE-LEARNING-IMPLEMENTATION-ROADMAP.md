@@ -524,17 +524,20 @@ This sequence is intended to bring the full vision into reality without mistakin
 
 This is a central original algorithmic objective; it must not be displaced indefinitely by UI work.
 
-- [ ] Define what is predicted (retrieval/application success under a specified task and conditions).
-- [ ] Record the prediction made at scheduling time, item/skill context, policy version and assumptions.
+- [x] Add a pure item-local prediction-error calibration engine that accepts explicit probability forecasts and actual outcomes without inventing a forgetting curve.
+- [x] Record forecast time, target/context, assumptions and model/policy version; preserve evaluation and adjustment audit history.
+- [x] Exclude observations outside the forecast-time window rather than misclassifying late/early attempts as prediction errors.
+- [x] Add evidence-weighted smoothing, a minimum effective-evidence threshold, bounded interval-multiplier adjustments and convergence/revisited-value diagnostics.
+- [x] Simulate repeated overestimation, underestimation, noisy/low-weight observations, one-off anomalies, timing mismatch and parameter convergence in deterministic policy tests.
+- [ ] Define and validate the actual predicted quantity (independent retrieval/application success under a specified task and conditions).
+- [ ] Build a grounded forecast model; existing Memory S/D/U must not simply be relabelled as probability.
+- [ ] Persist forecasts at scheduling time and connect later activity-specific outcomes to the correct prediction.
 - [ ] Represent uncertain failure timing using last confident retrieval and subsequent observed failure.
-- [ ] Incorporate confidence/metacognitive feedback with explicit evidence quality.
-- [ ] Design gradual, bounded item-local calibration with broader priors where data is sparse.
-- [ ] Test overestimation, underestimation, noisy outcomes, missing data and changed task contexts.
-- [ ] Test convergence/stability behaviour and preserve parameter history.
-- [ ] Simulate learner trajectories and compare calibration to baseline before changing live SRS.
-- [ ] Keep existing flashcard timing meanings and SRS semantics intact unless separately designed and explicitly approved.
+- [ ] Incorporate real learner confidence/metacognitive feedback and source-specific evidence quality.
+- [ ] Evaluate broader priors, diverse learner trajectories and calibration error against simple baselines before live SRS integration.
+- [ ] Keep live Memory SRS unchanged until the predictor and calibration behaviour pass simulation and acceptance.
 
-**Exit:** a tested, explainable retention-calibration policy with measured limitations, ready for controlled integration.
+**Exit:** a validated, explainable retention predictor and calibration loop, integrated behind controlled rollout only after evidence supports it.
 
 ## Phase 3 — formalise the learning lifecycle and mastery evidence
 
