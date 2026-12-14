@@ -6,6 +6,8 @@ import {
   getPhaseMultiplier,
   getAdaptiveWeights,
   computeMemoryPriority,
+  explainMemoryPriority,
+  MEMORY_PRIORITY_POLICY_VERSION,
   selectLearningRoutePolicy,
   updateCardMemoryState,
   shouldReinsertReviewedCard
@@ -154,6 +156,24 @@ export async function run() {
   approx("uncertainty is clamped to the unit interval",
     computeMemoryPriority({ U: 4, nextReview: now }, now, null, { phase: "stable", heapSize: 0 }),
     1.8);
+
+  const priorityBreakdown = explainMemoryPriority(
+    { U: 0.5, nextReview: now - 2 * 86400000 },
+    now,
+    4,
+    { phase: "warming", heapSize: 8 }
+  );
+  approx("explainable Memory priority exactly matches the live score",
+    priorityBreakdown.score,
+    computeMemoryPriority({ U: 0.5, nextReview: now - 2 * 86400000 }, now, 4, { phase: "warming", heapSize: 8 }));
+  approx("Memory factor contributions sum to the final score",
+    priorityBreakdown.factors.reduce((sum, factor) => sum + factor.contribution, 0),
+    priorityBreakdown.score);
+  check("Memory priority breakdown records its version and numerical inputs", [
+    priorityBreakdown.policyVersion, priorityBreakdown.inputs.overdueDays,
+    priorityBreakdown.inputs.uncertainty, priorityBreakdown.inputs.phase,
+    priorityBreakdown.inputs.importance, priorityBreakdown.inputs.heapSize
+  ], [MEMORY_PRIORITY_POLICY_VERSION, 2, 0.5, "warming", 4, 8]);
 
   check("small queues use global priority route", selectLearningRoutePolicy({
     heapSize: 19, startType: "cold_start", systemState: { newCardRatio: 0.9, clusterEntropy: 2 }
