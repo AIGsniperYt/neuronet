@@ -893,7 +893,20 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     )
     assert completed["status"] == "completed", completed
     assert all(item["firstPass"]["outcome"] == "correct" for item in completed["items"]), completed
+
+    async with page.expect_download() as download_info:
+        await page.locator("#schedulerExport").click()
+    download = await download_info.value
+    export_path = await download.path()
+    exported = json.loads(Path(export_path).read_text())
+    assert exported["exportType"] == "neuronet-scheduler-decision-history", exported
+    assert exported["sessionCount"] == 1, exported
+    exported_session = exported["sessions"][0]
+    assert exported_session["id"] == active["id"], exported_session
+    assert exported_session["items"][0]["decisionInputs"]["model"] == "memory-priority", exported_session
+    assert exported_session["events"], exported_session
     assert not browser_errors, browser_errors
+    print("PASS: Scheduler decision history exports planning, factors and session events")
     print("PASS: Scheduler completes a mixed Memory micro-session after both activities are recorded")
 
     await context.close()
