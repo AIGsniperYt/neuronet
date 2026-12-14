@@ -19,7 +19,7 @@ const throws = (name, fn) => {
 };
 
 export async function run() {
-  eq("schema version is 14", SCHEMA_VERSION, 13);
+  eq("schema version is 14", SCHEMA_VERSION, 14);
 
   const minimal = assertCurrentDataset({ schemaVersion: 14 });
   check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "learningSessions"].every((key) => Array.isArray(minimal[key])));
