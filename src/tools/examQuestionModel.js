@@ -3,6 +3,10 @@
 // attempts remain interpretable after the question or mark scheme is edited.
 
 export const EXAM_QUESTION_RECORD_SCHEMA_VERSION = 1;
+// Keep a deliberate safety margin below the Cloudflare Worker’s 400 KiB
+// per-record ceiling so JSON metadata and sync envelopes cannot push a record
+// over the remote limit.
+export const EXAM_QUESTION_MAX_SYNC_RECORD_BYTES = 320 * 1024;
 
 function text(value) {
   return value == null ? "" : String(value);
@@ -150,7 +154,7 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
     ? input.provenance
     : {};
 
-  return {
+  const record = {
     id,
     schemaVersion: EXAM_QUESTION_RECORD_SCHEMA_VERSION,
     contentVersion,
@@ -178,6 +182,16 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
     createdAt,
     updatedAt
   };
+  const serializedBytes = new TextEncoder().encode(JSON.stringify(record)).byteLength;
+  if (serializedBytes > EXAM_QUESTION_MAX_SYNC_RECORD_BYTES) {
+    throw new RangeError(
+      "This question record is too large to sync safely (" +
+      Math.ceil(serializedBytes / 1024) + " KiB). Keep it below " +
+      Math.floor(EXAM_QUESTION_MAX_SYNC_RECORD_BYTES / 1024) +
+      " KiB; store large source material externally until attachment storage is supported."
+    );
+  }
+  return record;
 }
 
 // Only assessment-defining content increments contentVersion. Changing a tag,
