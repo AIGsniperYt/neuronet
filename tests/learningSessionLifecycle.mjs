@@ -28,9 +28,29 @@ export async function run() {
   ]
 };
 
-check("session manifest stores stable references, not copied learning content", () => {
-  const session = createLearningSession({ id: "session-1", planSession: plannedSession, now: 100 });
+check("session manifest stores stable references and an inspectable decision snapshot, not copied learning content", () => {
+  const planWithDecision = {
+    ...plannedSession,
+    items: plannedSession.items.map((item, index) => index === 0 ? {
+      ...item,
+      priorityReasons: [{ code: "memory-uncertainty", label: "High uncertainty", contribution: 0.4 }],
+      decisionInputs: {
+        model: "memory-priority",
+        policyVersion: 1,
+        uncertainty: 0.8,
+        score: 1.24
+      }
+    } : item)
+  };
+  const session = createLearningSession({ id: "session-1", planSession: planWithDecision, now: 100 });
   assert.equal(session.status, "ready");
+  assert.deepEqual(session.items[0].decisionInputs, {
+    model: "memory-priority",
+    policyVersion: 1,
+    uncertainty: 0.8,
+    score: 1.24
+  });
+  assert.equal(session.items[0].priorityReasons[0].contribution, 0.4);
   assert.equal(session.items.length, 3);
   assert.equal(session.items[0].activity, "memory");
   assert.equal(session.items[0].targetId, "card-a");
