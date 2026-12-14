@@ -46,7 +46,8 @@ function observation(id, predicted, observed, {
   });
 }
 
-check("forecast stores prediction time, target, probability, context and assumptions", () => {
+export async function run() {
+  check("forecast stores prediction time, target, probability, context and assumptions", () => {
   const forecast = prediction("forecast-1", 0.82, 2000);
   assert.equal(forecast.id, "forecast-1");
   assert.equal(forecast.predictedRecallProbability, 0.82);
@@ -227,5 +228,11 @@ check("non-comparable outcomes are stored without moving the parameter", () => {
   assert.equal(state.processedPredictionIds[0], "outside-window");
 });
 
-console.log("\nRetention calibration policy tests: " + passed + " passed, " + failed + " failed.");
-if (failed) process.exit(1);
+  console.log("\nRetention calibration policy tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}
