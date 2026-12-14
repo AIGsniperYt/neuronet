@@ -195,6 +195,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.questionAttempts = questionAttempts || [];
     state.memoryEvidence = memoryEvidence || [];
     state.sessions = sessions || [];
+    const retentionReplay = rebuildRetentionCalibrationStates(state.sessions);
+    state.retentionCalibrationStates = retentionReplay.states;
+    state.retentionCalibrationDiagnostics = retentionReplay.diagnostics;
     if (!state.selectedSubjectId && context.subject) {
       state.selectedSubjectId = state.subjects.find((subject) => subject.key === context.subject)?.id || "";
     }
@@ -208,6 +211,73 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function sessionFor(id) {
     return state.sessions.find((session) => session.id === id) || null;
+  }
+
+  function memoryTargetForItem(item) {
+    if (!item || item.activity !== "memory") return null;
+    const kind = item.kind === "flashcard" ? "card" :
+      item.kind === "analysis" ? "analysis" : null;
+    return kind ? { kind, id: String(item.targetId) } : null;
+  }
+
+  function latestRetentionPrediction(target, beforeAt) {
+    if (!target) return null;
+    const candidates = [];
+    for (const session of state.sessions) {
+      for (const event of session.events || []) {
+        const forecast = event?.retentionPrediction;
+        if (event?.type !== "first-pass-outcome-recorded" ||
+            forecast?.available !== true ||
+            forecast.target?.kind !== target.kind ||
+            forecast.target?.id !== target.id) continue;
+        const predictedAt = Number(forecast.predictedAt ?? event.at);
+        const scheduledFor = Number(forecast.scheduledFor);
+        if (!Number.isFinite(predictedAt) || predictedAt >= beforeAt ||
+            !Number.isFinite(scheduledFor)) continue;
+        candidates.push({ forecast, predictedAt, scheduledFor });
+      }
+    }
+    candidates.sort((left, right) =>
+      right.predictedAt - left.predictedAt ||
+      right.scheduledFor - left.scheduledFor
+    );
+    return candidates[0]?.forecast || null;
+  }
+
+  function retentionObservedOutcome(evidence) {
+    const grade = String(evidence?.outcome?.grade || "");
+    if (grade === "easy") return { probability: 1, weight: 1 };
+    if (grade === "kinda") return { probability: 0.5, weight: 0.5 };
+    if (grade === "didnt_know") return { probability: 0, weight: 1 };
+    return null;
+  }
+
+  function createNextRetentionPrediction(item, evidence, calibrationState) {
+    const target = memoryTargetForItem(item);
+    if (!target) return null;
+    const scheduledFor = Number(evidence?.memoryAfter?.nextReview);
+    const predictedAt = Number(evidence?.occurredAt);
+    const id = crypto.randomUUID();
+    if (!Number.isFinite(scheduledFor) || scheduledFor <= predictedAt) {
+      return {
+        id,
+        available: false,
+        reason: "next-review-time-unavailable",
+        modelVersion: "memory-exponential-survival-v1",
+        target,
+        predictedAt,
+        scheduledFor: Number.isFinite(scheduledFor) ? scheduledFor : null,
+        intervalMultiplier: calibrationState.intervalMultiplier
+      };
+    }
+    const forecast = predictMemoryRecallProbability({
+      target,
+      evidence: state.memoryEvidence,
+      predictedAt,
+      scheduledFor,
+      intervalMultiplier: calibrationState.intervalMultiplier
+    });
+    return { ...forecast, id };
   }
 
   function sessionTitle(session) {
@@ -1051,6 +1121,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.sessions = sessions || [];
     state.memoryEvidence = memoryEvidence || [];
     state.questionAttempts = questionAttempts || [];
+    const retentionReplay = rebuildRetentionCalibrationStates(state.sessions);
+    state.retentionCalibrationStates = retentionReplay.states;
+    state.retentionCalibrationDiagnostics = retentionReplay.diagnostics;
     renderSavedSessions();
     renderRunner();
   }
@@ -1099,6 +1172,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   async function recordCurrentFirstPass() {
+    await refreshEvidenceAndSessions();
     const session = sessionFor(state.currentSessionId);
     const item = session && getNextLearningSessionItem(session);
     if (!session || !item) return;
@@ -1109,6 +1183,51 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const confidenceRaw = String(root.querySelector("#schedulerConfidence")?.value ?? "");
     const confidence = confidenceRaw === "" ? null : Number(confidenceRaw);
     const needsRepair = Boolean(root.querySelector("#schedulerNeedsRepair")?.checked);
+
+    let retentionPrediction = null;
+    let retentionEvaluation = null;
+    let retentionCalibrationOptions = null;
+    let retentionCalibrationUpdate = null;
+    const memoryTarget = memoryTargetForItem(item);
+    if (memoryTarget) {
+      retentionCalibrationOptions = { ...DEFAULT_RETENTION_CALIBRATION_OPTIONS };
+      let calibrationState = getRetentionCalibrationState(
+        { states: state.retentionCalibrationStates },
+        memoryTarget
+      );
+      const previousForecast = latestRetentionPrediction(memoryTarget, Number(evidence.occurredAt) || Date.now());
+      const observed = retentionObservedOutcome(evidence);
+
+      if (previousForecast && observed) {
+        retentionEvaluation = evaluateRetentionPrediction({
+          prediction: previousForecast,
+          observedRecallProbability: observed.probability,
+          observedAt: Number(evidence.occurredAt) || Date.now(),
+          evidenceWeight: observed.weight,
+          evidenceSource: "learner-reported-memory-grade",
+          maximumTimingDriftMs: retentionCalibrationOptions.maximumTimingDriftMs
+        });
+        const update = updateRetentionCalibration(
+          calibrationState,
+          retentionEvaluation,
+          retentionCalibrationOptions
+        );
+        calibrationState = update.state;
+        retentionCalibrationUpdate = {
+          parameterBefore: update.evaluation.parameterBefore,
+          parameterAfter: update.evaluation.parameterAfter,
+          adjustment: update.evaluation.adjustment,
+          applied: update.evaluation.applied,
+          calibrationErrorEwma: update.state.calibrationErrorEwma,
+          effectiveObservationCount: update.state.effectiveObservationCount,
+          policyVersion: update.evaluation.policyVersion,
+          exclusionReason: update.evaluation.exclusionReason
+        };
+      }
+
+      retentionPrediction = createNextRetentionPrediction(item, evidence, calibrationState);
+    }
+
     const next = recordFirstPassOutcome(session, {
       itemId: item.id,
       outcome,
@@ -1116,11 +1235,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       uncertainty: confidence === null ? null : 1 - confidence,
       needsRepair: item.activity === "exam-question" ? needsRepair : false,
       reason: needsRepair ? "Learner flagged a specific follow-up need." : null,
+      retentionPrediction,
+      retentionEvaluation,
+      retentionCalibrationOptions,
+      retentionCalibrationUpdate,
       now: Date.now()
     });
     await saveLearningSession(next);
     await refreshEvidenceAndSessions();
-    setStatus("First-pass result saved. " + (next.phase === "repair-sweep" ? "A shuffled repair sweep is ready." : "Next activity prepared."));
+    const adaptationText = retentionCalibrationUpdate?.applied
+      ? " Retention forecast calibration adjusted this item's future prediction scale."
+      : retentionEvaluation
+        ? " The prior retention forecast was evaluated; no interval adjustment was made."
+        : retentionPrediction?.available
+          ? " A future retention forecast was saved."
+          : retentionPrediction
+            ? " Retention forecast unavailable: " + retentionPrediction.reason + "."
+            : "";
+    setStatus("First-pass result saved. " +
+      (next.phase === "repair-sweep" ? "A shuffled repair sweep is ready." : "Next activity prepared.") +
+      adaptationText);
   }
 
   async function recordCurrentRepair() {
