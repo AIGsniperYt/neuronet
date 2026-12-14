@@ -411,7 +411,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           <div class="eq-form-grid">
             <label>Practice mode
               <select id="eqAttemptMode" name="mode">
-                <option value="cold-first-attempt" ${attempts.length ? "disabled" : ""} ${coldFirstEligible ? "selected" : ""}>${attempts.length ? "Cold first attempt (already attempted)" : "Cold first attempt"}</option>
+                <option value="cold-first-attempt" ${coldFirstEligible ? "" : "disabled"} ${coldFirstEligible ? "selected" : ""}>${attempts.length ? "Cold first attempt (already attempted)" : coldFirstEligible ? "Cold first attempt" : "Cold first attempt (requires unseen exposure)"}</option>
                 <option value="topic-practice" ${coldFirstEligible ? "" : "selected"}>Topic practice</option>
                 <option value="paper-practice">Paper practice</option>
                 <option value="spaced-revisit">Spaced revisit</option>
