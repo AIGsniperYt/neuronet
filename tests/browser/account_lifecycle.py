@@ -721,7 +721,9 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
           const db = await import("/src/db.js");
           const record = await db.getLearningSession(sessionId);
           const item = record?.items?.find((entry) => entry.targetId === targetId);
-          return item?.firstPass?.outcome === "correct" && record?.status === "completed";
+          return item?.firstPass?.outcome === "correct" &&
+            record?.status === "active" &&
+            record?.items?.some((entry) => entry.id !== item.id && entry.firstPass === null);
         }""",
         arg={"targetId": subject["analysisId"], "sessionId": active["id"]},
         timeout=15_000
@@ -734,7 +736,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         active["id"]
     )
     assert completed["items"][0]["firstPass"]["outcome"] == "correct", completed
-    assert completed["status"] == "completed", completed
+    assert completed["status"] == "active", completed
+    assert any(item["firstPass"] is None for item in completed["items"]), completed
     assert not browser_errors, browser_errors
     print("PASS: Scheduler builds, persists and resumes an account-owned micro-session")
 
