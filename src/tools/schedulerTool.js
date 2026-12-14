@@ -198,7 +198,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function sessionTitle(session) {
     const index = session.planSessionIndex == null ? "" : " " + session.planSessionIndex;
-    return "Micro-session" + index;
+    const subject = String(session.context?.subjectKey || "").trim();
+    return (subject ? subject + " · " : "") + "Micro-session" + index;
   }
 
   function itemLabel(item) {
@@ -230,11 +231,21 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const progress = getLearningSessionProgress(session);
       const next = getNextLearningSessionItem(session);
       const status = session.status.replace(/-/g, " ");
+      const planning = session.context?.planning || {};
       const details = [
         progress.firstPassCompleted + "/" + session.items.length + " first pass",
         progress.repairRequired ? progress.repairCompleted + "/" + progress.repairRequired + " repairs" : "No repair items",
         session.futureObligations.length + " future obligations"
       ];
+      if (planning.selfReportedAvailableMs > 0) {
+        details.push(durationLabel(planning.selfReportedAvailableMs) + " originally available");
+      }
+      if (planning.unestimated?.length) {
+        details.push(planning.unestimated.length + " unestimated in plan");
+      }
+      if (planning.deferred?.length) {
+        details.push(planning.deferred.length + " deferred in plan");
+      }
       const action = ["ready", "paused", "active"].includes(session.status)
         ? '<button type="button" class="scheduler-btn primary" data-action="resume" data-session-id="' + escapeHtml(session.id) + '">' +
           (session.status === "ready" ? "Start session" : "Continue session") + "</button>"
@@ -247,6 +258,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ).join("") + "</div>" +
         '<div class="scheduler-note">' +
         (next ? "Next: " + escapeHtml(itemLabel(next)) : "This session has no pending activity.") +
+        (session.context?.planning?.sessionTargetMs
+          ? " · Target " + escapeHtml(durationLabel(session.context.planning.sessionTargetMs))
+          : "") +
+        (session.context?.planning?.activityMode
+          ? " · " + escapeHtml(session.context.planning.activityMode.replace(/-/g, " "))
+          : "") +
         "</div>" +
         '<div class="scheduler-actions">' + action +
         '<button type="button" class="scheduler-btn subtle" data-action="view" data-session-id="' + escapeHtml(session.id) + '">View progress</button>' +
@@ -273,13 +290,24 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const blocks = [];
     for (const session of plan.sessions) {
       const saved = byIndex.get(session.index);
-      const rows = session.items.map((item) =>
-        '<div class="scheduler-session-item"><strong>' + escapeHtml(itemLabel({
+      const rows = session.items.map((item) => {
+        const title = itemLabel({
           activity: item.id.startsWith("exam-question:") ? "exam-question" : "memory",
           kind: item.kind,
           targetId: item.id.startsWith("memory:") ? item.id.slice(7) : item.id.slice(14)
-        })) + '</strong><span>' + escapeHtml(item.kind) + " · ~" + escapeHtml(durationLabel(item.estimatedDurationMs)) + "</span></div>"
-      ).join("");
+        });
+        const priority = Number.isFinite(Number(item.relativePriority))
+          ? "Relative priority " + Number(item.relativePriority).toFixed(2)
+          : "Priority not calibrated";
+        const adjustment = Number(item.strategicAdjustment) > 0
+          ? " · exam preference +" + Number(item.strategicAdjustment).toFixed(2)
+          : "";
+        return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
+          '</strong><span>' + escapeHtml(item.kind) + " · ~" +
+          escapeHtml(durationLabel(item.estimatedDurationMs)) + " · " +
+          escapeHtml(priority + adjustment) + "</span></div>" +
+          '<div class="scheduler-note">' + escapeHtml(item.selectionReason) + "</div>";
+      }).join("");
       blocks.push(
         '<article class="scheduler-session-card">' +
         '<div class="scheduler-session-head"><strong>Session ' + session.index +
