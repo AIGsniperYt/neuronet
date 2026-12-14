@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Pure policies, account-owned question/attempt persistence and a first capture/attempt UI are added on PR #24; attachments and live planner integration remain outstanding. A real-browser capture/attempt/version-history check is now part of the account lifecycle suite.  
+**Status:** PR #24 now contains first-pass question evidence, a dedicated Scheduler v1 surface, an executable finite mixed-session controller, account-owned resumable session storage, cross-activity priority normalisation and browser-tested reload/resume. The full rolling-horizon Scheduler, mature capacity calibration, retention prediction-error learning, attachments/full-paper ingestion and live cloud round-trip remain outstanding. Changes are on a draft feature branch; no merge or deployment is claimed.  
 **Date:** 2026-12-14
 
 ## 1. Product scope
@@ -146,34 +146,66 @@ The new tests exercise these invariants:
 
 ## 7. Current integration boundary
 
-The current branch includes a learner-facing **Exam Questions** tool:
-- Manually capture and edit question text, marks, optional parts, topic/skill links and source provenance.
-- Archive/restore questions without deleting their attempt history.
-- Reveal the stored mark scheme, record a written response and review notes, enter marks/confidence/optional part outcomes, and measure answering time separately from marking dwell.
-- Keep immutable, version-pinned attempt history visible on the question.
-- Build a finite-scope practice list using coverage, recent weakness or mixed-priority selection; the candidate rationale is visible.
-- Choose whether a newly captured question is unseen, previously seen or unknown. That capture-time declaration is retained on the question record; each attempt also keeps its own exposure evidence. For an explicitly unseen question with available marks, **Save & start timed first attempt** saves the record and immediately starts the answer timer.
-- Use an editable planned-time target that defaults to one minute per mark for the cold-start path. Planned time is stored separately from measured answering duration and marking dwell.
+PR #24 contains an end-to-end first implementation slice across Memory and exam-question practice.
 
-This is not yet a full question-paper ingestion pipeline. PDF/image attachments, extraction, source-range references, bulk metadata editing, importing prior attempts with their actual known historical dates/details, teacher marking and richer full-paper sessions remain outstanding. See [issue #23](https://github.com/AIGsniperYt/neuronet/issues/23) for the remaining capture-workflow acceptance.
+### Dedicated Scheduler v1
 
-The Exam Questions tool now includes a **read-only mixed-session preview**. It retrieves due Memory cards and analysis items for the selected subject, reuses the existing Memory S/D/U priority calculation and card-session pace history, adds scoped exam-question candidates, and passes the combined set through the shared budget/micro-session allocator. The learner supplies available study time and a soft session target; optional recovery-break guidance can be included. The preview displays session composition, reasons, over-target self-contained items, unestimated analysis items and work deferred by the available budget. It does not change SRS state, mark tasks complete or start timers.
+**tools/scheduler.html** and **src/tools/schedulerTool.js** provide a separate first-party Scheduler surface. It is not Today or Launchpad. The learner can:
+- select a subject and choose Memory + exam questions, Memory-only or exam-only activity;
+- select mixed-priority, coverage or weakness-led exam practice;
+- narrow exam questions by topic IDs, specification references or paper ID;
+- state available clock time and a soft micro-session target;
+- optionally request a recovery break after sustained study;
+- build a plan of small sessions and inspect unestimated/deferred work;
+- start, pause, resume, stop and inspect a saved session.
 
-This mixed-session preview is an interim composition prototype, not the intended home of NeuroNet's planning experience. The existing Launchpad "Today" panel remains a task/commitment and due-review summary; it is not the Scheduler and should not become the learning-orchestration interface.
+The subject is the finite default scope; optional topic/specification/paper constraints narrow the exam-question bank further. The Scheduler does not currently infer what the learner has been taught from a calendar or syllabus-completion model. Until those relationships are connected, it works from the question bank and the scope the learner selects.
 
-The intended first-party **Scheduler** is a separate tool and time/context planning service. It owns the user-facing view of fixed events, assessment dates, deadlines, availability and planned sessions. It consumes canonical task/commitment data from Todo, learning obligations and evidence from Memory and assessment tools, actual duration/context from Timer, and topic/prerequisite relationships from Mindmap. It coordinates a rolling-horizon plan without duplicating those tools' records.
+The current mixed-session preview inside Exam Questions remains an interim, read-only composition surface. It is not the Scheduler UI. The existing Launchpad Today panel remains a task/commitment and due-review summary; it is not the learning orchestrator.
 
-Keep the planner's logical responsibilities distinct: the priority resolver decides which learning actions deserve attention and why; the Scheduler allocates eligible actions across time and capacity constraints; the learning controller executes activities and records outcomes. Available time and productive cognitive workload remain separate constraints. The Scheduler must distinguish confirmed calendar events from system recommendations and provisional learning forecasts.
+### Cross-activity priority and timing
 
-The current preview remains embedded in Exam Questions only as an interim test surface for mixed Memory/exam composition. It is not the Scheduler UI and is not a substitute for a dedicated Scheduler tool. The Scheduler interface and its connected-tool contracts are future implementation work.
+Memory candidate ordering continues to use the existing S/D/U policy; exam-question selection keeps its activity-specific coverage, due, weakness, confidence and part/skill signals. Their native numeric scores are not directly comparable. **src/tools/mixedLearningSessionPolicy.js** therefore converts them to within-activity percentile ranks before comparing them across modalities. Exam practice receives a small explicit provisional preference (currently +0.08), not a fixed quota. Each session item preserves its native score, relative rank, adjustment and rationale. This is a transparent starting policy, not a validated optimal balance; it must be evaluated and calibrated against real outcomes.
 
-The preview is not yet an executable session runner. It does not launch cards/questions sequentially, record session progress or apply the finite repair sweep to live mixed-session execution. The executable session controller will be integrated through the Scheduler experience rather than added to the Launchpad's daily checklist.
+Timing keeps each activity's evidence meaning:
+- Exam questions use hierarchical exact-question → related-skill → subject → global learner history estimates, based on active answering duration; marking dwell remains separate.
+- Memory flashcards continue using the existing observed session-pace estimate.
+- Memory analysis items can receive an exact-item duration estimate after repeated trustworthy observations, calculated from the observed shown-to-reveal and reveal-to-grade elapsed components. This is an elapsed activity estimate, not a claim about uninterrupted effort.
+- Items without sufficiently reliable estimates remain visible as unestimated rather than receiving invented durations.
 
-The frontend adds both account-owned collections to the local sync outbox, remote change application, replacement snapshots and JSON export/import. The Cloudflare Worker's explicit allowlist support is in separate draft backend PR #10. Its unit tests pass, but neither PR is merged/deployed and a live remote cloud round-trip is not claimed.
+### Executable finite session controller
 
-The composition layer, **src/tools/mixedLearningSessionPolicy.js**, can either accept caller-selected Memory candidates or derive due Memory candidates through **src/tools/memoryCandidatePolicy.js**. The adapter reuses existing S/D/U priority and the existing card-pace estimator, filters out future reviews, and explicitly leaves analysis durations unestimated unless a suitable item estimate is supplied. It does not modify Memory state or the active Memory queue.
+**src/tools/learningSessionLifecycle.js** now provides a testable state machine:
+1. A finite first pass covers every item in the selected micro-session.
+2. A shuffled repair sweep includes incorrect retrieval, partial outcomes where the activity warrants a retry, and meaningfully uncertain responses.
+3. Exam questions with partial marks are not automatically repeated wholesale; repair can be explicitly requested based on the learner's interpretation of part/skill evidence.
+4. Retries are bounded (initial default: one additional attempt); unresolved work becomes an explicit future obligation.
+5. Successful same-session repair is only “resolved for now”, not durable mastery.
+6. Sessions can be paused, resumed or deliberately stopped; unfinished work and repair needs not yet reached are preserved.
 
-The remaining integration work is to turn the preview into a learner-controlled executable session (first pass + finite repair sweep + future obligations), preserve session progress across tool transitions/reloads, and evaluate duration/priority calibration against real usage before treating the initial weights and priors as optimal.
+The Scheduler opens the exact selected flashcard, analysis item or exam question in its owning tool and passes the session ID through. Memory evidence and exam-attempt evidence retain their native record semantics; the Scheduler associates them by session ID and target ID. The learner confirms the first-pass/repair interpretation in Scheduler after the source tool saves the attempt. This avoids fabricating a generic grade for a multi-mark question.
+
+### Persistence, export and sync boundary
+
+The frontend has a separate account-owned `learningSessions` IndexedDB collection (database version 23). A session record stores stable learning-object references, subject/planning context, current phase/status, per-item progress, future obligations and an append-only event history. Existing event records cannot be rewritten; each state change must append an audit event; terminal sessions are immutable. Records are size-limited and included in the normal sync outbox and backup/export/restore path.
+
+The real-browser account lifecycle suite exercises Scheduler plan creation, saved session state, starting a session, full-page reload and restoration of the in-flight learning item. It also exercises the cold question capture/attempt flow and the read-only mixed preview. Pure policy and IndexedDB suites cover lifecycle transitions, repair limits, history immutability, backup replacement and workspace isolation.
+
+The Cloudflare Worker's allowlist and tests now include `learningSessions` on backend draft PR #10. Neither frontend PR #24 nor backend PR #10 is merged or deployed; a live remote sync round-trip is not claimed.
+
+### What Scheduler v1 is not yet
+
+This is a usable first execution slice, not the completed rolling-horizon learning-allocation system. Remaining integration includes:
+- fixed events, assessments, deadlines and availability contracts from Todo/calendar sources;
+- Timer interruption/context and complete actual-duration observations;
+- Mindmap prerequisites and relationship-driven acquisition/reactivation;
+- empirical daily productive-capacity samples (the current Scheduler uses learner-reported availability as its hard clock-time ceiling; it does not yet apply validated historical-capacity calibration);
+- replanning a persistent daily plan as work, deadlines and new evidence change;
+- automatic next-session sequencing with a complete durable plan manifest, including days where all work is unestimated;
+- more detailed skill/part-level exam repair and whole-paper practice;
+- a fully integrated Tracker/decision-trace surface and retention prediction-error calibration.
+
+The priority resolver, Scheduler allocator and learning-session controller remain logically separate. Scheduler coordinates; it must not take ownership of the underlying question/card/analysis/task records. The long-term Scheduler will consume canonical tasks/commitments from Todo, learning obligations from Memory/assessment, observed timing/context from Timer, and topic/prerequisite links from Mindmap.
 
 ## 8. Storage growth and cloud retention (deferred)
 
