@@ -138,7 +138,7 @@ export async function run() {
     ], { priorModel: pooled });
     assert.ok(target);
     assert.equal(target.fitScope, "target-shrunk-to-pooled");
-    assert.equal(target.localObservationCount, undefined);
+    assert.equal(target.observationCount, 1);
     assert.equal(target.priorRatePerMs, pooled.ratePerMs);
     assert.ok(target.ratePerMs > 0);
     assert.ok(target.priorObservationReferences.length > 0);
