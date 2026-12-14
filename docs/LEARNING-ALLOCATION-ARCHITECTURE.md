@@ -80,19 +80,20 @@ A progress acknowledgement needs stronger evidence than a faster stopwatch readi
 
 This is a per-learner estimate. A question's marks or generic difficulty may inform a prior, but neither is a substitute for observed duration.
 
-### Retention prediction-error calibration — pure foundation only
+### Retention prediction and prediction-error calibration — experimental pure foundations
 
-**src/tools/retentionCalibrationPolicy.js** now provides a separate, testable calibration engine for a future predictor. It deliberately requires a caller-supplied recall probability and records its forecast time, target, item context, model/policy version and assumptions. It does not claim that existing Memory S/D/U values are already calibrated probabilities.
+**src/tools/retentionPredictionModel.js** now supplies a first interpretable recall-forecast baseline. It derives survival observations from Memory evidence without relabelling S/D/U as probabilities:
+- a learner-reported `easy` retrieval after a previous confident retrieval is right-censored evidence: recall still succeeded at that elapsed interval;
+- a subsequent `kinda` or `didnt_know` is interval-censored evidence that confident retrieval was lost sometime between the last confident retrieval and the observed failure;
+- repeated failures in the same unresolved interval are not counted as independent forgetting events; a later confident retrieval establishes the next interval anchor;
+- an item-specific exponential survival rate is fitted from these observations and, where peer evidence exists, regularised toward a pooled rate from other targets of the same Memory target kind;
+- the forecast is (P(\text{confident retrieval at }t)=e^{-\lambda t}), with a constant-hazard assumption. Partial `kinda` evidence currently receives a provisional weight of 0.5.
 
-When an activity outcome is evaluated, the policy:
-- checks whether the observation occurred within the configured window around the forecast time; late/early observations outside that window remain recorded but are not treated as comparable prediction errors;
-- accepts an activity-mapped observed recall probability and explicit evidence-quality weight rather than imposing a generic conversion from marks or Memory grades;
-- maintains a weighted, smoothed prediction-error estimate for the specific target;
-- waits for sufficient effective evidence before adjusting an item-local interval multiplier;
-- bounds each adjustment and the multiplier range, and records prior/new values, evidence, source, time and policy version;
-- records when a parameter value is revisited, which may indicate convergence rather than regression.
+The model only uses evidence available at forecast time, requires a previous confident-retrieval anchor and sufficient successful/failure evidence, and returns unavailable rather than fabricating a probability when those conditions are not met. It records model version, evidence references, half-life, rate, pooling scope and assumptions. It is a simple baseline to challenge against more flexible survival curves and real learner trajectories, not a validated final forgetting law.
 
-This is an independent policy foundation with synthetic tests for overestimation, underestimation, weak evidence, timing mismatch, bounded updates and convergence. It is **not yet integrated into Memory scheduling**: a grounded forecast model, forecast persistence at scheduling time, activity-specific outcome mapping and interval-censored forgetting evidence still need to be designed and evaluated. Existing SRS formulas and live scheduling remain unchanged until that work is validated.
+**src/tools/retentionCalibrationPolicy.js** provides a separate, testable item-local prediction-error calibration engine. It records forecast time, target/context, model/policy version and assumptions; compares later activity-mapped outcomes only within the configured forecast-time window; uses explicit evidence-quality weights; smooths prediction error; waits for sufficient effective evidence; bounds interval-multiplier updates; and records the full before/after adjustment and convergence/revisited-value history.
+
+These are now complementary pure foundations, but they are **not yet integrated into live Memory scheduling or SRS**. Forecast persistence at actual session start, mapping of activity-specific outcomes to the forecast target, use of last-confident/first-failure intervals, calibration of partial/confident grades, cohort/context effects and longitudinal evaluation are still required. Existing SRS formulas and live review scheduling remain unchanged.
 
 ## 4. Finite session repair
 
