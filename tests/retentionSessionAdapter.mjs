@@ -86,7 +86,7 @@ export async function run() {
       memoryEvidence("history-b", "easy", day + 1000),
       memoryEvidence("history-c", "didnt_know", 3 * day + 1000),
       memoryEvidence("history-d", "easy", 10 * day + 1000),
-      memoryEvidence("history-e", "easy", 12 * day)
+      memoryEvidence("history-e", "easy", 11 * day)
     ];
     const evidence = [...history, currentEvidence];
     const pending = createRetentionPrediction({
@@ -161,7 +161,7 @@ export async function run() {
     assert.equal(transition.retentionEvaluation.observedRecallProbability, 0.5);
     assert.equal(transition.retentionEvaluation.evidenceWeight, 0.5);
     assert.equal(transition.retentionPrediction.available, false);
-    assert.equal(transition.retentionPrediction.reason, "insufficient-pooled-recall-and-failure-evidence");
+    assert.equal(transition.retentionPrediction.reason, "no-confident-retrieval-anchor");
   });
 
   check("exam activity never enters the Memory retention adapter", () => {
