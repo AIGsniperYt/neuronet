@@ -1238,15 +1238,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     } else if (context.intent === "new-question") {
       openEditor();
     }
-    if (context.intent === "session-preview") {
-      const practicePanel = $("#eqPracticePanel");
-      const mixedPanel = $("#eqMixedSessionPanel");
-      if (practicePanel) practicePanel.open = true;
-      if (mixedPanel) mixedPanel.open = true;
-      if (el.practiceSummary) {
-        el.practiceSummary.textContent = "Choose a finite exam scope to include questions, or select Memory only below.";
-      }
-    }
   } catch (error) {
     setStatus(error.message || "Could not load the question bank.", true);
   }
