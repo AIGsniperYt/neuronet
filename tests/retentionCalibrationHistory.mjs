@@ -50,7 +50,7 @@ export async function run() {
       minimumEffectiveObservations: 1,
       learningRate: 0.08,
       ewmaAlpha: 0.25,
-      maxLogStep: 0.04
+      maximumLogStep: 0.04
     };
     const target = { kind: "card", id: "card-a" };
     let state = createRetentionCalibrationState({ target });
