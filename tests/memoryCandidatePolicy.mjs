@@ -42,7 +42,18 @@ export async function run() {
     ];
     const etaHistory = [{ actualMs: 60000, graded: 6 }];
     const before = JSON.stringify(cards);
-    const result = buildMemoryReviewCandidates({ cards, now, etaHistory });
+    const result = buildMemoryReviewCandidates({
+      cards,
+      now,
+      etaHistory,
+      evidence: [{
+        id: "memory-evidence-old-weak",
+        occurredAt: now - day,
+        target: { kind: "card", id: "card-old-weak" },
+        outcome: { grade: "didnt_know" },
+        provenance: { modelVersion: "memory-srs-current" }
+      }]
+    });
     assert.equal(JSON.stringify(cards), before, "candidate construction must be read-only");
     assert.deepEqual(result.candidates.map((item) => item.id), ["card-old-weak", "card-recent-stable"]);
     assert.equal(result.candidates[0].priorityScore > result.candidates[1].priorityScore, true);
@@ -53,7 +64,9 @@ export async function run() {
     assert.equal(result.candidates[0].decisionInputs.uncertainty, 0.9);
     assert.equal(result.candidates[0].decisionInputs.memoryStateSnapshot.U, 0.9);
     assert.equal(result.candidates[0].decisionInputs.memoryStateSnapshot.reviewCount, 2);
-    assert.equal(result.candidates[0].decisionInputs.phaseSettings.phaseThresholds, null);
+    assert.equal(result.candidates[0].decisionInputs.phaseSettings.phaseThresholds.warmingReviews, 2);
+    assert.equal(result.candidates[0].decisionInputs.evidenceReferences[0].id, "memory-evidence-old-weak");
+    assert.equal(result.candidates[0].decisionInputs.evidenceReferences[0].grade, "didnt_know");
     assert.equal(result.candidates[0].decisionInputs.score, result.candidates[0].priorityScore);
     assert.ok(result.candidates[0].reasons.some((reason) => reason.code === "uncertainty"));
     assert.ok(Math.abs(result.candidates[0].reasons.reduce((sum, reason) => sum + reason.contribution, 0) -
