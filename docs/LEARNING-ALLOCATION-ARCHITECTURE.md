@@ -161,7 +161,9 @@ The selection policy currently operates inside the Exam Questions tool. It is **
 
 The frontend adds both account-owned collections to the local sync outbox, remote change application, replacement snapshots and JSON export/import. The Cloudflare Worker's explicit allowlist support is in separate draft backend PR #10. Its unit tests pass, but neither PR is merged/deployed and a live remote cloud round-trip is not claimed.
 
-The remaining integration work is to connect the question candidates, Memory candidates and finite repair obligations to one explainable daily selector and micro-session launcher, while preserving current Today task/commitment ownership and not introducing a competing calendar.
+A new pure composition layer, **src/tools/mixedLearningSessionPolicy.js**, now accepts candidates already selected by the Memory planner, adds finite-scope exam-question candidates, resolves the daily study budget from self-reported availability plus historical capacity, and passes the combined set to the shared micro-session allocator. It preserves Memory's caller-supplied priorities and rationales, and explicitly returns items without usable duration estimates rather than silently dropping them. It does not yet own Memory selection, change SRS state, or render a learner-facing session plan.
+
+The remaining integration work is to supply the live Memory candidate set from the existing Memory queue without changing its decisions, invoke this composition layer from a learner-facing session launcher, and surface that launcher from Today while preserving Today task/commitment ownership and not introducing a competing calendar.
 
 ## 8. Storage growth and cloud retention (deferred)
 
