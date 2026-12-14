@@ -1,16 +1,11 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
-import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
-import {
-  DEFAULT_RETENTION_CALIBRATION_OPTIONS,
-  evaluateRetentionPrediction,
-  updateRetentionCalibration
-} from "./retentionCalibrationPolicy.js";
 import {
   getRetentionCalibrationState,
   rebuildRetentionCalibrationStates
 } from "./retentionCalibrationHistory.js";
+import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
 import {
   createLearningSession,
   startLearningSession,
@@ -253,41 +248,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return candidates[0]?.forecast || null;
   }
 
-  function retentionObservedOutcome(evidence) {
-    const grade = String(evidence?.outcome?.grade || "");
-    if (grade === "easy") return { probability: 1, weight: 1 };
-    if (grade === "kinda") return { probability: 0.5, weight: 0.5 };
-    if (grade === "didnt_know") return { probability: 0, weight: 1 };
-    return null;
-  }
-
-  function createNextRetentionPrediction(item, evidence, calibrationState) {
-    const target = memoryTargetForItem(item);
-    if (!target) return null;
-    const scheduledFor = Number(evidence?.memoryAfter?.nextReview);
-    const predictedAt = Number(evidence?.occurredAt);
-    const id = crypto.randomUUID();
-    if (!Number.isFinite(scheduledFor) || scheduledFor <= predictedAt) {
-      return {
-        id,
-        available: false,
-        reason: "next-review-time-unavailable",
-        modelVersion: "memory-exponential-survival-v1",
-        target,
-        predictedAt,
-        scheduledFor: Number.isFinite(scheduledFor) ? scheduledFor : null,
-        intervalMultiplier: calibrationState.intervalMultiplier
-      };
-    }
-    const forecast = predictMemoryRecallProbability({
-      target,
-      evidence: state.memoryEvidence,
-      predictedAt,
-      scheduledFor,
-      intervalMultiplier: calibrationState.intervalMultiplier
-    });
-    return { ...forecast, id };
-  }
 
   function sessionTitle(session) {
     const index = session.planSessionIndex == null ? "" : " " + session.planSessionIndex;
@@ -1245,49 +1205,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const confidence = confidenceRaw === "" ? null : Number(confidenceRaw);
     const needsRepair = selectedNeedsRepair;
 
-    let retentionPrediction = null;
-    let retentionEvaluation = null;
-    let retentionCalibrationOptions = null;
-    let retentionCalibrationUpdate = null;
     const memoryTarget = memoryTargetForItem(item);
-    if (memoryTarget) {
-      retentionCalibrationOptions = { ...DEFAULT_RETENTION_CALIBRATION_OPTIONS };
-      let calibrationState = getRetentionCalibrationState(
-        { states: state.retentionCalibrationStates },
-        memoryTarget
-      );
-      const previousForecast = latestRetentionPrediction(memoryTarget, Number(evidence.occurredAt) || Date.now());
-      const observed = retentionObservedOutcome(evidence);
-
-      if (previousForecast && observed) {
-        retentionEvaluation = evaluateRetentionPrediction({
-          prediction: previousForecast,
-          observedRecallProbability: observed.probability,
-          observedAt: Number(evidence.occurredAt) || Date.now(),
-          evidenceWeight: observed.weight,
-          evidenceSource: "learner-reported-memory-grade",
-          maximumTimingDriftMs: retentionCalibrationOptions.maximumTimingDriftMs
-        });
-        const update = updateRetentionCalibration(
-          calibrationState,
-          retentionEvaluation,
-          retentionCalibrationOptions
-        );
-        calibrationState = update.state;
-        retentionCalibrationUpdate = {
-          parameterBefore: update.evaluation.parameterBefore,
-          parameterAfter: update.evaluation.parameterAfter,
-          adjustment: update.evaluation.adjustment,
-          applied: update.evaluation.applied,
-          calibrationErrorEwma: update.state.calibrationErrorEwma,
-          effectiveObservationCount: update.state.effectiveObservationCount,
-          policyVersion: update.evaluation.policyVersion,
-          exclusionReason: update.evaluation.exclusionReason
-        };
-      }
-
-      retentionPrediction = createNextRetentionPrediction(item, evidence, calibrationState);
-    }
+    const retentionTransition = memoryTarget
+      ? processMemoryRetentionAttempt({
+          item,
+          evidence,
+          memoryEvidence: state.memoryEvidence,
+          previousPrediction: latestRetentionPrediction(
+            memoryTarget,
+            Number(evidence.occurredAt) || Date.now()
+          ),
+          calibrationState: getRetentionCalibrationState(
+            { states: state.retentionCalibrationStates },
+            memoryTarget
+          )
+        })
+      : null;
+    const retentionPrediction = retentionTransition?.retentionPrediction ?? null;
+    const retentionEvaluation = retentionTransition?.retentionEvaluation ?? null;
+    const retentionCalibrationOptions = retentionTransition?.retentionCalibrationOptions ?? null;
+    const retentionCalibrationUpdate = retentionTransition?.retentionCalibrationUpdate ?? null;
 
     const next = recordFirstPassOutcome(session, {
       itemId: item.id,
