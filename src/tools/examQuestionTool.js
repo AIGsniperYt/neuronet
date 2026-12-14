@@ -356,6 +356,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     const attempts = state.attempts
       .filter((attempt) => attempt.target?.id === question.id)
       .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+    const attemptExposure = attempts.length > 0
+      ? "previously-seen"
+      : (question.captureExposure || "unknown");
+    const coldFirstEligible = attempts.length === 0 && attemptExposure === "unseen";
 
     el.detail.innerHTML = `
       <div class="eq-detail-header">
@@ -407,17 +411,17 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           <div class="eq-form-grid">
             <label>Practice mode
               <select id="eqAttemptMode" name="mode">
-                <option value="cold-first-attempt" ${attempts.length ? "disabled" : ""}>${attempts.length ? "Cold first attempt (already attempted)" : "Cold first attempt"}</option>
-                <option value="topic-practice" selected>Topic practice</option>
+                <option value="cold-first-attempt" ${attempts.length ? "disabled" : ""} ${coldFirstEligible ? "selected" : ""}>${attempts.length ? "Cold first attempt (already attempted)" : "Cold first attempt"}</option>
+                <option value="topic-practice" ${coldFirstEligible ? "" : "selected"}>Topic practice</option>
                 <option value="paper-practice">Paper practice</option>
                 <option value="spaced-revisit">Spaced revisit</option>
               </select>
             </label>
             <label>Prior exposure
               <select id="eqExposure" name="exposure">
-                <option value="unknown" selected>Unknown</option>
-                <option value="unseen">Not seen before</option>
-                <option value="previously-seen">Seen before</option>
+                <option value="unknown" ${attemptExposure === "unknown" ? "selected" : ""}>Unknown</option>
+                <option value="unseen" ${attemptExposure === "unseen" ? "selected" : ""}>Not seen before</option>
+                <option value="previously-seen" ${attemptExposure === "previously-seen" ? "selected" : ""}>Seen before</option>
               </select>
             </label>
             <label>Marking status
@@ -699,7 +703,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     set("prompt", question?.prompt || "");
     set("markScheme", question?.markScheme || "");
     set("totalMarks", question?.totalMarks ?? "");
-    set("initialExposure", "unknown");
+    set("initialExposure", question?.captureExposure || "unknown");
     if (el.saveStartCold) el.saveStartCold.hidden = !!question;
     set("subjectId", question?.context?.subjectId || state.subjectFilter || "");
     set("qualification", question?.context?.qualification || "A-level");
@@ -760,6 +764,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         prompt: String(form.get("prompt") || ""),
         markScheme: String(form.get("markScheme") || ""),
         totalMarks,
+        captureExposure: initialExposure,
         parts: partRows,
         context: {
           subjectId: String(form.get("subjectId") || ""),
