@@ -12,6 +12,7 @@ import { install as installDiag } from "./tools/diag.js";
 import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
 import { initExamQuestionTool } from "./tools/examQuestionTool.js";
+import { initSchedulerTool } from "./tools/schedulerTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
@@ -277,6 +278,26 @@ const tools = {
       getMemoryEtaHistory: () => readEtaHistory()
     }, context)
   },
+  scheduler: {
+    name: "Scheduler",
+    file: "scheduler.html",
+    init: (context) => initSchedulerTool({
+      getSubjects,
+      getDueCardsForDeck,
+      getDueAnalysisNodesForSubject,
+      getAllCards,
+      getAllNodes,
+      getAllExamQuestions,
+      getAllExamQuestionAttempts,
+      getAllLearningEvidence,
+      getAllLearningSessions,
+      getLearningSession,
+      saveLearningSession,
+      getLearnerProfile,
+      getMemoryEtaHistory: () => readEtaHistory(),
+      openTool: (toolName, toolContext) => loadTool(toolName, toolContext)
+    }, context)
+  },
   timer: {
     name: "Timer",
     file: "timer.html",
@@ -315,6 +336,7 @@ const toolDefinitions = {
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
   exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Build a question bank and record exam-practice attempts separately from flashcards" },
+  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Allocate learning priorities into manageable, resumable sessions across the day" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
   observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
@@ -737,6 +759,7 @@ async function loadTool(toolName, context = {}) {
     analysis: window.__neuronetAnalysisCleanup,
     memory: window.__neuronetMemoryCleanup,
     exam: window.__neuronetExamQuestionCleanup,
+    scheduler: window.__neuronetSchedulerCleanup,
     mindmap: window.__neuronetMindmapCleanup,
     timer: window.__neuronetTimerCleanup,
     journal: window.__neuronetJournalCleanup,
