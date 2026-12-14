@@ -21,6 +21,7 @@ export async function run() {
     exposure: "unseen",
     answeringTimeMs: 420000,
     markingDwellMs: 38000,
+    plannedDurationMs: 600000,
     confidence: 0.6,
     awardedMarks: 7,
     availableMarks: 10,
@@ -52,6 +53,7 @@ export async function run() {
     assert.equal(event.outcome.scoreRatio, 0.7);
     assert.equal(event.timing.answeringTimeMs, 420000);
     assert.equal(event.timing.markingDwellMs, 38000);
+    assert.equal(event.timing.plannedDurationMs, 600000);
     assert.equal(event.parts.length, 2);
     assert.equal(event.context.specificationRefs.length, 2);
     assert.equal(event.outcome.confidence, 0.6);
@@ -127,6 +129,19 @@ export async function run() {
     assert.throws(() => createExamQuestionAttemptEvidence({
       ...valid, responseText: "x".repeat(16001)
     }), /cannot exceed 16000/);
+  });
+
+  check("planned duration is optional, distinct and validated", () => {
+    const event = createExamQuestionAttemptEvidence({
+      ...valid, plannedDurationMs: 900000
+    });
+    assert.equal(event.timing.plannedDurationMs, 900000);
+    assert.equal(createExamQuestionAttemptEvidence({
+      ...valid, plannedDurationMs: null
+    }).timing.plannedDurationMs, null);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      ...valid, plannedDurationMs: -1
+    }), /plannedDurationMs.*non-negative/);
   });
 
   check("confidence and durations are validated", () => {
