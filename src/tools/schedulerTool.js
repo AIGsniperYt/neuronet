@@ -492,8 +492,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               ).join("") + "</select></label>" +
               '<label class="scheduler-field">Confidence<select id="schedulerConfidence">' +
               '<option value=""' + (inferredConfidence === null ? " selected" : "") + '>Not recorded</option>' +
-              [["0.35","Unsure"],["0.6","Somewhat sure"],["0.9","Confident"]].map(([value,label]) =>
-                '<option value="' + value + '"' + (inferredConfidence !== null && Math.abs(Number(value)-inferredConfidence)<0.18 ? " selected" : "") + ">" + label + "</option>"
+              (inferredConfidence !== null && ![0.25,0.5,0.75,1].includes(inferredConfidence)
+                ? '<option value="' + inferredConfidence + '" selected>Recorded (' + Math.round(inferredConfidence * 100) + '%)</option>'
+                : '') +
+              [[0.25,"Unsure"],[0.5,"Somewhat sure"],[0.75,"Confident"],[1,"Very confident"]].map(([value,label]) =>
+                '<option value="' + value + '"' + (inferredConfidence === value ? " selected" : "") + ">" + label + "</option>"
               ).join("") + "</select></label>" +
               '<label class="scheduler-field">Follow-up<input id="schedulerNeedsRepair" type="checkbox" ' +
               (current.activity === "exam-question" && selectedOutcome === "partial" ? "" : "") +
