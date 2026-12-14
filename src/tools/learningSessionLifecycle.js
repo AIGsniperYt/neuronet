@@ -214,7 +214,13 @@ export function getNextLearningSessionItem(session) {
 function buildRepairPhase(session, at, random) {
   const candidates = session.items.map((item) => ({
     id: item.id,
-    correctness: item.firstPass.outcome,
+    // A partial exam mark is diagnostic evidence, not an automatic command to
+    // repeat the entire question. The learner/controller must explicitly flag
+    // a repair need (ideally tied to a part or skill) before it enters the sweep.
+    correctness: item.activity === "exam-question" &&
+      item.firstPass.outcome === "partial" && !item.firstPass.needsRepair
+        ? "correct"
+        : item.firstPass.outcome,
     confidence: item.firstPass.confidence,
     uncertainty: item.firstPass.uncertainty,
     needsRepair: item.firstPass.needsRepair
