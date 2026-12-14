@@ -797,3 +797,22 @@ At each checkpoint report:
 - next milestone and why it is next.
 
 **Removal condition:** remove this temporary checklist only when the roadmap is complete or consciously descoped with the owner, the integrated architecture has durable documentation, and no unfinished work relies on this temporary file. Preserve the historic handoffs, issues, design notes and decision rationale.
+
+
+## 1.6 Explainability and the chess-engine improvement model
+
+The owner clarified that explainability serves two separate but connected purposes; it is not merely developer control or user-facing explanation.
+
+**In-application adaptation:** NeuroNet is analogous in part to a deterministic chess engine. Developers define the objective, model vocabulary, factors, relationships, constraints and permitted parameter ranges. The running system observes learner evidence and can tune supported weights/estimates within that designed model. This resembles an engine improving its evaluation weights through repeated play/evaluation: it can become better at combining factors it has been taught to value, but parameter tuning alone does not reliably invent new strategic concepts or a complete new theory.
+
+**Developer-led model improvement:** the owner and development collaborators inspect the engine's records and outcomes. The owner contributes expert-learner intuition; an AI research/analysis assistant contributes scientific knowledge, critical scrutiny and experiment design. Together they decide what to retain, retune, redefine, introduce, remove or restructure. Structural/model changes are deliberate, versioned developer decisions, not spontaneous learner adaptation.
+
+This distinction must remain explicit in architecture and implementation. The two loops are:
+1. learner evidence → predictions/outcomes → bounded internal parameter adaptation;
+2. decision/evidence audit → human/AI evaluation and hypotheses → developer-authored model/policy change → simulations/regression → new version.
+
+**Explainability infrastructure is a prerequisite for the second loop.** Important decisions must be reconstructable: inputs and evidence references, eligible candidates and exclusions, constraints, factor contributions, normalisation, weights, policy/model versions, chosen action and alternatives, prediction and uncertainty, subsequent comparable outcome, prediction error, and any parameter update with before/after values and provenance. Keep immutable source evidence distinct from derived learner estimates and policy decisions. Do not create indiscriminate logs or let audit machinery overwhelm product usefulness; design the record around meaningful decisions and measured storage cost.
+
+**Evaluation should be hypothesis-led.** Record why a factor/weight change is proposed, what benefit is expected, which scenarios could regress, what baseline it is compared with and what evidence would justify keeping or reverting it. Use deterministic simulations and regression tests for invariants, plus real longitudinal outcomes for calibration and learning effectiveness. Same-session repair is not proof of mastery; correlation is not causation; incomparable attempts should not be treated as prediction errors.
+
+The chess-engine analogy is a design reference for the separation between supplied model structure and internal optimisation, not a claim that NeuroNet should copy Stockfish's algorithms literally. The system should be able to improve the parameters it has been designed to optimise, while developers remain responsible for improving the model's conceptual vocabulary and objective.
