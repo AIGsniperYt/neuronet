@@ -41,8 +41,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     availableMarks: $("eqAvailableMarks"),
     confidence: $("eqConfidence"),
     answerTimer: $("eqAnswerTimer"),
-    markingTimer: $("eqMarkingTimer"),
-    status: $("eqStatus")
+    markingTimer: $("eqMarkingTimer")
   };
 
   const state = {
