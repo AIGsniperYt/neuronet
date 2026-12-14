@@ -401,7 +401,10 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqStudyBreakAfterMinutes").fill("1")
     await page.locator("#eqStudyBreakMinutes").fill("2")
     await page.locator("#eqBuildMixedPlan").click()
-    await page.locator("#eqMixedPlanList").wait_for(state="visible")
+    await page.wait_for_function(
+        "() => document.querySelector('#eqStatus')?.textContent === 'Mixed study session preview built.'",
+        timeout=15_000
+    )
     mixed_text = await page.locator("#eqMixedPlanList").inner_text()
     mixed_summary = await page.locator("#eqMixedPlanSummary").inner_text()
     mixed_status = await page.locator("#eqStatus").inner_text()
@@ -533,31 +536,14 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqPracticePanel").evaluate("(node) => node.open = true")
     await page.locator("#eqMixedSessionPanel").evaluate("(node) => node.open = true")
     await page.locator("#eqMixedContentMode").select_option("memory-only")
-    mode_immediately_after_select = await page.locator("#eqMixedContentMode").input_value()
     await page.locator("#eqStudyAvailableMinutes").fill("20")
     await page.locator("#eqStudySessionMinutes").fill("10")
-    mode_before_build = await page.locator("#eqMixedContentMode").input_value()
-    button_diagnostics = await page.locator("#eqBuildMixedPlan").evaluate(
-        """button => {
-          window.__mixedBuildButtonClicks = 0;
-          button.addEventListener("click", () => { window.__mixedBuildButtonClicks += 1; }, true);
-          return { count: document.querySelectorAll("#eqBuildMixedPlan").length,
-            disabled: button.disabled, type: button.type, connected: button.isConnected };
-        }"""
-    )
     await page.locator("#eqBuildMixedPlan").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#eqStatus')?.textContent === 'Mixed study session preview built.'",
+        timeout=15_000
+    )
     mixed_text = await page.locator("#eqMixedPlanList").inner_text()
-    mixed_click_count = await page.evaluate("() => window.__mixedBuildButtonClicks")
-    print("DEBUG memory-only selection:", {
-        "button": button_diagnostics,
-        "buttonClickCount": mixed_click_count,
-        "modeImmediatelyAfterSelect": mode_immediately_after_select,
-        "modeBeforeBuild": mode_before_build,
-        "modeAfterBuild": await page.locator("#eqMixedContentMode").input_value(),
-        "list": repr(mixed_text),
-        "summary": await page.locator("#eqMixedPlanSummary").inner_text(),
-        "status": await page.locator("#eqStatus").inner_text()
-    })
     assert "What is active transport?" in mixed_text, mixed_text
     assert "Explain membrane transport" in mixed_text, mixed_text
     assert "Describe how ATP provides energy for active transport" not in mixed_text, mixed_text
