@@ -82,6 +82,9 @@ function normalizeThresholds(input = {}) {
 }
 
 function normalizeScope(scope = {}) {
+  if (!scope || typeof scope !== "object" || Array.isArray(scope)) {
+    throw new TypeError("scope must be an object.");
+  }
   const normalized = {
     questionIds: stringSet(scope.questionIds),
     subjectId: asText(scope.subjectId),
@@ -142,8 +145,10 @@ function calculateRecentSignals(attempts, questionVersion, recentAttemptLimit) {
     .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
   const recent = currentVersionAttempts.slice(0, recentAttemptLimit);
   const marked = recent.filter((attempt) =>
-    Number.isFinite(Number(attempt?.outcome?.awardedMarks)) &&
-    Number.isFinite(Number(attempt?.outcome?.availableMarks)) &&
+    attempt?.outcome?.awardedMarks != null &&
+    attempt?.outcome?.availableMarks != null &&
+    Number.isFinite(Number(attempt.outcome.awardedMarks)) &&
+    Number.isFinite(Number(attempt.outcome.availableMarks)) &&
     Number(attempt.outcome.availableMarks) > 0
   );
 
@@ -165,8 +170,8 @@ function calculateRecentSignals(attempts, questionVersion, recentAttemptLimit) {
       const skillIds = stringSet(part.skillIds);
       if (!skillIds.size) continue;
       const partAvailable = Number(part.availableMarks);
-      const partAwarded = Number(part.awardedMarks);
-      const hasMarks = Number.isFinite(partAvailable) && partAvailable > 0;
+      const partAwarded = part.awardedMarks == null ? NaN : Number(part.awardedMarks);
+      const hasMarks = part.availableMarks != null && Number.isFinite(partAvailable) && partAvailable > 0;
       const gap = hasMarks && Number.isFinite(partAwarded)
         ? Math.max(0, Math.min(1, (partAvailable - partAwarded) / partAvailable))
         : (Array.isArray(part.lostMarkReasons) && part.lostMarkReasons.length ? 1 : null);
@@ -337,7 +342,11 @@ export function buildExamQuestionCandidates({
 
     const historyLast = questionAttempts[0] || null;
     const latestCurrent = signals.currentVersionAttempts[0] || null;
-    const suppliedDuration = timestamp(mappingValue(durationEstimateByQuestionId, id));
+    const rawDuration = mappingValue(durationEstimateByQuestionId, id);
+    const durationNumber = rawDuration == null ? null : Number(rawDuration);
+    const suppliedDuration = Number.isFinite(durationNumber) && durationNumber > 0
+      ? durationNumber
+      : null;
     const reasonText = reasons.map((reason) => reason.label).join("; ");
     candidates.push({
       id: "exam-question:" + id,
