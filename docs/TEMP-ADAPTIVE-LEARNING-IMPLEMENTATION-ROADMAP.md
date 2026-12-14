@@ -134,9 +134,11 @@ The intended deliverable is a reviewable engineering tranche containing independ
 
 **Implementation sequencing clarification:** simulation is not merely a final polish phase. Each new nontrivial allocation, recovery or reinforcement policy should pass scenario tests before live integration. The final integrated evaluation phase remains necessary as well; it does not replace these earlier policy gates.
 
-## 1.6 Two distinct question-entry paths
+## 1.6 General learning units and two question-entry workflows
 
-The owner clarified that question capture has two user-facing paths with ornamental names (the exact names have not been recovered, so do not invent them). They are about how the learner enters question-bank material, not about two PDF-ingestion workflows.
+The owner corrected an earlier misunderstanding: referring to learning units as “flashcards” is convenient shorthand, not a statement that NeuroNet should be limited to front/back definition-recall cards. A learning unit may represent an exam question, explanation, worked application, concept, skill, procedure, source-linked item or another form of knowledge/practice. The product and its underlying model must remain general enough to support those forms; the label must not narrow the learning theory or system architecture.
+
+Separately, question capture has two useful workflows. These are functional paths, not a request for ornamental product names. They must also remain distinct from the older PDF/document ingestion workflows.
 
 **Path A — capture and learn in the same sitting**
 - Capture the question and available marks.
