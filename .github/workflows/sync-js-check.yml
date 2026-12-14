@@ -99,6 +99,8 @@ jobs:
           node --input-type=module --check < src/tools/mixedLearningSessionPolicy.js
           node --input-type=module --check < src/tools/learningSessionLifecycle.js
           node --input-type=module --check < src/tools/schedulerTool.js
+          node --input-type=module --check < src/tools/retentionCalibrationPolicy.js
+          node --input-type=module --check < tests/retentionCalibrationPolicy.mjs
           node --input-type=module --check < tests/learningAllocationSimulation.mjs
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
