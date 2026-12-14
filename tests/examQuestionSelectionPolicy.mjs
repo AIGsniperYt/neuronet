@@ -161,6 +161,14 @@ export async function run() {
     assert.deepEqual(results.map((candidate) => candidate.questionId), ["weak"]);
     assert.equal(results[0].recentScoreRatio, 1 / 3);
     assert.equal(results[0].recentConfidence, 0.3);
+    assert.equal(results[0].decisionInputs.model, "exam-question-selection");
+    assert.equal(results[0].decisionInputs.recentScoreRatio, 1 / 3);
+    assert.equal(results[0].decisionInputs.recentConfidence, 0.3);
+    assert.equal(results[0].decisionInputs.scope.subjectId, "biology");
+    assert.equal(results[0].decisionInputs.score, results[0].priorityScore);
+    assert.ok(results[0].decisionInputs.factors.some((factor) => factor.code === "recent-mark-loss"));
+    assert.ok(Math.abs(results[0].decisionInputs.factors.reduce((sum, factor) => sum + factor.contribution, 0) -
+      results[0].priorityScore) < 1e-10);
     assert.ok(results[0].weakSkillIds.includes("explanation"));
     assert.ok(results[0].reasons.some((reason) => reason.code === "recent-mark-loss"));
     assert.ok(results[0].reasons.some((reason) => reason.code === "low-confidence"));
