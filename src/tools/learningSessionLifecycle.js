@@ -143,7 +143,10 @@ export function createLearningSession({
     planSessionIndex: Number.isInteger(planSession?.index) ? planSession.index : null,
     context: {
       subjectId: String(context.subjectId || ""),
-      subjectKey: String(context.subjectKey || "")
+      subjectKey: String(context.subjectKey || ""),
+      planning: context.planning && typeof context.planning === "object"
+        ? { ...context.planning }
+        : null
     },
     status: "ready",
     phase: "first-pass",
