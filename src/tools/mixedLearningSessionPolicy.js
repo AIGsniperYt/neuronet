@@ -297,6 +297,7 @@ export function buildMixedLearningSessionPlan({
   memoryUserProfile = {},
   memoryEtaHistory = [],
   memoryDurationEstimateByItemId = {},
+  memoryEvidence = [],
   additionalMemoryCandidates = [],
   questions = [],
   attempts = [],
@@ -327,7 +328,8 @@ export function buildMixedLearningSessionPlan({
         now,
         userProfile: memoryUserProfile,
         etaHistory: memoryEtaHistory,
-        durationEstimateByItemId: memoryDurationEstimateByItemId
+        durationEstimateByItemId: memoryDurationEstimateByItemId,
+        evidence: memoryEvidence
       })
     : null;
   const selectedMemoryCandidates = memoryCandidates == null
