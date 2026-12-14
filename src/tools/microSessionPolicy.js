@@ -126,7 +126,23 @@ export function buildMicroSessionPlan({
   for (const item of ordered) {
     const duration = Number(item.estimatedDurationMs);
     if (totalStudyMs + sessionMs + duration > budget) {
-      deferred.push({ id: String(item.id), reason: "daily-study-budget-exhausted" });
+      deferred.push({
+        id: String(item.id),
+        reason: "daily-study-budget-exhausted",
+        activity: String(item.activity || (String(item.id).startsWith("exam-question:") ? "exam-question" : "memory")),
+        kind: String(item.kind || "learning-item"),
+        estimatedDurationMs: duration,
+        priorityScore: Number(item.priorityScore) || 0,
+        nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
+        relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
+        strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
+        futureObligation: item.futureObligation === true,
+        priorityReasons: Array.isArray(item.reasons) ? item.reasons.map((reason) => ({ ...reason })) : [],
+        decisionInputs: item.decisionInputs && typeof item.decisionInputs === "object"
+          ? JSON.parse(JSON.stringify(item.decisionInputs))
+          : null,
+        selectionReason: String(item.selectionReason || "Selected by the learning planner.")
+      });
       continue;
     }
 
