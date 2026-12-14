@@ -64,7 +64,7 @@ Each candidate exposes component reasons and score contributions, current questi
 
 The new module **src/tools/attemptTimingPolicy.js** provides a reusable timing policy.
 
-For an exam question, NeuroNet should record active answering duration separately from marking dwell, feedback reading and other review time. For a flashcard, existing Memory response-time and card-duration meanings must not be silently redefined; the new policy is a parallel foundation, not permission to change the current Memory/SuperProgram signals.
+For an exam question, NeuroNet records active answering duration separately from marking dwell, feedback reading and other review time. The cold-capture workflow also records an editable planned target (initially one minute per mark); planned time is a separate planning signal, not a substitute for measured answering duration. For a flashcard, existing Memory response-time and card-duration meanings must not be silently redefined; the new policy is a parallel foundation, not permission to change the current Memory/SuperProgram signals.
 
 Duration estimates use a hierarchy:
 
@@ -152,8 +152,10 @@ The current branch includes a learner-facing **Exam Questions** tool:
 - Reveal the stored mark scheme, record a written response and review notes, enter marks/confidence/optional part outcomes, and measure answering time separately from marking dwell.
 - Keep immutable, version-pinned attempt history visible on the question.
 - Build a finite-scope practice list using coverage, recent weakness or mixed-priority selection; the candidate rationale is visible.
+- Choose whether a newly captured question is unseen, previously seen or unknown. For an explicitly unseen question with available marks, **Save & start timed first attempt** saves the record and immediately starts the answer timer.
+- Use an editable planned-time target that defaults to one minute per mark for the cold-start path. Planned time is stored separately from measured answering duration and marking dwell.
 
-This is not yet a full question-paper ingestion pipeline. PDF/image attachments, extraction, source-range references, bulk metadata editing, teacher marking and richer full-paper sessions remain outstanding. A cold capture flow is available through the first-attempt mode, but the full one-step capture-first UI from issue #23 still needs further polish.
+This is not yet a full question-paper ingestion pipeline. PDF/image attachments, extraction, source-range references, bulk metadata editing, importing prior attempts with their actual known historical dates/details, teacher marking and richer full-paper sessions remain outstanding. See [issue #23](https://github.com/AIGsniperYt/neuronet/issues/23) for the remaining capture-workflow acceptance.
 
 The selection policy currently operates inside the Exam Questions tool. It is **not yet integrated into the live Today dashboard, live Memory queue or an overall mixed-activity daily planner**. The pure micro-session allocator and finite repair policy remain tested foundations rather than shipped session behaviour.
 
