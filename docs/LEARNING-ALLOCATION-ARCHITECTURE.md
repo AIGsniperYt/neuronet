@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** PR #24 now contains first-pass question evidence, a dedicated Scheduler v1 surface, an executable finite mixed-session controller, account-owned resumable session storage, cross-activity priority normalisation and browser-tested reload/resume. The full rolling-horizon Scheduler, mature capacity calibration, retention prediction-error learning, attachments/full-paper ingestion and live cloud round-trip remain outstanding. Changes are on a draft feature branch; no merge or deployment is claimed.  
+**Status:** PR #24 now contains the exam-question evidence workflow, a dedicated Scheduler v1, an executable finite mixed-session controller, account-owned resumable sessions, Memory and exam scoring diagnostics carried into saved decisions, historical daily-capacity evidence, future-obligation reallocation and a portable Scheduler audit export. The full rolling-horizon Scheduler, validated retention predictor, mastery/transfer model, fixed-calendar integration, whole-paper workflows and live cloud round-trip remain outstanding. All changes are on a draft feature branch; no merge or deployment is claimed.  
 **Date:** 2026-12-14
 
 ## 1. Product scope
@@ -179,7 +179,7 @@ The current mixed-session preview inside Exam Questions remains an interim, read
 
 ### Cross-activity priority and timing
 
-Memory candidate ordering continues to use the existing S/D/U policy; exam-question selection keeps its activity-specific coverage, due, weakness, confidence and part/skill signals. Their native numeric scores are not directly comparable. **src/tools/mixedLearningSessionPolicy.js** therefore converts them to within-activity percentile ranks before comparing them across modalities. Exam practice receives a small explicit provisional preference (currently +0.08), not a fixed quota. Each session item preserves its native score, relative rank, adjustment and rationale. This is a transparent starting policy, not a validated optimal balance; it must be evaluated and calibrated against real outcomes.
+Memory candidate ordering continues to use the existing S/D/U policy; exam-question selection keeps its activity-specific coverage, due, weakness, confidence and part/skill signals. Their native numeric scores are not directly comparable. **src/tools/mixedLearningSessionPolicy.js** therefore converts them to within-activity percentile ranks before comparing them across modalities. Exam practice receives a small explicit provisional preference (currently +0.08), not a fixed quota. Each session item preserves its native score, relative rank, adjustment, rationale and numerical cross-activity decomposition. Memory priority records the exact baseline, overdue, uncertainty, learning-phase and importance contributions plus heap normalisation and the state/configuration snapshot. Exam selection records its weights, thresholds, coverage/weakness signals, part/skill factors, relevant attempt references and prior-version history. This makes the factors that produced a decision inspectable rather than merely storing its final score. These are transparent starting policies, not validated optimal weights; they must be evaluated and calibrated against real outcomes.
 
 Timing keeps each activity's evidence meaning:
 - Exam questions use hierarchical exact-question → related-skill → subject → global learner history estimates, based on active answering duration; marking dwell remains separate.
@@ -207,6 +207,8 @@ The frontend has a separate account-owned `learningSessions` IndexedDB collectio
 
 The real-browser account lifecycle suite exercises Scheduler plan creation, saved session state, starting a session, full-page reload and restoration of the in-flight learning item. It also exercises the cold question capture/attempt flow and the read-only mixed preview. Pure policy and IndexedDB suites cover lifecycle transitions, repair limits, history immutability, backup replacement and workspace isolation.
 
+The real-browser acceptance tranche is being expanded to cover complete multi-item Memory sessions, Scheduler-led exam attempts retaining marks/confidence and returning outcomes to the controller, historical capacity data in the saved plan, and portable JSON decision-history export. These newest checks must be re-run on the final branch head before completion is claimed.
+
 The Cloudflare Worker's allowlist and tests now include `learningSessions` on backend draft PR #10. Neither frontend PR #24 nor backend PR #10 is merged or deployed; a live remote sync round-trip is not claimed.
 
 ### What Scheduler v1 is not yet
@@ -215,7 +217,7 @@ This is a usable first execution slice, not the completed rolling-horizon learni
 - fixed events, assessments, deadlines and availability contracts from Todo/calendar sources;
 - Timer interruption/context and complete actual-duration observations;
 - Mindmap prerequisites and relationship-driven acquisition/reactivation;
-- empirical daily productive-capacity samples (the current Scheduler uses learner-reported availability as its hard clock-time ceiling; it does not yet apply validated historical-capacity calibration);
+- broader historical capacity calibration: v1 now aggregates daily Memory response/review and exam answering/marking durations into separate components, then uses the combined daily total as a soft anchor after four distinct observed days. Self-reported availability remains the hard ceiling. This first estimate is implemented and traceable, but its interpretation and stretch behaviour still need longitudinal evaluation;
 - replanning a persistent daily plan as work, deadlines and new evidence change;
 - automatic next-session sequencing with a complete durable plan manifest, including days where all work is unestimated;
 - more detailed skill/part-level exam repair and whole-paper practice;
@@ -257,7 +259,7 @@ Developer review findings must remain distinct from learner evidence. A develope
 
 ### 8.5 Current implementation boundary
 
-The current Scheduler preserves per-session item priority traces, policy versions, timing estimates, planning constraints and selection rationale. The pure retention-calibration foundation preserves forecast and adjustment provenance. These are useful foundations, not yet a complete inspectable/exportable learner-level decision history or a developer evaluation workbench. Replayable end-to-end decision traces, durable review findings, comparison reports and the integrated evaluation workflow remain future work.
+The Scheduler now preserves per-item Memory and exam score decompositions, source attempt references, content versions, cross-activity normalisation/adjustments, estimated-duration source, planning inputs, policy versions, capacity-history samples, deferred/unestimated explanations and lifecycle events. The **Export decision history** control downloads saved session snapshots as JSON. This is a portable per-session audit record, not yet a full learner-level decision-history system: it does not retain every out-of-scope/ineligible exam candidate, provide automated policy replay, or offer a dedicated developer review workbench. The pure retention-calibration foundation also retains forecast and adjustment provenance, but is not connected to a live validated predictor. Durable review findings, policy-version comparisons, broader evaluation reports and the integrated learner-level audit surface remain future work.
 
 ## 9. Storage growth and cloud retention (deferred)
 
@@ -273,49 +275,3 @@ Keep these concerns distinct:
 - **Persisted learner state** can hold compact, reusable estimates and decision parameters so every session does not need to re-derive them from the full history. Summaries must retain policy/version provenance and remain rebuildable from their source evidence.
 
 Do not truncate local evidence, impose a cloud retention cap or add compression pre-emptively. If optimisation becomes necessary, measure collection growth and per-record size first, then compare incremental transfer, transport compression, storage compression and remote archival separately. Preserve event identity, time ranges, account isolation, deletion/restore behaviour and user export.
-
-## 8. Explainability, evaluation and the two improvement loops
-
-NeuroNet is intended to be an inspectable, deterministic learning engine whose behaviour can be evaluated and improved rather than a black box that emits study recommendations.
-
-The owner's chess-engine analogy is an important design reference: a chess engine such as Stockfish can search positions and tune the evaluation weights within an objective and feature vocabulary supplied by its designers. It can improve how it combines and weights known factors through repeated evaluation/self-play, but it does not thereby discover the complete theory of chess or independently decide which new strategic concepts should exist. NeuroNet should follow the analogous separation, without assuming chess-engine algorithms can be copied literally.
-
-### In-application adaptation
-
-The running application observes an individual learner and updates supported learner-specific estimates/parameters from evidence. Examples include item-local retention calibration, uncertainty estimates, duration estimates and learner-capacity estimates. Such adaptation must be:
-- deterministic/reproducible where the same version, inputs and evidence are supplied;
-- bounded, gradual and explicit about the parameters it is permitted to change;
-- based on activity-appropriate evidence, not a forced universal score;
-- versioned, with before/after values, evidence references, update reason and policy version retained;
-- reversible or rebuildable from retained evidence wherever practical;
-- evaluated against baselines and held-out/future observations to detect overfitting and harmful drift.
-
-This loop optimises within a developer-defined model: its objective, factors, relationships, constraints and permitted parameter ranges. It must not silently invent new objectives or claim that parameter tuning alone discovers missing learning theory.
-
-### Developer-led model improvement
-
-A separate improvement loop belongs to the developers. It uses the accumulated decision and outcome record to inspect whether the model's current concepts, factors, objectives, relationships and constraints are sufficient. The owner contributes expert-learner judgement and lived learning experience; an AI research/analysis assistant can contribute relevant scientific knowledge, alternative hypotheses, scrutiny and test design. Neither is treated as infallible ground truth.
-
-This loop may decide to retain the model, retune existing weights, change a factor's definition, introduce/remove a factor, alter relationships, revise constraints or replace a policy. Such structural changes are deliberate, reviewed model changes with a new version and regression/simulation coverage; they are not spontaneous in-app adaptation.
-
-### Decision and evidence record
-
-To make both loops possible, important planner/adaptation decisions should be inspectable after the fact. The record should identify, as applicable:
-- decision and target IDs, timestamp, learner/account scope and context;
-- candidate set, eligibility/exclusion and constraints;
-- input evidence references and the observed/predicted values used;
-- model, policy, objective and parameter-set versions;
-- factor contributions, weights, normalisation and any strategic adjustments;
-- chosen action, alternatives/deferred items and the reason for selection;
-- prediction made, expected outcome/time horizon and uncertainty;
-- subsequent outcome evidence, comparability/quality assessment and prediction error;
-- parameter changes, prior/new values, update rule and provenance;
-- developer review, hypothesis, experiment, decision and resulting model version.
-
-The exact record schema should be designed around real decisions and storage measurements rather than logging every intermediate computation indiscriminately. Preserve the ability to reconstruct why an important decision happened. Separate immutable learner evidence from derived estimates and policy outputs. Avoid claiming a decision is explainable merely because it has a prose label; retain the numerical contributions and source evidence needed to audit it.
-
-### Evaluation discipline
-
-Use deterministic scenario simulations and regression tests for known invariants; compare policy versions against baselines; inspect prediction calibration and downstream learning outcomes over time; and retain negative as well as positive findings. Distinguish correlation from causation, comparable from incomparable attempts, and same-session repair from durable retention or transfer. A proposed factor or weight change should state its hypothesis, expected benefit, risks, affected scenarios and evidence that would make us keep or revert it.
-
-The objective is not to make the algorithm endlessly complex. It is to make its decisions useful, empirically inspectable and improvable, while keeping the model comprehensible to the learner and developers.
