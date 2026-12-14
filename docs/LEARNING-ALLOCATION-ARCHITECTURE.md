@@ -223,7 +223,43 @@ This is a usable first execution slice, not the completed rolling-horizon learni
 
 The priority resolver, Scheduler allocator and learning-session controller remain logically separate. Scheduler coordinates; it must not take ownership of the underlying question/card/analysis/task records. The long-term Scheduler will consume canonical tasks/commitments from Todo, learning obligations from Memory/assessment, observed timing/context from Timer, and topic/prerequisite links from Mindmap.
 
-## 8. Storage growth and cloud retention (deferred)
+## 8. Explainability, evaluation and developer-supervised improvement
+
+NeuroNet has two distinct improvement loops. They must cooperate, but they must not be conflated.
+
+### 8.1 Learner-level adaptation inside the application
+
+This is the runtime loop: observe the learner's evidence, update learner/item estimates within the active policy, and use those estimates to improve future selection, scheduling and feedback. Its scope is the learner and the evidence available to the application. It must remain bounded, evidence-weighted and attributable to explicit policy versions. Runtime adaptation is not permission for the application to silently rewrite its own underlying algorithms.
+
+### 8.2 Developer-level improvement of NeuroNet itself
+
+This is an external review and engineering loop. The owner brings expert human-learner intuition; an external frontier AI model can contribute broad technical, scientific and reasoning knowledge. Together, reviewers inspect NeuroNet's actual decision records and outcomes to judge:
+- what the system handled well and should preserve;
+- where its assumptions, estimates, priorities or explanations were weak;
+- whether a result reflects a genuine policy weakness, sparse/noisy evidence, an implementation defect or an unresolved product trade-off;
+- what should be changed, what should be tested first, and what should deliberately remain unchanged.
+
+The reviewers are not assumed to run inside the NeuroNet application. The app's job is to make its behaviour sufficiently inspectable and reproducible for this developer process. Human judgement and AI analysis are inputs to engineering review, not unquestionable ground truth. Any proposed change needs an explicit rationale and evidence; the owner retains control over product direction and consequential policy decisions.
+
+### 8.3 Evidence needed for a meaningful audit
+
+For important decisions, retain enough decision-time context to reconstruct the actual path: source evidence and evidence quality; learner/item estimates and uncertainty; candidate factors and their contributions; policy/model versions and relevant parameters; scope, constraints and exclusions; selected, deferred or rejected candidates; timing/capacity assumptions; and the explanation shown to the learner. Preserve links to resulting outcomes so reviewers can assess both the decision and what happened afterwards.
+
+The explanation must be generated from the inputs and path actually used, not written as a plausible justification after the fact. Distinguish observed facts, learner reports, model estimates, policy interpretations and reviewer opinions. Preserve unknowns rather than filling gaps with inference.
+
+The earlier “chess engine” comparison is the guiding interaction: reviewers should be able to inspect NeuroNet's choice alongside the owner's independent judgement, understand disagreements, and decide whether the system or the human reference has the better-supported view. This is a comparison aid, not an assumption that either side is always correct.
+
+### 8.4 Turning reviews into durable improvements
+
+A useful developer review should leave an inspectable trail from a concrete decision/outcome to a finding, proposed change, test case or simulation, and eventual implementation decision. Successful behaviour and known limitations matter too: retain good policies rather than changing them merely to demonstrate activity. Where a weakness is reproducible, capture it as a regression/scenario test before or alongside the fix. Compare candidate changes with existing behaviour and simpler baselines where appropriate.
+
+Developer review findings must remain distinct from learner evidence. A developer's opinion that a decision was poor must not be written as though the learner failed a retrieval attempt; it is evidence about the quality of NeuroNet, not about the learner's knowledge.
+
+### 8.5 Current implementation boundary
+
+The current Scheduler preserves per-session item priority traces, policy versions, timing estimates, planning constraints and selection rationale. The pure retention-calibration foundation preserves forecast and adjustment provenance. These are useful foundations, not yet a complete inspectable/exportable learner-level decision history or a developer evaluation workbench. Replayable end-to-end decision traces, durable review findings, comparison reports and the integrated evaluation workflow remain future work.
+
+## 9. Storage growth and cloud retention (deferred)
 
 NeuroNet should preserve complete local learning history for now. Rich attempt events are valuable for auditability, longitudinal analysis, calibration and reconstructing why the planner made a decision. Text-only question prompts and attempts are expected to be relatively small, but growth should be measured rather than guessed.
 
