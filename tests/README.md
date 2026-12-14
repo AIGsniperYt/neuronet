@@ -35,4 +35,4 @@ There is **not yet a maintained live-network acceptance suite** for real board a
 
 ## Learning-allocation policy scope
 
-The learning-allocation suites cover pure policies plus the current local question-bank persistence boundary. They do not claim that question capture, answering/marking UI, live adaptive selection, Memory session stopping or micro-session UI has shipped. Cloudflare Worker acceptance of the new exam collections is still unverified. See \`docs/LEARNING-ALLOCATION-ARCHITECTURE.md\` for the intended boundaries and next integration work.
+The learning-allocation suites cover pure policies and the local question-bank persistence boundary. A first manual question capture/attempt UI is now integrated, but it does not yet have dedicated browser acceptance coverage or attachment ingestion. Live adaptive selection, Today integration, Memory session stopping and micro-session UI remain outstanding. The backend Worker allowlist change is in draft PR #10; no deployed cloud round-trip is claimed. See \`docs/LEARNING-ALLOCATION-ARCHITECTURE.md\` for the intended boundaries and next integration work.
