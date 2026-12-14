@@ -42,7 +42,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     confidence: $("eqConfidence"),
     answerTimer: $("eqAnswerTimer"),
     markingTimer: $("eqMarkingTimer"),
-    saveAttempt: $("eqSaveAttempt")
+    status: $("eqStatus")
   };
 
   const state = {
@@ -392,6 +392,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         }
         if (action === "answer-timer") {
           if (state.answerStartedAt == null) {
+            if (state.markingStartedAt != null) {
+              state.markingDwellMs = Math.max(0, Date.now() - state.markingStartedAt);
+              state.markingStartedAt = null;
+            }
             state.answerStartedAt = Date.now();
             state.answeringTimeMs = null;
           } else {
@@ -403,6 +407,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         }
         if (action === "marking-timer") {
           if (state.markingStartedAt == null) {
+            if (state.answerStartedAt != null) {
+              state.answeringTimeMs = Math.max(0, Date.now() - state.answerStartedAt);
+              state.answerStartedAt = null;
+            }
             state.markingStartedAt = Date.now();
             state.markingDwellMs = null;
           } else {
@@ -511,6 +519,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   }
 
   function openEditor(question = null) {
+    resetAttemptTiming();
     state.editingId = question?.id || null;
     el.editorTitle.textContent = question ? "Edit question" : "Add an exam question";
     el.detail.hidden = true;
