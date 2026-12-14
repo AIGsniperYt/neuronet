@@ -6,7 +6,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   const {
     getAllExamQuestions,
     getAllExamQuestionAttempts,
-    getExamQuestionAttemptsForQuestion,
     saveExamQuestion,
     archiveExamQuestion,
     persistExamQuestionAttempt,
@@ -43,8 +42,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     confidence: $("eqConfidence"),
     answerTimer: $("eqAnswerTimer"),
     markingTimer: $("eqMarkingTimer"),
-    saveAttempt: $("eqSaveAttempt"),
-    attemptHistory: $("eqAttemptHistory")
+    saveAttempt: $("eqSaveAttempt")
   };
 
   const state = {
@@ -682,10 +680,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       row?.remove();
     }
   });
-  el.attemptMode?.addEventListener("change", () => {
-    if (el.attemptMode.value === "cold-first-attempt") el.exposure.value = "unseen";
-  });
-
   try {
     state.subjects = (await getSubjects()) || [];
     if (!state.subjectFilter && context.subject) {
