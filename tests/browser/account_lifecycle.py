@@ -456,7 +456,9 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.wait_for_timeout(120)
     await page.locator('#eqDetail [data-action="answer-timer"]').click()
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
-    await page.wait_for_timeout(120)
+    # Keep the answer sample above the timing policy's 500 ms trust threshold,
+    # so Scheduler can estimate the same question in the later exam workflow.
+    await page.wait_for_timeout(650)
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
     await page.locator('#eqAttemptForm textarea[name="responseText"]').fill(
         "ATP hydrolysis releases energy, allowing the cell to move substances against the concentration gradient."
