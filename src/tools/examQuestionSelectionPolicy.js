@@ -346,7 +346,7 @@ export function buildExamQuestionCandidates({
       mode === "weakness" ? (hasWeakness || isSelected || isFutureObligation) :
       mode === "due" ? (isDue || isSelected || isFutureObligation) :
       isSelected || isFutureObligation;
-    if (!eligible) continue;
+    if (!eligible && !isFutureObligation) continue;
 
     const historyLast = questionAttempts[0] || null;
     const latestCurrent = signals.currentVersionAttempts[0] || null;
