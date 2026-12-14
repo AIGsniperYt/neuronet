@@ -206,6 +206,46 @@ test("saved planning context and numerical decision traces cannot be rewritten",
   assert.deepEqual(await db.getLearningSession(original.id), original);
 });
 
+test("recorded learning outcomes cannot be edited after they are appended", async () => {
+  const original = session();
+  await db.saveLearningSession(original);
+
+  const recorded = {
+    ...original,
+    updatedAt: 200,
+    items: [{
+      ...original.items[0],
+      firstPass: {
+        outcome: "partial",
+        confidence: 0.5,
+        uncertainty: 0.5,
+        needsRepair: false,
+        reason: null,
+        occurredAt: 200
+      }
+    }],
+    events: [...original.events, {
+      type: "first-pass-outcome-recorded",
+      at: 200,
+      itemId: original.items[0].id,
+      outcome: "partial"
+    }]
+  };
+  await db.saveLearningSession(recorded);
+
+  const rewritten = {
+    ...recorded,
+    updatedAt: 300,
+    items: [{
+      ...recorded.items[0],
+      firstPass: { ...recorded.items[0].firstPass, outcome: "correct" }
+    }],
+    events: [...recorded.events, { type: "attempt-corrected", at: 300 }]
+  };
+  await assert.rejects(db.saveLearningSession(rewritten), /first-pass outcome cannot be rewritten/);
+  assert.deepEqual(await db.getLearningSession(original.id), recorded);
+});
+
 test("completed sessions cannot be reopened or changed to another terminal state", async () => {
   const original = session();
   await db.saveLearningSession(original);
