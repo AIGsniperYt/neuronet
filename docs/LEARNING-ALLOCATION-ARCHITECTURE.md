@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Policy foundations added on the PR #24 branch; not yet wired into the live learner workflow.  
+**Status:** Pure policies and account-owned question/attempt persistence added on PR #24; capture, practice and planner UI integration remain outstanding.  
 **Date:** 2026-12-14
 
 ## 1. Product scope
@@ -11,9 +11,15 @@ Flashcards remain useful for compact retrieval and consolidation. They are one a
 
 The planner must be activity-aware without being activity-exclusive. A question, card or other learning target can be selected for a session, but its outcome must retain the meaning appropriate to that activity.
 
-## 2. Exam-question evidence
+## 2. Exam-question records and evidence
 
-The new module **src/tools/examQuestionEvidence.js** introduces a domain-specific attempt evidence contract.
+**src/tools/examQuestionModel.js** defines the canonical question record stored in the learner's main account workspace. **src/tools/examQuestionEvidence.js** defines the separate attempt event. The existing **src/tools/examData** subsystem remains the shared exam-course, paper and grade-boundary metadata layer; it is not the user's personal question bank.
+
+A question record owns its prompt, original mark scheme, total marks, optional parts, tags, source provenance and links to subject/specification/topic/skills/paper. The prompt and mark scheme are stored once on the question rather than copied into every attempt.
+
+Assessment-defining edits increment `contentVersion`. Earlier versions retain their prompt, mark scheme, marks and part structure in `contentHistory`. Each attempt refers to the exact content version it was assessed against. Taxonomy and tag edits do not increment the content version because they do not change what the learner was asked to answer.
+
+The two account-scoped IndexedDB stores are `examQuestions` and `examQuestionAttempts`. Their indexes support subject/paper/status filtering and question/session/time history. Saving a question and appending an attempt uses the existing sync outbox conventions. Attempt appends are idempotent by ID and immutable; stale question views are rejected rather than silently recording against a newer version.
 
 Each event identifies:
 - The question and attempt, plus the study session.
@@ -28,7 +34,7 @@ Each event identifies:
 
 The event deliberately does not copy the prompt, answer or mark-scheme text; those belong in the question and source records. Nor does it convert marks into a Memory grade. A 7/10 exam response is not equivalent to a particular flashcard recall grade.
 
-The contract is an evidence foundation, not a complete question-bank storage or UI implementation. The question record itself still needs its own design for prompt content, attachments, parts, mark schemes, source provenance, taxonomy and links to taught specification content. The event contract is ready to inform that design.
+The record currently stores text content and provenance URLs/labels. File attachment ingestion and source-range extraction are not yet implemented. The persistence layer supports local account isolation, backup/export and restore, IndexedDB snapshot handling and local sync-outbox queuing. Remote Cloudflare Worker acceptance of the two new collection names has not yet been verified, so this tranche does not claim a successful cloud round-trip.
 
 ### Important interpretation rules
 
@@ -121,13 +127,14 @@ The new tests exercise these invariants:
 
 ## 7. Deliberate boundaries of this tranche
 
-This PR adds pure contracts and policies with deterministic tests. It does not yet:
-- Create or migrate a persistent exam-question store.
-- Add a question capture / marking UI.
+This PR now adds pure contracts and policies plus local account-owned question/attempt persistence. It does not yet:
+- Add a question capture / answering / marking UI or attachment ingestion.
+- Integrate question selection into the live adaptive planner or Today workflow.
+- Verify Cloudflare Worker support for the new `examQuestions` and `examQuestionAttempts` sync collections.
 - Change the existing Memory queue or its user-facing stopping behaviour.
 - Replace the existing S/D/U or learner-profile calculations.
 - Change flashcard timing semantics or feed new timing signals into the legacy SRS model.
 - Automatically decide the full planner's priority weights or a universal session duration.
 - Add forced break gates to the live UI.
 
-Those integrations require the question record design, durable attempt storage, an agreed explanation model and additional acceptance testing. The code in this tranche gives those later steps explicit seams to build against rather than forcing exam questions into flashcard-shaped data.
+The next integration work is a learner-facing capture and practice workflow, followed by an explainable mixed-activity selector and micro-session launcher. Those must consume the question and attempt records without forcing marks-based work into flashcard-shaped data. Cloud sync should only be described as complete after a Worker-level round-trip test confirms both collections are accepted and restored.
