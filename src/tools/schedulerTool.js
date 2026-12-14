@@ -510,7 +510,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? prediction.available
           ? "Forecast " + (Number(prediction.predictedRecallProbability) * 100).toFixed(1) +
             "% at " + new Date(Number(prediction.scheduledFor)).toLocaleString() +
-            " · interval multiplier " + Number(prediction.intervalMultiplier || 1).toFixed(3)
+            " · interval multiplier ×" + Number(prediction.intervalMultiplier || 1).toFixed(3) +
+            " · half-life " + escapeHtml(durationLabel(prediction.halfLifeMs)) +
+            " · " + escapeHtml(prediction.fitScope || "unscoped fit") +
+            " · " + escapeHtml(prediction.evidenceLevel || "ungraded evidence")
           : "Forecast unavailable: " + String(prediction.reason || "insufficient evidence")
         : "No new forecast recorded";
       const evaluationText = evaluation
@@ -527,10 +530,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             " → " + Number(update.parameterAfter).toFixed(3)
           : "Calibration unchanged · " + (update.exclusionReason || "threshold not reached")
         : "No calibration update";
+      const target = prediction?.target || evaluation?.target;
+      const derivedState = target
+        ? state.retentionCalibrationStates.get(String(target.kind) + ":" + String(target.id))
+        : null;
+      const derivedText = derivedState
+        ? "Current item calibration ×" + Number(derivedState.intervalMultiplier).toFixed(3) +
+          " · " + Number(derivedState.effectiveObservationCount || 0) + " effective observations" +
+          " · error EWMA " + Number(derivedState.calibrationErrorEwma || 0).toFixed(3)
+        : "";
       return '<div class="scheduler-note"><strong>' + escapeHtml(targetId) + "</strong>" +
         "<br>" + escapeHtml(forecastText) +
         "<br>" + escapeHtml(evaluationText) +
-        "<br>" + escapeHtml(updateText) + "</div>";
+        "<br>" + escapeHtml(updateText) +
+        (derivedText ? "<br>" + escapeHtml(derivedText) : "") + "</div>";
     }).join("");
     return '<details class="scheduler-note"><summary>Retention forecast and adaptation history (' +
       records.length + ")</summary>" + rows + "</details>";
