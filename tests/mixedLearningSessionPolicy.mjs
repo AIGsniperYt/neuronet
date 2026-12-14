@@ -232,6 +232,48 @@ export async function run() {
     }), /must be an object/);
   });
 
+  check("unresolved Memory and exam obligations re-enter later plans with explicit priority metadata", () => {
+    const plan = buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      additionalMemoryCandidates: [{
+        id: "analysis-obligation-1",
+        kind: "analysis",
+        activity: "memory",
+        estimatedDurationMs: 120000,
+        priorityScore: 0,
+        futureObligation: true,
+        futureObligationSources: ["stopped-session-1"],
+        selectionReason: "Future obligation: unresolved explanation."
+      }],
+      questions: [{
+        id: "question-obligation-1",
+        prompt: "Explain active transport.",
+        status: "active",
+        totalMarks: 4,
+        context: { subjectId: "biology", topicIds: ["membranes"] }
+      }],
+      attempts: [],
+      examScope: { subjectId: "biology", topicIds: ["membranes"] },
+      futureObligationQuestionIds: ["question-obligation-1"],
+      durationEstimateByQuestionId: { "question-obligation-1": 180000 },
+      selfReportedAvailableMs: 600000,
+      sessionTargetMs: 600000,
+      now: Date.now()
+    });
+    const scheduled = plan.sessions.flatMap((session) => session.items);
+    const memory = scheduled.find((item) => item.id === "memory:analysis-obligation-1");
+    const exam = scheduled.find((item) => item.id === "exam-question:question-obligation-1");
+    assert.ok(memory, plan);
+    assert.ok(exam, plan);
+    assert.equal(memory.futureObligation, true);
+    assert.equal(exam.futureObligation, true);
+    assert.ok(memory.futureObligationAdjustment > 0);
+    assert.ok(exam.futureObligationAdjustment > 0);
+    assert.match(memory.selectionReason, /Future obligation/);
+    assert.match(exam.selectionReason, /Unresolved from a previous learning session/);
+    assert.equal(plan.candidateCounts.futureObligations, 2);
+  });
+
   console.log("\nMixed learning session policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
