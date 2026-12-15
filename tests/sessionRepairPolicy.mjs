@@ -41,6 +41,7 @@ export async function run() {
     const selected = selectRepairSweepCandidates([
       { id: "missing", correctness: "correct", confidence: null, uncertainty: null },
       { id: "blank", correctness: "correct", confidence: "", uncertainty: "" },
+      { id: "whitespace", correctness: "correct", confidence: "   ", uncertainty: "\t" },
       { id: "explicit-zero", correctness: "correct", confidence: 0, uncertainty: null },
       { id: "certain", correctness: "correct", confidence: 1, uncertainty: 0 }
     ], { random: () => 0 });
