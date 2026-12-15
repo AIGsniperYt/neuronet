@@ -168,6 +168,7 @@ function deriveTargetSignals(profile, thresholds) {
   );
   const latestConfidenceObservation = getLatest(allExamObservations);
   const confidence = observationConfidence(latestConfidenceObservation);
+  const confidenceDimension = latestConfidenceObservation?.dimension ?? null;
   const lowConfidence = confidence !== null && confidence < thresholds.lowConfidence;
 
   const hasApplicationEvidence = dimensionSignals.application.hasExamAttempt;
@@ -202,6 +203,7 @@ function deriveTargetSignals(profile, thresholds) {
     confidence: {
       value: confidence,
       lowSignal: lowConfidence,
+      dimension: confidenceDimension,
       evidenceId: latestConfidenceObservation?.evidenceId || null
     },
     repairSignal: retrievalRepair || repairDimensions.length > 0,
@@ -311,9 +313,14 @@ function buildTargetActions(target, candidateLinks, signals, now, lifecycleProfi
       fitReason = "The latest marked exam result for the linked " + weakDimension.replace("-", " ") +
         " dimension fell below the provisional " + signals.thresholds?.weaknessScoreRatio +
         " score-ratio threshold.";
-    } else if (signals.confidence.lowSignal && candidate.activity === "exam-question") {
+    } else if (signals.confidence.lowSignal &&
+        candidate.activity === "exam-question" &&
+        (signals.confidence.dimension === null ||
+          dimensions.includes(signals.confidence.dimension))) {
       fit = "verify-low-confidence";
-      fitReason = "The learner reported low confidence on an exam attempt. This question can check that knowledge; low confidence is not treated as an incorrect answer.";
+      fitReason = "The learner reported low confidence for the linked " +
+        String(signals.confidence.dimension || "exam") +
+        " dimension. This question can check that knowledge; low confidence is not treated as an incorrect answer.";
     } else if (signals.applicationCoverageGap && candidate.activity === "exam-question" && linkedApplication) {
       fit = "build-application-evidence";
       fitReason = "This target has no recorded application evidence, and this question is explicitly mapped as application practice.";
@@ -476,7 +483,11 @@ export function resolveLearningTargetPriorities({
       action.fit.startsWith("repair-")
     );
     const confidenceActionAvailable = signals.confidence.lowSignal &&
-      actions.some((action) => action.activity === "exam-question");
+      actions.some((action) =>
+        action.activity === "exam-question" &&
+        (signals.confidence.dimension === null ||
+          action.linkedDimensions.includes(signals.confidence.dimension))
+      );
 
     const factors = [
       factor("userSelected", userSelected, weights.userSelected,
