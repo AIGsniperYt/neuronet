@@ -143,6 +143,10 @@ export function resolveDailyWorkloadEnvelope({
     : capacityAnchorMs * (
         1 / settings.minimumStretchEfficiencyFactor - 1
       );
+  const remainingEfficiencyHeadroomMs = Math.max(
+    0,
+    capacityAnchorMs + efficiencyCapMs - recommendedTargetMs
+  );
   const readinessAllowsStretch = normalizedReadiness !== "low";
   const stretchIsAvailable = allowOptionalStretch === true &&
     hasReliableHistory &&
@@ -156,7 +160,7 @@ export function resolveDailyWorkloadEnvelope({
         remainingUsefulDemandMs,
         hardHeadroomMs,
         stretchCapMs,
-        efficiencyCapMs
+        remainingEfficiencyHeadroomMs
       )))
     : 0;
   const optionalStretchTargetMs = recommendedMs + optionalStretchMs;
