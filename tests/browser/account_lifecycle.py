@@ -606,6 +606,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     )
     await page.locator("#eqAwardedMarks").fill("3")
     await page.locator("#eqAvailableMarks").fill("3")
+    assert await page.locator("#eqConfidence").input_value() == "", "Confidence must remain unknown until explicitly reported"
     await page.locator("#eqConfidence").select_option("1")
     await page.locator('#eqAttemptForm [data-attempt-part]').fill("2")
     await page.locator('#eqAttemptForm button[type="submit"]').click()
