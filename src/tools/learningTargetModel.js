@@ -316,7 +316,7 @@ function matchingPracticeItemKeys(practiceItem) {
     if (reference.partId) {
       const questionLevel = { ...reference };
       delete questionLevel.partId;
-      add(questionLevel);
+      add({ ...questionLevel });
       if (questionLevel.contentVersion != null) {
         delete questionLevel.contentVersion;
         add(questionLevel);
