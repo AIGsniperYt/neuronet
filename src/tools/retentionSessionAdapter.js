@@ -34,6 +34,31 @@ function observedOutcome(evidence) {
   return null;
 }
 
+function predictionContextMatchesEvidence(prediction, evidence) {
+  const assumptions = prediction?.assumptions || {};
+  const context = prediction?.context || {};
+  const has = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
+  const evidenceSubjectId = String(evidence?.context?.subjectId || "");
+  const evidenceActionType = String(evidence?.action?.type || "retrieval");
+
+  const forecastHasSubject = has(assumptions, "contextSubjectId") || has(context, "subjectId");
+  if (forecastHasSubject) {
+    const forecastSubjectId = has(assumptions, "contextSubjectId")
+      ? String(assumptions.contextSubjectId || "")
+      : String(context.subjectId || "");
+    if (forecastSubjectId !== evidenceSubjectId) return false;
+  }
+
+  const forecastHasAction = has(assumptions, "contextActionType") || has(context, "actionType");
+  if (forecastHasAction) {
+    const forecastActionType = has(assumptions, "contextActionType")
+      ? String(assumptions.contextActionType || "retrieval")
+      : String(context.actionType || "retrieval");
+    if (forecastActionType !== evidenceActionType) return false;
+  }
+  return true;
+}
+
 function unavailablePrediction(target, evidence, id, reason, intervalMultiplier) {
   return {
     id,
@@ -82,7 +107,7 @@ export function processMemoryRetentionAttempt({
     previousPrediction.target?.kind === target.kind &&
     previousPrediction.target?.id === target.id;
   if (previousMatches && observed) {
-    retentionEvaluation = evaluateRetentionPrediction({
+    const evaluation = evaluateRetentionPrediction({
       prediction: previousPrediction,
       observedRecallProbability: observed.probability,
       observedAt: Number(evidence.occurredAt) || Date.now(),
@@ -90,6 +115,14 @@ export function processMemoryRetentionAttempt({
       evidenceSource: "learner-reported-memory-grade",
       maximumTimingDriftMs: options.maximumTimingDriftMs
     });
+    retentionEvaluation = predictionContextMatchesEvidence(previousPrediction, evidence)
+      ? evaluation
+      : {
+          ...evaluation,
+          comparable: false,
+          predictionError: null,
+          exclusionReason: "retrieval-context-changed"
+        };
     const update = updateRetentionCalibration(
       nextCalibrationState,
       retentionEvaluation,
