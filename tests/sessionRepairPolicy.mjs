@@ -37,6 +37,17 @@ export async function run() {
     assert.deepEqual(selected.map(item => item.id).sort(), ["partial", "wrong"]);
   });
 
+  check("missing confidence is not misread as explicit uncertainty", () => {
+    const selected = selectRepairSweepCandidates([
+      { id: "missing", correctness: "correct", confidence: null, uncertainty: null },
+      { id: "blank", correctness: "correct", confidence: "", uncertainty: "" },
+      { id: "explicit-zero", correctness: "correct", confidence: 0, uncertainty: null },
+      { id: "certain", correctness: "correct", confidence: 1, uncertainty: 0 }
+    ], { random: () => 0 });
+    assert.deepEqual(selected.map(item => item.id), ["explicit-zero"]);
+    assert.ok(selected[0].repairReasons.includes("self-reported-uncertainty"));
+  });
+
   check("duplicate targets enter the sweep only once", () => {
     const selected = selectRepairSweepCandidates([
       { id: "same", grade: "didnt_know" },
