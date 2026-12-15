@@ -686,7 +686,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Connect the source-native target evidence projection to a deterministic target/action priority resolver in Scheduler shadow mode; save versioned factor explanations, evidence signals, recommended action and alternatives without changing live order.
 - [x] Feed the per-dimension lifecycle assessment into the resolver's action choice. Acquisition and consolidation guide the practice fit; a source/dimension-matched reactivation elevates only the relevant action. Lifecycle does not add a hidden score weight, and both policies remain shadow-only.
 - [ ] Validate shadow recommendations across a broader condition matrix and real learning histories before allowing the new resolver to control session order.
-- [ ] Connect target evidence to acquisition, consolidation, maintenance and reactivation transitions; define and test evidence thresholds.
+- [ ] Turn diagnostic reactivation into deduplicated Scheduler obligations with reason, source evidence, due/return conditions and retirement after successful repair; keep the underlying lifecycle phase/history intact.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
