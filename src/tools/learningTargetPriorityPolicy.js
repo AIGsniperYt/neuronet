@@ -146,6 +146,7 @@ function deriveTargetSignals(profile, thresholds) {
   const hasAnalysisEvidence = (profile?.byDimension?.["analysis-evaluation"] || []).length > 0;
 
   return {
+    thresholds: { ...thresholds },
     retrieval: {
       evidenceCount: profile?.byDimension?.retrieval?.length || 0,
       latestGrade: retrievalLatest ? retrievalGrade || null : null,
@@ -281,7 +282,7 @@ function buildTargetActions(target, candidateLinks, signals, now) {
       isDue,
       futureObligation: candidate.futureObligation,
       userSelected: candidate.userSelected,
-      sourceSelectionReason: candidate.selectionReason,
+      sourceSelectionReason: candidate.sourceSelectionReason,
       sourcePriorityScore: candidate.sourcePriorityScore,
       sourceDecision: candidate.sourceDecision
     };
