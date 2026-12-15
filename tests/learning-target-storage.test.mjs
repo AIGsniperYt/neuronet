@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
+import { createExamQuestionAttemptEvidence } from "../src/tools/examQuestionEvidence.js";
 
 const events = [];
 globalThis.window = {
@@ -266,6 +267,48 @@ test("target records and associations remain isolated between local account data
   db.closeDB();
   await db.initDB("neuronet-learning-target-storage-tests");
   assert.equal((await db.getLearningTarget("biology:osmosis"))?.id, "biology:osmosis");
+});
+
+test("database projection rebuilds shared target evidence from canonical source stores", async () => {
+  await question();
+  await db.saveLearningTarget(target());
+  await db.savePracticeTargetLink(link());
+
+  const attempt = createExamQuestionAttemptEvidence({
+    attemptId: "shared-target-attempt",
+    sessionId: "shared-target-session",
+    questionId: "biology-question-1",
+    questionVersion: 1,
+    mode: "topic-practice",
+    exposure: "unknown",
+    answeringTimeMs: 42000,
+    markingDwellMs: 5000,
+    confidence: 0.75,
+    awardedMarks: 2,
+    availableMarks: 3,
+    parts: [{
+      partId: "b",
+      awardedMarks: 2,
+      availableMarks: 2,
+      skillIds: ["explanation"]
+    }],
+    markingStatus: "self-marked",
+    markingSource: "learner",
+    context: { subjectId: "biology" }
+  });
+  await db.persistExamQuestionAttempt(attempt);
+
+  const projection = await db.getLearningTargetEvidenceProjection();
+  const profile = projection.profilesByTargetId.get("biology:osmosis");
+  assert.ok(profile);
+  assert.equal(profile.byDimension.application.length, 1);
+  assert.equal(profile.byDimension.application[0].source, "exam-question");
+  assert.equal(profile.byDimension.application[0].nativeEvidence.marks.awarded, 2);
+  assert.equal(profile.byDimension.application[0].nativeEvidence.marks.available, 3);
+  assert.equal(profile.byDimension.application[0].nativeEvidence.confidence, 0.75);
+  assert.equal(profile.byDimension.application[0].nativeEvidence.part.partId, "b");
+  assert.equal(profile.byDimension.application[0].nativeEvidence.part.marks.awarded, 2);
+  assert.equal(projection.sourceEvidenceCount, 1);
 });
 
 test("clear and replacement keep target and link collections in sync", async () => {
