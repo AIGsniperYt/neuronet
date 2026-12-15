@@ -303,11 +303,12 @@ test("database projection rebuilds shared target evidence from canonical source 
   assert.ok(profile);
   assert.equal(profile.byDimension.application.length, 1);
   assert.equal(profile.byDimension.application[0].source, "exam-question");
-  assert.equal(profile.byDimension.application[0].nativeEvidence.marks.awarded, 2);
-  assert.equal(profile.byDimension.application[0].nativeEvidence.marks.available, 3);
-  assert.equal(profile.byDimension.application[0].nativeEvidence.confidence, 0.75);
-  assert.equal(profile.byDimension.application[0].nativeEvidence.part.partId, "b");
   assert.equal(profile.byDimension.application[0].nativeEvidence.part.marks.awarded, 2);
+  assert.equal(profile.byDimension.application[0].nativeEvidence.part.marks.available, 2);
+  assert.equal(profile.byDimension.application[0].nativeEvidence.part.partId, "b");
+  assert.equal(profile.byDimension.application[0].nativeEvidence.questionLevelSignals.confidence, 0.75);
+  assert.equal(profile.byDimension.application[0].nativeEvidence.questionLevelSignals.timing.answeringTimeMs, 42000);
+  assert.equal(Object.hasOwn(profile.byDimension.application[0].nativeEvidence, "marks"), false);
   assert.equal(projection.sourceEvidenceCount, 1);
 });
 
