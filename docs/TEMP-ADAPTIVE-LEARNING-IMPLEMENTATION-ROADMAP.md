@@ -9,9 +9,9 @@
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
-**Last fully verified code head:** 8841aa268cf01becaba268050c4d653a4d9add5c. On 14 December 2026, frontend workflow run #49412538708 passed the frontend model/schema, IndexedDB and real-browser account-lifecycle suites. Qt workflow run #49412538827 passed on Ubuntu 24.04 and 26.04. These runs verify the code at that head only, not the later audit, capacity and E2E additions.
-**Current feature-branch head at this update:** 27cf84a122326b033670b5a5859d4a57a15d2f37 (draft PR #24). Its latest CI result has not yet been returned; do not describe the newest tranche as green until workflows for this exact head complete. Previous later runs exposed a test-fixture error in timer sequencing and a validation-order expectation; both have been corrected on subsequent commits, but must be rechecked.
-**Latest implementation update:** unresolved future obligations feed back into later Scheduler plans; Memory and exam candidates retain factor-level decision inputs and source evidence references; deferred/unestimated work keeps its rationale; the Scheduler exports saved decision history as JSON; session storage protects planning decisions and prior evidence from silent rewriting; historical capacity uses answer-phase time as its current proxy and preserves review/marking dwell separately; and an isolated interval-censored exponential recall predictor now supplies an interpretable first forecast model without touching live SRS. These additions are implemented on the draft branch but awaiting full verification on its current head. The obligation-retirement gate and recall-model assumptions remain provisional; neither is equivalent to durable mastery or validated memory prediction.
+**Last fully verified code head:** `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4` (15 December 2026). Frontend workflow #49481408480 passed with 894 assertions, 0 failures, including all real-browser account/Scheduler scenarios. Qt workflow #49481408573 passed on Ubuntu 24.04 and 26.04. This verifies that exact implementation head; subsequent commits on PR #24 only update documentation.
+**Current feature-branch head at this update:** `e4f67bbdd356e64d6cc39b15df1f45dad4febae5` (draft PR #24). The latest PR-head checks also pass: frontend #49481742743 (894 assertions, 0 failures and browser acceptance) and Qt #49481742399 (Ubuntu 24.04 and 26.04). `main` remains unchanged.
+**Latest implementation update:** Scheduler v1 persists and resumes finite mixed sessions, returns unresolved obligations to later scoped plans, preserves factor-level Memory/exam decisions and exports linked source evidence. The experimental exponential-survival predictor is integrated into Scheduler events and deterministic calibration replay; timing/context mismatches are retained but excluded from tuning, and the model does not affect live SRS. Missing confidence/uncertainty is treated as unknown, not zero. All code and subsequent documentation-head CI checks pass. Priority, capacity, obligation retirement and retention-model assumptions remain provisional; none is equivalent to durable mastery or validated prediction.
 
 ---
 
@@ -551,7 +551,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Add a grounded pure forecast baseline in `src/tools/retentionPredictionModel.js`: exponential survival fitted from retrieval history, with target-specific estimates shrunk toward a pooled model of other targets of the same Memory kind. Existing Memory S/D/U is not relabelled as probability.
 - [x] Represent the uncertain forgetting time as interval-censored evidence between the last confident retrieval and the first subsequent non-confident outcome; repeated failures in that unresolved interval are not double-counted.
 - [x] Persist a forecast for the next Memory-proposed review time in the same append-only session first-pass event as the retrieval outcome; avoid a second write that could be blocked by terminal-session immutability.
-- [x] Connect later Memory grades to the latest pending target forecast, preserving early/late timing mismatch as non-comparable evidence rather than silently dropping it.
+- [x] Connect later Memory grades to the latest pending target forecast, with early/late timing mismatch and changed subject/retrieval-action context retained as explicit non-comparable evidence rather than silently dropped.
 - [x] Apply the item-local calibration multiplier to subsequent experimental forecast time scales; replay the state deterministically from saved events in observed-time order.
 - [x] Test the pure Memory-attempt adapter from prior prediction through evaluation, parameter update and next forecast; keep exam activity outside this model.
 - [ ] Calibrate the provisional partial-retrieval mapping/weight and timing-comparability window; incorporate richer learner confidence/metacognitive feedback and source-specific evidence quality.
@@ -629,7 +629,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - Item-level Memory/Exam decision factor decompositions and source evidence references survive allocation into saved session records.
 - Scheduler can show expandable decision traces and export saved session decision history as JSON.
 - Storage validation protects saved planning context, numerical decision traces, first-pass outcomes, repair history, future obligations and terminal session state from silent rewriting.
-- Browser acceptance covers session reload/resume, complete multi-item Memory session, Scheduler-led exam attempt, capacity sample persistence, future-obligation provenance and JSON decision-history export; latest current-head CI is still required to verify these checks together.
+- Browser acceptance passed for reload/resume, complete multi-item Memory sessions, Scheduler-led exam attempts, historical capacity samples, future-obligation provenance/requeue/retirement and portable JSON decision-history export (workflow #49481408480).
 
 **Known v1 limitations:** no fixed calendar events, assessment deadlines, Todo, Timer interruption context or Mindmap prerequisites; no complete durable whole-day plan manifest and automatic rolling-horizon replanning. The historical answer-phase capacity proxy, minimum-history rule and stretch ratio remain provisional and need longitudinal evaluation.
 
@@ -646,7 +646,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Keep answer time, marking dwell, feedback review and breaks separate.
 - [x] Allow pause, stop, defer and override; preserve the resulting session state.
 - [x] Record activity-specific outcomes and confirm them in the session controller without converting exam marks into Memory grades.
-- [x] Add real-browser acceptance for session creation, persistence, reload/resume, bounded repair, direct analysis launch, multi-item Memory completion and Scheduler-led exam attempt/evidence correlation (latest full suite verification pending).
+- [x] Add and pass real-browser acceptance for session creation, persistence, reload/resume, finite multi-item Memory completion, Scheduler-led exam attempt/evidence correlation, capacity history, future-obligation requeue/retirement and JSON decision-history export.
 - [ ] Improve part/skill-targeted exam repair, auto-refresh outcome state on return, and test a wider interruption/deadline/queue-exhaustion scenario matrix.
 
 **Exit:** the learner can complete a real, resumable, bounded mixed learning session and its outcomes feed the system.
