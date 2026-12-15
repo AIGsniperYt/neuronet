@@ -504,6 +504,88 @@ This gives us a direct comparison on the same candidate pool: what the current S
 The scenario and weight-sensitivity tests are software simulations. They check the rules, boundaries and repeatability; they are not empirical evidence that this policy improves exam results.
 
 
+
+### First shared target lifecycle policy — diagnostic version 1
+
+**Purpose**
+
+The lifecycle policy describes how far the learner has progressed with each learning target, and whether there is a reason to revisit something that had previously worked. It reads the target's existing evidence; it does not create new marks, Memory grades or attempt records.
+
+It reports one of three main stages for each mapped dimension:
+
+| Stage | Meaning | What moves a dimension into it |
+|---|---|---|
+| Acquisition | There is not yet a qualifying independent success for this dimension. | This is the starting stage, and it remains until there is a qualifying success. |
+| Consolidation | Independent success has begun, but repeated success over time is not yet established. | At least one qualifying success has been recorded. |
+| Maintenance | Independent success has been repeated across separate sessions and enough time. | By default, at least three successful sessions spanning at least 48 hours. |
+
+The word **independent** has a specific meaning in this first policy. For Memory, it means a retrieval action that the learner graded as "easy" (confident recall). For exam practice, it means a marked result on a question recorded as unseen, with a score ratio at or above the provisional 0.75 threshold. These are operational rules for this version, not a claim that either measure proves complete mastery.
+
+**How Memory and exam evidence count**
+
+| Recorded evidence | How this policy treats it |
+|---|---|
+| Memory retrieval graded "easy" | One independent retrieval success, but only for the retrieval dimension. |
+| Memory retrieval graded "kinda" or "didnt_know" | Not a success. It can trigger reactivation if an earlier independent Memory retrieval had succeeded. |
+| Memory action that was not a retrieval | Does not establish independent retrieval. |
+| Exam question recorded as unseen, marked and at/above 0.75 | One independent success for the question's explicitly mapped dimension. |
+| Exam question recorded as previously seen or with unknown exposure | Practice evidence, but not independent success in this version. |
+| Unmarked exam attempt or missing marks | Unknown; it does not become zero or a success. |
+| Exam part linked to a target | Uses that part's own marks. When several mapped parts belong to the same attempt and dimension, their marks are considered together for that one attempt. |
+| Several questions or parts completed in one session | At most one successful session is counted for a given target dimension. |
+
+A Memory card linked to the application dimension cannot prove exam application. Likewise, an exam mark linked to retrieval remains an exam mark; it does not become a Memory grade. The policy keeps the two sources separate even when they support the same target.
+
+Only links marked "practises" or "assesses" with an explicit evidence dimension define a dimension that the lifecycle assesses. A "supports" link does not, by itself, prove the learner can perform that skill. A link with no dimension stays unclassified. If no dimension is mapped, the target remains in acquisition rather than guessing what the item teaches.
+
+**How the overall target stage is chosen**
+
+A target can have more than one mapped dimension. For example, an osmosis target might have Memory retrieval practice and exam application questions. Each dimension gets its own stage. The overall target stage is the least advanced of its mapped dimensions.
+
+That means a target can have maintenance-level retrieval evidence while its overall stage remains acquisition because application has not yet been demonstrated. This is intentional: good recall must not quietly certify the ability to apply knowledge in an exam question.
+
+Maintenance is calculated separately for every mapped dimension. The default requirement is:
+
+- at least **three distinct sessions** with a qualifying independent success;
+- the earliest and latest of those session successes must be at least **48 hours apart**;
+- multiple successful attempts or question parts in one session count as one session;
+- missing session IDs or timestamps are not guessed; without enough dated, distinct sessions, the dimension remains in consolidation.
+
+The default exam success threshold of 0.75, three-session requirement and 48-hour span are **provisional engineering settings**. They are not validated learning-science constants. They are configurable in the pure policy so simulations can test alternative values. Software tests prove the rules are applied consistently; they do not prove that these values are optimal for a real learner.
+
+**Reactivation is a temporary overlay**
+
+Reactivation is not a fourth permanent stage and does not erase the previous stage. The policy reports the current evidence-based stage and, separately, whether there is a reason to revisit the target.
+
+The first policy can raise a reactivation signal when:
+- a later Memory retrieval is partial or unsuccessful after an earlier confident retrieval in the same mapped dimension;
+- a later marked exam result is below the provisional threshold after an earlier independent exam success in that dimension and source;
+- an external, explicit signal identifies a weak prerequisite that is itself in acquisition or consolidation;
+- an external signal describes a consequential content change and provides a reference;
+- a learner explicitly requests reassessment;
+- a retention-risk signal is supplied with an explicit validated status, model version and reference to the validation evidence.
+
+A Memory result is compared only with earlier Memory results, and an exam result only with earlier exam results. A weaker exam mark cannot be compared with a previous Memory grade.
+
+The current retention predictor is experimental and not validated, so its forecasts cannot trigger reactivation by default. The policy rejects a retention-risk signal unless the caller supplies the required validation evidence. A generic tag change or ordinary association is not a reactivation reason.
+
+A reactivation report includes its reason and evidence references, while retaining the phase that would apply after the temporary repair. Later evidence is assessed again from the complete history; prior successes are never deleted. Explicit external signals can be marked resolved by their source. A later successful result can clear an evidence-derived deterioration signal.
+
+**Shadow integration and limits**
+
+The lifecycle policy is now called by Scheduler alongside the target/action priority policy. Scheduler stores the policy version, thresholds, per-dimension stages, overall stage and any reactivation reasons in the session decision snapshot. It is marked as diagnostic and does not change session order, due dates, Memory SRS or review intervals.
+
+This first version does not yet:
+- automatically create or retire reactivation obligations in the Scheduler;
+- persist an independent lifecycle-state record—the reported stage is rebuilt from canonical evidence when requested;
+- infer prerequisite links from tags or names;
+- treat the experimental retention prediction as validated;
+- reconcile the current question-level provisional/repeatably-secure labels with target-level phases;
+- prove long-term transfer or mastery from one or several similar questions.
+
+Those steps need further evidence and testing before the lifecycle state can control planning.
+
+
 ## 10. Owner clarifications — 15 December 2026
 
 ### Exam-first purpose and one shared learning model
