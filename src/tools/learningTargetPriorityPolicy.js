@@ -506,7 +506,7 @@ export function resolveLearningTargetPriorities({
         confidenceActionAvailable
           ? "The learner reported low confidence and a linked exam question is available for verification. This is not a correctness penalty."
           : signals.confidence.lowSignal
-            ? "Low confidence was recorded, but no linked exam question is currently available for verification."
+            ? "Low confidence was recorded, but no exam question linked to that same dimension is currently available for verification."
             : "No comparable low-confidence signal is present."),
       factor("applicationCoverageGap", applicationCoverageGap, weights.applicationCoverageGap,
         applicationCoverageGap
