@@ -54,6 +54,18 @@
     .lt-evidence-chip strong { color:var(--text-main); font-size:var(--text-sm); }
     .lt-evidence-unknown { border-style:dashed; }
     .lt-note,.lt-muted { margin:8px 0 0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .lt-phase-overall { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--glass-border); border-radius:9px; }
+    .lt-phase-overall span { color:var(--text-muted); font-size:var(--text-sm); }
+    .lt-phase-overall strong { color:var(--text-main); font-size:var(--text-md); }
+    .lt-phase-row { display:grid; grid-template-columns:minmax(110px,1fr) auto minmax(120px,1.3fr); align-items:center; gap:10px; padding:8px 10px; border-bottom:1px solid var(--glass-border); font-size:var(--text-sm); }
+    .lt-phase-row span { color:var(--text-main); }
+    .lt-phase-row strong { color:var(--text-main); font-weight:650; }
+    .lt-phase-row small { color:var(--text-muted); text-align:right; font-size:var(--text-xs); }
+    .lt-reactivation { margin-top:10px; padding:10px 12px; border:1px solid var(--glass-border); border-left:3px solid var(--accent); border-radius:8px; }
+    .lt-reactivation strong { font-size:var(--text-sm); }
+    .lt-reactivation ul { margin:7px 0; padding-left:18px; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .lt-reactivation small { color:var(--text-muted); font-size:var(--text-xs); }
+
     .lt-links-list { display:grid; gap:7px; }
     .lt-link-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 10px; border:1px solid var(--glass-border); border-radius:9px; }
     .lt-link-copy { display:grid; gap:4px; min-width:0; }
@@ -151,6 +163,11 @@
       <section id="ltEvidencePanel" class="lt-panel">
         <h2>Evidence across practice formats</h2>
         <div id="ltEvidenceSummary" class="lt-muted">Select a target to inspect linked evidence.</div>
+      </section>
+
+      <section class="lt-panel">
+        <h2>Learning phase <span class="lt-muted">(diagnostic)</span></h2>
+        <div id="ltLifecycleSummary" class="lt-muted">Select a target to inspect its current diagnostic phase.</div>
       </section>
 
       <section class="lt-panel">
