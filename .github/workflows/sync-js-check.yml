@@ -29,6 +29,7 @@ on:
       - "src/tools/learningTargetModel.js"
       - "src/tools/learningTargetEvidence.js"
       - "src/tools/learningTargetPriorityPolicy.js"
+      - "src/tools/learningTargetLifecyclePolicy.js"
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
       - "tests/browser/learning_targets.py"
@@ -66,6 +67,7 @@ on:
       - "src/tools/learningTargetModel.js"
       - "src/tools/learningTargetEvidence.js"
       - "src/tools/learningTargetPriorityPolicy.js"
+      - "src/tools/learningTargetLifecyclePolicy.js"
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
       - "tests/browser/learning_targets.py"
@@ -104,6 +106,8 @@ jobs:
           node --input-type=module --check < src/tools/learningTargetPriorityPolicy.js
           node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
           node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
+          node --input-type=module --check < src/tools/learningTargetLifecyclePolicy.js
+          node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js
           python -m py_compile tests/browser/learning_targets.py
           node --input-type=module --check < src/tools/memoryPolicy.js
