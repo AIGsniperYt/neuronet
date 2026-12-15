@@ -3,6 +3,10 @@ import {
   buildMixedLearningSessionPlan,
   harmonizeMixedActivityPriorities
 } from "../src/tools/mixedLearningSessionPolicy.js";
+import {
+  createLearningTargetRecord,
+  createPracticeTargetLink
+} from "../src/tools/learningTargetModel.js";
 
 let passed = 0;
 let failed = 0;
@@ -272,6 +276,79 @@ export async function run() {
     assert.match(memory.selectionReason, /Future obligation/);
     assert.match(exam.selectionReason, /Unresolved from a previous learning session/);
     assert.equal(plan.candidateCounts.futureObligations, 2);
+  });
+
+  check("shared target/action ranking is recorded in shadow mode without changing the existing session order", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:osmosis-shadow",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Osmosis"
+    }, { now: 1 });
+    const links = [
+      createPracticeTargetLink({
+        targetId: target.id,
+        practiceItem: { kind: "memory-card", id: "shadow-card" },
+        relationship: "practises",
+        dimension: "retrieval"
+      }, { now: 2 }),
+      createPracticeTargetLink({
+        targetId: target.id,
+        practiceItem: { kind: "exam-question", id: "shadow-question", contentVersion: 1 },
+        relationship: "assesses",
+        dimension: "application"
+      }, { now: 3 })
+    ];
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        {
+          id: "shadow-card",
+          kind: "flashcard",
+          estimatedDurationMs: 2 * minute,
+          priorityScore: 100,
+          selectionReason: "High native Memory priority."
+        },
+        {
+          id: "unmapped-card",
+          kind: "flashcard",
+          estimatedDurationMs: 2 * minute,
+          priorityScore: 1,
+          selectionReason: "Lower native Memory priority."
+        }
+      ],
+      questions: [{
+        id: "shadow-question",
+        prompt: "Explain osmosis.",
+        contentVersion: 1,
+        totalMarks: 3,
+        context: { subjectId: "biology", topicIds: ["membranes"] },
+        status: "active"
+      }],
+      examScope: { subjectId: "biology", topicIds: ["membranes"] },
+      durationEstimateByQuestionId: { "shadow-question": 2 * minute },
+      learningTargets: [target],
+      learningTargetLinks: links,
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 6 * minute,
+      now: 5000
+    });
+
+    assert.ok(result.targetPriorityShadow);
+    assert.equal(result.targetPriorityShadow.executionMode, "shadow");
+    assert.equal(result.targetPriorityShadow.affectsSessionOrdering, false);
+    assert.equal(result.targetPriorityShadow.candidateCount, 3);
+    assert.equal(result.targetPriorityShadow.targetCount, 1);
+    const decision = result.targetPriorityShadow.decisions[0];
+    assert.equal(decision.priorityScore, 45);
+    assert.equal(decision.recommendedAction.candidateId, "exam-question:shadow-question");
+    assert.equal(decision.recommendedAction.fit, "build-application-evidence");
+
+    assert.equal(result.priorityResolution.method, "within-activity-percentile");
+    assert.equal(result.priorityResolution.targetAwareShadowAffectsOrdering, false);
+    const actualOrder = result.sessions.flatMap((session) => session.items.map((item) => item.id));
+    assert.equal(actualOrder[0], "memory:shadow-card");
+    assert.notEqual(actualOrder[0], decision.recommendedAction.candidateId);
   });
 
   console.log("\nMixed learning session policy tests: " + passed + " passed, " + failed + " failed.");
