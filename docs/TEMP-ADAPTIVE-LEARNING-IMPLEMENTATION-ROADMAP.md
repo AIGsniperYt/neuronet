@@ -30,6 +30,10 @@
 
 ---
 
+## Documentation quality rule
+
+The temporary roadmap and all enduring developer documents must explain complex behaviour clearly without simplifying away the real logic. Follow **“How developer documentation should explain NeuroNet”** in `LEARNING-ALLOCATION-ARCHITECTURE.md`. In particular, each major policy update must record in plain language: its purpose, inputs, step-by-step rules, outputs, one concrete example, assumptions, what it deliberately does not infer, test evidence and implementation status. Define technical terms when first used; explain every weight, threshold and unit; mark provisional values as provisional. A reader should be able to explain the decision back without needing to decode a paragraph full of jargon.
+
 # 0. What we are actually building
 
 NeuroNet is an explainable adaptive learning system and external memory. It is not merely a flashcard scheduler, a question bank, a calendar, a timer or a dashboard.
