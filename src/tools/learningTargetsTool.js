@@ -84,6 +84,7 @@ export async function initLearningTargetsTool(deps = {}) {
     getAllLearningTargets,
     getAllPracticeTargetLinks,
     getLearningTargetEvidenceProjection,
+    getLearningTargetLifecycleProjection,
     saveLearningTarget,
     savePracticeTargetLink,
     deleteLearningTarget,
@@ -107,6 +108,7 @@ export async function initLearningTargetsTool(deps = {}) {
     archive: $("ltArchiveTarget"),
     removeTarget: $("ltDeleteTarget"),
     evidenceSummary: $("ltEvidenceSummary"),
+    lifecycleSummary: $("ltLifecycleSummary"),
     linksList: $("ltLinksList"),
     sourceKind: $("ltSourceKind"),
     sourceItem: $("ltSourceItem"),
@@ -127,6 +129,7 @@ export async function initLearningTargetsTool(deps = {}) {
   let targets = [];
   let links = [];
   let projection = null;
+  let lifecycleProjection = null;
   let selectedTargetId = null;
   let sourceItems = [];
 
@@ -217,6 +220,59 @@ export async function initLearningTargetsTool(deps = {}) {
       '<span class="lt-evidence-chip lt-evidence-unknown"><strong>' + unassigned + "</strong>Dimension not assigned</span></div>" +
       '<p class="lt-note">' + profile.sourceEvidenceCount + " source event(s) contribute across " +
       profile.associationObservationCount + " explicit association(s). These are observations, not a combined mastery score.</p>";
+  }
+
+  function renderLifecycle() {
+    const target = getSelectedTarget();
+    if (!target) {
+      el.lifecycleSummary.innerHTML = '<div class="lt-muted">Select a target to inspect its current diagnostic phase.</div>';
+      return;
+    }
+    const lifecycle = lifecycleProjection?.profilesByTargetId?.get(target.id);
+    if (!lifecycle) {
+      el.lifecycleSummary.innerHTML = '<div class="lt-muted">No lifecycle assessment is available yet.</div>';
+      return;
+    }
+
+    const label = (phase) => ({
+      acquisition: "Acquisition",
+      consolidation: "Consolidation",
+      maintenance: "Maintenance"
+    })[phase] || "Acquisition";
+    const dimensionLabels = new Map(EVIDENCE_DIMENSIONS);
+    const dimensions = lifecycle.dimensions.map((dimension) => {
+      const item = lifecycle.dimensionProfiles[dimension];
+      return '<div class="lt-phase-row"><span>' +
+        escapeHtml(dimensionLabels.get(dimension) || dimension) +
+        '</span><strong>' + escapeHtml(label(item.phase)) + '</strong><small>' +
+        item.successfulSessionCount + " successful session(s); " +
+        item.attemptCount + " recorded attempt(s)</small></div>";
+    }).join("");
+    const triggers = lifecycle.reactivation.triggers.length
+      ? '<div class="lt-reactivation"><strong>Temporary reactivation suggested</strong><ul>' +
+        lifecycle.reactivation.triggers.map((trigger) =>
+          '<li>' + escapeHtml(trigger.reason) + '</li>'
+        ).join("") + '</ul><small>The previous phase is preserved: ' +
+        escapeHtml(label(lifecycle.reactivation.returnPhase)) + '.</small></div>'
+      : '<p class="lt-note">No current reactivation signal is present.</p>';
+    const threshold = lifecycleProjection.thresholds || {};
+    const thresholdNote =
+      "Provisional rules: unseen marked exam result at or above " +
+      Number(threshold.independentSuccessScoreRatio ?? 0.75).toFixed(2) +
+      "; maintenance after " +
+      Number(threshold.maintenanceMinimumSuccessfulSessions ?? 3) +
+      " distinct successful sessions spanning at least " +
+      Math.round(Number(threshold.maintenanceMinimumSpanMs ?? 0) / 3600000) +
+      " hours.";
+
+    el.lifecycleSummary.innerHTML =
+      '<div class="lt-phase-overall"><span>Overall diagnostic stage</span><strong>' +
+      escapeHtml(label(lifecycle.phase)) + '</strong></div>' +
+      '<p class="lt-note">' + escapeHtml(lifecycle.phaseReason) + '</p>' +
+      (dimensions || '<div class="lt-empty">No explicitly dimensioned practice links are available yet.</div>') +
+      triggers +
+      '<p class="lt-note">' + escapeHtml(thresholdNote) +
+      ' These settings are provisional. This assessment does not change Scheduler order, due dates or Memory review intervals.</p>';
   }
 
   function sourceItemDisplay(kind, record) {
@@ -336,6 +392,7 @@ export async function initLearningTargetsTool(deps = {}) {
     el.archive.textContent = target.status === "archived" ? "Reactivate target" : "Archive target";
     el.archive.dataset.nextStatus = target.status === "archived" ? "active" : "archived";
     renderEvidence();
+    renderLifecycle();
     renderLinks();
   }
 
@@ -346,7 +403,7 @@ export async function initLearningTargetsTool(deps = {}) {
 
   async function reload({ keepTarget = true } = {}) {
     const previous = keepTarget ? selectedTargetId : null;
-    const [nextSubjects, nextNodes, nextQuotes, nextCards, nextQuestions, nextTargets, nextLinks, nextProjection] =
+    const [nextSubjects, nextNodes, nextQuotes, nextCards, nextQuestions, nextTargets, nextLinks, nextProjection, nextLifecycleProjection] =
       await Promise.all([
         getSubjects(),
         getAllNodes(),
@@ -355,7 +412,8 @@ export async function initLearningTargetsTool(deps = {}) {
         getAllExamQuestions(),
         getAllLearningTargets(),
         getAllPracticeTargetLinks(),
-        getLearningTargetEvidenceProjection()
+        getLearningTargetEvidenceProjection(),
+        getLearningTargetLifecycleProjection()
       ]);
     subjects = nextSubjects || [];
     nodes = nextNodes || [];
@@ -365,6 +423,7 @@ export async function initLearningTargetsTool(deps = {}) {
     targets = nextTargets || [];
     links = nextLinks || [];
     projection = nextProjection || null;
+    lifecycleProjection = nextLifecycleProjection || null;
     selectedTargetId = targets.some((target) => target.id === previous)
       ? previous
       : (targets[0]?.id || null);
