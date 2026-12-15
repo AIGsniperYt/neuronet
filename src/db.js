@@ -11,11 +11,20 @@ import {
   createExamQuestionAttemptEvidence,
   examQuestionEvidenceEqual
 } from "./tools/examQuestionEvidence.js";
+import {
+  createLearningTargetRecord,
+  createPracticeTargetLink,
+  indexLearningTargets,
+  getLinksForPracticeItem,
+  getLinksForExamQuestion,
+  getTargetsForPracticeItem,
+  practiceItemRefKey
+} from "./tools/learningTargetModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 23;
+export const DB_VERSION = 24;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -294,7 +303,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","learningTargets","learningTargetLinks"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -308,6 +317,8 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
   "upsert-learning-session", "bulk-upsert-learning-session",
+  "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
+  "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
   "sync-conflict-resolved"
 ]);
 
@@ -675,6 +686,21 @@ export function initDB(nameOverride = null) {
         sessionStore.createIndex("status", "status", { unique: false });
         sessionStore.createIndex("updatedAt", "updatedAt", { unique: false });
         sessionStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningTargets")) {
+        const targetStore = db.createObjectStore("learningTargets", { keyPath: "id" });
+        targetStore.createIndex("subjectId", "subjectId", { unique: false });
+        targetStore.createIndex("kind", "kind", { unique: false });
+        targetStore.createIndex("status", "status", { unique: false });
+        targetStore.createIndex("updatedAt", "updatedAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningTargetLinks")) {
+        const linkStore = db.createObjectStore("learningTargetLinks", { keyPath: "id" });
+        linkStore.createIndex("targetId", "targetId", { unique: false });
+        linkStore.createIndex("practiceItemKey", "practiceItemKey", { unique: false });
+        linkStore.createIndex("relationship", "relationship", { unique: false });
+        linkStore.createIndex("dimension", "dimension", { unique: false });
+        linkStore.createIndex("createdAt", "createdAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
@@ -5898,3 +5924,513 @@ export function clearLearningSessions() {
     tx.onabort = () => reject(tx.error || new Error("Learning-session clear was aborted."));
   });
 }
+
+// ---------------------------------------------------------------------------
+// Shared learning targets and canonical practice-item associations
+// ---------------------------------------------------------------------------
+
+function normalizeStoredLearningTarget(input, { now = Date.now() } = {}) {
+  return createLearningTargetRecord(input, { now });
+}
+
+function normalizeStoredPracticeTargetLink(input, { now = Date.now() } = {}) {
+  const link = createPracticeTargetLink(input, { now });
+  if (input?.id != null && String(input.id) !== link.id) {
+    throw new TypeError("A practice-to-target link ID must match its stable association identity.");
+  }
+  return {
+    ...link,
+    practiceItemKey: practiceItemRefKey(link.practiceItem)
+  };
+}
+
+function practiceItemStoreName(reference) {
+  switch (reference?.kind) {
+    case "memory-card": return "cards";
+    case "memory-quote": return "quotes";
+    case "memory-analysis": return "nodes";
+    case "exam-question": return "examQuestions";
+    default: throw new TypeError("Unsupported canonical practice-item kind.");
+  }
+}
+
+function validatePracticeItemSource(reference, sourceRecord) {
+  if (!sourceRecord) {
+    throw new Error("The canonical practice item must exist before it can be linked to a learning target.");
+  }
+  if (reference.kind === "memory-analysis" && sourceRecord.type !== "analysis") {
+    throw new Error("A Memory analysis link must reference a canonical analysis record.");
+  }
+  if (reference.kind === "exam-question") {
+    const version = reference.contentVersion == null
+      ? Math.max(1, Math.floor(Number(sourceRecord.contentVersion) || 1))
+      : reference.contentVersion;
+    const content = getExamQuestionContentVersion(sourceRecord, version);
+    if (!content) {
+      throw new Error("The practice link references an exam-question content version that does not exist.");
+    }
+    if (reference.partId && !(Array.isArray(content.parts) ? content.parts : [])
+      .some((part) => String(part?.id || "") === reference.partId)) {
+      throw new Error("The practice link references a question part that does not exist in that content version.");
+    }
+  }
+  return true;
+}
+
+export function getAllLearningTargets() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets")) return resolve([]);
+    const tx = db.transaction("learningTargets", "readonly");
+    const request = tx.objectStore("learningTargets").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) =>
+        String(left.subjectId).localeCompare(String(right.subjectId)) ||
+        String(left.title).localeCompare(String(right.title)) ||
+        String(left.id).localeCompare(String(right.id))
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getLearningTarget(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets")) return resolve(null);
+    const tx = db.transaction("learningTargets", "readonly");
+    const request = tx.objectStore("learningTargets").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getAllPracticeTargetLinks() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve([]);
+    const tx = db.transaction("learningTargetLinks", "readonly");
+    const request = tx.objectStore("learningTargetLinks").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => String(left.id).localeCompare(String(right.id)));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getPracticeTargetLinksForTarget(targetId) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve([]);
+    const tx = db.transaction("learningTargetLinks", "readonly");
+    const request = tx.objectStore("learningTargetLinks").index("targetId").getAll(String(targetId || ""));
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => String(left.id).localeCompare(String(right.id)));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Return applicable whole-question/part associations. The pure model handles
+ * exact, version-independent and whole-question-to-part fallback semantics.
+ */
+export async function getPracticeTargetLinksForItem(practiceItem) {
+  const [targets, links] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
+  ]);
+  const graph = indexLearningTargets(targets, links);
+  return getLinksForPracticeItem(graph, practiceItem);
+}
+
+export async function getPracticeTargetsForItem(practiceItem) {
+  const [targets, links] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
+  ]);
+  const graph = indexLearningTargets(targets, links);
+  return getTargetsForPracticeItem(graph, practiceItem);
+}
+
+export async function getPracticeTargetLinksForExamQuestion(questionId, contentVersion = null) {
+  const [targets, links] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
+  ]);
+  const graph = indexLearningTargets(targets, links);
+  return getLinksForExamQuestion(graph, { id: questionId, contentVersion });
+}
+
+/** Save or update one canonical learning target. Its identity never changes. */
+export function saveLearningTarget(input = {}) {
+  const id = String(input?.id || "").trim();
+  if (!id) return Promise.reject(new TypeError("A learning target requires a stable ID."));
+  const now = Date.now();
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets")) {
+      return reject(new Error("Learning-target storage is unavailable."));
+    }
+    const tx = mutationTransaction("learningTargets");
+    const store = tx.objectStore("learningTargets");
+    const request = store.get(id);
+    let saved = null;
+    let failure = null;
+    request.onsuccess = () => {
+      const previous = request.result || null;
+      try {
+        saved = normalizeStoredLearningTarget({
+          ...input,
+          id,
+          createdAt: previous?.createdAt ?? input.createdAt ?? now,
+          updatedAt: now
+        }, { now });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
+          JSON.stringify({ ...saved, updatedAt: null })) {
+        saved = previous;
+        return;
+      }
+      store.put(saved);
+      queueSyncUpsert(tx, "learningTargets", saved);
+    };
+    request.onerror = () => {
+      failure = request.error || new Error("Unable to inspect the existing learning target.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (saved && (!request.result || saved !== request.result)) {
+        emitDBChange({ type: "upsert-learning-target", store: "learningTargets", ids: [id] });
+      }
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target save was aborted."));
+  });
+}
+
+/** Create or update one explicit mapping after validating both canonical endpoints. */
+export function savePracticeTargetLink(input = {}) {
+  let link;
+  try {
+    link = normalizeStoredPracticeTargetLink(input);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  const sourceStoreName = practiceItemStoreName(link.practiceItem);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks") ||
+        !db.objectStoreNames.contains(sourceStoreName)) {
+      return reject(new Error("Learning-target association storage is unavailable."));
+    }
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", sourceStoreName]);
+    const targetRequest = tx.objectStore("learningTargets").get(link.targetId);
+    const sourceRequest = tx.objectStore(sourceStoreName).get(link.practiceItem.id);
+    const existingRequest = tx.objectStore("learningTargetLinks").get(link.id);
+    let targetReady = false;
+    let sourceReady = false;
+    let existingReady = false;
+    let target = null;
+    let source = null;
+    let previous = null;
+    let saved = null;
+    let changed = false;
+    let failure = null;
+
+    const commitWhenReady = () => {
+      if (!targetReady || !sourceReady || !existingReady || failure) return;
+      if (!target) {
+        failure = new Error("The learning target must be saved before adding a practice association.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      try {
+        validatePracticeItemSource(link.practiceItem, source);
+        saved = normalizeStoredPracticeTargetLink({
+          ...link,
+          createdAt: previous?.createdAt ?? link.createdAt
+        });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (previous && JSON.stringify(previous) === JSON.stringify(saved)) {
+        saved = previous;
+        return;
+      }
+      tx.objectStore("learningTargetLinks").put(saved);
+      queueSyncUpsert(tx, "learningTargetLinks", saved);
+      changed = true;
+    };
+
+    targetRequest.onsuccess = () => {
+      target = targetRequest.result || null;
+      targetReady = true;
+      commitWhenReady();
+    };
+    sourceRequest.onsuccess = () => {
+      source = sourceRequest.result || null;
+      sourceReady = true;
+      commitWhenReady();
+    };
+    existingRequest.onsuccess = () => {
+      previous = existingRequest.result || null;
+      existingReady = true;
+      commitWhenReady();
+    };
+    for (const [request, message] of [
+      [targetRequest, "Unable to read the learning target."],
+      [sourceRequest, "Unable to read the canonical practice item."],
+      [existingRequest, "Unable to inspect the existing practice association."]
+    ]) {
+      request.onerror = () => {
+        failure = request.error || new Error(message);
+        try { tx.abort(); } catch {}
+      };
+    }
+
+    tx.oncomplete = () => {
+      if (changed) emitDBChange({
+        type: "upsert-learning-target-link",
+        store: "learningTargetLinks",
+        ids: [saved.id]
+      });
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Practice-to-target association save was aborted."));
+  });
+}
+
+export function deletePracticeTargetLink(id) {
+  const linkId = String(id || "").trim();
+  if (!linkId) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve(false);
+    const tx = mutationTransaction("learningTargetLinks");
+    const store = tx.objectStore("learningTargetLinks");
+    const request = store.get(linkId);
+    let removed = false;
+    request.onsuccess = () => {
+      if (!request.result) return;
+      store.delete(linkId);
+      queueSyncDelete(tx, "learningTargetLinks", linkId);
+      removed = true;
+    };
+    request.onerror = () => {
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (removed) emitDBChange({
+        type: "delete-learning-target-link",
+        store: "learningTargetLinks",
+        ids: [linkId]
+      });
+      resolve(removed);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Practice-to-target association deletion was aborted."));
+  });
+}
+
+/** Delete a target and all its links atomically; source learning evidence remains untouched. */
+export function deleteLearningTarget(id) {
+  const targetId = String(id || "").trim();
+  if (!targetId) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks")) return resolve(false);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const targets = tx.objectStore("learningTargets");
+    const links = tx.objectStore("learningTargetLinks");
+    const targetRequest = targets.get(targetId);
+    const linkRequest = links.index("targetId").getAll(targetId);
+    let targetReady = false;
+    let linksReady = false;
+    let exists = false;
+    let failure = null;
+
+    const removeWhenReady = () => {
+      if (!targetReady || !linksReady || failure || !exists) return;
+      targets.delete(targetId);
+      queueSyncDelete(tx, "learningTargets", targetId);
+      for (const link of linkRequest.result || []) {
+        links.delete(link.id);
+        queueSyncDelete(tx, "learningTargetLinks", link.id);
+      }
+    };
+    targetRequest.onsuccess = () => {
+      exists = !!targetRequest.result;
+      targetReady = true;
+      removeWhenReady();
+    };
+    linkRequest.onsuccess = () => {
+      linksReady = true;
+      removeWhenReady();
+    };
+    targetRequest.onerror = linkRequest.onerror = () => {
+      failure = targetRequest.error || linkRequest.error || new Error("Unable to inspect learning-target records.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (exists) {
+        emitDBChange({ type: "delete-learning-target", store: "learningTargets", ids: [targetId] });
+        const linkIds = (linkRequest.result || []).map((link) => link.id);
+        if (linkIds.length) emitDBChange({
+          type: "bulk-upsert-learning-target-link",
+          store: "learningTargetLinks",
+          ids: linkIds
+        });
+      }
+      resolve(exists);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target deletion was aborted."));
+  });
+}
+
+/**
+ * Atomically replace the target/link portion of a full backup. Canonical
+ * Memory and exam records remain in their own collections. Links are checked
+ * against targets, but historical links to now-deleted practice records are
+ * retained as references rather than silently discarded.
+ */
+export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
+  let targetRows;
+  let linkRows;
+  try {
+    targetRows = uniqueRecordsById(
+      targets,
+      (record) => normalizeStoredLearningTarget(record, { now: record?.createdAt ?? 0 }),
+      "learning target"
+    );
+    linkRows = uniqueRecordsById(
+      links,
+      (record) => normalizeStoredPracticeTargetLink(record, { now: record?.createdAt ?? 0 }),
+      "learning-target link"
+    );
+    indexLearningTargets(targetRows, linkRows);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks")) {
+      return reject(new Error("Learning-target backup storage is unavailable."));
+    }
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const targetStore = tx.objectStore("learningTargets");
+    const linkStore = tx.objectStore("learningTargetLinks");
+    const targetRead = targetStore.getAll();
+    const linkRead = linkStore.getAll();
+    let targetsReady = false;
+    let linksReady = false;
+    let failure = null;
+    const changedTargetIds = [];
+    const changedLinkIds = [];
+
+    const reconcile = () => {
+      if (!targetsReady || !linksReady || failure) return;
+      const existingTargets = new Map((targetRead.result || []).map((row) => [row.id, row]));
+      const existingLinks = new Map((linkRead.result || []).map((row) => [row.id, row]));
+      const nextTargets = new Map(targetRows.map((row) => [row.id, row]));
+      const nextLinks = new Map(linkRows.map((row) => [row.id, row]));
+
+      for (const [id] of existingLinks) {
+        if (nextLinks.has(id)) continue;
+        linkStore.delete(id);
+        queueSyncDelete(tx, "learningTargetLinks", id);
+        changedLinkIds.push(id);
+      }
+      for (const [id, row] of nextLinks) {
+        const previous = existingLinks.get(id);
+        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+        linkStore.put(row);
+        queueSyncUpsert(tx, "learningTargetLinks", row);
+        changedLinkIds.push(id);
+      }
+      for (const [id] of existingTargets) {
+        if (nextTargets.has(id)) continue;
+        targetStore.delete(id);
+        queueSyncDelete(tx, "learningTargets", id);
+        changedTargetIds.push(id);
+      }
+      for (const [id, row] of nextTargets) {
+        const previous = existingTargets.get(id);
+        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+        targetStore.put(row);
+        queueSyncUpsert(tx, "learningTargets", row);
+        changedTargetIds.push(id);
+      }
+    };
+
+    targetRead.onsuccess = () => { targetsReady = true; reconcile(); };
+    linkRead.onsuccess = () => { linksReady = true; reconcile(); };
+    targetRead.onerror = () => {
+      failure = targetRead.error || new Error("Unable to inspect existing learning targets.");
+      try { tx.abort(); } catch {}
+    };
+    linkRead.onerror = () => {
+      failure = linkRead.error || new Error("Unable to inspect existing practice-to-target links.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      if (changedTargetIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target",
+        store: "learningTargets",
+        ids: [...new Set(changedTargetIds)]
+      });
+      if (changedLinkIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target-link",
+        store: "learningTargetLinks",
+        ids: [...new Set(changedLinkIds)]
+      });
+      resolve({
+        targetCount: targetRows.length,
+        linkCount: linkRows.length,
+        changedTargetCount: new Set(changedTargetIds).size,
+        changedLinkCount: new Set(changedLinkIds).size
+      });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target backup replacement was aborted."));
+  });
+}
+
+export function clearLearningTargetData() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks")) return resolve(0);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const targets = tx.objectStore("learningTargets");
+    const links = tx.objectStore("learningTargetLinks");
+    queueSyncClear(tx, "learningTargets", targets);
+    queueSyncClear(tx, "learningTargetLinks", links);
+    targets.clear();
+    links.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "learningTargets" });
+      emitDBChange({ type: "clear", store: "learningTargetLinks" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Learning-target data clear was aborted."));
+  });
+}
+
