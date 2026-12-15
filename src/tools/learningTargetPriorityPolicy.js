@@ -46,8 +46,12 @@ const FIT_RANK = Object.freeze({
   "verify-low-confidence": 9,
   "build-application-evidence": 10,
   "due-practice": 11,
-  "exam-first-practice": 12,
-  "supporting-memory-practice": 13
+  "acquire-exam-evidence": 12,
+  "acquire-memory-retrieval": 13,
+  "consolidate-exam-evidence": 14,
+  "consolidate-memory-retrieval": 15,
+  "exam-first-practice": 16,
+  "supporting-memory-practice": 17
 });
 
 function asText(value) {
@@ -249,12 +253,13 @@ function getLinksForCandidate(graph, candidate) {
 
 function linkDimensions(links, targetId) {
   return [...new Set(links
-    .filter((link) => link.targetId === targetId)
+    .filter((link) => link.targetId === targetId &&
+      (link.relationship === "practises" || link.relationship === "assesses"))
     .map((link) => link.dimension)
     .filter(Boolean))].sort();
 }
 
-function buildTargetActions(target, candidateLinks, signals, now) {
+function buildTargetActions(target, candidateLinks, signals, now, lifecycleProfile = null) {
   return candidateLinks.map(({ candidate, links }) => {
     const targetLinks = links.filter((link) => link.targetId === target.id);
     const dimensions = linkDimensions(targetLinks, target.id);
@@ -264,6 +269,27 @@ function buildTargetActions(target, candidateLinks, signals, now) {
       dimensions.includes(dimension)
     );
     const isDue = candidate.isDue || (candidate.dueAt !== null && candidate.dueAt <= now);
+    const dimensionProfiles = lifecycleProfile?.dimensionProfiles || {};
+    const candidateLifecycleDimensions = dimensions.filter((dimension) =>
+      candidate.activity === "memory" ? dimension === "retrieval" : true
+    );
+    const candidateDimensionStages = candidateLifecycleDimensions.map((dimension) => ({
+      dimension,
+      phase: dimensionProfiles[dimension]?.phase || "acquisition"
+    }));
+    const lifecycleStageRank = { acquisition: 0, consolidation: 1, maintenance: 2 };
+    candidateDimensionStages.sort((left, right) =>
+      lifecycleStageRank[left.phase] - lifecycleStageRank[right.phase] ||
+      left.dimension.localeCompare(right.dimension)
+    );
+    const leastAdvancedCandidateDimension = candidateDimensionStages[0] || null;
+    const reactivationTriggers = (lifecycleProfile?.reactivation?.triggers || []).filter((trigger) => {
+      if (trigger.dimension && !dimensions.includes(trigger.dimension)) return false;
+      if (trigger.source && trigger.source !== (candidate.activity === "memory" ? "memory" : "exam-question")) return false;
+      return true;
+    });
+    const reactivationRecommended = lifecycleProfile?.reactivation?.active === true &&
+      reactivationTriggers.length > 0;
 
     let fit = null;
     let fitReason = "";
@@ -287,6 +313,19 @@ function buildTargetActions(target, candidateLinks, signals, now) {
     } else if (isDue) {
       fit = "due-practice";
       fitReason = "This linked practice item is due now.";
+    } else if (leastAdvancedCandidateDimension?.phase === "acquisition") {
+      fit = candidate.activity === "exam-question"
+        ? "acquire-exam-evidence"
+        : "acquire-memory-retrieval";
+      fitReason = "The mapped " + leastAdvancedCandidateDimension.dimension.replace("-", " ") +
+        " dimension is in acquisition; this is a linked practice action that can begin collecting independent evidence.";
+    } else if (leastAdvancedCandidateDimension?.phase === "consolidation") {
+      fit = candidate.activity === "exam-question"
+        ? "consolidate-exam-evidence"
+        : "consolidate-memory-retrieval";
+      fitReason = "Independent success has begun for the mapped " +
+        leastAdvancedCandidateDimension.dimension.replace("-", " ") +
+        " dimension; another separate session can help test whether that success is becoming reliable.";
     } else if (candidate.activity === "exam-question") {
       fit = "exam-first-practice";
       fitReason = "This is an available exam question linked to the target.";
@@ -303,6 +342,17 @@ function buildTargetActions(target, candidateLinks, signals, now) {
       fitReason,
       fitRank: FIT_RANK[fit],
       linkedDimensions: dimensions,
+      lifecycleStage: lifecycleProfile?.phase ?? null,
+      lifecycleDimensionStages: Object.fromEntries(candidateDimensionStages.map((item) =>
+        [item.dimension, item.phase]
+      )),
+      reactivationRecommended,
+      reactivationReasons: reactivationTriggers.map((trigger) => ({
+        type: trigger.type,
+        reason: trigger.reason,
+        evidenceReference: trigger.evidenceReference ?? null,
+        previousSuccessEvidenceId: trigger.previousSuccessEvidenceId ?? null
+      })),
       associations: targetLinks.map((link) => ({
         id: link.id,
         relationship: link.relationship,
@@ -320,6 +370,8 @@ function buildTargetActions(target, candidateLinks, signals, now) {
       sourceDecision: candidate.sourceDecision
     };
   }).sort((left, right) =>
+    Number(right.futureObligation) - Number(left.futureObligation) ||
+    Number(right.reactivationRecommended) - Number(left.reactivationRecommended) ||
     left.fitRank - right.fitRank ||
     Number(right.userSelected) - Number(left.userSelected) ||
     Number(right.isDue) - Number(left.isDue) ||
@@ -345,6 +397,7 @@ export function resolveLearningTargetPriorities({
   targets = [],
   links = [],
   evidenceProjection = null,
+  lifecycleProfilesByTargetId = null,
   practiceCandidates = [],
   now = Date.now(),
   weights: weightOverrides = {},
@@ -397,8 +450,11 @@ export function resolveLearningTargetPriorities({
     if (target.status !== "active") continue;
     const options = candidatesByTarget.get(target.id) || [];
     const profile = profiles.get(target.id) || null;
+    const lifecycleProfile = lifecycleProfilesByTargetId instanceof Map
+      ? lifecycleProfilesByTargetId.get(target.id) || null
+      : null;
     const signals = deriveTargetSignals(profile, thresholds);
-    const actions = buildTargetActions(target, options, signals, currentTime);
+    const actions = buildTargetActions(target, options, signals, currentTime, lifecycleProfile);
     const userSelected = actions.some((action) => action.userSelected);
     const futureObligation = actions.some((action) => action.futureObligation);
     const due = actions.some((action) => action.isDue);
@@ -448,6 +504,19 @@ export function resolveLearningTargetPriorities({
       priorityScore,
       factors,
       evidenceSignals: signals,
+      lifecycle: lifecycleProfile ? {
+        phase: lifecycleProfile.phase,
+        phaseReason: lifecycleProfile.phaseReason,
+        dimensionPhases: Object.fromEntries(Object.entries(lifecycleProfile.dimensionProfiles || {})
+          .map(([dimension, summary]) => [dimension, summary.phase])),
+        reactivationActive: lifecycleProfile.reactivation?.active === true,
+        reactivationTriggers: (lifecycleProfile.reactivation?.triggers || []).map((trigger) => ({
+          id: trigger.id,
+          type: trigger.type,
+          dimension: trigger.dimension ?? null,
+          reason: trigger.reason
+        }))
+      } : null,
       availableActionSignals: {
         repairActionAvailable,
         confidenceActionAvailable,
