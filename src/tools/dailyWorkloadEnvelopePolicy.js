@@ -85,6 +85,9 @@ export function resolveDailyWorkloadEnvelope({
     const duration = finitePositive(candidate.estimatedDurationMs);
     if (duration === null) {
       unestimatedCandidateCount += 1;
+      if (candidate.essential === true || candidate.futureObligation === true) {
+        unestimatedEssentialIds.push(id);
+      }
       continue;
     }
     validCandidates.push({
@@ -105,7 +108,7 @@ export function resolveDailyWorkloadEnvelope({
     if (seen.has(id)) throw new TypeError("Duplicate workload candidate ID: " + id + ".");
     seen.add(id);
     if (candidate.essential === true || candidate.futureObligation === true) {
-      unestimatedEssentialIds.push(id);
+      if (!unestimatedEssentialIds.includes(id)) unestimatedEssentialIds.push(id);
     }
   }
   const totalCandidateDemandMs = validCandidates.reduce((sum, item) => sum + item.durationMs, 0);
