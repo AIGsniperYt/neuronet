@@ -270,9 +270,11 @@ function buildTargetActions(target, candidateLinks, signals, now, lifecycleProfi
     );
     const isDue = candidate.isDue || (candidate.dueAt !== null && candidate.dueAt <= now);
     const dimensionProfiles = lifecycleProfile?.dimensionProfiles || {};
-    const candidateLifecycleDimensions = dimensions.filter((dimension) =>
-      candidate.activity === "memory" ? dimension === "retrieval" : true
-    );
+    const candidateLifecycleDimensions = lifecycleProfile
+      ? dimensions.filter((dimension) =>
+          candidate.activity === "memory" ? dimension === "retrieval" : true
+        )
+      : [];
     const candidateDimensionStages = candidateLifecycleDimensions.map((dimension) => ({
       dimension,
       phase: dimensionProfiles[dimension]?.phase || "acquisition"
