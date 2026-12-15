@@ -272,7 +272,10 @@ function targetPracticeCandidate(candidate, activity, now) {
       dueAt,
       isDue,
       futureObligation: candidate.futureObligation === true,
-      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true
+      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true,
+      selectionReason: candidate.selectionReason || null,
+      priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
+      sourceDecision: candidate.sourceDecision || candidate.decisionInputs || null
     };
   }
 
@@ -284,7 +287,10 @@ function targetPracticeCandidate(candidate, activity, now) {
       dueAt,
       isDue,
       futureObligation: candidate.futureObligation === true,
-      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true
+      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true,
+      selectionReason: candidate.selectionReason || null,
+      priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
+      sourceDecision: candidate.sourceDecision || candidate.decisionInputs || null
     };
   }
 
@@ -307,7 +313,10 @@ function targetPracticeCandidate(candidate, activity, now) {
     dueAt,
     isDue,
     futureObligation: candidate.futureObligation === true,
-    userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true
+    userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true,
+    selectionReason: candidate.selectionReason || null,
+    priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
+    sourceDecision: candidate.sourceDecision || candidate.decisionInputs || null
   };
 }
 
