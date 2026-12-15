@@ -325,9 +325,9 @@ Do not truncate local evidence, impose a cloud retention cap or add compression 
 
 ## 9.1 Current implementation gap: shared learning targets
 
-The owner-approved destination is one shared model of the knowledge and skills being learned, across exam questions and compact Memory prompts. A first pure target/link contract now exists on frontend PR #24: stable target records, canonical practice-item references, explicit many-to-many links, part/version-aware question lookup and native evidence-reference adapters. It is not yet persisted or connected to live source workflows; there is no populated target registry, confirmed user-facing mapping workflow or shared target-level evidence profile.
+The owner-approved destination is one shared model of the knowledge and skills being learned, across exam questions and compact Memory prompts. The first implementation now includes stable target records, canonical practice-item references, explicit many-to-many links, part/version-aware question lookup, source mapping-candidate adapters and persisted account-owned IndexedDB stores `learningTargets` and `learningTargetLinks`. The stores are included in the additive DB_VERSION 24 migration, SCHEMA_VERSION 15 JSON backup/import, workspace isolation, sync outbox and the paired Worker draft allowlist (intended sixteen-collection release). Storage and reference-validation APIs exist, but there is not yet a user-facing mapping workflow, pre-populated/confirmed target registry, shared target-level evidence profile or resolver/lifecycle integration.
 
-The current `src/tools/studyItem.js` remains a Memory/graph read model for cards, quotes, cues, analyses, sources and past-paper-style records. `src/tools/learningTargetModel.js` adds pure Memory/exam reference adapters, but does not yet read or persist live IndexedDB records or populate shared targets from canonical `examQuestions`. Exam questions retain their own versioned records and marking semantics in the Exam Questions domain.
+The current `src/tools/studyItem.js` remains a Memory/graph read model for cards, quotes, cues, analyses, sources and past-paper-style records. `src/tools/learningTargetModel.js` defines the source-neutral target/link contract and read-only candidate adapters. `src/db.js` persists explicit confirmed targets and links and exposes lookups/backup replacement, while canonical exam and Memory records remain in their existing stores. Exam questions retain their own versioned records and marking semantics in the Exam Questions domain. Current topic/skill IDs and Memory metadata are mapping clues only; no link is silently created from them.
 
 Do not "unify" this by flattening all records into generic cards or by forcing all outcomes into one grade. The next architecture step should define explicit stable learning-target identities and links from practice items (including question parts) to one or more targets. Keep source records and attempt events canonical in their existing tools. Build a shared interpretation layer that consumes marks, confidence, Memory outcomes, skill links and timing with their provenance intact.
 
@@ -346,7 +346,7 @@ The code audit confirms the following existing contracts:
 
 The next read-only mapping-candidate adapters are also in place. Exam question context exposes question-level and part-level topic/skill IDs as version-aware, explicitly unconfirmed candidates. Memory records expose stable practice references plus subject/deck hierarchy, tags and linked-quote clues for manual mapping. These are not target assignments: candidate records have no target ID, and the adapters never create association links.
 
-The first code tranche is therefore a **pure, deterministic target and association model**, independently testable without IndexedDB or UI dependencies. Its contract is intentionally small:
+The first code tranche established a **pure, deterministic target and association model**, independently testable without IndexedDB or UI dependencies. The next persistence increment has now added the account-owned records. The contract remains intentionally small:
 
 1. A target has a stable ID, subject scope, kind (concept, fact, principle, method, procedure, skill or capability), title, optional description/tags and active/archive status.
 2. A practice reference points to a canonical Memory card/quote/analysis or an exam question. An exam reference may additionally identify a stable question part and content version.
@@ -355,14 +355,14 @@ The first code tranche is therefore a **pure, deterministic target and associati
 5. Missing dimensions remain unknown. No association is inferred merely from matching tags, names or generic Mindmap links.
 6. Helpers adapt existing Memory/exam evidence references without changing source records or evidence semantics. Lookup indexes reject duplicate IDs and dangling target references rather than silently discarding them.
 
-**What this tranche deliberately does not do:** no content duplication; no common marks/grades/mastery score; no automatic semantic diagnosis; no assumptions that every Memory card maps to a target; no interpretation of tags as target links; no Mindmap prerequisite changes; no IndexedDB schema migration, sync-collection expansion or UI workflow before the pure contract and real source mappings are verified.
+**What this tranche deliberately does not do:** no content duplication; no common marks/grades/mastery score; no automatic semantic diagnosis; no assumptions that every Memory card maps to a target; no interpretation of tags as target links; no Mindmap prerequisite changes; no UI mapping workflow or automatic target creation. The IndexedDB migration and sync plumbing are now present, but must pass the final expanded storage and paired Worker CI before this persistence increment is called verified.
 
 **Bounded delivery sequence:**
 
 - A. Pure target/link schema, canonical reference adapters, deterministic lookup indexes and zero-dependency tests.
 - B. Read-only adapters that expose explicit existing exam topic/skill and Memory metadata as mapping candidates, never silently confirmed associations.
-- C. Persistence, backup/restore and account isolation for confirmed targets/links, with a paired cloud allowlist change if the target data is sync-eligible.
-- D. Evidence projection by target and dimension, retaining all source event IDs, native outcomes, context and uncertainty.
+- C. [x] Persist confirmed targets/links with account isolation, backup/restore and sync outbox support; paired Worker allowlist change is implemented on backend draft PR #10, with CI/acceptance tracked separately.
+- D. Build source-specific target evidence projections by dimension, retaining every source event ID, native outcome, context and uncertainty.
 - E. Use target profiles in the priority resolver; then formalise lifecycle and reactivation rules against the shared target evidence.
 
 Each step must be accepted by tests before the next widens the integration surface. The first tranche is intentionally a model-and-test change, not another UI feature or a new database migration.
