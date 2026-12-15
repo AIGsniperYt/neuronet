@@ -1,0 +1,154 @@
+# Scheduler rolling-horizon design — working proposal
+
+**Status:** design draft for owner review; not an implementation contract yet.  
+**Scope:** next architectural step after Scheduler v1. This document deliberately distinguishes existing source data from proposed planning semantics.  
+**Safety:** no canonical task, commitment, Timer, Mindmap or learning record is to be rewritten by Scheduler. No changes to `main`, merge or deployment.
+
+## 1. Why this is the next dependency
+
+Scheduler v1 can build and execute finite subject-scoped learning sessions. It cannot yet construct a dependable plan for the learner's wider day/week because its inputs are mostly a subject, selected learning scope and a self-reported available-time ceiling.
+
+The next step is not to add more priority weights. It is to define what the planner is allowed to infer from each source, what counts as a hard temporal constraint, and what remains a recommendation.
+
+## 2. Existing source contracts discovered on the feature branch
+
+### Todo tasks
+
+The `tasks` store contains task records with a title, optional subject/subjectId, a local date-only `dueDate`, `done`, timestamps and other UI fields. `tasksModel.js` groups tasks into overdue/today/upcoming/no-date/done buckets.
+
+**Interpretation:** a date-only due date communicates urgency / latest intended completion date. It does not provide a start time, duration or fixed calendar interval. Scheduler must not reserve a clock-time block merely because a task has a due date.
+
+### Recurring commitments
+
+The `commitments` store contains recurrence rules (daily or selected weekdays, start/end date), subject context and per-date completion/skipped records. There is no time-of-day or duration in the current model.
+
+**Interpretation:** an occurrence is a dated obligation, not a fixed appointment. It can influence workload/priority, but cannot be placed as a hard time block without additional user-authored timing information. Completion and skipped history remain owned by Todo.
+
+### Timer
+
+Timer state and history currently live in device localStorage. History is an aggregate by local date: focus-session count and total focus milliseconds. The active Timer state can have a label, but completed history does not retain a reliable per-activity/session link, interruption reason or task association. Stopwatch blocks are recorded when explicitly finished/dismissed and ignore sub-minute noise.
+
+**Interpretation:** current Timer history is a coarse workload observation, not a source of fixed availability, task duration or per-learning-object evidence. Scheduler should continue to use source attempt timing where available and may use aggregate Timer history only as a clearly labelled secondary signal. Do not infer which activity consumed the recorded time.
+
+### Mindmap
+
+Mindmap supports manual links, including bidirectional `meta.manualLinks`, plus specialised quote-analysis and cue-to-quote/analysis links. Generic manual links are not typed or directed prerequisite edges. Cards are not currently part of the generic Connect operation.
+
+**Interpretation:** a generic Mindmap connection must not be treated as “A must be learnt before B”. A prerequisite system needs explicit directed semantics and a way to distinguish prerequisites from association, examples, evidence and other relationships.
+
+### Calendar / fixed events
+
+The current frontend tool/store inventory contains no first-party calendar or fixed-event record model.
+
+**Interpretation:** fixed appointments, lessons, travel, sleep or other unavailable intervals cannot be safely inferred from Todo due dates or Timer data. A real fixed-event source/model is required before time-slot placement can be claimed.
+
+### Learning sources
+
+Memory, exam-question and learning-session records remain canonical in their existing stores. Scheduler may read them to construct candidate actions and persist references, decisions and execution events. It must not copy prompts, mark schemes or Memory content into its own plan as a second source of truth.
+
+## 3. Proposed planning vocabulary
+
+Keep these concepts separate in the planning layer:
+
+| Concept | Meaning | Planning effect |
+|---|---|---|
+| Fixed event | User-confirmed interval with start and end | Hard unavailable block |
+| Availability window | User says they can study during an interval | Permitted placement window, not a promise to study throughout |
+| Date-only deadline | Latest intended date, no time specified | Urgency/feasibility signal; not a clock-time block |
+| Flexible task | Work to complete, possibly with estimate/priority | Candidate workload; place only when duration/availability are known |
+| Recurring commitment | Rule generating a dated occurrence | Dated obligation; not a fixed block unless time/duration are explicitly supplied |
+| Learning obligation | Memory/exam action supported by evidence | Candidate action for Priority Resolver |
+| Capacity estimate | Evidence-based estimate of sustainable productive work | Soft budget, never overrides availability or fixed events |
+| Prerequisite | Explicit directed dependency between learning targets | Eligibility/order constraint, not merely a score bonus |
+| Recommendation | Planner-suggested session or break | Soft suggestion; learner may accept, move, skip or override |
+
+Unknown values stay unknown. In particular, do not invent durations, event times, prerequisite edges or task completion estimates.
+
+## 4. Proposed responsibility boundaries
+
+1. **Source tools own facts.** Todo owns tasks/commitments; a calendar/event source owns fixed events; Timer owns raw timer observations; Mindmap owns knowledge relationships; Memory and Exam Questions own learning content and attempt evidence.
+2. **Priority Resolver chooses what deserves attention.** It produces eligible candidate actions with factor-level explanations and unresolved constraints. It does not choose clock slots.
+3. **Scheduler chooses when and how much.** It places eligible actions into available windows, respects hard blocks and capacity, distributes work into finite micro-sessions and preserves the plan/replan history.
+4. **Learning Controller executes.** It launches the canonical source item, records activity-specific outcomes and returns evidence to the planner.
+5. **Today remains a checklist / commitment lens.** It is not replaced by Scheduler.
+
+## 5. Proposed temporal constraint rules
+
+- Only explicit, user-confirmed fixed events create hard blocked intervals.
+- Date-only Todo due dates do not create fixed intervals. Their urgency increases as the date approaches, while infeasibility is surfaced rather than hidden.
+- A flexible task without a duration remains unestimated; Scheduler may list it but must not fabricate a slot length.
+- A recurring commitment with no time remains a dated obligation, not a hard block.
+- User-reported availability is a hard boundary for proposed study placement. Historical productive capacity is a separate soft anchor.
+- Breaks/recovery recommendations are not fixed events and do not consume productive-study capacity; the learner can override them.
+- The planner never schedules overlapping work or work inside a hard unavailable interval.
+- Replanning cannot rewrite completed activity evidence or historical decisions. It creates a new plan revision and records what changed and why.
+
+## 6. Proposed rolling-plan persistence model
+
+Scheduler v1 stores executable micro-sessions, not a durable whole-day/rolling plan. The next model should separate:
+
+- **Plan identity and horizon:** owner/workspace, timezone, start/end of planning horizon, creation time and source snapshot.
+- **Plan revision:** immutable revision number, predecessor revision, policy versions, inputs, constraints, capacity estimate, generated placements and explanation.
+- **Plan entries:** stable source references, action type, estimated duration or explicit unknown, target window/placement, priority evidence, dependency state and status.
+- **Execution links:** session IDs and source attempt/evidence IDs produced from each plan entry.
+- **Replan event:** trigger (new evidence, task change, fixed event change, missed session, user override, capacity change), affected entries, old/new placements and rationale.
+
+A replan should preserve completed entries and their evidence. It may move or replace unstarted/future recommendations, but must retain the old revision for audit. An active session is not silently moved or mutated. The learner can override a recommendation, and the override becomes evidence about preferences/constraints rather than an error.
+
+This is a proposed shape, not a commitment to a specific database schema or horizon length.
+
+## 7. Dependency and delivery sequence proposed
+
+### Step A — source adapters and pure contract tests
+- Read-only projections for tasks and recurring commitments, preserving date-only semantics.
+- Explicit availability/fixed-event interface; do not infer calendar events.
+- Timer adapter that labels current aggregate data as coarse and does not pretend to provide per-activity durations.
+- Mindmap adapter that ignores generic links as prerequisites until typed/directed dependency data exists.
+- Tests for unknown duration, date-only deadline, recurring due occurrence, hard-block conflict, timezone/day-boundary and account/workspace isolation.
+
+### Step B — explicit fixed-event and availability model
+- Decide whether NeuroNet should add a native minimal fixed-event/availability store or integrate an existing calendar source.
+- Define event timezone, all-day semantics, recurrence, cancellation, source provenance and conflict handling before scheduling against it.
+
+### Step C — directed learning dependencies
+- Add typed/directed prerequisite relationships without changing the meaning of existing generic Mindmap links.
+- Define how cycles, optional prerequisites, partial readiness and learner overrides behave.
+
+### Step D — durable rolling plan and re-planning
+- Add immutable plan revisions and stable entries.
+- Simulate missed work, newly due work, task/event changes, changing availability and learner overrides before live automatic replanning.
+- Integrate only after the simulation demonstrates no loss of completed evidence, no hidden overload and no hard-block conflicts.
+
+## 8. Owner decisions required before behaviour is implemented
+
+1. **Temporal semantics:** approve or correct the rule that fixed events are hard blocks, while date-only due dates and untimed recurring commitments are urgency/obligation signals rather than clock-time blocks.
+2. **Calendar source:** should the first version use a small native fixed-event/availability model, or should we design an external calendar integration first? The current app has no calendar source to consume.
+3. **Planning horizon:** should the first durable plan cover today plus a ready next session, a rolling seven-day window, or another horizon? My recommendation is a rolling seven-day *planning horizon* with only near-term placements treated as actionable, but I would not hard-code that without agreement.
+4. **Mindmap dependencies:** should explicit prerequisites be a separate typed relationship (recommended), leaving ordinary graph links associative and non-blocking?
+5. **Todo task estimates:** should Scheduler leave tasks unplaced until a duration is supplied, or may it offer a clearly labelled editable estimate for the learner to confirm? Recommendation: unknown remains unknown in the first implementation.
+
+## 9. Non-goals for this design step
+
+- No live SRS changes or claims that the experimental retention predictor is validated.
+- No automatic task completion or recurring-commitment credit by Scheduler.
+- No reinterpretation of existing Mindmap links as prerequisites.
+- No calendar scraping or invented fixed events.
+- No forced daily workload, fixed study/break ratio or automatic override of learner decisions.
+- No merge, deployment or edits to `main`.
+
+## 10. Acceptance gate for the rolling-horizon milestone
+
+Before calling this milestone complete, tests should demonstrate:
+
+- All source facts retain their canonical ownership and meaning.
+- Date-only due dates never become invented time blocks.
+- Only confirmed fixed events block availability.
+- Unknown duration remains explicit and does not create fabricated placement.
+- Explicit prerequisite edges are directional and distinguishable from associations.
+- Plans are finite, explainable, account-scoped and reproducible from saved inputs/policy versions.
+- Replanning preserves completed work, active sessions and prior revisions.
+- New evidence and user overrides produce auditable changes rather than silent plan mutation.
+- No plan exceeds available time or overlaps fixed events.
+- Scenario evaluation covers irregular availability, deadlines, missed sessions, overload/underload and conflicting priorities.
+
+**Current recommendation:** complete Step A as read-only adapters and tests while the owner reviews decisions 1–5. Do not start Step B–D implementation until the relevant semantics are agreed.
