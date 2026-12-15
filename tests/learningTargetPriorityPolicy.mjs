@@ -266,6 +266,140 @@ export async function run() {
     assert.equal(decision.priorityScore, 0);
   });
 
+  check("weak understanding evidence selects an understanding repair action, not application repair", () => {
+    const targetA = target("biology:understanding-repair");
+    const link = examLink(targetA.id, "understanding-repair-question", "understanding");
+    const evidence = project([targetA], [link], {
+      exam: [{
+        id: "understanding-repair-attempt",
+        occurredAt: now - 200,
+        target: { kind: "exam-question", id: "understanding-repair-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 1,
+          availableMarks: 4,
+          scoreRatio: 0.25,
+          confidence: 0.9,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [targetA],
+      links: [link],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("understanding-repair-action", {
+          kind: "exam-question",
+          id: "understanding-repair-question",
+          contentVersion: 1
+        })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.recommendedAction.fit, "repair-understanding");
+    assert.match(decision.recommendedAction.fitReason, /understanding dimension/);
+    assert.match(decision.recommendedAction.fitReason, /0.75/);
+    assert.equal(decision.factors.find((item) => item.name === "repairSignal").value, true);
+    assert.equal(decision.factors.find((item) => item.name === "applicationCoverageGap").value, false);
+  });
+
+  check("evidence signals only increase priority when a matching repair action is available", () => {
+    const evidence = project([osmosis], [cardLink, examQuestionLink], {
+      memory: [{
+        id: "memory-repair-without-action",
+        occurredAt: now - 200,
+        target: { kind: "card", id: "osmosis-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "didnt_know" }
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("exam-only-action", {
+          kind: "exam-question", id: "osmosis-question", contentVersion: 1
+        })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.retrieval.repairSignal, true);
+    assert.equal(decision.availableActionSignals.repairActionAvailable, false);
+    assert.equal(decision.factors.find((item) => item.name === "repairSignal").value, false);
+    assert.match(decision.factors.find((item) => item.name === "repairSignal").reason, /no matching practice action/);
+  });
+
+  check("low confidence does not add priority when no linked exam verification action is available", () => {
+    const evidence = project([osmosis], [cardLink, examQuestionLink], {
+      exam: [{
+        id: "low-confidence-without-exam-action",
+        occurredAt: now - 100,
+        target: { kind: "exam-question", id: "osmosis-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 4,
+          availableMarks: 4,
+          scoreRatio: 1,
+          confidence: 0.2,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("memory-only-action", { kind: "memory-card", id: "osmosis-card" })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.confidence.lowSignal, true);
+    assert.equal(decision.availableActionSignals.confidenceActionAvailable, false);
+    assert.equal(decision.factors.find((item) => item.name === "uncertainty").value, false);
+    assert.equal(decision.recommendedAction.fit, "supporting-memory-practice");
+  });
+
+  check("exact score and confidence thresholds do not trigger low-evidence signals", () => {
+    const evidence = project([osmosis], [examQuestionLink], {
+      exam: [{
+        id: "threshold-boundary-attempt",
+        occurredAt: now - 100,
+        target: { kind: "exam-question", id: "osmosis-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 3,
+          availableMarks: 4,
+          scoreRatio: 0.75,
+          confidence: 0.6,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("threshold-action", {
+          kind: "exam-question", id: "osmosis-question", contentVersion: 1
+        })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.application.repairSignal, false);
+    assert.equal(decision.evidenceSignals.confidence.lowSignal, false);
+    assert.equal(decision.recommendedAction.fit, "exam-first-practice");
+  });
+
   check("whole-question mapping supports parts but part mappings stay isolated", () => {
     const targetA = target("biology:whole");
     const targetB = target("biology:part-a");
