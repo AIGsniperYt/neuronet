@@ -684,6 +684,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Build the user-facing Learning Targets tool to create/archive targets and explicitly link canonical Memory items or whole exam questions/question parts; metadata remains a clue, not an automatic association.
 - [x] Build an on-demand, read-only target evidence projection with dimension-specific observations and native Memory/exam semantics; question-level and part-level marks remain separate, confidence/timing/provenance are retained, and null dimensions remain unassigned.
 - [x] Connect the source-native target evidence projection to a deterministic target/action priority resolver in Scheduler shadow mode; save versioned factor explanations, evidence signals, recommended action and alternatives without changing live order.
+- [x] Feed the per-dimension lifecycle assessment into the resolver's action choice. Acquisition and consolidation guide the practice fit; a source/dimension-matched reactivation elevates only the relevant action. Lifecycle does not add a hidden score weight, and both policies remain shadow-only.
 - [ ] Validate shadow recommendations across a broader condition matrix and real learning histories before allowing the new resolver to control session order.
 - [ ] Connect target evidence to acquisition, consolidation, maintenance and reactivation transitions; define and test evidence thresholds.
 - [ ] Respect taught/covered scope and explicit learner scope.
@@ -707,10 +708,11 @@ This is a central original algorithmic objective; it must not be displaced indef
 5. [x] Build on-demand source-specific target evidence projection; preserve native observations and do not persist duplicate derived history.
 6. [x] Implement the first target/action priority resolver and connect it to Scheduler as a diagnostic shadow policy; keep current session ordering unchanged.
 7. [x] Add scoped repair rules, action-availability checks, whole-question/part matching, explainable weights and thresholds, deterministic factor tests and a scenario/weight-sensitivity simulation.
-8. [ ] Expand scope, breadth, importance, prerequisites, retention risk and capacity factors; compare against the current policy and simpler baselines.
-9. [ ] Validate the new policy on longer learner histories and decide—only from evidence—when it can replace the current live ranking.
+8. [x] Connect diagnostic lifecycle stages and matching reactivation reasons to target action fit and preserve those explanations in the Scheduler's saved decision snapshot.
+9. [ ] Expand scope, breadth, importance, prerequisites, retention risk and capacity factors; compare against the current policy and simpler baselines.
+10. [ ] Validate the new policy on longer learner histories and decide—only from evidence—when it can replace the current live ranking.
 
-**Delivery boundary:** target model, persistence, mapping UI and source-native evidence projection are established. The first resolver is diagnostic only. Continue on priority-policy correctness, comparison and lifecycle; do not switch live ordering or live SRS until the shadow evidence is persuasive. Avoid generated questions, semantic mark-scheme diagnosis and broad analytics as distractions. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges.
+**Delivery boundary:** target model, persistence, mapping UI and source-native evidence projection are established. The first resolver and lifecycle-aware action choice are diagnostic only. Continue on policy correctness, comparison and validation; do not switch live ordering or live SRS until the shadow evidence is persuasive. Avoid generated questions, semantic mark-scheme diagnosis and broad analytics as distractions. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges.
 
 ## Phase 6 — build the dedicated rolling-horizon Scheduler
 
