@@ -254,6 +254,9 @@ export function harmonizeMixedActivityPriorities(candidates = [], {
 }
 
 function targetPracticeCandidate(candidate, activity, now) {
+  const dueAt = candidate.dueAt ?? candidate.decisionInputs?.dueAt ?? null;
+  const isDue = candidate.isDue === true ||
+    (dueAt != null && Number(dueAt) <= now);
   if (activity === "exam-question") {
     const questionId = String(candidate.questionId || candidate.sourceId || "")
       .trim();
@@ -266,10 +269,10 @@ function targetPracticeCandidate(candidate, activity, now) {
         id: questionId,
         ...(Number.isSafeInteger(version) && version > 0 ? { contentVersion: version } : {})
       },
-      dueAt: candidate.dueAt ?? null,
-      isDue: candidate.dueAt != null && Number(candidate.dueAt) <= now,
+      dueAt,
+      isDue,
       futureObligation: candidate.futureObligation === true,
-      userSelected: candidate.decisionInputs?.learnerSelected === true
+      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true || candidate.decisionInputs?.learnerSelected === true
     };
   }
 
@@ -278,10 +281,10 @@ function targetPracticeCandidate(candidate, activity, now) {
     return {
       id: candidate.id,
       practiceItem: explicit,
-      dueAt: candidate.dueAt ?? null,
-      isDue: candidate.dueAt != null && Number(candidate.dueAt) <= now,
+      dueAt,
+      isDue,
       futureObligation: candidate.futureObligation === true,
-      userSelected: candidate.userSelected === true
+      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true
     };
   }
 
@@ -301,10 +304,10 @@ function targetPracticeCandidate(candidate, activity, now) {
   return {
     id: candidate.id,
     practiceItem: { kind: practiceKind, id: sourceId },
-    dueAt: candidate.dueAt ?? null,
-    isDue: candidate.dueAt != null && Number(candidate.dueAt) <= now,
+    dueAt,
+    isDue,
     futureObligation: candidate.futureObligation === true,
-    userSelected: candidate.userSelected === true
+    userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true
   };
 }
 
