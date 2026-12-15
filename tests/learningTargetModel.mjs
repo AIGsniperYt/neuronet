@@ -1,0 +1,189 @@
+import {
+  createLearningTargetRecord,
+  createPracticeItemRef,
+  createPracticeTargetLink,
+  examEvidencePracticeItemRef,
+  getLinksForPracticeItem,
+  getLinksForTarget,
+  getTargetsForPracticeItem,
+  indexLearningTargets,
+  learningTargetLinkId,
+  memoryEvidencePracticeItemRef,
+  practiceItemRefKey
+} from "../src/tools/learningTargetModel.js";
+
+let passed = 0;
+let failed = 0;
+
+function check(name, condition, extra = "") {
+  if (condition) {
+    passed += 1;
+    console.log("ok   " + name);
+  } else {
+    failed += 1;
+    console.error("FAIL " + name + " " + extra);
+  }
+}
+
+function equal(name, actual, expected) {
+  check(name, JSON.stringify(actual) === JSON.stringify(expected),
+    "got " + JSON.stringify(actual) + " want " + JSON.stringify(expected));
+}
+
+function throws(name, fn, pattern) {
+  try {
+    fn();
+    check(name, false, "expected an exception");
+  } catch (error) {
+    check(name, pattern.test(error.message), error.message);
+  }
+}
+
+export async function run() {
+  const target = createLearningTargetRecord({
+    id: "bio:osmosis",
+    subjectId: "biology",
+    kind: "concept",
+    title: "Osmosis",
+    description: "Net movement of water across a partially permeable membrane.",
+    tags: ["transport", "biology", "transport"]
+  }, { now: 100 });
+  equal("target preserves stable identity and subject scope", [target.id, target.subjectId], ["bio:osmosis", "biology"]);
+  equal("target tags are unique and deterministically sorted", target.tags, ["biology", "transport"]);
+  equal("target timestamps are explicit", [target.createdAt, target.updatedAt], [100, 100]);
+
+  throws("target requires subject identity", () => createLearningTargetRecord({
+    id: "osmosis", kind: "concept", title: "Osmosis"
+  }), /subjectId is required/);
+  throws("target kind is validated", () => createLearningTargetRecord({
+    id: "x", subjectId: "bio", kind: "flashcard", title: "Osmosis"
+  }), /Unsupported learning-target kind/);
+
+  const memoryCard = createPracticeItemRef({ kind: "memory-card", id: "card-1" });
+  const examQuestion = createPracticeItemRef({
+    kind: "exam-question", id: "question-1", contentVersion: 2
+  });
+  const examPartA = createPracticeItemRef({
+    kind: "exam-question", id: "question-1", partId: "a", contentVersion: 2
+  });
+  equal("Memory practice references retain canonical item IDs", memoryCard, { kind: "memory-card", id: "card-1" });
+  equal("exam question references retain content versions", examQuestion, {
+    kind: "exam-question", id: "question-1", contentVersion: 2
+  });
+  equal("question-part reference remains distinct from whole question", examPartA, {
+    kind: "exam-question", id: "question-1", partId: "a", contentVersion: 2
+  });
+  throws("Memory references cannot pretend to be question parts", () =>
+    createPracticeItemRef({ kind: "memory-card", id: "card-1", partId: "a" }),
+  /Only an exam-question reference may identify a question part/);
+  throws("non-exam references cannot carry question versions", () =>
+    createPracticeItemRef({ kind: "memory-card", id: "card-1", contentVersion: 2 }),
+  /Only an exam-question reference may carry a content version/);
+  throws("question content versions must be positive integers", () =>
+    createPracticeItemRef({ kind: "exam-question", id: "q", contentVersion: 0 }),
+  /positive safe integer/);
+
+  const memoryLink = createPracticeTargetLink({
+    targetId: target.id,
+    practiceItem: memoryCard,
+    relationship: "practises",
+    dimension: "retrieval",
+    provenance: { kind: "manual" }
+  }, { now: 110 });
+  const examLink = createPracticeTargetLink({
+    targetId: target.id,
+    practiceItem: examQuestion,
+    relationship: "assesses",
+    dimension: "application",
+    provenance: { kind: "taxonomy", referenceId: "skill-osmosis-application" }
+  }, { now: 120 });
+  equal("links preserve separate activity relationships and dimensions", [
+    memoryLink.relationship, memoryLink.dimension, examLink.relationship, examLink.dimension
+  ], ["practises", "retrieval", "assesses", "application"]);
+  check("link identity is deterministic", memoryLink.id === learningTargetLinkId({
+    targetId: target.id, practiceItem: memoryCard, relationship: "practises", dimension: "retrieval"
+  }));
+  check("different dimensions create distinct link identities",
+    memoryLink.id !== learningTargetLinkId({
+      targetId: target.id, practiceItem: memoryCard, relationship: "practises", dimension: "understanding"
+    }));
+  throws("unknown dimensions are rejected", () => createPracticeTargetLink({
+    targetId: target.id, practiceItem: memoryCard, relationship: "practises", dimension: "speed"
+  }), /Unsupported learning evidence dimension/);
+  throws("unknown relationship types are rejected", () => createPracticeTargetLink({
+    targetId: target.id, practiceItem: memoryCard, relationship: "maybe"
+  }), /Unsupported learning-target relationship/);
+
+  const secondTarget = createLearningTargetRecord({
+    id: "bio:experimental-interpretation",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Interpret experimental results"
+  }, { now: 100 });
+  const partLinkA = createPracticeTargetLink({
+    targetId: target.id,
+    practiceItem: examPartA,
+    relationship: "assesses",
+    dimension: "understanding"
+  }, { now: 130 });
+  const partLinkB = createPracticeTargetLink({
+    targetId: secondTarget.id,
+    practiceItem: {
+      kind: "exam-question", id: "question-1", partId: "b", contentVersion: 2
+    },
+    relationship: "assesses",
+    dimension: "analysis-evaluation"
+  }, { now: 130 });
+
+  const graph = indexLearningTargets(
+    [target, secondTarget],
+    [memoryLink, examLink, partLinkA, partLinkB]
+  );
+  equal("one target can connect to Memory and exam practice",
+    getLinksForTarget(graph, target.id).length, 3);
+  equal("whole-question lookup does not match a part-specific link",
+    getLinksForPracticeItem(graph, examQuestion).length, 1);
+  equal("part-level practice lookup is distinct", getLinksForPracticeItem(graph, examPartA).length, 1);
+  equal("practice item lookup returns target identity", getTargetsForPracticeItem(graph, memoryCard).map(x => x.id),
+    [target.id]);
+  equal("all targets retain independent identities", [...graph.targetsById.keys()].sort(),
+    [target.id, secondTarget.id].sort());
+
+  throws("duplicate target IDs are rejected", () =>
+    indexLearningTargets([target, target], []), /Duplicate learning-target id/);
+  throws("dangling links are rejected rather than silently discarded", () =>
+    indexLearningTargets([target], [createPracticeTargetLink({
+      targetId: "missing", practiceItem: memoryCard, relationship: "practises"
+    })]), /references missing learning target/);
+  throws("duplicate association IDs are rejected", () =>
+    indexLearningTargets([target], [memoryLink, memoryLink]), /Duplicate practice-to-target link/);
+
+  const memoryEvidence = { target: { kind: "card", id: "card-2" } };
+  equal("Memory evidence adapts without changing its native identity",
+    memoryEvidencePracticeItemRef(memoryEvidence),
+    { kind: "memory-card", id: "card-2" });
+  const examEvidence = {
+    target: { kind: "exam-question", id: "question-2" },
+    questionVersion: 3
+  };
+  equal("exam evidence adapts without flattening question version",
+    examEvidencePracticeItemRef(examEvidence),
+    { kind: "exam-question", id: "question-2", contentVersion: 3 });
+  equal("exam evidence can be scoped to a part",
+    examEvidencePracticeItemRef(examEvidence, "c"),
+    { kind: "exam-question", id: "question-2", partId: "c", contentVersion: 3 });
+
+  check("practice-item index keys are deterministic",
+    practiceItemRefKey(examPartA) === practiceItemRefKey(createPracticeItemRef(examPartA)));
+  equal("unmapped dimensions remain unknown", createPracticeTargetLink({
+    targetId: target.id, practiceItem: memoryCard, relationship: "supports"
+  }).dimension, null);
+
+  console.log("\nShared learning-target model tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}

@@ -681,6 +681,17 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 **Exit:** one coherent, deterministic resolver can explain which learning target deserves attention, which practice action fits it, and why, without dictating a time slot.
 
+
+**Execution order for this phase (scope locked 15 December 2026):**
+1. Pure target/link contract and deterministic tests; no database migration.
+2. Source adapters for explicit Memory and exam-question references; distinguish confirmed links from mapping candidates.
+3. Persist confirmed targets/links with account isolation, backup/restore and paired sync support.
+4. Derive source-specific evidence profiles for shared targets without flattening marks, Memory grades, confidence, timing or application outcomes.
+5. Replace the transitional cross-format percentile comparison and +0.08 exam bonus with the target/action resolver.
+6. Add breadth/coverage balancing, exam-first objective, prerequisites and uncertainty-aware priority factors; test condition matrices and bounded parameter sweeps.
+
+**Delivery boundary:** do not expand into Scheduler UI, generated questions, semantic mark-scheme diagnosis, or broad analytics while steps 1–4 are unfinished. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges. Do not change live SRS.
+
 ## Phase 6 — build the dedicated rolling-horizon Scheduler
 
 - [x] Implement Scheduler as a separate first-party tool, not Today/Launchpad; it exists on PR #24's feature branch, not deployed main.

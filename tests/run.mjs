@@ -15,6 +15,7 @@ import { run as runPlan } from "./plan.mjs";
 import { run as runSessionEta } from "./sessionEta.mjs";
 import { run as runSchema } from "./schema.mjs";
 import { run as runStudyItem } from "./studyItem.mjs";
+import { run as runLearningTargetModel } from "./learningTargetModel.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
 import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
@@ -61,6 +62,7 @@ async function main() {
     { name: "sessionEta", fn: runSessionEta },
     { name: "schema", fn: runSchema },
     { name: "studyItem", fn: runStudyItem },
+    { name: "learningTargetModel", fn: runLearningTargetModel },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
     { name: "learnerProfilePolicy", fn: runLearnerProfilePolicy },

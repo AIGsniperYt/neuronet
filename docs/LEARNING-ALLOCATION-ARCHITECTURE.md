@@ -333,6 +333,38 @@ Do not "unify" this by flattening all records into generic cards or by forcing a
 
 Acceptance should prove both directions: one target can be practised through multiple formats, and one multi-part question can contribute evidence to multiple targets/skills without duplicating its canonical question or marking record. Until this exists, the current cross-format ranking remains a transitional comparison, not a fully unified learner model.
 
+
+### First implementation tranche — bounded contract and source audit (15 December 2026)
+
+The code audit confirms the following existing contracts:
+
+- src/tools/studyItem.js is a read-only Memory/graph presentation model. It currently understands Memory cards, quotes, cues, analyses, sources and past-paper-style records; it is not a canonical learning-target registry.
+- Memory attempt evidence (src/learningEvidence.js) identifies the reviewed Memory object through target.kind and target.id. It preserves the learner-reported grade, observed response time, SRS-used duration, review dwell, before/after Memory state and context. It deliberately does not copy prompt/answer content.
+- Exam questions (src/tools/examQuestionModel.js) have stable question IDs, versioned assessment content, subject/specification/topic/skill context and stable part IDs. Current and part-level skill/topic references are explicit strings, not yet links to first-class shared target records.
+- Exam attempt evidence (src/tools/examQuestionEvidence.js) preserves question ID/version, marks and denominator, confidence, answer/marking durations, part-level outcomes, skill references and provenance. Those observations must remain exam evidence; they must not be rewritten as Memory grades.
+- There is no current canonical target registry or persisted practice-to-target association layer. The new target model must not repurpose studyItem.js, Mindmap's generic links or free-text tags as though they already provide this contract.
+
+The first code tranche is therefore a **pure, deterministic target and association model**, independently testable without IndexedDB or UI dependencies. Its contract is intentionally small:
+
+1. A target has a stable ID, subject scope, kind (concept, fact, principle, method, procedure, skill or capability), title, optional description/tags and active/archive status.
+2. A practice reference points to a canonical Memory card/quote/analysis or an exam question. An exam reference may additionally identify a stable question part and content version.
+3. An association connects one target to one practice reference, with an explicit relationship (practises, assesses or supports), an optional evidence dimension and provenance (manual, taxonomy or import).
+4. Associations are many-to-many. One target can use several practice formats; one question and its parts can connect to several targets.
+5. Missing dimensions remain unknown. No association is inferred merely from matching tags, names or generic Mindmap links.
+6. Helpers adapt existing Memory/exam evidence references without changing source records or evidence semantics. Lookup indexes reject duplicate IDs and dangling target references rather than silently discarding them.
+
+**What this tranche deliberately does not do:** no content duplication; no common marks/grades/mastery score; no automatic semantic diagnosis; no assumptions that every Memory card maps to a target; no interpretation of tags as target links; no Mindmap prerequisite changes; no IndexedDB schema migration, sync-collection expansion or UI workflow before the pure contract and real source mappings are verified.
+
+**Bounded delivery sequence:**
+
+- A. Pure target/link schema, canonical reference adapters, deterministic lookup indexes and zero-dependency tests.
+- B. Read-only adapters that expose explicit existing exam topic/skill and Memory metadata as mapping candidates, never silently confirmed associations.
+- C. Persistence, backup/restore and account isolation for confirmed targets/links, with a paired cloud allowlist change if the target data is sync-eligible.
+- D. Evidence projection by target and dimension, retaining all source event IDs, native outcomes, context and uncertainty.
+- E. Use target profiles in the priority resolver; then formalise lifecycle and reactivation rules against the shared target evidence.
+
+Each step must be accepted by tests before the next widens the integration surface. The first tranche is intentionally a model-and-test change, not another UI feature or a new database migration.
+
 ## 10. Owner clarifications — 15 December 2026
 
 ### Exam-first purpose and one shared learning model

@@ -85,6 +85,8 @@ jobs:
           node --input-type=module --check < src/main.js
           node --input-type=module --check < src/tools/dialog.js
           node --input-type=module --check < src/tools/memoryTool.js
+          node --input-type=module --check < src/tools/learningTargetModel.js
+          node --input-type=module --check < tests/learningTargetModel.mjs
           node --input-type=module --check < src/tools/memoryPolicy.js
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
