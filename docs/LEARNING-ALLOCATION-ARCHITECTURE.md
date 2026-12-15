@@ -283,3 +283,60 @@ Keep these concerns distinct:
 - **Persisted learner state** can hold compact, reusable estimates and decision parameters so every session does not need to re-derive them from the full history. Summaries must retain policy/version provenance and remain rebuildable from their source evidence.
 
 Do not truncate local evidence, impose a cloud retention cap or add compression pre-emptively. If optimisation becomes necessary, measure collection growth and per-record size first, then compare incremental transfer, transport compression, storage compression and remote archival separately. Preserve event identity, time ranges, account isolation, deletion/restore behaviour and user export.
+
+## 10. Owner clarifications — 15 December 2026
+
+### Exam-first purpose and one shared learning model
+
+NeuroNet is fundamentally an exam-practice and learning-performance system. It was never intended to be a conventional flashcard app with exam questions added later. Exam questions are the default learning format and primary performance objective. Compact Memory/recall prompts are supporting methods when they help acquire, repair or consolidate the knowledge needed to answer questions.
+
+The underlying object of interest is the knowledge, concept, method, procedure or skill the learner needs to understand and use. Exam questions, question parts, recall prompts and worked examples are different ways to exercise or observe that underlying target. The planning system should reason across these formats through one shared target/evidence model, then choose the most useful practice action. It should not make the learner's objective depend on which tool stores a record.
+
+Keep source evidence truthful: a mark ratio is not a Memory grade, confidence is not correctness, and short retrieval success does not prove unfamiliar-context application. The records and interfaces may remain normalised by source, but the learning and planning logic should be coherent across them. Current separate source policies and within-activity percentile comparison are transitional plumbing, not the final philosophy. A provisional exam-practice bonus must not substitute for modelling the actual exam-first objective.
+
+Shared target dimensions may include understanding, independent retrieval, application, analysis/evaluation, transfer, retention/reliability and fluency. Preserve an evidence profile rather than forcing every target into one universal mastery number. One exam question may provide evidence about several skills; one skill may be practised through several questions and, where useful, a compact recall prompt.
+
+### Marks and confidence are complementary inputs
+
+Invite both marks and learner-reported confidence on the same question attempt wherever practical. They are complementary observations, not mutually exclusive alternatives. Store them separately so either can be unknown without discarding the other.
+
+- Marks describe observed performance against the question/mark scheme, retaining the denominator, parts and marking provenance.
+- Confidence describes how sure the learner felt about their answer. It is subjective metacognitive evidence, not verified competence.
+- Answering time is a third, separate signal. Speed must not silently raise confidence or compensate for lost marks.
+- An unmarked attempt may still carry confidence; a marked attempt may have no confidence. Neither requires the other.
+- Missing confidence remains unknown (null), never zero, moderate or an inferred value.
+- Do not combine marks and confidence into one score or let confidence erase the observed mark.
+
+Useful cases include strong marks/high confidence, strong marks/low confidence, weak marks/high confidence and weak marks/low confidence. They may imply different follow-up actions, but one attempt is not enough to diagnose overconfidence, underconfidence or a stable misconception. Calibration should be assessed over repeated comparable attempts. Where possible, ask for confidence immediately after answering and before revealing the mark scheme or feedback. For external/retrospective attempts, preserve that confidence is recalled rather than contemporaneously measured.
+
+### Daily workload and smaller sessions are both required
+
+The daily plan must represent the overall amount of learning worth doing, not just a queue of small sessions. At the same time, NeuroNet should distribute that work into manageable, concentrated, finite sessions rather than prescribing one long hour-sized block.
+
+Use three provisional workload bands: an essential floor (the most consequential work that should not keep being displaced), a recommended target (the best estimate of a worthwhile sustainable day), and optional stretch (additional work when expected benefit and capacity justify it). These are recommendations, not rigid quotas or universal minute counts. If the essential floor cannot fit, expose the conflict and trade-offs; do not hide work or blame the learner.
+
+Availability is a hard temporal constraint; productive capacity is a soft, revisable estimate. More free clock time creates an opportunity, not an automatic obligation to fill it. Model diminishing returns so extra work is recommended only while its likely benefit remains meaningful relative to workload, performance, recovery and opportunity cost. Exact thresholds and curves require simulations and observed evidence.
+
+Each small session should have a finite purpose and meaningful stopping point. Completing one session is real progress; the next sensible session should be ready, and remaining work should be reconsidered when material new evidence or constraints appear. Session boundaries are not automatically recovery breaks.
+
+### Exam tests and paper assembly
+
+Support standalone full-paper attempts and custom tests assembled from existing canonical question records. The first test-builder milestone should select trusted saved questions by paper/year, tags, topic/specification, skills, weakness, priority or today's recommended coverage. A collection of questions tagged to a particular past paper should be assemblable into a paper-like assessment.
+
+The test manifest should retain stable question IDs, exact content versions, order, marks, source/paper provenance and reasons for inclusion. It should reference canonical questions rather than duplicate prompt/mark-scheme content into a second bank. Assessments may be attempted in NeuroNet, printed/exported and completed on paper, or completed elsewhere and recorded later. Unknown timings, dates, marks or part-level diagnoses remain unknown.
+
+Automatically assembling a test from existing questions is distinct from generating new questions. Reliable assembly comes first. Generated questions must never be represented as official past-paper questions, and their content/marking guidance must be checked before influencing learner evidence.
+
+Semantic diagnosis of written responses against nuanced mark schemes is difficult and should not block the core product. Use explicit part marks, skill links, learner-entered lost-mark reasons and teacher/external marking where available. Do not infer the exact misconception from an overall score alone. Any future machine-suggested diagnosis should be labelled as a suggestion and confirmed before becoming learner evidence.
+
+### Deterministic policy and benchmarking NeuroNet
+
+Use a deterministic, chess-engine-style approach: explicit rules and condition matrices, inspectable factors, tunable weights, stable outputs for the same inputs and policy version, systematic scenario tests and bounded parameter sweeps. Explore meaningful ranges, edge cases and interactions; do not claim every possible learner state can be exhaustively brute-forced or replace transparent policy with an opaque AI judgement.
+
+Build a versioned benchmark suite for NeuroNet itself using deterministic scenario cases, varied synthetic learner/workload profiles and suitable time-ordered historical examples. Compare policy versions on decision quality, priority alignment, coverage, deadline feasibility, overload/underload, stability and replanning churn, prediction calibration and explanation fidelity. Keep multiple metrics visible rather than hiding trade-offs in one aggregate score. Developer findings about system quality must remain separate from learner-performance evidence.
+
+### Deployment visibility
+
+The dedicated Scheduler exists on frontend PR #24's feature branch. The deployed application follows main, so the live app does not show Scheduler until the branch is reviewed, merged and deployed with the necessary backend changes. This is a branch/deployment boundary, not evidence that the tool implementation is missing.
+
+These clarifications supersede any interpretation of Memory and exam questions as competing learning objectives. They do not authorise merging, deployment, changes to main or live SRS changes.
