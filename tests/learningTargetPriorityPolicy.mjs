@@ -232,6 +232,49 @@ export async function run() {
     assert.equal(decision.recommendedAction.fit, "exam-first-practice");
   });
 
+  check("low confidence recommends a question mapped to the same dimension that received the confidence report", () => {
+    const targetA = target("biology:confidence-dimension");
+    const applicationLink = examLink(targetA.id, "confidence-application", "application");
+    const understandingLink = examLink(targetA.id, "confidence-understanding", "understanding");
+    const evidence = project([targetA], [applicationLink, understandingLink], {
+      exam: [{
+        id: "confidence-application-attempt",
+        occurredAt: now - 100,
+        target: { kind: "exam-question", id: "confidence-application" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 4,
+          availableMarks: 4,
+          scoreRatio: 1,
+          confidence: 0.3,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const result = resolveLearningTargetPriorities({
+      targets: [targetA],
+      links: [applicationLink, understandingLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("understanding-check", {
+          kind: "exam-question", id: "confidence-understanding", contentVersion: 1
+        }),
+        candidate("application-check", {
+          kind: "exam-question", id: "confidence-application", contentVersion: 1
+        })
+      ],
+      now
+    });
+    const decision = result.decisions[0];
+    assert.equal(decision.evidenceSignals.confidence.dimension, "application");
+    assert.equal(decision.recommendedAction.candidateId, "application-check");
+    assert.equal(decision.recommendedAction.fit, "verify-low-confidence");
+    assert.equal(decision.alternatives[0].candidateId, "understanding-check");
+    assert.equal(decision.alternatives[0].fit, "exam-first-practice");
+  });
+
   check("unknown marks and confidence remain unknown and do not trigger fabricated weakness", () => {
     const evidence = project([osmosis], [examQuestionLink], {
       exam: [{
