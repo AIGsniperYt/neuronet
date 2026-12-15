@@ -355,7 +355,7 @@ The first code tranche established a **pure, deterministic target and associatio
 5. Missing dimensions remain unknown. No association is inferred merely from matching tags, names or generic Mindmap links.
 6. Helpers adapt existing Memory/exam evidence references without changing source records or evidence semantics. Lookup indexes reject duplicate IDs and dangling target references rather than silently discarding them.
 
-**What this tranche deliberately does not do:** no content duplication; no common marks/grades/mastery score; no automatic semantic diagnosis; no assumptions that every Memory card maps to a target; no interpretation of tags as target links; no Mindmap prerequisite changes; no automatic target creation or user-facing mapping workflow yet. Derived target profiles are computed from canonical event stores on demand and are not stored as a second evidence history. Current integrated CI is still validating the evidence-projection and database-backed read API.
+**What this tranche deliberately does not do:** no content duplication; no common marks/grades/mastery score; no automatic semantic diagnosis; no assumptions that every Memory card maps to a target; no interpretation of tags as target links; no Mindmap prerequisite changes; no automatic target creation or user-facing mapping workflow yet. Derived target profiles are computed from canonical event stores on demand and are not stored as a second evidence history. Frontend workflow #49655773505 passed the model/schema, IndexedDB recovery/cross-tab and real-browser account/Scheduler stages on code head `8c7ff7834593fdb3314a9fa500b8809f7a0ab542`; Qt workflow #49655773501 passed Ubuntu 24.04 and 26.04.
 
 **Bounded delivery sequence:**
 
