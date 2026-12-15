@@ -29,6 +29,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getAllExamQuestionAttempts,
     getAllLearningEvidence,
     getAllLearningSessions,
+    getAllLearningTargets,
+    getAllPracticeTargetLinks,
     saveLearningSession,
     getLearnerProfile,
     getMemoryEtaHistory,
@@ -71,6 +73,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     questions: [],
     questionAttempts: [],
     memoryEvidence: [],
+    learningTargets: [],
+    learningTargetLinks: [],
     sessions: [],
     retentionCalibrationStates: new Map(),
     retentionCalibrationDiagnostics: null,
@@ -173,7 +177,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   async function loadData() {
     const [
       subjects, cards, nodes, questions, questionAttempts,
-      memoryEvidence, sessions
+      memoryEvidence, sessions, learningTargets, learningTargetLinks
     ] = await Promise.all([
       getSubjects(),
       getAllCards(),
@@ -181,7 +185,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       getAllExamQuestions(),
       getAllExamQuestionAttempts(),
       getAllLearningEvidence(),
-      getAllLearningSessions()
+      getAllLearningSessions(),
+      getAllLearningTargets(),
+      getAllPracticeTargetLinks()
     ]);
     state.subjects = subjects || [];
     state.cards = cards || [];
@@ -189,6 +195,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.questions = questions || [];
     state.questionAttempts = questionAttempts || [];
     state.memoryEvidence = memoryEvidence || [];
+    state.learningTargets = learningTargets || [];
+    state.learningTargetLinks = learningTargetLinks || [];
     state.sessions = sessions || [];
     const retentionReplay = rebuildRetentionCalibrationStates(state.sessions);
     state.retentionCalibrationStates = retentionReplay.states;
@@ -983,6 +991,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
       additionalMemoryCandidates: futureWork.memoryCandidates,
+      learningTargets: state.learningTargets,
+      learningTargetLinks: state.learningTargetLinks,
       questions: includeExam ? state.questions : [],
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? examScope : {},
@@ -1027,6 +1037,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               crossActivityPriority: plan.priorityResolution.version,
               memoryPriority: 1,
               examQuestionSelection: 1,
+              learningTargetPriority: plan.targetPriorityShadow?.policyVersion ?? null,
               microSessionAllocation: 1,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
@@ -1044,6 +1055,33 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: plan.policyVersion,
             priorityResolution: { ...plan.priorityResolution },
+            targetPriorityShadow: plan.targetPriorityShadow ? {
+              policyVersion: plan.targetPriorityShadow.policyVersion,
+              executionMode: plan.targetPriorityShadow.executionMode,
+              affectsSessionOrdering: plan.targetPriorityShadow.affectsSessionOrdering,
+              scoreMeaning: plan.targetPriorityShadow.scoreMeaning,
+              weights: { ...plan.targetPriorityShadow.weights },
+              thresholds: { ...plan.targetPriorityShadow.thresholds },
+              targetCount: plan.targetPriorityShadow.targetCount,
+              actionableTargetCount: plan.targetPriorityShadow.actionableTargetCount,
+              unmappedCandidateCount: plan.targetPriorityShadow.unmappedCandidateCount,
+              decisions: plan.targetPriorityShadow.decisions.map((decision) => ({
+                targetId: decision.targetId,
+                subjectId: decision.subjectId,
+                title: decision.title,
+                priorityScore: decision.priorityScore,
+                factors: decision.factors.map((factor) => ({ ...factor })),
+                evidenceSignals: JSON.parse(JSON.stringify(decision.evidenceSignals)),
+                recommendedAction: decision.recommendedAction ? {
+                  candidateId: decision.recommendedAction.candidateId,
+                  activity: decision.recommendedAction.activity,
+                  fit: decision.recommendedAction.fit,
+                  fitRank: decision.recommendedAction.fitRank,
+                  linkedDimensions: [...decision.recommendedAction.linkedDimensions],
+                  linkIds: [...decision.recommendedAction.linkIds]
+                } : null
+              }))
+            } : null,
             candidateCounts: { ...plan.candidateCounts },
             futureObligationSummary: {
               unresolved: futureWork.unresolved.map((item) => ({ ...item })),
