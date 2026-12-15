@@ -162,6 +162,19 @@ async def test_learning_target_mapping(browser, base_url):
         }""",
         timeout=15_000
     )
+    await page.wait_for_function(
+        """() => {
+          const text = document.querySelector("#ltLifecycleSummary")?.innerText || "";
+          return text.includes("Overall diagnostic stage") &&
+            text.includes("Acquisition") &&
+            text.includes("Independent retrieval") &&
+            text.includes("Consolidation") &&
+            text.includes("Application");
+        }""",
+        timeout=15_000
+    )
+    lifecycle_text = await page.locator("#ltLifecycleSummary").inner_text()
+    assert "does not change Scheduler order" in lifecycle_text, lifecycle_text
 
     state = await page.evaluate(
         """async () => {
