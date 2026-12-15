@@ -121,7 +121,11 @@ function examAttemptRatio(attempt) {
     return Number.isFinite(ratio) && Number(marks.available) > 0 ? ratio : null;
   }
 
-  const parts = selected.map((row) => plainObject(row.nativeEvidence?.part?.marks))
+  const uniquePartRows = [...new Map(selected.map((row) => [
+    practiceKey(row),
+    row
+  ])).values()];
+  const parts = uniquePartRows.map((row) => plainObject(row.nativeEvidence?.part?.marks))
     .filter((marks) => Number.isFinite(Number(marks.awarded)) &&
       Number.isFinite(Number(marks.available)) && Number(marks.available) > 0);
   if (!parts.length) return null;
@@ -175,6 +179,9 @@ function summarizeDimension(dimension, rows, thresholds) {
     markRatio: attempt.source === "exam-question" ? examAttemptRatio(attempt) : null
   }));
 
+  const independentAttemptCount = classified.filter((attempt) =>
+    attempt.classification === "success"
+  ).length;
   const successful = classified.filter((attempt) =>
     attempt.classification === "success" &&
     attempt.sessionId &&
@@ -212,7 +219,7 @@ function summarizeDimension(dimension, rows, thresholds) {
 
   let phase = "acquisition";
   let phaseReason = "No independent successful retrieval or unseen marked exam attempt has been recorded for this dimension.";
-  if (successSessionCount > 0) {
+  if (independentAttemptCount > 0) {
     phase = "consolidation";
     phaseReason = "Independent success has begun, but repeated success across separate sessions and time has not yet been demonstrated.";
   }
@@ -259,9 +266,6 @@ function summarizeDimension(dimension, rows, thresholds) {
   ).length;
   const undatedSuccessObservationCount = classified.filter((attempt) =>
     attempt.classification === "success" && attempt.occurredAt === null
-  ).length;
-  const independentAttemptCount = classified.filter((attempt) =>
-    attempt.classification === "success"
   ).length;
   const memoryObservationCount = attempts.filter((attempt) => attempt.source === "memory").length;
   const examAttemptCount = attempts.filter((attempt) => attempt.source === "exam-question").length;
