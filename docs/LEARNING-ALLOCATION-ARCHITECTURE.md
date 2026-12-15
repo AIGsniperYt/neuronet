@@ -325,9 +325,9 @@ Do not truncate local evidence, impose a cloud retention cap or add compression 
 
 ## 9.1 Current implementation gap: shared learning targets
 
-The owner-approved destination is one shared model of the knowledge and skills being learned, across exam questions and compact Memory prompts. This is **not yet implemented** as a canonical target graph.
+The owner-approved destination is one shared model of the knowledge and skills being learned, across exam questions and compact Memory prompts. A first pure target/link contract now exists on frontend PR #24: stable target records, canonical practice-item references, explicit many-to-many links, part/version-aware question lookup and native evidence-reference adapters. It is not yet persisted or connected to live source workflows; there is no populated target registry, confirmed user-facing mapping workflow or shared target-level evidence profile.
 
-The current `src/tools/studyItem.js` adapter is a Memory/graph read model for cards, quotes, cues, analyses, sources and past-paper-style records. It does not currently adapt canonical `examQuestions` and their attempt evidence into shared learning targets. Exam questions retain their own versioned records and marking semantics in the Exam Questions domain.
+The current `src/tools/studyItem.js` remains a Memory/graph read model for cards, quotes, cues, analyses, sources and past-paper-style records. `src/tools/learningTargetModel.js` adds pure Memory/exam reference adapters, but does not yet read or persist live IndexedDB records or populate shared targets from canonical `examQuestions`. Exam questions retain their own versioned records and marking semantics in the Exam Questions domain.
 
 Do not "unify" this by flattening all records into generic cards or by forcing all outcomes into one grade. The next architecture step should define explicit stable learning-target identities and links from practice items (including question parts) to one or more targets. Keep source records and attempt events canonical in their existing tools. Build a shared interpretation layer that consumes marks, confidence, Memory outcomes, skill links and timing with their provenance intact.
 
