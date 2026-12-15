@@ -1,4 +1,6 @@
 import {
+  buildExamQuestionTargetMappingCandidates,
+  buildMemoryPracticeMappingContext,
   createLearningTargetRecord,
   createPracticeItemRef,
   createPracticeTargetLink,
@@ -10,6 +12,7 @@ import {
   indexLearningTargets,
   learningTargetLinkId,
   memoryEvidencePracticeItemRef,
+  memoryRecordPracticeItemRef,
   practiceItemRefKey
 } from "../src/tools/learningTargetModel.js";
 
@@ -176,6 +179,75 @@ export async function run() {
     })]), /references missing learning target/);
   throws("duplicate association IDs are rejected", () =>
     indexLearningTargets([target], [memoryLink, memoryLink]), /Duplicate practice-to-target link/);
+
+  const mappingCandidates = buildExamQuestionTargetMappingCandidates({
+    id: "question-map",
+    contentVersion: 4,
+    context: {
+      subjectId: "biology",
+      specificationRefs: ["3.1", "3.1"],
+      topicIds: ["membranes", "transport"],
+      skillIds: ["explanation"]
+    },
+    parts: [
+      { id: "a", topicIds: ["osmosis"], skillIds: ["explanation"] },
+      { id: "b", topicIds: ["transport"], skillIds: ["analysis"] }
+    ]
+  });
+  equal("question mapping candidates preserve each explicit question and part taxonomy reference",
+    mappingCandidates.length, 7);
+  check("question mapping candidates are explicitly unconfirmed",
+    mappingCandidates.every((candidate) =>
+      candidate.status === "unconfirmed" && candidate.confirmationRequired && candidate.targetId === null
+    ));
+  check("question mapping candidates retain the exact question content version",
+    mappingCandidates.every((candidate) => candidate.practiceItem.contentVersion === 4));
+  check("part mapping candidates retain stable part identity",
+    mappingCandidates.some((candidate) => candidate.practiceItem.partId === "a") &&
+    mappingCandidates.some((candidate) => candidate.practiceItem.partId === "b"));
+  check("taxonomy IDs are clues, not silently assigned evidence dimensions",
+    mappingCandidates.every((candidate) => candidate.suggestedTargetKind !== "topic" &&
+      candidate.practiceItem.kind === "exam-question"));
+  equal("question mapping candidate IDs are deterministic",
+    mappingCandidates.map((candidate) => candidate.id),
+    buildExamQuestionTargetMappingCandidates({
+      id: "question-map",
+      contentVersion: 4,
+      context: {
+        subjectId: "biology",
+        specificationRefs: ["3.1"],
+        topicIds: ["transport", "membranes"],
+        skillIds: ["explanation"]
+      },
+      parts: [
+        { id: "a", topicIds: ["osmosis"], skillIds: ["explanation"] },
+        { id: "b", topicIds: ["transport"], skillIds: ["analysis"] }
+      ]
+    }).map((candidate) => candidate.id));
+
+  const memoryMapping = buildMemoryPracticeMappingContext({
+    id: "card-map",
+    type: "card",
+    subject: "A-level Biology",
+    deckId: "deck-biology",
+    deck: "Biology / Cell membranes",
+    deckPath: ["Biology", "Cell membranes"],
+    tags: ["transport", "osmosis", "transport"],
+    links: { quoteId: "quote-1" }
+  });
+  equal("Memory mapping context references the canonical card",
+    memoryMapping.practiceItem, { kind: "memory-card", id: "card-map" });
+  equal("Memory mapping context exposes metadata as clues only",
+    memoryMapping.metadataClues.tags, ["osmosis", "transport"]);
+  equal("Memory mapping context retains deck hierarchy and related quotes",
+    [memoryMapping.metadataClues.deckPath, memoryMapping.metadataClues.relatedQuoteIds],
+    [["Biology", "Cell membranes"], ["quote-1"]]);
+  check("Memory metadata never creates an unconfirmed target link",
+    memoryMapping.status === "unmapped" && memoryMapping.targetId === null &&
+    memoryMapping.confirmationRequired);
+  equal("Memory records map to a canonical practice reference",
+    memoryRecordPracticeItemRef({ id: "analysis-1", type: "analysis" }),
+    { kind: "memory-analysis", id: "analysis-1" });
 
   const memoryEvidence = { target: { kind: "card", id: "card-2" } };
   equal("Memory evidence adapts without changing its native identity",
