@@ -343,6 +343,15 @@ export async function run() {
     assert.equal(decision.priorityScore, 45);
     assert.equal(decision.recommendedAction.candidateId, "exam-question:shadow-question");
     assert.equal(decision.recommendedAction.fit, "build-application-evidence");
+    assert.match(decision.recommendedAction.fitReason, /no recorded application evidence/);
+    assert.ok(decision.recommendedAction.associations.some((association) =>
+      association.dimension === "application"
+    ));
+    assert.ok(Number.isFinite(decision.recommendedAction.sourcePriorityScore));
+    assert.ok(decision.recommendedAction.sourceSelectionReason);
+    assert.ok(result.targetPriorityShadow.note.includes("diagnostic only"));
+    assert.equal(decision.alternatives[0].activity, "memory");
+    assert.ok(decision.factors.every((factor) => factor.reason && Number.isFinite(factor.contribution)));
 
     assert.equal(result.priorityResolution.method, "within-activity-percentile");
     assert.equal(result.priorityResolution.targetAwareShadowAffectsOrdering, false);
