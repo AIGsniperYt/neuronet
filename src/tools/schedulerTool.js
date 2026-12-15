@@ -1137,6 +1137,33 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 reactivation: JSON.parse(JSON.stringify(profile.reactivation))
               }))
             } : null,
+            workloadEnvelope: plan.workloadEnvelope ? {
+              policyVersion: plan.workloadEnvelope.policyVersion,
+              settings: { ...plan.workloadEnvelope.settings },
+              readiness: plan.workloadEnvelope.readiness,
+              hardAvailableMs: plan.workloadEnvelope.hardAvailableMs,
+              capacityAnchorMs: plan.workloadEnvelope.capacityAnchorMs,
+              capacityBasis: plan.workloadEnvelope.capacityBasis,
+              historyDays: plan.workloadEnvelope.historyDays,
+              hasReliableHistory: plan.workloadEnvelope.hasReliableHistory,
+              essentialDemandMs: plan.workloadEnvelope.essentialDemandMs,
+              essentialFloorMs: plan.workloadEnvelope.essentialFloorMs,
+              unmetEssentialMs: plan.workloadEnvelope.unmetEssentialMs,
+              essentialCandidateIds: [...plan.workloadEnvelope.essentialCandidateIds],
+              recommendedTargetMs: plan.workloadEnvelope.recommendedTargetMs,
+              optionalStretchMs: plan.workloadEnvelope.optionalStretchMs,
+              optionalStretchTargetMs: plan.workloadEnvelope.optionalStretchTargetMs,
+              optionalStretchAvailable: plan.workloadEnvelope.optionalStretchAvailable,
+              totalCandidateDemandMs: plan.workloadEnvelope.totalCandidateDemandMs,
+              remainingUsefulDemandMs: plan.workloadEnvelope.remainingUsefulDemandMs,
+              unestimatedCandidateCount: plan.workloadEnvelope.unestimatedCandidateCount,
+              unestimatedEssentialCount: plan.workloadEnvelope.unestimatedEssentialCount,
+              unestimatedEssentialIds: [...plan.workloadEnvelope.unestimatedEssentialIds],
+              marginalCapacityFactorAtRecommended: plan.workloadEnvelope.marginalCapacityFactorAtRecommended,
+              marginalCapacityFactorAtStretch: plan.workloadEnvelope.marginalCapacityFactorAtStretch,
+              note: plan.workloadEnvelope.note,
+              reasons: [...plan.workloadEnvelope.reasons]
+            } : null,
             candidateCounts: { ...plan.candidateCounts },
             futureObligationSummary: {
               unresolved: futureWork.unresolved.map((item) => ({ ...item })),
