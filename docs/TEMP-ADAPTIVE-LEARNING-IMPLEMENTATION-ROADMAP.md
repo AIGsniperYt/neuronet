@@ -668,7 +668,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Define a common mixed-activity candidate shape while retaining activity-specific evidence and meaning.
 - [x] Bring due Memory candidates, scoped exam-question coverage/weakness candidates and unresolved future obligations into later plans; preserve source rationale and deduplicate targets.
 - [x] Establish the product requirement: one shared learning objective across practice formats; exam questions are the default format, while Memory prompts provide supporting practice.
-- [ ] Define stable learning-target identities and links from canonical practice items/question parts to one or more targets; one target may be practised by multiple formats and one question may assess multiple targets.
+- [x] Define the first pure stable learning-target record and practice-reference contract, explicit many-to-many links, part/version-aware question references, evidence-reference adapters and deterministic association indexes. This is a model/test foundation only; it is not persisted or integrated into live workflows.
+- [ ] Persist confirmed targets and practice links; expose explicit mapping workflows without inferring links from tags or arbitrary text.
 - [ ] Build shared target-level evidence profiles (understanding, retrieval, application, transfer, retention/reliability, fluency) without collapsing distinct source evidence into one grade.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
@@ -683,9 +684,9 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 
 **Execution order for this phase (scope locked 15 December 2026):**
-1. Pure target/link contract and deterministic tests; no database migration.
-2. Source adapters for explicit Memory and exam-question references; distinguish confirmed links from mapping candidates.
-3. Persist confirmed targets/links with account isolation, backup/restore and paired sync support.
+1. [x] Pure target/link contract, native evidence-reference adapters and deterministic tests; no database migration.
+2. [ ] Read-only Memory and exam mapping candidates; candidates remain explicitly unconfirmed.
+3. [ ] Persist confirmed targets/links with account isolation, backup/restore and paired sync support.
 4. Derive source-specific evidence profiles for shared targets without flattening marks, Memory grades, confidence, timing or application outcomes.
 5. Replace the transitional cross-format percentile comparison and +0.08 exam bonus with the target/action resolver.
 6. Add breadth/coverage balancing, exam-first objective, prerequisites and uncertainty-aware priority factors; test condition matrices and bounded parameter sweeps.
