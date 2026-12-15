@@ -135,23 +135,34 @@ export async function run() {
     relationship: "assesses",
     dimension: "analysis-evaluation"
   }, { now: 130 });
+  const versionIndependentQuestionLink = createPracticeTargetLink({
+    targetId: secondTarget.id,
+    practiceItem: { kind: "exam-question", id: "question-1" },
+    relationship: "supports"
+  }, { now: 140 });
 
   const graph = indexLearningTargets(
     [target, secondTarget],
-    [memoryLink, examLink, partLinkA, partLinkB]
+    [memoryLink, examLink, partLinkA, partLinkB, versionIndependentQuestionLink]
   );
   equal("one target can connect to Memory and exam practice",
     getLinksForTarget(graph, target.id).length, 3);
   equal("whole-question lookup returns whole-question associations only",
-    getLinksForPracticeItem(graph, examQuestion).length, 1);
-  equal("part-level lookup includes its own link and whole-question fallback",
-    getLinksForPracticeItem(graph, examPartA).length, 2);
-  equal("question-level aggregation sees whole-question and every part association",
+    getLinksForPracticeItem(graph, examQuestion).length, 2);
+  equal("part-level lookup includes its own link and applicable question-level links",
+    getLinksForPracticeItem(graph, examPartA).length, 3);
+  equal("a sibling part does not inherit another part's specific link",
+    getLinksForPracticeItem(graph, {
+      kind: "exam-question", id: "question-1", partId: "b", contentVersion: 2
+    }).length, 3);
+  equal("question-level aggregation sees question and all part associations",
     getLinksForExamQuestion(graph, { id: "question-1", contentVersion: 2 })
       .map((link) => link.targetId).sort(),
-    [target.id, target.id, secondTarget.id].sort());
-  equal("a different content version does not inherit version-specific links",
-    getLinksForExamQuestion(graph, { id: "question-1", contentVersion: 3 }).length, 0);
+    [target.id, target.id, secondTarget.id, secondTarget.id].sort());
+  equal("a different content version inherits only version-independent associations",
+    getLinksForExamQuestion(graph, { id: "question-1", contentVersion: 3 })
+      .map((link) => link.id),
+    [versionIndependentQuestionLink.id]);
   equal("practice item lookup returns target identity", getTargetsForPracticeItem(graph, memoryCard).map(x => x.id),
     [target.id]);
   equal("all targets retain independent identities", [...graph.targetsById.keys()].sort(),
