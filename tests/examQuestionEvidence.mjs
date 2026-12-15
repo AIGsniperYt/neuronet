@@ -67,7 +67,19 @@ export async function run() {
     });
     assert.equal(event.outcome.awardedMarks, null);
     assert.equal(event.outcome.scoreRatio, null);
+    assert.equal(event.outcome.confidence, null);
     assert.equal(event.timing.answeringTimeMs, null);
+  });
+
+  check("confidence can be recorded independently of marks", () => {
+    const event = createExamQuestionAttemptEvidence({
+      attemptId: "attempt-2b", sessionId: "session-1", questionId: "q2",
+      exposure: "unknown", markingStatus: "unmarked", confidence: 0.8
+    });
+    assert.equal(event.outcome.awardedMarks, null);
+    assert.equal(event.outcome.availableMarks, null);
+    assert.equal(event.outcome.scoreRatio, null);
+    assert.equal(event.outcome.confidence, 0.8);
   });
 
   check("evidence is deterministic and comparable", () => {
