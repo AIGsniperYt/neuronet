@@ -821,6 +821,37 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert active["status"] == "active", active
     assert active["phase"] == "first-pass", active
 
+    # Pause/resume must persist the lifecycle transition without losing the
+    # current item or its first-pass phase.
+    await page.locator('#schedulerRunner [data-action="pause"]').click()
+    await page.wait_for_function(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          const record = await db.getLearningSession(id);
+          return record?.status === "paused" && record?.phase === "first-pass";
+        }""",
+        arg=active["id"],
+        timeout=10_000
+    )
+    paused = await page.evaluate(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          return db.getLearningSession(id);
+        }""",
+        active["id"]
+    )
+    assert paused["currentItemId"] == active["currentItemId"], paused
+    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.wait_for_function(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          const record = await db.getLearningSession(id);
+          return record?.status === "active" && record?.phase === "first-pass";
+        }""",
+        arg=active["id"],
+        timeout=10_000
+    )
+
     # A page reload must restore the in-flight session from account-owned storage.
     await page.reload()
     await assert_ready(page, account_id)
@@ -1374,7 +1405,6 @@ async def main():
                 await test_account_activation(browser, base_url)
                 await test_exam_question_capture_and_attempt_history(browser, base_url)
                 await test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
-                await test_scheduler_requeues_and_retires_future_obligations(browser, base_url)
                 await test_scheduler_requeues_and_retires_future_obligations(browser, base_url)
                 await test_cross_tab_account_switch(browser, base_url)
                 await test_guest_signout_during_activation(browser, base_url)
