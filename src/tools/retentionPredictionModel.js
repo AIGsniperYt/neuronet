@@ -238,10 +238,11 @@ function normalizeObservation(observation, index) {
   }
   const weight = probability(observation.weight ?? 1, "observations[" + index + "].weight");
   if (weight <= 0) return null;
+  const id = String(observation.id || "").trim();
   if (observation.type === "right-censored") {
     const durationMs = finite(observation.durationMs, "observations[" + index + "].durationMs");
     if (durationMs <= 0) throw new RangeError("Right-censored duration must be positive.");
-    return { type: observation.type, durationMs, weight };
+    return { id, type: observation.type, durationMs, weight };
   }
   if (observation.type === "interval-censored-failure") {
     const lowerBoundMs = finite(observation.lowerBoundMs ?? 0, "observations[" + index + "].lowerBoundMs");
@@ -249,7 +250,7 @@ function normalizeObservation(observation, index) {
     if (lowerBoundMs < 0 || upperBoundMs <= lowerBoundMs) {
       throw new RangeError("An interval-censored failure needs 0 <= lowerBoundMs < upperBoundMs.");
     }
-    return { type: observation.type, lowerBoundMs, upperBoundMs, weight };
+    return { id, type: observation.type, lowerBoundMs, upperBoundMs, weight };
   }
   throw new TypeError("Unsupported retention observation type: " + String(observation.type));
 }
@@ -408,7 +409,7 @@ export function fitExponentialRecallModel(observations = [], options = {}) {
     effectiveObservationWeight: effectiveWeight,
     rightCensoredCount: right.length,
     intervalFailureCount: failures.length,
-    observationReferences: rows.map((row) => String(row.id || "")),
+    observationReferences: [...new Set(rows.map((row) => row.id).filter(Boolean))],
     priorObservationReferences: priorModel?.observationReferences || [],
     priorRatePerMs: priorModel?.ratePerMs ?? null,
     priorLogSigma: priorModel ? config.priorLogSigma : null,
