@@ -1,4 +1,5 @@
 import {
+  LEARNING_EVIDENCE_DIMENSIONS,
   getLinksForExamQuestion,
   getLinksForPracticeItem,
   indexLearningTargets
@@ -20,23 +21,33 @@ export const DEFAULT_LEARNING_TARGET_PRIORITY_THRESHOLDS = Object.freeze({
   lowConfidence: 0.6
 });
 
-const APPLICATION_DIMENSIONS = Object.freeze([
-  "understanding",
-  "application",
-  "analysis-evaluation"
-]);
+const APPLICATION_DIMENSION = "application";
+
+const REPAIR_FIT_BY_DIMENSION = Object.freeze({
+  understanding: "repair-understanding",
+  retrieval: "repair-retrieval-evidence",
+  application: "repair-application",
+  "analysis-evaluation": "repair-analysis-evaluation",
+  transfer: "repair-transfer",
+  retention: "repair-retention",
+  fluency: "repair-fluency"
+});
 
 const FIT_RANK = Object.freeze({
   "continue-unresolved-work": 0,
   "repair-independent-retrieval": 1,
   "repair-understanding": 2,
-  "repair-application": 3,
-  "repair-analysis-evaluation": 4,
-  "verify-low-confidence": 5,
-  "build-application-evidence": 6,
-  "due-practice": 7,
-  "exam-first-practice": 8,
-  "supporting-memory-practice": 9
+  "repair-retrieval-evidence": 3,
+  "repair-application": 4,
+  "repair-analysis-evaluation": 5,
+  "repair-transfer": 6,
+  "repair-retention": 7,
+  "repair-fluency": 8,
+  "verify-low-confidence": 9,
+  "build-application-evidence": 10,
+  "due-practice": 11,
+  "exam-first-practice": 12,
+  "supporting-memory-practice": 13
 });
 
 function asText(value) {
@@ -118,60 +129,71 @@ function observationConfidence(observation) {
 }
 
 function deriveTargetSignals(profile, thresholds) {
-  const retrievalLatest = getLatest(profile?.byDimension?.retrieval);
+  // Memory retrieval grades and exam marks are different kinds of evidence,
+  // even when both are linked to the same target dimension.
+  const retrievalObservations = (profile?.byDimension?.retrieval || [])
+    .filter((item) => item.source === "memory");
+  const retrievalLatest = getLatest(retrievalObservations);
   const retrievalGrade = asText(retrievalLatest?.nativeEvidence?.grade);
   const retrievalRepair = !!retrievalLatest &&
     ["kinda", "didnt_know"].includes(retrievalGrade);
 
-  const applicationLatestByDimension = {};
+  const latestExamByDimension = {};
   const repairDimensions = [];
-  for (const dimension of APPLICATION_DIMENSIONS) {
-    const latest = getLatest(profile?.byDimension?.[dimension]);
-    applicationLatestByDimension[dimension] = latest;
-    if (!latest || latest.source !== "exam-question") continue;
+  const dimensionSignals = {};
+  for (const dimension of LEARNING_EVIDENCE_DIMENSIONS) {
+    const observations = (profile?.byDimension?.[dimension] || [])
+      .filter((item) => item.source === "exam-question");
+    const latest = getLatest(observations);
     const ratio = examOutcomeRatio(latest);
-    if (ratio !== null && ratio < thresholds.weaknessScoreRatio) {
-      repairDimensions.push(dimension);
-    }
+    latestExamByDimension[dimension] = latest;
+    dimensionSignals[dimension] = {
+      examAttemptCount: observations.length,
+      hasExamAttempt: observations.length > 0,
+      latestScoreRatio: ratio,
+      repairSignal: ratio !== null && ratio < thresholds.weaknessScoreRatio,
+      evidenceId: latest?.evidenceId || null
+    };
+    if (dimensionSignals[dimension].repairSignal) repairDimensions.push(dimension);
   }
 
-  const allExamObservations = APPLICATION_DIMENSIONS.flatMap((dimension) =>
-    profile?.byDimension?.[dimension] || []
+  const allExamObservations = LEARNING_EVIDENCE_DIMENSIONS.flatMap((dimension) =>
+    (profile?.byDimension?.[dimension] || [])
+      .filter((item) => item.source === "exam-question")
   );
   const latestConfidenceObservation = getLatest(allExamObservations);
   const confidence = observationConfidence(latestConfidenceObservation);
   const lowConfidence = confidence !== null && confidence < thresholds.lowConfidence;
 
-  const hasApplicationEvidence = (profile?.byDimension?.application || []).length > 0;
-  const hasUnderstandingEvidence = (profile?.byDimension?.understanding || []).length > 0;
-  const hasAnalysisEvidence = (profile?.byDimension?.["analysis-evaluation"] || []).length > 0;
+  const hasApplicationEvidence = dimensionSignals.application.hasExamAttempt;
 
   return {
     thresholds: { ...thresholds },
     retrieval: {
-      evidenceCount: profile?.byDimension?.retrieval?.length || 0,
+      evidenceCount: retrievalObservations.length,
       latestGrade: retrievalLatest ? retrievalGrade || null : null,
       repairSignal: retrievalRepair,
       evidenceId: retrievalLatest?.evidenceId || null
     },
     application: {
       hasEvidence: hasApplicationEvidence,
-      latestScoreRatio: examOutcomeRatio(applicationLatestByDimension.application),
-      repairSignal: repairDimensions.includes("application"),
-      evidenceId: applicationLatestByDimension.application?.evidenceId || null
+      latestScoreRatio: dimensionSignals.application.latestScoreRatio,
+      repairSignal: dimensionSignals.application.repairSignal,
+      evidenceId: dimensionSignals.application.evidenceId
     },
     understanding: {
-      hasEvidence: hasUnderstandingEvidence,
-      latestScoreRatio: examOutcomeRatio(applicationLatestByDimension.understanding),
-      repairSignal: repairDimensions.includes("understanding"),
-      evidenceId: applicationLatestByDimension.understanding?.evidenceId || null
+      hasEvidence: dimensionSignals.understanding.hasExamAttempt,
+      latestScoreRatio: dimensionSignals.understanding.latestScoreRatio,
+      repairSignal: dimensionSignals.understanding.repairSignal,
+      evidenceId: dimensionSignals.understanding.evidenceId
     },
     analysisEvaluation: {
-      hasEvidence: hasAnalysisEvidence,
-      latestScoreRatio: examOutcomeRatio(applicationLatestByDimension["analysis-evaluation"]),
-      repairSignal: repairDimensions.includes("analysis-evaluation"),
-      evidenceId: applicationLatestByDimension["analysis-evaluation"]?.evidenceId || null
+      hasEvidence: dimensionSignals["analysis-evaluation"].hasExamAttempt,
+      latestScoreRatio: dimensionSignals["analysis-evaluation"].latestScoreRatio,
+      repairSignal: dimensionSignals["analysis-evaluation"].repairSignal,
+      evidenceId: dimensionSignals["analysis-evaluation"].evidenceId
     },
+    dimensionSignals,
     confidence: {
       value: confidence,
       lowSignal: lowConfidence,
@@ -179,8 +201,8 @@ function deriveTargetSignals(profile, thresholds) {
     },
     repairSignal: retrievalRepair || repairDimensions.length > 0,
     repairDimensions,
-    // No application evidence is a coverage gap only when an explicitly
-    // application-linked exam action is currently available.
+    // An application gap means no exam-question attempt has been linked to
+    // the explicit application dimension. Memory recall does not fill it.
     applicationCoverageGap: !hasApplicationEvidence
   };
 }
@@ -237,9 +259,9 @@ function buildTargetActions(target, candidateLinks, signals, now) {
     const targetLinks = links.filter((link) => link.targetId === target.id);
     const dimensions = linkDimensions(targetLinks, target.id);
     const linkedRetrieval = dimensions.includes("retrieval");
-    const linkedApplication = dimensions.includes("application");
-    const weakDimension = dimensions.find((dimension) =>
-      signals.repairDimensions.includes(dimension)
+    const linkedApplication = dimensions.includes(APPLICATION_DIMENSION);
+    const weakDimension = signals.repairDimensions.find((dimension) =>
+      dimensions.includes(dimension)
     );
     const isDue = candidate.isDue || (candidate.dueAt !== null && candidate.dueAt <= now);
 
@@ -252,12 +274,8 @@ function buildTargetActions(target, candidateLinks, signals, now) {
       fit = "repair-independent-retrieval";
       fitReason = "The latest linked Memory retrieval was partial or unsuccessful, and this item practises independent retrieval.";
     } else if (weakDimension && candidate.activity === "exam-question") {
-      fit = weakDimension === "understanding"
-        ? "repair-understanding"
-        : weakDimension === "application"
-          ? "repair-application"
-          : "repair-analysis-evaluation";
-      fitReason = "The latest marked result for the linked " + weakDimension.replace("-", " ") +
+      fit = REPAIR_FIT_BY_DIMENSION[weakDimension] || "due-practice";
+      fitReason = "The latest marked exam result for the linked " + weakDimension.replace("-", " ") +
         " dimension fell below the provisional " + signals.thresholds?.weaknessScoreRatio +
         " score-ratio threshold.";
     } else if (signals.confidence.lowSignal && candidate.activity === "exam-question") {
@@ -391,9 +409,7 @@ export function resolveLearningTargetPriorities({
     const applicationCoverageGap = signals.applicationCoverageGap && applicationActionAvailable;
     const repairActionAvailable = actions.some((action) =>
       action.fit === "repair-independent-retrieval" ||
-      action.fit === "repair-understanding" ||
-      action.fit === "repair-application" ||
-      action.fit === "repair-analysis-evaluation"
+      action.fit.startsWith("repair-")
     );
     const confidenceActionAvailable = signals.confidence.lowSignal &&
       actions.some((action) => action.activity === "exam-question");
