@@ -216,7 +216,7 @@ test("full-backup replacement is atomic and rejects dangling target links", asyn
   await assert.rejects(
     db.replaceLearningTargetData({
       targets: [replacementTarget],
-      links: [{ ...savedLink, targetId: "missing-target" }]
+      links: [{ ...((({ id, ...rest }) => rest)(savedLink)), targetId: "missing-target" }]
     }),
     /references missing learning target/
   );
@@ -278,9 +278,13 @@ test("clear and replacement keep target and link collections in sync", async () 
 
   const outbox = await db.getSyncOutbox(100);
   assert.ok(outbox.some((row) =>
-    row.collection === "learningTargets" && row.type === "clear"
+    row.collection === "learningTargets" &&
+    row.recordId === "biology:osmosis" &&
+    row.type === "delete"
   ));
   assert.ok(outbox.some((row) =>
-    row.collection === "learningTargetLinks" && row.type === "clear"
+    row.collection === "learningTargetLinks" &&
+    row.recordId === "target-link-v1|biology%3Aosmosis|exam-question%7Cbiology-question-1%7Cb%7C1|assesses|application" &&
+    row.type === "delete"
   ));
 });
