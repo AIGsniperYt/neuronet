@@ -28,12 +28,14 @@ const APPLICATION_DIMENSIONS = Object.freeze([
 const FIT_RANK = Object.freeze({
   "continue-unresolved-work": 0,
   "repair-independent-retrieval": 1,
-  "repair-application": 2,
-  "verify-low-confidence": 3,
-  "build-application-evidence": 4,
-  "due-practice": 5,
-  "exam-first-practice": 6,
-  "supporting-memory-practice": 7
+  "repair-understanding": 2,
+  "repair-application": 3,
+  "repair-analysis-evaluation": 4,
+  "verify-low-confidence": 5,
+  "build-application-evidence": 6,
+  "due-practice": 7,
+  "exam-first-practice": 8,
+  "supporting-memory-practice": 9
 });
 
 function asText(value) {
@@ -202,6 +204,8 @@ function normalizePracticeCandidate(candidate) {
     futureObligation: candidate.futureObligation === true ||
       candidate.hasFutureObligation === true,
     userSelected: candidate.userSelected === true,
+    sourceSelectionReason: candidate.selectionReason == null ? null : String(candidate.selectionReason),
+    sourcePriorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
     sourceDecision: candidate.sourceDecision == null ? null : candidate.sourceDecision
   };
 }
@@ -215,45 +219,70 @@ function linkDimensions(links, targetId) {
 
 function buildTargetActions(target, candidateLinks, signals, now) {
   return candidateLinks.map(({ candidate, links }) => {
-    const dimensions = linkDimensions(links, target.id);
+    const targetLinks = links.filter((link) => link.targetId === target.id);
+    const dimensions = linkDimensions(targetLinks, target.id);
     const linkedRetrieval = dimensions.includes("retrieval");
     const linkedApplication = dimensions.includes("application");
-    const linkedWeakApplication = dimensions.some((dimension) =>
+    const weakDimension = dimensions.find((dimension) =>
       signals.repairDimensions.includes(dimension)
     );
     const isDue = candidate.isDue || (candidate.dueAt !== null && candidate.dueAt <= now);
 
-    let fit = candidate.futureObligation
-      ? "continue-unresolved-work"
-      : null;
-    if (!fit && signals.retrieval.repairSignal && candidate.activity === "memory" && linkedRetrieval) {
+    let fit = null;
+    let fitReason = "";
+    if (candidate.futureObligation) {
+      fit = "continue-unresolved-work";
+      fitReason = "This practice item is still owed from an earlier unfinished session.";
+    } else if (signals.retrieval.repairSignal && candidate.activity === "memory" && linkedRetrieval) {
       fit = "repair-independent-retrieval";
-    }
-    if (!fit && linkedWeakApplication && candidate.activity === "exam-question") {
-      fit = "repair-application";
-    }
-    if (!fit && signals.confidence.lowSignal && candidate.activity === "exam-question") {
+      fitReason = "The latest linked Memory retrieval was partial or unsuccessful, and this item practises independent retrieval.";
+    } else if (weakDimension && candidate.activity === "exam-question") {
+      fit = weakDimension === "understanding"
+        ? "repair-understanding"
+        : weakDimension === "application"
+          ? "repair-application"
+          : "repair-analysis-evaluation";
+      fitReason = "The latest marked result for the linked " + weakDimension.replace("-", " ") +
+        " dimension fell below the provisional " + signals.thresholds?.weaknessScoreRatio +
+        " score-ratio threshold.";
+    } else if (signals.confidence.lowSignal && candidate.activity === "exam-question") {
       fit = "verify-low-confidence";
-    }
-    if (!fit && signals.applicationCoverageGap && candidate.activity === "exam-question" && linkedApplication) {
+      fitReason = "The learner reported low confidence on an exam attempt. This question can check that knowledge; low confidence is not treated as an incorrect answer.";
+    } else if (signals.applicationCoverageGap && candidate.activity === "exam-question" && linkedApplication) {
       fit = "build-application-evidence";
+      fitReason = "This target has no recorded application evidence, and this question is explicitly mapped as application practice.";
+    } else if (isDue) {
+      fit = "due-practice";
+      fitReason = "This linked practice item is due now.";
+    } else if (candidate.activity === "exam-question") {
+      fit = "exam-first-practice";
+      fitReason = "This is an available exam question linked to the target.";
+    } else {
+      fit = "supporting-memory-practice";
+      fitReason = "This Memory item supports the target, but no higher-priority repair or due condition applies.";
     }
-    if (!fit && isDue) fit = "due-practice";
-    if (!fit && candidate.activity === "exam-question") fit = "exam-first-practice";
-    if (!fit) fit = "supporting-memory-practice";
 
     return {
       candidateId: candidate.id,
       practiceItem: candidate.practiceItem,
       activity: candidate.activity,
       fit,
+      fitReason,
       fitRank: FIT_RANK[fit],
       linkedDimensions: dimensions,
-      linkIds: links.filter((link) => link.targetId === target.id).map((link) => link.id).sort(),
+      associations: targetLinks.map((link) => ({
+        id: link.id,
+        relationship: link.relationship,
+        dimension: link.dimension ?? null,
+        provenance: link.provenance?.kind ?? "unknown"
+      })).sort((left, right) => left.id.localeCompare(right.id)),
+      linkIds: targetLinks.map((link) => link.id).sort(),
       dueAt: candidate.dueAt,
       isDue,
       futureObligation: candidate.futureObligation,
       userSelected: candidate.userSelected,
+      sourceSelectionReason: candidate.selectionReason,
+      sourcePriorityScore: candidate.sourcePriorityScore,
       sourceDecision: candidate.sourceDecision
     };
   }).sort((left, right) =>
@@ -344,20 +373,38 @@ export function resolveLearningTargetPriorities({
       action.linkedDimensions.includes("application")
     );
     const applicationCoverageGap = signals.applicationCoverageGap && applicationActionAvailable;
+    const repairActionAvailable = actions.some((action) =>
+      action.fit === "repair-independent-retrieval" ||
+      action.fit === "repair-understanding" ||
+      action.fit === "repair-application" ||
+      action.fit === "repair-analysis-evaluation"
+    );
+    const confidenceActionAvailable = signals.confidence.lowSignal &&
+      actions.some((action) => action.activity === "exam-question");
 
     const factors = [
       factor("userSelected", userSelected, weights.userSelected,
         userSelected ? "The learner explicitly selected this target's practice." : "No explicit learner selection is recorded."),
       factor("futureObligation", futureObligation, weights.futureObligation,
-        futureObligation ? "An unresolved practice obligation is linked to this target." : "No unresolved linked obligation is recorded."),
+        futureObligation ? "An unfinished practice action from an earlier session is linked to this target." : "No unfinished linked obligation is recorded."),
       factor("due", due, weights.due,
-        due ? "At least one linked practice action is due." : "No linked practice action is currently due."),
-      factor("repairSignal", signals.repairSignal, weights.repairSignal,
-        signals.repairSignal ? "Recent source-native evidence indicates a specific retrieval or marked-outcome review opportunity; this is not a mastery diagnosis." : "No current mapped repair signal is present."),
-      factor("uncertainty", signals.confidence.lowSignal, weights.uncertainty,
-        signals.confidence.lowSignal ? "The learner reported low confidence; this is a verification signal, not evidence of an incorrect answer." : "No comparable low-confidence signal is present."),
+        due ? "At least one linked practice action is due now." : "No linked practice action is currently due."),
+      factor("repairSignal", signals.repairSignal && repairActionAvailable, weights.repairSignal,
+        signals.repairSignal && repairActionAvailable
+          ? "A specific repair signal and a matching practice action are both available. The original Memory grade or exam marks remain separate."
+          : signals.repairSignal
+            ? "Evidence suggests a repair opportunity, but no matching practice action is currently available."
+            : "No current mapped repair signal is present."),
+      factor("uncertainty", confidenceActionAvailable, weights.uncertainty,
+        confidenceActionAvailable
+          ? "The learner reported low confidence and a linked exam question is available for verification. This is not a correctness penalty."
+          : signals.confidence.lowSignal
+            ? "Low confidence was recorded, but no linked exam question is currently available for verification."
+            : "No comparable low-confidence signal is present."),
       factor("applicationCoverageGap", applicationCoverageGap, weights.applicationCoverageGap,
-        applicationCoverageGap ? "An explicitly application-linked exam action is available, but this target has no recorded application evidence." : "No explicitly application-linked practice action is available, or application evidence already exists.")
+        applicationCoverageGap
+          ? "An explicitly application-linked exam question is available, but this target has no recorded application evidence."
+          : "No explicitly application-linked practice action is available, or application evidence already exists.")
     ];
     const priorityScore = factors.reduce((sum, item) => sum + item.contribution, 0);
     const primaryAction = actions[0] || null;
@@ -369,6 +416,11 @@ export function resolveLearningTargetPriorities({
       priorityScore,
       factors,
       evidenceSignals: signals,
+      availableActionSignals: {
+        repairActionAvailable,
+        confidenceActionAvailable,
+        applicationActionAvailable
+      },
       candidateCount: actions.length,
       recommendedAction: primaryAction,
       alternatives: actions.slice(1)
