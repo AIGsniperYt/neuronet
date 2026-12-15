@@ -217,9 +217,7 @@ function buildTargetActions(target, candidateLinks, signals, now) {
   return candidateLinks.map(({ candidate, links }) => {
     const dimensions = linkDimensions(links, target.id);
     const linkedRetrieval = dimensions.includes("retrieval");
-    const linkedApplication = dimensions.some((dimension) =>
-      APPLICATION_DIMENSIONS.includes(dimension)
-    );
+    const linkedApplication = dimensions.includes("application");
     const linkedWeakApplication = dimensions.some((dimension) =>
       signals.repairDimensions.includes(dimension)
     );
@@ -234,7 +232,7 @@ function buildTargetActions(target, candidateLinks, signals, now) {
     if (!fit && linkedWeakApplication && candidate.activity === "exam-question") {
       fit = "repair-application";
     }
-    if (!fit && signals.confidence.lowSignal) {
+    if (!fit && signals.confidence.lowSignal && candidate.activity === "exam-question") {
       fit = "verify-low-confidence";
     }
     if (!fit && signals.applicationCoverageGap && candidate.activity === "exam-question" && linkedApplication) {
