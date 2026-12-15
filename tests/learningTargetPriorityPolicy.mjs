@@ -224,9 +224,10 @@ export async function run() {
       links: [whole, partA],
       evidenceProjection: project([targetA, targetB], [whole, partA]),
       practiceCandidates: [
-        candidate("q-whole", { kind: "exam-question", id: "multi-part-question", contentVersion: 1 }),
+        candidate("q-whole", { kind: "exam-question", id: "multi-part-question", contentVersion: 1 }, { userSelected: true }),
         candidate("q-part-a", { kind: "exam-question", id: "multi-part-question", partId: "a", contentVersion: 1 }),
-        candidate("q-part-b", { kind: "exam-question", id: "multi-part-question", partId: "b", contentVersion: 1 })
+        candidate("q-part-b", { kind: "exam-question", id: "multi-part-question", partId: "b", contentVersion: 1 }),
+        candidate("q-unmapped", { kind: "exam-question", id: "not-linked-question", contentVersion: 1 })
       ],
       now
     });
