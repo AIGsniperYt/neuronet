@@ -20,6 +20,7 @@ import {
   getTargetsForPracticeItem,
   practiceItemRefKey
 } from "./tools/learningTargetModel.js";
+import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
 
 let db;
 let activeDBName = null;
@@ -6058,6 +6059,25 @@ export async function getPracticeTargetsForItem(practiceItem) {
   ]);
   const graph = indexLearningTargets(targets, links);
   return getTargetsForPracticeItem(graph, practiceItem);
+}
+
+/**
+ * Rebuild shared target evidence from canonical event stores on demand.
+ * No derived profile is persisted, so source history remains authoritative.
+ */
+export async function getLearningTargetEvidenceProjection() {
+  const [targets, links, memoryEvidence, examEvidence] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks(),
+    getAllLearningEvidence(),
+    getAllExamQuestionAttempts()
+  ]);
+  return projectLearningTargetEvidence({
+    targets,
+    links,
+    memoryEvidence,
+    examEvidence
+  });
 }
 
 export async function getPracticeTargetLinksForExamQuestion(questionId, contentVersion = null) {
