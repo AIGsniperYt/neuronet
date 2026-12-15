@@ -261,9 +261,9 @@ export async function run() {
       now
     });
     assert.equal(result.decisions[0].targetId, targetA.id);
-    assert.equal(result.decisions[0].priorityScore, 280);
+    assert.equal(result.decisions[0].priorityScore, 325);
     assert.deepEqual(result.decisions[0].factors.filter((item) => item.value).map((item) => item.name),
-      ["userSelected", "futureObligation", "due"]);
+      ["userSelected", "futureObligation", "due", "applicationCoverageGap"]);
     assert.equal(result.decisions[0].recommendedAction.fit, "continue-unresolved-work");
   });
 
