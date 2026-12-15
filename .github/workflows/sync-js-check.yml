@@ -26,6 +26,11 @@ on:
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/learningTargetModel.js"
+      - "src/tools/learningTargetEvidence.js"
+      - "src/tools/learningTargetsTool.js"
+      - "tools/targets.html"
+      - "tests/browser/learning_targets.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -57,6 +62,11 @@ on:
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/learningTargetModel.js"
+      - "src/tools/learningTargetEvidence.js"
+      - "src/tools/learningTargetsTool.js"
+      - "tools/targets.html"
+      - "tests/browser/learning_targets.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -89,6 +99,8 @@ jobs:
           node --input-type=module --check < tests/learningTargetModel.mjs
           node --input-type=module --check < src/tools/learningTargetEvidence.js
           node --input-type=module --check < tests/learningTargetEvidence.mjs
+          node --input-type=module --check < src/tools/learningTargetsTool.js
+          python -m py_compile tests/browser/learning_targets.py
           node --input-type=module --check < src/tools/memoryPolicy.js
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
@@ -125,3 +137,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Exercise account lifecycle in a real browser
         run: python tests/browser/account_lifecycle.py
+      - name: Exercise shared learning-target mapping in a real browser
+        run: python tests/browser/learning_targets.py
