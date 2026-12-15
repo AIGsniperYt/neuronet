@@ -180,6 +180,58 @@ export async function run() {
     assert.equal(decision.factors.find((item) => item.name === "uncertainty").contribution, 18);
   });
 
+  check("low confidence recommends exam verification rather than an unrelated Memory prompt", () => {
+    const evidence = project([osmosis], [cardLink, examQuestionLink], {
+      exam: [{
+        id: "exam-low-confidence-memory-action",
+        occurredAt: now - 400,
+        target: { kind: "exam-question", id: "osmosis-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 4,
+          availableMarks: 4,
+          scoreRatio: 1,
+          confidence: 0.2,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.confidence.lowSignal, true);
+    assert.equal(decision.recommendedAction.fit, "supporting-memory-practice");
+    assert.equal(decision.recommendedAction.activity, "memory");
+  });
+
+  check("understanding coverage does not masquerade as missing application evidence", () => {
+    const targetA = target("biology:understanding-only");
+    const understandingLink = examLink(targetA.id, "understanding-question", "understanding");
+    const result = resolveLearningTargetPriorities({
+      targets: [targetA],
+      links: [understandingLink],
+      evidenceProjection: project([targetA], [understandingLink]),
+      practiceCandidates: [
+        candidate("understanding-question", {
+          kind: "exam-question", id: "understanding-question", contentVersion: 1
+        })
+      ],
+      now
+    });
+    const decision = result.decisions[0];
+    assert.equal(decision.evidenceSignals.applicationCoverageGap, true);
+    assert.equal(decision.factors.find((item) => item.name === "applicationCoverageGap").value, false);
+    assert.equal(decision.recommendedAction.fit, "exam-first-practice");
+  });
+
   check("unknown marks and confidence remain unknown and do not trigger fabricated weakness", () => {
     const evidence = project([osmosis], [examQuestionLink], {
       exam: [{
