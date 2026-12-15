@@ -152,3 +152,27 @@ Before calling this milestone complete, tests should demonstrate:
 - Scenario evaluation covers irregular availability, deadlines, missed sessions, overload/underload and conflicting priorities.
 
 **Current recommendation:** complete Step A as read-only adapters and tests while the owner reviews decisions 1–5. Do not start Step B–D implementation until the relevant semantics are agreed.
+
+## 11. Owner clarification — daily workload envelope
+
+The daily plan must describe the amount of learning worth doing across the day, not merely generate a queue of short sessions. Small sessions are the delivery format; they do not replace the wider daily workload decision.
+
+Use three provisional workload bands:
+
+1. **Essential floor:** the most consequential work that should not keep being displaced. If it cannot fit, show the conflict and trade-offs rather than hiding obligations or implying the learner has failed.
+2. **Recommended target:** the best evidence-based estimate of a worthwhile, sustainable day's learning.
+3. **Optional stretch:** additional valuable work when capacity and expected benefit justify it. Remaining free time is not automatically a reason to prescribe more.
+
+These are recommendations, not rigid quotas or universal minute counts. A band may describe learning actions and a time range where reliable estimates exist. Unknown duration must remain unknown; mixed activities must not be reduced to misleading card counts.
+
+Availability is a hard temporal constraint. Productive capacity is a separate soft, revisable estimate. The daily target should account for importance, weaknesses, deadlines, breadth, retention needs, observed productive capacity, recovery and opportunity cost. More free clock time creates an opportunity, not an unlimited study obligation.
+
+Distribute the recommended workload into multiple small, concentrated, finite sessions. Session sizes may vary with activity complexity and observed learner patterns. Each session should have a clear purpose and stopping point; completing one is meaningful progress. Keep the next sensible session ready. Reconsider remaining work when new evidence, interruptions, availability changes or completed work materially alter the plan.
+
+Model diminishing returns: prescribe additional work only while its expected learning benefit remains worthwhile relative to workload and recovery. The exact curve, thresholds and minimum/maximum ranges are not yet settled. Explore deterministic candidate policies through simulations and refine them using observed outcomes, not arbitrary fixed study/break ratios.
+
+Session boundaries are not automatically recovery boundaries. Recommend recovery after sustained effort when evidence supports it; the learner can override. Extra availability must not be converted automatically into more prescribed work.
+
+### 11.1 Feasibility and communication
+
+If the essential floor is infeasible, state which constraints conflict (for example, available time, fixed commitments, deadlines or capacity) and present the trade-off. Do not silently discard work, overbook a day or pretend a single precise duration is known. A plan should make clear what is essential, what is recommended, what is optional, and what remains unestimated.
