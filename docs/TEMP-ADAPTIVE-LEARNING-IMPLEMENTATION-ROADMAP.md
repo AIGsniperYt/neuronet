@@ -8,9 +8,10 @@
 **Current implementation vehicle:** frontend draft PR #24, branch test/memory-policy-regression-baseline  
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
+**Latest target/evidence implementation code head pending CI:** `621a5af87138dfc614557a0b8eee097dfde70b7f`. This adds the read-only shared target evidence projection and database-backed rebuild API; its CI run has been triggered but is not yet verified.
 
-**Previously verified Scheduler/exam implementation code head:** `c818084b1c1cab67b002bbd56eecbedb0cd1e31b` (15 December 2026). Frontend workflow #49600198628 passed syntax, zero-dependency model/schema suites, IndexedDB recovery/cross-tab tests and real-browser account/Scheduler acceptance. The question-attempt confidence control defaults to `Not recorded`; tests verify confidence can be retained independently when marks are absent. Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04 package builds.
-**First shared-target model tranche:** pure target/link model, canonical Memory/exam evidence-reference adapters, deterministic association lookup and regression tests are now on this branch. Latest code commit: `bfc717c59dec92c2fd23c4ecb2792fcead1dc3c3`; follow-up commits clarify architecture/roadmap status. The first CI run exposed a question-version fallback mutation bug; the branch contains the correction and expanded tests. CI for the corrected latest code is not yet verified.
+**Previously verified Scheduler/exam implementation code head:** `c818084b1c1cab67b002bbd56eecbedb0cd1e31b` (15 December 2026). Frontend workflow #49600198628 passed syntax, zero-dependency model/schema suites, IndexedDB recovery/cross-tab tests and real-browser account/Scheduler acceptance. Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04 package builds.
+**Shared learning-target implementation:** frontend branch now contains the pure target/link contract, explicit mapping candidates, account-owned IndexedDB stores/CRUD, backup/import, sync outbox integration, paired Worker allowlist, and read-only source-native evidence projection with database-backed rebuild API. DB_VERSION is 24; backup SCHEMA_VERSION is 15. Previously verified persistence code head `128db3326d38dec681090a9800e7988ec5593cfb` passed frontend workflow #49654216937 and Qt workflow #49654217045. Evidence projection and database read API are newer code; latest CI is pending.
 **PR state:** frontend PR #24 remains open/draft on `test/memory-policy-regression-baseline`, based on unchanged `main` `1f29e5b8616377085b3c3aa9dc0d9f29f3b86877`. Backend PR #10 remains open/draft on `feat/exam-question-sync-collections`; backend workflow #49601024592 passed on head `1cd6643b8f93c29ea61bc9bd93a006e1c777ddd7`. Neither PR is merged or deployed. The deployed main sync contract has eleven eligible collections; the intended paired release has sixteen by adding `examQuestions`, `examQuestionAttempts`, `learningSessions`, `learningTargets` and `learningTargetLinks`. Copilot's suggestion to remove `learningSessions` was checked against the frontend store and sync-outbox producer and rejected; the review was answered and resolved. A live remote round-trip remains unverified.
 **Latest implementation update:** question attempts now invite confidence alongside marks without treating them as alternatives. An untouched confidence field stays unknown rather than silently recording Moderate. Durable documentation records the exam-first author intent, shared learning-target destination, daily essential/recommended/stretch envelope, micro-session distribution, custom assessment direction, deterministic policy approach and NeuroNet benchmarking.
 
@@ -674,7 +675,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Persist confirmed targets and practice links in account-owned IndexedDB stores; add indexes, CRUD, reference validation, atomic target/link deletion, backup replacement, JSON export/import, workspace isolation and sync outbox operations. Database schema is DB_VERSION 24 / export SCHEMA_VERSION 15.
 - [x] Add paired Worker allowlist support for `learningTargets` and `learningTargetLinks` in backend draft PR #10, taking the intended coordinated release to sixteen collections; live cloud acceptance remains outstanding.
 - [ ] Build the user-facing explicit mapping workflow. Metadata/taxonomy clues remain unconfirmed until the learner or a trusted import explicitly creates an association.
-- [ ] Build shared target-level evidence profiles (understanding, retrieval, application, transfer, retention/reliability, fluency) without collapsing distinct source evidence into one grade.
+- [x] Build an on-demand, read-only target evidence projection with dimension-specific observations and native Memory/exam semantics; question-level and part-level marks remain separate, confidence/timing/provenance are retained, and null dimensions remain unassigned.
+- [ ] Use the derived target profiles in the priority resolver and lifecycle/reactivation policies; keep any future summary estimate separate from raw source observations.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
@@ -691,9 +693,10 @@ This is a central original algorithmic objective; it must not be displaced indef
 1. [x] Pure target/link contract, native evidence-reference adapters and deterministic tests; no database migration.
 2. [x] Read-only Memory and exam mapping candidates; candidates remain explicitly unconfirmed.
 3. [x] Persist confirmed targets/links with account isolation, backup/restore and sync outbox support; backend Worker allowlist added in paired draft PR #10. Live cloud round-trip still awaits the paired release.
-4. [ ] Build the explicit learner-facing mapping workflow and derive source-specific evidence profiles for shared targets without flattening marks, Memory grades, confidence, timing or application outcomes.
-5. Replace the transitional cross-format percentile comparison and +0.08 exam bonus with the target/action resolver.
-6. Add breadth/coverage balancing, exam-first objective, prerequisites and uncertainty-aware priority factors; test condition matrices and bounded parameter sweeps.
+4. [ ] Build the explicit learner-facing mapping workflow, so metadata clues can be reviewed and confirmed by the learner.
+5. [x] Build on-demand source-specific target evidence projection; preserve native observations and do not persist duplicate derived history.
+6. [ ] Use target evidence in the lifecycle and priority resolver; replace the transitional cross-format percentile comparison and +0.08 exam bonus.
+7. [ ] Add breadth/coverage balancing, exam-first objective, prerequisites and uncertainty-aware priority factors; test condition matrices and bounded parameter sweeps.
 
 **Delivery boundary:** do not expand into Scheduler UI, generated questions, semantic mark-scheme diagnosis, or broad analytics while steps 1–4 are unfinished. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges. Do not change live SRS.
 
