@@ -1026,36 +1026,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
               reviewCount: 1, recentGrades: ["kinda"]
             }
           });
-          const {
-            createLearningSession,
-            startLearningSession,
-            stopLearningSession
-          } = await import("/src/tools/learningSessionLifecycle.js");
-          const now = Date.now();
-          let prior = createLearningSession({
-            id: "prior-stopped-session",
-            planId: "prior-plan",
-            planSession: {
-              index: 1,
-              items: [{
-                id: "memory:future-obligation-card",
-                kind: "flashcard",
-                activity: "memory",
-                estimatedDurationMs: 9000,
-                priorityScore: 2,
-                selectionReason: "Original practice selection."
-              }]
-            },
-            context: { subjectId: biology.id, subjectKey: biology.key },
-            now: now - 2000
-          });
-          prior = startLearningSession(prior, { now: now - 1500 });
-          prior = stopLearningSession(prior, {
-            reason: "learner-stopped",
-            now: now - 1000
-          });
-          await db.saveLearningSession(prior);
-          return { id: biology.id, key: biology.key, obligationAt: prior.updatedAt };
+          return { id: biology.id, key: biology.key };
         }"""
     )
 
@@ -1065,6 +1036,46 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
     await page.locator("#schedulerActivities").select_option("memory-only")
     await page.locator("#schedulerAvailable").fill("20")
     await page.locator("#schedulerTarget").fill("10")
+    # Prepare a normal session, start it, and use the learner-facing Stop
+    # action. The stopped work must become a durable future obligation.
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerStatus')?.textContent.includes('Prepared and saved')",
+        timeout=15_000
+    )
+    initial_plan = await page.locator("#schedulerPlanList").inner_text()
+    assert "Explain facilitated diffusion." in initial_plan, initial_plan
+    initial_sessions = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllLearningSessions();
+        }"""
+    )
+    prior = next(record for record in initial_sessions if record["status"] == "ready")
+    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
+    await page.locator('#schedulerRunner [data-action="stop"]').click()
+    await page.wait_for_function(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          const record = await db.getLearningSession(id);
+          return record?.status === "stopped" &&
+            record.futureObligations?.some((entry) => entry.reason === "first-pass-not-completed");
+        }""",
+        arg=prior["id"],
+        timeout=10_000
+    )
+    stopped = await page.evaluate(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          return db.getLearningSession(id);
+        }""",
+        prior["id"]
+    )
+    assert stopped["futureObligations"][0]["itemId"] == "memory:future-obligation-card", stopped
+    obligation_at = stopped["futureObligations"][0]["createdAt"]
+
+    # A later plan should reintroduce the stopped work, with source provenance.
     await page.locator("#schedulerRefresh").click()
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
@@ -1084,7 +1095,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
     queued = next(record for record in planned_sessions if record["status"] == "ready")
     queued_item = queued["items"][0]
     assert queued_item["futureObligation"] is True, queued_item
-    assert queued_item["futureObligationSources"] == ["prior-stopped-session"], queued_item
+    assert queued_item["futureObligationSources"] == [prior["id"]], queued_item
     assert queued_item["decisionInputs"]["model"] == "future-obligation-requeue", queued_item
     assert queued_item["decisionInputs"]["originalReason"] == "first-pass-not-completed", queued_item
 
@@ -1119,7 +1130,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         {
             "targetId": "future-obligation-card",
             "sessionId": "later-success-session",
-            "obligationAt": subject["obligationAt"]
+            "obligationAt": obligation_at
         }
     )
 
