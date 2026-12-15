@@ -3,6 +3,7 @@ import {
   createPracticeItemRef,
   createPracticeTargetLink,
   examEvidencePracticeItemRef,
+  getLinksForExamQuestion,
   getLinksForPracticeItem,
   getLinksForTarget,
   getTargetsForPracticeItem,
@@ -141,9 +142,16 @@ export async function run() {
   );
   equal("one target can connect to Memory and exam practice",
     getLinksForTarget(graph, target.id).length, 3);
-  equal("whole-question lookup does not match a part-specific link",
+  equal("whole-question lookup returns whole-question associations only",
     getLinksForPracticeItem(graph, examQuestion).length, 1);
-  equal("part-level practice lookup is distinct", getLinksForPracticeItem(graph, examPartA).length, 1);
+  equal("part-level lookup includes its own link and whole-question fallback",
+    getLinksForPracticeItem(graph, examPartA).length, 2);
+  equal("question-level aggregation sees whole-question and every part association",
+    getLinksForExamQuestion(graph, { id: "question-1", contentVersion: 2 })
+      .map((link) => link.targetId).sort(),
+    [target.id, target.id, secondTarget.id].sort());
+  equal("a different content version does not inherit version-specific links",
+    getLinksForExamQuestion(graph, { id: "question-1", contentVersion: 3 }).length, 0);
   equal("practice item lookup returns target identity", getTargetsForPracticeItem(graph, memoryCard).map(x => x.id),
     [target.id]);
   equal("all targets retain independent identities", [...graph.targetsById.keys()].sort(),
