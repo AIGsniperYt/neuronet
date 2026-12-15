@@ -464,6 +464,11 @@ export async function run() {
     assert.ok(row.reactivation.triggers.some((trigger) =>
       trigger.type === "observed-deterioration"
     ));
+    const targetDecision = result.targetPriorityShadow.decisions[0];
+    assert.equal(targetDecision.lifecycle.phase, "acquisition");
+    assert.equal(targetDecision.recommendedAction.candidateId, "memory:lifecycle-shadow-card");
+    assert.equal(targetDecision.recommendedAction.fit, "reactivate-target");
+    assert.equal(targetDecision.recommendedAction.reactivationRecommended, true);
 
     assert.equal(result.priorityResolution.method, "within-activity-percentile");
     assert.equal(result.priorityResolution.targetLifecycleAffectsScheduling, false);
