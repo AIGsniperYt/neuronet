@@ -1,0 +1,334 @@
+import assert from "node:assert/strict";
+import {
+  createLearningTargetRecord,
+  createPracticeTargetLink
+} from "../src/tools/learningTargetModel.js";
+import { projectLearningTargetEvidence } from "../src/tools/learningTargetEvidence.js";
+import {
+  resolveLearningTargetPriorities,
+  DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS
+} from "../src/tools/learningTargetPriorityPolicy.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+  try { fn(); passed += 1; console.log("[PASS] " + name); }
+  catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+const now = 1_800_000_000_000;
+function target(id, overrides = {}) {
+  return createLearningTargetRecord({
+    id,
+    subjectId: "biology",
+    kind: "concept",
+    title: id,
+    ...overrides
+  }, { now: 1 });
+}
+function memoryLink(targetId, id, dimension = "retrieval") {
+  return createPracticeTargetLink({
+    targetId,
+    practiceItem: { kind: "memory-card", id },
+    relationship: "practises",
+    dimension
+  }, { now: 2 });
+}
+function examLink(targetId, id, dimension = "application", partId = null) {
+  return createPracticeTargetLink({
+    targetId,
+    practiceItem: {
+      kind: "exam-question",
+      id,
+      ...(partId ? { partId } : {}),
+      contentVersion: 1
+    },
+    relationship: "assesses",
+    dimension
+  }, { now: 3 });
+}
+function project(targets, links, { memory = [], exam = [] } = {}) {
+  return projectLearningTargetEvidence({
+    targets,
+    links,
+    memoryEvidence: memory,
+    examEvidence: exam
+  });
+}
+function candidate(id, practiceItem, overrides = {}) {
+  return { id, practiceItem, ...overrides };
+}
+
+export async function run() {
+  const osmosis = target("biology:osmosis");
+  const cardLink = memoryLink(osmosis.id, "osmosis-card");
+  const examQuestionLink = examLink(osmosis.id, "osmosis-question");
+  const blankProjection = project([osmosis], [cardLink, examQuestionLink]);
+
+  check("exam-first application coverage gap becomes an actionable target recommendation", () => {
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: blankProjection,
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.priorityScore, DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS.applicationCoverageGap);
+    assert.equal(decision.recommendedAction.candidateId, "exam-question:osmosis");
+    assert.equal(decision.recommendedAction.fit, "build-application-evidence");
+    assert.equal(decision.evidenceSignals.applicationCoverageGap, true);
+    assert.match(decision.factors.find((item) => item.name === "applicationCoverageGap").reason, /no recorded application evidence/);
+  });
+
+  check("failed independent retrieval selects a Memory repair action without interpreting it as exam marks", () => {
+    const evidence = project([osmosis], [cardLink, examQuestionLink], {
+      memory: [{
+        id: "memory-fail",
+        occurredAt: now - 1000,
+        target: { kind: "card", id: "osmosis-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "didnt_know", responseTimeMs: 8000 },
+        provenance: { modelVersion: "memory-srs-current" }
+      }]
+    });
+    const result = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      now
+    });
+    const decision = result.decisions[0];
+    assert.equal(decision.evidenceSignals.retrieval.latestGrade, "didnt_know");
+    assert.equal(decision.evidenceSignals.retrieval.repairSignal, true);
+    assert.equal(decision.evidenceSignals.application.latestScoreRatio, null);
+    assert.equal(decision.recommendedAction.fit, "repair-independent-retrieval");
+    assert.equal(decision.recommendedAction.activity, "memory");
+    assert.equal(decision.factors.find((item) => item.name === "repairSignal").contribution, 30);
+  });
+
+  check("low exam marks create a scoped application repair signal", () => {
+    const evidence = project([osmosis], [examQuestionLink], {
+      exam: [{
+        id: "exam-low",
+        occurredAt: now - 500,
+        target: { kind: "exam-question", id: "osmosis-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 1,
+          availableMarks: 4,
+          scoreRatio: 0.25,
+          confidence: 0.9,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.application.latestScoreRatio, 0.25);
+    assert.equal(decision.evidenceSignals.application.repairSignal, true);
+    assert.equal(decision.evidenceSignals.confidence.lowSignal, false);
+    assert.equal(decision.recommendedAction.fit, "repair-application");
+  });
+
+  check("high marks with low confidence trigger verification, not a correctness penalty", () => {
+    const evidence = project([osmosis], [examQuestionLink], {
+      exam: [{
+        id: "exam-low-confidence",
+        occurredAt: now - 500,
+        target: { kind: "exam-question", id: "osmosis-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 4,
+          availableMarks: 4,
+          scoreRatio: 1,
+          confidence: 0.3,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.application.repairSignal, false);
+    assert.equal(decision.evidenceSignals.confidence.value, 0.3);
+    assert.equal(decision.evidenceSignals.confidence.lowSignal, true);
+    assert.equal(decision.recommendedAction.fit, "verify-low-confidence");
+    assert.equal(decision.factors.find((item) => item.name === "uncertainty").contribution, 18);
+  });
+
+  check("unknown marks and confidence remain unknown and do not trigger fabricated weakness", () => {
+    const evidence = project([osmosis], [examQuestionLink], {
+      exam: [{
+        id: "exam-unmarked",
+        occurredAt: now - 500,
+        target: { kind: "exam-question", id: "osmosis-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: null,
+          availableMarks: null,
+          scoreRatio: null,
+          confidence: null,
+          markingStatus: "unmarked",
+          markingSource: "unknown"
+        },
+        parts: []
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [examQuestionLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.application.latestScoreRatio, null);
+    assert.equal(decision.evidenceSignals.application.repairSignal, false);
+    assert.equal(decision.evidenceSignals.confidence.value, null);
+    assert.equal(decision.evidenceSignals.confidence.lowSignal, false);
+    assert.equal(decision.priorityScore, 0);
+  });
+
+  check("whole-question mapping supports parts but part mappings stay isolated", () => {
+    const targetA = target("biology:whole");
+    const targetB = target("biology:part-a");
+    const whole = examLink(targetA.id, "multi-part-question", "application");
+    const partA = examLink(targetB.id, "multi-part-question", "understanding", "a");
+    const result = resolveLearningTargetPriorities({
+      targets: [targetA, targetB],
+      links: [whole, partA],
+      evidenceProjection: project([targetA, targetB], [whole, partA]),
+      practiceCandidates: [
+        candidate("q-whole", { kind: "exam-question", id: "multi-part-question", contentVersion: 1 }),
+        candidate("q-part-a", { kind: "exam-question", id: "multi-part-question", partId: "a", contentVersion: 1 }),
+        candidate("q-part-b", { kind: "exam-question", id: "multi-part-question", partId: "b", contentVersion: 1 })
+      ],
+      now
+    });
+    const a = result.decisions.find((item) => item.targetId === targetA.id);
+    const b = result.decisions.find((item) => item.targetId === targetB.id);
+    assert.deepEqual(a.alternatives.map((item) => item.candidateId).sort(), ["q-part-a", "q-part-b"]);
+    assert.equal(a.recommendedAction.candidateId, "q-whole");
+    assert.deepEqual(b.alternatives.map((item) => item.candidateId), []);
+    assert.equal(b.recommendedAction.candidateId, "q-part-a");
+    assert.equal(result.unmappedCandidateCount, 1);
+  });
+
+  check("due, user-selected and future-obligation factors remain independently explainable", () => {
+    const targetA = target("biology:urgent");
+    const targetB = target("biology:ordinary");
+    const linkA = examLink(targetA.id, "urgent-question");
+    const linkB = examLink(targetB.id, "ordinary-question");
+    const result = resolveLearningTargetPriorities({
+      targets: [targetA, targetB],
+      links: [linkA, linkB],
+      evidenceProjection: project([targetA, targetB], [linkA, linkB]),
+      practiceCandidates: [
+        candidate("urgent", { kind: "exam-question", id: "urgent-question", contentVersion: 1 }, {
+          dueAt: now - 100,
+          isDue: true,
+          futureObligation: true,
+          userSelected: true
+        }),
+        candidate("ordinary", { kind: "exam-question", id: "ordinary-question", contentVersion: 1 })
+      ],
+      now
+    });
+    assert.equal(result.decisions[0].targetId, targetA.id);
+    assert.equal(result.decisions[0].priorityScore, 280);
+    assert.deepEqual(result.decisions[0].factors.filter((item) => item.value).map((item) => item.name),
+      ["userSelected", "futureObligation", "due"]);
+    assert.equal(result.decisions[0].recommendedAction.fit, "continue-unresolved-work");
+  });
+
+  check("archived targets are excluded from actionable decisions and counted transparently", () => {
+    const archived = target("biology:archived", { status: "archived" });
+    const link = examLink(archived.id, "archived-question");
+    const result = resolveLearningTargetPriorities({
+      targets: [archived],
+      links: [link],
+      evidenceProjection: project([archived], [link]),
+      practiceCandidates: [
+        candidate("archived-q", { kind: "exam-question", id: "archived-question", contentVersion: 1 })
+      ],
+      now
+    });
+    assert.equal(result.targetCount, 0);
+    assert.equal(result.inactiveTargetCount, 1);
+    assert.equal(result.actionableTargetCount, 0);
+  });
+
+  check("resolver is deterministic and does not mutate target, links, or candidates", () => {
+    const targets = [osmosis];
+    const links = [cardLink, examQuestionLink];
+    const candidates = [
+      candidate("q", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 }),
+      candidate("card", { kind: "memory-card", id: "osmosis-card" })
+    ];
+    const before = JSON.stringify({ targets, links, candidates, blankProjection });
+    const first = resolveLearningTargetPriorities({
+      targets, links, evidenceProjection: blankProjection, practiceCandidates: candidates, now
+    });
+    const second = resolveLearningTargetPriorities({
+      targets: [...targets].reverse(),
+      links: [...links].reverse(),
+      evidenceProjection: blankProjection,
+      practiceCandidates: [...candidates].reverse(),
+      now
+    });
+    assert.deepEqual(first, second);
+    assert.equal(JSON.stringify({ targets, links, candidates, blankProjection }), before);
+    assert.equal(first.scoreMeaning, "decision priority only; not mastery or competence");
+  });
+
+  check("invalid IDs, duplicate candidate IDs and invalid parameters are rejected", () => {
+    assert.throws(() => resolveLearningTargetPriorities({
+      targets: [osmosis], links: [cardLink], practiceCandidates: [{ practiceItem: { kind: "memory-card", id: "osmosis-card" } }], now
+    }), /stable id/);
+    assert.throws(() => resolveLearningTargetPriorities({
+      targets: [osmosis], links: [cardLink], practiceCandidates: [
+        candidate("duplicate", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("duplicate", { kind: "memory-card", id: "osmosis-card" })
+      ], now
+    }), /Duplicate practice candidate ID/);
+    assert.throws(() => resolveLearningTargetPriorities({
+      targets: [osmosis], links: [cardLink], practiceCandidates: [], weights: { due: -1 }, now
+    }), /finite non-negative/);
+    assert.throws(() => resolveLearningTargetPriorities({
+      targets: [osmosis], links: [cardLink], practiceCandidates: [], thresholds: { lowConfidence: 2 }, now
+    }), /between zero and one/);
+  });
+
+  console.log("\nShared target priority policy tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}
