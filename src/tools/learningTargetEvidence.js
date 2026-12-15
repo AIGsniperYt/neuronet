@@ -66,6 +66,7 @@ function memoryNativeEvidence(event) {
   const outcome = event.outcome || {};
   return {
     modelVersion: event.provenance?.modelVersion ?? null,
+    sessionId: event.sessionId ?? null,
     actionType: event.action?.type ?? null,
     grade: outcome.grade ?? null,
     responseTimeMs: outcome.responseTimeMs ?? null,
@@ -80,6 +81,7 @@ function examQuestionNativeEvidence(event) {
   const outcome = event.outcome || {};
   return {
     modelVersion: event.modelVersion ?? null,
+    sessionId: event.sessionId ?? null,
     questionVersion: event.questionVersion,
     attempt: plainClone(event.attempt || {}),
     marks: {
@@ -102,6 +104,7 @@ function examPartNativeEvidence(event, part) {
   const outcome = event.outcome || {};
   return {
     modelVersion: event.modelVersion ?? null,
+    sessionId: event.sessionId ?? null,
     questionVersion: event.questionVersion,
     attempt: plainClone(event.attempt || {}),
     part: {
