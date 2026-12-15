@@ -428,7 +428,7 @@ A candidate with no confirmed target link is counted as unmapped by this policy.
 |---|---|---|
 | Latest Memory retrieval is "kinda" or "didnt_know" | A Memory retrieval repair opportunity | Exam marks or proof that a whole topic is weak |
 | Latest marked exam result for a linked dimension is below 0.75 of available marks | A possible repair opportunity in that exact dimension | A universal mastery percentage |
-| Latest recorded exam confidence is below 0.60 | A reason to verify the answer with another exam question | An incorrect answer or low marks |
+| Latest recorded exam confidence is below 0.60 | A reason to verify the same mapped dimension with another linked exam question | An incorrect answer, low marks or a reason to practise an unrelated dimension |
 | No exam attempt is linked to the application dimension, but an application-linked question is available | An opportunity to gather the first application attempt | Evidence that application ability is poor |
 | A linked item is due | A due practice opportunity | Proof of forgetting by itself |
 | A linked item is marked as unfinished work from an earlier session | Work that should be carried forward | A new learner weakness |
@@ -436,7 +436,7 @@ A candidate with no confirmed target link is counted as unmapped by this policy.
 
 The 0.75 mark-ratio and 0.60 confidence cut-offs are **provisional engineering settings**, not research-established boundaries. The comparison is strict: a score ratio of exactly 0.75 is not below 0.75, and confidence of exactly 0.60 is not below 0.60. Missing marks and missing confidence remain unknown.
 
-The policy checks the latest available exam result separately for each target dimension. It does not average different dimensions together. Memory grades are read only from Memory events; exam marks are read only from exam events. For example, a Memory card linked to the application dimension does not count as an exam application attempt. An exam question linked to retrieval can provide a marked exam result in that dimension, but it does not become a Memory recall grade.
+The policy checks the latest available exam result separately for each target dimension. It does not average different dimensions together. Low confidence is also tied to the dimension where it was recorded: it can raise the verification factor only when a linked exam question for that same dimension is available. Memory grades are read only from Memory events; exam marks are read only from exam events. For example, a Memory card linked to the application dimension does not count as an exam application attempt. An exam question linked to retrieval can provide a marked exam result in that dimension, but it does not become a Memory recall grade.
 
 **How the target priority score is calculated**
 
@@ -448,7 +448,7 @@ Each factor contributes its weight when its condition is true; otherwise it cont
 | Unfinished work | 125 | A linked practice item is still owed from an earlier session |
 | Due | 55 | At least one linked practice item is due now |
 | Repair opportunity | 30 | A relevant source-native repair signal and a matching practice action are both available |
-| Low confidence | 18 | Low confidence was recorded and a linked exam question is available to verify it |
+| Low confidence | 18 | Low confidence was recorded and a linked exam question for that same dimension is available to verify it |
 | Application coverage gap | 45 | No exam attempt is linked to application, and an application-linked exam question is available |
 
 These numbers are weights in a decision score. They are not marks, percentages, minutes or estimates of mastery. The software can prove that it applies the values consistently; it cannot prove that the chosen values lead to better learning. They must be compared with simpler policies and adjusted only when results justify it.
