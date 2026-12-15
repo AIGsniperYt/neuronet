@@ -141,10 +141,12 @@ export async function run() {
 
   check("the fitted hazard and half-life are finite and have the expected units", () => {
     const observations = [
-      ...[day, day, 2 * day, 1.5 * day].map((durationMs) => ({
+      ...[day, day, 2 * day, 1.5 * day].map((durationMs, index) => ({
+        id: "success-" + index,
         type: "right-censored", durationMs, weight: 1
       })),
-      ...[0.8 * day, 1.2 * day, 1.8 * day, 2.2 * day].map((upperBoundMs) => ({
+      ...[0.8 * day, 1.2 * day, 1.8 * day, 2.2 * day].map((upperBoundMs, index) => ({
+        id: "failure-" + index,
         type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs, weight: 1
       }))
     ];
@@ -156,25 +158,32 @@ export async function run() {
     assert.ok(model.halfLifeMs > 0 && Number.isFinite(model.halfLifeMs));
     assert.equal(model.rightCensoredCount, 4);
     assert.equal(model.intervalFailureCount, 4);
+    assert.deepEqual(model.observationReferences, [
+      "success-0", "success-1", "success-2", "success-3",
+      "failure-0", "failure-1", "failure-2", "failure-3"
+    ]);
     assert.ok(Math.abs(model.halfLifeMs - Math.log(2) / model.ratePerMs) < 1e-6);
   });
 
   check("a pooled hazard regularises sparse target evidence without discarding it", () => {
     const pooled = fitExponentialRecallModel([
-      { type: "right-censored", durationMs: day, weight: 1 },
-      { type: "right-censored", durationMs: 2 * day, weight: 1 },
-      { type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: day, weight: 1 },
-      { type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: 1.5 * day, weight: 1 }
+      { id: "pooled-success-a", type: "right-censored", durationMs: day, weight: 1 },
+      { id: "pooled-success-b", type: "right-censored", durationMs: 2 * day, weight: 1 },
+      { id: "pooled-failure-a", type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: day, weight: 1 },
+      { id: "pooled-failure-b", type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: 1.5 * day, weight: 1 }
     ]);
     const target = fitExponentialRecallModel([
-      { type: "right-censored", durationMs: 8 * day, weight: 1 }
+      { id: "target-sparse-success", type: "right-censored", durationMs: 8 * day, weight: 1 }
     ], { priorModel: pooled });
     assert.ok(target);
     assert.equal(target.fitScope, "target-shrunk-to-pooled");
     assert.equal(target.observationCount, 1);
     assert.equal(target.priorRatePerMs, pooled.ratePerMs);
     assert.ok(target.ratePerMs > 0);
-    assert.ok(target.priorObservationReferences.length > 0);
+    assert.deepEqual(target.observationReferences, ["target-sparse-success"]);
+    assert.deepEqual(target.priorObservationReferences, [
+      "pooled-success-a", "pooled-success-b", "pooled-failure-a", "pooled-failure-b"
+    ]);
   });
 
   check("a forecast uses only evidence available by predictedAt and falls with a longer horizon", () => {
