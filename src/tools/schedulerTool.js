@@ -18,6 +18,35 @@ import {
   getLearningSessionProgress
 } from "./learningSessionLifecycle.js";
 
+function summarizeTargetPriorityAction(action) {
+  if (!action) return null;
+  return {
+    candidateId: action.candidateId,
+    practiceItem: { ...action.practiceItem },
+    activity: action.activity,
+    fit: action.fit,
+    fitReason: action.fitReason,
+    fitRank: action.fitRank,
+    linkedDimensions: [...action.linkedDimensions],
+    associations: (action.associations || []).map((association) => ({
+      id: association.id,
+      relationship: association.relationship,
+      dimension: association.dimension ?? null,
+      practiceItem: association.practiceItem ? { ...association.practiceItem } : null,
+      provenance: association.provenance || "unknown"
+    })),
+    linkIds: [...action.linkIds],
+    dueAt: action.dueAt ?? null,
+    isDue: action.isDue === true,
+    futureObligation: action.futureObligation === true,
+    userSelected: action.userSelected === true,
+    sourceSelectionReason: action.sourceSelectionReason ?? null,
+    sourcePriorityScore: Number.isFinite(action.sourcePriorityScore)
+      ? action.sourcePriorityScore
+      : null
+  };
+}
+
 export async function initSchedulerTool(deps = {}, context = {}) {
   const {
     getSubjects,
@@ -1062,9 +1091,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               scoreMeaning: plan.targetPriorityShadow.scoreMeaning,
               weights: { ...plan.targetPriorityShadow.weights },
               thresholds: { ...plan.targetPriorityShadow.thresholds },
+              note: plan.targetPriorityShadow.note,
+              candidateCount: plan.targetPriorityShadow.candidateCount,
               targetCount: plan.targetPriorityShadow.targetCount,
               actionableTargetCount: plan.targetPriorityShadow.actionableTargetCount,
               unmappedCandidateCount: plan.targetPriorityShadow.unmappedCandidateCount,
+              inactiveTargetCount: plan.targetPriorityShadow.inactiveTargetCount,
               decisions: plan.targetPriorityShadow.decisions.map((decision) => ({
                 targetId: decision.targetId,
                 subjectId: decision.subjectId,
@@ -1072,14 +1104,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 priorityScore: decision.priorityScore,
                 factors: decision.factors.map((factor) => ({ ...factor })),
                 evidenceSignals: JSON.parse(JSON.stringify(decision.evidenceSignals)),
-                recommendedAction: decision.recommendedAction ? {
-                  candidateId: decision.recommendedAction.candidateId,
-                  activity: decision.recommendedAction.activity,
-                  fit: decision.recommendedAction.fit,
-                  fitRank: decision.recommendedAction.fitRank,
-                  linkedDimensions: [...decision.recommendedAction.linkedDimensions],
-                  linkIds: [...decision.recommendedAction.linkIds]
-                } : null
+                availableActionSignals: { ...decision.availableActionSignals },
+                candidateCount: decision.candidateCount,
+                recommendedAction: summarizeTargetPriorityAction(decision.recommendedAction),
+                alternatives: decision.alternatives.map(summarizeTargetPriorityAction)
               }))
             } : null,
             candidateCounts: { ...plan.candidateCounts },
