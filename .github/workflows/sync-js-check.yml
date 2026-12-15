@@ -143,7 +143,7 @@ jobs:
       - name: Install Playwright and Chromium
         run: |
           python -m pip install --disable-pip-version-check playwright==1.57.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
       - name: Exercise account lifecycle in a real browser
         run: python tests/browser/account_lifecycle.py
       - name: Exercise shared learning-target mapping in a real browser
