@@ -3,6 +3,35 @@
 **Status:** Frontend draft PR #24 contains the exam-question evidence workflow, dedicated Scheduler v1, executable finite mixed-session controller, account-owned resumable sessions, factor-level decision diagnostics, historical capacity evidence, future-obligation reallocation and portable audit export. The question-attempt confidence prompt now defaults to `Not recorded` and stores confidence independently of marks. An experimental exponential-survival retention predictor and item-local calibration loop are integrated into Scheduler first-pass events, but are not validated and do not affect live SRS. The full rolling-horizon Scheduler, shared learning-target model, fixed-calendar integration, custom/full-paper workflows and live cloud round-trip remain outstanding. Frontend workflow #49600198628 passed on code head `c818084b1c1cab67b002bbd56eecbedb0cd1e31b`, including model/schema, IndexedDB recovery/cross-tab and real-browser account/Scheduler acceptance. Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04 builds. Subsequent frontend PR branch commits are documentation-only; the implementation code remains at the verified code head stated above. Backend PR #10 workflow #49601024592 passed on head `1cd6643b8f93c29ea61bc9bd93a006e1c777ddd7`; its documentation distinguishes the deployed eleven-collection contract from the intended fourteen-collection paired release. Both PRs remain drafts; no merge, deployment or live remote round-trip is claimed. The deployed application still follows `main`, so Scheduler is not yet visible in the live app.  
 **Date:** 2026-12-15
 
+## 0. How developer documentation should explain NeuroNet
+
+**The algorithms may be sophisticated; the explanations should be easy to follow.** Developer documentation is for understanding and maintaining the system, not for proving how technical its author can sound. Precision and readability are both requirements. Do not remove important distinctions to make a description shorter; explain those distinctions in ordinary language.
+
+Use these rules whenever documenting a policy, model, data contract, implementation or design decision:
+
+1. **Lead with the plain-English meaning.** Say what the part of NeuroNet does and why it exists before introducing internal names, equations or implementation details.
+2. **Use a technical term only when it adds precision.** Define it the first time it appears, in the same paragraph. Prefer “the latest recorded result” to “terminal observation”, “items waiting to be practised” to “obligation queue”, and “the information available when the decision was made” to “decision-time context”, unless the technical term is genuinely needed.
+3. **Explain the actual rule, not just its label.** For a policy, show its inputs, conditions, outcome and reason. A table with “When this happens / NeuroNet does this / Why” is often clearer than several dense paragraphs.
+4. **Use a small concrete example.** Show realistic Memory and exam examples where they clarify the rule. Explain what the example demonstrates and what it does *not* prove.
+5. **Keep different kinds of information distinct.** Label observed results, learner-reported confidence, model estimates, policy decisions and developer opinions. Never describe an estimate as a fact or a confidence rating as correctness.
+6. **Explain numbers fully.** State units, the meaning of a score, how a threshold is used, whether a weight is provisional or validated, and what happens at the boundary. Never present unexplained constants as though they were scientific truths.
+7. **Describe missing information honestly.** Say “unknown” or “not recorded” where appropriate. Explain what the system does when evidence is missing; do not quietly substitute zero, an average or an invented default.
+8. **Separate the idea from the current implementation.** Mark each important behaviour as *designed*, *implemented*, *tested*, *empirically validated* or *deployed*. A passing software test proves that code follows a rule; it does not prove that the rule is educationally optimal.
+9. **Make limitations visible.** Say what the rule does not consider yet, what it assumes, where it may be wrong and what evidence would justify changing it.
+10. **Keep paragraphs focused.** One main idea per paragraph. Use headings, short lists, tables, diagrams and a small glossary when they genuinely make the logic easier to navigate. Do not replace an explanation with unexplained abbreviations or a wall of terminology.
+
+A useful standard for every important algorithm section is:
+
+- **Purpose:** what problem this part solves.
+- **Inputs:** what information it reads, including what can be missing.
+- **Rule:** the conditions and calculations, in the order they are applied.
+- **Result:** what NeuroNet returns or changes.
+- **Example:** one ordinary scenario and its outcome.
+- **Boundaries:** what it does not infer or decide.
+- **Evidence and status:** tests, validation and deployment state, clearly separated.
+
+Custom analogies are welcome when they illuminate the idea. State where an analogy stops matching the real system; an analogy must never replace the actual rule. The goal is faithful understanding, not watered-down logic and not academic-sounding prose.
+
 ## 1. Product scope
 
 NeuroNet is fundamentally an **exam-practice and learning-performance system**. It was not conceived as a conventional flashcard app with exam questions added later. The default learning philosophy is to put effort into answering questions, applying knowledge, diagnosing lost marks and improving performance. Compact Memory/recall prompts are supporting methods when they genuinely help acquire, repair or consolidate the knowledge needed to answer questions.
