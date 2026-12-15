@@ -1067,6 +1067,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               memoryPriority: 1,
               examQuestionSelection: 1,
               learningTargetPriority: plan.targetPriorityShadow?.policyVersion ?? null,
+              learningTargetLifecycle: plan.targetLifecycleShadow?.policyVersion ?? null,
               microSessionAllocation: 1,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
@@ -1108,6 +1109,27 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 candidateCount: decision.candidateCount,
                 recommendedAction: summarizeTargetPriorityAction(decision.recommendedAction),
                 alternatives: decision.alternatives.map(summarizeTargetPriorityAction)
+              }))
+            } : null,
+            targetLifecycleShadow: plan.targetLifecycleShadow ? {
+              policyVersion: plan.targetLifecycleShadow.policyVersion,
+              executionMode: plan.targetLifecycleShadow.executionMode,
+              affectsLiveScheduling: plan.targetLifecycleShadow.affectsLiveScheduling,
+              thresholds: { ...plan.targetLifecycleShadow.thresholds },
+              note: plan.targetLifecycleShadow.note,
+              targetCount: plan.targetLifecycleShadow.targetCount,
+              reactivationTargetCount: plan.targetLifecycleShadow.reactivationTargetCount,
+              rejectedSignalCount: plan.targetLifecycleShadow.rejectedSignalCount,
+              rejectedSignals: plan.targetLifecycleShadow.rejectedSignals.map((signal) => ({ ...signal })),
+              profiles: plan.targetLifecycleShadow.profiles.map((profile) => ({
+                targetId: profile.targetId,
+                subjectId: profile.subjectId,
+                title: profile.title,
+                phase: profile.phase,
+                phaseReason: profile.phaseReason,
+                dimensions: [...profile.dimensions],
+                dimensionProfiles: JSON.parse(JSON.stringify(profile.dimensionProfiles)),
+                reactivation: JSON.parse(JSON.stringify(profile.reactivation))
               }))
             } : null,
             candidateCounts: { ...plan.candidateCounts },
