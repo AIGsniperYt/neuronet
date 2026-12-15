@@ -6291,7 +6291,7 @@ export function deleteLearningTarget(id) {
         emitDBChange({ type: "delete-learning-target", store: "learningTargets", ids: [targetId] });
         const linkIds = (linkRequest.result || []).map((link) => link.id);
         if (linkIds.length) emitDBChange({
-          type: "bulk-upsert-learning-target-link",
+          type: "delete-learning-target-link",
           store: "learningTargetLinks",
           ids: linkIds
         });
