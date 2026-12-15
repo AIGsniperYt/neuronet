@@ -229,6 +229,20 @@ export async function run() {
     assert.equal(profile(result, retrieval.id).dimensionProfiles.retrieval.successfulSessionCount, 2);
   });
 
+  check("a confident Memory grade on a non-retrieval action does not establish independent retrieval", () => {
+    const result = evaluate(
+      [retrieval],
+      [links[0]],
+      [memoryEvent("recognition-easy", "recognition-session", base, "retrieval-card", "easy", {
+        action: { type: "recognition" }
+      })]
+    );
+    const dimension = profile(result, retrieval.id).dimensionProfiles.retrieval;
+    assert.equal(dimension.phase, "acquisition");
+    assert.equal(dimension.successfulSessionCount, 0);
+    assert.equal(dimension.independentSuccessObservationCount, 0);
+  });
+
   check("an exam question succeeds independently only when it was unseen and marked", () => {
     const result = evaluate(
       [exam],
@@ -313,8 +327,8 @@ export async function run() {
       [],
       [examEvent("multi-part-attempt", "multi-part-session", base, "multi-part-question", {
         parts: [
-          { partId: "a", awardedMarks: 3, availableMarks: 4 },
-          { partId: "b", awardedMarks: 2, availableMarks: 4 }
+          { partId: "a", awardedMarks: 4, availableMarks: 4 },
+          { partId: "b", awardedMarks: 3, availableMarks: 4 }
         ]
       })]
     );
@@ -325,9 +339,10 @@ export async function run() {
   });
 
   check("a target with retrieval and application links stays at its least advanced dimension", () => {
+    const retrievalLink = memoryLink(application.id, "application-card", "retrieval");
     const result = evaluate(
       [application],
-      [links[1], links[2]],
+      [retrievalLink, links[2]],
       [
         memoryEvent("app-target-memory-1", "app-session-1", base, "application-card"),
         memoryEvent("app-target-memory-2", "app-session-2", base + day, "application-card"),
@@ -336,6 +351,7 @@ export async function run() {
       []
     );
     const row = profile(result, application.id);
+    assert.equal(row.dimensionProfiles.retrieval.phase, "maintenance");
     assert.equal(row.dimensionProfiles.application.phase, "acquisition");
     assert.equal(row.phase, "acquisition");
     assert.equal(row.dimensionProfiles.application.successfulSessionCount, 0);
@@ -463,6 +479,25 @@ export async function run() {
     );
     assert.equal(profile(result, dependent.id).reactivation.active, true);
     assert.equal(profile(result, dependent.id).reactivation.triggers[0].type, "weak-prerequisite");
+  });
+
+  check("a weak-prerequisite signal is rejected when its prerequisite target is missing", () => {
+    const result = evaluate(
+      [retrieval],
+      [links[0]],
+      [],
+      [],
+      [{
+        id: "missing-prerequisite",
+        targetId: retrieval.id,
+        type: "weak-prerequisite",
+        prerequisiteTargetId: "biology:does-not-exist",
+        prerequisitePhase: "acquisition"
+      }]
+    );
+    assert.equal(profile(result, retrieval.id).reactivation.active, false);
+    assert.equal(result.rejectedSignals.length, 1);
+    assert.match(result.rejectedSignals[0].reason, /existing active prerequisite target/);
   });
 
   check("consequential content changes require a reference and explanation", () => {
