@@ -460,15 +460,23 @@ Within each target, candidates are ranked by the following fit order. A candidat
 | Order | Recommended action | When it applies |
 |---:|---|---|
 | 1 | Continue unfinished work | The item is carried forward from an unfinished session |
-| 2 | Repair Memory retrieval | A linked Memory retrieval was partial or unsuccessful |
-| 3 | Repair the specific exam dimension | The latest marked result for that linked dimension is below the provisional threshold |
+| 2 | Revisit an active reactivation | The reactivation reason matches this item's source and mapped dimension; general external reassessment signals may apply to all linked practice |
+| 3 | Repair a specific weakness | A linked Memory retrieval was partial/unsuccessful, or the latest marked exam result for this dimension is below the provisional threshold |
 | 4 | Verify low confidence | Confidence is low and a linked exam question is available |
 | 5 | Gather application evidence | No application attempt exists and a question is explicitly linked to application |
 | 6 | Do due practice | The linked item is due |
-| 7 | Prefer exam practice | An exam question is available and no higher fit applies |
-| 8 | Use supporting Memory practice | A Memory item is available and no higher fit applies |
+| 7 | Build evidence during acquisition | The item's mapped dimension has no qualifying independent success yet |
+| 8 | Strengthen evidence during consolidation | Independent success has begun, but the maintenance requirement has not yet been met |
+| 9 | Prefer exam practice | The linked exam question is available and no higher fit applies |
+| 10 | Use supporting Memory practice | The linked Memory item is available and no higher fit applies |
 
 The seven dimensions—understanding, retrieval, application, analysis/evaluation, transfer, retention and fluency—keep their own exam outcomes. A weak result in understanding recommends an understanding repair; it is not relabelled as an application problem.
+
+The resolver also reads the lifecycle assessment for the target. It uses the stage for the **particular dimension linked to the candidate**, not a blanket target-wide stage. A Memory action can build or strengthen retrieval evidence; an exam action can do the same for its own linked exam dimension. A target may therefore be in acquisition overall because application is still new, while its Memory retrieval action is already in maintenance.
+
+These stage-based action labels are used only after unfinished work, matched reactivation, specific repair, confidence checking, application coverage and due status have been considered. They do not add another number to the target priority score. The score remains the sum of the six explicit factors in the table above; lifecycle affects which action fits, not how many points the target receives.
+
+A source- and dimension-specific reactivation signal promotes only a candidate from the matching source and dimension. For example, a failed Memory retrieval can promote the linked Memory retrieval item without automatically promoting an unrelated exam question. The action record keeps the reactivation reason and the underlying lifecycle stage so the decision can be inspected.
 
 A whole-question candidate can be matched to associations on any of its question parts, because the question contains those parts. A candidate for one specific part can use that part's own association and an applicable whole-question association, but it cannot inherit a link belonging to a sibling part. Content-version links remain tied to the version they describe.
 
@@ -488,7 +496,7 @@ This does not mean Memory is always preferred to exam practice. It means the cur
 
 **Shadow mode and saved explanations**
 
-The resolver currently runs alongside the existing Scheduler policy. Its output is labelled shadow; it is recorded in the saved session decision snapshot with its version, weights, thresholds, factor explanations, evidence references, recommended action and alternatives. It does not reorder the live session. The existing within-activity percentile ranking and provisional +0.08 exam adjustment still control the actual session order.
+The resolver currently runs alongside the existing Scheduler policy. Its output is labelled shadow; it is recorded in the saved session decision snapshot with its version, weights, thresholds, factor explanations, evidence references, lifecycle stages, reactivation reasons, recommended action and alternatives. It does not reorder the live session. The existing within-activity percentile ranking and provisional +0.08 exam adjustment still control the actual session order.
 
 This gives us a direct comparison on the same candidate pool: what the current Scheduler selected, what the target-aware policy would have recommended, and the evidence and rules behind any disagreement. A mismatch is a review point, not proof that either policy is correct.
 
@@ -498,7 +506,7 @@ This gives us a direct comparison on the same candidate pool: what the current S
 - The resolver does not yet balance breadth across a large topic, taught/covered scope or the learner's chosen topic scope independently of the Scheduler's candidate filters.
 - It does not yet account for the full retention forecast, forgetting risk or the daily cognitive-capacity model.
 - It uses the latest marked result for each dimension; it does not yet require a repeated pattern before suggesting repair.
-- It does not yet change acquisition, consolidation, maintenance or reactivation states.
+- It uses the diagnostic lifecycle result to describe the candidate's phase and guide action fit, but it does not change phases itself or create/dismiss reactivation obligations.
 - The weights and thresholds have not been validated against learner outcomes.
 
 The scenario and weight-sensitivity tests are software simulations. They check the rules, boundaries and repeatability; they are not empirical evidence that this policy improves exam results.
@@ -573,7 +581,7 @@ A reactivation report includes its reason and evidence references, while retaini
 
 **Shadow integration and limits**
 
-The lifecycle policy is now called by Scheduler alongside the target/action priority policy. Scheduler stores the policy version, thresholds, per-dimension stages, overall stage and any reactivation reasons in the session decision snapshot. It is marked as diagnostic and does not change session order, due dates, Memory SRS or review intervals.
+The lifecycle policy is now called by Scheduler before the target/action priority policy. Its per-dimension stages are passed into the resolver so the recommended practice action can fit acquisition, consolidation, maintenance or a matching reactivation reason. Scheduler stores both the lifecycle profile and the lifecycle-aware action explanations in the session decision snapshot. Both policies are still diagnostic: they do not change session order, due dates, Memory SRS or review intervals.
 
 This first version does not yet:
 - automatically create or retire reactivation obligations in the Scheduler;
