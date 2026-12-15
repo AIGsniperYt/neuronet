@@ -772,14 +772,15 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               <input id="eqPlannedDuration" name="plannedDurationMinutes" type="number" min="0.5" step="0.5" value="${coldFirstEligible && question.totalMarks != null ? esc(question.totalMarks) : ""}" placeholder="Adjust the time target">
               <small>Initial guide for a cold first attempt: one minute per mark. Adjust it to suit the question.</small>
             </label>
-            <label>Confidence
+            <label>Confidence before checking the mark scheme
               <select id="eqConfidence" name="confidence">
-                <option value="">Not recorded</option>
+                <option value="" selected>Not recorded</option>
                 <option value="0.25">Low</option>
-                <option value="0.5" selected>Moderate</option>
+                <option value="0.5">Moderate</option>
                 <option value="0.75">High</option>
                 <option value="1">Very high</option>
               </select>
+              <small>How sure did you feel when you finished answering? Record it before checking the mark scheme where possible; leave it unrecorded rather than guess.</small>
             </label>
           </div>
           ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks</h4>' + parts.map((part, index) => `
