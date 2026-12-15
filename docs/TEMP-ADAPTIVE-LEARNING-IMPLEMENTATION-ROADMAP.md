@@ -644,15 +644,18 @@ This is a central original algorithmic objective; it must not be displaced indef
 ## Phase 3 — formalise the learning lifecycle and mastery evidence
 
 - [x] Agree the high-level meaning of acquisition, consolidation, maintenance and temporary reactivation; phases are revisitable, not permanent one-way stages.
-- [ ] Define evidence thresholds for transitions, distinguishing exposure, attempt, correction, independent success, repeated success, durability and transfer.
-- [ ] Reconcile question-level provisional/repeatably-secure labels with a target-level evidence profile; avoid declaring a whole topic mastered from one question.
+- [x] Define provisional operational evidence thresholds: Memory independent retrieval uses an easy grade; independent exam success requires an unseen marked result at/above 0.75; maintenance requires three distinct successful sessions spanning at least 48 hours. These are configurable and not empirically validated.
+- [ ] Reconcile question-level provisional/repeatably-secure labels with the target-level per-dimension phase; avoid declaring a whole topic mastered from one question.
 - [x] Agree that new information or a consequential relationship/content correction can create a reasoned reactivation candidate.
-- [ ] Implement deterministic reactivation trigger/priority matrices for observed deterioration, predicted risk, prerequisite weakness and consequential knowledge changes.
-- [ ] Ensure reactivation preserves prior successes, records its reason, avoids duplicate obligations and returns the target to the evidence-appropriate phase after repair.
+- [x] Implement a deterministic diagnostic reactivation matrix for later weaker outcomes after prior success, explicit weak-prerequisite signals, validated retention-risk signals, consequential content changes and learner-requested reassessment. Unvalidated retention estimates and generic tag changes are rejected.
+- [x] Keep reactivation as a temporary overlay with reason/evidence references and the underlying return phase intact; a later successful outcome can clear an observed-deterioration signal. Persistent obligations and cross-tool deduplication are still open.
+- [x] Build a deterministic, read-only lifecycle assessment from canonical target evidence; report acquisition, consolidation and maintenance separately for each mapped dimension, with the overall target taking the least advanced mapped stage.
 - [x] Preserve marks/parts/skills separately from Memory grades; the shared learning layer must interpret them together without erasing source meanings.
 - [ ] Separate unique coverage, attempt totals, maintenance activity, mastery evidence and transfer in summaries.
 
 **Exit:** state transitions have precise meanings and are tested against difficult edge cases.
+
+**Current lifecycle implementation:** src/tools/learningTargetLifecyclePolicy.js is a pure, diagnostic policy. It is connected to Scheduler and its per-dimension stages/reactivation triggers are saved in the session decision snapshot. It does not automatically change scheduling or live SRS. The configurable defaults (0.75 exam score ratio; three successful sessions over at least 48 hours) are provisional. The deterministic policy suite covers distinct sessions, same-session duplicates, part marks, unknown data, source-specific deterioration, temporary reactivation and signal validation.
 
 ## Phase 4 — develop cognitive capacity and workload regulation
 
