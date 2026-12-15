@@ -141,7 +141,9 @@ function classifyAttempt(attempt, thresholds) {
   }
 
   const native = attempt.nativeEvidence;
-  const marking = plainObject(native.marking);
+  const marking = plainObject(
+    native.marking || native.questionLevelSignals?.marking
+  );
   const ratio = examAttemptRatio(attempt);
   if (marking.status === "unknown" || marking.status === "unmarked" || ratio === null) {
     return "unknown";
