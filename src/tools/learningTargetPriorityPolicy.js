@@ -1,4 +1,5 @@
 import {
+  getLinksForExamQuestion,
   getLinksForPracticeItem,
   indexLearningTargets
 } from "./learningTargetModel.js";
@@ -211,6 +212,19 @@ function normalizePracticeCandidate(candidate) {
   };
 }
 
+function getLinksForCandidate(graph, candidate) {
+  if (candidate.activity === "exam-question" && candidate.practiceItem.partId == null) {
+    // A whole-question practice action can cover targets linked to any of its
+    // parts. Part-specific actions remain restricted to their own part plus
+    // an applicable whole-question association.
+    return getLinksForExamQuestion(graph, {
+      id: candidate.practiceItem.id,
+      contentVersion: candidate.practiceItem.contentVersion ?? null
+    });
+  }
+  return getLinksForPracticeItem(graph, candidate.practiceItem);
+}
+
 function linkDimensions(links, targetId) {
   return [...new Set(links
     .filter((link) => link.targetId === targetId)
@@ -275,6 +289,7 @@ function buildTargetActions(target, candidateLinks, signals, now) {
         id: link.id,
         relationship: link.relationship,
         dimension: link.dimension ?? null,
+        practiceItem: { ...link.practiceItem },
         provenance: link.provenance?.kind ?? "unknown"
       })).sort((left, right) => left.id.localeCompare(right.id)),
       linkIds: targetLinks.map((link) => link.id).sort(),
@@ -342,7 +357,7 @@ export function resolveLearningTargetPriorities({
   let unmappedCandidateCount = 0;
 
   for (const candidate of candidates) {
-    const matchedLinks = getLinksForPracticeItem(graph, candidate.practiceItem);
+    const matchedLinks = getLinksForCandidate(graph, candidate);
     if (!matchedLinks.length) {
       unmappedCandidateCount += 1;
       continue;
