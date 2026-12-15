@@ -475,6 +475,62 @@ export async function run() {
     assert.ok(result.sessions.length > 0);
   });
 
+  check("Scheduler uses the recommended workload target while keeping optional stretch outside the active plan", () => {
+    const futureWork = [{
+      id: "essential-work",
+      kind: "flashcard",
+      estimatedDurationMs: 8 * minute,
+      priorityScore: 90,
+      futureObligation: true,
+      selectionReason: "Unfinished essential work."
+    }, {
+      id: "additional-work",
+      kind: "flashcard",
+      estimatedDurationMs: 4 * minute,
+      priorityScore: 10,
+      selectionReason: "Additional useful practice."
+    }];
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: futureWork,
+      selfReportedAvailableMs: 10 * minute,
+      historicalDailySamples: [8, 8, 8, 8].map((value) => value * minute),
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    assert.equal(result.workloadEnvelope.essentialFloorMs, 8 * minute);
+    assert.equal(result.workloadEnvelope.recommendedTargetMs, 8 * minute);
+    assert.equal(result.workloadEnvelope.optionalStretchMs, 0);
+    assert.equal(result.dailyStudyBudgetMs, 8 * minute);
+    assert.ok(result.estimatedStudyMs <= result.workloadEnvelope.recommendedTargetMs);
+    assert.equal(result.priorityResolution.optionalStretchAffectsScheduling, false);
+  });
+
+  check("Scheduler can show optional stretch while planning only the recommended target", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "work-one",
+        kind: "flashcard",
+        estimatedDurationMs: 7 * minute,
+        priorityScore: 40
+      }, {
+        id: "work-two",
+        kind: "flashcard",
+        estimatedDurationMs: 5 * minute,
+        priorityScore: 20
+      }],
+      selfReportedAvailableMs: 10 * minute,
+      historicalDailySamples: [8, 8, 8, 8].map((value) => value * minute),
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    assert.equal(result.workloadEnvelope.recommendedTargetMs, 8.4 * minute);
+    assert.equal(result.workloadEnvelope.optionalStretchMs, 1.6 * minute);
+    assert.equal(result.workloadEnvelope.optionalStretchAvailable, true);
+    assert.equal(result.dailyStudyBudgetMs, 8.4 * minute);
+    assert.ok(result.estimatedStudyMs <= 8.4 * minute);
+    assert.equal(result.priorityResolution.optionalStretchAffectsScheduling, false);
+  });
+
   console.log("\nMixed learning session policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
