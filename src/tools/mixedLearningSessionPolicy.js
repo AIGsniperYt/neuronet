@@ -9,6 +9,7 @@ import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
+import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -486,6 +487,9 @@ export function buildMixedLearningSessionPlan({
   learningTargetPriorityThresholds,
   learningTargetReactivationSignals = [],
   learningTargetLifecycleThresholds,
+  dailyWorkloadReadiness = "unknown",
+  allowOptionalStretch = true,
+  dailyWorkloadEnvelopeSettings,
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
@@ -525,13 +529,13 @@ export function buildMixedLearningSessionPlan({
     : [];
   const exam = classifyExamCandidates(examCandidates);
 
-  const budget = resolveDailyStudyBudget({
+  const capacityBudget = resolveDailyStudyBudget({
     selfReportedAvailableMs,
     historicalDailySamples,
     minHistoryDays,
     stretchRatio
   });
-  if (finitePositive(budget.suggestedStudyMs) === null) {
+  if (finitePositive(capacityBudget.suggestedStudyMs) === null) {
     throw new TypeError("A positive self-reported or historically grounded daily study budget is required.");
   }
   if (finitePositive(sessionTargetMs) === null) {
@@ -540,6 +544,21 @@ export function buildMixedLearningSessionPlan({
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
   const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
+  const workloadEnvelope = resolveDailyWorkloadEnvelope({
+    capacityBudget,
+    candidates,
+    unestimatedCandidates: [...memory.unestimated, ...exam.unestimated],
+    readiness: dailyWorkloadReadiness,
+    allowOptionalStretch,
+    settings: dailyWorkloadEnvelopeSettings
+  });
+  // The normal plan uses the recommended target. Optional stretch is recorded
+  // separately and is never added to the schedule without a learner choice.
+  const budget = {
+    ...capacityBudget,
+    capacitySuggestedStudyMs: capacityBudget.suggestedStudyMs,
+    suggestedStudyMs: workloadEnvelope.recommendedTargetMs
+  };
   const targetEvidenceProjection = learningTargets.length
     ? (learningTargetEvidenceProjection || projectLearningTargetEvidence({
         targets: learningTargets,
@@ -574,7 +593,7 @@ export function buildMixedLearningSessionPlan({
   });
   const plan = buildMicroSessionPlan({
     candidates,
-    dailyStudyBudgetMs: budget.suggestedStudyMs,
+    dailyStudyBudgetMs: workloadEnvelope.recommendedTargetMs,
     sessionTargetMs,
     maxContinuousStudyMs,
     recoveryBreakMs,
@@ -599,10 +618,13 @@ export function buildMixedLearningSessionPlan({
       targetAwareShadowPolicyVersion: targetPriorityShadow?.policyVersion ?? null,
       targetAwareShadowAffectsOrdering: false,
       targetLifecyclePolicyVersion: targetLifecycleShadow?.policyVersion ?? null,
-      targetLifecycleAffectsScheduling: false
+      targetLifecycleAffectsScheduling: false,
+      dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
+      optionalStretchAffectsScheduling: false
     },
     targetPriorityShadow,
     targetLifecycleShadow,
+    workloadEnvelope,
     budget,
     memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
