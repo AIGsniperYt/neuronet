@@ -9,12 +9,22 @@
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
-**Last fully verified code head:** `30aa147b0639b35eff0a1e00291f2b70ed0475b1` (15 December 2026). Frontend workflow #49589056633 passed with **895 assertions, 0 failures**, including the real-browser account, exam and Scheduler acceptance suite. Qt workflow #49589056952 passed on Ubuntu 24.04 and 26.04. This exact head includes the pause/resume and Stop-to-future-obligation browser scenarios, plus retention-model observation-provenance assertions.
-**PR state:** frontend PR #24 and companion backend PR #10 remain open drafts. `main` remains unchanged at `1f29e5b8616377085b3c3aa9dc0d9f29f3b86877`. Backend PR #10's Worker unit workflow #49392743617 passed and its allowlist/tests cover `examQuestions`, `examQuestionAttempts` and `learningSessions`; a live remote round-trip is not yet verified.
-**Latest implementation update:** Scheduler v1 persists/resumes finite mixed sessions, records real UI pause/resume/stop transitions, reintroduces stopped work as scoped future obligations and retires it after later successful evidence. It preserves Memory/exam decision factors and linked source evidence for JSON export. The experimental exponential-survival predictor now retains exact IDs for fitted observations as well as their underlying attempts; timing/context mismatches are retained but excluded from tuning, and the multiplier does not affect live SRS. Missing confidence/uncertainty is treated as unknown, not zero. Capacity, priority, obligation retirement and retention assumptions remain provisional; none is equivalent to durable mastery or validated prediction.
+**Last fully verified implementation code head:** `c818084b1c1cab67b002bbd56eecbedb0cd1e31b` (15 December 2026). Frontend workflow #49600198628 passed syntax, zero-dependency model/schema suites, IndexedDB recovery/cross-tab tests and real-browser account/Scheduler acceptance. The question-attempt confidence control defaults to `Not recorded`; tests verify confidence can be retained independently when marks are absent. Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04 package builds. Later frontend commits through `3e3b5ca049647fce39882ecd08a98c0853690b3b` contain documentation updates only.
+**PR state:** frontend PR #24 remains open/draft on `test/memory-policy-regression-baseline`, based on unchanged `main` `1f29e5b8616377085b3c3aa9dc0d9f29f3b86877`. Backend PR #10 remains open/draft on `feat/exam-question-sync-collections`; backend workflow #49601024592 passed on head `1cd6643b8f93c29ea61bc9bd93a006e1c777ddd7`. Neither PR is merged or deployed. The deployed main sync contract has eleven eligible collections; the intended paired release has fourteen by adding `examQuestions`, `examQuestionAttempts` and `learningSessions`. Copilot's suggestion to remove `learningSessions` was checked against the frontend store and sync-outbox producer and rejected; the review was answered and resolved. A live remote round-trip remains unverified.
+**Latest implementation update:** question attempts now invite confidence alongside marks without treating them as alternatives. An untouched confidence field stays unknown rather than silently recording Moderate. Durable documentation records the exam-first author intent, shared learning-target destination, daily essential/recommended/stretch envelope, micro-session distribution, custom assessment direction, deterministic policy approach and NeuroNet benchmarking.
 
-**Foundation chapter disposition:** the implementation and acceptance work for this exam-evidence + Scheduler v1 foundation is complete and verified at the code head above. This is not a declaration that the full NeuroNet vision is complete. The full rolling-horizon planner, cognitive lifecycle/mastery model, whole-paper/attachment workflows, Tracker and empirical retention validation remain later milestones.
-**Release gate:** not complete. Both PRs are still drafts, neither is merged/deployed, and the new collections have not completed a live cross-device cloud round-trip. Merge/deployment and the remote smoke test remain permission-gated; do not perform them without explicit owner approval.
+**Five active workstreams — the remaining engineering fronts for bringing the original algorithmic vision into the product:**
+1. **Knowledge lifecycle and reactivation:** high-level phase meanings and temporary reactivation are agreed; exact transition evidence, triggers, thresholds and regression matrices remain to be formalised.
+2. **Rolling-horizon Scheduler:** daily workload envelope plus small-session delivery are agreed; cross-tool contracts, whole-day allocation and evidence-driven replanning remain to be designed and implemented.
+3. **Exam practice:** exam-first intent, joint marks/confidence capture, canonical-question test assembly and external/full-paper attempts are agreed directions; assessment manifests and richer execution/repair remain to be built. Semantic mark-scheme diagnosis is not a prerequisite.
+4. **Retention validation:** an experimental predictor/calibration loop is integrated but does not change live SRS; baseline/alternative-model comparison and longitudinal validation remain.
+5. **Cloud integration and release:** frontend PR #24 and backend PR #10 carry the paired fourteen-collection contract; both remain drafts and live cross-device acceptance is outstanding.
+
+**Overall objective:** turn the original sophisticated, deterministic, explainable learning-system theory into a coherent, working and empirically evaluated NeuroNet algorithm. The five workstreams are the route to that objective, not separate product destinations. Keep runtime decisions deterministic and inspectable, tune meaningful parameters through bounded simulations and evidence, and reserve structural model changes for deliberate, versioned design work.
+**Foundation chapter disposition:** the exam-evidence + Scheduler v1 implementation foundation is verified at the code head above; the five workstreams and full vision are not complete.
+**Release gate:** not complete. Neither PR is merged/deployed, and the new collections have not completed a live cross-device cloud round-trip. Merge/deployment and remote acceptance remain permission-gated; do not perform them without explicit owner approval.
+
+---
 
 ---
 
@@ -25,6 +35,8 @@ NeuroNet is an explainable adaptive learning system and external memory. It is n
 The system should help a learner progress from encountering information to understanding it, independently retrieving it, applying it, retaining it and transferring it to unfamiliar contexts. It must allocate limited time and cognitive capacity sensibly while preserving learner control.
 
 **Exam performance is a first-class objective from the beginning.** Factual recall is important, but is not enough. NeuroNet must also support application, calculations, interpretation, explanation, analysis, evaluation, multi-part questions, mixed-topic practice and eventually full-paper practice.
+
+**The objective is to bring the original sophisticated learning-system theory into the real product.** The work is not complete when isolated features exist; they must form one coherent algorithm that interprets evidence, chooses useful practice, allocates a sustainable workload, learns from outcomes and can be evaluated. The five active workstreams are implementation fronts for this single objective.
 
 The core principle from the earlier product handoffs remains:
 
@@ -198,14 +210,23 @@ A successful repair in the same sitting means “resolved for now”, not “mas
 
 ## 2.2 Learning phases: acquisition, consolidation, maintenance and reactivation
 
-These are meaningful learning states/decisions, not labels added for decoration.
+The owner has accepted these high-level meanings and the principle that knowledge can move backwards and forwards rather than pass through permanent one-way stages.
 
-- **Acquisition:** the learner has not yet built sufficient understanding/retrieval. The system supports first learning, explanation, reconstruction and early practice.
-- **Consolidation:** strengthen a recently learned item/skill through repeated, varied and increasingly independent retrieval/application.
-- **Maintenance:** revisit sufficiently established knowledge before it becomes fragile.
-- **Reactivation:** bring back material whose security is deteriorating, whose prerequisites/relationships have become relevant, or whose status needs reassessment.
+- **Acquisition:** the learner has not yet demonstrated sufficient understanding or independent retrieval. Support first learning, explanation, reconstruction and early practice.
+- **Consolidation:** meaningful independent success has begun, but reliability is not yet sufficiently established. Strengthen it through frequent, varied retrieval and application.
+- **Maintenance:** repeated independent success across time provides evidence of established knowledge. Continue appropriately spaced checks and monitor retention.
+- **Reactivation:** a temporary intervention for diagnosis, repair or reassessment. Once addressed, the target returns to consolidation or maintenance as evidence warrants; previous history is preserved.
 
-The owner raised an additional insight in an audio discussion: unexpected new information or a newly recognised truth about a piece of knowledge may reveal that an earlier item deserves reactivation or a changed review treatment. Preserve this as a design requirement to explore: knowledge is connected, and new understanding can change the relevance or interpretation of earlier material. The precise trigger/algorithm was not finalised in the recovered notes; do not silently invent one. A future policy should distinguish an actual content/relationship change from ordinary forgetting and retain the reason for reactivation.
+A target may move from maintenance back into reactivation after an observed retrieval problem, predicted retention risk, a newly weak prerequisite, a consequential new relationship, or discovery that an earlier explanation was incomplete. New knowledge can change what an older item means or how important it is to revisit.
+
+Candidate triggers should be explicit and explainable:
+- **Observed deterioration:** meaningful partial/failed retrieval or a pattern of weaker comparable outcomes.
+- **Predicted risk:** a calibrated estimate says a useful review is approaching; experimental retention forecasts must not yet alter live SRS.
+- **Prerequisite dependency:** a prerequisite weakness threatens dependent knowledge or application.
+- **Knowledge/relationship change:** new information or a corrected relationship materially changes an earlier explanation or its use.
+- **Reassessment need:** uncertainty or conflicting evidence means the system should check what is actually understood.
+
+A mere association or newly added tag is not enough. Create a review candidate only when the relationship is consequential, retain the reason/source, and avoid duplicate obligations. Detailed conditions, priorities and thresholds still need deterministic scenario matrices and tests.
 
 ## 2.3 Retention prediction and feedback calibration
 
@@ -616,55 +637,64 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 ## Phase 3 — formalise the learning lifecycle and mastery evidence
 
-- [ ] Specify acquisition, consolidation, maintenance and reactivation transitions.
-- [ ] Formalise the distinction among exposure, attempt, correction, independent success, repeated success, mastery and transfer.
-- [ ] Reconcile the older question-level provisional/repeatably-secure proposal with the newer general mastery model.
-- [ ] Model content/relationship changes that may make existing knowledge worth reactivating.
-- [ ] Support re-opening an apparently secure item when new evidence warrants it, without erasing its successful history.
-- [ ] Keep question marks/parts/skills distinct from Memory grades.
-- [ ] Separate unique coverage, attempt totals, maintenance and mastery in all summaries.
+- [x] Agree the high-level meaning of acquisition, consolidation, maintenance and temporary reactivation; phases are revisitable, not permanent one-way stages.
+- [ ] Define evidence thresholds for transitions, distinguishing exposure, attempt, correction, independent success, repeated success, durability and transfer.
+- [ ] Reconcile question-level provisional/repeatably-secure labels with a target-level evidence profile; avoid declaring a whole topic mastered from one question.
+- [x] Agree that new information or a consequential relationship/content correction can create a reasoned reactivation candidate.
+- [ ] Implement deterministic reactivation trigger/priority matrices for observed deterioration, predicted risk, prerequisite weakness and consequential knowledge changes.
+- [ ] Ensure reactivation preserves prior successes, records its reason, avoids duplicate obligations and returns the target to the evidence-appropriate phase after repair.
+- [x] Preserve marks/parts/skills separately from Memory grades; the shared learning layer must interpret them together without erasing source meanings.
+- [ ] Separate unique coverage, attempt totals, maintenance activity, mastery evidence and transfer in summaries.
 
 **Exit:** state transitions have precise meanings and are tested against difficult edge cases.
 
 ## Phase 4 — develop cognitive capacity and workload regulation
 
-- [ ] Separate availability from productive cognitive capacity in the data model and policies.
-- [x] Connect historical daily Memory/Exam answer-phase observations to the Scheduler's soft capacity anchor after four observed days; preserve review/marking dwell separately in the audit sample.
-- [ ] Validate the answer-phase proxy against real learner workload, compare alternative capacity definitions, and combine with recent workload/recovery context.
-- [x] Model multiple manageable sessions rather than a single daily block; a learner can finish one without committing to the whole day.
+- [x] Separate hard available time from soft productive-capacity estimates in the current Scheduler budget.
+- [x] Connect historical daily Memory/Exam answer-phase observations to the provisional soft capacity anchor after four observed days; preserve review/marking dwell separately.
+- [ ] Validate answer-phase duration as a capacity proxy against real learner workload and compare alternative definitions.
+- [x] Agree that daily workload and small sessions are complementary: a day has an overall workload envelope distributed into finite concentrated sessions.
+- [x] Agree the three workload bands: essential floor, recommended target and optional stretch; free time is not automatically an obligation to study.
+- [ ] Design and simulate the daily envelope formula, including diminishing returns, feasibility conflicts, uncertainty and opportunity cost.
 - [ ] Develop gradual stretch and bounded adaptation without freezing the learner at historical capacity.
-- [x] Incorporate breaks as optional recovery recommendations, separately from study time, with learner override; defaults remain unvalidated.
+- [x] Keep recovery separate from session boundaries; current breaks are optional recommendations with learner override, but defaults remain unvalidated.
 - [ ] Evaluate overload, underload, boom/bust, irregular availability, deadlines and sustained improvement scenarios.
 - [ ] Avoid complex global growth prediction until longitudinal evidence warrants it.
 
-**Exit:** capacity/workload policy can make sustainable recommendations while respecting learner control.
+**Exit:** capacity/workload policy can recommend a worthwhile day and distribute it sustainably while respecting learner control.
 
-## Phase 5 — unified priority resolution
+## Phase 5 — unified priority resolution and shared learning targets
 
 - [x] Define a common mixed-activity candidate shape while retaining activity-specific evidence and meaning.
-- [x] Bring due Memory candidates, scoped exam-question coverage/weakness candidates and unresolved future obligations into later plans; preserve their source rationale and deduplicate targets.
+- [x] Bring due Memory candidates, scoped exam-question coverage/weakness candidates and unresolved future obligations into later plans; preserve source rationale and deduplicate targets.
+- [x] Establish the product requirement: one shared learning objective across practice formats; exam questions are the default format, while Memory prompts provide supporting practice.
+- [ ] Define stable learning-target identities and links from canonical practice items/question parts to one or more targets; one target may be practised by multiple formats and one question may assess multiple targets.
+- [ ] Build shared target-level evidence profiles (understanding, retrieval, application, transfer, retention/reliability, fluency) without collapsing distinct source evidence into one grade.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
 - [ ] Stratify topic coverage so large topics do not monopolise selection.
-- [x] Preserve source selection rationale, native scores, cross-activity percentile, provisional exam adjustment and explicit unknown/unestimated states.
-- [x] Retain factor-level Memory and exam score decompositions, state/configuration snapshots, evidence references, content versions and cross-activity adjustments through the saved session manifest.
-- [ ] Simulate diverse learners and compare with simpler baselines before trusting weights; the +0.08 exam preference is only a provisional starting parameter.
+- [x] Preserve source selection rationale, native scores, cross-activity percentile, provisional exam adjustment and explicit unknown/unestimated states as transitional diagnostics.
+- [x] Retain factor-level Memory and exam score decompositions, state/configuration snapshots, evidence references, content versions and cross-activity adjustments through saved session manifests.
+- [ ] Replace the permanent dependence on source-percentile comparison and the +0.08 exam bonus with a shared target/action resolver aligned to exam-first intent.
+- [ ] Simulate meaningful condition matrices and bounded parameter ranges; compare with simpler baselines before trusting weights.
 
-**Exit:** one coherent resolver can explain which action deserves attention and why, without dictating a time slot.
+**Exit:** one coherent, deterministic resolver can explain which learning target deserves attention, which practice action fits it, and why, without dictating a time slot.
 
-## Phase 6 — build the dedicated Scheduler
+## Phase 6 — build the dedicated rolling-horizon Scheduler
 
-- [x] Implement Scheduler as a separate first-party tool, not Today/Launchpad.
-- [ ] Establish full contracts for Todo commitments, assessment dates/deadlines, availability, Memory/exam learning obligations, Timer observations and Mindmap relationships; v1 currently consumes subject-scoped learning data and learner-reported availability.
-- [ ] Keep canonical data in the owning tools.
-- [ ] Distinguish fixed/confirmed events from recommendations and provisional forecasts.
-- [x] Allocate current mixed-priority candidates into small sessions under a self-reported hard clock-time ceiling and soft session targets.
-- [ ] Add full rolling-horizon allocation and replan from actual work, new evidence, fixed events, deadlines, capacity history and user overrides.
-- [ ] Explain why an activity is recommended at a particular time and what constraints shaped the placement.
-- [ ] Keep the Scheduler as coordinator; do not turn it into a duplicate task manager, Memory queue or question bank.
+- [x] Implement Scheduler as a separate first-party tool, not Today/Launchpad; it exists on PR #24's feature branch, not deployed main.
+- [ ] Establish contracts for Todo commitments, assessment dates/deadlines, availability, learning obligations, Timer observations and Mindmap prerequisite/relationship data; keep canonical ownership in the source tools.
+- [ ] Distinguish fixed/confirmed events from recommendations, estimates and provisional forecasts.
+- [x] Allocate current mixed-priority candidates into small finite sessions under a self-reported hard clock-time ceiling and soft session targets.
+- [x] Agree that the full planner must produce both a daily workload envelope (essential floor, recommended target, optional stretch) and multiple small sessions that deliver it.
+- [ ] Design a rolling horizon (initial recommendation: seven days), with the next day most actionable and later plans progressively more provisional.
+- [ ] Add full-day manifests and replan when completed work, meaningful new evidence, interruptions, availability, fixed events, deadlines or user overrides materially change the plan.
+- [ ] Model diminishing returns and sustainable capacity; do not fill all free time or equate availability with cognitive capacity.
+- [ ] Explain why an activity is recommended and how timing, scope, urgency, prerequisites, workload and uncertainty shaped placement.
+- [ ] Keep Scheduler a coordinator; do not turn it into a duplicate task manager, Memory queue or question bank.
 
-**Exit:** Scheduler can coordinate a useful, explainable and continuously revisable plan using the existing tools.
+**Exit:** Scheduler coordinates a useful, explainable and continuously revisable daily workload and rolling plan using the existing tools.
 
 ## Phase 6.1 — Scheduler v1 integration checkpoint
 
@@ -694,8 +724,11 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Run a shuffled repair sweep for incorrect, partial and meaningfully uncertain work; exam partial marks require an explicit repair decision rather than repeating the whole question automatically.
 - [x] Bound retries; unresolved work becomes a persisted future obligation.
 - [x] Feed unresolved obligations from prior sessions back into later plans, deduplicate by target, respect selected scope, and retire only after later strong activity-specific evidence.
-- [ ] Diagnose/retry question parts or skills where appropriate instead of repeating whole questions indiscriminately.
-- [ ] Keep answer time, marking dwell, feedback review and breaks separate.
+- [ ] Diagnose/retry question parts or skills where explicit evidence supports it instead of repeating whole questions indiscriminately.
+- [ ] Build custom tests from existing canonical question records, selected by paper/year, tags, topic/specification, skills, weaknesses, priorities or today's recommended coverage; preserve question IDs, content versions, order, marks and provenance.
+- [ ] Support in-app attempts and printed/external attempts recorded later; keep retrospective/unknown dates, timings, confidence and missing part marks honest.
+- [ ] Support standalone full-paper attempts as assessment containers that reference canonical questions rather than duplicating them.
+- [ ] Keep answer time, confidence, awarded/available marks, marking dwell, feedback review and breaks as distinct signals.
 - [x] Allow pause, stop, defer and override; preserve the resulting session state.
 - [x] Record activity-specific outcomes and confirm them in the session controller without converting exam marks into Memory grades.
 - [x] Add and pass real-browser acceptance for session creation, persistence, reload/resume, finite multi-item Memory completion, Scheduler-led exam attempt/evidence correlation, capacity history, future-obligation requeue/retirement and JSON decision-history export.
@@ -715,18 +748,23 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Preserve factor-level numerical inputs, recent source-evidence references and question content-version history behind Memory/Exam selection.
 - [x] Show expandable decision traces for selected, unestimated and deferred work in Scheduler.
 - [x] Export saved session decision history, policy versions and outcome/event records as JSON.
+- [x] Agree a developer-level benchmark/evaluation loop for NeuroNet itself, distinct from learner progress.
 - [ ] Build the full inspectable/exportable learner-level decision-trace and prediction history, including excluded candidate populations, policy replay and review findings.
-- [ ] Gate positive claims of improved learning effectiveness on durable evidence.
+- [ ] Create versioned deterministic scenario benchmarks and synthetic learner/workload populations; record policy version, inputs, outputs, metrics and decision traces.
+- [ ] Compare policies on priority alignment, coverage, deadline feasibility, overload/underload, replanning churn/stability, forecast calibration and explanation fidelity; retain multiple metrics rather than one opaque score.
+- [ ] Support reproducible parameter sweeps and policy comparisons before deliberate versioned adoption/reversion.
+- [ ] Gate positive claims of improved learning effectiveness on durable learner evidence.
 
 **Exit:** learner can inspect what the system believes, why it acted, and how the evidence supports or limits that belief.
 
 ## Phase 9 — integrated evaluation and progressive refinement
 
-- [ ] Create synthetic learner trajectories: strong recall/weak application; weak recall/strong application; overconfidence; underconfidence; irregular availability; changing capacity; boom/bust; repeated repair failure; upcoming assessments.
-- [ ] Measure unique coverage, durable retrieval, question outcomes, application, workload, deferrals, session time estimation and calibration.
-- [ ] Compare to simple/baseline policies.
-- [ ] Detect harmful loops (over-repetition, neglected unseen work, unrealistic workload, overconfident retention, unnecessary repair).
-- [ ] Revise weights/thresholds only where evaluation identifies a real weakness.
+- [ ] Create synthetic learner trajectories: strong recall/weak application; weak recall/strong application; high/low confidence calibration; high marks/low confidence; low marks/high confidence; irregular availability; changing capacity; boom/bust; repeated repair failure; new consequential prerequisite links; upcoming assessments.
+- [ ] Measure unique coverage, independent/durable retrieval, question outcomes, application/transfer, workload, deferrals, time estimation, calibration and replan stability.
+- [ ] Compare the integrated resolver and rolling planner against simple/baseline policies and controlled ablations.
+- [ ] Compare exponential retention forecasts with simple baselines and alternative survival models using time-ordered evidence; prevent future-data leakage.
+- [ ] Detect harmful loops (over-repetition, neglected new work, unrealistic workload, confidence miscalibration, unnecessary repair, unstable replanning and prerequisite cascades).
+- [ ] Revise factors/weights/thresholds only where evaluation identifies a real weakness; preserve before/after policy versions and scenario regressions.
 - [ ] Document limitations and distinguish tested behaviour from claims of optimality.
 
 **Exit:** the integrated system has been evaluated across realistic learner patterns and its known limits are explicit.
@@ -799,19 +837,23 @@ Never let a compact summary replace the complete local archive or make historica
 
 ## Settled product/architecture direction
 
-- NeuroNet is a broader adaptive learning system, not a flashcard-only scheduler.
-- Exam-question practice is first-class.
-- Questions, Memory objects and other learning activities preserve their own evidence semantics.
-- One canonical learning-object identity should be reused across tools where meaningful.
-- Scheduler is a dedicated tool, separate from Today/Launchpad.
-- Priority resolution, time allocation and activity execution are distinct responsibilities.
-- Available time and productive cognitive capacity are separate.
-- Daily study should be distributed into manageable sessions.
-- Repair should be finite; unresolved work becomes a future obligation.
-- Explainability/provenance and user control are important.
+- NeuroNet's objective is to turn the original sophisticated, deterministic and explainable learning-system theory into a coherent, working, empirically evaluated product.
+- NeuroNet is fundamentally exam-practice and learning-performance software, not a flashcard app with exam questions bolted on. Exam questions are the default practice format; Memory prompts are supporting methods.
+- One shared learning/knowledge model should connect targets, skills and multiple practice formats; source records and their evidence semantics remain canonical and distinct.
+- Marks and learner-reported confidence are complementary signals, invited together where practical and stored separately; either may be unknown.
+- Acquisition, consolidation, maintenance and temporary reactivation are revisitable phases. Reactivation can be triggered by forgetting, prerequisite weakness or consequential new understanding/relationships.
+- Scheduler is a dedicated tool, distinct from Today. Priority resolution, time allocation and activity execution are separate responsibilities.
+- The daily plan has an essential floor, recommended target and optional stretch, delivered through multiple small, concentrated, finite sessions.
+- Availability and productive cognitive capacity are separate; more free time is not automatically a requirement to study more.
+- Custom assessments should assemble existing canonical questions before considering generation; in-app, printed/external and full-paper attempts should be supported.
+- Semantic mark-scheme diagnosis is difficult and is not a prerequisite; never infer a specific misconception from a total mark alone.
+- Policies should be deterministic, inspectable, versioned and tuned through meaningful condition matrices, bounded parameter sweeps and observed evidence.
+- Developer-level benchmarking of NeuroNet must be separate from learner progress.
+- Repair is finite; unresolved work becomes a reasoned future obligation.
+- Explainability/provenance and learner control are essential.
 - Full local history remains; storage optimisation is deferred until measured.
 - Do not change established Memory timing/SRS semantics accidentally.
-- PR #24 remains draft; do not merge or deploy without explicit approval.
+- PR #24 and PR #10 remain drafts; do not merge or deploy without explicit approval.
 
 ## Starting policies, not validated truths
 
@@ -825,15 +867,16 @@ All must remain configurable or revisitable and be evaluated through simulation 
 
 ## Open design questions / items requiring deliberate work
 
-- Exact mathematical form of item-level forgetting/recall prediction.
-- How confidence/metacognitive evidence should influence the prediction.
-- Formal mastery criteria across different types of knowledge and skill.
-- How to represent new information/relationships that trigger reactivation of prior knowledge.
-- How capacity adaptation should respond to sustained improvement without a speculative global growth model.
-- Exact Scheduler planning horizon/replanning strategy and user-facing interaction.
-- How to calculate and validate whole-session ETA once real integrated session data exists.
-- When the full-paper object/session model should be introduced.
-- What level of mark-scheme criterion structuring is useful without imposing busywork.
+These are not a new list replacing the five workstreams; they are the specific unresolved questions within them.
+
+- **Lifecycle:** exact evidence thresholds for phase transitions; how to separate same-sitting repair from independent/delayed success; when weak prerequisites or new relationships justify reactivation; how a target returns to consolidation/maintenance after repair.
+- **Rolling Scheduler:** exact horizon and replanning triggers; whole-day manifest shape; Todo/Calendar/Timer/Mindmap contracts; daily floor/target/stretch formula; diminishing-return and recovery model; whole-session ETA with uncertainty.
+- **Exam practice:** canonical learning-target/question-part links; custom assessment manifest; paper/year/tag aggregation; external/printed attempt provenance; which explicit part/skill signals justify targeted repair.
+- **Retention:** alternative survival curves, shrinkage/prior sensitivity, partial-retrieval interpretation, confidence context and timing window; validate only against time-ordered comparable observations before any live SRS influence.
+- **Cloud release:** paired frontend/backend review, merge/deployment approval, live remote round-trip, two-profile isolation/conflict/recovery acceptance and rollback evidence.
+- **Evaluation:** benchmark scenarios, baselines, metrics and policy replay so algorithm changes are measured rather than made for novelty.
+
+
 
 ---
 
