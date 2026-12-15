@@ -400,6 +400,79 @@ export async function run() {
     assert.equal(decision.recommendedAction.fit, "exam-first-practice");
   });
 
+  check("Memory recall linked to application does not count as an exam application attempt", () => {
+    const memoryApplicationLink = createPracticeTargetLink({
+      targetId: osmosis.id,
+      practiceItem: { kind: "memory-card", id: "osmosis-card" },
+      relationship: "practises",
+      dimension: "application"
+    }, { now: 12 });
+    const evidence = project([osmosis], [memoryApplicationLink], {
+      memory: [{
+        id: "memory-application-tagged",
+        occurredAt: now - 100,
+        target: { kind: "card", id: "osmosis-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "easy" }
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [memoryApplicationLink],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("memory-application-action", { kind: "memory-card", id: "osmosis-card" })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.application.hasEvidence, false);
+    assert.equal(decision.evidenceSignals.applicationCoverageGap, true);
+    assert.equal(decision.availableActionSignals.applicationActionAvailable, false);
+    assert.equal(decision.factors.find((item) => item.name === "applicationCoverageGap").value, false);
+  });
+
+  check("exam marks linked to retrieval remain exam marks, not Memory recall grades", () => {
+    const targetA = target("biology:exam-retrieval");
+    const link = examLink(targetA.id, "retrieval-question", "retrieval", "a");
+    const evidence = project([targetA], [link], {
+      exam: [{
+        id: "exam-retrieval-attempt",
+        occurredAt: now - 100,
+        target: { kind: "exam-question", id: "retrieval-question" },
+        questionVersion: 1,
+        outcome: {
+          awardedMarks: 1,
+          availableMarks: 4,
+          scoreRatio: 0.25,
+          confidence: 0.8,
+          markingStatus: "self-marked",
+          markingSource: "mark-scheme"
+        },
+        parts: [{
+          partId: "a",
+          awardedMarks: 1,
+          availableMarks: 4,
+          skillIds: ["recall"]
+        }]
+      }]
+    });
+    const decision = resolveLearningTargetPriorities({
+      targets: [targetA],
+      links: [link],
+      evidenceProjection: evidence,
+      practiceCandidates: [
+        candidate("retrieval-question", {
+          kind: "exam-question", id: "retrieval-question", contentVersion: 1
+        })
+      ],
+      now
+    }).decisions[0];
+    assert.equal(decision.evidenceSignals.retrieval.latestGrade, null);
+    assert.equal(decision.evidenceSignals.dimensionSignals.retrieval.latestScoreRatio, 0.25);
+    assert.ok(decision.evidenceSignals.repairDimensions.includes("retrieval"));
+    assert.equal(decision.recommendedAction.fit, "repair-retrieval-evidence");
+  });
+
   check("whole-question mapping supports parts but part mappings stay isolated", () => {
     const targetA = target("biology:whole");
     const targetB = target("biology:part-a");
