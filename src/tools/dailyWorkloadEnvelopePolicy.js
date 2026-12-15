@@ -116,8 +116,10 @@ export function resolveDailyWorkloadEnvelope({
   const essentialFloorMs = Math.min(essentialDemandMs, planningLimitMs);
   const unmetEssentialMs = Math.max(0, essentialDemandMs - essentialFloorMs);
   const baseCapacityTargetMs = finitePositive(capacityBudget.suggestedStudyMs) ?? capacityAnchorMs;
+  // The envelope is a daily target, not a promise that the current
+  // candidate pool contains enough worthwhile work to fill it. The session
+  // planner will schedule only available items and leave the rest unused.
   const recommendedTargetMs = Math.min(
-    totalCandidateDemandMs,
     planningLimitMs,
     Math.max(essentialFloorMs, baseCapacityTargetMs)
   );
