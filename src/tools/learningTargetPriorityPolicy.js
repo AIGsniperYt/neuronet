@@ -35,7 +35,8 @@ const REPAIR_FIT_BY_DIMENSION = Object.freeze({
 
 const FIT_RANK = Object.freeze({
   "continue-unresolved-work": 0,
-  "repair-independent-retrieval": 1,
+  "reactivate-target": 1,
+  "repair-independent-retrieval": 2,
   "repair-understanding": 2,
   "repair-retrieval-evidence": 3,
   "repair-application": 4,
@@ -298,6 +299,10 @@ function buildTargetActions(target, candidateLinks, signals, now, lifecycleProfi
     if (candidate.futureObligation) {
       fit = "continue-unresolved-work";
       fitReason = "This practice item is still owed from an earlier unfinished session.";
+    } else if (reactivationRecommended) {
+      fit = "reactivate-target";
+      fitReason = "The target has an active reason to be revisited: " +
+        reactivationTriggers.map((trigger) => trigger.reason).join(" · ");
     } else if (signals.retrieval.repairSignal && candidate.activity === "memory" && linkedRetrieval) {
       fit = "repair-independent-retrieval";
       fitReason = "The latest linked Memory retrieval was partial or unsuccessful, and this item practises independent retrieval.";
@@ -466,6 +471,7 @@ export function resolveLearningTargetPriorities({
     );
     const applicationCoverageGap = signals.applicationCoverageGap && applicationActionAvailable;
     const repairActionAvailable = actions.some((action) =>
+      action.fit === "reactivate-target" ||
       action.fit === "repair-independent-retrieval" ||
       action.fit.startsWith("repair-")
     );
