@@ -320,10 +320,11 @@ export async function run() {
   check("multiple parts from one attempt do not create multiple successes", () => {
     const partTarget = target("biology:multi-part-one-session");
     const partA = examLink(partTarget.id, "multi-part-question", "application", "a");
+    const duplicatePartALink = examLink(partTarget.id, "multi-part-question", "application", "a", "practises");
     const partB = examLink(partTarget.id, "multi-part-question", "application", "b");
     const result = evaluate(
       [partTarget],
-      [partA, partB],
+      [partA, duplicatePartALink, partB],
       [],
       [examEvent("multi-part-attempt", "multi-part-session", base, "multi-part-question", {
         parts: [
@@ -570,6 +571,21 @@ export async function run() {
     assert.equal(dimension.successfulSessionCount, 2);
     assert.equal(dimension.unknownSessionSuccessCount, 1);
     assert.equal(dimension.phase, "consolidation");
+  });
+
+  check("a recorded independent success begins consolidation even when session or date details are missing", () => {
+    const result = evaluate(
+      [retrieval],
+      [links[0]],
+      [memoryEvent("success-without-session-date", "", null, "retrieval-card")]
+    );
+    const dimension = profile(result, retrieval.id).dimensionProfiles.retrieval;
+    assert.equal(dimension.phase, "consolidation");
+    assert.equal(dimension.independentSuccessObservationCount, 1);
+    assert.equal(dimension.successfulSessionCount, 0);
+    assert.equal(dimension.unknownSessionSuccessCount, 1);
+    assert.equal(dimension.undatedSuccessObservationCount, 1);
+    assert.equal(dimension.successSpanMs, null);
   });
 
   check("lifecycle policy is deterministic and does not mutate evidence, links or thresholds", () => {
