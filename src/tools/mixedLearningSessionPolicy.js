@@ -6,6 +6,8 @@
 import { resolveDailyStudyBudget, buildMicroSessionPlan } from "./microSessionPolicy.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
+import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
+import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -251,6 +253,103 @@ export function harmonizeMixedActivityPriorities(candidates = [], {
   });
 }
 
+function targetPracticeCandidate(candidate, activity, now) {
+  if (activity === "exam-question") {
+    const questionId = String(candidate.questionId || candidate.sourceId || "")
+      .trim();
+    const version = Number(candidate.questionVersion);
+    if (!questionId) return null;
+    return {
+      id: candidate.id,
+      practiceItem: {
+        kind: "exam-question",
+        id: questionId,
+        ...(Number.isSafeInteger(version) && version > 0 ? { contentVersion: version } : {})
+      },
+      dueAt: candidate.dueAt ?? null,
+      isDue: candidate.dueAt != null && Number(candidate.dueAt) <= now,
+      futureObligation: candidate.futureObligation === true,
+      userSelected: candidate.decisionInputs?.learnerSelected === true
+    };
+  }
+
+  const explicit = candidate.practiceItem;
+  if (explicit && typeof explicit === "object") {
+    return {
+      id: candidate.id,
+      practiceItem: explicit,
+      dueAt: candidate.dueAt ?? null,
+      isDue: candidate.dueAt != null && Number(candidate.dueAt) <= now,
+      futureObligation: candidate.futureObligation === true,
+      userSelected: candidate.userSelected === true
+    };
+  }
+
+  const sourceId = String(candidate.sourceId || candidate.id || "")
+    .replace(/^memory:/, "").trim();
+  const kindMap = {
+    flashcard: "memory-card",
+    card: "memory-card",
+    "memory-card": "memory-card",
+    analysis: "memory-analysis",
+    "memory-analysis": "memory-analysis",
+    quote: "memory-quote",
+    "memory-quote": "memory-quote"
+  };
+  const practiceKind = kindMap[String(candidate.kind || "")];
+  if (!sourceId || !practiceKind) return null;
+  return {
+    id: candidate.id,
+    practiceItem: { kind: practiceKind, id: sourceId },
+    dueAt: candidate.dueAt ?? null,
+    isDue: candidate.dueAt != null && Number(candidate.dueAt) <= now,
+    futureObligation: candidate.futureObligation === true,
+    userSelected: candidate.userSelected === true
+  };
+}
+
+function buildTargetPriorityShadow({
+  targets,
+  links,
+  memoryCandidates,
+  examCandidates,
+  memoryEvidence,
+  examEvidence,
+  suppliedProjection,
+  now,
+  weights,
+  thresholds
+}) {
+  if (!targets.length) return null;
+  const practiceCandidates = [
+    ...memoryCandidates.map((candidate) => targetPracticeCandidate(candidate, "memory", now)),
+    ...examCandidates.map((candidate) => targetPracticeCandidate(candidate, "exam-question", now))
+  ].filter(Boolean);
+
+  const evidenceProjection = suppliedProjection || projectLearningTargetEvidence({
+    targets,
+    links,
+    memoryEvidence,
+    examEvidence
+  });
+  const result = resolveLearningTargetPriorities({
+    targets,
+    links,
+    evidenceProjection,
+    practiceCandidates,
+    now,
+    weights,
+    thresholds
+  });
+  return {
+    ...result,
+    executionMode: "shadow",
+    affectsSessionOrdering: false,
+    candidateCount: practiceCandidates.length,
+    note: "This target/action policy is diagnostic only. Existing Memory/exam selection and cross-activity ordering still determine this session until shadow comparisons are evaluated and the replacement is deliberately activated."
+  };
+}
+
 function classifyExamCandidates(candidates) {
   const scheduled = [];
   const unestimated = [];
@@ -319,6 +418,11 @@ export function buildMixedLearningSessionPlan({
   maxItemsPerSession = Infinity,
   examFocusBonus = 0.08,
   futureObligationBonus = 0.18,
+  learningTargets = [],
+  learningTargetLinks = [],
+  learningTargetEvidenceProjection = null,
+  learningTargetPriorityWeights,
+  learningTargetPriorityThresholds,
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
@@ -373,6 +477,18 @@ export function buildMixedLearningSessionPlan({
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
   const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
+  const targetPriorityShadow = buildTargetPriorityShadow({
+    targets: learningTargets,
+    links: learningTargetLinks,
+    memoryCandidates: memory.scheduled,
+    examCandidates: exam.scheduled,
+    memoryEvidence,
+    examEvidence: attempts,
+    suppliedProjection: learningTargetEvidenceProjection,
+    now,
+    weights: learningTargetPriorityWeights,
+    thresholds: learningTargetPriorityThresholds
+  });
   const plan = buildMicroSessionPlan({
     candidates,
     dailyStudyBudgetMs: budget.suggestedStudyMs,
@@ -396,8 +512,11 @@ export function buildMixedLearningSessionPlan({
       method: "within-activity-percentile",
       examFocusBonus,
       futureObligationBonus,
-      note: "Native policy scores are retained separately; modality ranking uses relative priority plus explicit provisional exam and unresolved-obligation adjustments."
+      note: "Native policy scores are retained separately; modality ranking uses relative priority plus explicit provisional exam and unresolved-obligation adjustments. Shared target/action ranking is currently a shadow diagnostic and does not alter this plan.",
+      targetAwareShadowPolicyVersion: targetPriorityShadow?.policyVersion ?? null,
+      targetAwareShadowAffectsOrdering: false
     },
+    targetPriorityShadow,
     budget,
     memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
