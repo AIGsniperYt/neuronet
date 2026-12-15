@@ -8,6 +8,8 @@ export const DEFAULT_REPAIR_POLICY = Object.freeze({
 });
 
 function confidence(value) {
+  // Missing confidence is unknown, not a reported value of zero.
+  if (value == null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
 }
