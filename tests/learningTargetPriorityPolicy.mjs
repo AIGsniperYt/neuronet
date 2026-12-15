@@ -572,6 +572,81 @@ export async function run() {
     assert.equal(first.scoreMeaning, "decision priority only; not mastery or competence");
   });
 
+  check("lifecycle stage guides an available action without changing the priority score", () => {
+    const lifecycleProfile = {
+      targetId: osmosis.id,
+      phase: "acquisition",
+      phaseReason: "Application has no independent success.",
+      dimensionProfiles: {
+        retrieval: { phase: "maintenance" },
+        application: { phase: "acquisition" }
+      },
+      reactivation: { active: false, triggers: [] }
+    };
+    const result = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: blankProjection,
+      lifecycleProfilesByTargetId: new Map([[osmosis.id, lifecycleProfile]]),
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("exam-question:osmosis", {
+          kind: "exam-question", id: "osmosis-question", contentVersion: 1
+        })
+      ],
+      now
+    });
+    const decision = result.decisions[0];
+    assert.equal(decision.priorityScore, 45);
+    assert.equal(decision.lifecycle.phase, "acquisition");
+    assert.equal(decision.recommendedAction.candidateId, "exam-question:osmosis");
+    assert.equal(decision.recommendedAction.fit, "acquire-exam-evidence");
+    assert.equal(decision.recommendedAction.lifecycleDimensionStages.application, "acquisition");
+    assert.equal(decision.alternatives[0].fit, "supporting-memory-practice");
+  });
+
+  check("active reactivation elevates only the matching source and dimension action", () => {
+    const lifecycleProfile = {
+      targetId: osmosis.id,
+      phase: "consolidation",
+      phaseReason: "Independent retrieval has begun.",
+      dimensionProfiles: {
+        retrieval: { phase: "maintenance" },
+        application: { phase: "consolidation" }
+      },
+      reactivation: {
+        active: true,
+        triggers: [{
+          id: "memory-deterioration",
+          type: "observed-deterioration",
+          source: "memory",
+          dimension: "retrieval",
+          reason: "A later Memory retrieval was unsuccessful after earlier confident retrieval."
+        }]
+      }
+    };
+    const result = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: blankProjection,
+      lifecycleProfilesByTargetId: new Map([[osmosis.id, lifecycleProfile]]),
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("exam-question:osmosis", {
+          kind: "exam-question", id: "osmosis-question", contentVersion: 1
+        })
+      ],
+      now
+    });
+    const decision = result.decisions[0];
+    assert.equal(decision.recommendedAction.candidateId, "memory-card:osmosis");
+    assert.equal(decision.recommendedAction.fit, "reactivate-target");
+    assert.equal(decision.recommendedAction.reactivationRecommended, true);
+    assert.equal(decision.alternatives[0].reactivationRecommended, false);
+    assert.equal(decision.alternatives[0].activity, "exam-question");
+    assert.equal(decision.priorityScore, 45);
+  });
+
   check("invalid IDs, duplicate candidate IDs and invalid parameters are rejected", () => {
     assert.throws(() => resolveLearningTargetPriorities({
       targets: [osmosis], links: [cardLink], practiceCandidates: [{ practiceItem: { kind: "memory-card", id: "osmosis-card" } }], now
