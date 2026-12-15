@@ -272,7 +272,7 @@ function targetPracticeCandidate(candidate, activity, now) {
       dueAt,
       isDue,
       futureObligation: candidate.futureObligation === true,
-      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true || candidate.decisionInputs?.learnerSelected === true
+      userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true
     };
   }
 
