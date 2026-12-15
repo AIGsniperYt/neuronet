@@ -177,11 +177,13 @@ export async function run() {
       capacityBudget,
       candidates: [
         candidate("estimated", 2 * minute),
-        { id: "unestimated", estimatedDurationMs: null, essential: true }
+        { id: "unestimated", estimatedDurationMs: null, futureObligation: true }
       ]
     });
     assert.equal(result.totalCandidateDemandMs, 2 * minute);
     assert.equal(result.unestimatedCandidateCount, 1);
+    assert.equal(result.unestimatedEssentialCount, 1);
+    assert.deepEqual(result.unestimatedEssentialIds, ["unestimated"]);
     assert.equal(result.essentialDemandMs, 0);
   });
 
