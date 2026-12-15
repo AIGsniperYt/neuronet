@@ -600,8 +600,9 @@ export async function run() {
     assert.equal(decision.priorityScore, 45);
     assert.equal(decision.lifecycle.phase, "acquisition");
     assert.equal(decision.recommendedAction.candidateId, "exam-question:osmosis");
-    assert.equal(decision.recommendedAction.fit, "acquire-exam-evidence");
+    assert.equal(decision.recommendedAction.fit, "build-application-evidence");
     assert.equal(decision.recommendedAction.lifecycleDimensionStages.application, "acquisition");
+    assert.equal(decision.recommendedAction.lifecycleStage, "acquisition");
     assert.equal(decision.alternatives[0].fit, "supporting-memory-practice");
   });
 
