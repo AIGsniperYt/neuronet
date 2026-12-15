@@ -520,7 +520,7 @@ This sequence is intended to bring the full vision into reality without mistakin
 
 - [x] Verify current PR #24 head, base, ancestry, changed-file set and branch status.
 - [x] Reconcile the implementation tranche against intended scope; keep changes on the feature branch and leave main untouched.
-- [ ] Verify frontend CI and Qt package workflows on the current PR #24 head; prior verified runs do not establish that later audit/capacity/E2E changes are green.
+- [x] Verify frontend CI and Qt package workflows on the current PR #24 head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4` (frontend 894 assertions, 0 failures; browser acceptance passed; Qt Ubuntu 24.04 and 26.04 passed).
 - [x] Verify backend PR #10's Worker allowlist/tests and record that deployment/live round-trip are still unverified.
 - [x] Record current live Memory S/D/U behaviour and the legacy learner-profile heuristic as baselines, not as the target adaptive model.
 - [x] Update the architecture document to distinguish Scheduler v1 from the full rolling-horizon design.
@@ -558,7 +558,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Compare exponential against more flexible survival curves, test prior/shrinkage sensitivity, diverse learner trajectories and calibration error against simple baselines.
 - [x] Keep live Memory SRS unchanged; the new calibration multiplier affects experimental forecasts only, not existing review intervals or due dates.
 
-**Current status:** the in-app forecast/evaluation/calibration loop is implemented on the feature branch. Its assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. It is not a validated memory model and has no effect on live SRS. Latest browser and desktop verification must be green on the current head before marking the integration checkpoint complete.
+**Current status:** the in-app forecast/evaluation/calibration loop is integrated into Scheduler first-pass events and deterministic replay. Exact head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4` passed frontend/browser and both Qt CI targets. Assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. Timing- or context-mismatched evidence is retained but excluded from calibration. The model is not validated and has no effect on live SRS.
 
 **Exit:** a validated, explainable retention predictor and calibration loop, integrated behind controlled rollout only after evidence supports it.
 
@@ -616,7 +616,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 ## Phase 6.1 — Scheduler v1 integration checkpoint
 
-**Implementation is present on the current feature branch; newest acceptance tranche is pending CI verification.** The last fully verified head is recorded at the top of this file.
+**Implementation and acceptance are verified on code head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4`.** Frontend/browser CI passed with 894 assertions; both Qt Ubuntu package builds passed. The draft PR is intentionally unmerged.
 - Dedicated Scheduler surface with subject, activity-mode, topic, specification and paper scope inputs.
 - Mixed/coverage/weakness exam selection modes.
 - Cross-activity percentile normalisation because Memory S/D/U and exam weighted scores have incompatible native scales. The +0.08 exam-practice preference is explicit, visible and provisional; it is not a quota or a validated optimum.
