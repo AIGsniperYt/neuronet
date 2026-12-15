@@ -130,8 +130,11 @@ function examAttemptRatio(attempt) {
   return available > 0 ? awarded / available : null;
 }
 
-function classifyAttempt(attempt, thresholds) {
+function classifyAttempt(attempt, dimension, thresholds) {
   if (attempt.source === "memory") {
+    // A Memory grade is evidence of retrieval only. It cannot establish exam
+    // understanding, application, transfer, retention or fluency.
+    if (dimension !== "retrieval") return "not-independent";
     const actionType = String(attempt.nativeEvidence.actionType || "");
     const grade = String(attempt.nativeEvidence.grade || "");
     if (actionType !== "retrieval") return "not-independent";
@@ -168,7 +171,7 @@ function summarizeDimension(dimension, rows, thresholds) {
 
   const classified = attempts.map((attempt) => ({
     ...attempt,
-    classification: classifyAttempt(attempt, thresholds),
+    classification: classifyAttempt(attempt, dimension, thresholds),
     markRatio: attempt.source === "exam-question" ? examAttemptRatio(attempt) : null
   }));
 
@@ -251,26 +254,29 @@ function summarizeDimension(dimension, rows, thresholds) {
       });
     }
   }
-  const latestComparable = classified
-    .filter((attempt) => attempt.classification === "success" ||
-      attempt.classification === "not-success")
-    .sort(compareAttemptTime).at(-1) || null;
-
   const unknownSessionSuccessCount = classified.filter((attempt) =>
     attempt.classification === "success" && !attempt.sessionId
+  ).length;
+  const undatedSuccessObservationCount = classified.filter((attempt) =>
+    attempt.classification === "success" && attempt.occurredAt === null
   ).length;
   const independentAttemptCount = classified.filter((attempt) =>
     attempt.classification === "success"
   ).length;
+  const memoryObservationCount = attempts.filter((attempt) => attempt.source === "memory").length;
+  const examAttemptCount = attempts.filter((attempt) => attempt.source === "exam-question").length;
 
   return {
     dimension,
     phase,
     phaseReason,
     attemptCount: attempts.length,
+    memoryObservationCount,
+    examAttemptCount,
     independentSuccessObservationCount: independentAttemptCount,
     successfulSessionCount: successSessionCount,
     unknownSessionSuccessCount,
+    undatedSuccessObservationCount,
     firstSuccessAt,
     lastSuccessAt,
     successSpanMs,
@@ -278,18 +284,12 @@ function summarizeDimension(dimension, rows, thresholds) {
       successfulSessions: thresholds.maintenanceMinimumSuccessfulSessions,
       spanMs: thresholds.maintenanceMinimumSpanMs
     },
-    latestComparableOutcome: latestComparable ? {
-      evidenceId: latestComparable.evidenceId,
-      source: latestComparable.source,
-      classification: latestComparable.classification,
-      occurredAt: latestComparable.occurredAt,
-      markRatio: latestComparable.markRatio
-    } : null,
-    latestComparableBySource: Object.fromEntries(Object.entries(latestComparableBySource)
+    latestComparableOutcomesBySource: Object.fromEntries(Object.entries(latestComparableBySource)
       .map(([source, attempt]) => [source, attempt ? {
         evidenceId: attempt.evidenceId,
         classification: attempt.classification,
-        occurredAt: attempt.occurredAt
+        occurredAt: attempt.occurredAt,
+        markRatio: attempt.markRatio
       } : null])),
     deteriorations
   };
@@ -316,8 +316,9 @@ function validateExternalSignal(signal, targetIds) {
   if (type === "weak-prerequisite") {
     const prerequisiteTargetId = String(signal.prerequisiteTargetId || "").trim();
     const prerequisitePhase = String(signal.prerequisitePhase || "");
-    if (!prerequisiteTargetId || !["acquisition", "consolidation"].includes(prerequisitePhase)) {
-      return { accepted: false, reason: "A weak-prerequisite signal must identify a prerequisite target in acquisition or consolidation." };
+    if (!prerequisiteTargetId || !targetIds.has(prerequisiteTargetId) ||
+        !["acquisition", "consolidation"].includes(prerequisitePhase)) {
+      return { accepted: false, reason: "A weak-prerequisite signal must identify an existing active prerequisite target in acquisition or consolidation." };
     }
   } else if (type === "validated-retention-risk") {
     if (signal.validated !== true || !String(signal.modelVersion || "").trim() ||
