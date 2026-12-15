@@ -1,15 +1,28 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Draft PR #24 contains the exam-question evidence workflow, dedicated Scheduler v1, executable finite mixed-session controller, account-owned resumable sessions, factor-level Memory/exam decision diagnostics, historical capacity evidence, future-obligation reallocation and portable audit export. An experimental exponential-survival retention predictor and item-local calibration loop are integrated into Scheduler first-pass events, but are not validated and do not affect live SRS. The full rolling-horizon Scheduler, mastery/transfer model, fixed-calendar integration, whole-paper workflows and live cloud round-trip remain outstanding. Implementation and browser acceptance are verified at code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1` (895 assertions, 0 failures); Qt Ubuntu 24.04 and 26.04 builds also pass. Both PRs remain drafts; no merge or deployment is claimed.  
+**Status:** Frontend draft PR #24 contains the exam-question evidence workflow, dedicated Scheduler v1, executable finite mixed-session controller, account-owned resumable sessions, factor-level decision diagnostics, historical capacity evidence, future-obligation reallocation and portable audit export. The question-attempt confidence prompt now defaults to `Not recorded` and stores confidence independently of marks. An experimental exponential-survival retention predictor and item-local calibration loop are integrated into Scheduler first-pass events, but are not validated and do not affect live SRS. The full rolling-horizon Scheduler, shared learning-target model, fixed-calendar integration, custom/full-paper workflows and live cloud round-trip remain outstanding. Frontend workflow #49600198628 passed on code head `c818084b1c1cab67b002bbd56eecbedb0cd1e31b`, including model/schema, IndexedDB recovery/cross-tab and real-browser account/Scheduler acceptance. Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04 builds. Later frontend PR commits through `76e8c85d3cfeaf3f73252352fa9986a0db183db9` are documentation-only. Backend PR #10 workflow #49601024592 passed on head `1cd6643b8f93c29ea61bc9bd93a006e1c777ddd7`; its documentation distinguishes the deployed eleven-collection contract from the intended fourteen-collection paired release. Both PRs remain drafts; no merge, deployment or live remote round-trip is claimed. The deployed application still follows `main`, so Scheduler is not yet visible in the live app.  
 **Date:** 2026-12-15
 
 ## 1. Product scope
 
-NeuroNet is a learning system, not a flashcard scheduler. Exam-question practice is a first-class activity from the beginning because exam performance requires more than factual recall: application, calculation, interpretation, explanation, analysis, evaluation and working under exam conditions all matter.
+NeuroNet is fundamentally an **exam-practice and learning-performance system**. It was not conceived as a conventional flashcard app with exam questions added later. The default learning philosophy is to put effort into answering questions, applying knowledge, diagnosing lost marks and improving performance. Compact Memory/recall prompts are supporting methods when they genuinely help acquire, repair or consolidate the knowledge needed to answer questions.
 
-Flashcards remain useful for compact retrieval and consolidation. They are one activity type among several, alongside exam questions, multi-part questions, full-paper attempts, topic practice and other learning objects.
+A flashcard-like item and an exam question are not competing kinds of learning. They are different practice formats and evidence sources that serve the same underlying learning targets. An exam question may be a sophisticated learning unit with marks, parts, skills, timing, paper/year, exposure and mark-scheme metadata; a short retrieval prompt may isolate one component of the same target for efficient repair or consolidation.
 
-The planner must be activity-aware without being activity-exclusive. A question, card or other learning target can be selected for a session, but its outcome must retain the meaning appropriate to that activity.
+The planner should ask **what knowledge or skill needs attention, and which practice action is most useful?** It must not make the learner's objective depend on whether a record happens to live in the Memory or Exam Questions tool.
+
+Preserve activity-specific evidence meanings: a mark ratio is not a Memory grade, confidence is not correctness, and short retrieval success does not prove unfamiliar-context application. Storage can remain normalised into separate canonical records; the learning and planning logic should reason coherently across them.
+
+The shared learning model should be able to distinguish, where evidence supports it:
+- understanding and conceptual completeness;
+- independent retrieval;
+- application and multi-step execution;
+- analysis/evaluation;
+- transfer to unfamiliar contexts;
+- reliability over time / retention;
+- fluency and answering efficiency.
+
+These dimensions must not be collapsed into one oversimplified mastery score. One exam question may contribute evidence about several skills; one learning target may be practised through several questions and, where useful, a compact Memory prompt. The source tool remains the owner of original questions, mark schemes, prompts and attempt events; a shared target/interpretation layer connects them without duplicating content or erasing provenance.
 
 ## 2. Exam-question records and evidence
 
@@ -56,7 +69,10 @@ Each candidate exposes component reasons and score contributions, current questi
 - A previously attempted question must not be represented as a cold first exposure.
 - The marks denominator is preserved; a raw mark total is not meaningful without it.
 - Part-level evidence is optional and does not force every mark scheme into checkboxes.
-- A learner's confidence remains learner-reported evidence, not verified competence.
+- Marks and learner-reported confidence are complementary signals and should be invited together wherever practical. Neither is a substitute for the other: marked attempts may have missing confidence, and unmarked/external attempts may still carry confidence.
+- Marks describe observed performance; confidence describes how sure the learner felt. Store them separately and do not collapse them into one score. Timing is a third independent signal.
+- Confidence should normally be collected immediately after answering and before mark-scheme/feedback reveal. Missing confidence stays unknown; it must never be silently prefilled as moderate or inferred from marks.
+- A learner's confidence remains learner-reported evidence, not verified competence. A single attempt does not diagnose overconfidence or underconfidence; interpret patterns across repeated comparable attempts.
 - Marking provenance distinguishes self-marking from teacher or other external confirmation.
 - Missing history stays unknown; it is not reconstructed from guesses.
 
@@ -117,23 +133,37 @@ For marks-based questions, a less-than-perfect score is not automatically enough
 
 A successful repair releases the item from the current sweep, not into a claim of mastery. It remains eligible for later spaced retrieval and transfer/application practice.
 
-## 5. Daily allocation into micro-sessions
+## 5. Daily workload envelope and micro-sessions
 
-The new module **src/tools/microSessionPolicy.js** is the first pure allocation foundation.
+The current **src/tools/microSessionPolicy.js** is the first pure allocation foundation. It establishes that the day's workload is the wider objective and that this work should be distributed across several finite sessions. The complete design must preserve both levels: a sensible daily amount of work and the smaller sessions that make that work manageable.
 
-The daily plan is the overall workload objective. It is distributed into multiple small sessions rather than one compulsory block. A learner should be able to complete a useful session and stop, while NeuroNet keeps the remaining priorities ready for later.
+### Three daily workload bands
 
-The policy:
-- Uses learner-reported available time as the hard ceiling when supplied.
-- Uses a robust historical median of productive study time as a soft capacity anchor after sufficient history exists.
-- Exposes a configurable stretch ratio so the system can encourage gradual growth without treating past capacity as a permanent limit.
-- Packs mixed learning activities by a priority score supplied by the wider planner.
-- Preserves the selection reason for every item.
-- Keeps session targets as explicit policy inputs rather than pretending one universal session duration is correct.
-- Allows one large/complex exam question to form its own session when it fits the daily budget.
-- Defers items that do not fit the available study budget with an explicit reason instead of silently dropping them.
+The rolling planner should communicate three related bands:
 
-The allocator does not create calendar appointments or claim to know when the learner will be online. It returns an ordered set of ready-to-start sessions. A future availability-aware planner can place those sessions into suitable windows without changing the meaning of the learning plan.
+1. **Essential floor:** the highest-consequence work that should not keep being displaced. This is not a moral minimum or a promise that everything can always fit. When infeasible, show the conflict and available trade-offs rather than hide work or blame the learner.
+2. **Recommended target:** the system's best estimate of a worthwhile, sustainable day's learning, based on importance, weakness, deadlines, retention needs, breadth, available time and observed productive capacity.
+3. **Optional stretch:** additional valuable work that may be worthwhile when the learner has capacity and the expected benefit remains meaningful. It is not an instruction to fill all remaining free time.
+
+These are recommendations, not rigid quotas or universal minute counts. Available clock time and productive capacity are separate inputs. Availability is a hard constraint; historical productive capacity is a soft, revisable estimate. Unknown duration remains unknown, and mixed activities must not be reduced to a misleading count of cards.
+
+The planner must account for **diminishing returns**. Extra work should not be prescribed merely because clock time remains. The value of another session depends on likely learning benefit, urgency, remaining coverage, quality of recent performance, sustainable capacity, recovery and opportunity cost. Exact curves and thresholds must be explored with scenario simulations and later learner evidence.
+
+### Distributing the daily workload
+
+The daily envelope is divided into multiple small, concentrated sessions rather than one compulsory hour-long block or one enormous task list. Session duration should fit the learning action and observed learner patterns; there is no universal fixed session length and no requirement that every session be identical.
+
+- Each session has a finite, understandable purpose and stopping point.
+- Completing one session is meaningful progress; the learner can stop there without losing the remaining plan.
+- The next sensible session should be ready, so the learner does not have to reconstruct the priority decision every time they return.
+- The day's remaining work is reconsidered when new evidence, interruptions, availability changes or completed work materially alter the plan.
+- Session boundaries are not automatically recovery breaks. Recovery is a separate recommendation based on sustained work and available evidence.
+- More free time creates an opportunity to consider more work, not an automatic obligation to prescribe it.
+
+### Current pure-policy behaviour
+
+The current policy uses self-reported available time as a hard ceiling when supplied, historical productive time as a provisional soft capacity anchor, configurable stretch, priority-based packing, explicit unestimated/deferred reasons and configurable session targets. It does not yet implement the complete essential/recommended/stretch daily envelope or a validated diminishing-return curve.
+
 
 ### Recovery breaks
 
@@ -184,9 +214,18 @@ The subject is the finite default scope; optional topic/specification/paper cons
 
 The current mixed-session preview inside Exam Questions remains an interim, read-only composition surface. It is not the Scheduler UI. The existing Launchpad Today panel remains a task/commitment and due-review summary; it is not the learning orchestrator.
 
-### Cross-activity priority and timing
+### Cross-format priority: transitional implementation, shared target model as the destination
 
-Memory candidate ordering continues to use the existing S/D/U policy; exam-question selection keeps its activity-specific coverage, due, weakness, confidence and part/skill signals. Their native numeric scores are not directly comparable. **src/tools/mixedLearningSessionPolicy.js** therefore converts them to within-activity percentile ranks before comparing them across modalities. Exam practice receives a small explicit provisional preference (currently +0.08), not a fixed quota. Each session item preserves its native score, relative rank, adjustment, rationale and numerical cross-activity decomposition. Memory priority records the exact baseline, overdue, uncertainty, learning-phase and importance contributions plus heap normalisation and the state/configuration snapshot. Exam selection records its weights, thresholds, coverage/weakness signals, part/skill factors, relevant attempt references and prior-version history. This makes the factors that produced a decision inspectable rather than merely storing its final score. These are transparent starting policies, not validated optimal weights; they must be evaluated and calibrated against real outcomes.
+The current implementation still has source-specific Memory and exam-question selection policies. Their native measurements are not interchangeable, so **src/tools/mixedLearningSessionPolicy.js** currently compares within-activity percentile ranks and applies a small explicit provisional exam-practice preference (+0.08). This is useful transitional plumbing for mixed sessions, not the final product philosophy.
+
+The intended design is not "Memory versus exam questions". It is one learner/knowledge model that evaluates the target and the evidence available about it, then chooses the most useful practice action. A target may be practised by an exam question, a question part, a short retrieval prompt or another suitable activity. The system should:
+- maintain shared target-level dimensions where evidence can support them;
+- preserve source-specific observations and uncertainty rather than converting every outcome into one fake common grade;
+- use adapters to interpret marks, confidence, Memory outcomes, part/skill evidence and timing in their correct contexts;
+- choose a suitable action for the target, not grant arbitrary priority merely because it belongs to one tool;
+- keep exam-practice-first author intent explicit in the policy objective, rather than relying indefinitely on a blanket +0.08 bonus.
+
+Every decision remains deterministic and inspectable: policy version, factors, weights, thresholds, evidence references, exclusions, constraints and final action must be recoverable. Initial weights and score mappings remain provisional; simulation and longitudinal evaluation should establish whether they serve the intended learning outcomes.
 
 Timing keeps each activity's evidence meaning:
 - Exam questions use hierarchical exact-question → related-skill → subject → global learner history estimates, based on active answering duration; marking dwell remains separate.
