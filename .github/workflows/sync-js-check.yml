@@ -103,6 +103,7 @@ jobs:
           node --input-type=module --check < tests/learningTargetEvidence.mjs
           node --input-type=module --check < src/tools/learningTargetPriorityPolicy.js
           node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
+          node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js
           python -m py_compile tests/browser/learning_targets.py
           node --input-type=module --check < src/tools/memoryPolicy.js
