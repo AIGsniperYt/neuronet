@@ -453,15 +453,16 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.get_by_text("Reveal mark scheme").click()
     assert "ATP supplies energy" in await page.locator(".eq-mark-scheme").inner_text()
 
-    await page.wait_for_timeout(120)
-    await page.locator('#eqDetail [data-action="answer-timer"]').click()
-    # Wait for the UI's own elapsed-time display to prove the answer phase
-    # crossed the policy's 500 ms trust threshold before stopping it.
+    answer_timer_button = page.locator('#eqDetail [data-action="answer-timer"]')
+    await answer_timer_button.click()
+    # Assert the event handler started the timer, then measure beyond the
+    # policy's 500 ms trust threshold. Do not depend on the UI's 1 s repaint.
     await page.wait_for_function(
-        "() => document.querySelector('#eqAnswerTimer')?.textContent.includes('1s · running')",
+        "() => document.querySelector('#eqDetail [data-action=\"answer-timer\"]')?.textContent === 'Finish answering'",
         timeout=5_000
     )
-    await page.locator('#eqDetail [data-action="answer-timer"]').click()
+    await page.wait_for_timeout(650)
+    await answer_timer_button.click()
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
     await page.wait_for_timeout(120)
     await page.locator('#eqDetail [data-action="marking-timer"]').click()
