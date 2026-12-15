@@ -217,30 +217,42 @@ function summarizeDimension(dimension, rows, thresholds) {
     phaseReason = "Independent success has been recorded in enough separate sessions and over the required time span.";
   }
 
-  const comparableOutcomes = classified
-    .filter((attempt) => attempt.classification === "success" ||
-      attempt.classification === "not-success")
-    .sort(compareAttemptTime);
-  const latestComparable = comparableOutcomes[comparableOutcomes.length - 1] || null;
-  let deterioration = null;
-  if (latestComparable?.classification === "not-success" && latestComparable.occurredAt !== null) {
+  // Compare Memory outcomes with earlier Memory outcomes, and exam marks
+  // with earlier exam marks. One source must never turn the other source's
+  // result into a deterioration signal.
+  const latestComparableBySource = {};
+  const deteriorations = [];
+  for (const source of ["memory", "exam-question"]) {
+    const comparableOutcomes = classified
+      .filter((attempt) => attempt.source === source &&
+        (attempt.classification === "success" || attempt.classification === "not-success"))
+      .sort(compareAttemptTime);
+    const latestComparable = comparableOutcomes[comparableOutcomes.length - 1] || null;
+    latestComparableBySource[source] = latestComparable;
+    if (latestComparable?.classification !== "not-success" || latestComparable.occurredAt === null) {
+      continue;
+    }
     const priorSuccess = comparableOutcomes.slice(0, -1).reverse().find((attempt) =>
       attempt.classification === "success" &&
       attempt.occurredAt !== null &&
       attempt.occurredAt < latestComparable.occurredAt
     );
     if (priorSuccess) {
-      deterioration = {
+      deteriorations.push({
         dimension,
-        source: latestComparable.source,
+        source,
         failedEvidenceId: latestComparable.evidenceId,
         previousSuccessEvidenceId: priorSuccess.evidenceId,
         occurredAt: latestComparable.occurredAt,
         practiceItems: latestComparable.practiceItems,
-        reason: "A later recorded outcome was weaker than an earlier independent success in the same mapped dimension. This is a reason to reassess, not proof that knowledge has been forgotten."
-      };
+        reason: "A later result from this same practice format was weaker than an earlier independent success in the same mapped dimension. This is a reason to reassess, not proof that knowledge has been forgotten."
+      });
     }
   }
+  const latestComparable = classified
+    .filter((attempt) => attempt.classification === "success" ||
+      attempt.classification === "not-success")
+    .sort(compareAttemptTime).at(-1) || null;
 
   const unknownSessionSuccessCount = classified.filter((attempt) =>
     attempt.classification === "success" && !attempt.sessionId
@@ -271,7 +283,13 @@ function summarizeDimension(dimension, rows, thresholds) {
       occurredAt: latestComparable.occurredAt,
       markRatio: latestComparable.markRatio
     } : null,
-    deterioration
+    latestComparableBySource: Object.fromEntries(Object.entries(latestComparableBySource)
+      .map(([source, attempt]) => [source, attempt ? {
+        evidenceId: attempt.evidenceId,
+        classification: attempt.classification,
+        occurredAt: attempt.occurredAt
+      } : null])),
+    deteriorations
   };
 }
 
@@ -417,7 +435,7 @@ export function assessLearningTargetLifecycle({
       const rows = profile?.byDimension?.[dimension] || [];
       const summary = summarizeDimension(dimension, rows, thresholds);
       dimensionProfiles[dimension] = summary;
-      if (summary.deterioration) deteriorationSignals.push(summary.deterioration);
+      deteriorationSignals.push(...summary.deteriorations);
     }
     const phase = leastAdvancedPhase(dimensions.map((dimension) => dimensionProfiles[dimension].phase));
     const triggers = [
