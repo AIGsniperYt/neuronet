@@ -21,6 +21,7 @@ import {
   practiceItemRefKey
 } from "./tools/learningTargetModel.js";
 import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
+import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
 
 let db;
 let activeDBName = null;
@@ -6077,6 +6078,28 @@ export async function getLearningTargetEvidenceProjection() {
     links,
     memoryEvidence,
     examEvidence
+  });
+}
+
+/**
+ * Rebuild the diagnostic lifecycle view from canonical targets and attempts.
+ * No phase is persisted and this does not change scheduling or live SRS.
+ */
+export async function getLearningTargetLifecycleProjection({
+  reactivationSignals = [],
+  thresholds = {}
+} = {}) {
+  const [targets, links, evidenceProjection] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks(),
+    getLearningTargetEvidenceProjection()
+  ]);
+  return assessLearningTargetLifecycle({
+    targets,
+    links,
+    evidenceProjection,
+    reactivationSignals,
+    thresholds
   });
 }
 
