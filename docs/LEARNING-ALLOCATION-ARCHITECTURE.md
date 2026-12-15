@@ -284,6 +284,16 @@ Keep these concerns distinct:
 
 Do not truncate local evidence, impose a cloud retention cap or add compression pre-emptively. If optimisation becomes necessary, measure collection growth and per-record size first, then compare incremental transfer, transport compression, storage compression and remote archival separately. Preserve event identity, time ranges, account isolation, deletion/restore behaviour and user export.
 
+## 9.1 Current implementation gap: shared learning targets
+
+The owner-approved destination is one shared model of the knowledge and skills being learned, across exam questions and compact Memory prompts. This is **not yet implemented** as a canonical target graph.
+
+The current `src/tools/studyItem.js` adapter is a Memory/graph read model for cards, quotes, cues, analyses, sources and past-paper-style records. It does not currently adapt canonical `examQuestions` and their attempt evidence into shared learning targets. Exam questions retain their own versioned records and marking semantics in the Exam Questions domain.
+
+Do not "unify" this by flattening all records into generic cards or by forcing all outcomes into one grade. The next architecture step should define explicit stable learning-target identities and links from practice items (including question parts) to one or more targets. Keep source records and attempt events canonical in their existing tools. Build a shared interpretation layer that consumes marks, confidence, Memory outcomes, skill links and timing with their provenance intact.
+
+Acceptance should prove both directions: one target can be practised through multiple formats, and one multi-part question can contribute evidence to multiple targets/skills without duplicating its canonical question or marking record. Until this exists, the current cross-format ranking remains a transitional comparison, not a fully unified learner model.
+
 ## 10. Owner clarifications — 15 December 2026
 
 ### Exam-first purpose and one shared learning model
