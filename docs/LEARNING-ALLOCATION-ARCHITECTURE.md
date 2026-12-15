@@ -344,6 +344,8 @@ The code audit confirms the following existing contracts:
 - Exam attempt evidence (src/tools/examQuestionEvidence.js) preserves question ID/version, marks and denominator, confidence, answer/marking durations, part-level outcomes, skill references and provenance. Those observations must remain exam evidence; they must not be rewritten as Memory grades.
 - There is no current canonical target registry or persisted practice-to-target association layer. The new target model must not repurpose studyItem.js, Mindmap's generic links or free-text tags as though they already provide this contract.
 
+The next read-only mapping-candidate adapters are also in place. Exam question context exposes question-level and part-level topic/skill IDs as version-aware, explicitly unconfirmed candidates. Memory records expose stable practice references plus subject/deck hierarchy, tags and linked-quote clues for manual mapping. These are not target assignments: candidate records have no target ID, and the adapters never create association links.
+
 The first code tranche is therefore a **pure, deterministic target and association model**, independently testable without IndexedDB or UI dependencies. Its contract is intentionally small:
 
 1. A target has a stable ID, subject scope, kind (concept, fact, principle, method, procedure, skill or capability), title, optional description/tags and active/archive status.
