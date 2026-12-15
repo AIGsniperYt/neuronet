@@ -670,6 +670,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Bring due Memory candidates, scoped exam-question coverage/weakness candidates and unresolved future obligations into later plans; preserve source rationale and deduplicate targets.
 - [x] Establish the product requirement: one shared learning objective across practice formats; exam questions are the default format, while Memory prompts provide supporting practice.
 - [x] Define the first pure stable learning-target record and practice-reference contract, explicit many-to-many links, part/version-aware question references, evidence-reference adapters and deterministic association indexes. This is a model/test foundation only; it is not persisted or integrated into live workflows.
+- [x] Add read-only mapping candidates from explicit exam question/part topic and skill IDs, plus Memory subject/deck/tag/graph context. All remain unconfirmed; no target is auto-created and no association is inferred.
 - [ ] Persist confirmed targets and practice links; expose explicit mapping workflows without inferring links from tags or arbitrary text.
 - [ ] Build shared target-level evidence profiles (understanding, retrieval, application, transfer, retention/reliability, fluency) without collapsing distinct source evidence into one grade.
 - [ ] Respect taught/covered scope and explicit learner scope.
@@ -686,7 +687,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 **Execution order for this phase (scope locked 15 December 2026):**
 1. [x] Pure target/link contract, native evidence-reference adapters and deterministic tests; no database migration.
-2. [ ] Read-only Memory and exam mapping candidates; candidates remain explicitly unconfirmed.
+2. [x] Read-only Memory and exam mapping candidates; candidates remain explicitly unconfirmed.
 3. [ ] Persist confirmed targets/links with account isolation, backup/restore and paired sync support.
 4. Derive source-specific evidence profiles for shared targets without flattening marks, Memory grades, confidence, timing or application outcomes.
 5. Replace the transitional cross-format percentile comparison and +0.08 exam bonus with the target/action resolver.
