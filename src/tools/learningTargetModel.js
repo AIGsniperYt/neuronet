@@ -297,9 +297,62 @@ export function getLinksForTarget(graph, targetId) {
   return (graph?.linksByTargetId?.get(String(targetId || "")) || []).slice();
 }
 
+function matchingPracticeItemKeys(practiceItem) {
+  const reference = createPracticeItemRef(practiceItem);
+  const candidates = [reference];
+  const add = (candidate) => {
+    const key = practiceItemRefKey(candidate);
+    if (!candidates.some((existing) => practiceItemRefKey(existing) === key)) {
+      candidates.push(candidate);
+    }
+  };
+
+  if (reference.kind === "exam-question") {
+    if (reference.contentVersion != null) {
+      const versionIndependent = { ...reference };
+      delete versionIndependent.contentVersion;
+      add(versionIndependent);
+    }
+    if (reference.partId) {
+      const questionLevel = { ...reference };
+      delete questionLevel.partId;
+      add(questionLevel);
+      if (questionLevel.contentVersion != null) {
+        delete questionLevel.contentVersion;
+        add(questionLevel);
+      }
+    }
+  }
+  return candidates.map(practiceItemRefKey);
+}
+
+/**
+ * Match exact associations plus safe fallbacks:
+ * - a version-independent question link applies to its later content versions;
+ * - a whole-question link also applies when a particular part is practised.
+ * Part-specific and version-specific links never leak to sibling parts or
+ * different content versions.
+ */
 export function getLinksForPracticeItem(graph, practiceItem) {
-  const key = practiceItemRefKey(practiceItem);
-  return (graph?.linksByPracticeItemKey?.get(key) || []).slice();
+  const links = new Map();
+  for (const key of matchingPracticeItemKeys(practiceItem)) {
+    for (const link of graph?.linksByPracticeItemKey?.get(key) || []) {
+      links.set(link.id, link);
+    }
+  }
+  return [...links.values()].sort((left, right) => left.id.localeCompare(right.id));
+}
+
+/** Return all question-level and part-level associations for one question. */
+export function getLinksForExamQuestion(graph, { id, contentVersion } = {}) {
+  const questionId = requiredText(id, "Exam question id");
+  const version = contentVersion == null ? null : positiveVersion(contentVersion, "contentVersion");
+  const links = [...(graph?.linksById?.values?.() || [])].filter((link) => {
+    const reference = link.practiceItem;
+    if (reference.kind !== "exam-question" || reference.id !== questionId) return false;
+    return version == null || reference.contentVersion == null || reference.contentVersion === version;
+  });
+  return links.sort((left, right) => left.id.localeCompare(right.id));
 }
 
 export function getTargetsForPracticeItem(graph, practiceItem) {
