@@ -310,6 +310,8 @@ const tools = {
       getAllExamQuestionAttempts,
       getAllLearningEvidence,
       getAllLearningSessions,
+      getAllLearningTargets,
+      getAllPracticeTargetLinks,
       getLearningSession,
       saveLearningSession,
       getLearnerProfile,
