@@ -10,6 +10,7 @@
 - \`node tests/examQuestionModel.mjs\` — question-record validation, content-version history and assessment-content signatures.
 - \`node tests/examQuestionSelectionPolicy.mjs\` — finite-scope coverage, planner-supplied due dates, recent-mark/skill signals and explainable candidate ranking.
 - \`node tests/learningTargetModel.mjs\` — shared target records, many-to-many practice links, question/part/version lookup rules, and explicitly unconfirmed Memory/exam mapping candidates.
+- \`node tests/learningTargetEvidence.mjs\` — read-only target-level projection of Memory grades and question/part marks, retaining source-native confidence, timing, provenance and unknowns.
 - \`node --test tests/exam-question-storage.test.mjs\` — IndexedDB question/attempt persistence, immutability, version pinning, account isolation and backup replacement.
 - \`node --test tests/learning-target-storage.test.mjs\` — persisted target/link records, canonical question-part/version validation, backup replacement, deletion, account isolation and sync outbox behaviour.
 - \`python tests/browser/account_lifecycle.py\` — real-browser account lifecycle, exam capture/timed attempt/marking, Scheduler exam-only and mixed Memory sessions, reload/pause/resume, Scheduler stop-to-future-obligation reallocation, outcome export, account isolation and interrupted-restore recovery.
