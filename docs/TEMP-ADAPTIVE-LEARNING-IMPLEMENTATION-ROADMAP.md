@@ -593,7 +593,7 @@ This sequence is intended to bring the full vision into reality without mistakin
 
 - [x] Verify current PR #24 head, base, ancestry, changed-file set and branch status.
 - [x] Reconcile the implementation tranche against intended scope; keep changes on the feature branch and leave main untouched.
-- [x] Verify frontend CI and Qt package workflows on current PR #24 code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1` (frontend 895 assertions, 0 failures; browser acceptance passed; Qt Ubuntu 24.04 and 26.04 passed).
+- [x] Verify frontend CI and Qt package workflows on PR #24 implementation code head `c818084b1c1cab67b002bbd56eecbedb0cd1e31b` (workflow #49600198628 passed model/schema, IndexedDB recovery/cross-tab and real-browser acceptance; Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04).
 - [x] Verify backend PR #10's Worker allowlist/tests and record that deployment/live round-trip are still unverified.
 - [x] Record current live Memory S/D/U behaviour and the legacy learner-profile heuristic as baselines, not as the target adaptive model.
 - [x] Update the architecture document to distinguish Scheduler v1 from the full rolling-horizon design.
@@ -631,7 +631,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Compare exponential against more flexible survival curves, test prior/shrinkage sensitivity, diverse learner trajectories and calibration error against simple baselines.
 - [x] Keep live Memory SRS unchanged; the new calibration multiplier affects experimental forecasts only, not existing review intervals or due dates.
 
-**Current status:** the in-app forecast/evaluation/calibration loop is integrated into Scheduler first-pass events and deterministic replay. Exact code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1` passed frontend/browser CI with 895 assertions and both Qt package targets. Model-fitting tests assert that exact target and pooled observation IDs survive normalisation and appear in the forecast provenance. Assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. Timing- or context-mismatched evidence is retained but excluded from calibration. The model is not validated and has no effect on live SRS.
+**Current status:** the in-app forecast/evaluation/calibration loop is integrated into Scheduler first-pass events and deterministic replay. Implementation code head `c818084b1c1cab67b002bbd56eecbedb0cd1e31b` passed the complete frontend workflow #49600198628 and both Qt package targets in workflow #49600198607. Model-fitting tests assert that exact target and pooled observation IDs survive normalisation and appear in the forecast provenance. Assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. Timing- or context-mismatched evidence is retained but excluded from calibration. The model is not validated and has no effect on live SRS.
 
 **Exit:** a validated, explainable retention predictor and calibration loop, integrated behind controlled rollout only after evidence supports it.
 
@@ -698,7 +698,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 ## Phase 6.1 — Scheduler v1 integration checkpoint
 
-**Implementation and acceptance are verified on code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1`.** Frontend/browser CI passed with 895 assertions; both Qt Ubuntu package builds passed. The draft PR is intentionally unmerged.
+**Implementation and acceptance are verified on code head `c818084b1c1cab67b002bbd56eecbedb0cd1e31b`.** Frontend workflow #49600198628 passed model/schema, IndexedDB recovery/cross-tab and real-browser account/Scheduler acceptance; Qt workflow #49600198607 passed Ubuntu 24.04 and 26.04. The draft PR is intentionally unmerged.
 - Dedicated Scheduler surface with subject, activity-mode, topic, specification and paper scope inputs.
 - Mixed/coverage/weakness exam selection modes.
 - Cross-activity percentile normalisation because Memory S/D/U and exam weighted scores have incompatible native scales. The +0.08 exam-practice preference is explicit, visible and provisional; it is not a quota or a validated optimum.
