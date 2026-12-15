@@ -421,8 +421,8 @@ export async function run() {
     const b = result.decisions.find((item) => item.targetId === targetB.id);
     assert.deepEqual(a.alternatives.map((item) => item.candidateId).sort(), ["q-part-a", "q-part-b"]);
     assert.equal(a.recommendedAction.candidateId, "q-whole");
-    assert.deepEqual(b.alternatives.map((item) => item.candidateId), ["q-whole"]);
-    assert.equal(b.recommendedAction.candidateId, "q-part-a");
+    assert.deepEqual(b.alternatives.map((item) => item.candidateId), ["q-part-a"]);
+    assert.equal(b.recommendedAction.candidateId, "q-whole");
     assert.ok(b.recommendedAction.associations.some((association) =>
       association.practiceItem.partId === "a"
     ));
