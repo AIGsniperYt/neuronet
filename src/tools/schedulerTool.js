@@ -28,6 +28,10 @@ function summarizeTargetPriorityAction(action) {
     fitReason: action.fitReason,
     fitRank: action.fitRank,
     linkedDimensions: [...action.linkedDimensions],
+    lifecycleStage: action.lifecycleStage ?? null,
+    lifecycleDimensionStages: { ...(action.lifecycleDimensionStages || {}) },
+    reactivationRecommended: action.reactivationRecommended === true,
+    reactivationReasons: (action.reactivationReasons || []).map((reason) => ({ ...reason })),
     associations: (action.associations || []).map((association) => ({
       id: association.id,
       relationship: association.relationship,
@@ -1105,6 +1109,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 priorityScore: decision.priorityScore,
                 factors: decision.factors.map((factor) => ({ ...factor })),
                 evidenceSignals: JSON.parse(JSON.stringify(decision.evidenceSignals)),
+                lifecycle: decision.lifecycle ? JSON.parse(JSON.stringify(decision.lifecycle)) : null,
                 availableActionSignals: { ...decision.availableActionSignals },
                 candidateCount: decision.candidateCount,
                 recommendedAction: summarizeTargetPriorityAction(decision.recommendedAction),
