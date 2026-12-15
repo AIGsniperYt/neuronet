@@ -354,13 +354,17 @@ Do not truncate local evidence, impose a cloud retention cap or add compression 
 
 ## 9.1 Current implementation gap: shared learning targets
 
-The owner-approved destination is one shared model of the knowledge and skills being learned, across exam questions and compact Memory prompts. The first implementation now includes stable target records, canonical practice-item references, explicit many-to-many links, part/version-aware question lookup, source mapping-candidate adapters and persisted account-owned IndexedDB stores `learningTargets` and `learningTargetLinks`. The stores are included in the additive DB_VERSION 24 migration, SCHEMA_VERSION 15 JSON backup/import, workspace isolation, sync outbox and the paired Worker draft allowlist (intended sixteen-collection release). A read-only evidence projection now rebuilds target-level, dimension-specific observations from canonical Memory and exam events on demand; it preserves native grades versus marks, question versus part outcomes, confidence, timing, provenance and unknown values without producing a universal mastery score. The user-facing `Learning Targets` tool now creates/archives targets, browses canonical Memory/exam practice items, maps whole questions or individual parts with an explicit relationship and optional evidence dimension, displays unconfirmed metadata clues and allows links to be removed. A real-browser acceptance verifies Memory retrieval and exam application evidence appear separately and target deletion preserves canonical content/attempts. The priority resolver and lifecycle/reactivation policies still do not consume the projection.
+The shared learning-target foundation is implemented on frontend draft PR #24. It includes stable target records, canonical Memory/exam references, explicit many-to-many links, question-part and content-version handling, account-owned IndexedDB stores (learningTargets and learningTargetLinks), backup/import, account isolation and sync-outbox support. Backend draft PR #10 adds the paired Worker allowlist entries; the intended release has sixteen eligible sync collections, but neither PR is merged or deployed and the new collections have not yet passed a live cloud round-trip.
 
-The current `src/tools/studyItem.js` remains a Memory/graph read model for cards, quotes, cues, analyses, sources and past-paper-style records. `src/tools/learningTargetModel.js` defines the source-neutral target/link contract and read-only candidate adapters; `src/db.js` persists explicit confirmed targets/links with backup, restore and sync support; `src/tools/learningTargetEvidence.js` rebuilds source-native target evidence on demand. The `Learning Targets` tool provides explicit user-confirmed mappings from canonical Memory records and versioned exam questions/parts. Question-level marks attach only to whole-question links; part marks attach only to the matching part link. Topic/skill IDs and Memory metadata remain clues until explicitly confirmed.
+A read-only evidence projection rebuilds target profiles from canonical Memory and exam attempts whenever needed. It keeps Memory grades separate from exam marks, question marks separate from part marks, and confidence/timing/provenance separate from correctness. The Learning Targets tool creates and archives targets and lets the learner explicitly map canonical practice items. Its browser acceptance proves that deleting target links does not delete original content or attempts.
 
-Do not "unify" this by flattening all records into generic cards or by forcing all outcomes into one grade. The next architecture step should define explicit stable learning-target identities and links from practice items (including question parts) to one or more targets. Keep source records and attempt events canonical in their existing tools. Build a shared interpretation layer that consumes marks, confidence, Memory outcomes, skill links and timing with their provenance intact.
+A first deterministic target/action priority policy is now connected to Scheduler in shadow mode. It reads the target evidence and current candidate pool, records target scores and recommended actions in the saved session manifest, but does not change the order of sessions. The existing within-activity percentile comparison and provisional +0.08 exam adjustment still decide the live order. Lifecycle/reactivation rules do not yet consume the target profiles.
 
-Acceptance should prove both directions: one target can be practised through multiple formats, and one multi-part question can contribute evidence to multiple targets/skills without duplicating its canonical question or marking record. Until this exists, the current cross-format ranking remains a transitional comparison, not a fully unified learner model.
+src/tools/studyItem.js remains the Memory/graph presentation model; it is not the shared learner model. src/tools/learningTargetModel.js defines target and association records, src/db.js stores them, src/tools/learningTargetEvidence.js rebuilds their evidence profiles, and src/tools/learningTargetPriorityPolicy.js makes the first shared target/action decisions. src/tools/learningTargetsTool.js is the explicit mapping interface. Topic/skill IDs and Memory metadata remain clues until the learner confirms a link.
+
+Do not "unify" this by flattening records into generic cards or forcing all outcomes into one grade. The target model and evidence projection now exist. The work ahead is to make their decisions more complete and trustworthy, then deliberately replace the old cross-activity ranking only after comparison and validation. Keep source records and attempt events canonical in their existing tools.
+
+The target model already supports both directions: one target can be practised through several formats, and one question or part can link to more than one target. The remaining acceptance work is to test those associations through real Scheduler sessions, verify the policy's recommendations against meaningful scenarios, and only then consider replacing the current ranking.
 
 
 ### First implementation tranche — bounded contract and source audit (15 December 2026)
@@ -396,6 +400,109 @@ The first code tranche established a **pure, deterministic target and associatio
 - F. Connect shared target evidence to the target/action priority resolver and evidence-driven lifecycle/reactivation rules.
 
 Each step must be accepted by tests before the next widens the integration surface. The first tranche is intentionally a model-and-test change, not another UI feature or a new database migration.
+
+
+### First shared target/action priority policy — shadow version 1
+
+**Purpose**
+
+The first resolver answers two questions for every active target with available practice:
+1. How much attention does this target deserve compared with other targets?
+2. Which currently available practice item best fits that target, and why?
+
+It does not decide when the item should be studied. The Scheduler still controls session length, timing and workload.
+
+**What it reads**
+
+- Active learning targets and their confirmed practice links.
+- The current Memory candidates and exam-question candidates selected for the Scheduler's scope.
+- The on-demand evidence profile for each target.
+- Current due dates, explicit learner selections and unfinished work carried forward from earlier sessions.
+- A fixed policy version, configurable weights and two provisional thresholds.
+
+A candidate with no confirmed target link is counted as unmapped by this policy. It is not deleted or excluded from the existing Scheduler; it simply has no target-level decision yet.
+
+**How the evidence is interpreted**
+
+| Evidence found | Meaning used by this policy | What it must not be confused with |
+|---|---|---|
+| Latest Memory retrieval is "kinda" or "didnt_know" | A Memory retrieval repair opportunity | Exam marks or proof that a whole topic is weak |
+| Latest marked exam result for a linked dimension is below 0.75 of available marks | A possible repair opportunity in that exact dimension | A universal mastery percentage |
+| Latest recorded exam confidence is below 0.60 | A reason to verify the answer with another exam question | An incorrect answer or low marks |
+| No exam attempt is linked to the application dimension, but an application-linked question is available | An opportunity to gather the first application attempt | Evidence that application ability is poor |
+| A linked item is due | A due practice opportunity | Proof of forgetting by itself |
+| A linked item is marked as unfinished work from an earlier session | Work that should be carried forward | A new learner weakness |
+| A candidate is explicitly selected by the learner | A learner preference that raises the target's priority | A guarantee that this candidate must always be the next item |
+
+The 0.75 mark-ratio and 0.60 confidence cut-offs are **provisional engineering settings**, not research-established boundaries. The comparison is strict: a score ratio of exactly 0.75 is not below 0.75, and confidence of exactly 0.60 is not below 0.60. Missing marks and missing confidence remain unknown.
+
+The policy checks the latest available exam result separately for each target dimension. It does not average different dimensions together. Memory grades are read only from Memory events; exam marks are read only from exam events. For example, a Memory card linked to the application dimension does not count as an exam application attempt. An exam question linked to retrieval can provide a marked exam result in that dimension, but it does not become a Memory recall grade.
+
+**How the target priority score is calculated**
+
+Each factor contributes its weight when its condition is true; otherwise it contributes zero. The displayed target score is the sum of those contributions.
+
+| Factor | Default weight | Adds its weight when… |
+|---|---:|---|
+| Learner selected | 100 | At least one linked candidate was explicitly selected |
+| Unfinished work | 125 | A linked practice item is still owed from an earlier session |
+| Due | 55 | At least one linked practice item is due now |
+| Repair opportunity | 30 | A relevant source-native repair signal and a matching practice action are both available |
+| Low confidence | 18 | Low confidence was recorded and a linked exam question is available to verify it |
+| Application coverage gap | 45 | No exam attempt is linked to application, and an application-linked exam question is available |
+
+These numbers are weights in a decision score. They are not marks, percentages, minutes or estimates of mastery. The software can prove that it applies the values consistently; it cannot prove that the chosen values lead to better learning. They must be compared with simpler policies and adjusted only when results justify it.
+
+**How the practice action is chosen**
+
+Within each target, candidates are ranked by the following fit order. A candidate's source reason and original source score are also retained so the new policy can be compared with the old one.
+
+| Order | Recommended action | When it applies |
+|---:|---|---|
+| 1 | Continue unfinished work | The item is carried forward from an unfinished session |
+| 2 | Repair Memory retrieval | A linked Memory retrieval was partial or unsuccessful |
+| 3 | Repair the specific exam dimension | The latest marked result for that linked dimension is below the provisional threshold |
+| 4 | Verify low confidence | Confidence is low and a linked exam question is available |
+| 5 | Gather application evidence | No application attempt exists and a question is explicitly linked to application |
+| 6 | Do due practice | The linked item is due |
+| 7 | Prefer exam practice | An exam question is available and no higher fit applies |
+| 8 | Use supporting Memory practice | A Memory item is available and no higher fit applies |
+
+The seven dimensions—understanding, retrieval, application, analysis/evaluation, transfer, retention and fluency—keep their own exam outcomes. A weak result in understanding recommends an understanding repair; it is not relabelled as an application problem.
+
+A whole-question candidate can be matched to associations on any of its question parts, because the question contains those parts. A candidate for one specific part can use that part's own association and an applicable whole-question association, but it cannot inherit a link belonging to a sibling part. Content-version links remain tied to the version they describe.
+
+When two actions have the same fit, the policy uses learner selection, due status, due date and then stable ID to break ties. Target decisions are sorted by total factor score, then subject, title and stable target ID. These tie-breaks make the same inputs produce the same output.
+
+**Worked example**
+
+Suppose a target has:
+- one Memory card linked to independent retrieval;
+- one exam question linked to application;
+- a latest Memory grade of "didnt_know";
+- no application attempt yet.
+
+The available Memory card matches the retrieval repair, so the repair factor contributes 30. The exam question is also a possible way to gather application evidence, so the application-gap factor contributes 45. The target receives 75 points, and its best-fitting action is the Memory retrieval repair. The exam question remains an alternative.
+
+This does not mean Memory is always preferred to exam practice. It means the current evidence gives a concrete retrieval repair reason, while the application question remains available to gather another kind of evidence. If the learner has not mapped the item to the relevant dimension, the policy cannot make that claim.
+
+**Shadow mode and saved explanations**
+
+The resolver currently runs alongside the existing Scheduler policy. Its output is labelled shadow; it is recorded in the saved session decision snapshot with its version, weights, thresholds, factor explanations, evidence references, recommended action and alternatives. It does not reorder the live session. The existing within-activity percentile ranking and provisional +0.08 exam adjustment still control the actual session order.
+
+This gives us a direct comparison on the same candidate pool: what the current Scheduler selected, what the target-aware policy would have recommended, and the evidence and rules behind any disagreement. A mismatch is a review point, not proof that either policy is correct.
+
+**What version 1 does not yet cover**
+
+- Target importance and prerequisites are not yet part of the target model or score.
+- The resolver does not yet balance breadth across a large topic, taught/covered scope or the learner's chosen topic scope independently of the Scheduler's candidate filters.
+- It does not yet account for the full retention forecast, forgetting risk or the daily cognitive-capacity model.
+- It uses the latest marked result for each dimension; it does not yet require a repeated pattern before suggesting repair.
+- It does not yet change acquisition, consolidation, maintenance or reactivation states.
+- The weights and thresholds have not been validated against learner outcomes.
+
+The scenario and weight-sensitivity tests are software simulations. They check the rules, boundaries and repeatability; they are not empirical evidence that this policy improves exam results.
+
 
 ## 10. Owner clarifications — 15 December 2026
 
