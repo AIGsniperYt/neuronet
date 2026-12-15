@@ -153,7 +153,10 @@ export async function run() {
       settings: { minimumStretchEfficiencyFactor: 0.9 },
       candidates: [candidate("work", 12 * minute)]
     });
-    assert.equal(result.optionalStretchMs, Math.round(8 * minute * (1 / 0.9 - 1)));
+    assert.equal(
+      result.optionalStretchMs,
+      Math.round(8 * minute * (1 / 0.9 - 1) - 0.4 * minute)
+    );
     assert.ok(result.marginalCapacityFactorAtStretch >= 0.9 - 1e-9);
     assert.ok(result.optionalStretchTargetMs <= result.hardAvailableMs);
   });
