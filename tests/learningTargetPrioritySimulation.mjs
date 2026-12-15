@@ -64,7 +64,7 @@ export async function run() {
     examLink(retrievalTarget.id, "retrieval-check", "understanding"),
     examLink(applicationTarget.id, "weak-application"),
     examLink(coverageTarget.id, "new-application"),
-    examLink(obligationTarget.id, "unfinished-question"),
+    examLink(obligationTarget.id, "unfinished-question", "understanding"),
     examLink(selectedTarget.id, "selected-question", "understanding")
   ];
   const memoryEvents = [{
