@@ -170,6 +170,43 @@ export async function run() {
     assert.equal(transition.retentionPrediction.reason, "no-confident-retrieval-anchor");
   });
 
+  check("a forecast from a different retrieval context is preserved but not calibrated", () => {
+    const occurredAt = 12 * day;
+    const currentEvidence = memoryEvidence("attempt-context-changed", "easy", occurredAt, {
+      nextReview: 16 * day,
+      subjectId: "chemistry"
+    });
+    const pending = {
+      ...createRetentionPrediction({
+        id: "pending-different-context",
+        target,
+        predictedRecallProbability: 0.2,
+        predictedAt: occurredAt - 2000,
+        scheduledFor: occurredAt - 1000,
+        modelVersion: "memory-exponential-survival-v1",
+        policyVersion: 1,
+        context: { subjectId: "biology" },
+        assumptions: { contextActionType: "retrieval" }
+      }),
+      available: true
+    };
+    const state = createRetentionCalibrationState({ target });
+    const transition = processMemoryRetentionAttempt({
+      item: { id: "memory:card-a", targetId: "card-a", activity: "memory", kind: "flashcard" },
+      evidence: currentEvidence,
+      memoryEvidence: [currentEvidence],
+      previousPrediction: pending,
+      calibrationState: state
+    });
+
+    assert.equal(transition.retentionEvaluation.comparable, false);
+    assert.equal(transition.retentionEvaluation.predictionError, null);
+    assert.equal(transition.retentionEvaluation.exclusionReason, "retrieval-context-changed");
+    assert.equal(transition.retentionCalibrationUpdate.applied, false);
+    assert.equal(transition.calibrationState.intervalMultiplier, 1);
+    assert.ok(transition.calibrationState.processedPredictionIds.includes("pending-different-context"));
+  });
+
   check("exam activity never enters the Memory retention adapter", () => {
     const transition = processMemoryRetentionAttempt({
       item: {
