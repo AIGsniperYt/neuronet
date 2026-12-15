@@ -1,7 +1,7 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** PR #24 now contains the exam-question evidence workflow, a dedicated Scheduler v1, an executable finite mixed-session controller, account-owned resumable sessions, Memory and exam scoring diagnostics carried into saved decisions, historical daily-capacity evidence, future-obligation reallocation and a portable Scheduler audit export. The full rolling-horizon Scheduler, validated retention predictor, mastery/transfer model, fixed-calendar integration, whole-paper workflows and live cloud round-trip remain outstanding. All changes are on a draft feature branch; no merge or deployment is claimed.  
-**Date:** 2026-12-14
+**Status:** Draft PR #24 contains the exam-question evidence workflow, dedicated Scheduler v1, executable finite mixed-session controller, account-owned resumable sessions, factor-level Memory/exam decision diagnostics, historical capacity evidence, future-obligation reallocation and portable audit export. An experimental exponential-survival retention predictor and item-local calibration loop are integrated into Scheduler first-pass events, but are not validated and do not affect live SRS. The full rolling-horizon Scheduler, mastery/transfer model, fixed-calendar integration, whole-paper workflows and live cloud round-trip remain outstanding. Implementation and browser acceptance are verified at code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1` (895 assertions, 0 failures); Qt Ubuntu 24.04 and 26.04 builds also pass. Both PRs remain drafts; no merge or deployment is claimed.  
+**Date:** 2026-12-15
 
 ## 1. Product scope
 
@@ -89,7 +89,7 @@ This is a per-learner estimate. A question's marks or generic difficulty may inf
 - an item-specific exponential survival rate is fitted from these observations and, where peer evidence exists, regularised toward a pooled rate from other targets with the same Memory kind, subject and retrieval action where that context is known;
 - the forecast is (P(\text{confident retrieval at }t)=e^{-\lambda t}), with a constant-hazard assumption. Partial `kinda` evidence currently maps to a provisional recall value of 0.5 and evidence weight of 0.5.
 
-The model only uses evidence available at forecast time, requires a previous confident-retrieval anchor and sufficient successful/failure evidence, and returns unavailable rather than fabricating a probability when those conditions are not met. It records model version, evidence references, half-life, rate, context/pooling scope and assumptions. It is a baseline to challenge against more flexible survival curves and real learner trajectories, not a validated final forgetting law.
+The model only uses evidence available at forecast time, requires a previous confident-retrieval anchor and sufficient successful/failure evidence, and returns unavailable rather than fabricating a probability when those conditions are not met. Observation IDs are preserved through the fitting normaliser, so forecast provenance links to the exact fitted interval observations and then to the underlying attempt IDs; deterministic tests assert both target-local and pooled references. It records model version, evidence references, half-life, rate, context/pooling scope and assumptions. It is a baseline to challenge against more flexible survival curves and real learner trajectories, not a validated final forgetting law.
 
 **src/tools/retentionSessionAdapter.js** connects this model to the Scheduler's Memory first-pass event:
 1. It finds the most recent available, not-yet-evaluated forecast for that target.
@@ -214,7 +214,7 @@ The frontend has a separate account-owned `learningSessions` IndexedDB collectio
 
 The real-browser account lifecycle suite exercises Scheduler plan creation, saved session state, starting a session, full-page reload and restoration of the in-flight learning item. It also exercises the cold question capture/attempt flow and the read-only mixed preview. Pure policy and IndexedDB suites cover lifecycle transitions, repair limits, history immutability, backup replacement and workspace isolation.
 
-The real-browser acceptance suite covers complete multi-item Memory sessions, Scheduler-led exam attempts retaining marks/confidence and returning outcomes to the controller, historical capacity samples in saved planning context, future-obligation provenance/requeue/retirement and portable JSON decision-history export. On code head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4`, frontend CI passed with 894 assertions and all browser scenarios; both Qt package builds (Ubuntu 24.04 and 26.04) also passed.
+The real-browser acceptance suite covers complete multi-item Memory sessions, Scheduler-led exam attempts retaining marks/confidence and returning outcomes to the controller, historical capacity samples in saved planning context, reload recovery, pause/resume without losing the current item, the learner-facing Stop action creating future obligations, later scoped reallocation/retirement and portable JSON decision-history export. On code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1`, frontend CI passed with 895 assertions and all browser scenarios; both Qt package builds (Ubuntu 24.04 and 26.04) also passed.
 
 The Cloudflare Worker's allowlist and tests now include `learningSessions` on backend draft PR #10. Neither frontend PR #24 nor backend PR #10 is merged or deployed; a live remote sync round-trip is not claimed.
 
