@@ -181,11 +181,12 @@ function deriveTargetSignals(profile, thresholds) {
   };
 }
 
-function normalizePracticeCandidate(candidate, index) {
+function normalizePracticeCandidate(candidate) {
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
     throw new TypeError("Practice candidates must be objects.");
   }
-  const id = asText(candidate.id) || "candidate-" + index;
+  const id = asText(candidate.id);
+  if (!id) throw new TypeError("Every practice candidate requires a stable id.");
   const practiceItem = candidate.practiceItem;
   if (!practiceItem || typeof practiceItem !== "object") {
     throw new TypeError("Practice candidate " + id + " requires a canonical practiceItem reference.");
@@ -297,7 +298,7 @@ export function resolveLearningTargetPriorities({
   const weights = normalizeWeights(weightOverrides);
   const thresholds = normalizeThresholds(thresholdOverrides);
   const graph = indexLearningTargets(targets, links);
-  const candidates = practiceCandidates.map(normalizePracticeCandidate);
+  const candidates = practiceCandidates.map((candidate) => normalizePracticeCandidate(candidate));
   const candidateIds = new Set();
   for (const candidate of candidates) {
     if (candidateIds.has(candidate.id)) {
