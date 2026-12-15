@@ -680,15 +680,18 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Add paired Worker allowlist support for `learningTargets` and `learningTargetLinks` in backend draft PR #10, taking the intended coordinated release to sixteen collections; live cloud acceptance remains outstanding.
 - [x] Build the user-facing Learning Targets tool to create/archive targets and explicitly link canonical Memory items or whole exam questions/question parts; metadata remains a clue, not an automatic association.
 - [x] Build an on-demand, read-only target evidence projection with dimension-specific observations and native Memory/exam semantics; question-level and part-level marks remain separate, confidence/timing/provenance are retained, and null dimensions remain unassigned.
-- [ ] Use the derived target profiles in the priority resolver and lifecycle/reactivation policies; keep any future summary estimate separate from raw source observations.
+- [x] Connect the source-native target evidence projection to a deterministic target/action priority resolver in Scheduler shadow mode; save versioned factor explanations, evidence signals, recommended action and alternatives without changing live order.
+- [ ] Validate shadow recommendations across a broader condition matrix and real learning histories before allowing the new resolver to control session order.
+- [ ] Connect target evidence to acquisition, consolidation, maintenance and reactivation transitions; define and test evidence thresholds.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
 - [ ] Stratify topic coverage so large topics do not monopolise selection.
 - [x] Preserve source selection rationale, native scores, cross-activity percentile, provisional exam adjustment and explicit unknown/unestimated states as transitional diagnostics.
 - [x] Retain factor-level Memory and exam score decompositions, state/configuration snapshots, evidence references, content versions and cross-activity adjustments through saved session manifests.
-- [ ] Replace the permanent dependence on source-percentile comparison and the +0.08 exam bonus with a shared target/action resolver aligned to exam-first intent.
-- [ ] Simulate meaningful condition matrices and bounded parameter ranges; compare with simpler baselines before trusting weights.
+- [ ] Replace the current within-activity percentile comparison and provisional +0.08 exam bonus only after shadow comparisons support the change; the new resolver is not yet allowed to change live session order.
+- [x] Add deterministic priority decision tests and a scenario/weight-sensitivity simulation, including an explained example where the old exam bonus and target-aware repair choice disagree.
+- [ ] Expand the simulations to cover topic breadth, prerequisites, explicit taught/covered scope, changing capacity, deadlines and longer learner histories; compare with simpler baselines before trusting weights.
 
 **Exit:** one coherent, deterministic resolver can explain which learning target deserves attention, which practice action fits it, and why, without dictating a time slot.
 
@@ -699,10 +702,12 @@ This is a central original algorithmic objective; it must not be displaced indef
 3. [x] Persist confirmed targets/links with account isolation, backup/restore and sync outbox support; backend Worker allowlist added in paired draft PR #10. Live cloud round-trip still awaits the paired release.
 4. [x] Build the user-facing Learning Targets tool and browser acceptance for explicit confirmed mappings; prove target deletion preserves canonical items and attempts.
 5. [x] Build on-demand source-specific target evidence projection; preserve native observations and do not persist duplicate derived history.
-6. [ ] Use target evidence in the lifecycle and priority resolver; replace the transitional cross-format percentile comparison and +0.08 exam bonus.
-7. [ ] Add breadth/coverage balancing, exam-first objective, prerequisites and uncertainty-aware priority factors; test condition matrices and bounded parameter sweeps.
+6. [x] Implement the first target/action priority resolver and connect it to Scheduler as a diagnostic shadow policy; keep current session ordering unchanged.
+7. [x] Add scoped repair rules, action-availability checks, whole-question/part matching, explainable weights and thresholds, deterministic factor tests and a scenario/weight-sensitivity simulation.
+8. [ ] Expand scope, breadth, importance, prerequisites, retention risk and capacity factors; compare against the current policy and simpler baselines.
+9. [ ] Validate the new policy on longer learner histories and decide—only from evidence—when it can replace the current live ranking.
 
-**Delivery boundary:** target model, persistence, mapping UI and source-native evidence projection are established. Keep the next implementation focused on resolver/lifecycle integration; do not add generated questions, semantic mark-scheme diagnosis or broad analytics as distractions. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges. Do not change live SRS.
+**Delivery boundary:** target model, persistence, mapping UI and source-native evidence projection are established. The first resolver is diagnostic only. Continue on priority-policy correctness, comparison and lifecycle; do not switch live ordering or live SRS until the shadow evidence is persuasive. Avoid generated questions, semantic mark-scheme diagnosis and broad analytics as distractions. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges.
 
 ## Phase 6 — build the dedicated rolling-horizon Scheduler
 
