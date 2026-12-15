@@ -493,7 +493,7 @@ export async function run() {
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: futureWork,
       selfReportedAvailableMs: 10 * minute,
-      historicalDailySamples: [8, 8, 8, 8].map((value) => value * minute),
+      historicalDailySamples: [6, 6, 6, 6].map((value) => value * minute),
       sessionTargetMs: 5 * minute,
       now: 5000
     });
