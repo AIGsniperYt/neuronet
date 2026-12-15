@@ -8,6 +8,7 @@ import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
+import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -362,6 +363,52 @@ function buildTargetPriorityShadow({
   };
 }
 
+function buildTargetLifecycleShadow({
+  targets,
+  links,
+  suppliedProjection,
+  reactivationSignals,
+  now,
+  thresholds
+}) {
+  if (!targets.length) return null;
+  const evidenceProjection = suppliedProjection || projectLearningTargetEvidence({
+    targets,
+    links,
+    memoryEvidence: [],
+    examEvidence: []
+  });
+  const result = assessLearningTargetLifecycle({
+    targets,
+    links,
+    evidenceProjection,
+    reactivationSignals,
+    now,
+    thresholds
+  });
+  return {
+    policyVersion: result.policyVersion,
+    executionMode: "shadow",
+    affectsLiveScheduling: false,
+    thresholds: { ...result.thresholds },
+    targetCount: result.targetCount,
+    reactivationTargetCount: result.reactivationTargetCount,
+    rejectedSignalCount: result.rejectedSignalCount,
+    rejectedSignals: result.rejectedSignals.map((signal) => ({ ...signal })),
+    profiles: result.results.map((profile) => ({
+      targetId: profile.targetId,
+      subjectId: profile.subjectId,
+      title: profile.title,
+      phase: profile.phase,
+      phaseReason: profile.phaseReason,
+      dimensions: [...profile.dimensions],
+      dimensionProfiles: JSON.parse(JSON.stringify(profile.dimensionProfiles)),
+      reactivation: JSON.parse(JSON.stringify(profile.reactivation))
+    })),
+    note: "Lifecycle phases and reactivation are diagnostic only. They preserve the evidence-based phase beneath any temporary reactivation flag and do not change live scheduling or SRS."
+  };
+}
+
 function classifyExamCandidates(candidates) {
   const scheduled = [];
   const unestimated = [];
@@ -435,6 +482,8 @@ export function buildMixedLearningSessionPlan({
   learningTargetEvidenceProjection = null,
   learningTargetPriorityWeights,
   learningTargetPriorityThresholds,
+  learningTargetReactivationSignals = [],
+  learningTargetLifecycleThresholds,
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
@@ -489,6 +538,14 @@ export function buildMixedLearningSessionPlan({
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
   const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
+  const targetEvidenceProjection = learningTargets.length
+    ? (learningTargetEvidenceProjection || projectLearningTargetEvidence({
+        targets: learningTargets,
+        links: learningTargetLinks,
+        memoryEvidence,
+        examEvidence: attempts
+      }))
+    : null;
   const targetPriorityShadow = buildTargetPriorityShadow({
     targets: learningTargets,
     links: learningTargetLinks,
@@ -496,10 +553,18 @@ export function buildMixedLearningSessionPlan({
     examCandidates: exam.scheduled,
     memoryEvidence,
     examEvidence: attempts,
-    suppliedProjection: learningTargetEvidenceProjection,
+    suppliedProjection: targetEvidenceProjection,
     now,
     weights: learningTargetPriorityWeights,
     thresholds: learningTargetPriorityThresholds
+  });
+  const targetLifecycleShadow = buildTargetLifecycleShadow({
+    targets: learningTargets,
+    links: learningTargetLinks,
+    suppliedProjection: targetEvidenceProjection,
+    reactivationSignals: learningTargetReactivationSignals,
+    now,
+    thresholds: learningTargetLifecycleThresholds
   });
   const plan = buildMicroSessionPlan({
     candidates,
@@ -526,9 +591,12 @@ export function buildMixedLearningSessionPlan({
       futureObligationBonus,
       note: "Native policy scores are retained separately; modality ranking uses relative priority plus explicit provisional exam and unresolved-obligation adjustments. Shared target/action ranking is currently a shadow diagnostic and does not alter this plan.",
       targetAwareShadowPolicyVersion: targetPriorityShadow?.policyVersion ?? null,
-      targetAwareShadowAffectsOrdering: false
+      targetAwareShadowAffectsOrdering: false,
+      targetLifecyclePolicyVersion: targetLifecycleShadow?.policyVersion ?? null,
+      targetLifecycleAffectsScheduling: false
     },
     targetPriorityShadow,
+    targetLifecycleShadow,
     budget,
     memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
