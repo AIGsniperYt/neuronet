@@ -250,6 +250,22 @@ export async function run() {
     assert.ok(result.evidenceReferences.includes("new-card-anchor"));
   });
 
+  check("fitted forecasts retain exact model-observation and source-evidence references", () => {
+    const history = exampleHistory("card-provenance");
+    const bundle = buildMemoryRecallObservations(history);
+    const result = predictMemoryRecallProbability({
+      target: { kind: "card", id: "card-provenance" },
+      evidence: history,
+      predictedAt: 12 * day,
+      scheduledFor: 13 * day
+    });
+    assert.equal(result.available, true);
+    assert.deepEqual(result.modelObservationReferences, bundle.observations.map(row => row.id));
+    assert.ok(result.modelObservationReferences.every(Boolean));
+    assert.ok(result.evidenceReferences.includes("card-provenance-e"));
+    assert.ok(result.evidenceReferences.includes("card-provenance-c"));
+  });
+
   check("an absent confident anchor returns unavailable rather than an invented probability", () => {
     const result = predictMemoryRecallProbability({
       target: { kind: "card", id: "card-a" },
