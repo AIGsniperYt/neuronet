@@ -201,7 +201,8 @@ export async function run() {
   const legacyOrder = harmonizeMixedActivityPriorities([
     { id: "memory:comparison-card", activity: "memory", priorityScore: 100 },
     { id: "exam-question:comparison-question", activity: "exam-question", priorityScore: 10 }
-  ]);
+  ]).sort((left, right) => right.priorityScore - left.priorityScore ||
+    left.id.localeCompare(right.id));
   const targetDecision = resolveLearningTargetPriorities({
     targets: [divergenceTarget],
     links: divergenceLinks,
