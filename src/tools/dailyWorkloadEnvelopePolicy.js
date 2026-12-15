@@ -55,6 +55,7 @@ function diminishingCapacityFactor(capacityAnchorMs, workloadMs) {
 export function resolveDailyWorkloadEnvelope({
   capacityBudget,
   candidates = [],
+  unestimatedCandidates = [],
   readiness = "unknown",
   allowOptionalStretch = true,
   settings: settingOverrides = {}
@@ -62,8 +63,8 @@ export function resolveDailyWorkloadEnvelope({
   if (!capacityBudget || typeof capacityBudget !== "object" || Array.isArray(capacityBudget)) {
     throw new TypeError("capacityBudget is required.");
   }
-  if (!Array.isArray(candidates)) {
-    throw new TypeError("candidates must be an array.");
+  if (!Array.isArray(candidates) || !Array.isArray(unestimatedCandidates)) {
+    throw new TypeError("candidates and unestimatedCandidates must be arrays.");
   }
   const settings = normalizeSettings(settingOverrides);
   const normalizedReadiness = ["low", "normal", "good"].includes(String(readiness))
@@ -94,6 +95,19 @@ export function resolveDailyWorkloadEnvelope({
     });
   }
 
+  const unestimatedEssentialIds = [];
+  for (const candidate of unestimatedCandidates) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+      throw new TypeError("Every unestimated workload candidate must be an object.");
+    }
+    const id = String(candidate.id || "").trim();
+    if (!id) throw new TypeError("Every unestimated workload candidate requires a stable ID.");
+    if (seen.has(id)) throw new TypeError("Duplicate workload candidate ID: " + id + ".");
+    seen.add(id);
+    if (candidate.essential === true || candidate.futureObligation === true) {
+      unestimatedEssentialIds.push(id);
+    }
+  }
   const totalCandidateDemandMs = validCandidates.reduce((sum, item) => sum + item.durationMs, 0);
   const essentialCandidateIds = validCandidates.filter((item) => item.essential).map((item) => item.id);
   const essentialDemandMs = validCandidates
@@ -176,7 +190,10 @@ export function resolveDailyWorkloadEnvelope({
     reasons.push("No item is currently marked as essential or carried forward as unfinished work.");
   }
   if (unmetEssentialMs > 0) {
-    reasons.push("Essential work exceeds the available planning limit; the difference is shown as an unresolved conflict rather than hidden.");
+    reasons.push("Estimated essential work exceeds the available planning limit; the difference is shown as an unresolved conflict rather than hidden.");
+  }
+  if (unestimatedEssentialIds.length > 0) {
+    reasons.push("Some essential or unfinished work has no usable duration estimate, so its required time cannot be included in the floor.");
   }
   if (hasReliableHistory) {
     reasons.push("The observed historical median is used as a soft capacity anchor, not as a hard limit.");
@@ -213,7 +230,9 @@ export function resolveDailyWorkloadEnvelope({
     optionalStretchAvailable: optionalStretchMs > 0,
     totalCandidateDemandMs: Math.round(totalCandidateDemandMs),
     remainingUsefulDemandMs: Math.round(remainingUsefulDemandMs),
-    unestimatedCandidateCount,
+    unestimatedCandidateCount: unestimatedCandidateCount + unestimatedCandidates.length,
+    unestimatedEssentialCount: unestimatedEssentialIds.length,
+    unestimatedEssentialIds,
     marginalCapacityFactorAtRecommended: recommendedMarginalFactor,
     marginalCapacityFactorAtStretch: stretchMarginalFactor,
     note: "The recommended target is the active planning budget. Optional stretch is a separate suggestion and must not be added to the plan unless the learner explicitly chooses it.",
