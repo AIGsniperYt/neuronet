@@ -341,7 +341,7 @@ export function resolveLearningTargetPriorities({
     const due = actions.some((action) => action.isDue);
     const applicationActionAvailable = actions.some((action) =>
       action.activity === "exam-question" &&
-      action.linkedDimensions.some((dimension) => APPLICATION_DIMENSIONS.includes(dimension))
+      action.linkedDimensions.includes("application")
     );
     const applicationCoverageGap = signals.applicationCoverageGap && applicationActionAvailable;
 
@@ -357,7 +357,7 @@ export function resolveLearningTargetPriorities({
       factor("uncertainty", signals.confidence.lowSignal, weights.uncertainty,
         signals.confidence.lowSignal ? "The learner reported low confidence; this is a verification signal, not evidence of an incorrect answer." : "No comparable low-confidence signal is present."),
       factor("applicationCoverageGap", applicationCoverageGap, weights.applicationCoverageGap,
-        applicationCoverageGap ? "An explicitly application-linked exam action is available, but this target has no recorded application evidence." : "No mapped application-coverage gap is currently actionable.")
+        applicationCoverageGap ? "An explicitly application-linked exam action is available, but this target has no recorded application evidence." : "No explicitly application-linked practice action is available, or application evidence already exists.")
     ];
     const priorityScore = factors.reduce((sum, item) => sum + item.contribution, 0);
     const primaryAction = actions[0] || null;
