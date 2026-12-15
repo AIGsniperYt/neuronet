@@ -9,9 +9,12 @@
 **Companion backend work:** backend draft PR #10  
 **Safety boundary:** no merge, deployment, force-push, rebase or change to main without explicit owner approval.
 
-**Last fully verified code head:** `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4` (15 December 2026). Frontend workflow #49481408480 passed with 894 assertions, 0 failures, including all real-browser account/Scheduler scenarios. Qt workflow #49481408573 passed on Ubuntu 24.04 and 26.04. This verifies that exact implementation head; subsequent commits on PR #24 only update documentation.
-**PR state:** frontend PR #24 and companion backend PR #10 remain open drafts. The latest documentation checkpoint before this small correction passed frontend workflow #49481742743 (894 assertions, 0 failures and browser acceptance) and Qt workflow #49481742399 (Ubuntu 24.04 and 26.04). `main` remains unchanged.
-**Latest implementation update:** Scheduler v1 persists and resumes finite mixed sessions, returns unresolved obligations to later scoped plans, preserves factor-level Memory/exam decisions and exports linked source evidence. The experimental exponential-survival predictor is integrated into Scheduler events and deterministic calibration replay; timing/context mismatches are retained but excluded from tuning, and the model does not affect live SRS. Missing confidence/uncertainty is treated as unknown, not zero. The implementation is green at its verified code head; the documentation-only checkpoint immediately before this correction also passed its frontend and Qt workflows. Priority, capacity, obligation retirement and retention-model assumptions remain provisional; none is equivalent to durable mastery or validated prediction.
+**Last fully verified code head:** `30aa147b0639b35eff0a1e00291f2b70ed0475b1` (15 December 2026). Frontend workflow #49589056633 passed with **895 assertions, 0 failures**, including the real-browser account, exam and Scheduler acceptance suite. Qt workflow #49589056952 passed on Ubuntu 24.04 and 26.04. This exact head includes the pause/resume and Stop-to-future-obligation browser scenarios, plus retention-model observation-provenance assertions.
+**PR state:** frontend PR #24 and companion backend PR #10 remain open drafts. `main` remains unchanged at `1f29e5b8616377085b3c3aa9dc0d9f29f3b86877`. Backend PR #10's Worker unit workflow #49392743617 passed and its allowlist/tests cover `examQuestions`, `examQuestionAttempts` and `learningSessions`; a live remote round-trip is not yet verified.
+**Latest implementation update:** Scheduler v1 persists/resumes finite mixed sessions, records real UI pause/resume/stop transitions, reintroduces stopped work as scoped future obligations and retires it after later successful evidence. It preserves Memory/exam decision factors and linked source evidence for JSON export. The experimental exponential-survival predictor now retains exact IDs for fitted observations as well as their underlying attempts; timing/context mismatches are retained but excluded from tuning, and the multiplier does not affect live SRS. Missing confidence/uncertainty is treated as unknown, not zero. Capacity, priority, obligation retirement and retention assumptions remain provisional; none is equivalent to durable mastery or validated prediction.
+
+**Foundation chapter disposition:** the implementation and acceptance work for this exam-evidence + Scheduler v1 foundation is complete and verified at the code head above. This is not a declaration that the full NeuroNet vision is complete. The full rolling-horizon planner, cognitive lifecycle/mastery model, whole-paper/attachment workflows, Tracker and empirical retention validation remain later milestones.
+**Release gate:** not complete. Both PRs are still drafts, neither is merged/deployed, and the new collections have not completed a live cross-device cloud round-trip. Merge/deployment and the remote smoke test remain permission-gated; do not perform them without explicit owner approval.
 
 ---
 
@@ -520,7 +523,7 @@ This sequence is intended to bring the full vision into reality without mistakin
 
 - [x] Verify current PR #24 head, base, ancestry, changed-file set and branch status.
 - [x] Reconcile the implementation tranche against intended scope; keep changes on the feature branch and leave main untouched.
-- [x] Verify frontend CI and Qt package workflows on the current PR #24 head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4` (frontend 894 assertions, 0 failures; browser acceptance passed; Qt Ubuntu 24.04 and 26.04 passed).
+- [x] Verify frontend CI and Qt package workflows on current PR #24 code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1` (frontend 895 assertions, 0 failures; browser acceptance passed; Qt Ubuntu 24.04 and 26.04 passed).
 - [x] Verify backend PR #10's Worker allowlist/tests and record that deployment/live round-trip are still unverified.
 - [x] Record current live Memory S/D/U behaviour and the legacy learner-profile heuristic as baselines, not as the target adaptive model.
 - [x] Update the architecture document to distinguish Scheduler v1 from the full rolling-horizon design.
@@ -558,7 +561,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Compare exponential against more flexible survival curves, test prior/shrinkage sensitivity, diverse learner trajectories and calibration error against simple baselines.
 - [x] Keep live Memory SRS unchanged; the new calibration multiplier affects experimental forecasts only, not existing review intervals or due dates.
 
-**Current status:** the in-app forecast/evaluation/calibration loop is integrated into Scheduler first-pass events and deterministic replay. Exact head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4` passed frontend/browser and both Qt CI targets. Assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. Timing- or context-mismatched evidence is retained but excluded from calibration. The model is not validated and has no effect on live SRS.
+**Current status:** the in-app forecast/evaluation/calibration loop is integrated into Scheduler first-pass events and deterministic replay. Exact code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1` passed frontend/browser CI with 895 assertions and both Qt package targets. Model-fitting tests assert that exact target and pooled observation IDs survive normalisation and appear in the forecast provenance. Assumptions remain experimental: constant exponential hazard; learner-reported confident retrieval as the target; `easy → 1.0`, `kinda → 0.5` with weight 0.5, `didnt_know → 0.0`; same-kind/same-subject/same-action pooling where provenance exists; and a one-hour timing-comparability window. Timing- or context-mismatched evidence is retained but excluded from calibration. The model is not validated and has no effect on live SRS.
 
 **Exit:** a validated, explainable retention predictor and calibration loop, integrated behind controlled rollout only after evidence supports it.
 
@@ -616,7 +619,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 ## Phase 6.1 — Scheduler v1 integration checkpoint
 
-**Implementation and acceptance are verified on code head `53adde9ee88fdb8c1c300565ba0f6f2b6033f1c4`.** Frontend/browser CI passed with 894 assertions; both Qt Ubuntu package builds passed. The draft PR is intentionally unmerged.
+**Implementation and acceptance are verified on code head `30aa147b0639b35eff0a1e00291f2b70ed0475b1`.** Frontend/browser CI passed with 895 assertions; both Qt Ubuntu package builds passed. The draft PR is intentionally unmerged.
 - Dedicated Scheduler surface with subject, activity-mode, topic, specification and paper scope inputs.
 - Mixed/coverage/weakness exam selection modes.
 - Cross-activity percentile normalisation because Memory S/D/U and exam weighted scores have incompatible native scales. The +0.08 exam-practice preference is explicit, visible and provisional; it is not a quota or a validated optimum.
@@ -629,7 +632,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - Item-level Memory/Exam decision factor decompositions and source evidence references survive allocation into saved session records.
 - Scheduler can show expandable decision traces and export saved session decision history as JSON.
 - Storage validation protects saved planning context, numerical decision traces, first-pass outcomes, repair history, future obligations and terminal session state from silent rewriting.
-- Browser acceptance passed for reload/resume, complete multi-item Memory sessions, Scheduler-led exam attempts, historical capacity samples, future-obligation provenance/requeue/retirement and portable JSON decision-history export (workflow #49481408480).
+- Browser acceptance passed for account isolation/recovery, exam-only Scheduler attempts and export, mixed Memory sessions, reload, pause/resume, UI stop-to-future-obligation reallocation, later obligation retirement, historical capacity samples and portable JSON decision-history export (workflow #49589056633).
 
 **Known v1 limitations:** no fixed calendar events, assessment deadlines, Todo, Timer interruption context or Mindmap prerequisites; no complete durable whole-day plan manifest and automatic rolling-horizon replanning. The historical answer-phase capacity proxy, minimum-history rule and stretch ratio remain provisional and need longitudinal evaluation.
 
@@ -647,7 +650,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Allow pause, stop, defer and override; preserve the resulting session state.
 - [x] Record activity-specific outcomes and confirm them in the session controller without converting exam marks into Memory grades.
 - [x] Add and pass real-browser acceptance for session creation, persistence, reload/resume, finite multi-item Memory completion, Scheduler-led exam attempt/evidence correlation, capacity history, future-obligation requeue/retirement and JSON decision-history export.
-- [ ] Improve part/skill-targeted exam repair, auto-refresh outcome state on return, and test a wider interruption/deadline/queue-exhaustion scenario matrix.
+- [x] Refresh source evidence and the active session when returning to Scheduler after an activity; real-browser acceptance verifies the saved attempt appears for first-pass confirmation.
+- [ ] Improve part/skill-targeted exam repair and test a wider interruption/deadline/queue-exhaustion scenario matrix.
 
 **Exit:** the learner can complete a real, resumable, bounded mixed learning session and its outcomes feed the system.
 
