@@ -360,6 +360,115 @@ export async function run() {
     assert.notEqual(actualOrder[0], decision.recommendedAction.candidateId);
   });
 
+  check("Scheduler saves lifecycle phases and temporary reactivation in shadow mode without changing session order", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:lifecycle-shadow",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Osmosis"
+    }, { now: 1 });
+    const links = [
+      createPracticeTargetLink({
+        targetId: target.id,
+        practiceItem: { kind: "memory-card", id: "lifecycle-shadow-card" },
+        relationship: "practises",
+        dimension: "retrieval"
+      }, { now: 2 }),
+      createPracticeTargetLink({
+        targetId: target.id,
+        practiceItem: {
+          kind: "exam-question",
+          id: "lifecycle-shadow-question",
+          contentVersion: 1
+        },
+        relationship: "assesses",
+        dimension: "application"
+      }, { now: 3 })
+    ];
+    const lifecycleMemory = [
+      {
+        id: "lifecycle-success-1",
+        occurredAt: now - 3 * 24 * 60 * 60 * 1000,
+        sessionId: "lifecycle-session-a",
+        target: { kind: "card", id: "lifecycle-shadow-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "easy" }
+      },
+      {
+        id: "lifecycle-success-2",
+        occurredAt: now - 2 * 24 * 60 * 60 * 1000,
+        sessionId: "lifecycle-session-b",
+        target: { kind: "card", id: "lifecycle-shadow-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "easy" }
+      },
+      {
+        id: "lifecycle-success-3",
+        occurredAt: now - 1 * 24 * 60 * 60 * 1000,
+        sessionId: "lifecycle-session-c",
+        target: { kind: "card", id: "lifecycle-shadow-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "easy" }
+      },
+      {
+        id: "lifecycle-recent-failure",
+        occurredAt: now - 1000,
+        sessionId: "lifecycle-session-d",
+        target: { kind: "card", id: "lifecycle-shadow-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "didnt_know" }
+      }
+    ];
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "lifecycle-shadow-card",
+        kind: "flashcard",
+        estimatedDurationMs: 2 * minute,
+        priorityScore: 50,
+        selectionReason: "Due Memory retrieval."
+      }],
+      questions: [{
+        id: "lifecycle-shadow-question",
+        prompt: "Explain osmosis.",
+        contentVersion: 1,
+        totalMarks: 2,
+        context: { subjectId: "biology", topicIds: ["membranes"] },
+        status: "active"
+      }],
+      attempts: [],
+      memoryEvidence: lifecycleMemory,
+      examScope: { subjectId: "biology", topicIds: ["membranes"] },
+      durationEstimateByQuestionId: { "lifecycle-shadow-question": 2 * minute },
+      learningTargets: [target],
+      learningTargetLinks: links,
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 4 * minute,
+      now
+    });
+
+    const lifecycle = result.targetLifecycleShadow;
+    assert.ok(lifecycle);
+    assert.equal(lifecycle.executionMode, "shadow");
+    assert.equal(lifecycle.affectsLiveScheduling, false);
+    assert.equal(lifecycle.targetCount, 1);
+    assert.equal(lifecycle.reactivationTargetCount, 1);
+    assert.match(lifecycle.note, /do not change live scheduling/);
+    const row = lifecycle.profiles[0];
+    assert.equal(row.phase, "acquisition");
+    assert.equal(row.dimensionProfiles.retrieval.phase, "maintenance");
+    assert.equal(row.dimensionProfiles.application.phase, "acquisition");
+    assert.equal(row.reactivation.active, true);
+    assert.equal(row.reactivation.returnPhase, "acquisition");
+    assert.ok(row.reactivation.triggers.some((trigger) =>
+      trigger.type === "observed-deterioration"
+    ));
+
+    assert.equal(result.priorityResolution.method, "within-activity-percentile");
+    assert.equal(result.priorityResolution.targetLifecycleAffectsScheduling, false);
+    assert.ok(result.sessions.length > 0);
+  });
+
   console.log("\nMixed learning session policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
