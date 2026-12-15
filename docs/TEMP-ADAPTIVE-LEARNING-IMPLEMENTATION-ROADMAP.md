@@ -344,6 +344,55 @@ A useful developer review should be able to produce a concrete finding: what to 
 **Known versus not yet recovered:** the two-loop distinction and the complementary human/AI review are now explicit from the owner's latest clarification. The earlier notes independently confirm the chess-engine comparison and the fields to retain for decision audits. The exact earlier review ritual, scoring framework or named developer workflow has not been recovered; do not invent one.
 ---
 
+## 2.9 Owner clarification — 15 December 2026
+
+### Exam-first author intent and shared learning model
+
+NeuroNet is fundamentally an exam-practice and learning-performance system, not a conventional flashcard app with exam questions bolted on. Exam questions are the default learning format and primary performance objective. Compact Memory/recall prompts are supporting methods when they help acquire, repair or consolidate the knowledge needed to answer questions.
+
+The underlying object of interest is the knowledge, concept, method, procedure or skill the learner needs to understand and use. Exam questions, question parts, recall prompts and worked examples are different ways to exercise or observe that target. The planning system should reason across these formats through one shared target/evidence model and choose the most useful practice action. It should not make the learner's objective depend on which tool stores a record.
+
+Keep source evidence truthful: a mark ratio is not a Memory grade, confidence is not correctness, and short retrieval success does not prove unfamiliar-context application. Separate source records and evidence adapters may remain necessary, but the learning and planning logic should be coherent across them. Current source-specific scoring and within-activity percentile comparison are transitional plumbing; a blanket exam-practice bonus must not substitute indefinitely for modelling the actual exam-first objective.
+
+### Marks and confidence are complementary
+
+Invite both marks and learner-reported confidence on the same question attempt wherever practical. They are complementary observations, not mutually exclusive alternatives. Marks preserve observed performance, denominator, part structure and marking provenance. Confidence describes how sure the learner felt. Timing remains separate. Either marks or confidence may independently be unknown; neither requires the other. Do not combine them into one score or let confidence erase observed performance.
+
+Where possible, collect confidence immediately after answering and before showing the mark scheme/feedback. For retrospective or externally completed attempts, label confidence as recalled rather than contemporaneous. A single attempt cannot diagnose overconfidence or underconfidence; interpret repeated comparable evidence. Preserve unknowns instead of inventing a default.
+
+### Deterministic chess-engine style
+
+Use explicit rules and condition matrices, inspectable factors, tunable weights, deterministic outputs for the same inputs/policy version, systematic scenario tests and bounded parameter sweeps. Explore meaningful ranges and interactions; do not claim every possible learner state can be exhaustively brute-forced, and do not replace transparent policy with opaque AI judgements.
+
+### Daily workload envelope plus micro-sessions
+
+The daily plan must represent the overall amount of learning worth doing, while distributing it into multiple small, concentrated, finite sessions. These are complementary levels, not alternatives.
+
+- **Essential floor:** the most consequential work that should not keep being displaced. If infeasible, expose the conflict and trade-offs rather than hide work or blame the learner.
+- **Recommended target:** the best evidence-based estimate of a worthwhile, sustainable day's learning.
+- **Optional stretch:** additional valuable work when capacity and expected benefit justify it. Remaining free time is not automatically an obligation to study.
+
+These are recommendations, not rigid quotas or universal minute counts. Availability is a hard temporal constraint; productive capacity is a soft, revisable estimate. Account for diminishing returns, recovery and opportunity cost. Session sizes may vary with task complexity; sessions need clear purposes/stopping points, and the next sensible session should be ready. A session boundary is not automatically a recovery break. Exact bands and curves need simulation and observed evidence.
+
+### Exam tests and paper assembly
+
+Support standalone full-paper attempts and custom tests assembled from existing canonical question records. Assemble by past-paper/year, tags, subject/topic/specification, skills, weakness, priority or today's recommended coverage. Preserve stable question IDs, exact content versions, order, marks and source provenance; reference canonical records instead of duplicating prompts and mark schemes. Allow in-app, printed/external and retrospective attempts, preserving unknown timing, dates, marks or part diagnoses as unknown.
+
+Assembly from trusted existing questions comes before AI generation. Generated items must not be represented as official past-paper questions, and their content/marking guidance must be checked before influencing learner evidence.
+
+Semantic diagnosis of written responses against nuanced mark schemes is difficult and is not a prerequisite for the core product. Use explicit part marks, skill links, learner-entered lost-mark reasons and human/teacher marking where available. Do not infer an exact misconception from a total score alone. Any later machine-suggested diagnosis must be labelled as a suggestion and confirmed before becoming learner evidence.
+
+### Benchmarking the system
+
+Build a versioned NeuroNet evaluation suite from deterministic scenarios, varied synthetic learner/workload profiles and suitable time-ordered historical examples. Compare policy versions on priority alignment, coverage, deadline feasibility, overload/underload, stability and replanning churn, retention calibration and explanation fidelity. Keep multiple metrics visible rather than hiding trade-offs in one aggregate score. Developer judgements about system quality remain separate from learner-performance evidence.
+
+### Branch/deployment clarity
+
+The dedicated Scheduler is implemented on frontend PR #24's feature branch. The deployed app follows `main`, so the live app does not show Scheduler until the branch is reviewed, merged and deployed with the required backend changes. This is an expected deployment boundary, not evidence that the feature is absent from the branch.
+
+These clarifications extend the existing design; they do not authorise merge, deployment, changes to `main` or live SRS changes.
+
+---
 # 3. Older approved product work that remains relevant
 
 These decisions are from the earlier November product handoffs and GitHub backlog, not new decisions made today. They are included because the owner asked to recover valuable prior design work and because they constrain later implementation.
