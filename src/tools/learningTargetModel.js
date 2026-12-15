@@ -243,6 +243,155 @@ export function examEvidencePracticeItemRef(evidence, partId = null) {
 }
 
 /**
+ * Return explicit topic/skill mapping candidates from a canonical exam
+ * question. These are review prompts, not confirmed target records or links.
+ * In particular, a topic ID is not assumed to describe one single concept.
+ */
+export function buildExamQuestionTargetMappingCandidates(question) {
+  if (!question || typeof question !== "object" || Array.isArray(question)) {
+    throw new TypeError("An exam-question record is required.");
+  }
+  const questionId = requiredText(question.id, "Exam question id");
+  const contentVersion = positiveVersion(question.contentVersion ?? 1, "contentVersion");
+  const context = question.context && typeof question.context === "object" &&
+    !Array.isArray(question.context) ? question.context : {};
+  const subjectId = optionalText(context.subjectId);
+  const specificationRefs = stringList(context.specificationRefs);
+  const candidates = [];
+
+  const add = ({ practiceItem, referenceKind, referenceId, sourceLocation }) => {
+    const externalId = optionalText(referenceId);
+    if (!externalId) return;
+    const item = createPracticeItemRef(practiceItem);
+    const key = [
+      "learning-target-mapping-candidate-v1",
+      practiceItemRefKey(item),
+      referenceKind,
+      externalId,
+      sourceLocation
+    ].map(encodeURIComponent).join("|");
+    candidates.push({
+      id: key,
+      status: "unconfirmed",
+      confirmationRequired: true,
+      targetId: null,
+      practiceItem: item,
+      externalReference: {
+        kind: referenceKind,
+        id: externalId,
+        subjectId,
+        specificationRefs
+      },
+      suggestedTargetKind: referenceKind === "skill" ? "skill" : null,
+      evidenceBasis: "explicit-exam-question-taxonomy-reference",
+      sourceLocation
+    });
+  };
+
+  const questionRef = {
+    kind: "exam-question",
+    id: questionId,
+    contentVersion
+  };
+  for (const topicId of stringList(context.topicIds)) {
+    add({
+      practiceItem: questionRef,
+      referenceKind: "topic",
+      referenceId: topicId,
+      sourceLocation: "question"
+    });
+  }
+  for (const skillId of stringList(context.skillIds)) {
+    add({
+      practiceItem: questionRef,
+      referenceKind: "skill",
+      referenceId: skillId,
+      sourceLocation: "question"
+    });
+  }
+
+  for (const part of Array.isArray(question.parts) ? question.parts : []) {
+    const partId = optionalText(part?.id ?? part?.partId);
+    if (!partId) continue;
+    const partRef = { ...questionRef, partId };
+    for (const topicId of stringList(part.topicIds)) {
+      add({
+        practiceItem: partRef,
+        referenceKind: "topic",
+        referenceId: topicId,
+        sourceLocation: "part:" + partId
+      });
+    }
+    for (const skillId of stringList(part.skillIds)) {
+      add({
+        practiceItem: partRef,
+        referenceKind: "skill",
+        referenceId: skillId,
+        sourceLocation: "part:" + partId
+      });
+    }
+  }
+
+  return candidates.sort((left, right) => left.id.localeCompare(right.id));
+}
+
+/** Translate an existing Memory record into its canonical practice reference. */
+export function memoryRecordPracticeItemRef(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new TypeError("A Memory record is required.");
+  }
+  const rawKind = String(record.type || (
+    record.front !== undefined || record.back !== undefined ? "card" : ""
+  ));
+  const kindMap = {
+    card: "memory-card",
+    quote: "memory-quote",
+    analysis: "memory-analysis"
+  };
+  const kind = kindMap[rawKind];
+  if (!kind) throw new TypeError("Unsupported Memory practice record kind: " + rawKind + ".");
+  return createPracticeItemRef({ kind, id: record.id });
+}
+
+/**
+ * Expose Memory metadata as manual-mapping context. Tags, deck paths, subject
+ * labels and graph references are clues only; they never create target links.
+ */
+export function buildMemoryPracticeMappingContext(record) {
+  const practiceItem = memoryRecordPracticeItemRef(record);
+  const deckPath = Array.isArray(record.deckPath)
+    ? record.deckPath.map((part) => optionalText(part)).filter(Boolean)
+    : [];
+  const relatedQuoteIds = [];
+  if (record.type === "card" && record.links?.quoteId) {
+    relatedQuoteIds.push(optionalText(record.links.quoteId));
+  }
+  for (const ref of Array.isArray(record.quoteRefs) ? record.quoteRefs : []) {
+    if (ref?.quoteId) relatedQuoteIds.push(optionalText(ref.quoteId));
+  }
+  const uniqueRelatedQuoteIds = [...new Set(relatedQuoteIds.filter(Boolean))].sort();
+
+  return {
+    id: ["memory-mapping-context-v1", practiceItemRefKey(practiceItem)]
+      .map(encodeURIComponent).join("|"),
+    status: "unmapped",
+    confirmationRequired: true,
+    targetId: null,
+    practiceItem,
+    metadataClues: {
+      subjectId: optionalText(record.subjectId),
+      subjectLabel: optionalText(record.subject || record.deck),
+      deckId: optionalText(record.deckId),
+      deckPath,
+      tags: stringList(record.tags),
+      sourceRecordId: optionalText(record.link?.sourceId),
+      relatedQuoteIds: uniqueRelatedQuoteIds
+    },
+    evidenceBasis: "memory-metadata-only"
+  };
+}
+
+/**
  * Build deterministic lookup indexes. Dangling target links and duplicate
  * identities fail loudly; callers must not silently manufacture missing data.
  */
