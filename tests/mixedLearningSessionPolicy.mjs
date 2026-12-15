@@ -361,6 +361,7 @@ export async function run() {
   });
 
   check("Scheduler saves lifecycle phases and temporary reactivation in shadow mode without changing session order", () => {
+    const now = Date.now();
     const target = createLearningTargetRecord({
       id: "biology:lifecycle-shadow",
       subjectId: "biology",
