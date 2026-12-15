@@ -228,6 +228,10 @@ export async function initLearningTargetsTool(deps = {}) {
       el.lifecycleSummary.innerHTML = '<div class="lt-muted">Select a target to inspect its current diagnostic phase.</div>';
       return;
     }
+    if (target.status !== "active") {
+      el.lifecycleSummary.innerHTML = '<div class="lt-muted">Archived targets are excluded from the current lifecycle assessment.</div>';
+      return;
+    }
     const lifecycle = lifecycleProjection?.profilesByTargetId?.get(target.id);
     if (!lifecycle) {
       el.lifecycleSummary.innerHTML = '<div class="lt-muted">No lifecycle assessment is available yet.</div>';
@@ -385,7 +389,12 @@ export async function initLearningTargetsTool(deps = {}) {
   function renderSelectedTarget() {
     const target = getSelectedTarget();
     el.selectedPanel.hidden = !target;
-    if (!target) return;
+    if (!target) {
+      renderEvidence();
+      renderLifecycle();
+      renderLinks();
+      return;
+    }
     el.selectedTitle.textContent = target.title;
     el.selectedMeta.textContent = formatSubject(target.subjectId) + " · " + target.kind +
       (target.tags?.length ? " · " + target.tags.join(", ") : "");
