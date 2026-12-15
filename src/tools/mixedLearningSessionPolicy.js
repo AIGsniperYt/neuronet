@@ -329,6 +329,7 @@ function buildTargetPriorityShadow({
   memoryEvidence,
   examEvidence,
   suppliedProjection,
+  lifecycleProfilesByTargetId = null,
   now,
   weights,
   thresholds
@@ -350,6 +351,7 @@ function buildTargetPriorityShadow({
     links,
     evidenceProjection,
     practiceCandidates,
+    lifecycleProfilesByTargetId,
     now,
     weights,
     thresholds
@@ -546,6 +548,17 @@ export function buildMixedLearningSessionPlan({
         examEvidence: attempts
       }))
     : null;
+  const targetLifecycleShadow = buildTargetLifecycleShadow({
+    targets: learningTargets,
+    links: learningTargetLinks,
+    suppliedProjection: targetEvidenceProjection,
+    reactivationSignals: learningTargetReactivationSignals,
+    now,
+    thresholds: learningTargetLifecycleThresholds
+  });
+  const lifecycleProfilesByTargetId = targetLifecycleShadow
+    ? new Map(targetLifecycleShadow.profiles.map((profile) => [profile.targetId, profile]))
+    : null;
   const targetPriorityShadow = buildTargetPriorityShadow({
     targets: learningTargets,
     links: learningTargetLinks,
@@ -554,17 +567,10 @@ export function buildMixedLearningSessionPlan({
     memoryEvidence,
     examEvidence: attempts,
     suppliedProjection: targetEvidenceProjection,
+    lifecycleProfilesByTargetId,
     now,
     weights: learningTargetPriorityWeights,
     thresholds: learningTargetPriorityThresholds
-  });
-  const targetLifecycleShadow = buildTargetLifecycleShadow({
-    targets: learningTargets,
-    links: learningTargetLinks,
-    suppliedProjection: targetEvidenceProjection,
-    reactivationSignals: learningTargetReactivationSignals,
-    now,
-    thresholds: learningTargetLifecycleThresholds
   });
   const plan = buildMicroSessionPlan({
     candidates,
