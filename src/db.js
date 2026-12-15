@@ -6047,7 +6047,8 @@ export async function getPracticeTargetLinksForItem(practiceItem) {
     getAllPracticeTargetLinks()
   ]);
   const graph = indexLearningTargets(targets, links);
-  return getLinksForPracticeItem(graph, practiceItem);
+  const matchingIds = new Set(getLinksForPracticeItem(graph, practiceItem).map((link) => link.id));
+  return links.filter((link) => matchingIds.has(link.id));
 }
 
 export async function getPracticeTargetsForItem(practiceItem) {
@@ -6065,7 +6066,10 @@ export async function getPracticeTargetLinksForExamQuestion(questionId, contentV
     getAllPracticeTargetLinks()
   ]);
   const graph = indexLearningTargets(targets, links);
-  return getLinksForExamQuestion(graph, { id: questionId, contentVersion });
+  const matchingIds = new Set(
+    getLinksForExamQuestion(graph, { id: questionId, contentVersion }).map((link) => link.id)
+  );
+  return links.filter((link) => matchingIds.has(link.id));
 }
 
 /** Save or update one canonical learning target. Its identity never changes. */
