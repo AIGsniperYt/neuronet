@@ -173,6 +173,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
     availabilityStart: $("schedulerAvailabilityStart"),
     availabilityEnd: $("schedulerAvailabilityEnd"),
+    availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
     availabilityWindowAdd: $("schedulerAvailabilityWindowAdd"),
     fixedEventTitle: $("schedulerFixedEventTitle"),
     fixedEventDate: $("schedulerFixedEventDate"),
@@ -297,7 +298,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         id: crypto.randomUUID(),
         weekday: Number(el.availabilityWeekday?.value),
         startTime: el.availabilityStart?.value || "",
-        endTime: el.availabilityEnd?.value || ""
+        endTime: el.availabilityEnd?.value || "",
+        disambiguation: el.availabilityWindowDisambiguation?.value || null
       }]
     };
     await persistSchedulerAvailability(next, "Weekly availability window saved to your account.");
@@ -2213,6 +2215,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!button) return;
     const action = button.dataset.action;
     try {
+      if (action === "remove-availability-window") {
+        await removeSchedulerAvailabilityRecord("window", String(button.dataset.recordId || ""));
+        return;
+      }
+      if (action === "remove-fixed-event") {
+        await removeSchedulerAvailabilityRecord("event", String(button.dataset.recordId || ""));
+        return;
+      }
       if (["open-todo-task", "defer-todo-task", "dismiss-todo-task"].includes(action)) {
         const taskId = String(button.dataset.taskId || "");
         const suggestion = state.latestPlan?.todoFinishSuggestions?.suggestions
@@ -2270,6 +2280,31 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", () => {
     state.selectedSubjectId = el.subject.value;
+  });
+  el.availabilitySaveTimeZone?.addEventListener("click", async () => {
+    try {
+      const current = state.schedulerAvailability || defaultSchedulerAvailability();
+      await persistSchedulerAvailability({
+        ...current,
+        timeZone: el.availabilityTimeZone?.value || current.timeZone
+      }, "Scheduler time zone saved.");
+    } catch (error) {
+      setStatus(error.message || "Could not save Scheduler time zone.", true);
+    }
+  });
+  el.availabilityWindowAdd?.addEventListener("click", async () => {
+    try {
+      await addWeeklyAvailabilityWindow();
+    } catch (error) {
+      setStatus(error.message || "Could not add the availability window.", true);
+    }
+  });
+  el.fixedEventAdd?.addEventListener("click", async () => {
+    try {
+      await addConfirmedFixedEvent();
+    } catch (error) {
+      setStatus(error.message || "Could not add the fixed event.", true);
+    }
   });
   el.build?.addEventListener("click", async () => {
     try {
