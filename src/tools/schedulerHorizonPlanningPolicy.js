@@ -106,6 +106,11 @@ export function buildSchedulerHorizonDayPlans({
       if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
         throw new TypeError("Every future-day slot must have a finite positive interval.");
       }
+      const sourceSession = dayPlan.sessions.find((candidate) => candidate.index === row.sessionIndex);
+      const expectedDuration = Number(sourceSession?.estimatedStudyMs);
+      if (Number.isFinite(expectedDuration) && expectedDuration > 0 && endAt - startAt !== expectedDuration) {
+        throw new RangeError("A future-day slot must match its session's estimated duration.");
+      }
       if (row.dateKey && row.dateKey !== day.dateKey) {
         throw new RangeError("A future-day slot must use the same local date as its plan.");
       }
@@ -116,6 +121,12 @@ export function buildSchedulerHorizonDayPlans({
         throw new RangeError("A future-day slot must fit inside one confirmed free interval.");
       }
       placementByIndex.set(row.sessionIndex, row);
+    }
+    const sortedSlots = [...placement.placements].sort((left, right) => left.startAt - right.startAt);
+    for (let i = 1; i < sortedSlots.length; i += 1) {
+      if (Number(sortedSlots[i].startAt) < Number(sortedSlots[i - 1].endAt)) {
+        throw new RangeError("Future-day session slots must not overlap.");
+      }
     }
     const deferredByIndex = new Map();
     for (const row of placement.deferred) {
@@ -177,9 +188,11 @@ export function buildSchedulerHorizonDayPlans({
 
     daySummaries.push({
       dateKey: day.dateKey,
-      status: placement.deferred.length
-        ? placedSessionCount ? "partially-placed" : "none-placed"
-        : "all-placed",
+      status: plannedSessionCount === 0
+        ? Array.isArray(dayPlan.unestimated) && dayPlan.unestimated.length ? "unestimated-only" : "no-sessions"
+        : placement.deferred.length
+          ? placedSessionCount ? "partially-placed" : "none-placed"
+          : "all-placed",
       hardAvailableMs: Number(day.hardAvailableMs),
       dailyStudyBudgetMs: Number(dayPlan.dailyStudyBudgetMs) || 0,
       selectedWorkloadTargetMs: Number(dayPlan.selectedWorkloadTargetMs) || 0,
