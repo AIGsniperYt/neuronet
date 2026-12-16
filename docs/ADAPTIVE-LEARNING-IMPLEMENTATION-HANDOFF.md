@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — Scheduler suggestion responses and repeat suppression
+**Last updated:** 16 December 2026 — cross-day Todo suggestion fairness verified
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,23 +10,22 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — cross-day Todo suggestion fairness (implementation in progress)
+## Latest checkpoint — cross-day Todo suggestion fairness verified
 
 **Checkpoint date:** 16 December 2026.
 
-- **Current branch application/test head:** `e812a9f4e47ac68a8de064f0c0917c15a0a5de06`.
-- **Latest workflow status at checkpoint:** #1004 Frontend sync syntax checks: completed / failure ([run 49920178603](undefined)); #781 Qt Linux desktop package: in_progress ([run 49920178614](undefined))
-- **Delivery ledger remains unchanged:** 197 checked / 305 unchecked / 502 total (**39.2%**). Fairness items remain open until same-head CI is green.
-- **Progress snapshot:** each new `opened`, `deferred` or `dismissed` response stores the IDs of checklist children already completed at that moment (`completedChildIds`). This provides a baseline to recognise a genuinely newly completed child after the response.
-- **Cooldown policy version 2:** `opened` suppresses the task for two local calendar days unless a new checklist child is completed after the response; `dismissed` suppresses it for three local days unless new checklist progress occurs; both may re-enter from the next day after new progress. An explicit `deferred` response remains authoritative until its stored return date. No unfinished task is hidden permanently.
-- **Cross-day fairness tie-break:** among candidates with the same due-date urgency/date and learner-declared importance, prefer the task with fewer suggestion responses in the preceding seven local days; if equal, prefer the longer-unseen response timestamp, then existing completion-proximity and stable ID tie-breaks. Deadline urgency and explicit importance remain ahead of fairness.
-- **Candidate pool:** the effort policy can now return a bounded candidate pool (up to 100) to the Scheduler's final fairness ranker; the Scheduler still caps actual suggestions at two. The full Task history remains available for estimation and only current source-scope task IDs can become targets.
-- **Tests added/expanded:** response model tests cover completed-child snapshot validity, two-/three-day cooldowns and progress override; Scheduler policy tests cover seven-day response counts, fairness tie-break and the invariant that urgency/importance outrank fairness. Existing append-only IndexedDB/outbox tests remain in place.
-- **Verification boundary:** this slice is not marked complete yet. Test files have been updated, but current same-head frontend/Qt workflow results must be checked before ledger completion.
-- **Release boundary:** PR #24 remains draft/unmerged; main is untouched.
+- **Verified application/test head:** `a176f8d2d05f9718513e26d26bb29765d9c3b9dd`.
+- **Frontend workflow #1008 / run [49920632649](https://github.com/AIGsniperYt/neuronet/actions/runs/49920632649): passed** — 1,214 assertions, zero failures; Task effort policy 14/14, Todo essential workload 6/6, Scheduler Todo finish policy 9/9 and Task suggestion response model 8/8. Broader mixed-planner/lifecycle suites passed; IndexedDB recovery/cross-tab and both authenticated browser acceptance flows passed.
+- **Qt workflow #785 / run [49920632549](https://github.com/AIGsniperYt/neuronet/actions/runs/49920632549): passed** Debian package builds and validation on Ubuntu 24.04 and 26.04.
+- **Live delivery ledger:** 200 checked / 305 unchecked / 505 total (**39.6%**), recorded in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Progress baseline:** each response event stores the IDs of checklist children already complete at response time. Newly completed steps can be distinguished from work that was already complete when the suggestion was opened/deferred/dismissed.
+- **Cooldown policy v2:** opened suppresses for two local calendar days; dismissed suppresses for three. New checklist progress after the response can re-enable the task from the next local day. Explicit deferral remains authoritative through its return date. Cooldowns are finite.
+- **Fairness ranking:** among candidates with equal due-date urgency/date and equal learner-declared importance, prefer fewer response events in the preceding seven local days; if equal, prefer the longer-unseen response timestamp, followed by existing completion-proximity and stable-ID ordering. Fairness never outranks deadline urgency or importance.
+- **Candidate pool:** the effort recommender may return up to 100 eligible candidates; Scheduler still displays at most two. Full canonical Task history remains the estimator evidence pool, while only current Scheduler-scope IDs may become targets.
+- **Regression coverage:** response-model tests cover snapshot validity, cooldown boundaries and progress override. Scheduler policy tests cover recent-response counts and verify urgency/importance priority. Existing append-only IndexedDB response/outbox tests remain in the frontend gate.
+- **Release boundary:** PR #24 remains draft/unmerged; backend PR #10 remains separate/draft; `main` is unchanged. No merge, deployment or release.
 
-**Next action:** inspect the current exact-head frontend and Qt results, correct any failures, then record the verified result and resume the Scheduler rolling-horizon work.
-
+**Next frontier:** integrate recurring commitments into the daily workload model as date-level obligations, retaining recurrence/completion state and explicit unknown times/durations. Keep them separate from Todo records and learning outcomes; fixed-event/availability contracts and rolling-horizon placement follow later.
 
 
 ## Latest checkpoint — Scheduler suggestion responses and repeat suppression
