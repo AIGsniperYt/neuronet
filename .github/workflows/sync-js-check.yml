@@ -133,6 +133,8 @@ jobs:
           node --input-type=module --check < tests/schedulerAvailabilityPolicy.mjs
           node --input-type=module --check < src/tools/schedulerSessionPlacementPolicy.js
           node --input-type=module --check < tests/schedulerSessionPlacementPolicy.mjs
+          node --input-type=module --check < src/tools/schedulerHorizonPlanningPolicy.js
+          node --input-type=module --check < tests/schedulerHorizonPlanningPolicy.mjs
           node --input-type=module --check < src/tools/schedulerTodoFinishPolicy.js
           node --input-type=module --check < src/tools/taskSuggestionResponseModel.js
           node --input-type=module --check < src/tools/taskEffortPolicy.js
