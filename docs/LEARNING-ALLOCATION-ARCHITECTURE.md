@@ -358,13 +358,13 @@ The shared learning-target foundation is implemented on frontend draft PR #24. I
 
 A read-only evidence projection rebuilds target profiles from canonical Memory and exam attempts whenever needed. It keeps Memory grades separate from exam marks, question marks separate from part marks, and confidence/timing/provenance separate from correctness. The Learning Targets tool creates and archives targets and lets the learner explicitly map canonical practice items. Its browser acceptance proves that deleting target links does not delete original content or attempts.
 
-The first deterministic target/action priority policy is connected to Scheduler in shadow mode. It reads target evidence and the current candidate pool, records target scores and recommended actions in the saved session manifest, but does not replace the existing live ranking. A separate lifecycle-to-obligation policy now converts observed deterioration into stable, source-, dimension- and practice-matched Scheduler actions. Those actions can enter the candidate pool even when their Memory item is not due; the existing within-activity percentile comparison and provisional +0.08 exam adjustment still order the live candidates. Live SRS remains untouched.
+The shared target/action resolver is now connected to the actual mixed-session ordering path on the draft feature branch. It reads source-native target evidence, ranks each eligible practice candidate against its explicitly linked target/action fit, and supplies the primary candidate order to the micro-session allocator. A candidate linked to several targets is scheduled once and uses its strongest matching target/action decision; its priority is never inflated by adding the same item repeatedly. User selection, unfinished-work, due, repair, low-confidence and application-coverage factors apply only to the particular candidate action they describe. Unmapped candidates remain eligible and use their own explicit selection/obligation/due signals, with the previous activity-native ordering retained as a fallback/tie-breaker. The lifecycle assessment itself remains diagnostic; its source-/dimension-/practice-matched obligations make the exact action eligible and influence that action's priority. Memory SRS and canonical source records remain untouched. The integration is still on an unmerged draft PR, and its initial weights require broader scenario validation before release.
 
 src/tools/studyItem.js remains the Memory/graph presentation model; it is not the shared learner model. src/tools/learningTargetModel.js defines target and association records, src/db.js stores them, src/tools/learningTargetEvidence.js rebuilds their evidence profiles, and src/tools/learningTargetPriorityPolicy.js makes the first shared target/action decisions. src/tools/learningTargetsTool.js is the explicit mapping interface. Topic/skill IDs and Memory metadata remain clues until the learner confirms a link.
 
-Do not "unify" this by flattening records into generic cards or forcing all outcomes into one grade. The target model and evidence projection now exist. The work ahead is to make their decisions more complete and trustworthy, then deliberately replace the old cross-activity ranking only after comparison and validation. Keep source records and attempt events canonical in their existing tools.
+Do not "unify" this by flattening records into generic cards or forcing all outcomes into one grade. The target model and evidence projection now exist, and the first shared decision policy now controls mixed-session ordering on the feature branch. The work ahead is to expand the policy's scope/breadth/importance/prerequisite/capacity reasoning, test the integrated ordering against meaningful scenarios and simpler baselines, and calibrate only from defensible evidence. The old activity-native score is no longer the primary cross-activity decision when mapped targets are available, but remains a fallback/tie-breaker. Keep source records and attempt events canonical in their existing tools.
 
-The target model already supports both directions: one target can be practised through several formats, and one question or part can link to more than one target. The remaining acceptance work is to test those associations through real Scheduler sessions, verify the policy's recommendations against meaningful scenarios, and only then consider replacing the current ranking.
+The target model already supports both directions: one target can be practised through several formats, and one question or part can link to more than one target. The operational ordering slice now exercises these relationships in Scheduler tests, including a candidate shared by multiple targets and candidate-specific due handling. The remaining acceptance work is broader scenario coverage, replay against simpler/previous policies and real learner histories before considering the policy validated for release.
 
 
 ### First implementation tranche — bounded contract and source audit (15 December 2026)
@@ -402,7 +402,7 @@ The first code tranche established a **pure, deterministic target and associatio
 Each step must be accepted by tests before the next widens the integration surface. The first tranche is intentionally a model-and-test change, not another UI feature or a new database migration.
 
 
-### First shared target/action priority policy — shadow version 1
+### Shared target/action priority — first operational ordering slice (version 2)
 
 **Purpose**
 
@@ -494,11 +494,19 @@ The available Memory card matches the retrieval repair, so the repair factor con
 
 This does not mean Memory is always preferred to exam practice. It means the current evidence gives a concrete retrieval repair reason, while the application question remains available to gather another kind of evidence. If the learner has not mapped the item to the relevant dimension, the policy cannot make that claim.
 
-**Shadow mode and saved explanations**
+**Operational ordering and saved explanations — provisional branch integration**
 
-The resolver currently runs alongside the existing Scheduler policy. Its output is labelled shadow; it is recorded in the saved session decision snapshot with its version, weights, thresholds, factor explanations, evidence references, lifecycle stages, reactivation reasons, recommended action and alternatives. It does not reorder the live session. The existing within-activity percentile ranking and provisional +0.08 exam adjustment still control the actual session order.
+The shared resolver now controls the mixed candidate order in Scheduler on this feature branch. The order is applied before micro-session allocation, and the allocator preserves the resolver's deterministic tie-break order when scores are equal. Each saved session item carries the decision policy version, rank, action score, target IDs, selected target/action fit, factor-level reasons and the activity-native score retained as a tie-breaker. The saved plan context also records the target decisions, their evidence profiles, weights, thresholds, lifecycle context and reactivation obligations.
 
-This gives us a direct comparison on the same candidate pool: what the current Scheduler selected, what the target-aware policy would have recommended, and the evidence and rules behind any disagreement. A mismatch is a review point, not proof that either policy is correct.
+The candidate-level ordering rules are:
+
+1. Build the eligible pool through the existing Memory selector, scoped exam-question selector and explicit future-obligation path. This step does not invent candidate durations or widen the learner's selected scope.
+2. For every candidate, consider only active targets connected by explicit confirmed links and the resolver's eligible action matches. Each target's relevant factor weights are applied to that particular action: a due date boosts the due item, a learner selection boosts the selected item, a reactivation reason boosts its matched source-/dimension-specific action, and a repair/uncertainty/application-gap signal boosts only an action that fits that signal.
+3. If one candidate is linked to several targets, use its strongest matching target/action result and retain all relevant target references; do not sum duplicate target scores or schedule the same candidate more than once.
+4. Rank the candidate by its action-specific shared score, then action-fit rank, then the existing activity-native score and deterministic due-date/ID tie-breaks. An unmapped candidate is not discarded: its explicit learner-selection, unfinished-work and due signals form its fallback score, with the old activity ranking only resolving ties.
+5. Pass this order unchanged to the finite micro-session allocator. Items without trustworthy duration estimates remain visible but unplaced; daily availability remains the hard ceiling; the workload-envelope calculation is unchanged by this priority activation.
+
+This is a real operational integration on the draft branch, not a claim that the initial weights are scientifically optimal. The previous within-activity percentile comparison and provisional exam preference are retained only for fallback/tie-breaking; they no longer overrule a mapped candidate's shared target/action score. The lifecycle stage assessment remains a diagnostic input to action fit, while exact reactivation obligations affect eligibility and their matching action. The branch is not merged or deployed. The broader scenario matrix, longer histories, baseline/ablation comparisons and real learner validation remain release gates; a mismatch between policies remains a review finding, not proof that either policy is correct.
 
 **What version 1 does not yet cover**
 
