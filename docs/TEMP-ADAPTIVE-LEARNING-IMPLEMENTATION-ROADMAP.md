@@ -1150,6 +1150,8 @@ Verification on head `ad58f579403f799933653b12744b9a91498a0e25`: frontend workfl
 
 ### 2026-12-16 — cross-day Todo suggestion fairness (verification pending)
 
+**Active branch head at this checkpoint:** `9b00fc09efcf1f442383c25a1db30c951b4c2299`.
+
 Implementation now captures a completed-child-ID baseline with each Scheduler suggestion response. Opened suggestions receive a two-local-day cool-down, dismissed suggestions three local days, and new completed checklist progress since the response can make a task eligible again from the next day. Explicit deferral remains authoritative until its stored return date.
 
 The Scheduler's final small-finish ranking preserves due urgency/date and learner-declared importance, then prefers the candidate with fewer response events in the preceding seven local days. It uses the longer-unseen response history as the next tie-break and retains the existing completion-proximity/stable-ID ordering after that. The effort estimator returns up to 100 bounded candidates for this Scheduler-only ranking, but the Scheduler's visible suggestion limit remains two.
