@@ -142,12 +142,18 @@ export function buildSchedulerHorizonDayPlans({
     let placedSessionCount = 0;
     let placedStudyMs = 0;
     const remappedSessionIndexes = new Map();
+    const plannedItemIds = new Set();
 
     for (const sourceSession of dayPlan.sessions) {
       const sourceIndex = sourceSession.index;
       const slot = placementByIndex.get(sourceIndex);
       const ids = itemIds(sourceSession);
       if (!ids.length) throw new TypeError("Every planned future session must contain stable item IDs.");
+      const duplicateWithinDay = ids.find((id) => plannedItemIds.has(id));
+      if (duplicateWithinDay) {
+        throw new RangeError("Future day planner repeated an item within the same date: " + duplicateWithinDay);
+      }
+      ids.forEach((id) => plannedItemIds.add(id));
       const duplicate = ids.find((id) => assigned.has(id));
       if (duplicate) {
         throw new RangeError("Future day planner repeated an item already assigned earlier: " + duplicate);
