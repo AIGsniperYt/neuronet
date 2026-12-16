@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 20:56 UTC  
+**Last updated:** 16 December 2026 — evidence-gated task effort/triage slice 20:56 UTC  
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,21 +10,25 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — essential-work classifier and time-aware Todo direction
+## Latest checkpoint — evidence-gated Todo effort estimation and triage
 
-**Checkpoint date:** 16 December 2026, 20:56 UTC.
+**Checkpoint date:** 16 December 2026.
 
-- **Ledger:** 182 / 490 atomic tasks complete (**37.1%**); 308 remain. Live checklist: [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
-- **Verified application/test head:** `7155e6004f73fde77fc68dab591cc8d4d3d8da57`.
-- **Latest feature-branch head:** `96bfbac19ba9690ca34bfc13945faa21a1494e0c`. This later commit updates the handoff only; the tested application code is the earlier head above.
-- **Frontend workflow #887 / run [49895822730](https://github.com/AIGsniperYt/neuronet/actions/runs/49895822730): passed**, with **1,136 assertions and 0 failures**. Essential-work policy tests passed 14/14 and Memory candidate policy tests 7/7. IndexedDB recovery/cross-tab and both authenticated browser acceptance stages passed.
-- **Qt workflow #664 / run [49895822786](https://github.com/AIGsniperYt/neuronet/actions/runs/49895822786): passed** package builds on Ubuntu 24.04 and 26.04.
-- **Latest delivered slice:** `src/tools/essentialWorkPolicy.js` v1 is integrated before the workload envelope and micro-session allocator. Carried-forward unfinished work and explicit essential labels remain protected; high-importance Memory reviews qualify only when due/overdue; high-importance plus a trusted confirmed deadline due/overdue can qualify when supplied. Normal due reviews, future deadlines and unknown values are not promoted. Scheduler displays and persists per-item reasons, and exposes essential demand that exceeds availability or has no estimate.
-- **Known classifier gaps:** canonical exam-question records do not yet provide assessment dates; generic Todo deadlines remain advisory; a per-candidate override exists at the policy boundary but is not exposed in Scheduler. This is a conservative first classifier, not complete urgency/importance resolution.
-- **New owner direction:** time-aware Todo parents/checklists, independently actionable children, automatic child-attributed start/pause/resume/stop capture, provisional observations with learner confirmation/correction, robust comparable-history estimates with anomaly retention and abstention, and explainable triage are documented in the architecture, roadmap and this handoff. **This is not implemented yet.** The existing Tasks tool is flat and Timer history is aggregate-only.
-- **Release boundary:** frontend PR #24 and backend PR #10 remain open/draft and unmerged. No deployment, release or change to `main`.
+- **Ledger:** 185 checked / 307 unchecked / 492 total (**37.6%**). Live checklist: [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27). The denominator includes the new agent acceptance tasks; do not compare raw counts without accounting for scope additions.
+- **Latest feature-branch head:** `900a44bcb4c7f425f313ffe0098b316ff16072ce`.
+- **Verified application/test head:** `665e5d7022091da1ba3eebe47a5361e6fe9e0668`. The later branch commit `900a44b` adds one extra test-only case for resuming a checklist child as a second interval; the recorded frontend run below predates that single new test, so rerun the frontend workflow before claiming the final test file is verified.
+- **Frontend workflow #920 / run [49905439666](https://github.com/AIGsniperYt/neuronet/actions/runs/49905439666): passed** on `665e5d7`: **1,172 assertions, 0 failures**. Checklist model suite 11/11; effort policy suite 12/12; IndexedDB recovery/cross-tab passed; authenticated account lifecycle and Learning Targets browser acceptance passed.
+- **Qt workflow #697 / run [49905439751](https://github.com/AIGsniperYt/neuronet/actions/runs/49905439751): passed** package builds on Ubuntu 24.04 and 26.04 for the same application head.
+- **New Task checklist implementation:** `src/tools/taskChecklistModel.js` persists stable-ID children inside canonical Todo parent records. A child can be independently completed and started/stopped; multiple separate intervals may accumulate. Parent completion is enforced in Tasks UI and now also at the IndexedDB persistence boundary.
+- **Work-history integrity:** each interval keeps raw elapsed wall-clock duration separate from learner-confirmed/adjusted effective duration. Start, stop, confirm/adjust and interruption are retained as append-only interval events. On reload/pagehide, an active interval becomes interrupted/uncertain; no focused duration is fabricated. The separate Timer aggregate is not used as task attribution.
+- **Effort estimator v1:** `src/tools/taskEffortPolicy.js` requires an explicit matching `effortGroupKey` and subject scope. Each completed child contributes one sample after summing its confirmed intervals. It requires at least three samples, uses median/MAD, flags extreme observations without deleting their source history, and abstains if too few consistent observations remain or relative dispersion exceeds the provisional 0.35 gate. It does not estimate the remaining duration of an already-started child.
+- **Tasks triage v1:** `tools/tasks.html` / `src/tools/tasksTool.js` show per-child supported estimates or abstention reasons, plus at most two optional small-finish suggestions when a parent has one or two remaining children and every remaining child has a reliable estimate. Suggestions use explicit date-only urgency and completion proximity, expand the canonical task, and never mark work complete.
+- **Not yet a complete Scheduler integration:** the Tasks surface does not yet provide live available time/current workload/importance to recommendations; Scheduler task placement, priority/essential integration and prevention of easy-task-only loops remain open. The policy can accept an availability ceiling from a future caller, but the Tasks UI does not pass one.
+- **Additional test delegation:** [issue #32](https://github.com/AIGsniperYt/neuronet/issues/32) covers IndexedDB reopen/outbox persistence and workspace isolation; [issue #33](https://github.com/AIGsniperYt/neuronet/issues/33) covers real-browser checklist/timing lifecycle acceptance. Both are test-only and remain open.
+- **Essential-work classifier:** still a conservative v1; canonical exam-assessment-date producers, Todo deadlines as trusted urgency inputs and a learner-facing per-item override remain open.
+- **Release boundary:** frontend PR #24 and backend PR #10 remain open/draft/unmerged. No merge, deployment, release or change to `main`.
 
-**Next implementation frontier:** move from documented design into the time-aware Todo vertical slice, beginning with the canonical parent/child task model and persistence/lifecycle invariants. Keep the start/stop event history append-only and task-attributed; do not introduce effort prediction until confirmed, comparable child-level samples exist. Continue to update this handoff and issue #27 after each substantial slice.
+**Next large implementation frontier:** connect trustworthy Todo deadline/availability/workload inputs to Scheduler's actual rolling-horizon task placement and re-planning. Do not let checklist effort estimates become essential work by themselves; they estimate effort, while urgency/importance and learner constraints govern priority. Continue to update issue #27 and this handoff after each substantial implementation slice.
 
 ## Previous checkpoint — uncertainty-aware daily capacity
 
