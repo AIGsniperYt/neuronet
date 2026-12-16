@@ -446,7 +446,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert "Paper 1" in mixed_text and "Q4" in mixed_text, mixed_text
     assert "Explain membrane transport" in mixed_text, mixed_text
     assert "Needs a duration estimate" in mixed_text, mixed_text
-    assert "Suggested recovery" in mixed_text, mixed_text
+    assert "Essential" in mixed_text, mixed_text
     mixed_summary = await page.locator("#eqMixedPlanSummary").inner_text()
     assert "without a time estimate" in mixed_summary, mixed_summary
 
