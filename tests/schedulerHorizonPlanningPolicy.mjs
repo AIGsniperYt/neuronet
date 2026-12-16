@@ -121,6 +121,36 @@ export async function run() {
     }), /confirmed free interval/);
   });
 
+  check("overlapping slots and slots shorter than their session estimates are rejected", () => {
+    const makePlan = () => ({ sessions: [session(1, "memory:a"), session(2, "memory:b")] });
+    assert.throws(() => buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-16",
+      days: [day("2026-12-17")],
+      buildDayPlan: makePlan,
+      placeDaySessions: ({ day: d, sessions }) => ({
+        placements: sessions.map((s) => ({
+          sessionIndex: s.index, dateKey: d.dateKey,
+          startAt: Date.parse(d.dateKey + "T09:00:00Z"),
+          endAt: Date.parse(d.dateKey + "T09:20:00Z")
+        })),
+        deferred: []
+      })
+    }), /must not overlap/);
+    assert.throws(() => buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-16",
+      days: [day("2026-12-17")],
+      buildDayPlan: () => ({ sessions: [session(1, "memory:short")] }),
+      placeDaySessions: ({ day: d, sessions }) => ({
+        placements: [{
+          sessionIndex: sessions[0].index, dateKey: d.dateKey,
+          startAt: Date.parse(d.dateKey + "T09:00:00Z"),
+          endAt: Date.parse(d.dateKey + "T09:15:00Z")
+        }],
+        deferred: []
+      })
+    }), /match its session's estimated duration/);
+  });
+
   check("a repeated candidate from a defective day planner is rejected", () => {
     assert.throws(() => buildSchedulerHorizonDayPlans({
       todayDateKey: "2026-12-16",
