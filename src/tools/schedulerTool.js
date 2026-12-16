@@ -682,7 +682,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           '<div class="scheduler-note">' + escapeHtml(suggestion.reason) + " " +
           escapeHtml(sampleDetail) +
           (anomalies ? " " + anomalies + " anomalous observation(s) were excluded from the estimate." : "") +
-          '</div>';
+          '</div><div class="scheduler-actions"><button type="button" class="scheduler-btn subtle" data-action="open-todo-task" data-task-id="' +
+          escapeHtml(suggestion.taskId) + '">Open in Tasks</button></div>';
       }).join("");
       blocks.push(
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Suggested Todo finishes</strong>' +
@@ -1871,6 +1872,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!button) return;
     const action = button.dataset.action;
     try {
+      if (action === "open-todo-task") {
+        const taskId = String(button.dataset.taskId || "");
+        const visibleTaskIds = new Set((state.tasks || []).map((task) => String(task.id)));
+        if (!taskId || !visibleTaskIds.has(taskId)) {
+          setStatus("That Todo task is no longer available. Refresh the plan.", true);
+          return;
+        }
+        openTool("tasks", { taskId, source: "scheduler-todo-suggestion" });
+        return;
+      }
       if (action === "resume") await selectSession(button.dataset.sessionId, { start: true });
       if (action === "view") await selectSession(button.dataset.sessionId);
       if (action === "close-runner") {
