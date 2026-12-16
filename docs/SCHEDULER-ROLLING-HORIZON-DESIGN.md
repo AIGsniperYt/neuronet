@@ -198,6 +198,20 @@ Scheduler source-adapter v2 projects the explicit number and `importanceState` (
 
 Importance capture/triage was verified on frontend #950 and Qt #727; the subsequent workload bridge is verified on application/test head `e29be3279174a3ba90554081779ab578c18ba9ac` by frontend #964 (1,197 assertions, zero failures) and Qt #741 (Ubuntu 24.04/26.04).
 
+## 11.5 Separate Todo small-finish suggestion lane — 16 December 2026
+
+Scheduler now has a distinct Todo finish-suggestion policy. It reuses the existing confirmed-effort estimator instead of creating a second estimate model. A target parent is considered only when it has one or two incomplete checklist children and every remaining child has a reliable comparable estimate. The estimator still requires an explicit matching effort group and subject scope, at least three completed confirmed/adjusted samples, and stable median/MAD evidence. Started, partial, sparse, mismatched or inconsistent work is withheld.
+
+The Scheduler passes the full canonical Task list as historical evidence. It separately passes source Task IDs from the active Scheduler snapshot as the eligible target set. This prevents subject/scope filtering from removing the completed examples needed to estimate an in-scope task, while still preventing out-of-scope tasks from being recommended.
+
+Suggestions consume only the residual budget after the chosen daily learning target has been used by planned learning sessions. At most two are packed sequentially, with a hard check that their combined estimated duration does not exceed the residual. The lane is withheld while any urgent high-importance Todo obligation remains unestimated.
+
+The UI displays this as “Suggested Todo finishes”, separate from learning sessions. It includes the task/date/importance, remaining checklist steps, estimate and sample/anomaly explanation. It does not create calendar events, LearningSession records, Memory grades or Exam marks; it never completes or changes a Todo record. The planning decision context retains the policy versions, selected Todo task IDs and reserved duration.
+
+This is a bounded suggestion layer, not a full rolling planner or action executor. Explicit per-suggestion open/defer/dismiss controls, durable response/outcome records, anti-loop fairness across days, recurring commitment placement and fixed-event integration remain open.
+
+Verification on app/test head `e07b13aca783004ebf3188f84f39984dec62679c`: frontend workflow #977 / run [49916061440](https://github.com/AIGsniperYt/neuronet/actions/runs/49916061440) passed 1,202 assertions with zero failures, including Scheduler Todo finish policy 5/5; Qt workflow #754 / run [49916061296](https://github.com/AIGsniperYt/neuronet/actions/runs/49916061296) passed Ubuntu 24.04 and 26.04 package builds.
+
 ## 11.4 Implemented Todo essential-obligation boundary — 16 December 2026
 
 The canonical Todo task can carry explicit learner-declared importance 1–5 and an optional date-only due date. `src/tools/todoEssentialWorkloadPolicy.js` projects a candidate only when the task is open, importance is at least 4, the due date is a valid local `YYYY-MM-DD` date, and the source adapter has classified it as today/overdue. The threshold is shared with `essentialWorkPolicy.js`.
