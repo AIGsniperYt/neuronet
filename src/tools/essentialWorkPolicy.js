@@ -198,6 +198,8 @@ export function classifyEssentialWorkCandidate(candidate, { now = Date.now() } =
     }
     if (reviewDue.state === "today" || reviewDue.state === "overdue") {
       reasons.push("A due Memory review alone does not make an item essential.");
+    } else if (reviewDue.state === "not-yet-reviewed") {
+      reasons.push("This Memory item has no completed review history; its zero-valued date is a new-item state, not an overdue obligation.");
     }
     if (!reasons.length) {
       reasons.push("No confirmed signal currently qualifies this item for the essential floor.");
