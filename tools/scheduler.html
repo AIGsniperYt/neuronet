@@ -44,6 +44,13 @@
     .scheduler-stretch-choice span { display:grid; gap:3px; }
     .scheduler-stretch-choice small { color:var(--text-muted); line-height:1.45; }
     .scheduler-empty { color:var(--text-muted); padding:14px 0; font-size:var(--text-sm); }
+    .scheduler-availability-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .scheduler-availability-item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--glass-border); font-size:var(--text-sm); }
+    .scheduler-availability-item span { display:grid; gap:3px; min-width:0; }
+    .scheduler-availability-item span strong { font-size:var(--text-sm); }
+    .scheduler-availability-item span { color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-availability-help { margin:0 0 10px; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    @media(max-width:680px) { .scheduler-availability-grid { grid-template-columns:1fr; } }
     @media(max-width:680px) {
       .scheduler-tool { padding:14px; }
       .scheduler-header { display:block; }
@@ -114,6 +121,75 @@
       <button type="button" class="scheduler-btn subtle" id="schedulerExport">Export decision history</button>
     </div>
     <p class="scheduler-note">The audit export contains saved planning inputs, model versions, score factors, evidence references and session outcomes. It does not copy question prompts, mark schemes or Memory card answers.</p>
+  </section>
+
+  <section class="scheduler-panel" id="schedulerAvailabilityPanel">
+    <h2>Weekly study windows and fixed events</h2>
+    <p class="scheduler-availability-help">Weekly windows are times you explicitly say study may happen. Confirmed fixed events block any overlap. Both use the selected IANA time zone. An explicit window limits the daily study budget; without one, the existing study-minutes ceiling remains in use. Scheduler does not yet book individual sessions into clock-time slots.</p>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Time zone (IANA)
+        <input id="schedulerAvailabilityTimeZone" type="text" placeholder="e.g. Europe/London">
+      </label>
+      <div class="scheduler-field">
+        <span>Current time-zone setting</span>
+        <button type="button" class="scheduler-btn subtle" id="schedulerAvailabilitySaveTimeZone">Save time zone</button>
+      </div>
+    </div>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Weekly window day
+        <select id="schedulerAvailabilityWeekday">
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+          <option value="0">Sunday</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Window starts
+        <input id="schedulerAvailabilityStart" type="time" value="16:00">
+      </label>
+      <label class="scheduler-field">Window ends
+        <input id="schedulerAvailabilityEnd" type="time" value="19:00">
+      </label>
+      <label class="scheduler-field">Repeated-clock-time handling
+        <select id="schedulerAvailabilityWindowDisambiguation">
+          <option value="">Require correction if ambiguous</option>
+          <option value="earlier">Earlier occurrence</option>
+          <option value="later">Later occurrence</option>
+        </select>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerAvailabilityWindowAdd">Add weekly window</button>
+    </div>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Fixed event title
+        <input id="schedulerFixedEventTitle" type="text" maxlength="160" placeholder="e.g. Chemistry lesson">
+      </label>
+      <label class="scheduler-field">Event date
+        <input id="schedulerFixedEventDate" type="date">
+      </label>
+      <label class="scheduler-field">Event starts
+        <input id="schedulerFixedEventStart" type="time" value="09:00">
+      </label>
+      <label class="scheduler-field">Event ends
+        <input id="schedulerFixedEventEnd" type="time" value="10:00">
+      </label>
+      <label class="scheduler-field">Repeated-clock-time handling
+        <select id="schedulerFixedEventDisambiguation">
+          <option value="">Require correction if ambiguous</option>
+          <option value="earlier">Earlier occurrence</option>
+          <option value="later">Later occurrence</option>
+        </select>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerFixedEventAdd">Add confirmed fixed event</button>
+    </div>
+    <div id="schedulerAvailabilityList" class="scheduler-session-list" aria-live="polite"></div>
+    <p class="scheduler-note">Only items explicitly entered here as confirmed fixed events create hard blocks. Date-only Todo deadlines and recurring commitments do not become appointments. Times that do not exist during a daylight-saving clock change, or that occur twice without an explicit choice, are excluded instead of guessed.</p>
   </section>
 
   <div id="schedulerStatus" class="scheduler-status" role="status" aria-live="polite"></div>
