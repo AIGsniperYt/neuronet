@@ -318,6 +318,31 @@
       font-size: var(--text-xs, 0.76rem);
     }
 
+    .tasks-triage-availability {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+      white-space: nowrap;
+    }
+
+    .tasks-triage-availability input {
+      width: 76px;
+      padding: 6px 8px;
+      border: 1px solid var(--glass-border);
+      border-radius: 9px;
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font: inherit;
+    }
+
+    .tasks-triage-empty {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+
     .tasks-triage-list {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
@@ -815,8 +840,14 @@
   <div id="tasksContent">
     <section id="tasksTriage" class="tasks-triage" aria-labelledby="tasksTriageTitle" hidden>
       <div class="tasks-triage-head">
-        <h2 id="tasksTriageTitle">Small finish opportunities</h2>
-        <p>Optional suggestions from confirmed, comparable work history.</p>
+        <div>
+          <h2 id="tasksTriageTitle">Small finish opportunities</h2>
+          <p>Optional suggestions from confirmed, comparable work history.</p>
+        </div>
+        <label class="tasks-triage-availability">
+          <span>Time available</span>
+          <input id="tasksTriageAvailableMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="min" aria-label="Minutes available for this task">
+        </label>
       </div>
       <div id="tasksTriageList" class="tasks-triage-list"></div>
     </section>
