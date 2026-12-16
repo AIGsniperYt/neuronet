@@ -708,7 +708,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
       plan.sessions.length + " manageable sessions",
       "~" + durationLabel(plan.horizonEstimatedStudyMs ?? plan.estimatedStudyMs) + " planned study across horizon",
-      durationLabel(plan.dailyStudyBudgetMs) + " today&#39;s selected workload target",
+      durationLabel(plan.dailyStudyBudgetMs) + " today's selected workload target",
       plan.workloadEnvelope?.hardAvailableMs == null
         ? "hard availability not supplied"
         : durationLabel(plan.workloadEnvelope.hardAvailableMs) + " hard availability",
