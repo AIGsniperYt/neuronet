@@ -231,6 +231,87 @@ check("stopping before a reactivation practice item is attempted preserves its t
   assert.equal(stopped.futureObligations[0].practiceItem.contentVersion, 2);
 });
 
+check("stopping after first-pass retention does not duplicate the same reactivation obligation", () => {
+  const reactivation = {
+    id: "reactivation-dedupe-stop",
+    targetId: "biology:osmosis",
+    triggerId: "trigger-dedupe-stop",
+    dimension: "retrieval",
+    source: "memory",
+    practiceItem: { kind: "memory-card", id: "card-dedupe-stop" },
+    evidenceReferences: [{ evidenceId: "failure-dedupe-stop", role: "triggering-outcome" }]
+  };
+  let session = startLearningSession(createLearningSession({
+    id: "reactivation-dedupe-stop-session",
+    planSession: {
+      index: 1,
+      items: [
+        {
+          id: "memory:card-dedupe-stop",
+          kind: "flashcard",
+          estimatedDurationMs: 5000,
+          reactivationObligations: [reactivation]
+        },
+        { id: "memory:card-following", kind: "flashcard", estimatedDurationMs: 5000 }
+      ]
+    },
+    now: 200
+  }), { now: 210 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-dedupe-stop",
+    outcome: "correct",
+    confidence: 0.9,
+    now: 220
+  });
+  assert.equal(session.futureObligations.length, 1);
+  const stopped = stopLearningSession(session, { now: 230 });
+  const matching = stopped.futureObligations.filter((item) =>
+    item.reactivationObligationId === reactivation.id
+  );
+  assert.equal(matching.length, 1);
+  assert.equal(stopped.futureObligations.length, 2);
+});
+
+check("a failed same-session repair does not duplicate an already-retained reactivation obligation", () => {
+  const reactivation = {
+    id: "reactivation-dedupe-repair",
+    targetId: "biology:osmosis",
+    triggerId: "trigger-dedupe-repair",
+    dimension: "retrieval",
+    source: "memory",
+    practiceItem: { kind: "memory-card", id: "card-dedupe-repair" },
+    evidenceReferences: [{ evidenceId: "failure-dedupe-repair", role: "triggering-outcome" }]
+  };
+  let session = startLearningSession(createLearningSession({
+    id: "reactivation-dedupe-repair-session",
+    planSession: {
+      index: 1,
+      items: [{
+        id: "memory:card-dedupe-repair",
+        kind: "flashcard",
+        estimatedDurationMs: 5000,
+        reactivationObligations: [reactivation]
+      }]
+    },
+    now: 300
+  }), { now: 310 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-dedupe-repair",
+    outcome: "incorrect",
+    confidence: 0.2,
+    now: 320,
+    random: () => 0
+  });
+  session = recordRepairOutcome(session, {
+    itemId: "memory:card-dedupe-repair",
+    succeeded: false,
+    confidence: 0.2,
+    now: 330
+  });
+  assert.equal(session.futureObligations.length, 1);
+  assert.equal(session.futureObligations[0].reactivationObligationId, reactivation.id);
+});
+
 check("repair sweep includes partial and meaningfully uncertain correct outcomes", () => {
   let session = startLearningSession(createLearningSession({
     id: "session-3", planSession: plannedSession, now: 100
