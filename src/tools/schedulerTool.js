@@ -499,6 +499,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     const byIndex = new Map(savedSessions.map((session) => [session.planSessionIndex, session]));
     const blocks = [];
+    const envelope = plan.workloadEnvelope;
+    if (envelope?.hasReliableHistory && envelope.capacityVariabilityRatio != null &&
+        envelope.capacityStabilityFactor != null) {
+      const variationPercent = Math.round(envelope.capacityVariabilityRatio * 100);
+      const stabilityFactor = Number(envelope.capacityStabilityFactor).toFixed(2);
+      const explanation = envelope.capacityStabilityAdjustmentApplied
+        ? "Capacity uplift and optional stretch are damped (stability factor " + stabilityFactor + ")."
+        : "No variability dampening was needed for this observed history.";
+      blocks.push(
+        '<div class="scheduler-note">Observed productive-time spread (median absolute deviation) is ' +
+        variationPercent + "% of the median. " + explanation +
+        " Reported availability remains the hard ceiling.</div>"
+      );
+    }
     for (const session of plan.sessions) {
       const saved = byIndex.get(session.index);
       const rows = session.items.map((item) => {
@@ -1241,6 +1255,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               learningTargetLifecycle: plan.targetLifecycleShadow?.policyVersion ?? null,
               learningTargetObligation: plan.reactivationObligationPolicy?.policyVersion ?? null,
               microSessionAllocation: 1,
+              dailyCapacityEstimation: plan.budget.capacityPolicyVersion ?? null,
+              dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
@@ -1325,6 +1341,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               capacityBasis: plan.workloadEnvelope.capacityBasis,
               historyDays: plan.workloadEnvelope.historyDays,
               hasReliableHistory: plan.workloadEnvelope.hasReliableHistory,
+              capacityVariabilityRatio: plan.workloadEnvelope.capacityVariabilityRatio,
+              capacityStabilityFactor: plan.workloadEnvelope.capacityStabilityFactor,
+              capacityStabilityAdjustmentApplied: plan.workloadEnvelope.capacityStabilityAdjustmentApplied,
               essentialDemandMs: plan.workloadEnvelope.essentialDemandMs,
               essentialFloorMs: plan.workloadEnvelope.essentialFloorMs,
               unmetEssentialMs: plan.workloadEnvelope.unmetEssentialMs,
