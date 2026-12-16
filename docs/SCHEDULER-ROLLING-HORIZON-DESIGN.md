@@ -14,9 +14,9 @@ The next step is not to add more priority weights. It is to define what the plan
 
 ### Todo tasks
 
-The `tasks` store contains task records with a title, optional subject/subjectId, a local date-only `dueDate`, `done`, timestamps and other UI fields. `tasksModel.js` groups tasks into overdue/today/upcoming/no-date/done buckets.
+The `tasks` store contains task records with a title, optional subject/subjectId, a local date-only `dueDate`, optional learner-declared importance (integer 1–5), `done`, timestamps and other UI fields. Missing/invalid importance remains unknown. `tasksModel.js` groups tasks into overdue/today/upcoming/no-date/done buckets and normalises the importance value.
 
-**Interpretation:** a date-only due date communicates urgency / latest intended completion date. It does not provide a start time, duration or fixed calendar interval. Scheduler must not reserve a clock-time block merely because a task has a due date.
+**Interpretation:** a date-only due date communicates urgency / latest intended completion date. It does not provide a start time, duration or fixed calendar interval. Scheduler must not reserve a clock-time block merely because a task has a due date. Importance is a separate learner judgement, not inferred from title, subject or deadline; it cannot silently replace the due-date order.
 
 ### Recurring commitments
 
@@ -50,14 +50,14 @@ Memory, exam-question and learning-session records remain canonical in their exi
 
 The first read-only adapter tranche is now implemented in `src/tools/schedulerSourceAdapter.js`, with pure regression coverage in `tests/schedulerSourceAdapter.mjs` and registration in the zero-dependency runner.
 
-- **Todo tasks:** open tasks are projected with their existing subject scope and local date-only due date. Overdue/today/upcoming/unscheduled/invalid-date states remain distinct. A task has no invented duration or fixed interval.
+- **Todo tasks:** open tasks are projected with their existing subject scope, local date-only due date and optional learner-declared importance plus explicit/unknown provenance. Overdue/today/upcoming/unscheduled/invalid-date states remain distinct. A task has no invented duration or fixed interval.
 - **Recurring commitments:** recurrence rules are expanded only across an explicitly supplied date window. Today's completed/skipped state is preserved; future dates are labelled scheduled. Past uncompleted dates are not backfilled into overdue tasks. No time-of-day or duration is inferred.
 - **Timer:** the existing local Timer history is exposed as daily session-count and total-focus-duration aggregates. It remains a secondary workload/capacity signal with no task, target or activity attribution; it is not fixed availability.
 - **Mindmap:** generic `meta.manualLinks` become deduplicated undirected associations. They are explicitly untyped, non-blocking and never treated as prerequisites. Missing endpoints remain visible as unresolved references.
 
 These are read-only projections; canonical records stay owned by Todo, Timer and Mindmap. They do not yet place tasks or commitments into study slots, create fixed events, alter learning priority, or perform rolling re-planning. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
 
-**Validation status (16 December 2026):** frontend workflow #49837853074 passed on integrated code head `adae5716c5952d9894abf658b5b3ecad0e3bc50a`; the zero-dependency suite reported 1,057 assertions passed and 0 failed, including all 8 Scheduler source-adapter tests, lifecycle/obligation regressions, retention and allocation suites. IndexedDB/cross-tab checks also passed. Qt workflow #49837852903 passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` now saves a compact source-adapter summary and policy version in its decision context. This integration remains read-only: each projected source summary is marked non-operative for scheduling; no task placement, fixed-time blocking, priority change or rolling-plan behaviour is claimed.
+**Latest validation (16 December 2026):** application/test head `ad58f579403f799933653b12744b9a91498a0e25`, frontend workflow #950 / run [49912485474](https://github.com/AIGsniperYt/neuronet/actions/runs/49912485474) passed 1,191 assertions with zero failures, including all 8 Scheduler source-adapter tests, task importance/triage regressions, IndexedDB recovery/cross-tab and both authenticated browser acceptance flows. Qt workflow #727 / run [49912485406](https://github.com/AIGsniperYt/neuronet/actions/runs/49912485406) passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` saves a compact source-adapter summary and adapter version in planning context. This integration remains read-only: Todo projections are still marked non-operative for scheduling; no task placement, fixed-time blocking, Scheduler priority change or rolling-plan behaviour is claimed.
 
 ## 3. Proposed planning vocabulary
 
@@ -189,6 +189,14 @@ Session boundaries are not automatically recovery boundaries. Recommend recovery
 ### 11.1 Feasibility and communication
 
 If the essential floor is infeasible, state which constraints conflict (for example, available time, fixed commitments, deadlines or capacity) and present the trade-off. Do not silently discard work, overbook a day or pretend a single precise duration is known. A plan should make clear what is essential, what is recommended, what is optional, and what remains unestimated.
+
+## 11.3 Implemented Todo importance boundary — 16 December 2026
+
+Todo task importance is an optional learner-declared integer from 1 to 5, stored on the canonical Todo record. Missing, invalid or unrecognised values remain unknown. Tasks triage preserves due-date urgency as the primary ordering and uses importance only as a tie-break when due urgency/date is equal; it cannot make a later deadline outrank an earlier one.
+
+Scheduler source-adapter v2 projects the explicit number and `importanceState` (`learner-declared` or `unknown`) while retaining the source task ID, local date-only due date and the no-duration/no-fixed-interval contract. The adapter does not create a hard block or change the scheduler candidate order. The projected importance is not yet connected to Scheduler's priority resolver or essential-work classifier, and the field is not itself an automatic essential override.
+
+Verification on application/test head `ad58f579403f799933653b12744b9a91498a0e25`: frontend workflow #950 passed 1,191 assertions, zero failures; Qt workflow #727 passed Ubuntu 24.04 and 26.04 packages.
 
 ## 11.2 Implemented workload-band choice boundary — 16 December 2026
 
