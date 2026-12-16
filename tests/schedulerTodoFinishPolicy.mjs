@@ -159,6 +159,86 @@ export async function run() {
     assert.deepEqual(result.suggestions, []);
   });
 
+  check("opened and dismissed suggestions are suppressed only for the current local day", () => {
+    const tasks = [
+      ...historyTasks(),
+      candidateTask("opened", {
+        schedulerSuggestionEvents: [{
+          id: "opened-event",
+          type: "opened",
+          at: now,
+          localDate: "2026-12-16",
+          planId: "plan-1",
+          policyVersion: 1,
+          suggestedDurationMs: minute(20),
+          deferredUntil: null
+        }]
+      }),
+      candidateTask("dismissed", {
+        schedulerSuggestionEvents: [{
+          id: "dismissed-event",
+          type: "dismissed",
+          at: now,
+          localDate: "2026-12-16",
+          planId: "plan-1",
+          policyVersion: 1,
+          suggestedDurationMs: minute(20),
+          deferredUntil: null
+        }]
+      })
+    ];
+    const today = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["opened", "dismissed"],
+      residualWorkloadMs: minute(25),
+      now
+    });
+    assert.equal(today.suppressedTaskCount, 2);
+    assert.equal(today.selectedCount, 0);
+    const tomorrow = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["opened", "dismissed"],
+      residualWorkloadMs: minute(25),
+      now: new Date(2026, 11, 17, 12, 0, 0).getTime()
+    });
+    assert.equal(tomorrow.suppressedTaskCount, 0);
+    assert.equal(tomorrow.selectedCount, 1);
+  });
+
+  check("deferred suggestions stay suppressed until the explicit return date", () => {
+    const tasks = [
+      ...historyTasks(),
+      candidateTask("deferred", {
+        schedulerSuggestionEvents: [{
+          id: "deferred-event",
+          type: "deferred",
+          at: now,
+          localDate: "2026-12-16",
+          planId: "plan-1",
+          policyVersion: 1,
+          suggestedDurationMs: minute(20),
+          deferredUntil: "2026-12-18"
+        }]
+      })
+    ];
+    const tomorrow = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["deferred"],
+      residualWorkloadMs: minute(25),
+      now: new Date(2026, 11, 17, 12, 0, 0).getTime()
+    });
+    assert.equal(tomorrow.suppressedTaskCount, 1);
+    assert.equal(tomorrow.selectedCount, 0);
+    const returnDay = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["deferred"],
+      residualWorkloadMs: minute(25),
+      now: new Date(2026, 11, 18, 12, 0, 0).getTime()
+    });
+    assert.equal(returnDay.suppressedTaskCount, 0);
+    assert.equal(returnDay.selectedCount, 1);
+  });
+
   check("no residual budget, no source-scope match and limit zero produce no suggestions", () => {
     const tasks = [...historyTasks(), candidateTask("eligible")];
     const none = buildSchedulerTodoFinishSuggestions({
