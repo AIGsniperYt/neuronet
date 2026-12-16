@@ -57,7 +57,7 @@ The first read-only adapter tranche is now implemented in `src/tools/schedulerSo
 
 These are read-only projections; canonical records stay owned by Todo, Timer and Mindmap. They do not yet place tasks or commitments into study slots, create fixed events, alter learning priority, or perform rolling re-planning. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
 
-**Validation status:** deterministic tests have been added for date-only semantics, recurrence windows, aggregate Timer attribution limits, undirected Mindmap associations and source ownership. A fresh workflow run on the current branch head is still pending; earlier frontend and Qt workflows passed before this adapter tranche.
+**Validation status (16 December 2026):** frontend workflow #49837853074 passed on integrated code head `adae5716c5952d9894abf658b5b3ecad0e3bc50a`; the zero-dependency suite reported 1,057 assertions passed and 0 failed, including all 8 Scheduler source-adapter tests, lifecycle/obligation regressions, retention and allocation suites. IndexedDB/cross-tab checks also passed. Qt workflow #49837852903 passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` now saves a compact source-adapter summary and policy version in its decision context. This integration remains read-only: each projected source summary is marked non-operative for scheduling; no task placement, fixed-time blocking, priority change or rolling-plan behaviour is claimed.
 
 ## 3. Proposed planning vocabulary
 
