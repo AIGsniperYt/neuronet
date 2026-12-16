@@ -24,6 +24,7 @@
 - `node tests/schedulerTodoFinishPolicy.mjs` — reliable, confirmed small Todo finishes use only residual selected-workload budget; urgency and importance remain primary, while equal-priority candidates are ranked by fewer recent responses to reduce repetitive/easy-task loops.
 - `node tests/taskSuggestionResponseModel.mjs` — append-only `opened`, `deferred` and `dismissed` Task suggestion responses; checklist-progress-aware cooldowns, explicit defer-until dates and repeat suppression rules.
 - `node tests/commitmentWorkloadPolicy.mjs` — today-due recurring commitments enter the essential floor as unestimated obligations; completed/skipped are cleared, future occurrences stay context-only, and no duration/time block is inferred.
+- `node tests/schedulerAvailabilityPolicy.mjs` — validated learner-declared weekly availability windows and confirmed one-off fixed events; tests timezone/DST resolution, overlap union/subtraction, explicit unknown states and hard-block boundaries.
 - `node tests/taskEffortPolicy.mjs` — explicit comparison cohorts, median/MAD effort estimates, anomaly retention, estimate abstention and small-finish triage recommendations.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
