@@ -189,7 +189,9 @@ export async function run() {
     const pair = result.associations.find((item) =>
       item.leftId === "node-a" && item.rightId === "node-b"
     );
-    const unresolved = result.associations.find((item) => item.rightId === "missing-node");
+    const unresolved = result.associations.find((item) =>
+      item.leftId === "missing-node" || item.rightId === "missing-node"
+    );
     assert.ok(pair);
     assert.equal(pair.direction, "undirected");
     assert.equal(pair.relationship, "untyped-association");
