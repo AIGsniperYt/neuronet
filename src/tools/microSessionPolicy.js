@@ -8,7 +8,19 @@ function finiteNonNegative(value) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+function isEssentialCandidate(item) {
+  // The essential floor is an allocation guarantee, not merely a reported
+  // duration total. Carried-forward obligations are essential by policy.
+  return item?.essential === true || item?.futureObligation === true;
+}
+
 function candidateOrder(a, b) {
+  const aEssential = isEssentialCandidate(a);
+  const bEssential = isEssentialCandidate(b);
+  if (aEssential !== bEssential) return aEssential ? -1 : 1;
+
+  // Preserve shared priority ordering within the essential and discretionary
+  // tiers. Essential status is a tier boundary, not another numeric bonus.
   const scoreDelta = (Number(b.priorityScore) || 0) - (Number(a.priorityScore) || 0);
   if (scoreDelta) return scoreDelta;
   // Preserve the resolver's deterministic tie-breaks through this allocator.
@@ -141,6 +153,7 @@ export function buildMicroSessionPlan({
         nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
         relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
         strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
+        essential: isEssentialCandidate(item),
         futureObligation: item.futureObligation === true,
         reactivationObligations: Array.isArray(item.reactivationObligations)
           ? JSON.parse(JSON.stringify(item.reactivationObligations))
@@ -168,6 +181,7 @@ export function buildMicroSessionPlan({
       nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
       relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
       strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
+      essential: isEssentialCandidate(item),
       futureObligation: item.futureObligation === true,
       reactivationObligations: Array.isArray(item.reactivationObligations)
         ? JSON.parse(JSON.stringify(item.reactivationObligations))
