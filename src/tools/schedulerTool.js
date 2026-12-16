@@ -990,7 +990,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (plan.sessionPlacement?.deferred?.length) {
       const deferredRows = plan.sessionPlacement.deferred.map((item) =>
         '<div class="scheduler-session-item"><strong>' +
-        escapeHtml(item.sessionIndex == null ? "Unidentified session" : "Session " + item.sessionIndex) +
+        escapeHtml((item.dateKey ? item.dateKey + " · " : "") +
+          (item.sessionIndex == null ? "Unidentified session" : "Session " + item.sessionIndex)) +
         '</strong><span>' + escapeHtml(item.reason.replace(/-/g, " ")) + "</span></div>"
       ).join("");
       blocks.push(
