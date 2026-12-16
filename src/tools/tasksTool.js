@@ -10,6 +10,18 @@ import {
   toDateKey
 } from "./tasksModel.js";
 import {
+  addTaskChecklistItem,
+  canCompleteTask,
+  confirmTaskChecklistWork,
+  markTaskChecklistWorkInterrupted,
+  normalizeTaskChecklist,
+  recoverInterruptedTaskChecklist,
+  startTaskChecklistWork,
+  stopTaskChecklistWork,
+  summarizeTaskChecklist,
+  updateTaskChecklistItem
+} from "./taskChecklistModel.js";
+import {
   WEEKDAY_LABELS,
   WEEKDAY_ORDER,
   activeCommitments,
@@ -76,7 +88,8 @@ export async function initTasksTool(deps, context = {}) {
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
-    editingCommitmentId: null
+    editingCommitmentId: null,
+    expandedTaskIds: new Set()
   };
   let statusTimer = null;
 
