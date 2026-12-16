@@ -191,7 +191,7 @@ export async function run() {
     assert.equal(result.scheduledByActivity.memory, 1);
   });
 
-  check("daily availability remains a hard cap and unresolved work is explicitly deferred", () => {
+  check("daily availability remains a hard cap while volatile history tempers its uplift", () => {
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [
         { id: "card-a", estimatedDurationMs: 6 * minute, priorityScore: 5 },
@@ -202,7 +202,10 @@ export async function run() {
       stretchRatio: 0.2,
       sessionTargetMs: 6 * minute
     });
-    assert.equal(result.dailyStudyBudgetMs, 7.2 * minute);
+    assert.equal(result.dailyStudyBudgetMs, Math.round((6.5 + 3.5 * (0.2 / (1 + 1 / 6.5))) * minute));
+    assert.equal(result.budget.capacityVariabilityRatio, 1 / 6.5);
+    assert.equal(result.budget.capacityStabilityFactor, 1 / (1 + 1 / 6.5));
+    assert.ok(result.dailyStudyBudgetMs <= 10 * minute);
     assert.equal(result.scheduledByActivity.memory, 1);
     assert.equal(result.deferred.length, 1);
     assert.equal(result.deferred[0].reason, "daily-study-budget-exhausted");
