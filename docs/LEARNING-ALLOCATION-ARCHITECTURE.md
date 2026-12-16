@@ -689,3 +689,22 @@ Build a versioned benchmark suite for NeuroNet itself using deterministic scenar
 The dedicated Scheduler exists on frontend PR #24's feature branch. The deployed application follows main, so the live app does not show Scheduler until the branch is reviewed, merged and deployed with the necessary backend changes. This is a branch/deployment boundary, not evidence that the tool implementation is missing.
 
 These clarifications supersede any interpretation of Memory and exam questions as competing learning objectives. They do not authorise merging, deployment, changes to main or live SRS changes.
+
+## Essential-work classification (policy v1, 16 December 2026)
+
+The daily essential floor is now driven by a dedicated deterministic classifier (src/tools/essentialWorkPolicy.js) before the workload envelope and micro-session allocator. Its job is deliberately narrower than general priority ranking: it decides whether the candidate belongs inside the protected essential tier, not whether it is the most valuable learning activity overall.
+
+The classifier uses only explicit signals:
+
+- An unresolved item carried forward from an earlier learning session remains essential.
+- An existing explicit essential source label, or an explicit essentialOverride supplied by a caller, is honoured. A persisted unfinished-work obligation takes precedence over a later discretionary override so it cannot silently disappear.
+- Memory's existing learner-assigned importance scale treats 4–5 as high. A high-importance Memory item whose SRS review is due/overdue is essential; an ordinary due review is not.
+- A high-importance candidate paired with an explicitly supplied assessment/deadline date that is today or overdue is essential. A future date alone does not qualify.
+
+A generic dueAt is not treated as an assessment deadline: for exam questions it can represent a planner review date, which is not equivalent to an externally confirmed assessment date. The live Scheduler path currently supplies the high-importance Memory + due-review signal and saved future obligations. Canonical exam-question records do not yet collect assessment dates, and the Todo task projection is still read-only/advisory rather than a source of learning-candidate obligations. The date-based rule is available to trusted producers when those contracts exist; it is not presented as already connected.
+
+Missing/invalid importance and dates remain unknown. Missing values never become low importance, a due date, or an essential label. The pure policy supports explicit caller overrides (essentialOverride: essential | discretionary); the Scheduler does not yet expose a per-candidate override control. The rule does not combine numeric priority scores or create arbitrary urgency cutoffs.
+
+The classification, source, rule codes, reason text, and signal states are attached to each candidate, included in the essential-floor counts, shown for scheduled/deferred/unestimated work in Scheduler, and saved with the policy version and plan decision trace. The existing allocator still resolves essential work first and preserves shared priority ordering within each tier. When essential demand exceeds hard availability, the existing workload envelope continues to expose the unmet amount rather than pretending it fits.
+
+**Limitations:** importance threshold 4 is inherited from the established Memory UI band, not newly calibrated. The assessment-date rule awaits a trusted source field/producer; forgetting risk, weakness, deadlines across full assessment calendars, prerequisites and competing-deadline trade-offs remain part of the wider shared-priority work. A classification is a transparent scheduling decision, not proof that the activity is objectively necessary or educationally optimal.
