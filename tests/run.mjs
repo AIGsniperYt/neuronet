@@ -22,6 +22,7 @@ import { run as runLearningTargetPrioritySimulation } from "./learningTargetPrio
 import { run as runLearningTargetLifecyclePolicy } from "./learningTargetLifecyclePolicy.mjs";
 import { run as runLearningTargetObligationPolicy } from "./learningTargetObligationPolicy.mjs";
 import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.mjs";
+import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
 import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
@@ -78,6 +79,7 @@ async function main() {
     { name: "learningTargetLifecyclePolicy", fn: runLearningTargetLifecyclePolicy },
     { name: "learningTargetObligationPolicy", fn: runLearningTargetObligationPolicy },
     { name: "dailyWorkloadEnvelope", fn: runDailyWorkloadEnvelope },
+    { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
     { name: "learnerProfilePolicy", fn: runLearnerProfilePolicy },
