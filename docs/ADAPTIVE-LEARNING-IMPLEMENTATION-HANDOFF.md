@@ -10,21 +10,45 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Current checkpoint
+## Current checkpoint — essential-first daily workload allocation
 
-The shared target/action resolver is operational in the mixed-session planning path on the PR #24 draft branch. The priority decision is applied before the finite micro-session allocator; the allocator preserves its deterministic tie-break order.
+The shared target/action resolver remains operational in the mixed-session planner. The latest implementation slice also closes a concrete workload-controller gap: the daily envelope could calculate an essential floor while the micro-session allocator still let a higher-scoring discretionary item run ahead of essential work.
 
-- **Latest verified code/test head:** `a020ca55e5da9e2eefef0c87762786ec3d530736`.
-- **Frontend workflow:** #49868631652 passed — **1,063 assertions, 0 failed**, including real-browser account lifecycle, Scheduler session and Learning Targets acceptance.
-- **Qt workflow:** #49868631374 passed for Ubuntu 24.04 and 26.04 on the same code head.
-- **Latest verified priority behaviour:** action-specific due/selection/unfinished/repair/confidence/application signals; multi-target candidates scheduled once using their strongest match; native fallback for unmapped candidates; allocator tie-break preservation.
-- **Live delivery ledger:** issue [#27](https://github.com/AIGsniperYt/neuronet/issues/27). It is the detailed checklist to update after every substantial slice.
+- **Latest verified implementation/test head:** `7518bbc3be1c8d5edf18ca85e3e81a37c1a3c4e0`.
+- **Frontend workflow #848 / run [49875088481](https://github.com/AIGsniperYt/neuronet/actions/runs/49875088481): passed — 1,070 assertions, 0 failed.** This includes 11 micro-session-policy cases and 9 learning-allocation scenarios, including an integrated mixed-planner test where a carried-forward obligation outranks a higher-scoring optional item under a constrained daily budget.
+- **Qt workflow #625 / run [49875088592](https://github.com/AIGsniperYt/neuronet/actions/runs/49875088592): passed** package builds on Ubuntu 24.04 and 26.04 for the same implementation/test head.
+- **Latest PR #24 branch head:** `18573bda79898ebc3a6f78065635419812f4c44e`. It additionally contains architecture documentation and the bounded OpenCode subagent configuration. The code/test result above is reported separately from those later commits.
+- **Essential-first rule:** explicitly `essential: true` candidates and carried-forward `futureObligation: true` candidates form the first allocation tier. Existing shared priority and deterministic resolver order still rank candidates within each tier. The ordinary daily budget remains binding; excess work remains deferred; unknown duration remains unestimated.
+- **Important boundary:** this protects candidates already labelled essential. It does not yet infer all important/urgent work from deadlines, target importance or other not-yet-trustworthy signals. The daily workload controller remains incomplete and its capacity/efficiency settings remain provisional.
+- **Delegation:** project subagent `.opencode/agents/regression-slice.md` restricts edits to `tests/**` and denies nested subagents. Self-contained task issues [#28](https://github.com/AIGsniperYt/neuronet/issues/28) and [#29](https://github.com/AIGsniperYt/neuronet/issues/29) cover independent test-only work.
+- **Live delivery ledger:** issue [#27](https://github.com/AIGsniperYt/neuronet/issues/27).
 - **PR #24:** open, draft, unmerged. **Backend PR #10:** open, draft, unmerged.
 - **Base:** unchanged `main`, `1f29e5b8616377085b3c3aa9dc0d9f29f3b86877`.
 
-The weights are still provisional. Broader condition-matrix/baseline validation is not complete. The daily workload controller and real rolling-horizon Scheduler are still substantial unfinished work. Nothing in this priority slice changes live Memory SRS or canonical source records.
+No live Memory SRS, canonical source records, backend deployment or release state changed in this slice.
 
-### What changed in this slice
+### Current workload slice — what changed
+
+1. `src/tools/microSessionPolicy.js`
+   - Adds an explicit essential tier before the existing candidate sort.
+   - Treats `essential: true` and `futureObligation: true` as essential; no other candidate is silently upgraded.
+   - Retains shared priority score, resolver decision order, due-date and stable-ID tie-breaks inside each tier.
+   - Carries the `essential` value into scheduled and deferred item records.
+
+2. Tests
+   - `tests/microSessionPolicy.mjs`: verifies that explicit essential items are scheduled before a higher-scoring optional item, while preserving priority within the essential tier.
+   - `tests/learningAllocationSimulation.mjs`: exercises the full `buildMixedLearningSessionPlan()` path; a lower-scoring carried-forward obligation is scheduled and the higher-scoring discretionary item is deferred under a two-minute budget.
+   - The full zero-dependency harness reports 1,070 passing assertions and zero failures.
+
+3. Documentation
+   - `docs/LEARNING-ALLOCATION-ARCHITECTURE.md` now describes the actual essential-first packing contract, example, unknown-duration behaviour and limits of the current essential classifier.
+   - The temporary roadmap and ledger remain the detailed implementation progress sources.
+
+### OpenCode delegation setup
+
+Two low-risk work packets were created as [issue #28](https://github.com/AIGsniperYt/neuronet/issues/28) (source-native evidence projection tests) and [issue #29](https://github.com/AIGsniperYt/neuronet/issues/29) (Learning Targets mapping lifecycle browser acceptance). The reusable project agent is configured as a bounded subagent with test-only edit permission, a 12-step limit and no nested-agent permission. Run each task in a separate Git worktree and OpenCode session so concurrent agents cannot change branches or files in the same working directory. The primary Build agent remains the integrator and reviewer.
+
+### Previous shared-priority slice
 
 1. `src/tools/mixedLearningSessionPolicy.js`
    - Computes the shared target/action decision from canonical target evidence and the eligible mixed candidate pool.
@@ -56,7 +80,7 @@ The weights are still provisional. Broader condition-matrix/baseline validation 
    - `docs/TEMP-ADAPTIVE-LEARNING-IMPLEMENTATION-ROADMAP.md` now marks the branch integration accurately and retains broader evaluation as unfinished.
    - `docs/SCHEDULER-ROLLING-HORIZON-DESIGN.md` remains the detailed contract for the later rolling-horizon Scheduler; this slice does not pretend to implement task placement or a rolling plan.
 
-## Verification status
+## Previous shared-priority verification
 
 All checks below ran against the same implementation/test commit, `dc1e1ad7311bd4793dff5ea4a6674e0d55978753`.
 
@@ -67,7 +91,7 @@ All checks below ran against the same implementation/test commit, `dc1e1ad7311bd
 - **What this proves:** deterministic integration and a controlled software ablation for one factor. It does not prove that the factor weights are educationally optimal or that this policy improves real learning outcomes.
 - **Branch/release state:** PR #24 remains open and draft, based on unchanged `main`. No merge or deployment is claimed.
 
-## What this does and does not deliver
+## Previous shared-priority slice: what it did and did not deliver
 
 **Delivered on the unmerged branch:** the shared target/action resolver controls candidate order in the mixed-session plan. Candidate-level factor scope, multi-target de-duplication, allocator tie-break preservation, per-item explanation, and saved decision provenance are covered by code and tests.
 
@@ -75,11 +99,11 @@ All checks below ran against the same implementation/test commit, `dc1e1ad7311bd
 
 The daily workload envelope's formula has not been changed in this slice. Full diminishing-return/recovery validation and the essential/recommended/stretch policy remain incomplete. The dedicated rolling Scheduler still lacks actual task placement, fixed-event/availability modelling, typed prerequisite contracts, immutable day-plan revisions and evidence-driven replanning. Experimental retention prediction remains unvalidated and must not change live SRS. The paired cloud collection work is still draft-only and live cross-device round-trip remains unverified.
 
-## Next action — keep the slice moving
+## Next action — continue the workload controller
 
-1. Do not expand the priority model using guessed inputs. First define and implement explicit data contracts for taught/covered scope, target breadth, typed prerequisites, deadlines and capacity interactions.
-2. Extend the versioned integration matrix only when each signal has a trustworthy source and a clear meaning. Include longer and changing histories where those contracts exist.
-3. Add broader comparisons against a simpler baseline and controlled factor ablations; preserve each scenario's expected choice, rationale, policy version and disagreement explanation.
-4. Once the expanded priority gate is defensible, move to the next major integrated workstream: the daily workload controller. Avoid cosmetic Scheduler work or unrelated low-risk polish.
+1. Complete the essential classifier: define which obligations merit the floor using trustworthy importance, deadline, unfinished-work and explicit learner-choice inputs. Do not infer urgency from missing or guessed metadata.
+2. Make the daily workload decision consume a well-defined set of inputs: hard availability, observed capacity and its uncertainty, candidate demand, upcoming deadlines, unfinished obligations and recent workload.
+3. Add a versioned scenario matrix for under-demand, over-demand, sparse days, inconsistent availability, sustained capacity change, disrupted periods, heavy weeks and competing deadlines. Compare capacity estimators and diminishing-return curves rather than blessing current heuristics.
+4. Integrate the resulting daily decision into Scheduler only after the policy behaves sensibly across those scenarios. Then continue into real rolling-horizon placement; do not spend time on cosmetic Scheduler changes.
 
-**Resume from this verified code/test head and its CI evidence, not by repeating the design discussion.**
+**Resume from implementation head `7518bbc3be1c8d5edf18ca85e3e81a37c1a3c4e0` and verified CI, not by repeating the design discussion.**
