@@ -276,6 +276,9 @@ function targetPracticeCandidate(candidate, activity, now) {
       dueAt,
       isDue,
       futureObligation: candidate.futureObligation === true,
+        reactivationObligations: Array.isArray(candidate.reactivationObligations)
+          ? JSON.parse(JSON.stringify(candidate.reactivationObligations))
+          : [],
       userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true,
       selectionReason: candidate.selectionReason || null,
       priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
@@ -291,6 +294,9 @@ function targetPracticeCandidate(candidate, activity, now) {
       dueAt,
       isDue,
       futureObligation: candidate.futureObligation === true,
+        reactivationObligations: Array.isArray(candidate.reactivationObligations)
+          ? JSON.parse(JSON.stringify(candidate.reactivationObligations))
+          : [],
       userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true,
       selectionReason: candidate.selectionReason || null,
       priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
@@ -317,6 +323,9 @@ function targetPracticeCandidate(candidate, activity, now) {
     dueAt,
     isDue,
     futureObligation: candidate.futureObligation === true,
+        reactivationObligations: Array.isArray(candidate.reactivationObligations)
+          ? JSON.parse(JSON.stringify(candidate.reactivationObligations))
+          : [],
     userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true,
     selectionReason: candidate.selectionReason || null,
     priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
@@ -542,6 +551,9 @@ function classifyExamCandidates(candidates) {
           ? JSON.parse(JSON.stringify(candidate.decisionInputs))
           : null,
         futureObligation: candidate.futureObligation === true,
+        reactivationObligations: Array.isArray(candidate.reactivationObligations)
+          ? JSON.parse(JSON.stringify(candidate.reactivationObligations))
+          : [],
         selectionReason: candidate.selectionReason
       });
       continue;
