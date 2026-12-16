@@ -40,12 +40,15 @@ export function normalizeTaskSuggestionResponseEvents(events = []) {
       : Number(event.suggestedDurationMs);
     const planId = text(event.planId) || null;
     const deferredUntil = text(event.deferredUntil) || null;
-    const completedChildIds = event.completedChildIds == null
+    const rawCompletedChildIds = event.completedChildIds == null
       ? []
       : event.completedChildIds;
-    if (!Array.isArray(completedChildIds) ||
-        completedChildIds.some((childId) => !text(childId)) ||
-        new Set(completedChildIds.map((childId) => String(childId))).size !== completedChildIds.length) {
+    if (!Array.isArray(rawCompletedChildIds)) {
+      throw new Error("Task suggestion response completed-child snapshot is invalid.");
+    }
+    const completedChildIds = rawCompletedChildIds.map(text);
+    if (completedChildIds.some((childId) => !childId) ||
+        new Set(completedChildIds).size !== completedChildIds.length) {
       throw new Error("Task suggestion response completed-child snapshot is invalid.");
     }
 
@@ -87,7 +90,7 @@ export function normalizeTaskSuggestionResponseEvents(events = []) {
       policyVersion,
       suggestedDurationMs,
       deferredUntil,
-      completedChildIds: completedChildIds.map((childId) => String(childId))
+      completedChildIds
     };
   });
 }
