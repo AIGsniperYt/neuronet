@@ -46,6 +46,19 @@ The current frontend tool/store inventory contains no first-party calendar or fi
 
 Memory, exam-question and learning-session records remain canonical in their existing stores. Scheduler may read them to construct candidate actions and persist references, decisions and execution events. It must not copy prompts, mark schemes or Memory content into its own plan as a second source of truth.
 
+## 2.1 Step A implementation checkpoint — read-only source adapters (16 December 2026)
+
+The first read-only adapter tranche is now implemented in `src/tools/schedulerSourceAdapter.js`, with pure regression coverage in `tests/schedulerSourceAdapter.mjs` and registration in the zero-dependency runner.
+
+- **Todo tasks:** open tasks are projected with their existing subject scope and local date-only due date. Overdue/today/upcoming/unscheduled/invalid-date states remain distinct. A task has no invented duration or fixed interval.
+- **Recurring commitments:** recurrence rules are expanded only across an explicitly supplied date window. Today's completed/skipped state is preserved; future dates are labelled scheduled. Past uncompleted dates are not backfilled into overdue tasks. No time-of-day or duration is inferred.
+- **Timer:** the existing local Timer history is exposed as daily session-count and total-focus-duration aggregates. It remains a secondary workload/capacity signal with no task, target or activity attribution; it is not fixed availability.
+- **Mindmap:** generic `meta.manualLinks` become deduplicated undirected associations. They are explicitly untyped, non-blocking and never treated as prerequisites. Missing endpoints remain visible as unresolved references.
+
+These are read-only projections; canonical records stay owned by Todo, Timer and Mindmap. They do not yet place tasks or commitments into study slots, create fixed events, alter learning priority, or perform rolling re-planning. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
+
+**Validation status:** deterministic tests have been added for date-only semantics, recurrence windows, aggregate Timer attribution limits, undirected Mindmap associations and source ownership. A fresh workflow run on the current branch head is still pending; earlier frontend and Qt workflows passed before this adapter tranche.
+
 ## 3. Proposed planning vocabulary
 
 Keep these concepts separate in the planning layer:
@@ -151,7 +164,7 @@ Before calling this milestone complete, tests should demonstrate:
 - No plan exceeds available time or overlaps fixed events.
 - Scenario evaluation covers irregular availability, deadlines, missed sessions, overload/underload and conflicting priorities.
 
-**Current recommendation:** complete Step A as read-only adapters and tests while the owner reviews decisions 1–5. Do not start Step B–D implementation until the relevant semantics are agreed.
+**Current recommendation:** Step A's first read-only projections are implemented. Review decisions 1–5 before Step B–D: the adapters deliberately do not choose a calendar source, invent fixed events or reinterpret generic Mindmap links as prerequisites.
 
 ## 11. Owner clarification — daily workload envelope
 
