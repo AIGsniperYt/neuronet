@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — learner-declared Todo importance and Scheduler projection
+**Last updated:** 16 December 2026 — Todo essential workload bridge
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,28 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — learner-declared Todo importance and Scheduler projection
+## Latest checkpoint — Todo essential workload bridge
+
+**Checkpoint date:** 16 December 2026.
+
+- **Live delivery ledger:** 192 checked / 305 unchecked / 497 total (**38.6%**). The bridge and unknown-duration display items are checked in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Latest application/test head:** `e29be3279174a3ba90554081779ab578c18ba9ac`.
+- **Frontend workflow #964 / run [49914434052](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434052): passed** with **1,197 assertions, 0 failures**. Todo essential workload policy 6/6; essential-work classifier 17/17; daily workload selection 5/5; mixed-session planner 21/21; Scheduler source adapter 8/8. IndexedDB recovery/cross-tab and both authenticated browser acceptance flows also passed.
+- **Qt workflow #741 / run [49914434422](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434422): passed** package builds on Ubuntu 24.04 and 26.04.
+- **Projection policy:** new `src/tools/todoEssentialWorkloadPolicy.js` selects only open tasks with learner-declared importance 4–5, a valid canonical date-only due date, and adapter due state `today` or `overdue`. It uses the shared `HIGH_IMPORTANCE_MINIMUM` rather than introducing a second threshold.
+- **Planner integration:** `src/tools/mixedLearningSessionPolicy.js` receives canonical Todo source projections, sends qualifying records through the existing essential-work classifier, and appends them only to the unestimated-candidate partition. They contribute to the essential-obligation warning/count; they contribute no estimated duration to timed work.
+- **Execution boundary:** Todo actions never enter the Memory/Exam micro-session allocator and never become learning-session items. No Todo checkbox is recorded as a Memory grade or Exam mark. Scheduler renders title, due date, declared importance and reason under unestimated work, with no invented duration, start time, fixed interval or calendar block.
+- **Provenance:** mixed planner version is 4; decision trace distinguishes Todo essential-work signals from timed placement. Scheduler saves the Todo policy version and candidate IDs in planning context when learning sessions are persisted. Canonical task records remain solely in Tasks.
+- **Eligibility:** high importance alone is not essential; due today/overdue alone is not essential. Both learner-declared high importance and a valid urgent date must be present. Upcoming, undated, invalid, completed, unrated and low-rated tasks are excluded.
+- **Regression coverage:** `tests/todoEssentialWorkloadPolicy.mjs` covers eligibility, invalid date handling, completed/unrated exclusions, deterministic output, essential classification, the no-session/no-duration invariant and the non-qualifying baseline.
+- **Release boundary:** frontend PR #24 remains open/draft on the feature branch; backend PR #10 remains separate/draft; `main` is unchanged. No merge, deployment or release.
+- **Independent OpenCode packets:** issues #32–#35 remain open, independent, test-only and not dispatched from this chat.
+
+**Next frontier:** use the existing confirmed child-effort estimator to build a separate, typed Todo action suggestion lane after learning sessions. Only offer a small finish if every remaining child has a reliable estimate; unknown or partially started work stays unplaced. Do not route Todo through Memory/Exam outcomes. Then integrate explicit dated recurring commitments without inventing times, and build a rolling-horizon plan.
+
+## Previous checkpoint — learner-declared Todo importance and Scheduler projection
+
+## Previous checkpoint — learner-declared Todo importance and Scheduler projection
 
 **Checkpoint date:** 16 December 2026.
 
