@@ -172,15 +172,16 @@ function normalizeWorkInterval(input, index) {
   interval.events = Array.isArray(input.events)
     ? input.events.map((event, eventIndex) => normalizeWorkEvent(event, id, eventIndex))
     : legacyWorkEvents(interval);
-  const finalEventType = {
-    active: "started",
-    "pending-confirmation": "stopped",
-    confirmed: "confirmed",
-    adjusted: "adjusted",
-    interrupted: "interrupted"
-  }[status];
-  if (!interval.events.length || interval.events[interval.events.length - 1].type !== finalEventType) {
-    throw new TypeError("The final work event must match the interval's current status.");
+  const eventSequence = interval.events.map((event) => event.type).join(",");
+  const validSequences = {
+    active: ["started"],
+    "pending-confirmation": ["started,stopped"],
+    confirmed: ["started,stopped,confirmed"],
+    adjusted: ["started,stopped,adjusted"],
+    interrupted: ["started,interrupted", "started,stopped,interrupted"]
+  };
+  if (!(validSequences[status] || []).includes(eventSequence)) {
+    throw new TypeError("The work event sequence must match the interval's current status.");
   }
   if (new Set(interval.events.map((event) => event.id)).size !== interval.events.length) {
     throw new TypeError("Work interval event IDs must be unique.");
