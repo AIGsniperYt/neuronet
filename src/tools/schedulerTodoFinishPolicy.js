@@ -17,7 +17,7 @@ function dateKeyDistance(fromKey, toKey) {
 function recentResponseSummary(task, todayKey) {
   const events = normalizeTaskSuggestionResponseEvents(task?.schedulerSuggestionEvents || []);
   const recent = events.filter((event) => {
-    const age = dateKeyDistance(event.localDate, todayKey);
+    const age = dateKeyDistance(event.localDate, schedulerDateKey);
     return age != null && age >= 0 && age <= 6;
   });
   return {
@@ -33,7 +33,7 @@ function candidateUrgency(candidate, todayKey) {
   return { rank: 2, date: candidate.dueDate };
 }
 
-function compareFairnessCandidates(a, b, todayKey) {
+function compareFairnessCandidates(a, b, schedulerDateKey) {
   const urgencyA = candidateUrgency(a, todayKey);
   const urgencyB = candidateUrgency(b, todayKey);
   return urgencyA.rank - urgencyB.rank ||
@@ -57,6 +57,7 @@ export function buildSchedulerTodoFinishSuggestions({
   residualWorkloadMs = 0,
   unestimatedEssentialTodoCount = 0,
   unestimatedEssentialCommitmentCount = 0,
+  todayKey = "",
   now = Date.now(),
   limit = 2
 } = {}) {
@@ -73,9 +74,12 @@ export function buildSchedulerTodoFinishSuggestions({
     allowedIds.has(String(task.id))
   );
   const scopedTaskCount = scopedTasks.length;
-  const todayKey = toDateKey(now);
+  const schedulerDateKey = todayKey || toDateKey(now);
+  if (!isValidTaskDateKey(schedulerDateKey)) {
+    throw new TypeError("A valid Scheduler local date is required for Todo finish suggestions.");
+  }
   const eligibleTaskIds = scopedTasks
-    .filter((task) => !isTaskSuggestionSuppressedOnDate(task, todayKey))
+    .filter((task) => !isTaskSuggestionSuppressedOnDate(task, schedulerDateKey))
     .map((task) => String(task.id));
   const suppressedTaskCount = scopedTaskCount - eligibleTaskIds.length;
   const budgetMs = Number.isFinite(Number(residualWorkloadMs))
@@ -134,7 +138,7 @@ export function buildSchedulerTodoFinishSuggestions({
       ...candidate,
       ...recentResponseSummary(sourceTask, todayKey)
     };
-  }).sort((a, b) => compareFairnessCandidates(a, b, todayKey));
+  }).sort((a, b) => compareFairnessCandidates(a, b, schedulerDateKey));
 
   let remainingWorkloadMs = budgetMs;
   let reservedDurationMs = 0;
