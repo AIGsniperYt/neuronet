@@ -30,7 +30,10 @@ function planFor({
   breakAfter = null,
   breakLength = null,
   examMode = "mixed",
-  examFocusBonus = 0.08
+  examFocusBonus = 0.08,
+  historicalDailySamples = [],
+  minHistoryDays = 4,
+  stretchRatio = 0.2
 } = {}) {
   return buildMixedLearningSessionPlan({
     memoryCandidates: memory,
@@ -44,6 +47,9 @@ function planFor({
       questions.map((question) => [question.id, question.estimatedDurationMs])
     ),
     selfReportedAvailableMs: availability * minute,
+    historicalDailySamples,
+    minHistoryDays,
+    stretchRatio,
     sessionTargetMs: target * minute,
     maxContinuousStudyMs: breakAfter == null ? null : breakAfter * minute,
     recoveryBreakMs: breakLength == null ? null : breakLength * minute,
@@ -283,6 +289,41 @@ check("plan generation is deterministic for identical evidence, scope and timest
   })));
   assert.equal(signature(first), signature(second));
 });
+
+  check("the integrated workload envelope dampens recommended capacity uplift when observed days are volatile", () => {
+    const memory = Array.from({ length: 6 }, (_, index) => ({
+      id: "capacity-sample-" + index,
+      kind: "flashcard",
+      estimatedDurationMs: 10 * minute,
+      priorityScore: 10 - index,
+      selectionReason: "Finite practice candidate."
+    }));
+    const stable = planFor({
+      memory,
+      availability: 60,
+      target: 10,
+      historicalDailySamples: [30, 30, 30, 30].map(value => ({ productiveStudyMs: value * minute }))
+    });
+    const volatile = planFor({
+      memory,
+      availability: 60,
+      target: 10,
+      historicalDailySamples: [15, 45, 15, 45].map(value => ({ productiveStudyMs: value * minute }))
+    });
+
+    assert.equal(stable.budget.capacityPolicyVersion, 2);
+    assert.equal(stable.budget.capacityVariabilityRatio, 0);
+    assert.equal(stable.budget.capacityStabilityFactor, 1);
+    assert.equal(volatile.budget.capacityVariabilityRatio, 0.5);
+    assert.equal(volatile.budget.capacityStabilityFactor, 2 / 3);
+    assert.equal(stable.workloadEnvelope.capacityStabilityFactor, 1);
+    assert.equal(volatile.workloadEnvelope.capacityStabilityAdjustmentApplied, true);
+    assert.equal(stable.workloadEnvelope.hardAvailableMs, 60 * minute);
+    assert.equal(volatile.workloadEnvelope.hardAvailableMs, 60 * minute);
+    assert.equal(stable.workloadEnvelope.recommendedTargetMs, 36 * minute);
+    assert.equal(volatile.workloadEnvelope.recommendedTargetMs, 34 * minute);
+    assert.ok(volatile.workloadEnvelope.reasons.some((reason) => /damped by a stability factor/.test(reason)));
+  });
 
   console.log("\nLearning-allocation scenario simulations: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
