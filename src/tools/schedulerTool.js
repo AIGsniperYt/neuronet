@@ -843,23 +843,29 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             ? JSON.parse(JSON.stringify(obligation.sourceEvidenceReferences))
             : []
         };
+        const reactivationRecord = source.reactivationTriggerId ? {
+          id: source.reactivationObligationId || source.reactivationTriggerId,
+          targetId: source.learningTargetId,
+          triggerId: source.reactivationTriggerId,
+          dimension: source.dimension,
+          source: source.source,
+          practiceItem: source.practiceItem,
+          reason: source.reason,
+          evidenceReferences: source.sourceEvidenceReferences
+        } : null;
         if (!existing) {
-          obligationsById.set(itemId, { ...source, sourceSessionIds: [session.id] });
+          obligationsById.set(itemId, {
+            ...source,
+            sourceSessionIds: [session.id],
+            reactivationObligations: reactivationRecord ? [reactivationRecord] : []
+          });
         } else {
           existing.sourceSessionIds = [...new Set([...existing.sourceSessionIds, session.id])];
-          if (source.reactivationTriggerId) {
+          if (reactivationRecord) {
             const previous = existing.reactivationObligations || [];
-            const combined = [...previous, {
-              id: source.reactivationObligationId || source.reactivationTriggerId,
-              targetId: source.learningTargetId,
-              triggerId: source.reactivationTriggerId,
-              dimension: source.dimension,
-              source: source.source,
-              practiceItem: source.practiceItem,
-              reason: source.reason,
-              evidenceReferences: source.sourceEvidenceReferences
-            }];
-            existing.reactivationObligations = [...new Map(combined.map((item) => [item.id, item])).values()];
+            existing.reactivationObligations = [...new Map(
+              [...previous, reactivationRecord].map((item) => [item.id, item])
+            ).values()];
           }
           if (source.createdAt > existing.createdAt) {
             existing.createdAt = source.createdAt;
