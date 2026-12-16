@@ -1146,3 +1146,16 @@ The canonical Todo task record now accepts an optional explicit 1–5 learner im
 `src/tools/schedulerSourceAdapter.js` is now policy v2 and projects both the numeric value and `importanceState` (`learner-declared` or `unknown`). It remains a read-only source adapter with no fixed interval, duration or active priority effect. Todo importance has not been connected to Scheduler candidate ordering or essential-work classification, and is not an essential override.
 
 Verification on head `ad58f579403f799933653b12744b9a91498a0e25`: frontend workflow #950 / run `49912485474` passed 1,191 assertions, zero failures; Task checklist model 14/14, Task effort policy 14/14, Scheduler source-adapter tests 8/8, daily workload selection 5/5; IndexedDB recovery/cross-tab and both authenticated browser acceptance flows passed. Qt workflow #727 / run `49912485406` passed Ubuntu 24.04 and 26.04 package builds.
+
+
+### 2026-12-16 — cross-day Todo suggestion fairness (verification pending)
+
+Implementation now captures a completed-child-ID baseline with each Scheduler suggestion response. Opened suggestions receive a two-local-day cool-down, dismissed suggestions three local days, and new completed checklist progress since the response can make a task eligible again from the next day. Explicit deferral remains authoritative until its stored return date.
+
+The Scheduler's final small-finish ranking preserves due urgency/date and learner-declared importance, then prefers the candidate with fewer response events in the preceding seven local days. It uses the longer-unseen response history as the next tie-break and retains the existing completion-proximity/stable-ID ordering after that. The effort estimator returns up to 100 bounded candidates for this Scheduler-only ranking, but the Scheduler's visible suggestion limit remains two.
+
+New tests cover snapshot validation, opened/dismissed cool-downs, progress override, recent-response fairness and the priority ordering guard. The policy version is now 2. **Do not tick the corresponding delivery items until exact-head frontend and Qt CI both pass.**
+
+- [ ] Verify progress-aware opened/dismissed cooldowns and explicit deferral precedence.
+- [ ] Verify seven-day response-history fairness tie-break without outranking due-date urgency or learner importance.
+- [ ] Verify candidate cap, full evidence-pool/target-scope separation, existing append-only Task response storage, and full frontend/Qt CI on the same head.
