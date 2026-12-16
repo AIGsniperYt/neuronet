@@ -16,7 +16,7 @@
 **Latest implementation update:** question attempts now invite confidence alongside marks without treating them as alternatives. An untouched confidence field stays unknown rather than silently recording Moderate. Durable documentation records the exam-first author intent, shared learning-target destination, daily essential/recommended/stretch envelope, micro-session distribution, custom assessment direction, deterministic policy approach and NeuroNet benchmarking.
 
 **Five active workstreams — the remaining engineering fronts for bringing the original algorithmic vision into the product:**
-1. **Knowledge lifecycle and reactivation:** high-level phase meanings and temporary reactivation are agreed; exact transition evidence, triggers, thresholds and regression matrices remain to be formalised.
+1. **Knowledge lifecycle and reactivation:** a deterministic diagnostic lifecycle and source/dimension-matched, persistent Scheduler obligations now form an executable first slice. Broader evidence matrices, validated thresholds, external-signal authoring and part-level repair remain.
 2. **Rolling-horizon Scheduler:** daily workload envelope plus small-session delivery are agreed; cross-tool contracts, whole-day allocation and evidence-driven replanning remain to be designed and implemented.
 3. **Exam practice and shared targets:** canonical questions, attempts, marks/confidence and the Learning Targets mapping workflow are implemented on the feature branch. Custom assessment manifests, external/full-paper attempts, question-part repair and target-aware selection remain.
 4. **Retention validation:** an experimental predictor/calibration loop is integrated but does not change live SRS; baseline/alternative-model comparison and longitudinal validation remain.
@@ -648,7 +648,11 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Reconcile question-level provisional/repeatably-secure labels with the target-level per-dimension phase; avoid declaring a whole topic mastered from one question.
 - [x] Agree that new information or a consequential relationship/content correction can create a reasoned reactivation candidate.
 - [x] Implement a deterministic diagnostic reactivation matrix for later weaker outcomes after prior success, explicit weak-prerequisite signals, validated retention-risk signals, consequential content changes and learner-requested reassessment. Unvalidated retention estimates and generic tag changes are rejected.
-- [x] Keep reactivation as a temporary overlay with reason/evidence references and the underlying return phase intact; a later successful outcome can clear an observed-deterioration signal. Persistent obligations and cross-tool deduplication are still open.
+- [x] Keep reactivation as a temporary overlay with reason/evidence references and the underlying return phase intact; a later successful outcome can clear an observed-deterioration signal.
+- [x] Convert observed lifecycle triggers into stable obligations matched to confirmed practice links, source, dimension and exact question part/version where applicable.
+- [x] Persist reactivation trigger IDs and provenance through session first-pass completion or stopping; retain complete trigger history in the existing `learningSessions` records.
+- [x] Deduplicate obligations deterministically and retire them only when the same lifecycle trigger is no longer present in the current source-evidence projection.
+- [ ] Expand the lifecycle/obligation condition matrix across multiple targets, dimensions, mixed sources, content-version changes, external signals and longer learner histories.
 - [x] Build a deterministic, read-only lifecycle assessment from canonical target evidence; report acquisition, consolidation and maintenance separately for each mapped dimension, with the overall target taking the least advanced mapped stage.
 - [x] Preserve marks/parts/skills separately from Memory grades; the shared learning layer must interpret them together without erasing source meanings.
 - [ ] Separate unique coverage, attempt totals, maintenance activity, mastery evidence and transfer in summaries.
@@ -686,7 +690,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Connect the source-native target evidence projection to a deterministic target/action priority resolver in Scheduler shadow mode; save versioned factor explanations, evidence signals, recommended action and alternatives without changing live order.
 - [x] Feed the per-dimension lifecycle assessment into the resolver's action choice. Acquisition and consolidation guide the practice fit; a source/dimension-matched reactivation elevates only the relevant action. Lifecycle does not add a hidden score weight, and both policies remain shadow-only.
 - [ ] Validate shadow recommendations across a broader condition matrix and real learning histories before allowing the new resolver to control session order.
-- [ ] Turn diagnostic reactivation into deduplicated Scheduler obligations with reason, source evidence, due/return conditions and retirement after successful repair; keep the underlying lifecycle phase/history intact.
+- [x] Turn observed diagnostic reactivation into deduplicated Scheduler obligations with reason, source evidence, matched action, trigger ID and retirement when that trigger clears; keep the underlying lifecycle phase/history intact. The obligation policy does not add a duplicate evidence store or alter source-native attempts.
 - [ ] Respect taught/covered scope and explicit learner scope.
 - [ ] Balance breadth of coverage against retention security and application quality.
 - [ ] Account for importance, forgetting risk, weakness, urgency, deadlines, prerequisites and capacity.
@@ -709,10 +713,12 @@ This is a central original algorithmic objective; it must not be displaced indef
 6. [x] Implement the first target/action priority resolver and connect it to Scheduler as a diagnostic shadow policy; keep current session ordering unchanged.
 7. [x] Add scoped repair rules, action-availability checks, whole-question/part matching, explainable weights and thresholds, deterministic factor tests and a scenario/weight-sensitivity simulation.
 8. [x] Connect diagnostic lifecycle stages and matching reactivation reasons to target action fit and preserve those explanations in the Scheduler's saved decision snapshot.
-9. [ ] Expand scope, breadth, importance, prerequisites, retention risk and capacity factors; compare against the current policy and simpler baselines.
+9. [x] Convert observed deterioration into stable, source-/dimension-/practice-specific obligations; make their Memory/exam actions eligible in the mixed plan; preserve trigger provenance through session completion/stop; retire on exact trigger clearance.
+10. [ ] Expand scope, breadth, importance, prerequisites, retention risk and capacity factors; compare against the current policy and simpler baselines.
+11. [ ] Validate the new policy on longer learner histories and decide—only from evidence—when it can replace the current live ranking.
 10. [ ] Validate the new policy on longer learner histories and decide—only from evidence—when it can replace the current live ranking.
 
-**Delivery boundary:** target model, persistence, mapping UI and source-native evidence projection are established. The first resolver and lifecycle-aware action choice are diagnostic only. Continue on policy correctness, comparison and validation; do not switch live ordering or live SRS until the shadow evidence is persuasive. Avoid generated questions, semantic mark-scheme diagnosis and broad analytics as distractions. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges.
+**Delivery boundary:** target model, persistence, mapping UI, source-native evidence projection and the lifecycle-to-reactivation-obligation path are established on the feature branch. The target/action priority resolver remains shadow-only; the existing within-activity percentile policy still orders the candidates, with reactivation actions entering through the existing future-obligation adjustment. Live SRS remains unchanged. Continue on policy correctness, broader comparison and validation before replacing the ranking. Part/version provenance is retained, but isolated part-level execution is still open. Avoid generated questions, semantic mark-scheme diagnosis and broad analytics as distractions. Reuse canonical stores and existing evidence. Do not infer target links from tags or generic graph edges.
 
 ## Phase 6 — build the dedicated rolling-horizon Scheduler
 
@@ -751,6 +757,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 ## Phase 7 — executable learning controller and mixed sessions
 
 - [x] Build a learner-controlled session experience through the dedicated Scheduler/learning-controller boundary.
+- [x] Carry active reactivation obligations into saved session manifests and future-obligation history, including source evidence references, target/dimension, trigger identity and question part/version where applicable.
+- [x] Recompute lifecycle state from canonical evidence on later planning passes and retire only the matching reactivation trigger; preserve satisfied history instead of rewriting the original session.
 - [x] Preserve subject/selected exam scope, planning constraints and session manifests with stable item references.
 - [x] Launch the exact Memory card, Memory analysis item or exam question in its owning tool and correlate its evidence by session ID/target ID.
 - [x] Persist in-flight progress across page reloads/tool transitions.
@@ -781,6 +789,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Preserve factor-level numerical inputs, recent source-evidence references and question content-version history behind Memory/Exam selection.
 - [x] Show expandable decision traces for selected, unestimated and deferred work in Scheduler.
 - [x] Export saved session decision history, policy versions and outcome/event records as JSON.
+- [x] Save the lifecycle-trigger-to-obligation policy version, obligation set, exclusions and candidate summary in the session's planning decision snapshot.
 - [x] Agree a developer-level benchmark/evaluation loop for NeuroNet itself, distinct from learner progress.
 - [ ] Build the full inspectable/exportable learner-level decision-trace and prediction history, including excluded candidate populations, policy replay and review findings.
 - [ ] Create versioned deterministic scenario benchmarks and synthetic learner/workload populations; record policy version, inputs, outputs, metrics and decision traces.
