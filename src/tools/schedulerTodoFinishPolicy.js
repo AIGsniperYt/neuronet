@@ -60,7 +60,7 @@ export function buildSchedulerTodoFinishSuggestions({
       "No residual workload budget remains after the planned learning sessions."
     );
   }
-  if (!maxSuggestions || !scopedTasks.length) {
+  if (!maxSuggestions || !scopedTaskCount) {
     return empty("No in-scope open Todo tasks are available for small-finish suggestions.");
   }
 
