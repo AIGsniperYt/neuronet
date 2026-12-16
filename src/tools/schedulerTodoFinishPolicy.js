@@ -2,6 +2,8 @@ import {
   TASK_EFFORT_POLICY_VERSION,
   recommendTaskChecklistFinishes
 } from "./taskEffortPolicy.js";
+import { isTaskSuggestionSuppressedOnDate } from "./taskSuggestionResponseModel.js";
+import { toDateKey } from "./tasksModel.js";
 
 export const SCHEDULER_TODO_FINISH_POLICY_VERSION = 1;
 
@@ -27,10 +29,16 @@ export function buildSchedulerTodoFinishSuggestions({
   }
 
   const allowedIds = new Set(sourceTaskIds.map((id) => String(id)));
-  const scopedTaskCount = tasks.filter((task) =>
+  const scopedTasks = tasks.filter((task) =>
     task && typeof task === "object" && !Array.isArray(task) &&
     allowedIds.has(String(task.id))
-  ).length;
+  );
+  const scopedTaskCount = scopedTasks.length;
+  const todayKey = toDateKey(now);
+  const eligibleTaskIds = scopedTasks
+    .filter((task) => !isTaskSuggestionSuppressedOnDate(task, todayKey))
+    .map((task) => String(task.id));
+  const suppressedTaskCount = scopedTaskCount - eligibleTaskIds.length;
   const budgetMs = Number.isFinite(Number(residualWorkloadMs))
     ? Math.max(0, Number(residualWorkloadMs))
     : 0;
@@ -40,6 +48,7 @@ export function buildSchedulerTodoFinishSuggestions({
     policyVersion: SCHEDULER_TODO_FINISH_POLICY_VERSION,
     effortPolicyVersion: TASK_EFFORT_POLICY_VERSION,
     scopedTaskCount,
+    suppressedTaskCount,
     candidateCount: 0,
     selectedCount: 0,
     unestimatedEssentialTodoCount: Math.max(0, Number(unestimatedEssentialTodoCount) || 0),
@@ -63,12 +72,18 @@ export function buildSchedulerTodoFinishSuggestions({
   if (!maxSuggestions || !scopedTaskCount) {
     return empty("No in-scope open Todo tasks are available for small-finish suggestions.");
   }
+  if (!eligibleTaskIds.length) {
+    return {
+      ...empty("All in-scope Todo suggestions have already been opened, deferred or dismissed for this date."),
+      candidateCount: 0
+    };
+  }
 
   const candidates = recommendTaskChecklistFinishes(tasks, {
     now,
     limit: maxSuggestions,
     availableMs: budgetMs,
-    targetTaskIds: [...allowedIds]
+    targetTaskIds: eligibleTaskIds
   });
   let remainingWorkloadMs = budgetMs;
   let reservedDurationMs = 0;
@@ -95,6 +110,7 @@ export function buildSchedulerTodoFinishSuggestions({
     policyVersion: SCHEDULER_TODO_FINISH_POLICY_VERSION,
     effortPolicyVersion: TASK_EFFORT_POLICY_VERSION,
     scopedTaskCount,
+    suppressedTaskCount,
     candidateCount: candidates.length,
     selectedCount: suggestions.length,
     unestimatedEssentialTodoCount: Math.max(0, Number(unestimatedEssentialTodoCount) || 0),
