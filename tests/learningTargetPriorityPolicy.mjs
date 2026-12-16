@@ -4,6 +4,7 @@ import {
   createPracticeTargetLink
 } from "../src/tools/learningTargetModel.js";
 import { projectLearningTargetEvidence } from "../src/tools/learningTargetEvidence.js";
+import { buildLearningTargetReactivationObligations } from "../src/tools/learningTargetObligationPolicy.js";
 import {
   resolveLearningTargetPriorities,
   DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS
@@ -669,13 +670,25 @@ export async function run() {
         }]
       }
     };
+    const obligationPolicy = buildLearningTargetReactivationObligations({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      lifecycleProfiles: [lifecycleProfile],
+      now
+    });
+    const memoryObligations = obligationPolicy.obligations;
+    assert.equal(obligationPolicy.obligationCount, 1);
+    assert.equal(memoryObligations[0].itemId, "memory:osmosis-card");
+
     const result = resolveLearningTargetPriorities({
       targets: [osmosis],
       links: [cardLink, examQuestionLink],
       evidenceProjection: blankProjection,
       lifecycleProfilesByTargetId: new Map([[osmosis.id, lifecycleProfile]]),
       practiceCandidates: [
-        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }, {
+          reactivationObligations: memoryObligations
+        }),
         candidate("exam-question:osmosis", {
           kind: "exam-question", id: "osmosis-question", contentVersion: 1
         })
