@@ -146,3 +146,8 @@ Implemented and integrated a conservative essential-work classifier before the d
 4. Continue rolling-horizon source contracts and plan placement only after the daily workload policy behaves sensibly across these scenarios.
 
 **Resume from the latest branch commit recorded in the PR, after confirming its CI results. Do not reset to an older implementation checkpoint.**
+
+
+## Additional owner direction captured — time-aware Todo checklist effort (16 December 2026)
+
+A new, separate future requirement is recorded in the architecture and Phase 6 ledger: allow a Todo parent to contain independently actionable checklist children; track child-level start/pause/resume/stop work intervals; estimate effort from robust, comparable histories; and surface a small number of appropriately timed next actions in Todo triage. The estimate must abstain when sample size, comparability or consistency is inadequate. It must retain anomalous observations rather than hide them, avoid applying a parent-level duration to an individual remaining child, and avoid double-counting aggregate Timer history. The Tasks tool is currently flat and Timer history is aggregate-only, so this remains a future implementation direction, not a claim about existing capability. Keep it separate from the essential-work classifier now under validation.
