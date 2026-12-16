@@ -106,6 +106,17 @@ export async function run() {
     assert.equal(interval.rawElapsedMs, 60_000);
     assert.equal(interval.confirmedDurationMs, 42_000);
     assert.equal(interval.correctionNote, "A short interruption was included in the raw capture.");
+    assert.deepEqual(interval.events.map((event) => event.type), [
+      "started", "stopped", "adjusted"
+    ]);
+    assert.equal(interval.events[1].rawElapsedMs, 60_000);
+    assert.equal(interval.events[2].confirmedDurationMs, 42_000);
+    assert.equal(interval.events[2].note, "A short interruption was included in the raw capture.");
+    assert.deepEqual(
+      normalizeTaskChecklist(checklist)[0].workIntervals[0].events,
+      interval.events,
+      "normalising a saved interval must not rewrite its event history"
+    );
   });
 
   check("zero-length raw observations can be retained but cannot be confirmed as effort", () => {
@@ -135,6 +146,10 @@ export async function run() {
     assert.equal(interval.rawElapsedMs, 19_000);
     assert.equal(interval.confirmedDurationMs, null);
     assert.equal(interval.interruptionReason, "Task was interrupted.");
+    assert.deepEqual(interval.events.map((event) => event.type), [
+      "started", "stopped", "interrupted"
+    ]);
+    assert.equal(interval.events[2].reason, "Task was interrupted.");
   });
 
   check("an active interval left over after reload is recovered as interrupted, not estimated", () => {
@@ -148,6 +163,7 @@ export async function run() {
     assert.equal(interval.confirmedDurationMs, null);
     assert.equal(interval.interruptedAt, 90_000);
     assert.match(interval.interruptionReason, /app-reopened/);
+    assert.deepEqual(interval.events.map((event) => event.type), ["started", "interrupted"]);
     assert.equal(checklist[0].workIntervals[0].status, "active");
   });
 
