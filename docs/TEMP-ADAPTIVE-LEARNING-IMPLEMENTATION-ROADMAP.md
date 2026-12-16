@@ -1099,3 +1099,8 @@ This requirement is added to Phase 6's task/source contract and rolling-horizon 
 
 
 **Verification for this slice:** frontend workflow #887 / run 49895822730 passed **1,136 assertions, 0 failures**; essential-work policy tests passed 14/14 and Memory candidate policy tests 7/7. Authenticated account/Scheduler and Learning Targets browser acceptance both passed. Qt workflow #664 / run 49895822786 passed Ubuntu 24.04 and 26.04 package builds. Verified application/test head: 7155e6004f73fde77fc68dab591cc8d4d3d8da57.
+
+
+### Capture/confirmation contract — must precede effort estimation
+
+Automatically capture every interval after the learner explicitly starts a checklist child. Capture start/stop/pause/resume timestamps without requiring a separate stopwatch; distinguish raw elapsed time from any observable focus/idle diagnostics. All observations begin provisional and are confirmed/adjustable by the learner before they train the estimator. Preserve the raw measurement and append confirmation/correction events; do not overwrite raw history. Suspicious intervals (idle, interruptions, sleep/reload, overlapping sessions, extreme outliers or changed scope) remain flagged and excluded from reliable estimation until reviewed. Start with confirmation for every observation; only consider an anomaly-only prompt mode after evidence supports it. No keystroke/screen surveillance or attribution from temporal overlap. A crashed/suspended interval must be marked uncertain, not counted as uninterrupted focused work.
