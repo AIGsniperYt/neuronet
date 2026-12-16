@@ -124,6 +124,29 @@ export async function run() {
     assert.equal(result.counts.unestimatedAnalyses, 1);
   });
 
+  check("Memory source records pass through explicit essential and deadline inputs without inference", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{
+        id: "explicit-planning-signals",
+        priority: 4,
+        essential: true,
+        essentialOverride: "discretionary",
+        assessmentDate: "2026-12-16",
+        deadlineAt: 1797440000000,
+        deadlineDate: "2026-12-16",
+        meta: { nextReview: now - day }
+      }],
+      now
+    });
+    const candidate = result.candidates[0];
+    assert.equal(candidate.importance, 4);
+    assert.equal(candidate.essential, true);
+    assert.equal(candidate.essentialOverride, "discretionary");
+    assert.equal(candidate.assessmentDate, "2026-12-16");
+    assert.equal(candidate.deadlineAt, 1797440000000);
+    assert.equal(candidate.deadlineDate, "2026-12-16");
+  });
+
   check("candidate IDs are unique across Memory item kinds", () => {
     assert.throws(() => buildMemoryReviewCandidates({
       cards: [{ id: "duplicate" }],
