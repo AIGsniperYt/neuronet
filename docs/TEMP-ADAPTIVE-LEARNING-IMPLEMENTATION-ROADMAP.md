@@ -988,3 +988,12 @@ This is an integration/regression gate for the currently implemented signals, no
 
 
 **Verification completed 2026-12-16:** frontend workflow #843 (`49871827719`) passed on commit `a020ca55e5da9e2eefef0c87762786ec3d530736`, with **1,065 assertions passed, 0 failed**, including **2/2** new matrix scenarios, IndexedDB recovery/cross-tab tests and both authenticated real-browser acceptance steps. Qt package workflow #620 (`49871827711`) also passed on Ubuntu 24.04 and 26.04. This establishes the integration regression gate for the implemented signals; it is not evidence that the provisional weights are calibrated or improve real learning outcomes.
+
+
+### 2026-12-16 — operational priority weight ablation
+
+Added `tests/mixedLearningPriorityAblation.mjs` to the full test runner. The scenario holds both candidates, target links, action fits and source-native priorities constant, then changes only the learner-selection weight.
+
+With the normal weight, the explicitly selected item ranks first despite having a much lower activity-native score. With that one weight set to zero, both shared scores tie and the actual plan returns to the activity-native baseline. The learner-selection fact remains recorded as true with weight/contribution zero. This isolates the effect of one factor without mistaking a changed action-fit recommendation or different candidate pool for a weight effect.
+
+This is a software ablation/regression test, not evidence that the default weight of 100 is educationally optimal. It does not change production weights or learner data.

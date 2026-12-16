@@ -47,6 +47,7 @@ The weights are still provisional. Broader condition-matrix/baseline validation 
    - `tests/mixedLearningSessionPolicy.mjs`: target-aware order controls the real mixed plan; exact due-action scoping; one item linked to multiple targets is scheduled only once; lifecycle obligations use their matching action; unmapped candidates retain native order on a true shared-score/fit tie.
    - `tests/microSessionPolicy.mjs`: allocator preserves the upstream decision order when scores tie.
    - `tests/mixedLearningPriorityScenarioMatrix.mjs`: version-1 integration matrix runs the operational resolver through `buildMixedLearningSessionPlan()`, combines unfinished/selected/due/application-gap/retrieval-repair candidates in one plan, checks exact per-action factors and scheduled order, and compares a second same-candidate case with the preserved activity-native baseline. It intentionally tests only supported signals; scope/breadth/deadline/capacity axes remain open.
+   - `tests/mixedLearningPriorityAblation.mjs`: compares the same real mixed plan with the normal learner-selection weight and with that single weight set to zero. It proves the signal changes order when enabled, remains visible as an observed fact when disabled, and that disabling it returns the plan to its native-priority baseline.
    - The existing `tests/run.mjs` already includes both test suites.
 
 5. Documentation
