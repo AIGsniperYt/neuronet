@@ -410,7 +410,8 @@ function buildTargetLifecycleShadow({
       dimensionProfiles: JSON.parse(JSON.stringify(profile.dimensionProfiles)),
       reactivation: JSON.parse(JSON.stringify(profile.reactivation))
     })),
-    note: "Lifecycle phases and reactivation are diagnostic only. They preserve the evidence-based phase beneath any temporary reactivation flag and do not change live scheduling or SRS."
+    feedsReactivationObligations: true,
+    note: "This lifecycle assessment does not score or directly order candidates, and it never changes live SRS. Its active evidence-backed triggers are converted by the separate obligation policy into source- and dimension-matched Scheduler actions. Those actions enter planning through the existing future-obligation path until the same lifecycle trigger clears."
   };
 }
 
@@ -769,11 +770,14 @@ export function buildMixedLearningSessionPlan({
       method: "within-activity-percentile",
       examFocusBonus,
       futureObligationBonus,
-      note: "Native policy scores are retained separately; modality ranking uses relative priority plus explicit provisional exam and unresolved-obligation adjustments. Shared target/action ranking is currently a shadow diagnostic and does not alter this plan.",
+      note: "Native policy scores remain separate. Existing within-activity percentile ranking still orders candidates, with explicit provisional exam and unresolved-obligation adjustments. The target/action resolver remains shadow-only; evidence-backed lifecycle reactivation can add matched actions through the separate obligation policy, but does not replace or directly reorder the existing ranking.",
       targetAwareShadowPolicyVersion: targetPriorityShadow?.policyVersion ?? null,
       targetAwareShadowAffectsOrdering: false,
       targetLifecyclePolicyVersion: targetLifecycleShadow?.policyVersion ?? null,
-      targetLifecycleAffectsScheduling: false,
+      targetLifecycleAffectsScheduling: reactivationObligationPolicy.obligationCount > 0,
+      targetLifecycleDirectlyOrdersCandidates: false,
+      reactivationObligationPolicyVersion: reactivationObligationPolicy.policyVersion,
+      reactivationObligationsAffectCandidateEligibility: true,
       dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
       optionalStretchAffectsScheduling: false
     },
