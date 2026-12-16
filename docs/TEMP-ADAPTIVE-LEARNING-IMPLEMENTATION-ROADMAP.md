@@ -1084,7 +1084,7 @@ Scheduler now displays essential/discretionary classification and its rationale 
 
 The owner proposed extending a Todo into a parent with independently actionable checklist children, each of which can be started, paused/resumed and stopped. NeuroNet should learn from task-attributed work intervals and use robust comparable-history estimates to recommend small next actions in triage (for example, a small number of remaining items with a reliable typical duration).
 
-This is new scope, not an implemented feature. The existing Tasks tool is currently flat; the Timer adapter only exposes aggregate focus history and cannot attribute that time to a Todo or checklist item.
+Implementation status has advanced beyond the original proposal: the Tasks tool now has embedded checklist children, child-attributed start/stop work intervals, learner confirmation/adjustment/interruption, reload recovery, and append-only interval transition events. The v1 median/MAD effort estimator and up-to-two small-finish Tasks triage nudges are also implemented on PR #24. This is a first vertical slice, not completion of the whole design; the Timer adapter remains aggregate-only and task attribution comes only from explicit child Start/Stop actions.
 
 Design constraints:
 - Preserve canonical parent/child Todo ownership and stable child identities. A child can be worked independently; parent completion must not conceal unfinished required children.
@@ -1096,6 +1096,19 @@ Design constraints:
 - Validate parent/child lifecycle, one/two items remaining, reliable and unreliable histories, anomalies, interruption, changed task scope and competing urgent work.
 
 This requirement is added to Phase 6's task/source contract and rolling-horizon work. It is deliberately separate from the current essential-work classifier and does not alter the classifier's rules.
+
+### Implemented slice — task-linked interval history, robust estimate and small-finish triage
+
+**Feature branch:** `test/memory-policy-regression-baseline`, frontend PR #24. Implementation commits are recorded in the PR; the latest frontend/Qt CI run for the current implementation is still in progress at the time of this checkpoint.
+
+- `src/tools/taskChecklistModel.js`: checklist child stable identity/completion, per-child work intervals and append-only interval transition events. Raw elapsed wall-clock duration and learner-confirmed/adjusted duration remain separate. Reload recovery marks an active interval interrupted and does not invent focused time.
+- `src/db.js`: embedded checklist remains part of the canonical parent task record; direct IndexedDB writes now reject parent completion while any required child remains incomplete.
+- `src/tools/taskEffortPolicy.js`: version-1 estimator pools only completed child records from an exact learner-supplied effort group and matching subject. It aggregates a child's confirmed intervals into one sample, uses median/MAD, flags extreme observations without deleting them, requires at least three consistent samples and abstains when evidence is sparse or variable. The 3-sample and 0.35 relative-MAD gates are provisional policy constants, not calibrated confidence claims.
+- `src/tools/tasksTool.js` / `tools/tasks.html`: the Tasks surface shows per-child supported estimates or an explanation for abstention, plus at most two optional small-finish suggestions when one or two remaining children are all estimable. Suggestions are ordered by explicit date-only urgency and completion proximity. They expand the canonical parent task; they do not complete or schedule it.
+- `tests/taskChecklistModel.mjs` now verifies append-only start/stop/adjust/interruption event history. `tests/taskEffortPolicy.mjs` covers sparse, stable, variable and anomalous histories, per-child aggregation, in-progress/pending/interrupted exclusions, subject scoping and one/two-step triage. The policy is included in `tests/run.mjs`.
+- **Not yet delivered:** full Tasks persistence/outbox/reopen and real-browser acceptance are delegated to test-only issues [#32](https://github.com/AIGsniperYt/neuronet/issues/32) and [#33](https://github.com/AIGsniperYt/neuronet/issues/33); current frontend/Qt CI must pass before treating this slice as verified. Scheduler does not yet supply live available time/current workload/importance to Todo triage, and the estimator's thresholds still need scenario validation.
+
+
 
 
 **Verification for this slice:** frontend workflow #887 / run 49895822730 passed **1,136 assertions, 0 failures**; essential-work policy tests passed 14/14 and Memory candidate policy tests 7/7. Authenticated account/Scheduler and Learning Targets browser acceptance both passed. Qt workflow #664 / run 49895822786 passed Ubuntu 24.04 and 26.04 package builds. Verified application/test head: 7155e6004f73fde77fc68dab591cc8d4d3d8da57.
