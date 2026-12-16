@@ -53,6 +53,7 @@ export function buildSchedulerHorizonDayPlans({
   const assigned = new Set((Array.isArray(initiallyAssignedItemIds) ? initiallyAssignedItemIds : [])
     .map((id) => String(id || "").trim()).filter(Boolean));
   const entries = [];
+  const dayPlans = [];
   const daySummaries = [];
   const deferred = [];
   const breaks = [];
@@ -84,6 +85,7 @@ export function buildSchedulerHorizonDayPlans({
     }
     dayPlan.sessionPlacement = placement;
     dayPlan.availabilityDay = day;
+    dayPlans.push({ day, dayPlan, placement });
     const placementByIndex = new Map(placement.placements.map((row) => [row.sessionIndex, row]));
     const deferredByIndex = new Map(placement.deferred.map((row) => [row.sessionIndex, row]));
     const plannedSessionCount = dayPlan.sessions.length;
@@ -165,6 +167,7 @@ export function buildSchedulerHorizonDayPlans({
     policyVersion: SCHEDULER_HORIZON_PLANNING_POLICY_VERSION,
     todayDateKey: today,
     entries,
+    dayPlans,
     daySummaries,
     deferred,
     breaks,
