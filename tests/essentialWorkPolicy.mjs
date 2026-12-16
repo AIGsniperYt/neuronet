@@ -49,6 +49,17 @@ export async function run() {
     assert.equal(result.memoryReviewDueState, "overdue");
   });
 
+  check("a zero-valued Memory review timestamp is recognised as due", () => {
+    const result = classifyEssentialWorkCandidate({
+      id: "zero-timestamp-memory",
+      activity: "memory",
+      importance: 4,
+      dueAt: 0
+    }, { now });
+    assert.equal(result.essential, true);
+    assert.equal(result.memoryReviewDueState, "overdue");
+  });
+
   check("ordinary due Memory review remains discretionary without high importance", () => {
     const result = classifyEssentialWorkCandidate({
       id: "ordinary-review",
