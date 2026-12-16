@@ -14,6 +14,8 @@ import { buildLearningTargetReactivationObligations } from "./learningTargetObli
 import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
 import { classifyEssentialWorkCandidates } from "./essentialWorkPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
+import { projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
+import { toDateKey } from "./tasksModel.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -885,6 +887,8 @@ export function buildMixedLearningSessionPlan({
   includeOptionalStretch = false,
   dailyWorkloadEnvelopeSettings,
   todoTasks = [],
+  commitmentOccurrences = [],
+  todayKey = "",
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
@@ -998,10 +1002,15 @@ export function buildMixedLearningSessionPlan({
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
   const harmonizedCandidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
   const todoEssentialWorkload = projectTodoEssentialWorkCandidates(todoTasks);
+  const commitmentWorkload = projectCommitmentWorkload({
+    occurrences: commitmentOccurrences,
+    todayKey: todayKey || toDateKey(now)
+  });
   const rawUnestimatedCandidates = [
     ...memory.unestimated,
     ...exam.unestimated,
-    ...todoEssentialWorkload.candidates
+    ...todoEssentialWorkload.candidates,
+    ...commitmentWorkload.dueToday
   ];
   const essentialClassification = classifyEssentialWorkCandidates(
     [...harmonizedCandidates, ...rawUnestimatedCandidates],
@@ -1067,7 +1076,7 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 4,
+    policyVersion: 5,
     priorityResolution: {
       version: 2,
       method: targetPriority ? "shared-target-action-priority" : "within-activity-percentile-fallback",
@@ -1088,6 +1097,10 @@ export function buildMixedLearningSessionPlan({
       todoEssentialWorkloadPolicyVersion: todoEssentialWorkload.policyVersion,
       todoEssentialSignalsAffectWorkloadFloor: todoEssentialWorkload.candidateCount > 0,
       todoEssentialSignalsAffectTimedPlacement: false,
+      commitmentWorkloadPolicyVersion: commitmentWorkload.policyVersion,
+      commitmentDueTodayAffectsEssentialFloor: commitmentWorkload.dueTodayCount > 0,
+      commitmentDueTodayAffectsTimedPlacement: false,
+      futureCommitmentsAffectEssentialFloor: false,
       essentialClassificationAffectsWorkloadFloor: true,
       optionalStretchAffectsScheduling: optionalStretchSelected,
       optionalStretchSelected
@@ -1097,6 +1110,7 @@ export function buildMixedLearningSessionPlan({
     reactivationObligationPolicy,
     essentialWorkPolicy: essentialClassification.policy,
     todoEssentialWorkload,
+    commitmentWorkload,
     workloadEnvelope,
     selectedWorkloadBand,
     selectedWorkloadTargetMs,
@@ -1111,9 +1125,14 @@ export function buildMixedLearningSessionPlan({
       memory: selectedMemoryCandidates.length,
       examQuestions: examCandidates.length,
       scheduled: candidates.length,
-      unestimated: memory.unestimated.length + exam.unestimated.length + todoEssentialWorkload.candidateCount,
+      unestimated: memory.unestimated.length + exam.unestimated.length +
+        todoEssentialWorkload.candidateCount + commitmentWorkload.dueTodayCount,
       todoEssentialSignals: todoEssentialWorkload.candidateCount,
       todoEssentialUnestimated: todoEssentialWorkload.candidateCount,
+      commitmentOccurrencesDueToday: commitmentWorkload.dueTodayCount,
+      commitmentOccurrencesCompletedToday: commitmentWorkload.completedTodayCount,
+      commitmentOccurrencesSkippedToday: commitmentWorkload.skippedTodayCount,
+      commitmentOccurrencesUpcoming: commitmentWorkload.upcomingCount,
       deferred: plan.deferredItemCount,
       scheduledItems: plan.scheduledItemCount,
       essential: essentialClassification.policy.counts.essential,
