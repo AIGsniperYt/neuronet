@@ -140,6 +140,13 @@ export function projectCommitmentSignals({
   const today = requiredDateKey(todayKey, "todayKey");
   const end = requiredDateKey(endDateKey, "endDateKey");
   if (end < today) throw new RangeError("endDateKey cannot be earlier than todayKey.");
+  let checkedDays = 0;
+  for (let dateKey = today; dateKey && dateKey <= end; dateKey = addDays(dateKey, 1)) {
+    checkedDays += 1;
+    if (checkedDays > 3650) {
+      throw new RangeError("Commitment projection windows cannot exceed 3650 local days.");
+    }
+  }
 
   const occurrences = [];
   const exclusions = [];
@@ -168,7 +175,9 @@ export function projectCommitmentSignals({
         subjectId: text(commitment.subjectId) || null,
         scope: scopeLabel(commitment),
         dateKey,
-        status: dateKey > today ? "scheduled" : nativeStatus,
+        status: dateKey > today
+          ? (nativeStatus === "done" || nativeStatus === "skipped" ? nativeStatus : "scheduled")
+          : nativeStatus,
         recurrence: {
           frequency: text(commitment.recurrence?.frequency),
           weekdays: Array.isArray(commitment.recurrence?.weekdays)
@@ -270,7 +279,7 @@ export function projectMindmapAssociations({ records = [] } = {}) {
         continue;
       }
       const [left, right] = [sourceId, targetId].sort((a, b) => a.localeCompare(b));
-      const key = left + "|" + right;
+      const key = encodeURIComponent(left) + "|" + encodeURIComponent(right);
       if (!associations.has(key)) {
         associations.set(key, {
           id: "mindmap-association:" + key,
