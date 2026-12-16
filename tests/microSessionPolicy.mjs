@@ -23,7 +23,11 @@ export async function run() {
     });
     assert.equal(budget.selfReportedAvailableMs, 60 * minute);
     assert.equal(budget.historicalMedianMs, 45 * minute);
-    assert.equal(budget.suggestedStudyMs, 48.75 * minute);
+    assert.equal(budget.historicalMedianAbsoluteDeviationMs, 10 * minute);
+    assert.equal(budget.capacityVariabilityRatio, 10 / 45);
+    assert.equal(budget.capacityStabilityFactor, 1 / (1 + 10 / 45));
+    assert.equal(budget.effectiveStretchRatio, 0.25 / (1 + 10 / 45));
+    assert.equal(budget.suggestedStudyMs, Math.round((45 + 15 * (0.25 / (1 + 10 / 45))) * minute));
     assert.equal(budget.basis, "reported-availability-with-observed-capacity");
   });
 
