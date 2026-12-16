@@ -1001,6 +1001,80 @@ export async function run() {
     assert.equal(result.priorityResolution.optionalStretchAffectsScheduling, false);
   });
 
+  check("due recurring commitments enter the unestimated essential floor but never timed learning sessions", () => {
+    const todayKey = "2026-12-16";
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "memory-card",
+        kind: "flashcard",
+        estimatedDurationMs: 5 * minute,
+        priorityScore: 10
+      }],
+      questions: [],
+      commitmentOccurrences: [{
+        id: "commitment:daily:2026-12-16",
+        source: "recurring-commitment",
+        sourceId: "daily",
+        title: "Biology study group",
+        subjectId: "biology",
+        dateKey: todayKey,
+        status: "due",
+        recurrence: { frequency: "daily", weekdays: [], startDate: "2026-12-01", endDate: null },
+        timeOfDay: null,
+        estimatedDurationMs: null,
+        fixedInterval: null,
+        mayCreateHardBlock: false
+      }, {
+        id: "commitment:future:2026-12-17",
+        source: "recurring-commitment",
+        sourceId: "future",
+        title: "Tomorrow club",
+        dateKey: "2026-12-17",
+        status: "scheduled",
+        recurrence: { frequency: "weekly", weekdays: [4], startDate: "2026-12-01", endDate: null }
+      }, {
+        id: "commitment:done:2026-12-16",
+        source: "recurring-commitment",
+        sourceId: "done",
+        title: "Completed today",
+        dateKey: todayKey,
+        status: "done"
+      }, {
+        id: "commitment:skipped:2026-12-16",
+        source: "recurring-commitment",
+        sourceId: "skipped",
+        title: "Skipped today",
+        dateKey: todayKey,
+        status: "skipped"
+      }],
+      todayKey,
+      selfReportedAvailableMs: 30 * minute,
+      sessionTargetMs: 10 * minute,
+      now: new Date(2026, 11, 16, 12, 0, 0).getTime()
+    });
+
+    assert.equal(result.policyVersion, 5);
+    assert.equal(result.commitmentWorkload.dueTodayCount, 1);
+    assert.equal(result.commitmentWorkload.completedTodayCount, 1);
+    assert.equal(result.commitmentWorkload.skippedTodayCount, 1);
+    assert.equal(result.commitmentWorkload.upcomingCount, 1);
+    assert.equal(result.candidateCounts.commitmentOccurrencesDueToday, 1);
+    assert.equal(result.candidateCounts.essential, 1);
+    assert.equal(result.candidateCounts.essentialUnestimated, 1);
+    assert.equal(result.workloadEnvelope.unestimatedEssentialCount, 1);
+    assert.equal(result.commitmentWorkload.timedPlacementCount, 0);
+    assert.equal(result.sessions.flatMap((session) => session.items)
+      .some((item) => item.activity === "commitment-occurrence"), false);
+    const commitment = result.unestimated.find((item) => item.activity === "commitment-occurrence");
+    assert.ok(commitment);
+    assert.equal(commitment.essential, true);
+    assert.equal(commitment.estimatedDurationMs, null);
+    assert.equal(commitment.deadlineState, "today");
+    assert.equal(commitment.selectionReason.includes("duration and time of day are unknown"), true);
+    assert.ok(result.sessions.flatMap((session) => session.items)
+      .every((item) => item.activity !== "commitment-occurrence"));
+  });
+
   console.log("\nMixed learning session policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
