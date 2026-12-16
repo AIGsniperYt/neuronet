@@ -777,7 +777,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         warnings.push(dateExclusions.length + " interval(s) need a time-zone/DST correction and were not applied as availability or hard blocks.");
       }
       blocks.push(
-        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Today's explicit time constraints</strong>' +
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Today&#39;s explicit time constraints</strong>' +
         '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
         (fixedRows ? '<div class="scheduler-note"><strong>Confirmed fixed events</strong></div>' + fixedRows : '') +
         (availabilitySnapshot.availabilityDeclared
