@@ -313,7 +313,7 @@ export async function initTasksTool(deps, context = {}) {
     return remainder ? hours + " h " + remainder + " min" : hours + " h";
   }
 
-  function checklistItemMarkup(task, item, activeElsewhere) {
+  function checklistItemMarkup(task, item) {
     const activeInterval = item.workIntervals.find((interval) => interval.status === "active");
     const pendingIntervals = item.workIntervals.filter((interval) =>
       interval.status === "pending-confirmation"
@@ -371,9 +371,6 @@ export async function initTasksTool(deps, context = {}) {
   function renderTaskChecklist(task) {
     const checklist = checklistFor(task);
     const summary = summarizeTaskChecklist(checklist);
-    const activeAnywhere = state.tasks.some((record) =>
-      checklistFor(record).some((item) => item.workIntervals.some((interval) => interval.status === "active"))
-    );
     const open = state.expandedTaskIds.has(task.id);
     const label = summary.total
       ? "Checklist · " + summary.completed + "/" + summary.total + " complete"
@@ -383,7 +380,7 @@ export async function initTasksTool(deps, context = {}) {
       '<summary>' + escapeHtml(label) + '</summary>' +
       (summary.activeWorkIntervals ? '<p class="task-checklist-note">A task child is being timed. Stopping it records a provisional wall-clock duration for confirmation.</p>' : "") +
       '<ul class="task-checklist-list">' +
-      checklist.map((item) => checklistItemMarkup(task, item, activeAnywhere)).join("") +
+      checklist.map((item) => checklistItemMarkup(task, item)).join("") +
       '</ul>' +
       '<form class="task-checklist-add-form" data-parent-task-id="' + escapeHtml(task.id) + '">' +
       '<input class="tasks-field" name="childTitle" type="text" maxlength="200" placeholder="Add a smaller actionable step" aria-label="New checklist item" required>' +
@@ -505,6 +502,7 @@ export async function initTasksTool(deps, context = {}) {
       <div class="task-body">
         <button type="button" class="task-title-btn" data-action="edit" title="Edit task">${escapeHtml(task.title)}</button>
         ${chips ? `<div class="task-meta">${chips}</div>` : ""}
+        ${renderTaskChecklist(task)}
       </div>
       <div class="task-row-actions">
         <button type="button" class="task-icon-btn" data-action="edit" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
@@ -727,6 +725,12 @@ export async function initTasksTool(deps, context = {}) {
   // ---- Task actions --------------------------------------------------------
   async function toggleTask(task) {
     const done = !task.done;
+    if (done && !canCompleteTask({ ...task, done: false })) {
+      setStatus("Complete every checklist step before completing the parent task.", true);
+      state.expandedTaskIds.add(task.id);
+      render();
+      return;
+    }
     try {
       const updated = await addTask({ ...task, done, completedAt: done ? Date.now() : null });
       replaceTask(updated);
@@ -734,6 +738,162 @@ export async function initTasksTool(deps, context = {}) {
       setStatus(done ? "Task completed." : "Task reopened.");
     } catch {
       setStatus("Could not update the task.", true);
+    }
+  }
+
+  async function toggleChecklistChild(task, childId) {
+    const checklist = checklistFor(task);
+    const child = checklist.find((item) => item.id === childId);
+    if (!child) return;
+    try {
+      const updatedChecklist = updateTaskChecklistItem(checklist, childId, {
+        done: !child.done,
+        completedAt: !child.done ? Date.now() : null
+      });
+      const parentDone = task.done && updatedChecklist.every((item) => item.done);
+      const updated = await addTask({
+        ...task,
+        checklist: updatedChecklist,
+        done: parentDone,
+        completedAt: parentDone ? (task.completedAt || Date.now()) : null
+      });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus(child.done ? "Checklist step reopened." : "Checklist step completed.");
+    } catch (error) {
+      setStatus(error?.message || "Could not update the checklist step.", true);
+    }
+  }
+
+  async function addChecklistChild(form, task) {
+    const data = new FormData(form);
+    const title = String(data.get("childTitle") || "").trim();
+    if (!title) {
+      setStatus("Give the checklist step a name first.", true);
+      form.querySelector('[name="childTitle"]')?.focus();
+      return;
+    }
+    try {
+      const checklist = addTaskChecklistItem(task.checklist || [], {
+        title,
+        effortGroupKey: String(data.get("effortGroupKey") || "").trim()
+      }, { now: Date.now(), id: crypto.randomUUID() });
+      const updated = await addTask({
+        ...task,
+        checklist,
+        done: false,
+        completedAt: null
+      });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Checklist step added.");
+    } catch (error) {
+      setStatus(error?.message || "Could not add the checklist step.", true);
+    }
+  }
+
+  async function stopAnyActiveChecklistWork() {
+    const active = [];
+    for (const task of state.tasks) {
+      for (const item of checklistFor(task)) {
+        for (const interval of item.workIntervals) {
+          if (interval.status === "active") active.push({ taskId: task.id, childId: item.id, intervalId: interval.id });
+        }
+      }
+    }
+    for (const entry of active) {
+      const task = state.tasks.find((item) => item.id === entry.taskId);
+      if (!task) continue;
+      const checklist = stopTaskChecklistWork(task.checklist || [], entry.childId, {
+        intervalId: entry.intervalId,
+        now: Date.now()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+    }
+  }
+
+  async function startChecklistWork(taskId, childId) {
+    try {
+      await stopAnyActiveChecklistWork();
+      const task = state.tasks.find((item) => item.id === taskId);
+      if (!task) return;
+      const checklist = startTaskChecklistWork(task.checklist || [], childId, {
+        now: Date.now(),
+        id: crypto.randomUUID()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Timing started. Stop the item to confirm its recorded duration.");
+    } catch (error) {
+      setStatus(error?.message || "Could not start timing this item.", true);
+    }
+  }
+
+  async function stopChecklistWork(taskId, childId, intervalId) {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    try {
+      const checklist = stopTaskChecklistWork(task.checklist || [], childId, {
+        intervalId,
+        now: Date.now()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Time captured provisionally. Confirm or adjust the interval.");
+    } catch (error) {
+      setStatus(error?.message || "Could not stop timing this item.", true);
+    }
+  }
+
+  async function interruptChecklistWork(taskId, childId, intervalId) {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    try {
+      const checklist = markTaskChecklistWorkInterrupted(task.checklist || [], childId, {
+        intervalId,
+        now: Date.now(),
+        reason: "learner-marked-interrupted-or-mixed"
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Interrupted timing retained but excluded from effort evidence.");
+    } catch (error) {
+      setStatus(error?.message || "Could not mark the interval interrupted.", true);
+    }
+  }
+
+  async function confirmChecklistWork(form, taskId) {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    const data = new FormData(form);
+    const minutes = Number(data.get("confirmedMinutes"));
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      setStatus("Enter a positive duration, or mark the interval interrupted.", true);
+      form.querySelector('[name="confirmedMinutes"]')?.focus();
+      return;
+    }
+    try {
+      const checklist = confirmTaskChecklistWork(task.checklist || [], form.dataset.childId, {
+        intervalId: form.dataset.intervalId,
+        confirmedDurationMs: minutes * 60000,
+        now: Date.now()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Learner-confirmed work time saved.");
+    } catch (error) {
+      setStatus(error?.message || "Could not confirm the work interval.", true);
     }
   }
 
