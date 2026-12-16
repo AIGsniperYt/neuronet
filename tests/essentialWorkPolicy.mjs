@@ -207,6 +207,63 @@ export async function run() {
     assert.equal(plan.candidateCounts.discretionary, 1);
   });
 
+  check("essential demand beyond hard availability remains an explicit unmet conflict", () => {
+    const plan = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        {
+          id: "essential-a",
+          kind: "flashcard",
+          estimatedDurationMs: 4 * minute,
+          importance: 5,
+          dueAt: 0
+        },
+        {
+          id: "essential-b",
+          kind: "flashcard",
+          estimatedDurationMs: 4 * minute,
+          importance: 4,
+          dueAt: now - minute
+        }
+      ],
+      selfReportedAvailableMs: 5 * minute,
+      sessionTargetMs: 5 * minute,
+      now
+    });
+    assert.equal(plan.essentialWorkPolicy.counts.essential, 2);
+    assert.equal(plan.workloadEnvelope.hardAvailableMs, 5 * minute);
+    assert.equal(plan.workloadEnvelope.essentialDemandMs, 8 * minute);
+    assert.equal(plan.workloadEnvelope.essentialFloorMs, 5 * minute);
+    assert.equal(plan.workloadEnvelope.unmetEssentialMs, 3 * minute);
+    assert.equal(plan.deferred.length, 1);
+    assert.equal(plan.deferred[0].essential, true);
+    assert.equal(plan.deferred[0].reason, "daily-study-budget-exhausted");
+  });
+
+  check("essential work without a duration stays visible and is counted as unestimated-essential", () => {
+    const plan = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        {
+          id: "essential-unestimated",
+          kind: "analysis",
+          importance: 5,
+          dueAt: 0
+        }
+      ],
+      selfReportedAvailableMs: 10 * minute,
+      sessionTargetMs: 5 * minute,
+      now
+    });
+    assert.equal(plan.essentialWorkPolicy.counts.essential, 1);
+    assert.equal(plan.unestimated.length, 1);
+    assert.equal(plan.unestimated[0].essential, true);
+    assert.equal(
+      plan.unestimated[0].decisionInputs.essentialWorkClassification.source,
+      "high-importance-due-memory-review"
+    );
+    assert.equal(plan.workloadEnvelope.unestimatedEssentialCount, 1);
+    assert.deepEqual(plan.workloadEnvelope.unestimatedEssentialIds, ["memory:essential-unestimated"]);
+  });
+
   console.log("\nEssential work policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
