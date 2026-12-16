@@ -240,6 +240,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       suggestedDurationMs: Number(suggestion?.estimatedDurationMs) > 0
         ? Number(suggestion.estimatedDurationMs)
         : null,
+      completedChildIds: (Array.isArray(task.checklist) ? task.checklist : [])
+        .filter((child) => child?.done === true)
+        .map((child) => String(child.id)),
       deferredUntil
     };
     const schedulerSuggestionEvents = appendTaskSuggestionResponseEvent(
@@ -709,6 +712,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           ? "Based on " + sampleCounts.join(" / ") +
             " learner-confirmed comparable completions per remaining step."
           : "Based on learner-confirmed comparable completions.";
+        const fairnessDetail = Number(suggestion.recentResponseCount) > 0
+          ? "This task has " + suggestion.recentResponseCount +
+            " suggestion response(s) in the last seven days."
+          : "No recent suggestion responses.";
         const anomalies = (suggestion.anomalyCounts || []).reduce((sum, count) => sum + Number(count || 0), 0);
         const steps = (suggestion.remainingItems || []).map((item) =>
           escapeHtml(item.title || "Untitled checklist step") + " · ~" +
@@ -721,7 +728,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           escapeHtml(detail) + '</span></div>' +
           (steps ? '<div class="scheduler-note">' + steps + '</div>' : '') +
           '<div class="scheduler-note">' + escapeHtml(suggestion.reason) + " " +
-          escapeHtml(sampleDetail) +
+          escapeHtml(sampleDetail) + " " + escapeHtml(fairnessDetail) +
           (anomalies ? " " + anomalies + " anomalous observation(s) were excluded from the estimate." : "") +
           '</div><div class="scheduler-actions">' +
           '<button type="button" class="scheduler-btn subtle" data-action="open-todo-task" data-task-id="' +
