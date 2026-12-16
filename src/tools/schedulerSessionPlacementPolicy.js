@@ -41,6 +41,11 @@ export function placeSchedulerSessionsInAvailability({
   }
   const dateKey = stableId(availabilityDay.dateKey, "Availability dateKey");
   const zone = stableId(timeZone, "IANA time zone");
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: zone }).format(new Date(0));
+  } catch {
+    throw new TypeError("timeZone must be a recognised IANA time zone.");
+  }
   const threshold = notBeforeAt == null ? 0 : finiteTimestamp(notBeforeAt, "notBeforeAt");
 
   const deferredFor = (session, reason) => ({
