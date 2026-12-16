@@ -74,7 +74,7 @@ export async function run() {
     const result = projectTodoEssentialWorkCandidates([
       task("same", { title: "First" }),
       task("same", { title: "Duplicate" }),
-      task("another", { importance: 4 })
+      task("another", { importance: 5 })
     ]);
     assert.deepEqual(result.candidates.map((item) => item.sourceId), ["another", "same"]);
   });
