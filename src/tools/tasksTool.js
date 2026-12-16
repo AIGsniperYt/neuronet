@@ -57,6 +57,9 @@ export async function initTasksTool(deps, context = {}) {
     getSubjects,
     escapeHtml
   } = deps;
+  if (typeof window.__neuronetTasksCleanup === "function") {
+    window.__neuronetTasksCleanup();
+  }
   const $ = (id) => document.getElementById(id);
 
   const el = {
@@ -1121,7 +1124,13 @@ export async function initTasksTool(deps, context = {}) {
     if (!task) return;
 
     const action = actionEl.dataset.action;
+    const childId = actionEl.dataset.childId;
+    const intervalId = actionEl.dataset.intervalId;
     if (action === "toggle") toggleTask(task);
+    else if (action === "toggle-checklist-child") toggleChecklistChild(task, childId);
+    else if (action === "start-checklist-work") startChecklistWork(task.id, childId);
+    else if (action === "stop-checklist-work") stopChecklistWork(task.id, childId, intervalId);
+    else if (action === "interrupt-checklist-work") interruptChecklistWork(task.id, childId, intervalId);
     else if (action === "edit") {
       state.editingCommitmentId = null;
       state.editingTaskId = task.id;
@@ -1135,11 +1144,34 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.list.addEventListener("submit", (event) => {
+    const checklistAddForm = event.target.closest(".task-checklist-add-form");
+    if (checklistAddForm) {
+      event.preventDefault();
+      const task = state.tasks.find((item) => item.id === checklistAddForm.dataset.parentTaskId);
+      if (task) addChecklistChild(checklistAddForm, task);
+      return;
+    }
+    const workConfirmForm = event.target.closest(".task-work-confirm");
+    if (workConfirmForm) {
+      event.preventDefault();
+      const taskRow = workConfirmForm.closest("[data-task-id]");
+      const task = state.tasks.find((item) => item.id === taskRow?.dataset.taskId);
+      if (task) confirmChecklistWork(workConfirmForm, task.id);
+      return;
+    }
     const form = event.target.closest(".task-edit-form");
     if (!form) return;
     event.preventDefault();
     saveTaskRow(form);
   });
+
+  el.list.addEventListener("toggle", (event) => {
+    const details = event.target.closest("details[data-task-checklist]");
+    if (!details) return;
+    const taskId = details.dataset.taskChecklist;
+    if (details.open) state.expandedTaskIds.add(taskId);
+    else state.expandedTaskIds.delete(taskId);
+  }, true);
 
   el.list.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !state.editingTaskId) return;
@@ -1196,6 +1228,23 @@ export async function initTasksTool(deps, context = {}) {
     state.tasks = tasks || [];
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
+
+    // Never infer focused duration from a timer left running across a reload.
+    // Preserve the start record but mark it interrupted with no measured time.
+    for (const task of [...state.tasks]) {
+      const checklist = checklistFor(task);
+      const hasOpenInterval = checklist.some((item) =>
+        item.workIntervals.some((interval) => interval.status === "active")
+      );
+      if (!hasOpenInterval) continue;
+      const recoveredChecklist = recoverInterruptedTaskChecklist(checklist, { now: Date.now() });
+      try {
+        const recoveredTask = await addTask({ ...task, checklist: recoveredChecklist });
+        replaceTask(recoveredTask);
+      } catch {
+        setStatus("An unfinished timer could not be recovered. Its original task data remains intact.", true);
+      }
+    }
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
@@ -1221,4 +1270,31 @@ export async function initTasksTool(deps, context = {}) {
   } catch {
     setStatus("Could not load tasks.", true);
   }
+
+  const onPageHide = () => {
+    // The normal Stop flow asks for confirmation. A page close is different:
+    // mark the open interval interrupted and never treat the wall-clock span as
+    // learner-confirmed effort. Reload recovery repeats this safely if the
+    // browser cannot finish this write during unload.
+    for (const task of state.tasks) {
+      const checklist = checklistFor(task);
+      for (const item of checklist) {
+        const active = item.workIntervals.find((interval) => interval.status === "active");
+        if (!active) continue;
+        try {
+          const interrupted = markTaskChecklistWorkInterrupted(checklist, item.id, {
+            intervalId: active.id,
+            now: Date.now(),
+            reason: "tasks-page-closed-or-reloaded"
+          });
+          void addTask({ ...task, checklist: interrupted });
+        } catch {}
+      }
+    }
+  };
+  window.addEventListener("pagehide", onPageHide);
+  window.__neuronetTasksCleanup = () => {
+    window.removeEventListener("pagehide", onPageHide);
+    window.__neuronetTasksCleanup = null;
+  };
 }
