@@ -718,7 +718,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     if (plan.sessionPlacement?.status === "availability-unknown") {
       parts.push("clock-time slots not inferred · no weekly availability declared");
-    } else if (plan.sessionPlacement) {
+    } else if (plan.sessionPlacement && plan.sessions.length) {
       const daysUsed = new Set(plan.sessionPlacement.placements.map((row) => row.dateKey)).size;
       parts.push(plan.sessionPlacement.placements.length + " / " + plan.sessions.length +
         " sessions placed across " + daysUsed + " day(s)");
