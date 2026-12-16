@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — cross-day Todo suggestion fairness verified
+**Last updated:** 16 December 2026 — recurring commitment workload bridge verified
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,29 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — cross-day Todo suggestion fairness verified
+## Latest checkpoint — recurring commitment workload bridge verified
+
+**Checkpoint date:** 16 December 2026.
+
+- **Verified application/test head:** `7e3557cf3c36c67fabfe35028404d2da8db2c582`.
+- **Frontend workflow #1021 / run [49924274239](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274239): passed** — **1,223 assertions, 0 failures**; Commitment workload policy 7/7, Scheduler Todo finish policy 10/10, mixed-session planner 22/22, Task suggestion response model 8/8 and the broader model/lifecycle suites passed.
+- **IndexedDB:** 73/73 tests passed. Both authenticated browser acceptance flows passed.
+- **Qt workflow #798 / run [49924274236](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274236): passed** package builds on Ubuntu 24.04 and 26.04.
+- **Live delivery ledger:** 204 checked / 305 unchecked / 509 total (**40.1%**), recorded in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Seven-day source window:** Scheduler now requests an explicit seven-local-day occurrence horizon from the canonical Commitments store, preserving daily/weekly recurrence, subject scope and per-date status. The adapter still starts at today; missed historical dates are not backfilled.
+- **Today's obligation policy:** `src/tools/commitmentWorkloadPolicy.js` selects only open recurring commitment occurrences dated today. The existing daily dashboard already places these in its required set; the Scheduler now sends them through the shared essential-work classifier as **unestimated essential obligations**. Completed and skipped occurrences are counted as cleared and do not enter the floor.
+- **Time semantics:** commitments have no authored time-of-day or duration in the current model. Today's obligations remain unestimated; upcoming occurrences appear in a separate seven-day date-only preview. No fixed interval, hard block or timed Memory/Exam session item is created.
+- **Todo interaction:** the separate Todo small-finish lane is withheld while any due-today commitment remains an unestimated essential obligation, just as it already waits behind an urgent unestimated high-importance Todo obligation.
+- **Decision provenance:** saved Scheduler planning context records commitment workload policy version, today's occurrence IDs, completed/skipped counts, upcoming count and a bounded upcoming ID/date list. Commitments remain canonically owned by the Commitments store; the Scheduler reads but does not duplicate or mutate them.
+- **Policy versions:** mixed learning-session planner v5; commitment workload policy v1; Todo small-finish suggestion policy v3 (the latter adds the commitment holdback).
+- **Regression evidence:** `tests/commitmentWorkloadPolicy.mjs` verifies due/done/skipped/upcoming, invalid dates, no historical backfill and no timed-placement invariants. The mixed planner test proves commitments affect the unestimated essential view but never become session items. The Todo finish policy confirms unresolved commitments block optional suggestions.
+- **Release boundary:** PR #24 remains open/draft and unmerged; backend PR #10 remains separate/draft; `main` unchanged. No deployment or live cloud round-trip claimed.
+
+**Next frontier:** define explicit fixed-event and availability contracts (timezone, date/time source, recurrence exceptions, overlap, hard vs soft constraints and unknown states). Only after that should the rolling-horizon planner place work into clock-time intervals. Keep the current date-only commitment model intact until the learner/source actually provides times or durations.
+
+## Previous checkpoint — cross-day Todo suggestion fairness verified
+
+## Previous checkpoint — cross-day Todo suggestion fairness verified
 
 **Checkpoint date:** 16 December 2026.
 
