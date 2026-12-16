@@ -1011,3 +1011,22 @@ Added `tests/mixedLearningPriorityAblation.mjs` to the full test runner. It keep
 **Verification:** frontend workflow #845 (`49873044941`) passed on code/test head `dc1e1ad7311bd4793dff5ea4a6674e0d55978753`: **1,068 assertions passed, 0 failed**, including **3/3** ablation scenarios, **2/2** integration-matrix scenarios, IndexedDB recovery/cross-tab tests and both authenticated browser acceptance steps. Qt package workflow #621 (`49873044918`) passed for Ubuntu 24.04 and 26.04.
 
 This establishes a controlled regression test for one factor, not evidence that its default weight is educationally optimal. No production weights or learner data were changed.
+
+
+
+### 2026-12-16 — same-sitting repair is not independent lifecycle evidence
+
+Implemented lifecycle policy v2 in `src/tools/learningTargetLifecyclePolicy.js`.
+
+- A successful retry is classified as `same-session-repair-success` only when an earlier failed/partial result exists for the **same canonical practice item, source, Scheduler session and dimension**.
+- Such a repair can resolve the immediate concern and becomes the latest comparable source outcome, but it does not advance acquisition to consolidation and does not contribute to spaced maintenance sessions.
+- A later qualifying success in a different session can begin consolidation; maintenance still requires the configured number of distinct successful sessions and the minimum time span.
+- A failed attempt on a different item in the same session cannot contaminate the new item's success.
+- Same-session fluctuations no longer create deterioration/reactivation triggers; cross-session weaker results remain eligible.
+- Memory retrieval and Exam question/part evidence retain their native semantics and remain separated by dimension.
+
+Added six regression scenarios to `tests/learningTargetLifecyclePolicy.mjs`, covering same-session Memory repair, delayed independent success, different-item isolation, same-session fluctuation, question-part repair, and mixed Memory/Exam dimensions.
+
+**Verification:** frontend workflow #854 / run `49877543232` passed. All model/schema suites, the lifecycle suite (**35 passed, 0 failed**), IndexedDB recovery/cross-tab checks and both authenticated real-browser acceptance suites passed. Qt workflow #631 / run `49877543269` passed Ubuntu 24.04 and 26.04 package builds. PR #24 remains open/draft; no merge, deployment, live SRS change or canonical-record mutation occurred.
+
+This closes the policy definition for same-sitting repair and delayed success. It does not validate the provisional success thresholds or claim real-world learning effectiveness.
