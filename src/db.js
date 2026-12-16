@@ -3200,6 +3200,64 @@ function normalizeTaskRecord(task = {}) {
   };
 }
 
+function taskHasActiveChecklistWork(task) {
+  return (Array.isArray(task?.checklist) ? task.checklist : [])
+    .some((item) => (Array.isArray(item?.workIntervals) ? item.workIntervals : [])
+      .some((interval) => interval?.status === "active"));
+}
+
+function validateTaskChecklistHistoryTransition(existingTask, nextTask) {
+  const previousChecklist = normalizeTaskChecklist(existingTask?.checklist || []);
+  if (!previousChecklist.length) return;
+
+  if (!Array.isArray(nextTask?.checklist)) {
+    throw new Error("A task update cannot omit an existing checklist and its work history.");
+  }
+  const nextChecklist = normalizeTaskChecklist(nextTask.checklist);
+  for (const previousItem of previousChecklist) {
+    const nextItem = nextChecklist.find((item) => item.id === previousItem.id);
+    if (!nextItem) {
+      throw new Error("A task update cannot remove an existing checklist child: " + previousItem.id);
+    }
+    for (const previousInterval of previousItem.workIntervals) {
+      const nextInterval = nextItem.workIntervals.find((interval) => interval.id === previousInterval.id);
+      if (!nextInterval) {
+        throw new Error("A task update cannot remove a recorded work interval: " + previousInterval.id);
+      }
+
+      const previousEvents = Array.isArray(previousInterval.events) ? previousInterval.events : [];
+      const nextEvents = Array.isArray(nextInterval.events) ? nextInterval.events : [];
+      if (nextEvents.length < previousEvents.length ||
+          previousEvents.some((event, index) => JSON.stringify(event) !== JSON.stringify(nextEvents[index]))) {
+        throw new Error("A stale task update cannot replace or erase checklist work-history events.");
+      }
+
+      const allowedStatuses = {
+        active: ["active", "pending-confirmation", "interrupted"],
+        "pending-confirmation": ["pending-confirmation", "confirmed", "adjusted", "interrupted"],
+        confirmed: ["confirmed"],
+        adjusted: ["adjusted"],
+        interrupted: ["interrupted"]
+      };
+      if (!(allowedStatuses[previousInterval.status] || []).includes(nextInterval.status)) {
+        throw new Error("The checklist work interval has an invalid status transition.");
+      }
+      if (previousInterval.status !== nextInterval.status) {
+        const lastEvent = nextEvents[nextEvents.length - 1];
+        const requiredEvent = {
+          "pending-confirmation": "stopped",
+          confirmed: "confirmed",
+          adjusted: "adjusted",
+          interrupted: "interrupted"
+        }[nextInterval.status];
+        if (!lastEvent || lastEvent.type !== requiredEvent) {
+          throw new Error("A checklist work-state change requires its matching appended event.");
+        }
+      }
+    }
+  }
+}
+
 export function addTask(task) {
   return new Promise((resolve, reject) => {
     if (!db || !taskStoreExists()) {
@@ -3207,13 +3265,44 @@ export function addTask(task) {
       return;
     }
 
-    const record = normalizeTaskRecord(task);
+    let record;
+    try {
+      record = normalizeTaskRecord(task);
+    } catch (error) {
+      reject(error);
+      return;
+    }
     const tx = mutationTransaction("tasks");
     const store = tx.objectStore("tasks");
+    let taskWriteError = null;
+    const abortTaskWrite = (error) => {
+      taskWriteError = error;
+      try { tx.abort(); } catch {}
+    };
+
+    if (taskHasActiveChecklistWork(record)) {
+      const activeTasks = store.getAll();
+      activeTasks.onsuccess = () => {
+        const conflict = (activeTasks.result || []).find((savedTask) =>
+          savedTask.id !== record.id && taskHasActiveChecklistWork(savedTask));
+        if (conflict) {
+          abortTaskWrite(new Error("Another checklist item is already active in this workspace. Stop it before starting a different one."));
+        }
+      };
+    }
+
     const existing = store.get(record.id);
     existing.onsuccess = () => {
-      if (existing.result && !existing.result.done && record.done) {
-        queueActivityEvent(tx, "task-completed", record.id);
+      if (existing.result) {
+        try {
+          validateTaskChecklistHistoryTransition(existing.result, record);
+        } catch (error) {
+          abortTaskWrite(error);
+          return;
+        }
+        if (!existing.result.done && record.done) {
+          queueActivityEvent(tx, "task-completed", record.id);
+        }
       }
     };
     queueSyncUpsert(tx, "tasks", record);
@@ -3223,8 +3312,8 @@ export function addTask(task) {
       emitDBChange({ type: "upsert-task", ids: [record.id] });
       resolve(record);
     };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(taskWriteError || tx.error);
+    tx.onabort = () => reject(taskWriteError || tx.error);
   });
 }
 
@@ -3235,19 +3324,57 @@ export function addTasks(tasks) {
       return;
     }
 
-    const records = (tasks || []).map(normalizeTaskRecord);
+    let records;
+    try {
+      records = (tasks || []).map(normalizeTaskRecord);
+    } catch (error) {
+      reject(error);
+      return;
+    }
     if (records.length === 0) {
       resolve([]);
       return;
     }
 
+    const activeRecords = records.filter(taskHasActiveChecklistWork);
+    if (activeRecords.length > 1) {
+      reject(new Error("A workspace can have only one active checklist work interval."));
+      return;
+    }
+
     const tx = mutationTransaction("tasks");
     const store = tx.objectStore("tasks");
+    let taskWriteError = null;
+    const abortTaskWrite = (error) => {
+      taskWriteError = error;
+      try { tx.abort(); } catch {}
+    };
+    const recordIds = new Set(records.map((record) => record.id));
+
+    if (activeRecords.length === 1) {
+      const activeTasks = store.getAll();
+      activeTasks.onsuccess = () => {
+        const conflict = (activeTasks.result || []).find((savedTask) =>
+          !recordIds.has(savedTask.id) && taskHasActiveChecklistWork(savedTask));
+        if (conflict) {
+          abortTaskWrite(new Error("Another checklist item is already active outside this bulk task update."));
+        }
+      };
+    }
+
     for (const record of records) {
       const existing = store.get(record.id);
       existing.onsuccess = () => {
-        if (existing.result && !existing.result.done && record.done) {
-          queueActivityEvent(tx, "task-completed", record.id);
+        if (existing.result) {
+          try {
+            validateTaskChecklistHistoryTransition(existing.result, record);
+          } catch (error) {
+            abortTaskWrite(error);
+            return;
+          }
+          if (!existing.result.done && record.done) {
+            queueActivityEvent(tx, "task-completed", record.id);
+          }
         }
       };
       store.put(record);
@@ -3257,8 +3384,8 @@ export function addTasks(tasks) {
       emitDBChange({ type: "bulk-upsert-task", ids: records.map((record) => record.id) });
       resolve(records);
     };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(taskWriteError || tx.error);
+    tx.onabort = () => reject(taskWriteError || tx.error);
   });
 }
 
