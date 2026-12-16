@@ -67,7 +67,7 @@
   </header>
 
   <section class="scheduler-panel">
-    <h2>Prepare today's learning plan</h2>
+    <h2>Prepare a learning plan across your available days</h2>
     <div class="scheduler-grid">
       <label class="scheduler-field">Subject
         <select id="schedulerSubject"><option value="">Choose a subject</option></select>
@@ -115,7 +115,7 @@
         <small>Off by default. This only extends the recommended target when stable history, remaining useful work, readiness, diminishing returns and your available-time ceiling all permit it.</small>
       </span>
     </label>
-    <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Productive-capacity calibration will become more personalised as NeuroNet accumulates reliable daily-work history.</p>
+    <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Future dates are independently planned from their own due work, learning evidence and daily capacity history. The current plan is a snapshot; new results or changed availability require a fresh plan.</p>
     <div class="scheduler-actions">
       <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build my learning plan</button>
       <button type="button" class="scheduler-btn subtle" id="schedulerRefresh">Refresh saved sessions</button>
@@ -126,7 +126,7 @@
 
   <section class="scheduler-panel" id="schedulerAvailabilityPanel">
     <h2>Weekly study windows and fixed events</h2>
-    <p class="scheduler-availability-help">Weekly windows are times you explicitly say study may happen. Confirmed fixed events block any overlap. Both use the selected IANA time zone. An explicit window limits the daily study budget; without one, the existing study-minutes ceiling remains in use. Scheduler does not yet book individual sessions into clock-time slots.</p>
+    <p class="scheduler-availability-help">Weekly windows are times you explicitly say study may happen. Confirmed fixed events block any overlap. Both use the selected IANA time zone. Each declared date receives its own candidate selection and workload envelope, then its selected sessions are placed into contiguous confirmed windows. Unavailable, ambiguous or unresolved dates are never guessed.</p>
     <div class="scheduler-availability-grid">
       <label class="scheduler-field">Time zone (IANA)
         <input id="schedulerAvailabilityTimeZone" type="text" placeholder="e.g. Europe/London">
