@@ -74,6 +74,7 @@ export async function run() {
     },
     completions: {
       [todayKey]: { completedAt: 1000, via: "manual" },
+      [tomorrowKey]: { skipped: true, at: 1100 },
       "2026-12-15": { skipped: true, at: 900 }
     }
   }, {
@@ -115,7 +116,7 @@ export async function run() {
       "2026-12-16", "2026-12-17", "2026-12-18"
     ]);
     assert.equal(daily[0].status, "done");
-    assert.equal(daily[1].status, "scheduled");
+    assert.equal(daily[1].status, "skipped");
     assert.equal(daily[2].status, "scheduled");
     assert.ok(!result.occurrences.some((item) => item.dateKey < todayKey));
     assert.ok(!result.occurrences.some((item) => item.sourceId === "commitment-other"));
@@ -139,7 +140,7 @@ export async function run() {
     const daily = result.occurrences.filter((item) => item.sourceId === "commitment-daily");
     assert.equal(daily.length, 2);
     assert.equal(daily[0].status, "done");
-    assert.equal(daily[1].status, "scheduled");
+    assert.equal(daily[1].status, "skipped");
   });
 
   check("commitment projections reject an implicit or reversed horizon", () => {
