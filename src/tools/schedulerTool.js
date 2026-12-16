@@ -695,6 +695,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? "capacity anchored to " + plan.budget.historyDays + " observed days"
         : "capacity based on reported availability"
     ];
+    if (plan.availabilitySnapshot?.availabilityDeclared) {
+      parts.push(
+        "permitted windows: " + durationLabel(plan.availabilitySnapshot.today.hardAvailableMs) +
+        " free today · " + plan.availabilitySnapshot.timeZone
+      );
+    }
     const sourceSummary = plan.sourceAdapterSummary;
     if (sourceSummary) {
       const hasContext = sourceSummary.todo.openTaskCount ||
@@ -743,6 +749,37 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const byIndex = new Map(savedSessions.map((session) => [session.planSessionIndex, session]));
     const blocks = [];
     const envelope = plan.workloadEnvelope;
+    const availabilitySnapshot = plan.availabilitySnapshot;
+    if (availabilitySnapshot?.availabilityDeclared || availabilitySnapshot?.today?.fixedEventCount) {
+      const todayAvailability = availabilitySnapshot.today;
+      const freeRows = (todayAvailability.freeIntervals || []).map((interval) =>
+        '<div class="scheduler-session-item"><strong>' +
+        escapeHtml(localClockLabel(interval.startAt, availabilitySnapshot.timeZone) + "–" +
+          localClockLabel(interval.endAt, availabilitySnapshot.timeZone)) +
+        '</strong><span>' + escapeHtml(durationLabel(interval.durationMs)) + " permitted</span></div>"
+      ).join("");
+      const warnings = [];
+      if (todayAvailability.overlappingFixedEvents?.length) {
+        warnings.push(todayAvailability.overlappingFixedEvents.length + " overlapping fixed-event pair(s) detected; hard blocks are unioned, not double-counted.");
+      }
+      const dateExclusions = (availabilitySnapshot.exclusions || [])
+        .filter((item) => item.dateKey === todayAvailability.dateKey);
+      if (dateExclusions.length) {
+        warnings.push(dateExclusions.length + " interval(s) need a time-zone/DST correction and were not applied as availability or hard blocks.");
+      }
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Today's explicit time constraints</strong>' +
+        '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
+        (availabilitySnapshot.availabilityDeclared
+          ? '<div class="scheduler-note">Permitted time after fixed-event blocks: ~' +
+            escapeHtml(durationLabel(todayAvailability.hardAvailableMs)) + '. ' +
+            escapeHtml(durationLabel(todayAvailability.hardBlockedMs)) + ' of the declared window is blocked.</div>' +
+            (freeRows || '<div class="scheduler-empty">No permitted study interval remains today.</div>')
+          : '<div class="scheduler-note">Confirmed fixed events exist, but no weekly study-availability windows are configured. The manual study-minutes ceiling remains in use because the system does not know when you are otherwise available.</div>') +
+        warnings.map((warning) => '<div class="scheduler-note">' + escapeHtml(warning) + '</div>').join("") +
+        '<div class="scheduler-note">These windows constrain the total daily budget. Scheduler does not yet assign each micro-session to a clock-time slot.</div></article>'
+      );
+    }
     if (envelope) {
       const stretchSelected = plan.optionalStretchSelected === true;
       const stretchAvailable = envelope.optionalStretchAvailable === true &&
