@@ -11,6 +11,10 @@ function finiteNonNegative(value) {
 function candidateOrder(a, b) {
   const scoreDelta = (Number(b.priorityScore) || 0) - (Number(a.priorityScore) || 0);
   if (scoreDelta) return scoreDelta;
+  // Preserve the resolver's deterministic tie-breaks through this allocator.
+  const aDecisionOrder = Number.isSafeInteger(a.decisionOrder) ? a.decisionOrder : Infinity;
+  const bDecisionOrder = Number.isSafeInteger(b.decisionOrder) ? b.decisionOrder : Infinity;
+  if (aDecisionOrder !== bDecisionOrder) return aDecisionOrder - bDecisionOrder;
   const aDue = a.dueAt == null || a.dueAt === "" ? Infinity : Number(a.dueAt);
   const bDue = b.dueAt == null || b.dueAt === "" ? Infinity : Number(b.dueAt);
   const normalizedADue = Number.isFinite(aDue) ? aDue : Infinity;
@@ -133,6 +137,7 @@ export function buildMicroSessionPlan({
         kind: String(item.kind || "learning-item"),
         estimatedDurationMs: duration,
         priorityScore: Number(item.priorityScore) || 0,
+        decisionOrder: Number.isSafeInteger(item.decisionOrder) ? item.decisionOrder : null,
         nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
         relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
         strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
@@ -159,6 +164,7 @@ export function buildMicroSessionPlan({
       kind: String(item.kind || "learning-item"),
       estimatedDurationMs: duration,
       priorityScore: Number(item.priorityScore) || 0,
+      decisionOrder: Number.isSafeInteger(item.decisionOrder) ? item.decisionOrder : null,
       nativePriorityScore: Number.isFinite(Number(item.nativePriorityScore)) ? Number(item.nativePriorityScore) : null,
       relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
       strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
