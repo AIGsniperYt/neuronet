@@ -290,7 +290,7 @@ This does **not** complete cross-day fairness. Opened/dismissed tasks may reappe
 
 ## 11.7 Clock-time placement and finite carry-over — 16 December 2026
 
-Availability and fixed-event snapshots are no longer only a visual/time-budget input. Scheduler now passes today's `freeIntervals` and the finite `plan.sessions` into a separate placement policy after the existing workload allocator has decided what is worth scheduling.
+Availability and fixed-event snapshots are no longer only a visual/time-budget input. Scheduler passes the explicit `availabilitySnapshot.days` horizon and the finite `plan.sessions` into a separate placement policy after the existing workload allocator has decided what is worth scheduling.
 
 The placement rule is intentionally simple and safe:
 1. Use only the exact free intervals computed from the learner's configured weekly windows after confirmed fixed-event subtraction.
@@ -306,7 +306,7 @@ The plan context stores the policy version and each session's exact date/slot or
 
 This is not yet a complete multi-day planner. It does not independently select candidates or recompute each future day's essential/recommended/stretch envelope. It does not shift tasks or commitments, reason about deadlines or prerequisites, or revise a saved plan after new evidence. There is no immutable whole-day plan manifest/revision chain or automatic replanning; future placements are simply carry-over of today's existing finite sessions into the current availability snapshot.
 
-The integrated implementation/test head is tracked in the active PR #24 and handoff. CI for the combined agent-test + placement head remains pending. Do not infer verification from the agents' original branch results alone.
+Verified application/test head `f28fdd8b2fd8e612f224b1be10866ca010690c4a`: frontend workflow #49931587271 passed 1,268 assertions with zero failures, IndexedDB 82/82, and all three browser acceptance flows; Qt workflow #49931587227 passed Ubuntu 24.04 and 26.04 package builds. The new empty-plan/no-cap guard is included. Agent test PRs #36–#39 and issues #32–#35 are closed as completed/superseded by the exact-head integration on PR #24.
 
 ### 11.8 Multi-day carry-over policy — first integration stage
 
@@ -325,4 +325,4 @@ The algorithm:
 
 **What it does not prove:** that a future date's capacity or priority is actually the same as today's; that the day's work remains optimal after new attempts, deadlines or interruptions; or that a complete rolling plan has been constructed. The current policy does not re-select the candidate pool for future days, apply future deadlines, or create immutable plan revisions. It is a placement bridge, not the final rolling-horizon algorithm.
 
-The combined-head frontend CI is pending at the time of this record. Do not mark the placement deliverable verified until the exact feature-branch workflow has passed the pure policy, full runner, IndexedDB and browser stages.
+Exact-head verification: frontend workflow #49931587271 passed the pure policy suite (16/16), full runner (1,268/1,268), IndexedDB (82/82), authenticated account/Scheduler and Learning Targets browser flows, and the new checklist browser flow; Qt workflow #49931587227 passed both Ubuntu package builds. The finite carry-over placement deliverable is verified; full future-day workload recomputation and plan revisions remain open.
