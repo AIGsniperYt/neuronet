@@ -389,6 +389,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return rows + snapshot;
   }
 
+  function renderEssentialWorkTrace(item) {
+    const decision = item?.decisionInputs?.essentialWorkClassification;
+    if (!decision) return "";
+    const label = decision.essential === true ? "Essential" : "Discretionary";
+    const reasons = Array.isArray(decision.reasons) ? decision.reasons : [];
+    return '<div class="scheduler-note"><strong>' + label + '</strong> · ' +
+      escapeHtml(reasons.join(" ")) + "</div>";
+  }
+
   function itemLabel(item) {
     if (item.activity === "exam-question") {
       const question = state.questions.find((record) => record.id === item.targetId);
@@ -469,6 +478,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.planPanel.hidden = false;
     const parts = [
       plan.candidateCounts.scheduledItems + " items scheduled",
+      (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
+        (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
       plan.sessions.length + " manageable sessions",
       "~" + durationLabel(plan.estimatedStudyMs) + " planned study",
       durationLabel(plan.dailyStudyBudgetMs) + " available",
@@ -533,6 +544,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           escapeHtml(durationLabel(item.estimatedDurationMs)) + " · " +
           escapeHtml(priority) + "</span></div>" +
           '<div class="scheduler-note">' + escapeHtml(item.selectionReason) + "</div>" +
+          renderEssentialWorkTrace(item) +
           renderDecisionTrace(item);
       }).join("");
       blocks.push(
@@ -563,6 +575,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
             '</strong><span>Not packed into a timed session</span></div>' +
             '<div class="scheduler-note">' + escapeHtml(item.selectionReason || item.reason || "No trustworthy duration estimate yet.") + "</div>" +
+            renderEssentialWorkTrace(item) +
             renderDecisionTrace(item);
         }).join("") + "</article>");
     }
@@ -580,6 +593,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             '</strong><span>' + escapeHtml(item.reason || "Deferred") + " · ~" +
             escapeHtml(durationLabel(item.estimatedDurationMs)) + "</span></div>" +
             '<div class="scheduler-note">' + escapeHtml(item.selectionReason || "Selected but did not fit the available study budget.") + "</div>" +
+            renderEssentialWorkTrace(item) +
             renderDecisionTrace(item);
         }).join("") + "</article>");
     }
@@ -1257,6 +1271,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               microSessionAllocation: 1,
               dailyCapacityEstimation: plan.budget.capacityPolicyVersion ?? null,
               dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null,
+              essentialWorkClassifier: plan.essentialWorkPolicy?.policyVersion ?? null,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
@@ -1331,6 +1346,29 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               obligationCount: plan.reactivationObligationPolicy.obligationCount,
               obligations: JSON.parse(JSON.stringify(plan.reactivationObligationPolicy.obligations)),
               exclusions: JSON.parse(JSON.stringify(plan.reactivationObligationPolicy.exclusions))
+            } : null,
+            essentialWorkPolicy: plan.essentialWorkPolicy ? {
+              policyVersion: plan.essentialWorkPolicy.policyVersion,
+              method: plan.essentialWorkPolicy.method,
+              highImportanceMinimum: plan.essentialWorkPolicy.highImportanceMinimum,
+              deadlineUrgencyStates: [...plan.essentialWorkPolicy.deadlineUrgencyStates],
+              notes: [...plan.essentialWorkPolicy.notes],
+              counts: { ...plan.essentialWorkPolicy.counts },
+              decisions: plan.essentialWorkPolicy.decisions.map((decision) => ({
+                candidateId: decision.candidateId,
+                classification: decision.classification,
+                essential: decision.essential,
+                source: decision.source,
+                reasonCodes: [...decision.reasonCodes],
+                reasons: [...decision.reasons],
+                importanceState: decision.importanceState,
+                importanceValue: decision.importanceValue,
+                deadlineState: decision.deadlineState,
+                deadlineSource: decision.deadlineSource,
+                deadlineValue: decision.deadlineValue,
+                memoryReviewDueState: decision.memoryReviewDueState,
+                learnerOverride: decision.learnerOverride
+              }))
             } : null,
             workloadEnvelope: plan.workloadEnvelope ? {
               policyVersion: plan.workloadEnvelope.policyVersion,
