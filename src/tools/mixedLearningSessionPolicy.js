@@ -800,7 +800,9 @@ export function buildMixedLearningSessionPlan({
       scheduledItems: plan.scheduledItemCount,
       futureObligations: [...memory.scheduled, ...memory.unestimated]
         .filter((item) => item.futureObligation === true).length +
-        examCandidates.filter((item) => item.futureObligation === true).length
+        examCandidates.filter((item) => item.futureObligation === true).length,
+      targetReactivationObligations: reactivationObligationPolicy.obligationCount,
+      targetReactivationExcludedActions: reactivationObligationPolicy.exclusions.length
     },
     scheduledByActivity,
     estimatedStudyMs: plan.estimatedStudyMs,
