@@ -74,6 +74,8 @@ function normalizeMemoryCandidates(candidates = []) {
         futureObligation: normalized.futureObligation === true,
         futureObligationSources: [...(normalized.futureObligationSources || [])],
         importance: normalized.importance ?? null,
+        reviewCount: normalized.reviewCount ?? null,
+        lastReviewAt: normalized.lastReviewAt ?? null,
         dueAt: normalized.dueAt ?? null,
         reviewDueAt: normalized.reviewDueAt ?? null,
         assessmentDate: normalized.assessmentDate ?? null,
