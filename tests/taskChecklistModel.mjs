@@ -119,6 +119,27 @@ export async function run() {
     );
   });
 
+  check("resuming a child creates a second interval without rewriting the first", () => {
+    let checklist = [{ id: "child", title: "Complete a multi-part question", workIntervals: [] }];
+    checklist = startTaskChecklistWork(checklist, "child", { now: 1_000, id: "first-interval" });
+    checklist = stopTaskChecklistWork(checklist, "child", { now: 11_000, intervalId: "first-interval" });
+    checklist = confirmTaskChecklistWork(checklist, "child", {
+      intervalId: "first-interval",
+      confirmedDurationMs: 9_000,
+      now: 12_000
+    });
+    const firstEvents = checklist[0].workIntervals[0].events;
+    checklist = startTaskChecklistWork(checklist, "child", { now: 20_000, id: "second-interval" });
+    checklist = stopTaskChecklistWork(checklist, "child", { now: 35_000, intervalId: "second-interval" });
+    assert.equal(checklist[0].workIntervals.length, 2);
+    assert.deepEqual(checklist[0].workIntervals[0].events, firstEvents);
+    assert.equal(checklist[0].workIntervals[0].confirmedDurationMs, 9_000);
+    assert.equal(checklist[0].workIntervals[1].rawElapsedMs, 15_000);
+    assert.deepEqual(checklist[0].workIntervals[1].events.map((event) => event.type), [
+      "started", "stopped"
+    ]);
+  });
+
   check("zero-length raw observations can be retained but cannot be confirmed as effort", () => {
     let checklist = [{ id: "child", title: "Very short action", workIntervals: [] }];
     checklist = startTaskChecklistWork(checklist, "child", { now: 5_000, id: "work-zero" });
