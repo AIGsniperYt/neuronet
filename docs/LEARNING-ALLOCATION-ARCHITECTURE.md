@@ -358,7 +358,7 @@ The shared learning-target foundation is implemented on frontend draft PR #24. I
 
 A read-only evidence projection rebuilds target profiles from canonical Memory and exam attempts whenever needed. It keeps Memory grades separate from exam marks, question marks separate from part marks, and confidence/timing/provenance separate from correctness. The Learning Targets tool creates and archives targets and lets the learner explicitly map canonical practice items. Its browser acceptance proves that deleting target links does not delete original content or attempts.
 
-A first deterministic target/action priority policy is now connected to Scheduler in shadow mode. It reads the target evidence and current candidate pool, records target scores and recommended actions in the saved session manifest, but does not change the order of sessions. The existing within-activity percentile comparison and provisional +0.08 exam adjustment still decide the live order. Lifecycle/reactivation rules do not yet consume the target profiles.
+The first deterministic target/action priority policy is connected to Scheduler in shadow mode. It reads target evidence and the current candidate pool, records target scores and recommended actions in the saved session manifest, but does not replace the existing live ranking. A separate lifecycle-to-obligation policy now converts observed deterioration into stable, source-, dimension- and practice-matched Scheduler actions. Those actions can enter the candidate pool even when their Memory item is not due; the existing within-activity percentile comparison and provisional +0.08 exam adjustment still order the live candidates. Live SRS remains untouched.
 
 src/tools/studyItem.js remains the Memory/graph presentation model; it is not the shared learner model. src/tools/learningTargetModel.js defines target and association records, src/db.js stores them, src/tools/learningTargetEvidence.js rebuilds their evidence profiles, and src/tools/learningTargetPriorityPolicy.js makes the first shared target/action decisions. src/tools/learningTargetsTool.js is the explicit mapping interface. Topic/skill IDs and Memory metadata remain clues until the learner confirms a link.
 
@@ -397,7 +397,7 @@ The first code tranche established a **pure, deterministic target and associatio
 - C. [x] Persist confirmed targets/links with account isolation, backup/restore and sync outbox support; paired Worker allowlist change is implemented on backend draft PR #10.
 - D. [x] Build a read-only, on-demand target evidence projection, preserving source-native outcomes, question/part scope, confidence, timing, provenance and unknowns; do not persist duplicated derived profiles.
 - E. [x] Connect the projection to a confirmed-mapping workflow through the Learning Targets tool.
-- F. Connect shared target evidence to the target/action priority resolver and evidence-driven lifecycle/reactivation rules.
+- F. [x] Connect shared target evidence to the target/action priority resolver and evidence-driven lifecycle/reactivation rules. The read-only lifecycle policy now feeds `learningTargetObligationPolicy.js`, which creates deterministic, explicitly mapped obligations; Scheduler preserves their provenance in existing session history and retires them when the exact trigger clears.
 
 Each step must be accepted by tests before the next widens the integration surface. The first tranche is intentionally a model-and-test change, not another UI feature or a new database migration.
 
