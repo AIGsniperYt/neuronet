@@ -12,7 +12,7 @@ import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitme
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
-import { normalizeSchedulerAvailability, buildSchedulerAvailabilitySnapshot } from "./schedulerAvailabilityPolicy.js";
+import { normalizeSchedulerAvailability, buildSchedulerAvailabilitySnapshot, schedulerLocalDateKeyAt } from "./schedulerAvailabilityPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -247,7 +247,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function renderSchedulerAvailability() {
     const settings = state.schedulerAvailability || defaultSchedulerAvailability();
     if (el.availabilityTimeZone) el.availabilityTimeZone.value = settings.timeZone;
-    if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = toDateKey();
+    if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = schedulerLocalDateKeyAt(Date.now(), settings.timeZone);
     if (!el.availabilityList) return;
     const windows = settings.weeklyWindows.map((window) =>
       '<div class="scheduler-availability-item"><span><strong>Permitted weekly window</strong>' +
@@ -355,12 +355,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       throw new Error("That Todo task is no longer open. Refresh the Scheduler plan.");
     }
     const at = Date.now();
-    const localDate = toDateKey(at);
+    const timeZone = state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone;
+    const localDate = schedulerLocalDateKeyAt(at, timeZone);
     let deferredUntil = null;
     if (type === "deferred") {
-      const nextDay = new Date(at);
-      nextDay.setDate(nextDay.getDate() + 1);
-      deferredUntil = toDateKey(nextDay);
+      deferredUntil = addDays(localDate, 1);
     }
     const event = {
       id: crypto.randomUUID(),
@@ -1605,8 +1604,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     state.etaHistory = Array.isArray(etaHistory) ? etaHistory : [];
     const now = Date.now();
-    const todayKey = toDateKey(new Date(now));
     const availabilityConfig = state.schedulerAvailability || defaultSchedulerAvailability();
+    const todayKey = schedulerLocalDateKeyAt(now, availabilityConfig.timeZone);
     const availabilitySnapshot = buildSchedulerAvailabilitySnapshot({
       availability: availabilityConfig,
       startDateKey: todayKey,
