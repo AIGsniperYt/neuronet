@@ -39,13 +39,13 @@ function dateState(value, now) {
   } else {
     const numeric = typeof value === "number"
       ? value
-      : (typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value.trim())
+      : (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value.trim())
         ? Number(value)
         : NaN);
     const timestamp = Number.isFinite(numeric) && numeric >= 0
       ? numeric
       : Date.parse(String(value));
-    if (Number.isFinite(timestamp) && timestamp > 0) {
+    if (Number.isFinite(timestamp) && timestamp >= 0) {
       key = localDateKey(new Date(timestamp));
     }
   }
