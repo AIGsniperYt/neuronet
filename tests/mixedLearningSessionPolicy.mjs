@@ -278,7 +278,7 @@ export async function run() {
     assert.equal(plan.candidateCounts.futureObligations, 2);
   });
 
-  check("shared target/action ranking is recorded in shadow mode without changing the existing session order", () => {
+  check("shared target/action priority now controls mixed-session ordering", () => {
     const target = createLearningTargetRecord({
       id: "biology:osmosis-shadow",
       subjectId: "biology",
@@ -334,12 +334,12 @@ export async function run() {
       now: 5000
     });
 
-    assert.ok(result.targetPriorityShadow);
-    assert.equal(result.targetPriorityShadow.executionMode, "shadow");
-    assert.equal(result.targetPriorityShadow.affectsSessionOrdering, false);
-    assert.equal(result.targetPriorityShadow.candidateCount, 3);
-    assert.equal(result.targetPriorityShadow.targetCount, 1);
-    const decision = result.targetPriorityShadow.decisions[0];
+    assert.ok(result.targetPriority);
+    assert.equal(result.targetPriority.executionMode, "operational");
+    assert.equal(result.targetPriority.affectsSessionOrdering, true);
+    assert.equal(result.targetPriority.candidateCount, 3);
+    assert.equal(result.targetPriority.targetCount, 1);
+    const decision = result.targetPriority.decisions[0];
     assert.equal(decision.priorityScore, 45);
     assert.equal(decision.recommendedAction.candidateId, "exam-question:shadow-question");
     assert.equal(decision.recommendedAction.fit, "build-application-evidence");
@@ -349,18 +349,20 @@ export async function run() {
     ));
     assert.ok(Number.isFinite(decision.recommendedAction.sourcePriorityScore));
     assert.ok(decision.recommendedAction.sourceSelectionReason);
-    assert.ok(result.targetPriorityShadow.note.includes("diagnostic only"));
+    assert.ok(result.targetPriority.note.includes("now controls mixed-session ordering"));
     assert.equal(decision.alternatives[0].activity, "memory");
     assert.ok(decision.factors.every((factor) => factor.reason && Number.isFinite(factor.contribution)));
 
-    assert.equal(result.priorityResolution.method, "within-activity-percentile");
-    assert.equal(result.priorityResolution.targetAwareShadowAffectsOrdering, false);
+    assert.equal(result.priorityResolution.method, "shared-target-action-priority");
+    assert.equal(result.priorityResolution.targetPriorityAffectsOrdering, true);
     const actualOrder = result.sessions.flatMap((session) => session.items.map((item) => item.id));
-    assert.equal(actualOrder[0], "memory:shadow-card");
-    assert.notEqual(actualOrder[0], decision.recommendedAction.candidateId);
+    assert.equal(actualOrder[0], "exam-question:shadow-question");
+    assert.equal(actualOrder[1], "memory:shadow-card");
+    assert.equal(actualOrder[2], "memory:unmapped-card");
+    assert.equal(result.targetPriority.candidateOrdering[0].candidateId, actualOrder[0]);
   });
 
-  check("Scheduler saves lifecycle phases and temporary reactivation in shadow mode without changing session order", () => {
+  check("Scheduler applies evidence-backed lifecycle reactivation through the shared candidate priority", () => {
     const now = Date.now();
     const target = createLearningTargetRecord({
       id: "biology:lifecycle-shadow",
@@ -471,20 +473,20 @@ export async function run() {
     assert.ok(row.reactivation.triggers.some((trigger) =>
       trigger.type === "observed-deterioration"
     ));
-    const targetDecision = result.targetPriorityShadow.decisions[0];
+    const targetDecision = result.targetPriority.decisions[0];
     assert.equal(targetDecision.lifecycle.phase, "acquisition");
     assert.equal(targetDecision.recommendedAction.candidateId, "memory:lifecycle-shadow-card");
     assert.equal(targetDecision.recommendedAction.fit, "reactivate-target");
     assert.equal(targetDecision.recommendedAction.reactivationRecommended, true);
 
-    assert.equal(result.priorityResolution.method, "within-activity-percentile");
+    assert.equal(result.priorityResolution.method, "shared-target-action-priority");
     assert.equal(result.priorityResolution.targetLifecycleAffectsScheduling, true);
-    assert.equal(result.priorityResolution.targetLifecycleDirectlyOrdersCandidates, false);
+    assert.equal(result.priorityResolution.targetLifecycleContributesToPriority, true);
     assert.equal(result.priorityResolution.reactivationObligationsAffectCandidateEligibility, true);
     assert.ok(result.sessions.length > 0);
   });
 
-  check("confirmed target reactivation adds only the matched Memory practice action to the executable plan", () => {
+  check("confirmed target reactivation adds and prioritises only the matched Memory practice action", () => {
     const target = createLearningTargetRecord({
       id: "biology:reactivation-plan-target",
       subjectId: "biology",
@@ -546,12 +548,12 @@ export async function run() {
     assert.equal(scheduled[0].reactivationObligations[0].targetId, target.id);
     assert.equal(scheduled[0].reactivationObligations[0].triggerType, "observed-deterioration");
     assert.equal(scheduled[0].reactivationObligations[0].evidenceReferences[0].evidenceId, "reactivation-plan-failure");
-    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "reactivate-target");
-    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.reactivationRecommended, true);
-    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.reactivationReasons.length, 1);
+    assert.equal(result.targetPriority.decisions[0].recommendedAction.fit, "reactivate-target");
+    assert.equal(result.targetPriority.decisions[0].recommendedAction.reactivationRecommended, true);
+    assert.equal(result.targetPriority.decisions[0].recommendedAction.reactivationReasons.length, 1);
   });
 
-  check("exam-part reactivation creates a version-pinned question obligation rather than a Memory repair", () => {
+  check("exam-part reactivation creates a version-pinned and prioritised question obligation rather than a Memory repair", () => {
     const target = createLearningTargetRecord({
       id: "biology:application-part-target",
       subjectId: "biology",
@@ -631,8 +633,8 @@ export async function run() {
     assert.equal(scheduled[0].reactivationObligations[0].dimension, "application");
     assert.equal(scheduled[0].reactivationObligations[0].practiceItem.partId, "part-b");
     assert.equal(scheduled[0].reactivationObligations[0].practiceItem.contentVersion, 2);
-    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "reactivate-target");
-    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.reactivationRecommended, true);
+    assert.equal(result.targetPriority.decisions[0].recommendedAction.fit, "reactivate-target");
+    assert.equal(result.targetPriority.decisions[0].recommendedAction.reactivationRecommended, true);
   });
 
   check("Scheduler uses the recommended workload target while keeping optional stretch outside the active plan", () => {
