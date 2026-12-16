@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Frontend draft PR #24 contains the exam-question evidence workflow, Scheduler v1 and mixed-session controller, shared target priority/reactivation, uncertainty-aware daily capacity, essential-first packing, evidence-gated Todo timing/effort, learner-controlled workload stretch, learner-declared importance, Todo essential-obligation detection, a separate residual-budget finish lane, and append-only learner response controls. Latest application/test head `6188fb1a6b23508e787f51aa11bd24ffc922da0b`: frontend workflow #994 / run `49918417698` passed **1,210 assertions, 0 failures**; IndexedDB suite passed **73/73**, including append-only Task response persistence/outbox tests; Qt workflow #771 / run `49918417727` passed Ubuntu 24.04 and 26.04 package builds. Scheduler can open, defer or dismiss a suggested Todo task, records the response in the canonical Task, and suppresses repeats for the selected local-day window. This is Task planning evidence, not a Memory/Exam outcome, task completion or fixed calendar event. PR #24 remains unmerged; `main` unchanged; no deployment or live cloud round-trip claimed. Progress-aware cross-day fairness policy v2 is now implemented on the active branch but awaiting exact-head CI validation; recurring commitments, fixed-event integration and rolling-horizon planning remain outstanding.
+**Status:** Frontend draft PR #24 contains the exam-question evidence workflow, Scheduler v1 and mixed-session controller, shared target priority/reactivation, uncertainty-aware daily capacity, essential-first packing, evidence-gated Todo timing/effort, learner-controlled workload stretch, learner-declared importance, Todo essential-obligation detection, a separate residual-budget finish lane, append-only learner response controls and progress-aware cross-day suggestion fairness. Latest application/test head `a176f8d2d05f9718513e26d26bb29765d9c3b9dd`: frontend workflow #1008 / run `49920632649` passed **1,214 assertions, 0 failures**; Scheduler Todo finish policy 9/9 and Task suggestion response model 8/8; IndexedDB recovery/cross-tab and both authenticated browser acceptance flows passed. Qt workflow #785 / run `49920632549` passed Ubuntu 24.04 and 26.04 package builds. Scheduler uses finite progress-aware cooldowns and a seven-day response-fairness tie-break only after due urgency and declared importance. PR #24 remains unmerged; `main` unchanged; no deployment or live cloud round-trip claimed. Recurring commitments remain projected as date-level context only; integrating them into shared workload obligations, fixed-event/availability contracts and rolling-horizon planning remain outstanding.
 **Date:** 2026-12-15
 
 ## 0. How developer documentation should explain NeuroNet
@@ -315,7 +315,7 @@ Suppression policy: latest opened/dismissed response suppresses that task for th
 
 Verification on `6188fb1a6b23508e787f51aa11bd24ffc922da0b`: frontend workflow #994 passed 1,210 assertions with zero failures; Task response model 6/6, Scheduler finish policy 7/7, IndexedDB 73/73 including Task event append-only/outbox checks; Qt workflow #771 passed Ubuntu 24.04 and 26.04 package builds.
 
-### Cross-day fairness for Todo suggestions — policy v2 (validation pending)
+### Cross-day fairness for Todo suggestions — policy v2 (verified 16 December 2026)
 
 The Scheduler's Todo finish lane now uses both **progress since the last response** and **recent response history** to reduce repetitive suggestions.
 
@@ -327,7 +327,7 @@ The Scheduler can ask the underlying effort recommender for a bounded candidate 
 
 Tests added in `tests/taskSuggestionResponseModel.mjs` cover completed-child snapshots, cooldown boundaries and progress overrides. `tests/schedulerTodoFinishPolicy.mjs` covers seven-day response frequency and proves that urgency/importance outrank fairness. The append-only Task response storage/outbox tests remain part of the validation gate.
 
-**Validation state:** active branch head `9b00fc09efcf1f442383c25a1db30c951b4c2299`; exact-head frontend and Qt CI must both pass before this policy is counted as complete in issue #27. The ledger remains at the prior verified 197/305 (39.2%) checkpoint until then.
+**Verified:** application/test head `a176f8d2d05f9718513e26d26bb29765d9c3b9dd`; frontend workflow #1008 / run [49920632649](https://github.com/AIGsniperYt/neuronet/actions/runs/49920632649) passed 1,214 assertions with zero failures (Scheduler Todo finish policy 9/9; response model 8/8; IndexedDB and both authenticated browser flows passed). Qt workflow #785 / run [49920632549](https://github.com/AIGsniperYt/neuronet/actions/runs/49920632549) passed Ubuntu 24.04 and 26.04 package builds. The live ledger is 200/505 (39.6%); the three fairness deliverables are checked in issue #27.
 
 ### Cross-format priority: transitional implementation, shared target model as the destination
 
