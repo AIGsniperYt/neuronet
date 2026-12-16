@@ -34,6 +34,17 @@ function throws(name, fn, pattern) {
   }
 }
 
+function normalizedProjection(projection) {
+  return {
+    schemaVersion: projection.schemaVersion,
+    targetCount: projection.targetCount,
+    sourceEvidenceCount: projection.sourceEvidenceCount,
+    associationObservationCount: projection.associationObservationCount,
+    profiles: [...projection.profilesByTargetId.entries()]
+      .sort((left, right) => left[0].localeCompare(right[0]))
+  };
+}
+
 export async function run() {
   const osmosis = createLearningTargetRecord({
     id: "biology:osmosis",
@@ -311,6 +322,657 @@ export async function run() {
       targets: [],
       links: [links[0]]
     }), /missing learning target/);
+
+  // Shared source event: one event linked to multiple targets and dimensions.
+  const sharedA = createLearningTargetRecord({
+    id: "biology:shared-target-a",
+    subjectId: "biology",
+    kind: "concept",
+    title: "Shared target A"
+  }, { now: 1 });
+  const sharedB = createLearningTargetRecord({
+    id: "biology:shared-target-b",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Shared target B"
+  }, { now: 1 });
+  const sharedLinks = [
+    createPracticeTargetLink({
+      targetId: sharedA.id,
+      practiceItem: { kind: "memory-card", id: "shared-card" },
+      relationship: "practises",
+      dimension: "retrieval"
+    }, { now: 20 }),
+    createPracticeTargetLink({
+      targetId: sharedA.id,
+      practiceItem: { kind: "memory-card", id: "shared-card" },
+      relationship: "practises",
+      dimension: "fluency"
+    }, { now: 21 }),
+    createPracticeTargetLink({
+      targetId: sharedB.id,
+      practiceItem: { kind: "memory-card", id: "shared-card" },
+      relationship: "supports",
+      dimension: "understanding"
+    }, { now: 22 })
+  ];
+  const sharedProjection = projectLearningTargetEvidence({
+    targets: [sharedA, sharedB],
+    links: sharedLinks,
+    memoryEvidence: [{
+      id: "memory-shared-1",
+      occurredAt: 50,
+      target: { kind: "card", id: "shared-card" },
+      action: { type: "retrieval" },
+      outcome: { grade: "easy" }
+    }]
+  });
+  const sharedAProfile = getLearningTargetEvidenceProfile(sharedProjection, sharedA.id);
+  const sharedBProfile = getLearningTargetEvidenceProfile(sharedProjection, sharedB.id);
+  equal("one shared Memory event reaches every linked target and dimension",
+    [
+      sharedAProfile.byDimension.retrieval.length,
+      sharedAProfile.byDimension.fluency.length,
+      sharedBProfile.byDimension.understanding.length
+    ],
+    [1, 1, 1]);
+  equal("each shared observation keeps the native Memory grade",
+    [
+      sharedAProfile.byDimension.retrieval[0].nativeEvidence.grade,
+      sharedAProfile.byDimension.fluency[0].nativeEvidence.grade,
+      sharedBProfile.byDimension.understanding[0].nativeEvidence.grade
+    ],
+    ["easy", "easy", "easy"]);
+  equal("one shared event is counted once per target, not per link or dimension",
+    [sharedAProfile.sourceEvidenceCount, sharedBProfile.sourceEvidenceCount],
+    [1, 1]);
+  equal("link observations still count every matched link",
+    [
+      sharedAProfile.associationObservationCount,
+      sharedBProfile.associationObservationCount,
+      sharedProjection.associationObservationCount
+    ],
+    [2, 1, 3]);
+  equal("global source evidence counts the shared event once",
+    sharedProjection.sourceEvidenceCount, 1);
+
+  // Mixed part/question scopes: no mark or scope cross-contamination.
+  const partATarget = createLearningTargetRecord({
+    id: "biology:mixed-part-a",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Mixed part A target"
+  }, { now: 1 });
+  const partABothTarget = createLearningTargetRecord({
+    id: "biology:mixed-part-a-both",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Mixed part A and question target"
+  }, { now: 1 });
+  const wholeTarget = createLearningTargetRecord({
+    id: "biology:mixed-whole",
+    subjectId: "biology",
+    kind: "concept",
+    title: "Mixed whole-question target"
+  }, { now: 1 });
+  const mixedLinks = [
+    createPracticeTargetLink({
+      targetId: partATarget.id,
+      practiceItem: {
+        kind: "exam-question", id: "mixed-question", partId: "a", contentVersion: 2
+      },
+      relationship: "assesses",
+      dimension: "application"
+    }, { now: 30 }),
+    createPracticeTargetLink({
+      targetId: partABothTarget.id,
+      practiceItem: {
+        kind: "exam-question", id: "mixed-question", partId: "a", contentVersion: 2
+      },
+      relationship: "assesses",
+      dimension: "retrieval"
+    }, { now: 31 }),
+    createPracticeTargetLink({
+      targetId: partABothTarget.id,
+      practiceItem: {
+        kind: "exam-question", id: "mixed-question", contentVersion: 2
+      },
+      relationship: "assesses",
+      dimension: "transfer"
+    }, { now: 32 }),
+    createPracticeTargetLink({
+      targetId: wholeTarget.id,
+      practiceItem: {
+        kind: "exam-question", id: "mixed-question", contentVersion: 2
+      },
+      relationship: "assesses",
+      dimension: "understanding"
+    }, { now: 33 })
+  ];
+  const mixedProjection = projectLearningTargetEvidence({
+    targets: [partATarget, partABothTarget, wholeTarget],
+    links: mixedLinks,
+    examEvidence: [{
+      id: "exam-mixed-1",
+      occurredAt: 900,
+      target: { kind: "exam-question", id: "mixed-question" },
+      questionVersion: 2,
+      attempt: { mode: "topic-practice" },
+      timing: { answeringTimeMs: 30000 },
+      outcome: {
+        awardedMarks: 5,
+        availableMarks: 10,
+        scoreRatio: 0.5,
+        confidence: 0.6,
+        markingStatus: "self-marked",
+        markingSource: "official-mark-scheme"
+      },
+      parts: [
+        {
+          partId: "a",
+          awardedMarks: 2,
+          availableMarks: 3,
+          skillIds: ["definition"],
+          lostMarkReasons: []
+        },
+        {
+          partId: "b",
+          awardedMarks: 0,
+          availableMarks: 4,
+          skillIds: ["analysis"],
+          lostMarkReasons: ["no working"]
+        }
+      ]
+    }]
+  });
+  const partATargetProfile = getLearningTargetEvidenceProfile(mixedProjection, partATarget.id);
+  const partABothProfile = getLearningTargetEvidenceProfile(mixedProjection, partABothTarget.id);
+  const wholeTargetProfile = getLearningTargetEvidenceProfile(mixedProjection, wholeTarget.id);
+  equal("part A marks reach only the part-A links",
+    [
+      partATargetProfile.byDimension.application.length,
+      partABothProfile.byDimension.retrieval.length,
+      partABothProfile.byDimension.transfer.length,
+      wholeTargetProfile.byDimension.understanding.length
+    ],
+    [1, 1, 1, 1]);
+  const partAObservation = partATargetProfile.byDimension.application[0];
+  equal("part A observation carries its own marks and part identity",
+    [
+      partAObservation.scope,
+      partAObservation.nativeEvidence.part.partId,
+      partAObservation.nativeEvidence.part.marks.awarded,
+      partAObservation.nativeEvidence.part.marks.available
+    ],
+    ["question-part", "a", 2, 3]);
+  check("part A observation does not adopt whole-question marks",
+    !Object.hasOwn(partAObservation.nativeEvidence, "marks"));
+  equal("part observations expose question-level confidence only as a labelled signal",
+    [
+      partAObservation.nativeEvidence.questionLevelSignals.confidence,
+      Object.hasOwn(partAObservation.nativeEvidence, "confidence")
+    ],
+    [0.6, false]);
+  const bothQuestionObservation = partABothProfile.byDimension.transfer[0];
+  equal("a target linked to both scopes receives one observation per scope",
+    [
+      bothQuestionObservation.scope,
+      bothQuestionObservation.nativeEvidence.marks.awarded,
+      bothQuestionObservation.nativeEvidence.marks.available
+    ],
+    ["question", 5, 10]);
+  check("whole-question observation does not carry part marks",
+    !Object.hasOwn(bothQuestionObservation.nativeEvidence, "part"));
+  equal("a target linked to two scopes still counts the event once",
+    [partABothProfile.sourceEvidenceCount, partABothProfile.associationObservationCount],
+    [1, 2]);
+  const mixedObservations = [
+    ...partATargetProfile.byDimension.application,
+    ...partABothProfile.byDimension.retrieval,
+    ...partABothProfile.byDimension.transfer,
+    ...wholeTargetProfile.byDimension.understanding
+  ];
+  check("no observation leaks the unlinked part B",
+    mixedObservations.every((observation) =>
+      observation.nativeEvidence.part == null ||
+      observation.nativeEvidence.part.partId !== "b"));
+  equal("whole-question marks are not duplicated across part observations",
+    mixedObservations.filter((observation) =>
+      Object.hasOwn(observation.nativeEvidence, "marks")).length, 2);
+  equal("mixed scopes count the single source event once globally",
+    [
+      mixedProjection.sourceEvidenceCount,
+      mixedProjection.associationObservationCount,
+      mixedProjection.targetCount
+    ],
+    [1, 4, 3]);
+
+  // Interleaved Memory and Exam events for one target keep native meanings.
+  const interleaveTarget = createLearningTargetRecord({
+    id: "biology:interleaved",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Interleaved evidence target"
+  }, { now: 1 });
+  const interleaveLinks = [
+    createPracticeTargetLink({
+      targetId: interleaveTarget.id,
+      practiceItem: { kind: "memory-card", id: "interleave-card" },
+      relationship: "practises",
+      dimension: "retention"
+    }, { now: 40 }),
+    createPracticeTargetLink({
+      targetId: interleaveTarget.id,
+      practiceItem: { kind: "exam-question", id: "interleave-question", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "retention"
+    }, { now: 41 }),
+    createPracticeTargetLink({
+      targetId: interleaveTarget.id,
+      practiceItem: { kind: "exam-question", id: "interleave-question", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "application"
+    }, { now: 42 })
+  ];
+  const interleaveProjection = projectLearningTargetEvidence({
+    targets: [interleaveTarget],
+    links: interleaveLinks,
+    memoryEvidence: [
+      {
+        id: "memory-interleave-1",
+        occurredAt: 300,
+        target: { kind: "card", id: "interleave-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "didnt_know", responseTimeMs: 5000 }
+      },
+      {
+        id: "memory-interleave-2",
+        occurredAt: 500,
+        target: { kind: "card", id: "interleave-card" },
+        action: { type: "retrieval" },
+        outcome: { grade: "easy", responseTimeMs: 2000 }
+      }
+    ],
+    examEvidence: [{
+      id: "exam-interleave-1",
+      occurredAt: 100,
+      target: { kind: "exam-question", id: "interleave-question" },
+      questionVersion: 1,
+      attempt: { mode: "topic-practice" },
+      outcome: {
+        awardedMarks: 3,
+        availableMarks: 4,
+        scoreRatio: 0.75,
+        confidence: 0.5,
+        markingStatus: "self-marked",
+        markingSource: "official-mark-scheme"
+      },
+      parts: []
+    }]
+  });
+  const interleaveProfile = getLearningTargetEvidenceProfile(interleaveProjection, interleaveTarget.id);
+  equal("Memory and exam observations share a dimension in chronological order",
+    [
+      interleaveProfile.byDimension.retention.map((observation) => observation.source),
+      interleaveProfile.byDimension.retention.map((observation) => observation.occurredAt)
+    ],
+    [["exam-question", "memory", "memory"], [100, 300, 500]]);
+  equal("interleaved sources keep their own native grading signals",
+    [
+      interleaveProfile.byDimension.retention[0].nativeEvidence.marks.awarded,
+      interleaveProfile.byDimension.retention[0].nativeEvidence.marks.available,
+      interleaveProfile.byDimension.retention[1].nativeEvidence.grade,
+      interleaveProfile.byDimension.retention[2].nativeEvidence.grade
+    ],
+    [3, 4, "didnt_know", "easy"]);
+  check("Memory observations do not acquire exam marks or confidence",
+    interleaveProfile.byDimension.retention.slice(1).every((observation) =>
+      !Object.hasOwn(observation.nativeEvidence, "marks") &&
+      !Object.hasOwn(observation.nativeEvidence, "confidence")));
+  check("exam observations do not acquire Memory grades",
+    !Object.hasOwn(interleaveProfile.byDimension.retention[0].nativeEvidence, "grade"));
+  equal("question confidence stays with the exam observation only",
+    [
+      interleaveProfile.byDimension.application[0].nativeEvidence.confidence,
+      interleaveProfile.byDimension.retention[0].nativeEvidence.confidence
+    ],
+    [0.5, 0.5]);
+  equal("the same exam attempt is projected into each linked dimension once",
+    [
+      interleaveProfile.byDimension.retention.length,
+      interleaveProfile.byDimension.application.length
+    ],
+    [3, 1]);
+  equal("interleaved sources count events once per target",
+    [
+      interleaveProfile.sourceEvidenceCount,
+      interleaveProfile.associationObservationCount,
+      interleaveProjection.sourceEvidenceCount
+    ],
+    [3, 4, 3]);
+
+  // Repeated attempts: attempt history grows, unique items and events do not.
+  const repeatTarget = createLearningTargetRecord({
+    id: "biology:repeated",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Repeated attempts target"
+  }, { now: 1 });
+  const repeatLinks = [
+    createPracticeTargetLink({
+      targetId: repeatTarget.id,
+      practiceItem: { kind: "memory-card", id: "repeat-card" },
+      relationship: "practises",
+      dimension: "retrieval"
+    }, { now: 50 }),
+    createPracticeTargetLink({
+      targetId: repeatTarget.id,
+      practiceItem: { kind: "memory-card", id: "repeat-card" },
+      relationship: "practises",
+      dimension: "fluency"
+    }, { now: 51 }),
+    createPracticeTargetLink({
+      targetId: repeatTarget.id,
+      practiceItem: { kind: "exam-question", id: "repeat-question", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "application"
+    }, { now: 52 })
+  ];
+  const repeatMemory = [1, 2, 3].map((attempt) => ({
+    id: "repeat-memory-" + attempt,
+    occurredAt: 100 * attempt,
+    target: { kind: "card", id: "repeat-card" },
+    action: { type: "retrieval" },
+    outcome: { grade: ["didnt_know", "kinda", "easy"][attempt - 1] }
+  }));
+  const repeatExam = [1, 2].map((attempt) => ({
+    id: "repeat-exam-" + attempt,
+    occurredAt: 300 + 100 * attempt,
+    target: { kind: "exam-question", id: "repeat-question" },
+    questionVersion: 1,
+    attempt: { mode: "topic-practice" },
+    outcome: { awardedMarks: attempt + 1, availableMarks: 5 },
+    parts: []
+  }));
+  const repeatProjection = projectLearningTargetEvidence({
+    targets: [repeatTarget],
+    links: repeatLinks,
+    memoryEvidence: repeatMemory,
+    examEvidence: repeatExam
+  });
+  const repeatProfile = getLearningTargetEvidenceProfile(repeatProjection, repeatTarget.id);
+  equal("repeated attempts remain distinct observations in attempt order",
+    [
+      repeatProfile.byDimension.retrieval.map((observation) => observation.evidenceId),
+      repeatProfile.byDimension.application.map((observation) => observation.evidenceId)
+    ],
+    [["repeat-memory-1", "repeat-memory-2", "repeat-memory-3"],
+     ["repeat-exam-1", "repeat-exam-2"]]);
+  equal("repeated attempts expand observations while source events stay events",
+    [
+      repeatProfile.associationObservationCount,
+      repeatProfile.sourceEvidenceCount,
+      repeatProjection.sourceEvidenceCount,
+      repeatProjection.associationObservationCount
+    ],
+    [8, 5, 5, 8]);
+  const repeatPracticeItems = new Set([
+    ...repeatProfile.byDimension.retrieval,
+    ...repeatProfile.byDimension.fluency,
+    ...repeatProfile.byDimension.application
+  ].map((observation) => JSON.stringify(observation.practiceItem)));
+  equal("repeated attempts do not multiply unique practice items",
+    [repeatPracticeItems.size, repeatProfile.byDimension.retrieval.length +
+      repeatProfile.byDimension.fluency.length +
+      repeatProfile.byDimension.application.length],
+    [2, 8]);
+  equal("source evidence count equals the unique supplied event count",
+    [repeatProjection.sourceEvidenceCount,
+     new Set([...repeatMemory.map((event) => "memory|" + event.id),
+       ...repeatExam.map((event) => "exam-question|" + event.id)]).size],
+    [5, 5]);
+
+  // Unknown dimensions, missing outcome fields and unmarked marks stay unknown.
+  const unknownLinkTarget = createLearningTargetRecord({
+    id: "biology:unknown-link",
+    subjectId: "biology",
+    kind: "concept",
+    title: "Unknown-dimension target"
+  }, { now: 1 });
+  const missingOutcomeTarget = createLearningTargetRecord({
+    id: "biology:missing-outcome",
+    subjectId: "biology",
+    kind: "concept",
+    title: "Missing-outcome target"
+  }, { now: 1 });
+  const unmarkedPartTarget = createLearningTargetRecord({
+    id: "biology:unmarked-part",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Unmarked-part target"
+  }, { now: 1 });
+  const unknownProjection = projectLearningTargetEvidence({
+    targets: [unknownLinkTarget, missingOutcomeTarget, unmarkedPartTarget],
+    links: [
+      createPracticeTargetLink({
+        targetId: unknownLinkTarget.id,
+        practiceItem: { kind: "memory-card", id: "unknown-card" },
+        relationship: "practises"
+      }, { now: 60 }),
+      createPracticeTargetLink({
+        targetId: missingOutcomeTarget.id,
+        practiceItem: { kind: "exam-question", id: "no-outcome-question", contentVersion: 1 },
+        relationship: "assesses",
+        dimension: "transfer"
+      }, { now: 61 }),
+      createPracticeTargetLink({
+        targetId: unmarkedPartTarget.id,
+        practiceItem: {
+          kind: "exam-question", id: "unmarked-part-question", partId: "x", contentVersion: 1
+        },
+        relationship: "assesses",
+        dimension: "understanding"
+      }, { now: 62 })
+    ],
+    memoryEvidence: [{
+      id: "memory-unknown-dimension",
+      occurredAt: 10,
+      target: { kind: "card", id: "unknown-card" },
+      action: { type: "retrieval" },
+      outcome: {}
+    }],
+    examEvidence: [
+      {
+        id: "exam-missing-outcome",
+        occurredAt: null,
+        target: { kind: "exam-question", id: "no-outcome-question" },
+        questionVersion: 1,
+        attempt: {},
+        parts: []
+      },
+      {
+        id: "exam-unmarked-part",
+        occurredAt: 20,
+        target: { kind: "exam-question", id: "unmarked-part-question" },
+        questionVersion: 1,
+        attempt: {},
+        outcome: { markingStatus: "unmarked" },
+        parts: [{ partId: "x", awardedMarks: null, availableMarks: null }]
+      }
+    ]
+  });
+  const unknownLinkProfile = getLearningTargetEvidenceProfile(unknownProjection, unknownLinkTarget.id);
+  const missingOutcomeProfile = getLearningTargetEvidenceProfile(unknownProjection, missingOutcomeTarget.id);
+  const unmarkedPartProfile = getLearningTargetEvidenceProfile(unknownProjection, unmarkedPartTarget.id);
+  equal("a Memory link without a dimension stays unassigned",
+    [
+      unknownLinkProfile.unassigned.length,
+      unknownLinkProfile.unassigned[0].dimension,
+      unknownLinkProfile.unassigned[0].nativeEvidence.grade
+    ],
+    [1, null, null]);
+  check("unassigned Memory evidence invents no exam marks",
+    !Object.hasOwn(unknownLinkProfile.unassigned[0].nativeEvidence, "marks"));
+  const missingOutcomeObservation = missingOutcomeProfile.byDimension.transfer[0];
+  equal("missing outcome fields stay unknown rather than zero",
+    [
+      missingOutcomeObservation.nativeEvidence.marks.awarded,
+      missingOutcomeObservation.nativeEvidence.marks.available,
+      missingOutcomeObservation.nativeEvidence.marks.scoreRatio,
+      missingOutcomeObservation.nativeEvidence.confidence,
+      missingOutcomeObservation.occurredAt
+    ],
+    [null, null, null, null, null]);
+  equal("missing marking metadata is labelled unknown",
+    [
+      missingOutcomeObservation.nativeEvidence.marking.status,
+      missingOutcomeObservation.nativeEvidence.marking.source
+    ],
+    ["unknown", "unknown"]);
+  const unmarkedPartObservation = unmarkedPartProfile.byDimension.understanding[0];
+  equal("an unmarked part keeps null marks instead of zero",
+    [
+      unmarkedPartObservation.nativeEvidence.part.marks.awarded,
+      unmarkedPartObservation.nativeEvidence.part.marks.available,
+      unmarkedPartObservation.nativeEvidence.questionLevelSignals.confidence
+    ],
+    [null, null, null]);
+  equal("unmarked part marking status is preserved",
+    unmarkedPartObservation.nativeEvidence.questionLevelSignals.marking.status,
+    "unmarked");
+  equal("unknown values do not create phantom observations",
+    [
+      unknownProjection.sourceEvidenceCount,
+      unknownProjection.associationObservationCount,
+      unknownProjection.targetCount
+    ],
+    [3, 3, 3]);
+
+  // Deterministic projection across input permutations and same-timestamp ties.
+  const permTargetA = createLearningTargetRecord({
+    id: "biology:perm-a",
+    subjectId: "biology",
+    kind: "concept",
+    title: "Permutation target A"
+  }, { now: 1 });
+  const permTargetB = createLearningTargetRecord({
+    id: "biology:perm-b",
+    subjectId: "biology",
+    kind: "skill",
+    title: "Permutation target B"
+  }, { now: 1 });
+  const permLinks = [
+    createPracticeTargetLink({
+      targetId: permTargetA.id,
+      practiceItem: { kind: "memory-card", id: "perm-card" },
+      relationship: "practises",
+      dimension: "retrieval"
+    }, { now: 70 }),
+    createPracticeTargetLink({
+      targetId: permTargetA.id,
+      practiceItem: { kind: "exam-question", id: "perm-question", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "retrieval"
+    }, { now: 71 }),
+    createPracticeTargetLink({
+      targetId: permTargetA.id,
+      practiceItem: { kind: "exam-question", id: "perm-question", contentVersion: 1 },
+      relationship: "supports"
+    }, { now: 72 }),
+    createPracticeTargetLink({
+      targetId: permTargetB.id,
+      practiceItem: { kind: "memory-card", id: "perm-card" },
+      relationship: "practises",
+      dimension: "understanding"
+    }, { now: 73 }),
+    createPracticeTargetLink({
+      targetId: permTargetB.id,
+      practiceItem: { kind: "exam-question", id: "perm-question", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "application"
+    }, { now: 74 }),
+    createPracticeTargetLink({
+      targetId: permTargetA.id,
+      practiceItem: { kind: "memory-card", id: "perm-card" },
+      relationship: "supports"
+    }, { now: 75 })
+  ];
+  const permMemory1 = {
+    id: "perm-memory-1",
+    occurredAt: 100,
+    target: { kind: "card", id: "perm-card" },
+    action: { type: "retrieval" },
+    outcome: { grade: "easy" }
+  };
+  const permMemory2 = {
+    id: "perm-memory-2",
+    occurredAt: null,
+    target: { kind: "card", id: "perm-card" },
+    action: { type: "retrieval" },
+    outcome: { grade: "didnt_know" }
+  };
+  const permExam1 = {
+    id: "perm-exam-1",
+    occurredAt: 100,
+    target: { kind: "exam-question", id: "perm-question" },
+    questionVersion: 1,
+    attempt: { mode: "topic-practice" },
+    outcome: { awardedMarks: 1, availableMarks: 2, confidence: 0.4 },
+    parts: []
+  };
+  const permBase = projectLearningTargetEvidence({
+    targets: [permTargetA, permTargetB],
+    links: permLinks,
+    memoryEvidence: [permMemory1, permMemory2],
+    examEvidence: [permExam1]
+  });
+  const permReversed = projectLearningTargetEvidence({
+    targets: [permTargetB, permTargetA],
+    links: [...permLinks].reverse(),
+    memoryEvidence: [permMemory2, permMemory1],
+    examEvidence: [permExam1]
+  });
+  const permRotated = projectLearningTargetEvidence({
+    targets: [permTargetA, permTargetB],
+    links: [permLinks[5], permLinks[2], permLinks[4], permLinks[0], permLinks[3], permLinks[1]],
+    memoryEvidence: [permMemory1, permMemory2],
+    examEvidence: [permExam1]
+  });
+  const permProfileA = getLearningTargetEvidenceProfile(permBase, permTargetA.id);
+  equal("permuted input arrays project to identical profiles",
+    JSON.stringify(normalizedProjection(permBase)),
+    JSON.stringify(normalizedProjection(permReversed)));
+  equal("a second input permutation also projects identically",
+    JSON.stringify(normalizedProjection(permBase)),
+    JSON.stringify(normalizedProjection(permRotated)));
+  const permTimedIds = permProfileA.byDimension.retrieval
+    .filter((observation) => observation.occurredAt === 100)
+    .map((observation) => observation.id);
+  equal("same-timestamp observations are ordered by their stable observation id",
+    permTimedIds,
+    [...permTimedIds].sort((left, right) => left.localeCompare(right)));
+  equal("null timestamps sort after timed observations",
+    permProfileA.byDimension.retrieval.map((observation) => observation.occurredAt),
+    [100, 100, null]);
+  equal("unassigned observations keep each source's native shape",
+    [
+      permProfileA.unassigned.length,
+      permProfileA.unassigned.map((observation) => observation.dimension),
+      permProfileA.unassigned.map((observation) => observation.occurredAt),
+      new Set(permProfileA.unassigned.map((observation) => observation.source)).size,
+      permProfileA.unassigned.every((observation) =>
+        observation.source === "memory"
+          ? !Object.hasOwn(observation.nativeEvidence, "marks")
+          : Object.hasOwn(observation.nativeEvidence, "marks"))
+    ],
+    [3, [null, null, null], [100, 100, null], 2, true]);
+  equal("permutation does not change projection counts",
+    [
+      permBase.targetCount,
+      permBase.sourceEvidenceCount,
+      permBase.associationObservationCount
+    ],
+    [2, 3, 9]);
 
   console.log("\nShared learning-target evidence tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
