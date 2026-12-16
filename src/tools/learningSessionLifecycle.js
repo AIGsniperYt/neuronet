@@ -518,7 +518,7 @@ export function stopLearningSession(session, {
     throw new Error("This learning session is already terminal.");
   }
   const timestamp = finiteTime(now, Date.now());
-  const futureObligations = session.futureObligations.slice();
+  let futureObligations = session.futureObligations.slice();
   for (const item of session.items) {
     const reactivation = item.reactivationObligations || [];
     if (reactivation.length) {
@@ -528,16 +528,13 @@ export function stopLearningSession(session, {
           ? "repair-sweep-not-completed"
           : "learning-target-reactivation";
       for (const obligation of reactivation) {
-        const next = appendReactivationObligation(
+        futureObligations = appendReactivationObligation(
           futureObligations,
           item,
           reason,
           timestamp,
           obligation
         );
-        if (next !== futureObligations) {
-          futureObligations.splice(0, futureObligations.length, ...next);
-        }
       }
       continue;
     }
