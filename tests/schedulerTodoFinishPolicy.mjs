@@ -241,6 +241,78 @@ export async function run() {
     assert.equal(returnDay.selectedCount, 1);
   });
 
+  check("equally urgent and important finishes favour tasks with fewer recent responses", () => {
+    const repeatedResponses = [
+      ["2026-12-10", "repeat-1"],
+      ["2026-12-11", "repeat-2"],
+      ["2026-12-13", "repeat-3"]
+    ].map(([localDate, id], index) => ({
+      id,
+      type: "dismissed",
+      at: Date.parse(localDate + "T12:00:00Z") + index,
+      localDate,
+      planId: "older-plan-" + index,
+      policyVersion: 1,
+      suggestedDurationMs: minute(20),
+      deferredUntil: null,
+      completedChildIds: []
+    }));
+    const result = buildSchedulerTodoFinishSuggestions({
+      tasks: [
+        ...historyTasks(),
+        candidateTask("a-repeated", {
+          dueDate: "2026-12-17",
+          importance: 4,
+          schedulerSuggestionEvents: repeatedResponses
+        }),
+        candidateTask("z-fresh", { dueDate: "2026-12-17", importance: 4 })
+      ],
+      sourceTaskIds: ["a-repeated", "z-fresh"],
+      residualWorkloadMs: minute(45),
+      now
+    });
+    assert.equal(result.candidateCount, 2);
+    assert.equal(result.selectedCount, 2);
+    assert.deepEqual(result.suggestions.map((item) => item.taskId), ["z-fresh", "a-repeated"]);
+    assert.deepEqual(result.suggestions.map((item) => item.recentResponseCount), [0, 3]);
+  });
+
+  check("deadline urgency and learner importance remain ahead of response-history fairness", () => {
+    const repeated = [{
+      id: "dismissed-recently",
+      type: "dismissed",
+      at: Date.parse("2026-12-13T12:00:00Z"),
+      localDate: "2026-12-13",
+      planId: "prior-plan",
+      policyVersion: 1,
+      suggestedDurationMs: minute(20),
+      deferredUntil: null,
+      completedChildIds: []
+    }];
+    const result = buildSchedulerTodoFinishSuggestions({
+      tasks: [
+        ...historyTasks(),
+        candidateTask("low-priority-overdue", {
+          dueDate: "2026-12-15",
+          importance: 3,
+          schedulerSuggestionEvents: repeated
+        }),
+        candidateTask("high-priority-tomorrow", {
+          dueDate: "2026-12-17",
+          importance: 5,
+          schedulerSuggestionEvents: repeated
+        })
+      ],
+      sourceTaskIds: ["low-priority-overdue", "high-priority-tomorrow"],
+      residualWorkloadMs: minute(45),
+      now
+    });
+    assert.deepEqual(result.suggestions.map((item) => item.taskId), [
+      "low-priority-overdue",
+      "high-priority-tomorrow"
+    ]);
+  });
+
   check("no residual budget, no source-scope match and limit zero produce no suggestions", () => {
     const tasks = [...historyTasks(), candidateTask("eligible")];
     const none = buildSchedulerTodoFinishSuggestions({
