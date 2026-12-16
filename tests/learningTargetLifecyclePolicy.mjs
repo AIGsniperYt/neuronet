@@ -650,6 +650,131 @@ export async function run() {
     }), /between zero and one/);
   });
 
+  check("same-sitting Memory repair resolves the immediate miss but does not begin consolidation", () => {
+    const result = evaluate(
+      [retrieval],
+      [links[0]],
+      [
+        memoryEvent("same-sitting-missed", "same-sitting", base, "retrieval-card", "didnt_know"),
+        memoryEvent("same-sitting-repair", "same-sitting", base + 60_000, "retrieval-card", "easy")
+      ]
+    );
+    const dimension = profile(result, retrieval.id).dimensionProfiles.retrieval;
+    assert.equal(dimension.phase, "acquisition");
+    assert.equal(dimension.independentSuccessObservationCount, 0);
+    assert.equal(dimension.sameSessionRepairSuccessCount, 1);
+    assert.equal(dimension.successfulSessionCount, 0);
+    assert.equal(dimension.latestComparableOutcomesBySource.memory.classification, "same-session-repair-success");
+    assert.match(dimension.phaseReason, /later separate session/);
+    assert.equal(profile(result, retrieval.id).reactivation.active, false);
+  });
+
+  check("a later separate-session retrieval can begin consolidation after a same-sitting repair", () => {
+    const result = evaluate(
+      [retrieval],
+      [links[0]],
+      [
+        memoryEvent("delayed-repair-miss", "repair-session", base, "retrieval-card", "didnt_know"),
+        memoryEvent("delayed-repair-success", "repair-session", base + 60_000, "retrieval-card", "easy"),
+        memoryEvent("delayed-independent-success", "later-session", base + day, "retrieval-card", "easy")
+      ]
+    );
+    const dimension = profile(result, retrieval.id).dimensionProfiles.retrieval;
+    assert.equal(dimension.phase, "consolidation");
+    assert.equal(dimension.independentSuccessObservationCount, 1);
+    assert.equal(dimension.sameSessionRepairSuccessCount, 1);
+    assert.equal(dimension.successfulSessionCount, 1);
+    assert.equal(dimension.firstSuccessAt, base + day);
+  });
+
+  check("a failed different Memory item does not misclassify a new item's success as repair", () => {
+    const secondLink = memoryLink(retrieval.id, "second-retrieval-card");
+    const result = evaluate(
+      [retrieval],
+      [links[0], secondLink],
+      [
+        memoryEvent("different-item-miss", "multi-item-session", base, "retrieval-card", "didnt_know"),
+        memoryEvent("different-item-success", "multi-item-session", base + 60_000, "second-retrieval-card", "easy")
+      ]
+    );
+    const dimension = profile(result, retrieval.id).dimensionProfiles.retrieval;
+    assert.equal(dimension.phase, "consolidation");
+    assert.equal(dimension.independentSuccessObservationCount, 1);
+    assert.equal(dimension.sameSessionRepairSuccessCount, 0);
+    assert.equal(dimension.successfulSessionCount, 1);
+  });
+
+  check("a same-sitting Memory fluctuation does not create a deterioration trigger", () => {
+    const result = evaluate(
+      [retrieval],
+      [links[0]],
+      [
+        memoryEvent("same-sitting-first-success", "same-session-fluctuation", base, "retrieval-card", "easy"),
+        memoryEvent("same-sitting-later-miss", "same-session-fluctuation", base + 60_000, "retrieval-card", "didnt_know")
+      ]
+    );
+    const row = profile(result, retrieval.id);
+    const dimension = row.dimensionProfiles.retrieval;
+    assert.equal(dimension.phase, "consolidation");
+    assert.equal(dimension.deteriorations.length, 0);
+    assert.equal(row.reactivation.active, false);
+  });
+
+  check("same-sitting repair of a marked exam question part does not count as independent application", () => {
+    const partTarget = target("biology:part-repair");
+    const partLink = examLink(partTarget.id, "part-repair-question", "application", "b");
+    const makePartEvent = (id, occurredAt, exposure, awardedMarks) => examEvent(
+      id,
+      "part-repair-session",
+      occurredAt,
+      "part-repair-question",
+      {
+        exposure,
+        parts: [{ partId: "b", awardedMarks, availableMarks: 4 }]
+      }
+    );
+    const result = evaluate(
+      [partTarget],
+      [partLink],
+      [],
+      [
+        makePartEvent("part-first-miss", base, "unseen", 1),
+        makePartEvent("part-same-sitting-repair", base + 60_000, "previously-seen", 4)
+      ]
+    );
+    const dimension = profile(result, partTarget.id).dimensionProfiles.application;
+    assert.equal(dimension.phase, "acquisition");
+    assert.equal(dimension.independentSuccessObservationCount, 0);
+    assert.equal(dimension.sameSessionRepairSuccessCount, 1);
+    assert.equal(dimension.successfulSessionCount, 0);
+    assert.equal(dimension.latestComparableOutcomesBySource["exam-question"].classification, "same-session-repair-success");
+  });
+
+  check("Memory repair and an unseen Exam success remain separate across target dimensions", () => {
+    const mixedTarget = target("biology:mixed-repair-dimensions");
+    const mixedLinks = [
+      memoryLink(mixedTarget.id, "mixed-repair-card", "retrieval"),
+      examLink(mixedTarget.id, "mixed-repair-question", "application")
+    ];
+    const result = evaluate(
+      [mixedTarget],
+      mixedLinks,
+      [
+        memoryEvent("mixed-memory-miss", "mixed-scheduler-session", base, "mixed-repair-card", "didnt_know"),
+        memoryEvent("mixed-memory-repair", "mixed-scheduler-session", base + 60_000, "mixed-repair-card", "easy")
+      ],
+      [
+        examEvent("mixed-exam-unseen-success", "mixed-scheduler-session", base + 120_000, "mixed-repair-question")
+      ]
+    );
+    const row = profile(result, mixedTarget.id);
+    assert.equal(row.dimensionProfiles.retrieval.phase, "acquisition");
+    assert.equal(row.dimensionProfiles.retrieval.sameSessionRepairSuccessCount, 1);
+    assert.equal(row.dimensionProfiles.application.phase, "consolidation");
+    assert.equal(row.dimensionProfiles.application.independentSuccessObservationCount, 1);
+    assert.equal(row.phase, "acquisition");
+  });
+
   console.log("\nShared learning-target lifecycle tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
