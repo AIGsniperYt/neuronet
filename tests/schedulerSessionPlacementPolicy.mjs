@@ -251,7 +251,55 @@ export async function run() {
     }), /unique local dates/);
   });
 
-  console.log("\nScheduler session placement policy: " + passed + " passed, " + failed + " failed.");
+
+  check("horizon dates are normalised chronologically before today's elapsed-time clipping", () => {
+    const tomorrow = base + 24 * 60 * minute;
+    const snapshot = {
+      timeZone: "Europe/London",
+      days: [
+        {
+          dateKey: "2026-12-17", availabilityDeclared: true,
+          availabilityResolutionBlocked: false, hardAvailableMs: 30 * minute,
+          freeIntervals: [{ startAt: tomorrow, endAt: tomorrow + 30 * minute }]
+        },
+        {
+          dateKey: "2026-12-16", availabilityDeclared: true,
+          availabilityResolutionBlocked: false, hardAvailableMs: 30 * minute,
+          freeIntervals: [{ startAt: base, endAt: base + 30 * minute }]
+        }
+      ]
+    };
+    const result = placeSchedulerSessionsAcrossHorizon({
+      sessions: [session(1, 20), session(2, 20)],
+      availabilitySnapshot: snapshot,
+      dailyCapacityMs: 30 * minute,
+      notBeforeAt: base + 15 * minute
+    });
+    assert.deepEqual(result.placements.map((row) => row.dateKey), [
+      "2026-12-16", "2026-12-17"
+    ]);
+    assert.equal(result.placements[0].startAt, base + 15 * minute);
+    assert.equal(result.placements[1].startAt, tomorrow);
+  });
+
+  check("invalid IANA timezone and zero daily capacity are rejected", () => {
+    const snapshot = {
+      timeZone: "Not/A_Timezone",
+      days: [{ dateKey: "2026-12-16", availabilityDeclared: true,
+        availabilityResolutionBlocked: false, hardAvailableMs: 30 * minute,
+        freeIntervals: [{ startAt: base, endAt: base + 30 * minute }] }]
+    };
+    assert.throws(() => placeSchedulerSessionsAcrossHorizon({
+      sessions: [session(1, 10)], availabilitySnapshot: snapshot,
+      dailyCapacityMs: 20 * minute
+    }), /recognised IANA time zone/);
+    assert.throws(() => placeSchedulerSessionsAcrossHorizon({
+      sessions: [session(1, 10)], availabilitySnapshot: { ...snapshot, timeZone: "Europe/London" },
+      dailyCapacityMs: 0
+    }), /positive duration/);
+  });
+
+  console.log("\nScheduler session placement/carry-over policy: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
 
