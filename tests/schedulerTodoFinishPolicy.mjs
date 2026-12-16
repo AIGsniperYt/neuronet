@@ -124,7 +124,7 @@ export async function run() {
     });
     assert.equal(result.selectedCount, 0);
     assert.deepEqual(result.suggestions, []);
-    assert.match(result.withheldReason, /high-importance due\\/overdue Todo obligation/);
+    assert.ok(result.withheldReason.includes("high-importance due/overdue Todo obligation"));
   });
 
   check("unknown or partially started remaining work is withheld by the effort estimator", () => {
