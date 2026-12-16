@@ -127,6 +127,49 @@ test("the completed attempt atomically persists current card, profile, evidence 
   assert.equal(JSON.stringify(attempts[0]).includes("A private answer"), false);
 });
 
+test("Scheduler availability settings persist in the account profile and ordinary sync payload", async () => {
+  const schedulerAvailability = {
+    policyVersion: 1,
+    timeZone: "Europe/London",
+    weeklyWindows: [{
+      id: "availability-window-1",
+      weekday: 3,
+      startTime: "16:00",
+      endTime: "19:00",
+      source: "learner-declared",
+      confirmed: true
+    }],
+    fixedEvents: [{
+      id: "fixed-event-1",
+      title: "Chemistry lesson",
+      dateKey: "2026-12-16",
+      startTime: "09:00",
+      endTime: "10:00",
+      timeZone: "Europe/London",
+      source: "learner-entered",
+      confirmed: true,
+      disambiguation: null
+    }]
+  };
+  const saved = await db.saveLearnerProfile({
+    ...profileAfter,
+    schedulerAvailability
+  });
+  assert.deepEqual(saved.profile.schedulerAvailability, schedulerAvailability);
+  assert.deepEqual(
+    (await db.getLearnerProfile()).profile.schedulerAvailability,
+    schedulerAvailability
+  );
+
+  const outbox = await db.getSyncOutbox(100);
+  assert.ok(outbox.some((row) =>
+    row.collection === "learnerProfiles" &&
+    row.recordId === "current" &&
+    row.type === "upsert" &&
+    row.payload?.profile?.schedulerAvailability?.fixedEvents?.[0]?.id === "fixed-event-1"
+  ));
+});
+
 test("replaying an identical attempt is idempotent and a conflicting replay rolls back", async () => {
   const evidence = evidenceRecord();
   const targetRecord = cardRecord();
