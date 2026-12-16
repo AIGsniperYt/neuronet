@@ -438,6 +438,12 @@ export async function run() {
       }],
       attempts: [],
       memoryEvidence: lifecycleMemory,
+      allMemoryCards: [{
+        id: "lifecycle-shadow-card",
+        front: "Explain osmosis.",
+        back: "Water moves across a partially permeable membrane.",
+        deck: "Biology"
+      }],
       examScope: { subjectId: "biology", topicIds: ["membranes"] },
       durationEstimateByQuestionId: { "lifecycle-shadow-question": 2 * minute },
       learningTargets: [target],
