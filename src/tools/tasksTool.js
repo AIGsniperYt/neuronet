@@ -7,7 +7,8 @@ import {
   formatDueLabel,
   groupTasks,
   taskBucket,
-  toDateKey
+  toDateKey,
+  normalizeTaskImportance
 } from "./tasksModel.js";
 import {
   addTaskChecklistItem,
@@ -72,6 +73,7 @@ export async function initTasksTool(deps, context = {}) {
     quickTitle: $("tasksQuickTitle"),
     quickRepeat: $("tasksQuickRepeat"),
     quickDue: $("tasksQuickDue"),
+    quickImportance: $("tasksQuickImportance"),
     quickSubject: $("tasksQuickSubject"),
     quickSubmitLabel: $("tasksQuickSubmitLabel"),
     quickRepeatOptions: $("tasksQuickRepeatOptions"),
@@ -188,6 +190,7 @@ export async function initTasksTool(deps, context = {}) {
     const recurring = mode !== "none";
     el.quickAdd?.classList.toggle("recurring", recurring);
     if (el.quickDue) el.quickDue.hidden = recurring;
+    if (el.quickImportance) el.quickImportance.hidden = recurring;
     if (el.quickRepeatOptions) el.quickRepeatOptions.hidden = !recurring;
     if (el.quickWeekdays) el.quickWeekdays.hidden = mode !== "weekly";
     if (el.quickRepeatHint) {
@@ -254,6 +257,7 @@ export async function initTasksTool(deps, context = {}) {
         const task = await addTask({
           title,
           dueDate: String(el.quickDue?.value || ""),
+          importance: normalizeTaskImportance(el.quickImportance?.value),
           subject,
           subjectId: record?.id || ""
         });
@@ -420,6 +424,22 @@ export async function initTasksTool(deps, context = {}) {
       '</details>';
   }
 
+  function taskImportanceOptions(value) {
+    const current = normalizeTaskImportance(value);
+    return [
+      ["", "Unrated"],
+      ["1", "1 · Low"],
+      ["2", "2"],
+      ["3", "3 · Normal"],
+      ["4", "4"],
+      ["5", "5 · High"]
+    ].map(([raw, label]) => {
+      const selected = normalizeTaskImportance(raw) === current;
+      return '<option value="' + raw + '"' + (selected ? " selected" : "") + '>' +
+        escapeHtml(label) + '</option>';
+    }).join("");
+  }
+
   function renderTask(task, todayKey) {
     if (state.editingTaskId === task.id) {
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
@@ -427,6 +447,7 @@ export async function initTasksTool(deps, context = {}) {
           <input class="tasks-field task-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(task.title)}" aria-label="Task title">
           <div class="task-edit-fields">
             <input class="tasks-field" name="dueDate" type="date" value="${escapeHtml(task.dueDate || "")}" aria-label="Due date">
+            <select class="tasks-field" name="importance" aria-label="Task importance">${taskImportanceOptions(task.importance)}</select>
             <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(task.subject)}</select>
             <button type="submit" class="tasks-add-btn">Save</button>
             <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
@@ -438,9 +459,11 @@ export async function initTasksTool(deps, context = {}) {
     const bucket = taskBucket(task, todayKey);
     const subject = subjectLabelFor(task);
     const due = formatDueLabel(task.dueDate, todayKey);
+    const importance = normalizeTaskImportance(task.importance);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
+      importance == null ? "" : `<span class="task-chip">Importance ${importance}/5</span>`,
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
     ].filter(Boolean).join("");
 
@@ -675,6 +698,8 @@ export async function initTasksTool(deps, context = {}) {
           '</span>' +
           '<strong>' + escapeHtml(suggestion.taskTitle) + '</strong>' +
           '<span class="tasks-triage-steps">' + items + '</span>' +
+          (suggestion.importance == null ? "" :
+            '<small>Importance ' + suggestion.importance + '/5 · learner-declared</small>') +
           '<small>About ' + escapeHtml(durationLabel(suggestion.estimatedDurationMs)) +
             ' · based on ' + sampleCount + ' comparable completed steps</small>' +
           (anomalyCount
@@ -942,6 +967,7 @@ export async function initTasksTool(deps, context = {}) {
         ...task,
         title,
         dueDate: String(data.get("dueDate") || ""),
+        importance: normalizeTaskImportance(data.get("importance")),
         subject,
         subjectId: record?.id || ""
       });
