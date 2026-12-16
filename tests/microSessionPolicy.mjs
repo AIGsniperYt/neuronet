@@ -66,6 +66,34 @@ export async function run() {
     assert.equal(plan.estimatedStudyMs, 23 * minute);
   });
 
+  check("session allocation preserves upstream decision order when candidate scores tie", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 10 * minute,
+      sessionTargetMs: 10 * minute,
+      candidates: [
+        {
+          id: "lower-fit-rank",
+          estimatedDurationMs: minute,
+          priorityScore: 45,
+          decisionOrder: 1,
+          dueAt: 1000
+        },
+        {
+          id: "best-fit-rank",
+          estimatedDurationMs: minute,
+          priorityScore: 45,
+          decisionOrder: 0,
+          dueAt: 9000
+        }
+      ]
+    });
+    assert.deepEqual(plan.sessions[0].items.map((item) => item.id), [
+      "best-fit-rank",
+      "lower-fit-rank"
+    ]);
+    assert.deepEqual(plan.sessions[0].items.map((item) => item.decisionOrder), [0, 1]);
+  });
+
   check("session allocation preserves the numerical decision trace for each selected activity", () => {
     const decisionInputs = {
       model: "exam-question-selection",
