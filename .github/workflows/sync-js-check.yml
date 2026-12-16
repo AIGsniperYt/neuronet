@@ -128,6 +128,14 @@ jobs:
           node --input-type=module --check < src/tools/mixedLearningSessionPolicy.js
           node --input-type=module --check < src/tools/learningSessionLifecycle.js
           node --input-type=module --check < src/tools/schedulerTool.js
+          node --input-type=module --check < src/tools/schedulerTodoFinishPolicy.js
+          node --input-type=module --check < src/tools/taskSuggestionResponseModel.js
+          node --input-type=module --check < src/tools/taskEffortPolicy.js
+          node --input-type=module --check < src/tools/tasksModel.js
+          node --input-type=module --check < src/tools/tasksTool.js
+          node --input-type=module --check < tests/taskSuggestionResponseModel.mjs
+          node --input-type=module --check < tests/schedulerTodoFinishPolicy.mjs
+          node --check tests/task-suggestion-response-storage.test.mjs
           node --input-type=module --check < src/tools/retentionCalibrationPolicy.js
           node --input-type=module --check < tests/retentionCalibrationPolicy.mjs
           node --input-type=module --check < tests/learningAllocationSimulation.mjs
