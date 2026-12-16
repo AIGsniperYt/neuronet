@@ -2,6 +2,16 @@
 // Candidate priority is supplied by the wider learning planner; this module
 // packs mixed learning activities without assuming that every item is a card.
 
+export const DAILY_CAPACITY_ESTIMATION_POLICY_VERSION = 2;
+
+function median(sortedValues) {
+  if (!sortedValues.length) return null;
+  const middle = Math.floor(sortedValues.length / 2);
+  return sortedValues.length % 2
+    ? sortedValues[middle]
+    : (sortedValues[middle - 1] + sortedValues[middle]) / 2;
+}
+
 function finiteNonNegative(value) {
   if (value == null || value === "") return null;
   const n = Number(value);
@@ -50,20 +60,33 @@ export function resolveDailyStudyBudget({
     .map(sample => finiteNonNegative(typeof sample === "number" ? sample : sample?.productiveStudyMs))
     .filter(value => value !== null && value > 0);
   const sorted = validHistory.slice().sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  const historicalMedian = sorted.length === 0 ? null
-    : (sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+  const historicalMedian = median(sorted);
+  const historicalMedianAbsoluteDeviation = historicalMedian === null
+    ? null
+    : median(sorted.map((value) => Math.abs(value - historicalMedian)).sort((a, b) => a - b));
+  const capacityVariabilityRatio = historicalMedian > 0 && historicalMedianAbsoluteDeviation !== null
+    ? historicalMedianAbsoluteDeviation / historicalMedian
+    : null;
   const requiredHistory = Math.max(1, Math.floor(Number(minHistoryDays) || 4));
   const enoughHistory = sorted.length >= requiredHistory;
+  const capacityStabilityFactor = enoughHistory && capacityVariabilityRatio !== null
+    ? 1 / (1 + capacityVariabilityRatio)
+    : null;
   const parsedStretch = Number(stretchRatio);
   const stretch = Number.isFinite(parsedStretch) ? Math.max(0, Math.min(1, parsedStretch)) : 0.2;
+  // The MAD-based stability factor only tempers the discretionary uplift above
+  // the robust median. It never overrides reported availability or the later
+  // essential-work floor.
+  const effectiveStretchRatio = enoughHistory
+    ? stretch * (capacityStabilityFactor ?? 1)
+    : stretch;
 
   let suggestedStudyMs = null;
   let basis = "unavailable";
   if (reported !== null && enoughHistory && historicalMedian !== null) {
     suggestedStudyMs = Math.min(
       reported,
-      historicalMedian + (reported - Math.min(reported, historicalMedian)) * stretch
+      historicalMedian + (reported - Math.min(reported, historicalMedian)) * effectiveStretchRatio
     );
     basis = "reported-availability-with-observed-capacity";
   } else if (reported !== null) {
@@ -75,8 +98,13 @@ export function resolveDailyStudyBudget({
   }
 
   return {
+    capacityPolicyVersion: DAILY_CAPACITY_ESTIMATION_POLICY_VERSION,
     selfReportedAvailableMs: reported,
     historicalMedianMs: historicalMedian,
+    historicalMedianAbsoluteDeviationMs: historicalMedianAbsoluteDeviation,
+    capacityVariabilityRatio,
+    capacityStabilityFactor,
+    effectiveStretchRatio: enoughHistory ? effectiveStretchRatio : null,
     historyDays: sorted.length,
     suggestedStudyMs: suggestedStudyMs === null ? null : Math.round(suggestedStudyMs),
     basis,
