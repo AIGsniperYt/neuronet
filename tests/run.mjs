@@ -29,6 +29,7 @@ import { run as runDailyWorkloadSelectionPolicy } from "./dailyWorkloadSelection
 import { run as runTodoEssentialWorkloadPolicy } from "./todoEssentialWorkloadPolicy.mjs";
 import { run as runSchedulerTodoFinishPolicy } from "./schedulerTodoFinishPolicy.mjs";
 import { run as runTaskSuggestionResponseModel } from "./taskSuggestionResponseModel.mjs";
+import { run as runCommitmentWorkloadPolicy } from "./commitmentWorkloadPolicy.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -93,6 +94,7 @@ async function main() {
     { name: "todoEssentialWorkloadPolicy", fn: runTodoEssentialWorkloadPolicy },
     { name: "schedulerTodoFinishPolicy", fn: runSchedulerTodoFinishPolicy },
     { name: "taskSuggestionResponseModel", fn: runTaskSuggestionResponseModel },
+    { name: "commitmentWorkloadPolicy", fn: runCommitmentWorkloadPolicy },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
