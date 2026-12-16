@@ -82,6 +82,8 @@ export function buildSchedulerHorizonDayPlans({
     if (!placement || !Array.isArray(placement.placements) || !Array.isArray(placement.deferred)) {
       throw new TypeError("The day placement callback must return placements and deferred arrays.");
     }
+    dayPlan.sessionPlacement = placement;
+    dayPlan.availabilityDay = day;
     const placementByIndex = new Map(placement.placements.map((row) => [row.sessionIndex, row]));
     const deferredByIndex = new Map(placement.deferred.map((row) => [row.sessionIndex, row]));
     const plannedSessionCount = dayPlan.sessions.length;
