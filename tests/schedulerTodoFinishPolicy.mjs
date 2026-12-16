@@ -129,6 +129,21 @@ export async function run() {
     assert.ok(result.withheldReason.includes("high-importance due/overdue Todo obligation"));
   });
 
+  check("optional Todo finishes are withheld while a due recurring commitment remains unestimated", () => {
+    const tasks = [...historyTasks(), candidateTask("eligible")];
+    const result = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["eligible"],
+      residualWorkloadMs: minute(30),
+      unestimatedEssentialCommitmentCount: 1,
+      now
+    });
+    assert.equal(result.selectedCount, 0);
+    assert.equal(result.unestimatedEssentialCommitmentCount, 1);
+    assert.deepEqual(result.suggestions, []);
+    assert.ok(result.withheldReason.includes("recurring commitment scheduled for today"));
+  });
+
   check("unknown or partially started remaining work is withheld by the effort estimator", () => {
     const tasks = [
       ...historyTasks(),
