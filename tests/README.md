@@ -19,6 +19,7 @@
 - `python tests/browser/learning_targets.py` — real-browser target creation, explicit Memory/question-part mapping, native evidence dimensions and deletion without source-data loss.
 - \`python tests/browser/account_lifecycle.py\` — real-browser account lifecycle, exam capture/timed attempt/marking, Scheduler exam-only and mixed Memory sessions, reload/pause/resume, Scheduler stop-to-future-obligation reallocation, outcome export, account isolation and interrupted-restore recovery.
 - `node tests/taskChecklistModel.mjs` — checklist child identity/completion, work-interval lifecycle, learner confirmation, interruption recovery and append-only timing events.
+- `node tests/dailyWorkloadSelectionPolicy.mjs` — recommended workload remains the default; explicit stretch opt-in is honoured only when readiness, evidence, useful demand, hard availability and diminishing-efficiency gates pass.
 - `node tests/taskEffortPolicy.mjs` — explicit comparison cohorts, median/MAD effort estimates, anomaly retention, estimate abstention and small-finish triage recommendations.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
