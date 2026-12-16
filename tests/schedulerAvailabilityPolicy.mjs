@@ -3,6 +3,7 @@ import {
   SCHEDULER_AVAILABILITY_POLICY_VERSION,
   normalizeSchedulerAvailability,
   resolveSchedulerLocalDateTime,
+  schedulerLocalDateKeyAt,
   buildSchedulerAvailabilitySnapshot
 } from "../src/tools/schedulerAvailabilityPolicy.js";
 
@@ -51,6 +52,13 @@ function check(name, fn) {
 }
 
 export async function run() {
+  check("the Scheduler local date follows the configured IANA zone at UTC day boundaries", () => {
+    const instant = Date.parse("2026-12-16T00:30:00Z");
+    assert.equal(schedulerLocalDateKeyAt(instant, "Europe/London"), "2026-12-16");
+    assert.equal(schedulerLocalDateKeyAt(instant, "America/Los_Angeles"), "2026-12-15");
+    assert.equal(schedulerLocalDateKeyAt(instant, "Asia/Tokyo"), "2026-12-16");
+  });
+
   check("configuration normalises weekly windows and only learner-confirmed fixed events", () => {
     const result = normalizeSchedulerAvailability(config({
       fixedEvents: [fixedEvent("one")]
