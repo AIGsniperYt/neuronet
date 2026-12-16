@@ -242,7 +242,7 @@ export async function run() {
           { id: "bad-stop", type: "stopped", occurredAt: 2_000, rawElapsedMs: 1_000 }
         ]
       }]
-    }]), /final work event must match/);
+    }]), /work event sequence must match/);
   });
 
   check("work-interval event IDs must be unique", () => {
@@ -255,10 +255,12 @@ export async function run() {
         stoppedAt: null,
         rawElapsedMs: null,
         confirmedDurationMs: null,
-        status: "active",
+        status: "interrupted",
+        interruptedAt: 2_000,
+        interruptionReason: "duplicate-event-test",
         events: [
           { id: "same-event", type: "started", occurredAt: 1_000 },
-          { id: "same-event", type: "started", occurredAt: 2_000 }
+          { id: "same-event", type: "interrupted", occurredAt: 2_000, reason: "duplicate-event-test" }
         ]
       }]
     }]), /event IDs must be unique/);
