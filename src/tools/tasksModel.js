@@ -16,6 +16,14 @@ export function toDateKey(date = new Date()) {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
+// Importance is an explicit learner judgement, not inferred from the title,
+ // deadline, subject or amount of work. Blank/invalid values stay unknown.
+export function normalizeTaskImportance(value) {
+  if (value == null || value === "") return null;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 1 && number <= 5 ? number : null;
+}
+
 export function taskBucket(task, todayKey = toDateKey()) {
   if (task?.done) return "done";
   const dueDate = String(task?.dueDate || "");
