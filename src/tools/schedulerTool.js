@@ -8,6 +8,7 @@ import {
 import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
 import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
+import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -518,6 +519,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       parts.push(plan.candidateCounts.todoEssentialSignals +
         " urgent high-importance Todo obligation(s) shown as unestimated essentials; not timed");
     }
+    if (plan.todoFinishSuggestions?.selectedCount) {
+      parts.push(plan.todoFinishSuggestions.selectedCount + " separate Todo small-finish suggestion(s) · ~" +
+        durationLabel(plan.todoFinishSuggestions.reservedDurationMs));
+    }
     if (plan.candidateCounts.deferred) parts.push(plan.candidateCounts.deferred + " deferred");
     el.planSummary.innerHTML = parts.map((part) =>
       '<span class="scheduler-stat">' + escapeHtml(part) + "</span>"
@@ -651,6 +656,55 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             renderEssentialWorkTrace(item) +
             renderDecisionTrace(item);
         }).join("") + "</article>");
+    }
+    const todoFinishSuggestions = plan.todoFinishSuggestions;
+    if (todoFinishSuggestions?.suggestions?.length) {
+      const suggestions = todoFinishSuggestions.suggestions.map((suggestion) => {
+        const detail = [
+          suggestion.dueDate ? "Due " + suggestion.dueDate : "No due date",
+          suggestion.importance == null ? "Importance unrated" : "Importance " + suggestion.importance + "/5",
+          "~" + durationLabel(suggestion.estimatedDurationMs)
+        ].join(" · ");
+        const sampleCounts = suggestion.sampleCounts || [];
+        const sampleDetail = sampleCounts.length
+          ? "Based on " + sampleCounts.join(" / ") +
+            " learner-confirmed comparable completions per remaining step."
+          : "Based on learner-confirmed comparable completions.";
+        const anomalies = (suggestion.anomalyCounts || []).reduce((sum, count) => sum + Number(count || 0), 0);
+        const steps = (suggestion.remainingItems || []).map((item) =>
+          escapeHtml(item.title || "Untitled checklist step") + " · ~" +
+          escapeHtml(durationLabel(item.estimatedDurationMs))
+        ).join(" · ");
+        return '<div class="scheduler-session-item"><strong>' +
+          escapeHtml(suggestion.taskTitle || "Todo task") + '</strong><span>' +
+          escapeHtml(detail) + '</span></div>' +
+          (steps ? '<div class="scheduler-note">' + steps + '</div>' : '') +
+          '<div class="scheduler-note">' + escapeHtml(suggestion.reason) + " " +
+          escapeHtml(sampleDetail) +
+          (anomalies ? " " + anomalies + " anomalous observation(s) were excluded from the estimate." : "") +
+          '</div>';
+      }).join("");
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Suggested Todo finishes</strong>' +
+        '<span class="scheduler-chip">Separate from learning sessions</span></div>' +
+        '<div class="scheduler-note">These reliable small-finish suggestions fit within ' +
+        escapeHtml(durationLabel(todoFinishSuggestions.residualWorkloadMs)) +
+        " remaining in the selected workload target after planned learning sessions. They are not calendar slots and are not completed automatically.</div>" +
+        suggestions +
+        '<div class="scheduler-note">Estimated Todo effort: ~' +
+        escapeHtml(durationLabel(todoFinishSuggestions.reservedDurationMs)) +
+        " · " + escapeHtml(durationLabel(todoFinishSuggestions.remainingWorkloadMs)) +
+        " workload headroom remains.</div></article>"
+      );
+    } else if (todoFinishSuggestions?.withheldReason &&
+        todoFinishSuggestions.scopedTaskCount > 0 &&
+        todoFinishSuggestions.candidateCount === 0 &&
+        todoFinishSuggestions.unestimatedEssentialTodoCount === 0) {
+      blocks.push(
+        '<div class="scheduler-note">' +
+        escapeHtml(todoFinishSuggestions.withheldReason) +
+        '</div>'
+      );
     }
     if (plan.deferred.length) {
       blocks.push('<article class="scheduler-session-card"><strong>Deferred by available time</strong>' +
@@ -1311,6 +1365,21 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       now
     });
     plan.sourceAdapterSummary = sourceAdapterSummary;
+    const visibleTodoTaskIds = (sourceSnapshot.todo.tasks || [])
+      .map((task) => String(task.sourceId));
+    const scopedCanonicalTodoTasks = state.tasks.filter((task) =>
+      visibleTodoTaskIds.includes(String(task.id))
+    );
+    const residualWorkloadMs = Math.max(0,
+      Number(plan.dailyStudyBudgetMs || 0) - Number(plan.estimatedStudyMs || 0));
+    plan.todoFinishSuggestions = buildSchedulerTodoFinishSuggestions({
+      tasks: scopedCanonicalTodoTasks,
+      sourceTaskIds: visibleTodoTaskIds,
+      residualWorkloadMs,
+      unestimatedEssentialTodoCount: plan.todoEssentialWorkload?.candidateCount || 0,
+      now,
+      limit: 2
+    });
 
     const planId = crypto.randomUUID();
     const saved = [];
@@ -1350,6 +1419,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null,
               essentialWorkClassifier: plan.essentialWorkPolicy?.policyVersion ?? null,
               todoEssentialWorkload: plan.todoEssentialWorkload?.policyVersion ?? null,
+              schedulerTodoFinishSuggestions: plan.todoFinishSuggestions?.policyVersion ?? null,
+              taskEffort: plan.todoFinishSuggestions?.effortPolicyVersion ?? null,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
@@ -1361,6 +1432,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               policyVersion: plan.todoEssentialWorkload?.policyVersion ?? null,
               candidateCount: plan.todoEssentialWorkload?.candidateCount ?? 0,
               candidateIds: (plan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+            },
+            todoFinishSuggestionSummary: {
+              policyVersion: plan.todoFinishSuggestions?.policyVersion ?? null,
+              effortPolicyVersion: plan.todoFinishSuggestions?.effortPolicyVersion ?? null,
+              selectedCount: plan.todoFinishSuggestions?.selectedCount ?? 0,
+              reservedDurationMs: plan.todoFinishSuggestions?.reservedDurationMs ?? 0,
+              selectedTaskIds: (plan.todoFinishSuggestions?.suggestions || []).map((item) => item.taskId)
             },
             budgetSnapshot: { ...plan.budget },
             workloadSelection: {
