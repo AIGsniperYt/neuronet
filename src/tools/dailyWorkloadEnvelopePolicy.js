@@ -74,6 +74,7 @@ export function resolveDailyWorkloadEnvelope({
   const seen = new Set();
   const validCandidates = [];
   let unestimatedCandidateCount = 0;
+  const unestimatedEssentialIds = [];
   for (const candidate of candidates) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
       throw new TypeError("Every workload candidate must be an object.");
@@ -98,7 +99,6 @@ export function resolveDailyWorkloadEnvelope({
     });
   }
 
-  const unestimatedEssentialIds = [];
   for (const candidate of unestimatedCandidates) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
       throw new TypeError("Every unestimated workload candidate must be an object.");
