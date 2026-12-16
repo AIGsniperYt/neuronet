@@ -10,6 +10,7 @@ import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
+import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import {
@@ -120,6 +121,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getAllQuotes,
     getAllCues,
     getAllTasks,
+    addTask,
     getAllCommitments,
     getTimerHistory,
     getAllExamQuestions,
@@ -210,6 +212,43 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         if (!state.disposed && el.status?.isConnected) el.status.textContent = "";
       }, 4200);
     }
+  }
+
+  async function recordTodoSuggestionResponse(taskId, type, suggestion) {
+    if (typeof addTask !== "function") {
+      throw new Error("Task updates are unavailable; no suggestion response was recorded.");
+    }
+    const task = state.tasks.find((item) => String(item.id) === String(taskId));
+    if (!task || task.done) {
+      throw new Error("That Todo task is no longer open. Refresh the Scheduler plan.");
+    }
+    const at = Date.now();
+    const localDate = toDateKey(at);
+    let deferredUntil = null;
+    if (type === "deferred") {
+      const nextDay = new Date(at);
+      nextDay.setDate(nextDay.getDate() + 1);
+      deferredUntil = toDateKey(nextDay);
+    }
+    const event = {
+      id: crypto.randomUUID(),
+      type,
+      at,
+      localDate,
+      planId: state.latestPlan?.planId || null,
+      policyVersion: state.latestPlan?.todoFinishSuggestions?.policyVersion || 1,
+      suggestedDurationMs: Number(suggestion?.estimatedDurationMs) > 0
+        ? Number(suggestion.estimatedDurationMs)
+        : null,
+      deferredUntil
+    };
+    const schedulerSuggestionEvents = appendTaskSuggestionResponseEvent(
+      task.schedulerSuggestionEvents || [],
+      event
+    );
+    const saved = await addTask({ ...task, schedulerSuggestionEvents });
+    state.tasks = state.tasks.map((item) => item.id === saved.id ? saved : item);
+    return saved;
   }
 
   function durationLabel(value) {
@@ -675,15 +714,22 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           escapeHtml(item.title || "Untitled checklist step") + " · ~" +
           escapeHtml(durationLabel(item.estimatedDurationMs))
         ).join(" · ");
-        return '<div class="scheduler-session-item"><strong>' +
+        return '<div class="scheduler-todo-suggestion" data-task-id="' +
+          escapeHtml(suggestion.taskId) + '">' +
+          '<div class="scheduler-session-item"><strong>' +
           escapeHtml(suggestion.taskTitle || "Todo task") + '</strong><span>' +
           escapeHtml(detail) + '</span></div>' +
           (steps ? '<div class="scheduler-note">' + steps + '</div>' : '') +
           '<div class="scheduler-note">' + escapeHtml(suggestion.reason) + " " +
           escapeHtml(sampleDetail) +
           (anomalies ? " " + anomalies + " anomalous observation(s) were excluded from the estimate." : "") +
-          '</div><div class="scheduler-actions"><button type="button" class="scheduler-btn subtle" data-action="open-todo-task" data-task-id="' +
-          escapeHtml(suggestion.taskId) + '">Open in Tasks</button></div>';
+          '</div><div class="scheduler-actions">' +
+          '<button type="button" class="scheduler-btn subtle" data-action="open-todo-task" data-task-id="' +
+          escapeHtml(suggestion.taskId) + '">Open in Tasks</button>' +
+          '<button type="button" class="scheduler-btn subtle" data-action="defer-todo-task" data-task-id="' +
+          escapeHtml(suggestion.taskId) + '">Defer until tomorrow</button>' +
+          '<button type="button" class="scheduler-btn subtle" data-action="dismiss-todo-task" data-task-id="' +
+          escapeHtml(suggestion.taskId) + '">Dismiss today</button></div></div>';
       }).join("");
       blocks.push(
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Suggested Todo finishes</strong>' +
@@ -1872,14 +1918,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!button) return;
     const action = button.dataset.action;
     try {
-      if (action === "open-todo-task") {
+      if (["open-todo-task", "defer-todo-task", "dismiss-todo-task"].includes(action)) {
         const taskId = String(button.dataset.taskId || "");
-        const visibleTaskIds = new Set((state.tasks || []).map((task) => String(task.id)));
-        if (!taskId || !visibleTaskIds.has(taskId)) {
-          setStatus("That Todo task is no longer available. Refresh the plan.", true);
+        const suggestion = state.latestPlan?.todoFinishSuggestions?.suggestions
+          ?.find((item) => String(item.taskId) === taskId);
+        if (!taskId || !suggestion) {
+          setStatus("That Todo suggestion is no longer part of the current plan.", true);
           return;
         }
-        await openTool("tasks", { taskId, source: "scheduler-todo-suggestion" });
+        const responseType = action === "open-todo-task"
+          ? "opened"
+          : action === "defer-todo-task" ? "deferred" : "dismissed";
+        await recordTodoSuggestionResponse(taskId, responseType, suggestion);
+        button.closest(".scheduler-todo-suggestion")?.remove();
+        if (responseType === "opened") {
+          await openTool("tasks", { taskId, source: "scheduler-todo-suggestion" });
+        } else if (responseType === "deferred") {
+          setStatus("Todo suggestion deferred until tomorrow. The task itself was not changed.");
+        } else {
+          setStatus("Todo suggestion dismissed for today. The task itself was not changed.");
+        }
         return;
       }
       if (action === "resume") await selectSession(button.dataset.sessionId, { start: true });
