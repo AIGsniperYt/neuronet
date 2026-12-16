@@ -198,6 +198,62 @@ export async function run() {
     assert.equal(result.exclusions[0].reason, "nonexistent-local-time");
   });
 
+  check("an unresolved confirmed fixed event fails closed for that day's permitted windows", () => {
+    const result = buildSchedulerAvailabilitySnapshot({
+      availability: config({
+        weeklyWindows: [{
+          id: id("sunday-window"),
+          weekday: 0,
+          startTime: "00:30",
+          endTime: "03:00"
+        }],
+        fixedEvents: [fixedEvent("ambiguous-hard-block", {
+          dateKey: "2026-10-25",
+          startTime: "01:30",
+          endTime: "02:30"
+        })]
+      }),
+      startDateKey: "2026-10-25",
+      horizonDays: 1
+    });
+    assert.equal(result.today.unresolvedFixedEventCount, 1);
+    assert.equal(result.today.availabilityResolutionBlocked, true);
+    assert.equal(result.today.hardAvailableMs, 0);
+    assert.equal(result.today.hardBlockedMs, null);
+    assert.deepEqual(result.today.freeIntervals, []);
+  });
+
+  check("a learner-selected repeated-time occurrence restores the confirmed fixed-event subtraction", () => {
+    const result = buildSchedulerAvailabilitySnapshot({
+      availability: config({
+        weeklyWindows: [{
+          id: id("sunday-window"),
+          weekday: 0,
+          startTime: "00:30",
+          endTime: "03:00"
+        }],
+        fixedEvents: [fixedEvent("ambiguous-hard-block", {
+          dateKey: "2026-10-25",
+          startTime: "01:30",
+          endTime: "02:30",
+          disambiguation: "later"
+        })]
+      }),
+      startDateKey: "2026-10-25",
+      horizonDays: 1
+    });
+    assert.equal(result.today.unresolvedFixedEventCount, 0);
+    assert.equal(result.today.availabilityResolutionBlocked, false);
+    assert.ok(result.today.hardAvailableMs > 0);
+    assert.equal(result.today.hardBlockedMs, 60 * 60_000);
+  });
+
+  check("fixed events must share the Scheduler availability timezone", () => {
+    assert.throws(() => normalizeSchedulerAvailability(config({
+      fixedEvents: [fixedEvent("other-zone", { timeZone: "America/Los_Angeles" })]
+    })), /must match the Scheduler availability time zone/);
+  });
+
   check("DST repeated times require explicit earlier/later disambiguation", () => {
     const repeated = resolveSchedulerLocalDateTime("2026-10-25", "01:30", "Europe/London");
     assert.equal(repeated.length, 2);
