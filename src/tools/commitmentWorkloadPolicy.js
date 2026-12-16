@@ -1,6 +1,7 @@
 import { formatCadence } from "./commitmentsModel.js";
 
 export const COMMITMENT_WORKLOAD_POLICY_VERSION = 1;
+export const COMMITMENT_LOOKAHEAD_DAYS = 7;
 
 function text(value) {
   return value == null ? "" : String(value).trim();
@@ -116,7 +117,6 @@ export function projectCommitmentWorkload({ occurrences = [], todayKey } = {}) {
     a.sourceId.localeCompare(b.sourceId)
   );
 
-  const scheduledTodayCount = dueToday.length + completedTodayCount + skippedTodayCount;
   return {
     policyVersion: COMMITMENT_WORKLOAD_POLICY_VERSION,
     todayKey,
