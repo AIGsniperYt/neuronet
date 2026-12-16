@@ -156,6 +156,23 @@ export function placeSchedulerSessionsAcrossHorizon({
   } catch {
     throw new TypeError("timeZone must be a recognised IANA time zone.");
   }
+  if (!sessions.length) {
+    const firstDay = [...availabilitySnapshot.days].sort((left, right) =>
+      String(left?.dateKey || "").localeCompare(String(right?.dateKey || ""))
+    )[0];
+    return {
+      policyVersion: SCHEDULER_SESSION_PLACEMENT_POLICY_VERSION,
+      status: "no-sessions",
+      dateKey: firstDay?.dateKey || null,
+      timeZone,
+      capacityBasis: "today-selected-daily-budget-as-provisional-future-day-ceiling",
+      placements: [],
+      deferred: [],
+      daySummaries: [],
+      futureDaysUsed: 0,
+      todayHadWindows: false
+    };
+  }
   const dailyCapacity = positiveDuration(dailyCapacityMs);
   if (dailyCapacity === null) {
     throw new TypeError("dailyCapacityMs must be a finite positive duration.");
