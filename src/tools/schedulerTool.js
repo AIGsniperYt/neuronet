@@ -1937,10 +1937,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     })).filter((item) => item.itemIds.length);
 
     const deferredByItem = new Map();
-    for (const item of [...plan.deferred, ...horizonPlan.entries.flatMap((entry) =>
-      (entry.dayPlan.deferred || []).map((candidate) => ({
+    for (const item of [...plan.deferred, ...horizonPlan.dayPlans.flatMap(({ day, dayPlan }) =>
+      (dayPlan.deferred || []).map((candidate) => ({
         ...candidate,
-        dateKey: entry.day.dateKey
+        dateKey: day.dateKey
       }))
     )]) {
       const id = String(item.id || item.sourceId || "");
@@ -1948,7 +1948,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       if (!deferredByItem.has(id)) deferredByItem.set(id, { ...item });
     }
     const unestimatedByItem = new Map();
-    for (const item of [ ...plan.unestimated, ...horizonPlan.entries.flatMap((entry) => entry.dayPlan.unestimated || []) ]) {
+    for (const item of [ ...plan.unestimated, ...horizonPlan.dayPlans.flatMap(({ dayPlan }) => dayPlan.unestimated || []) ]) {
       const id = String(item.id || item.sourceId || "");
       if (id && !finalAssignedItemIds.has(id) && !unestimatedByItem.has(id)) {
         unestimatedByItem.set(id, { ...item });
