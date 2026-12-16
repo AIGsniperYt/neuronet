@@ -413,6 +413,143 @@ export async function run() {
     assert.equal(actualOrder[1], "memory:mapped-fallback-card");
   });
 
+  check("explicit learner selection and unfinished work drive their exact mapped actions", () => {
+    const selectedTarget = createLearningTargetRecord({
+      id: "biology:explicit-selection",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Cell membranes"
+    }, { now: 1 });
+    const selectedLinks = ["selected-card", "ordinary-card"].map((id, index) =>
+      createPracticeTargetLink({
+        targetId: selectedTarget.id,
+        practiceItem: { kind: "memory-card", id },
+        relationship: "supports",
+        dimension: null
+      }, { now: index + 2 })
+    );
+    const selectedPlan = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        { id: "selected-card", kind: "flashcard", estimatedDurationMs: minute, userSelected: true },
+        { id: "ordinary-card", kind: "flashcard", estimatedDurationMs: minute }
+      ],
+      learningTargets: [selectedTarget],
+      learningTargetLinks: selectedLinks,
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const selectedRows = selectedPlan.targetPriority.candidateOrdering;
+    const selected = selectedRows.find((row) => row.candidateId === "memory:selected-card");
+    const ordinary = selectedRows.find((row) => row.candidateId === "memory:ordinary-card");
+    assert.equal(selected.factors.find((factor) => factor.name === "userSelected").contribution, 100);
+    assert.equal(ordinary.factors.find((factor) => factor.name === "userSelected").contribution, 0);
+    assert.equal(selectedPlan.sessions.flatMap((session) => session.items)[0].id, "memory:selected-card");
+
+    const obligationTarget = createLearningTargetRecord({
+      id: "biology:unfinished-action",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Active transport"
+    }, { now: 10 });
+    const obligationLinks = ["owed-card", "ordinary-card"].map((id, index) =>
+      createPracticeTargetLink({
+        targetId: obligationTarget.id,
+        practiceItem: { kind: "memory-card", id },
+        relationship: "supports",
+        dimension: null
+      }, { now: index + 11 })
+    );
+    const obligationPlan = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        { id: "owed-card", kind: "flashcard", estimatedDurationMs: minute, futureObligation: true },
+        { id: "ordinary-card", kind: "flashcard", estimatedDurationMs: minute }
+      ],
+      learningTargets: [obligationTarget],
+      learningTargetLinks: obligationLinks,
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const obligationRows = obligationPlan.targetPriority.candidateOrdering;
+    const owed = obligationRows.find((row) => row.candidateId === "memory:owed-card");
+    const notOwed = obligationRows.find((row) => row.candidateId === "memory:ordinary-card");
+    assert.equal(owed.factors.find((factor) => factor.name === "futureObligation").contribution, 125);
+    assert.equal(notOwed.factors.find((factor) => factor.name === "futureObligation").contribution, 0);
+    assert.equal(obligationPlan.sessions.flatMap((session) => session.items)[0].id, "memory:owed-card");
+  });
+
+  check("low-confidence and application-gap priority remain scoped to their mapped exam dimensions", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:dimension-scope",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Membrane transport"
+    }, { now: 1 });
+    const confidenceLink = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: { kind: "exam-question", id: "confidence-application", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "application"
+    }, { now: 2 });
+    const understandingLink = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: { kind: "exam-question", id: "understanding-check", contentVersion: 1 },
+      relationship: "assesses",
+      dimension: "understanding"
+    }, { now: 3 });
+    const questions = ["confidence-application", "understanding-check"].map((id) => ({
+      id,
+      prompt: "Explain membrane transport.",
+      contentVersion: 1,
+      totalMarks: 4,
+      context: { subjectId: "biology" },
+      status: "active"
+    }));
+    const attempts = [{
+      id: "low-confidence-application-attempt",
+      occurredAt: 4000,
+      target: { kind: "exam-question", id: "confidence-application" },
+      questionVersion: 1,
+      outcome: {
+        awardedMarks: 4,
+        availableMarks: 4,
+        scoreRatio: 1,
+        confidence: 0.3,
+        markingStatus: "self-marked",
+        markingSource: "mark-scheme"
+      },
+      parts: []
+    }];
+    const result = buildMixedLearningSessionPlan({
+      questions,
+      attempts,
+      preferredQuestionIds: ["confidence-application"],
+      examScope: { subjectId: "biology" },
+      durationEstimateByQuestionId: {
+        "confidence-application": minute,
+        "understanding-check": minute
+      },
+      learningTargets: [target],
+      learningTargetLinks: [confidenceLink, understandingLink],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const rows = result.targetPriority.candidateOrdering;
+    const confidence = rows.find((row) => row.candidateId === "exam-question:confidence-application");
+    const understanding = rows.find((row) => row.candidateId === "exam-question:understanding-check");
+    assert.ok(confidence, "the explicitly selected confidence question must remain in the candidate pool");
+    assert.ok(understanding, "the other explicitly mapped dimension must remain eligible");
+    assert.equal(confidence.factors.find((factor) => factor.name === "uncertainty").contribution, 18);
+    assert.equal(understanding.factors.find((factor) => factor.name === "uncertainty").contribution, 0);
+    assert.equal(confidence.factors.find((factor) => factor.name === "applicationCoverageGap").contribution, 45);
+    assert.equal(understanding.factors.find((factor) => factor.name === "applicationCoverageGap").contribution, 0);
+  });
+
   check("due priority applies only to the exact due action, not every action linked to its target", () => {
     const target = createLearningTargetRecord({
       id: "biology:action-specific-due",
