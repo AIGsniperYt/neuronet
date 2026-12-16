@@ -34,7 +34,8 @@ function candidateTask(id, {
   dueDate = "2026-12-17",
   importance = 3,
   remainingCount = 1,
-  effortGroupKey = group
+  effortGroupKey = group,
+  ...extra
 } = {}) {
   return {
     id,
@@ -43,6 +44,7 @@ function candidateTask(id, {
     dueDate,
     importance,
     done: false,
+    ...extra,
     checklist: Array.from({ length: remainingCount }, (_, index) => ({
       id: id + "-remaining-" + index,
       title: "Remaining step " + (index + 1),
