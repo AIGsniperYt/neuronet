@@ -156,7 +156,10 @@ function classifyAttempt(attempt, dimension, thresholds) {
     return "unknown";
   }
   if (ratio < thresholds.independentSuccessScoreRatio) return "not-success";
-  return native.attempt?.exposure === "unseen" ? "success" : "not-independent";
+  // A strong marked result on previously seen/unknown material is not proof
+  // of independent first-exposure competence, but it is valid evidence that
+  // the immediate repair concern has been addressed. Keep those meanings apart.
+  return native.attempt?.exposure === "unseen" ? "success" : "observed-success";
 }
 
 function compareAttemptTime(left, right) {
@@ -237,7 +240,9 @@ function summarizeDimension(dimension, rows, thresholds) {
   for (const source of ["memory", "exam-question"]) {
     const comparableOutcomes = classified
       .filter((attempt) => attempt.source === source &&
-        (attempt.classification === "success" || attempt.classification === "not-success"))
+        (attempt.classification === "success" ||
+          attempt.classification === "observed-success" ||
+          attempt.classification === "not-success"))
       .sort(compareAttemptTime);
     const latestComparable = comparableOutcomes[comparableOutcomes.length - 1] || null;
     latestComparableBySource[source] = latestComparable;
@@ -245,7 +250,7 @@ function summarizeDimension(dimension, rows, thresholds) {
       continue;
     }
     const priorSuccess = comparableOutcomes.slice(0, -1).reverse().find((attempt) =>
-      attempt.classification === "success" &&
+      (attempt.classification === "success" || attempt.classification === "observed-success") &&
       attempt.occurredAt !== null &&
       attempt.occurredAt < latestComparable.occurredAt
     );
@@ -459,6 +464,7 @@ export function assessLearningTargetLifecycle({
         reason: signal.reason,
         evidenceReference: signal.failedEvidenceId,
         previousSuccessEvidenceId: signal.previousSuccessEvidenceId,
+        source: signal.source,
         dimension: signal.dimension,
         priorityRank: REACTIVATION_RANK["observed-deterioration"]
       })),
