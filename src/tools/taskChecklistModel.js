@@ -40,6 +40,15 @@ function positiveDuration(value, field, { optional = false } = {}) {
   return number;
 }
 
+function nonNegativeDuration(value, field, { optional = false } = {}) {
+  if (optional && (value == null || value === "")) return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) {
+    throw new TypeError(field + " must be a finite non-negative duration.");
+  }
+  return number;
+}
+
 function requireText(value, field) {
   const normalized = text(value);
   if (!normalized) throw new TypeError(field + " is required.");
@@ -59,7 +68,7 @@ function normalizeWorkInterval(input, index) {
   const stoppedAt = timestamp(input.stoppedAt, "workIntervals[" + index + "].stoppedAt", { optional: true });
   const rawElapsedMs = input.rawElapsedMs == null
     ? null
-    : positiveDuration(input.rawElapsedMs, "workIntervals[" + index + "].rawElapsedMs", { optional: true });
+    : nonNegativeDuration(input.rawElapsedMs, "workIntervals[" + index + "].rawElapsedMs", { optional: true });
   const confirmedDurationMs = input.confirmedDurationMs == null
     ? null
     : positiveDuration(input.confirmedDurationMs, "workIntervals[" + index + "].confirmedDurationMs", { optional: true });
@@ -357,7 +366,6 @@ export function summarizeTaskChecklist(checklist = []) {
 }
 
 export function canCompleteTask(task) {
-  if (task?.done) return true;
   const checklist = Array.isArray(task?.checklist) ? task.checklist : [];
   if (!checklist.length) return true;
   return checklist.every((item) => item?.done === true);
