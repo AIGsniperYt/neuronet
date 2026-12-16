@@ -1030,3 +1030,21 @@ Added six regression scenarios to `tests/learningTargetLifecyclePolicy.mjs`, cov
 **Verification:** frontend workflow #854 / run `49877543232` passed. All model/schema suites, the lifecycle suite (**35 passed, 0 failed**), IndexedDB recovery/cross-tab checks and both authenticated real-browser acceptance suites passed. Qt workflow #631 / run `49877543269` passed Ubuntu 24.04 and 26.04 package builds. PR #24 remains open/draft; no merge, deployment, live SRS change or canonical-record mutation occurred.
 
 This closes the policy definition for same-sitting repair and delayed success. It does not validate the provisional success thresholds or claim real-world learning effectiveness.
+
+
+
+### 2026-12-16 — archived Learning Targets cannot receive new mappings
+
+The Learning Targets UI and persistence boundary now enforce the active-target rule.
+
+- Archived targets remain visible so their existing links, evidence and lifecycle history can be inspected and the target can be reactivated.
+- While an archived target is selected, all mapping-form controls are disabled and an explanatory message is shown.
+- The form submit handler rejects an archived target as a defensive UI guard.
+- savePracticeTargetLink() now checks the target's status inside the same IndexedDB read-write transaction used to create the association. A stale tab or direct caller therefore cannot bypass the rule.
+- Existing links/removal, evidence projection, canonical Memory and Exam records, and historical attempts are unchanged. Reactivation restores the mapping form.
+
+Browser acceptance attempts a new mapping through the disabled UI and directly through the DB API, verifies rejection/no new link, then verifies reactivation restores the controls. This closes the earlier limitation identified in agent PR #31.
+
+**Verification:** frontend workflow #860 / run 49885874362 passed: **1,115 assertions, 0 failed**; all authenticated browser acceptance tests passed, including the new archived-destination checks and mapping edit/archive/reactivation/question-version scenarios. Qt workflow #637 was still running at the time this note was written; its outcome is recorded in the handoff when complete.
+
+PR #24 remains an unmerged draft; no deployment or change to the default branch occurred.
