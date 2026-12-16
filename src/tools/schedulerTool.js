@@ -1879,7 +1879,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           setStatus("That Todo task is no longer available. Refresh the plan.", true);
           return;
         }
-        openTool("tasks", { taskId, source: "scheduler-todo-suggestion" });
+        await openTool("tasks", { taskId, source: "scheduler-todo-suggestion" });
         return;
       }
       if (action === "resume") await selectSession(button.dataset.sessionId, { start: true });
