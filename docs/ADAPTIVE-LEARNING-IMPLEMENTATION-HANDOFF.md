@@ -10,7 +10,20 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Current checkpoint — essential-first daily workload allocation
+## Current checkpoint — same-session repair lifecycle evidence
+
+- **Implementation/test commits:** lifecycle policy `65e8ccb5b86fc757a30446e35c66feffaff1b4b4`; six regression scenarios `14ba0ad039509eee8a8e843c6c1fde3b062d16a6`.
+- **Policy version:** `LEARNING_TARGET_LIFECYCLE_POLICY_VERSION = 2`.
+- **Frontend workflow #854 / run [49877543232](https://github.com/AIGsniperYt/neuronet/actions/runs/49877543232): passed.** Lifecycle suite: **35 passed, 0 failed**; all other zero-dependency model/schema suites, IndexedDB recovery/cross-tab tests and both authenticated browser acceptance suites passed.
+- **Qt workflow #631 / run [49877543269](https://github.com/AIGsniperYt/neuronet/actions/runs/49877543269): passed** package builds on Ubuntu 24.04 and 26.04.
+- Same-session success after a failed/partial attempt on the same practice item/source/session is now recorded as `same-session-repair-success`, not independent evidence. It can resolve the immediate repair concern but cannot advance lifecycle phase or count towards maintenance.
+- A later qualifying success in a distinct session can begin consolidation. Distinct-session and elapsed-time requirements for maintenance remain unchanged.
+- Same-session deterioration is suppressed; cross-session deterioration remains detectable. Different practice items in the same session remain independent.
+- Six added scenarios cover Memory repair, delayed success, different-item isolation, same-session deterioration, Exam part repair and mixed Memory/Exam dimensions.
+- This remains a diagnostic lifecycle policy; thresholds are provisional and it does not change live Memory SRS or canonical evidence.
+- PR #24 remains open/draft and unmerged. Backend PR #10 remains open/draft. No release/deployment was performed.
+
+## Previous checkpoint — essential-first daily workload allocation
 
 The shared target/action resolver remains operational in the mixed-session planner. The latest implementation slice also closes a concrete workload-controller gap: the daily envelope could calculate an essential floor while the micro-session allocator still let a higher-scoring discretionary item run ahead of essential work.
 
