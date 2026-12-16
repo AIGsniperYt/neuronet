@@ -137,6 +137,9 @@ export function buildMicroSessionPlan({
         relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
         strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
         futureObligation: item.futureObligation === true,
+        reactivationObligations: Array.isArray(item.reactivationObligations)
+          ? JSON.parse(JSON.stringify(item.reactivationObligations))
+          : [],
         priorityReasons: Array.isArray(item.reasons) ? item.reasons.map((reason) => ({ ...reason })) : [],
         decisionInputs: item.decisionInputs && typeof item.decisionInputs === "object"
           ? JSON.parse(JSON.stringify(item.decisionInputs))
@@ -160,6 +163,9 @@ export function buildMicroSessionPlan({
       relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
       strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
       futureObligation: item.futureObligation === true,
+      reactivationObligations: Array.isArray(item.reactivationObligations)
+        ? JSON.parse(JSON.stringify(item.reactivationObligations))
+        : [],
       futureObligationAdjustment: Number.isFinite(Number(item.futureObligationAdjustment)) ? Number(item.futureObligationAdjustment) : 0,
       futureObligationSources: Array.isArray(item.futureObligationSources) ? [...new Set(item.futureObligationSources.map(String))] : [],
       priorityReasons: Array.isArray(item.reasons) ? item.reasons.map((reason) => ({
