@@ -142,6 +142,40 @@ check("limited availability stays a hard ceiling and leaves excess work explicit
   assert.equal(result.candidateCounts.deferred, 2);
 });
 
+check("the integrated planner places an unfinished essential obligation ahead of a higher-scoring optional item", () => {
+  const result = planFor({
+    memory: [
+      {
+        id: "optional-high-score",
+        kind: "flashcard",
+        estimatedDurationMs: 2 * minute,
+        priorityScore: 1000,
+        selectionReason: "Optional practice."
+      },
+      {
+        id: "unfinished-essential",
+        kind: "analysis",
+        estimatedDurationMs: 2 * minute,
+        priorityScore: 1,
+        futureObligation: true,
+        selectionReason: "Carried forward unfinished work."
+      }
+    ],
+    availability: 2,
+    target: 2
+  });
+
+  const scheduled = result.sessions.flatMap((session) => session.items);
+  assert.deepEqual(scheduled.map((item) => item.id), [
+    "memory:unfinished-essential"
+  ]);
+  assert.equal(scheduled[0].futureObligation, true);
+  assert.deepEqual(result.deferred.map((item) => item.id), [
+    "memory:optional-high-score"
+  ]);
+  assert.equal(result.deferred[0].reason, "daily-study-budget-exhausted");
+});
+
 check("more availability permits additional useful sessions without changing item identity", () => {
   const memory = [1, 2, 3, 4, 5].map((index) => ({
     id: "item-" + index,
