@@ -789,6 +789,34 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<div class="scheduler-note">These windows constrain the total daily budget. Scheduler does not yet assign each micro-session to a clock-time slot.</div></article>'
       );
     }
+    const futureAvailabilityDays = (availabilitySnapshot?.days || []).slice(1);
+    const futureAvailabilityRows = futureAvailabilityDays.map((day) => {
+      const free = (day.freeIntervals || []).map((interval) =>
+        localClockLabel(interval.startAt, availabilitySnapshot.timeZone) + "–" +
+        localClockLabel(interval.endAt, availabilitySnapshot.timeZone)
+      );
+      const fixed = (day.fixedEvents || []).map((event) =>
+        (event.label || "Fixed event") + " " +
+        localClockLabel(event.startAt, availabilitySnapshot.timeZone) + "–" +
+        localClockLabel(event.endAt, availabilitySnapshot.timeZone)
+      );
+      const detail = day.availabilityDeclared
+        ? "~" + durationLabel(day.hardAvailableMs) + " permitted" +
+          (free.length ? " · " + free.join(", ") : " · no free window")
+        : "No weekly permitted window declared";
+      return '<div class="scheduler-session-item"><strong>' +
+        escapeHtml(day.dateKey) + '</strong><span>' +
+        escapeHtml(detail + (fixed.length ? " · " + fixed.join("; ") : "")) +
+        '</span></div>';
+    }).join("");
+    if (futureAvailabilityRows) {
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Next six days · time availability</strong>' +
+        '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
+        futureAvailabilityRows +
+        '<div class="scheduler-note">Forward-looking time windows and confirmed events only; no learning task or session is assigned to these intervals yet.</div></article>'
+      );
+    }
     if (envelope) {
       const stretchSelected = plan.optionalStretchSelected === true;
       const stretchAvailable = envelope.optionalStretchAvailable === true &&
