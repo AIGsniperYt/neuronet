@@ -191,7 +191,21 @@ The daily envelope is divided into multiple small, concentrated sessions rather 
 
 ### Current pure-policy behaviour
 
-The current policy uses self-reported available time as a hard ceiling when supplied, historical productive time as a provisional soft capacity anchor, configurable stretch, priority-based packing, explicit unestimated/deferred reasons and configurable session targets. It does not yet implement the complete essential/recommended/stretch daily envelope or a validated diminishing-return curve.
+The preliminary daily envelope in `src/tools/dailyWorkloadEnvelopePolicy.js` separates the estimated essential floor, recommended planning budget and optional stretch. It uses self-reported availability as a hard ceiling when supplied and historical productive time as a provisional soft capacity anchor. Optional stretch is computed separately and is not added to the normal plan automatically.
+
+The session packer in `src/tools/microSessionPolicy.js` now enforces the essential floor at the allocation boundary:
+
+1. A candidate is in the essential tier only when it is explicitly marked `essential: true` or is carried forward with `futureObligation: true`.
+2. Essential candidates are ordered before discretionary candidates even when a discretionary item has a higher raw/native priority score.
+3. Within each tier, the existing shared priority score, resolver decision order, due-date and stable-ID tie-breaks continue to apply.
+4. The ordinary daily budget and item-duration constraints still apply. Essential work that cannot fit remains deferred and the envelope reports an unmet essential-duration conflict; an item with no trustworthy duration remains unestimated rather than being packed using an invented time.
+5. The selected/deferred records preserve the essential flag so the decision remains inspectable.
+
+For example, when a two-minute unfinished obligation and a two-minute optional item compete for a two-minute day, the obligation is packed first even if the optional item's activity-native score is higher. The optional item is explicitly deferred.
+
+This enforces the floor for items that upstream policy has already identified as essential; it does **not** yet decide that every important, urgent or deadline-sensitive candidate should be essential. That classifier still needs explicit trustworthy inputs. The envelope itself is preliminary, not the completed workload controller: uncertainty-aware capacity adaptation, deadline/importance interactions, sustained-load and recovery modelling, diminishing-return simulation and longitudinal validation remain unfinished. These rules are deterministic engineering behaviour, not evidence that the provisional capacity settings are educationally optimal.
+
+Verification: frontend workflow #848 / run `49875088481` passed **1,070 assertions, 0 failed**, including both the allocator-level essential-first regression and an integrated `buildMixedLearningSessionPlan()` scenario; Qt workflow #625 / run `49875088592` passed Ubuntu 24.04 and 26.04 package builds on the same implementation head `7518bbc3be1c8d5edf18ca85e3e81a37c1a3c4e0`.
 
 
 ### Recovery breaks
