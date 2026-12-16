@@ -6,6 +6,8 @@ import {
   rebuildRetentionCalibrationStates
 } from "./retentionCalibrationHistory.js";
 import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
+import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
+import { toDateKey } from "./tasksModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import {
@@ -19,6 +21,55 @@ import {
   stopLearningSession,
   getLearningSessionProgress
 } from "./learningSessionLifecycle.js";
+
+function summarizeSchedulerSourceSnapshot(snapshot) {
+  const tasks = snapshot.todo?.tasks || [];
+  const occurrences = snapshot.commitments?.occurrences || [];
+  const timer = snapshot.timer || {};
+  const mindmap = snapshot.mindmap || {};
+  const count = (rows, key, value) => rows.filter((row) => row[key] === value).length;
+  return {
+    policyVersion: snapshot.policyVersion,
+    asOfDateKey: snapshot.todo?.todayKey || null,
+    todo: {
+      openTaskCount: tasks.length,
+      overdueCount: count(tasks, "dueState", "overdue"),
+      dueTodayCount: count(tasks, "dueState", "today"),
+      upcomingCount: count(tasks, "dueState", "upcoming"),
+      unscheduledCount: count(tasks, "dueState", "unscheduled"),
+      unknownDateCount: count(tasks, "dueState", "unknown-date"),
+      excludedCount: snapshot.todo?.exclusions?.length || 0,
+      affectsScheduling: false
+    },
+    commitments: {
+      windowStartDateKey: snapshot.commitments?.startDateKey || null,
+      windowEndDateKey: snapshot.commitments?.endDateKey || null,
+      occurrenceCount: occurrences.length,
+      dueTodayCount: count(occurrences, "status", "due"),
+      scheduledCount: count(occurrences, "status", "scheduled"),
+      completedCount: count(occurrences, "status", "done"),
+      skippedCount: count(occurrences, "status", "skipped"),
+      excludedCount: snapshot.commitments?.exclusions?.length || 0,
+      affectsScheduling: false
+    },
+    timer: {
+      dayCount: timer.dayCount || 0,
+      focusSessionCount: timer.totalFocusSessionCount || 0,
+      focusDurationMs: timer.totalFocusDurationMs || 0,
+      attribution: "daily-aggregate-only",
+      secondaryCapacitySignalOnly: true,
+      affectsScheduling: false
+    },
+    mindmap: {
+      workspaceAssociationCount: mindmap.associationCount || 0,
+      unresolvedAssociationCount: (mindmap.associations || [])
+        .filter((association) => association.targetExists === false).length,
+      prerequisiteCount: mindmap.prerequisiteCount || 0,
+      genericLinksArePrerequisites: false,
+      affectsScheduling: false
+    }
+  };
+}
 
 function summarizeTargetPriorityAction(action) {
   if (!action) return null;
@@ -60,6 +111,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getDueAnalysisNodesForSubject,
     getAllCards,
     getAllNodes,
+    getAllQuotes,
+    getAllCues,
+    getAllTasks,
+    getAllCommitments,
+    getTimerHistory,
     getAllExamQuestions,
     getAllExamQuestionAttempts,
     getAllLearningEvidence,
@@ -105,6 +161,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     subjects: [],
     cards: [],
     nodes: [],
+    quotes: [],
+    cues: [],
+    tasks: [],
+    commitments: [],
+    timerHistory: null,
     questions: [],
     questionAttempts: [],
     memoryEvidence: [],
@@ -211,12 +272,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   async function loadData() {
     const [
-      subjects, cards, nodes, questions, questionAttempts,
-      memoryEvidence, sessions, learningTargets, learningTargetLinks
+      subjects, cards, nodes, quotes, cues, tasks, commitments, timerHistory,
+      questions, questionAttempts, memoryEvidence, sessions, learningTargets, learningTargetLinks
     ] = await Promise.all([
       getSubjects(),
       getAllCards(),
       getAllNodes(),
+      typeof getAllQuotes === "function" ? getAllQuotes() : Promise.resolve([]),
+      typeof getAllCues === "function" ? getAllCues() : Promise.resolve([]),
+      typeof getAllTasks === "function" ? getAllTasks() : Promise.resolve([]),
+      typeof getAllCommitments === "function" ? getAllCommitments() : Promise.resolve([]),
+      typeof getTimerHistory === "function" ? Promise.resolve(getTimerHistory()) : Promise.resolve(null),
       getAllExamQuestions(),
       getAllExamQuestionAttempts(),
       getAllLearningEvidence(),
@@ -227,6 +293,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.subjects = subjects || [];
     state.cards = cards || [];
     state.nodes = nodes || [];
+    state.quotes = quotes || [];
+    state.cues = cues || [];
+    state.tasks = tasks || [];
+    state.commitments = commitments || [];
+    state.timerHistory = timerHistory || null;
     state.questions = questions || [];
     state.questionAttempts = questionAttempts || [];
     state.memoryEvidence = memoryEvidence || [];
@@ -405,6 +476,21 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? "capacity anchored to " + plan.budget.historyDays + " observed days"
         : "capacity based on reported availability"
     ];
+    const sourceSummary = plan.sourceAdapterSummary;
+    if (sourceSummary) {
+      const hasContext = sourceSummary.todo.openTaskCount ||
+        sourceSummary.commitments.occurrenceCount ||
+        sourceSummary.timer.dayCount ||
+        sourceSummary.mindmap.workspaceAssociationCount;
+      if (hasContext) {
+        parts.push(
+          "read-only context: " + sourceSummary.todo.openTaskCount + " Todo tasks · " +
+          sourceSummary.commitments.occurrenceCount + " commitment occurrences · " +
+          sourceSummary.timer.dayCount + " Timer days · " +
+          sourceSummary.mindmap.workspaceAssociationCount + " untyped Mindmap links"
+        );
+      }
+    }
     if (plan.candidateCounts.unestimated) parts.push(plan.candidateCounts.unestimated + " without an estimate");
     if (plan.candidateCounts.deferred) parts.push(plan.candidateCounts.deferred + " deferred");
     el.planSummary.innerHTML = parts.map((part) =>
@@ -1070,6 +1156,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ]);
 
     state.etaHistory = Array.isArray(etaHistory) ? etaHistory : [];
+    const now = Date.now();
+    const todayKey = toDateKey(new Date(now));
+    const sourceSnapshot = buildSchedulerSourceSnapshot({
+      tasks: state.tasks,
+      commitments: state.commitments,
+      timerHistory: state.timerHistory,
+      knowledgeRecords: [...state.nodes, ...state.quotes, ...state.cues, ...state.cards],
+      todayKey,
+      endDateKey: todayKey,
+      subjectId: subject.id,
+      subjectKey: subject.key
+    });
+    const sourceAdapterSummary = summarizeSchedulerSourceSnapshot(sourceSnapshot);
     const futureWork = collectUnresolvedFutureObligations(subject, activityMode, examScope);
     const durationEstimates = includeExam ? questionDurationEstimates(subject.id) : {};
     const memoryDurationEstimates = includeMemory
@@ -1105,11 +1204,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       sessionTargetMs: sessionMinutes * 60000,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-      now: Date.now()
+      now
     });
+    plan.sourceAdapterSummary = sourceAdapterSummary;
 
     const planId = crypto.randomUUID();
-    const now = Date.now();
     const saved = [];
     for (const planSession of plan.sessions) {
       const session = createLearningSession({
@@ -1145,8 +1244,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
-              retentionCalibrationHistory: 1
+              retentionCalibrationHistory: 1,
+              schedulerSourceAdapters: sourceSnapshot.policyVersion
             },
+            sourceAdapterSummary: JSON.parse(JSON.stringify(sourceAdapterSummary)),
             budgetSnapshot: { ...plan.budget },
             historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
             selfReportedAvailableMs: availableMinutes * 60000,
