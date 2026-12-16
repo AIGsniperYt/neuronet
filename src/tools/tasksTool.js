@@ -83,6 +83,7 @@ export async function initTasksTool(deps, context = {}) {
     status: $("tasksStatus"),
     triage: $("tasksTriage"),
     triageList: $("tasksTriageList"),
+    triageAvailable: $("tasksTriageAvailableMinutes"),
     list: $("tasksList"),
     recurring: $("tasksRecurring"),
     recurringList: $("tasksRecurringList"),
@@ -98,7 +99,8 @@ export async function initTasksTool(deps, context = {}) {
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
     editingCommitmentId: null,
-    expandedTaskIds: new Set()
+    expandedTaskIds: new Set(),
+    triageAvailableMinutes: ""
   };
   let statusTimer = null;
 
@@ -629,18 +631,37 @@ export async function initTasksTool(deps, context = {}) {
       return;
     }
     const selectedSubject = state.subjects.find((item) => item.key === state.subjectFilter);
-    const suggestions = recommendTaskChecklistFinishes(state.tasks, {
+    const filters = {
       now: Date.now(),
       limit: 2,
       subjectId: selectedSubject?.id || "",
       subject: selectedSubject ? "" : state.subjectFilter
-    });
-    if (!suggestions.length) {
+    };
+    const availableMinutes = Number(state.triageAvailableMinutes);
+    const hasAvailableWindow = state.triageAvailableMinutes.trim() !== "" &&
+      Number.isFinite(availableMinutes) && availableMinutes > 0;
+    const baseSuggestions = recommendTaskChecklistFinishes(state.tasks, filters);
+    if (!baseSuggestions.length) {
       el.triage.hidden = true;
       el.triageList.innerHTML = "";
       return;
     }
     el.triage.hidden = false;
+    if (el.triageAvailable && el.triageAvailable.value !== state.triageAvailableMinutes) {
+      el.triageAvailable.value = state.triageAvailableMinutes;
+    }
+    const suggestions = hasAvailableWindow
+      ? recommendTaskChecklistFinishes(state.tasks, {
+          ...filters,
+          availableMs: availableMinutes * 60_000
+        })
+      : baseSuggestions;
+    if (!suggestions.length) {
+      el.triageList.innerHTML =
+        '<p class="tasks-triage-empty">No reliably estimated one- or two-step finish fits ' +
+        escapeHtml(availableMinutes) + ' minutes. NeuroNet is not shortening estimates to force a match.</p>';
+      return;
+    }
     el.triageList.innerHTML = suggestions.map((suggestion) => {
       const sampleCount = Math.min(...suggestion.sampleCounts);
       const anomalyCount = suggestion.anomalyCounts.reduce((sum, count) => sum + count, 0);
@@ -1096,6 +1117,11 @@ export async function initTasksTool(deps, context = {}) {
   el.filterSubject?.addEventListener("change", () => {
     state.subjectFilter = el.filterSubject.value || "";
     render();
+  });
+
+  el.triageAvailable?.addEventListener("change", () => {
+    state.triageAvailableMinutes = String(el.triageAvailable.value || "").trim();
+    renderTaskTriage(toDateKey());
   });
 
   el.triage?.addEventListener("click", (event) => {
