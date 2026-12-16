@@ -173,7 +173,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
     availabilityStart: $("schedulerAvailabilityStart"),
     availabilityEnd: $("schedulerAvailabilityEnd"),
-    availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
     availabilityWindowAdd: $("schedulerAvailabilityWindowAdd"),
     fixedEventTitle: $("schedulerFixedEventTitle"),
     fixedEventDate: $("schedulerFixedEventDate"),
