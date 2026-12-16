@@ -107,7 +107,7 @@
 
     .tasks-quick-add {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 150px 160px 190px auto;
+      grid-template-columns: minmax(0, 1fr) 150px 160px 125px 190px auto;
       gap: 8px;
       padding: 12px;
       border: 1px solid var(--glass-border);
@@ -617,7 +617,7 @@
 
     .task-edit-fields {
       display: grid;
-      grid-template-columns: 150px 200px auto auto;
+      grid-template-columns: 150px 125px 200px auto auto;
       gap: 8px;
     }
 
@@ -860,6 +860,14 @@
         <option value="weekly">Chosen days</option>
       </select>
       <input id="tasksQuickDue" class="tasks-field" type="date" aria-label="Due date">
+      <select id="tasksQuickImportance" class="tasks-field" aria-label="Task importance" title="Optional learner-declared importance">
+        <option value="">Unrated</option>
+        <option value="1">1 · Low</option>
+        <option value="2">2</option>
+        <option value="3">3 · Normal</option>
+        <option value="4">4</option>
+        <option value="5">5 · High</option>
+      </select>
       <select id="tasksQuickSubject" class="tasks-field" aria-label="Subject"></select>
       <button class="tasks-add-btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span id="tasksQuickSubmitLabel">Add task</span></button>
       <div id="tasksQuickRepeatOptions" class="tasks-repeat-options" hidden>
