@@ -1367,13 +1367,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.sourceAdapterSummary = sourceAdapterSummary;
     const visibleTodoTaskIds = (sourceSnapshot.todo.tasks || [])
       .map((task) => String(task.sourceId));
-    const scopedCanonicalTodoTasks = state.tasks.filter((task) =>
-      visibleTodoTaskIds.includes(String(task.id))
-    );
     const residualWorkloadMs = Math.max(0,
       Number(plan.dailyStudyBudgetMs || 0) - Number(plan.estimatedStudyMs || 0));
     plan.todoFinishSuggestions = buildSchedulerTodoFinishSuggestions({
-      tasks: scopedCanonicalTodoTasks,
+      // Keep the whole canonical Task store as the effort evidence pool.
+      // sourceTaskIds filters which open tasks may be suggested, not which
+      // completed records may train their comparable effort estimates.
+      tasks: state.tasks,
       sourceTaskIds: visibleTodoTaskIds,
       residualWorkloadMs,
       unestimatedEssentialTodoCount: plan.todoEssentialWorkload?.candidateCount || 0,
