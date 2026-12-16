@@ -36,11 +36,11 @@ Mindmap supports manual links, including bidirectional `meta.manualLinks`, plus 
 
 **Interpretation:** a generic Mindmap connection must not be treated as “A must be learnt before B”. A prerequisite system needs explicit directed semantics and a way to distinguish prerequisites from association, examples, evidence and other relationships.
 
-### Calendar / fixed events
+### Native Scheduler availability and fixed events
 
-The current frontend tool/store inventory contains no first-party calendar or fixed-event record model.
+The learner profile now contains an account-owned Scheduler availability configuration. It is not an imported calendar: the learner explicitly selects an IANA timezone, adds recurring weekly study windows and enters one-off fixed events with exact local start/end times. A fixed event is accepted as a hard block only when its source is `learner-entered` and the learner has explicitly confirmed it.
 
-**Interpretation:** fixed appointments, lessons, travel, sleep or other unavailable intervals cannot be safely inferred from Todo due dates or Timer data. A real fixed-event source/model is required before time-slot placement can be claimed.
+**Interpretation:** the initial source is a small native Scheduler contract rather than calendar scraping. Weekly windows say when study is permitted; they do not require the learner to study. Confirmed events subtract from those windows. Todo due dates and untimed recurring commitments remain date-level urgency/obligation signals and never become fixed blocks. Imported/inferred events, ambiguous wall-clock times and nonexistent DST times are not guessed.
 
 ### Learning sources
 
@@ -58,6 +58,20 @@ The first read-only adapter tranche is now implemented in `src/tools/schedulerSo
 The source adapters remain read-only; canonical records stay owned by Todo, Commitments, Timer and Mindmap. The Todo projection supports a narrow essential-obligation check for high-importance tasks due today/overdue. The recurring-commitment projection now has a second downstream effect: open occurrences due today enter the essential workload as unestimated obligations, while future occurrences remain date-only preview context. Neither source receives a duration or creates a Memory/Exam learning action or timed block. Timer and Mindmap remain advisory context only. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
 
 **Latest validation (16 December 2026):** application/test head `e29be3279174a3ba90554081779ab578c18ba9ac`, frontend workflow #964 / run [49914434052](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434052) passed 1,197 assertions with zero failures, including Todo essential-workload 6/6, essential classifier 17/17, mixed planner 21/21, all 8 Scheduler source-adapter tests, IndexedDB recovery/cross-tab and both authenticated browser acceptance flows. Qt workflow #741 / run [49914434422](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434422) passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` saves the Todo policy version/candidate IDs plus the source-adapter summary when a learning-session planning context is persisted. Todo essential signals affect only the unestimated essential-obligation partition; they do not create timed work or change Memory/Exam candidate ordering.
+
+## 2.2 Step B implementation checkpoint — native availability and same-day placement (16 December 2026)
+
+The first native temporal source contract and a first clock-time placement stage now exist on the feature branch.
+
+- **Profile source:** `src/tools/schedulerAvailabilityPolicy.js` validates a learner-selected IANA timezone, recurring weekly availability windows and one-off fixed events. The configuration is stored with the account-owned learner profile; it does not introduce another calendar database or duplicate canonical tasks/commitments.
+- **Hard versus soft:** weekly windows are hard permitted intervals. Explicit learner-confirmed fixed events are hard unavailable blocks. The existing daily workload envelope remains a separate soft productive-capacity recommendation, capped by both the manually reported time and the available window. No weekly windows means availability is unknown, not zero.
+- **Overlap and DST:** overlapping windows/events are unioned without double-counting. Nonexistent local times are excluded; repeated DST times need an explicit earlier/later choice. An unresolved confirmed event causes that day's availability to fail closed until corrected.
+- **Same-day placement:** `src/tools/schedulerSessionPlacementPolicy.js` places each finite learning micro-session as one indivisible contiguous block in the earliest remaining interval that can contain it. Today's elapsed time is excluded. It never splits a session across a fixed event or free-time gap. The selected session order is retained across placed sessions; an item without a suitable interval is preserved as unplaced with a reason.
+- **Execution and provenance:** Scheduler renders the assigned local clock range on the session card. Each saved LearningSession retains the placement policy version, result state, local date/timezone and its own slot or deferral reason. A missing availability declaration does not produce guessed start times.
+- **Still deliberately absent:** this is same-day placement for the finite sessions already generated by the daily workload planner. The seven-day view remains a preview for future availability; it does not yet move today's deferred learning work onto tomorrow. Recovery breaks remain advisory and are not reserved as time blocks. Date-only deadlines, untimed commitments and Task suggestions remain outside timed LearningSession placement.
+
+**Tests added:** `tests/schedulerAvailabilityPolicy.mjs` covers the availability/DST contract; `tests/schedulerSessionPlacementPolicy.mjs` covers chronological placement, fixed-event gaps, non-splitting, elapsed time, unknown/unresolved availability, invalid intervals and input immutability. Four agent PR test packets (#36–#39) have been reviewed and their test-only changes manually integrated on the active feature branch because their heads were 90 commits behind the branch. The current integrated PR head's CI is not yet available; no success is claimed for the combined head.
+
 
 ## 3. Proposed planning vocabulary
 
@@ -119,9 +133,11 @@ This is a proposed shape, not a commitment to a specific database schema or hori
 - Mindmap adapter that ignores generic links as prerequisites until typed/directed dependency data exists.
 - Tests for unknown duration, date-only deadline, recurring due occurrence, hard-block conflict, timezone/day-boundary and account/workspace isolation.
 
-### Step B — explicit fixed-event and availability model
-- Decide whether NeuroNet should add a native minimal fixed-event/availability store or integrate an existing calendar source.
-- Define event timezone, all-day semantics, recurrence, cancellation, source provenance and conflict handling before scheduling against it.
+### Step B — explicit fixed-event and availability model (initial native contract implemented)
+- [x] Use a minimal learner-authored Scheduler availability configuration in the account-owned learner profile; no external calendar source is assumed.
+- [x] Define IANA timezone, recurring weekly permitted windows, one-off confirmed fixed-event source/provenance, overlap handling, DST ambiguity and fail-closed behaviour.
+- [ ] Decide later whether to integrate an external calendar source; imported events must not become hard blocks without explicit confirmation and provenance.
+- [ ] Add richer fixed-event recurrence, cancellations/exceptions and all-day semantics only when a canonical source and explicit meaning are designed.
 
 ### Step C — directed learning dependencies
 - Add typed/directed prerequisite relationships without changing the meaning of existing generic Mindmap links.
@@ -134,8 +150,8 @@ This is a proposed shape, not a commitment to a specific database schema or hori
 
 ## 8. Owner decisions required before behaviour is implemented
 
-1. **Temporal semantics:** approve or correct the rule that fixed events are hard blocks, while date-only due dates and untimed recurring commitments are urgency/obligation signals rather than clock-time blocks.
-2. **Calendar source:** should the first version use a small native fixed-event/availability model, or should we design an external calendar integration first? The current app has no calendar source to consume.
+1. **Temporal semantics implemented conservatively:** explicit learner-confirmed fixed events are hard blocks; recurring weekly windows are permitted-study intervals; date-only due dates and untimed recurring commitments remain date-level signals. Broader event classes and recurrence exceptions remain open.
+2. **Initial source selected:** a small native learner-authored availability model is implemented in the profile. External calendar integration remains a separate future decision; no import or scrape is performed.
 3. **Planning horizon:** should the first durable plan cover today plus a ready next session, a rolling seven-day window, or another horizon? My recommendation is a rolling seven-day *planning horizon* with only near-term placements treated as actionable, but I would not hard-code that without agreement.
 4. **Mindmap dependencies:** should explicit prerequisites be a separate typed relationship (recommended), leaving ordinary graph links associative and non-blocking?
 5. **Todo task estimates:** should Scheduler leave tasks unplaced until a duration is supplied, or may it offer a clearly labelled editable estimate for the learner to confirm? Recommendation: unknown remains unknown in the first implementation.
@@ -270,3 +286,22 @@ This is response provenance, not a learning outcome: these events are not Memory
 Verification on application/test head `6188fb1a6b23508e787f51aa11bd24ffc922da0b`: frontend workflow #994 passed 1,210 assertions with zero failures; Scheduler Todo finish policy 7/7 and response model 6/6. IndexedDB suite passed 73/73, including Task-event persistence/outbox and stale single/bulk update protection. Qt workflow #771 passed Ubuntu 24.04 and 26.04 package builds.
 
 This does **not** complete cross-day fairness. Opened/dismissed tasks may reappear on the following day, and the current lane does not yet measure progress after an opened suggestion or learn from repeated dismissals. The next policy must combine actual checklist progress, remaining work, urgency and importance with response history, without permanently hiding unfinished tasks or rewarding easy work alone.
+
+## 11.7 Same-day clock-time placement — 16 December 2026
+
+Availability and fixed-event snapshots are no longer only a visual/time-budget input. Scheduler now passes today's `freeIntervals` and the finite `plan.sessions` into a separate placement policy after the existing workload allocator has decided what is worth scheduling.
+
+The placement rule is intentionally simple and safe:
+1. Use only the exact free intervals computed from the learner's configured weekly windows after confirmed fixed-event subtraction.
+2. Clip the start of today's intervals to the current instant; an elapsed window is not schedulable again.
+3. Consider the already-ranked finite sessions in order. A session must fit wholly inside one interval; it cannot be split across an event, break or gap.
+4. If it fits, record its exact start/end, date, timezone and originating availability-window IDs. Continue after that point for the next session.
+5. If no remaining contiguous interval can hold it, retain the session but record a reason such as `no-contiguous-window-long-enough`. Never fabricate a start time.
+6. If availability is undeclared, return `availability-unknown`; if a confirmed fixed event has unresolved local time, return `availability-blocked` with no placements.
+
+A later, shorter session may still fit when an earlier longer one cannot; the policy never splits or silently discards either. In normal successful placement, the placed sequence remains in the original plan order. Recovery breaks remain guidance and do not consume hard availability.
+
+The plan context stores the policy version and each session's exact slot or deferral reason. This is not yet an immutable day-plan manifest: there is no plan revision chain, cross-day movement, deadline-aware feasibility, typed prerequisite ordering or automatic replanning. The forward six-day availability display remains informational only.
+
+The integrated implementation/test head is tracked in the active PR #24 and handoff. CI for the combined agent-test + placement head remains pending. Do not infer verification from the agents' original branch results alone.
+
