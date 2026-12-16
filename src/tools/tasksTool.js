@@ -1313,6 +1313,25 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickWeekdays) el.quickWeekdays.innerHTML = weekdayChips([]);
     updateQuickRepeatUi();
     render();
+    if (context.taskId) {
+      const targetTaskId = String(context.taskId);
+      const targetTask = state.tasks.find((task) => String(task.id) === targetTaskId);
+      if (targetTask) {
+        // A Scheduler suggestion is navigation only: reveal the canonical
+        // task, but do not start work or change completion/timing state.
+        state.filter = "all";
+        state.subjectFilter = "";
+        if (el.filterSubject) el.filterSubject.value = "";
+        state.expandedTaskIds.add(targetTask.id);
+        render();
+        const row = [...el.list.querySelectorAll("[data-task-id]")]
+          .find((element) => element.dataset.taskId === targetTaskId);
+        row?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setStatus("Opened from Scheduler. Review the task and choose the next action.");
+      } else {
+        setStatus("That Todo task is no longer available. Refresh Scheduler suggestions.", true);
+      }
+    }
     if (context.intent === "habit") {
       if (el.quickRepeat) el.quickRepeat.value = "weekly";
       updateQuickRepeatUi({ seed: true });
