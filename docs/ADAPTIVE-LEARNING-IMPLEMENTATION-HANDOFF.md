@@ -134,11 +134,15 @@ All checks below ran against the same implementation/test commit, `dc1e1ad7311bd
 
 The daily workload envelope's formula has not been changed in this slice. Full diminishing-return/recovery validation and the essential/recommended/stretch policy remain incomplete. The dedicated rolling Scheduler still lacks actual task placement, fixed-event/availability modelling, typed prerequisite contracts, immutable day-plan revisions and evidence-driven replanning. Experimental retention prediction remains unvalidated and must not change live SRS. The paired cloud collection work is still draft-only and live cross-device round-trip remains unverified.
 
-## Next action — continue the workload controller
+## Latest completed slice — essential-work classifier (policy v1)
 
-1. Complete the essential classifier: define which obligations merit the floor using trustworthy importance, deadline, unfinished-work and explicit learner-choice inputs. Do not infer urgency from missing or guessed metadata.
-2. Make the daily workload decision consume a well-defined set of inputs: hard availability, observed capacity and its uncertainty, candidate demand, upcoming deadlines, unfinished obligations and recent workload.
-3. Add a versioned scenario matrix for under-demand, over-demand, sparse days, inconsistent availability, sustained capacity change, disrupted periods, heavy weeks and competing deadlines. Compare capacity estimators and diminishing-return curves rather than blessing current heuristics.
-4. Integrate the resulting daily decision into Scheduler only after the policy behaves sensibly across those scenarios. Then continue into real rolling-horizon placement; do not spend time on cosmetic Scheduler changes.
+Implemented and integrated a conservative essential-work classifier before the daily envelope and packing boundary. It preserves carried-forward obligations, recognises high-importance due Memory reviews, accepts a confirmed urgent assessment/deadline date only when paired with high importance, and keeps normal due reviews / future deadlines discretionary. Missing data remains unknown. Scheduler shows and persists the decision trace. The date-based rule has no live assessment-date producer yet; the current real signal is Memory priority 4–5 plus due/overdue SRS review, alongside persisted unfinished obligations. Per-candidate override is supported at the policy boundary but not exposed as a Scheduler control. CI for the final head is pending and must be checked before this handoff is treated as verified.
 
-**Resume from implementation head `7518bbc3be1c8d5edf18ca85e3e81a37c1a3c4e0` and verified CI, not by repeating the design discussion.**
+## Next action — validate the full workload decision
+
+1. Build a versioned scenario matrix for under-demand, over-demand, sparse days, inconsistent availability, sustained capacity change, disrupted periods, heavy weeks, competing deadlines and essential demand beyond availability.
+2. Compare simple baselines, alternative capacity estimators, diminishing-return curves and essential classification boundaries; do not treat provisional thresholds as calibrated.
+3. Add trusted assessment-date/importance source contracts before connecting external deadlines or Todo items to the essential floor. Keep the current Todo adapter read-only/advisory until those contracts are explicit.
+4. Continue rolling-horizon source contracts and plan placement only after the daily workload policy behaves sensibly across these scenarios.
+
+**Resume from the latest branch commit recorded in the PR, after confirming its CI results. Do not reset to an older implementation checkpoint.**
