@@ -7,6 +7,8 @@ import {
 } from "./retentionCalibrationHistory.js";
 import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
 import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
+import { addDays } from "./commitmentsModel.js";
+import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
@@ -32,6 +34,10 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
   const mindmap = snapshot.mindmap || {};
   const count = (rows, key, value) => rows.filter((row) => row[key] === value).length;
   const todoEssentialWorkload = projectTodoEssentialWorkCandidates(tasks);
+  const commitmentWorkload = projectCommitmentWorkload({
+    occurrences,
+    todayKey: snapshot.commitments?.startDateKey || snapshot.todo?.todayKey
+  });
   return {
     policyVersion: snapshot.policyVersion,
     asOfDateKey: snapshot.todo?.todayKey || null,
@@ -57,7 +63,12 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
       completedCount: count(occurrences, "status", "done"),
       skippedCount: count(occurrences, "status", "skipped"),
       excludedCount: snapshot.commitments?.exclusions?.length || 0,
-      affectsScheduling: false
+      dueTodayUnestimatedCount: commitmentWorkload.dueTodayCount,
+      completedTodayCount: commitmentWorkload.completedTodayCount,
+      skippedTodayCount: commitmentWorkload.skippedTodayCount,
+      upcomingCount: commitmentWorkload.upcomingCount,
+      affectsTimedPlacement: false,
+      contributesToEssentialWorkloadFloor: commitmentWorkload.dueTodayCount > 0
     },
     timer: {
       dayCount: timer.dayCount || 0,
@@ -550,7 +561,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           "source context: " + sourceSummary.todo.openTaskCount + " Todo tasks · " +
           sourceSummary.todo.essentialWorkloadCandidateCount +
           " high-importance due/overdue Todo obligation(s) in the essential check (duration unknown, not timed) · " +
-          sourceSummary.commitments.occurrenceCount + " commitment occurrences · " +
+          sourceSummary.commitments.dueTodayUnestimatedCount + " due commitment(s) today · " +
+        sourceSummary.commitments.upcomingCount + " upcoming commitment occurrence(s) in " +
+        COMMITMENT_LOOKAHEAD_DAYS + " days · " +
           sourceSummary.timer.dayCount + " Timer days · " +
           sourceSummary.mindmap.workspaceAssociationCount + " untyped Mindmap links"
         );
@@ -560,6 +573,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (plan.candidateCounts.todoEssentialSignals) {
       parts.push(plan.candidateCounts.todoEssentialSignals +
         " urgent high-importance Todo obligation(s) shown as unestimated essentials; not timed");
+    }
+    if (plan.candidateCounts.commitmentOccurrencesDueToday) {
+      parts.push(plan.candidateCounts.commitmentOccurrencesDueToday +
+        " recurring commitment(s) due today · duration unknown");
     }
     if (plan.todoFinishSuggestions?.selectedCount) {
       parts.push(plan.todoFinishSuggestions.selectedCount + " separate Todo small-finish suggestion(s) · ~" +
@@ -681,8 +698,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       blocks.push('<article class="scheduler-session-card"><strong>Needs a duration estimate</strong>' +
         plan.unestimated.map((item) => {
           const isTodo = item.activity === "todo-task";
-          const title = isTodo
-            ? (item.title || "Todo task")
+          const isCommitment = item.activity === "commitment-occurrence";
+          const title = isTodo || isCommitment
+            ? (item.title || (isTodo ? "Todo task" : "Recurring commitment"))
             : itemLabel({
                 activity: item.activity,
                 kind: item.kind,
@@ -691,7 +709,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           const detail = isTodo
             ? "Todo · Importance " + item.importance + "/5 · Due " +
               item.deadlineDate + " (" + item.deadlineState + ") · duration unknown"
-            : "Not packed into a timed session";
+            : isCommitment
+              ? "Recurring commitment · " + (item.cadence || "Scheduled today") +
+                " · Due today · time and duration not recorded"
+              : "Not packed into a timed session";
           return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
             '</strong><span>' + escapeHtml(detail) + "</span></div>" +
             '<div class="scheduler-note">' + escapeHtml(item.selectionReason || item.reason || "No trustworthy duration estimate yet.") + "</div>" +
@@ -699,7 +720,24 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             renderDecisionTrace(item);
         }).join("") + "</article>");
     }
-    const todoFinishSuggestions = plan.todoFinishSuggestions;
+    const upcomingCommitments = (plan.commitmentWorkload?.upcoming || []).slice(0, 6);
+    if (upcomingCommitments.length) {
+      const rows = upcomingCommitments.map((item) =>
+        '<div class="scheduler-session-item"><strong>' +
+        escapeHtml(item.title) + '</strong><span>' +
+        escapeHtml(item.dateKey + " · " + (item.cadence || "Recurring")) +
+        " · time/duration not recorded</span></div>"
+      ).join("");
+      const more = Math.max(0, plan.commitmentWorkload.upcomingCount - upcomingCommitments.length);
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Upcoming recurring commitments</strong>' +
+        '<span class="scheduler-chip">' + COMMITMENT_LOOKAHEAD_DAYS + '-day date-only view</span></div>' +
+        rows +
+        (more ? '<div class="scheduler-note">' + more + " more occurrence(s) in this window.</div>" : "") +
+        '<div class="scheduler-note">These are forward-looking responsibilities, not today\'s essential floor. No time or duration has been inferred.</div></article>'
+      );
+    }
+        const todoFinishSuggestions = plan.todoFinishSuggestions;
     if (todoFinishSuggestions?.suggestions?.length) {
       const suggestions = todoFinishSuggestions.suggestions.map((suggestion) => {
         const detail = [
@@ -1374,7 +1412,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       timerHistory: state.timerHistory,
       knowledgeRecords: [...state.nodes, ...state.quotes, ...state.cues, ...state.cards],
       todayKey,
-      endDateKey: todayKey,
+      endDateKey: addDays(todayKey, COMMITMENT_LOOKAHEAD_DAYS - 1),
       subjectId: subject.id,
       subjectKey: subject.key
     });
@@ -1394,6 +1432,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
       todoTasks: sourceSnapshot.todo.tasks || [],
+      commitmentOccurrences: sourceSnapshot.commitments.occurrences || [],
+      todayKey,
       additionalMemoryCandidates: futureWork.memoryCandidates,
       allMemoryCards: includeMemory
         ? state.cards.filter((record) => String(record.deck || "") === subject.key)
@@ -1431,6 +1471,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       sourceTaskIds: visibleTodoTaskIds,
       residualWorkloadMs,
       unestimatedEssentialTodoCount: plan.todoEssentialWorkload?.candidateCount || 0,
+      unestimatedEssentialCommitmentCount: plan.commitmentWorkload?.dueTodayCount || 0,
       now,
       limit: 2
     });
@@ -1473,6 +1514,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null,
               essentialWorkClassifier: plan.essentialWorkPolicy?.policyVersion ?? null,
               todoEssentialWorkload: plan.todoEssentialWorkload?.policyVersion ?? null,
+              commitmentWorkload: plan.commitmentWorkload?.policyVersion ?? null,
               schedulerTodoFinishSuggestions: plan.todoFinishSuggestions?.policyVersion ?? null,
               taskEffort: plan.todoFinishSuggestions?.effortPolicyVersion ?? null,
               learningSessionLifecycle: 1,
@@ -1486,6 +1528,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               policyVersion: plan.todoEssentialWorkload?.policyVersion ?? null,
               candidateCount: plan.todoEssentialWorkload?.candidateCount ?? 0,
               candidateIds: (plan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+            },
+            commitmentWorkloadSummary: {
+              policyVersion: plan.commitmentWorkload?.policyVersion ?? null,
+              todayKey: plan.commitmentWorkload?.todayKey || todayKey,
+              dueTodayCount: plan.commitmentWorkload?.dueTodayCount ?? 0,
+              dueTodayIds: (plan.commitmentWorkload?.dueToday || []).map((item) => item.id),
+              completedTodayCount: plan.commitmentWorkload?.completedTodayCount ?? 0,
+              skippedTodayCount: plan.commitmentWorkload?.skippedTodayCount ?? 0,
+              upcomingCount: plan.commitmentWorkload?.upcomingCount ?? 0,
+              horizonDays: COMMITMENT_LOOKAHEAD_DAYS
             },
             todoFinishSuggestionSummary: {
               policyVersion: plan.todoFinishSuggestions?.policyVersion ?? null,
