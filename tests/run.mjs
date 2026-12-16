@@ -10,6 +10,7 @@ import { run as runTrackerViewModel } from "./examdata/tracker-view-model.mjs";
 import { run as runDecks } from "./decks.mjs";
 import { run as runSubjects } from "./subjects.mjs";
 import { run as runTasks } from "./tasks.mjs";
+import { run as runTaskChecklistModel } from "./taskChecklistModel.mjs";
 import { run as runCommitments } from "./commitments.mjs";
 import { run as runPlan } from "./plan.mjs";
 import { run as runSessionEta } from "./sessionEta.mjs";
@@ -68,6 +69,7 @@ async function main() {
     { name: "decks", fn: runDecks },
     { name: "subjects", fn: runSubjects },
     { name: "tasks", fn: runTasks },
+    { name: "taskChecklistModel", fn: runTaskChecklistModel },
     { name: "commitments", fn: runCommitments },
     { name: "plan", fn: runPlan },
     { name: "sessionEta", fn: runSessionEta },
