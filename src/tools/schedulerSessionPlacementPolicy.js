@@ -162,7 +162,10 @@ export function placeSchedulerSessionsAcrossHorizon({
   }
   const threshold = notBeforeAt == null ? null : finiteTimestamp(notBeforeAt, "notBeforeAt");
 
-  const days = availabilitySnapshot.days.map((day, dayIndex) => {
+  const orderedAvailabilityDays = [...availabilitySnapshot.days].sort((left, right) =>
+    String(left?.dateKey || "").localeCompare(String(right?.dateKey || ""))
+  );
+  const days = orderedAvailabilityDays.map((day, dayIndex) => {
     const dateKey = stableId(day?.dateKey, "availabilitySnapshot.days[" + dayIndex + "].dateKey");
     const hardAvailableMs = Number(day?.hardAvailableMs);
     if (day?.availabilityDeclared && (!Number.isFinite(hardAvailableMs) || hardAvailableMs < 0)) {
@@ -306,7 +309,8 @@ export function placeSchedulerSessionsAcrossHorizon({
   const futureDaysUsed = new Set(placements.filter((item) => item.dayIndex > 0)
     .map((item) => item.dateKey)).size;
   const todayDateKey = days[0]?.dateKey || null;
-  const todayHadWindows = Boolean(days[0]?.availabilityDeclared && !days[0]?.availabilityResolutionBlocked);
+  const todayHadWindows = Boolean(days[0]?.availabilityDeclared &&
+    !days[0]?.availabilityResolutionBlocked && days[0]?.intervals.length);
   const status = deferred.length
     ? placements.length ? "partially-placed" : !sawAnyDeclaredAvailability(days)
       ? "availability-unknown"
