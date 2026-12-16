@@ -490,17 +490,17 @@ export async function run() {
     }, { now: 1 });
     const confidenceLink = createPracticeTargetLink({
       targetId: target.id,
-      practiceItem: { kind: "exam-question", id: "confidence-application", contentVersion: 1 },
+      practiceItem: { kind: "exam-question", id: "confidence-understanding", contentVersion: 1 },
       relationship: "assesses",
-      dimension: "application"
+      dimension: "understanding"
     }, { now: 2 });
     const understandingLink = createPracticeTargetLink({
       targetId: target.id,
-      practiceItem: { kind: "exam-question", id: "understanding-check", contentVersion: 1 },
+      practiceItem: { kind: "exam-question", id: "application-gap-check", contentVersion: 1 },
       relationship: "assesses",
-      dimension: "understanding"
+      dimension: "application"
     }, { now: 3 });
-    const questions = ["confidence-application", "understanding-check"].map((id) => ({
+    const questions = ["confidence-understanding", "application-gap-check"].map((id) => ({
       id,
       prompt: "Explain membrane transport.",
       contentVersion: 1,
@@ -511,7 +511,7 @@ export async function run() {
     const attempts = [{
       id: "low-confidence-application-attempt",
       occurredAt: 4000,
-      target: { kind: "exam-question", id: "confidence-application" },
+      target: { kind: "exam-question", id: "confidence-understanding" },
       questionVersion: 1,
       outcome: {
         awardedMarks: 4,
@@ -526,11 +526,11 @@ export async function run() {
     const result = buildMixedLearningSessionPlan({
       questions,
       attempts,
-      preferredQuestionIds: ["confidence-application"],
+      preferredQuestionIds: ["confidence-understanding"],
       examScope: { subjectId: "biology" },
       durationEstimateByQuestionId: {
-        "confidence-application": minute,
-        "understanding-check": minute
+        "confidence-understanding": minute,
+        "application-gap-check": minute
       },
       learningTargets: [target],
       learningTargetLinks: [confidenceLink, understandingLink],
@@ -540,14 +540,14 @@ export async function run() {
       now: 5000
     });
     const rows = result.targetPriority.candidateOrdering;
-    const confidence = rows.find((row) => row.candidateId === "exam-question:confidence-application");
-    const understanding = rows.find((row) => row.candidateId === "exam-question:understanding-check");
+    const confidence = rows.find((row) => row.candidateId === "exam-question:confidence-understanding");
+    const application = rows.find((row) => row.candidateId === "exam-question:application-gap-check");
     assert.ok(confidence, "the explicitly selected confidence question must remain in the candidate pool");
-    assert.ok(understanding, "the other explicitly mapped dimension must remain eligible");
+    assert.ok(application, "the other explicitly mapped dimension must remain eligible");
     assert.equal(confidence.factors.find((factor) => factor.name === "uncertainty").contribution, 18);
-    assert.equal(understanding.factors.find((factor) => factor.name === "uncertainty").contribution, 0);
-    assert.equal(confidence.factors.find((factor) => factor.name === "applicationCoverageGap").contribution, 45);
-    assert.equal(understanding.factors.find((factor) => factor.name === "applicationCoverageGap").contribution, 0);
+    assert.equal(application.factors.find((factor) => factor.name === "uncertainty").contribution, 0);
+    assert.equal(confidence.factors.find((factor) => factor.name === "applicationCoverageGap").contribution, 0);
+    assert.equal(application.factors.find((factor) => factor.name === "applicationCoverageGap").contribution, 45);
   });
 
   check("due priority applies only to the exact due action, not every action linked to its target", () => {
