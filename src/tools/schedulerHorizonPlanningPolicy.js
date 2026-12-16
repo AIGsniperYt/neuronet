@@ -1,0 +1,158 @@
+// Date-specific rolling Scheduler plans over explicit learner availability.
+export const SCHEDULER_HORIZON_PLANNING_POLICY_VERSION = 1;
+
+function dateKey(value) {
+  const key = String(value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || Number.isNaN(Date.parse(key + "T00:00:00Z"))) {
+    throw new TypeError("Every horizon day requires a valid YYYY-MM-DD dateKey.");
+  }
+  return key;
+}
+
+function itemIds(session) {
+  return [...new Set((Array.isArray(session?.items) ? session.items : [])
+    .map((item) => String(item?.id || "").trim()).filter(Boolean))];
+}
+
+/**
+ * Build each future date from its own source/evidence snapshot and workload
+ * envelope. The caller supplies the actual day planner and slot allocator so
+ * this policy owns only horizon sequencing, de-duplication and provenance.
+ *
+ * Items are reserved for a later date only after a whole session obtains a
+ * real contiguous slot. An unplaceable session remains eligible on later days.
+ */
+export function buildSchedulerHorizonDayPlans({
+  days = [],
+  todayDateKey,
+  initiallyAssignedItemIds = [],
+  startSessionIndex = 1,
+  buildDayPlan,
+  placeDaySessions
+} = {}) {
+  const today = dateKey(todayDateKey);
+  if (!Array.isArray(days)) throw new TypeError("days must be an array.");
+  if (typeof buildDayPlan !== "function" || typeof placeDaySessions !== "function") {
+    throw new TypeError("buildDayPlan and placeDaySessions callbacks are required.");
+  }
+  if (!Number.isSafeInteger(startSessionIndex) || startSessionIndex < 1) {
+    throw new TypeError("startSessionIndex must be a positive safe integer.");
+  }
+
+  const orderedDays = days.map((day) => ({
+    ...day,
+    dateKey: dateKey(day?.dateKey)
+  })).sort((left, right) => left.dateKey.localeCompare(right.dateKey));
+  const dateKeys = orderedDays.map((day) => day.dateKey);
+  if (new Set(dateKeys).size !== dateKeys.length) {
+    throw new RangeError("Horizon planning requires unique local dates.");
+  }
+
+  const assigned = new Set((Array.isArray(initiallyAssignedItemIds) ? initiallyAssignedItemIds : [])
+    .map((id) => String(id || "").trim()).filter(Boolean));
+  const entries = [];
+  const daySummaries = [];
+  const deferred = [];
+  let nextSessionIndex = startSessionIndex;
+
+  for (const day of orderedDays) {
+    if (day.dateKey <= today) continue;
+    if (day.availabilityDeclared !== true) {
+      daySummaries.push({ dateKey: day.dateKey, status: "availability-unknown", plannedSessionCount: 0, placedSessionCount: 0 });
+      continue;
+    }
+    if (day.availabilityResolutionBlocked === true) {
+      daySummaries.push({ dateKey: day.dateKey, status: "availability-blocked", plannedSessionCount: 0, placedSessionCount: 0 });
+      continue;
+    }
+    if (!(Number(day.hardAvailableMs) > 0)) {
+      daySummaries.push({ dateKey: day.dateKey, status: "no-permitted-time", plannedSessionCount: 0, placedSessionCount: 0 });
+      continue;
+    }
+
+    const excludedItemIds = [...assigned].sort();
+    const dayPlan = buildDayPlan({ day, excludedItemIds });
+    if (!dayPlan || typeof dayPlan !== "object" || !Array.isArray(dayPlan.sessions)) {
+      throw new TypeError("Each future day planner must return a plan with a sessions array.");
+    }
+    const placement = placeDaySessions({ day, dayPlan, sessions: dayPlan.sessions });
+    if (!placement || !Array.isArray(placement.placements) || !Array.isArray(placement.deferred)) {
+      throw new TypeError("The day placement callback must return placements and deferred arrays.");
+    }
+    const placementByIndex = new Map(placement.placements.map((row) => [row.sessionIndex, row]));
+    const deferredByIndex = new Map(placement.deferred.map((row) => [row.sessionIndex, row]));
+    const plannedSessionCount = dayPlan.sessions.length;
+    let placedSessionCount = 0;
+    let placedStudyMs = 0;
+
+    for (const sourceSession of dayPlan.sessions) {
+      const sourceIndex = sourceSession.index;
+      const slot = placementByIndex.get(sourceIndex);
+      const ids = itemIds(sourceSession);
+      if (!ids.length) throw new TypeError("Every planned future session must contain stable item IDs.");
+      const duplicate = ids.find((id) => assigned.has(id));
+      if (duplicate) {
+        throw new RangeError("Future day planner repeated an item already assigned earlier: " + duplicate);
+      }
+      if (!slot) {
+        const reason = deferredByIndex.get(sourceIndex)?.reason || "no-contiguous-window-long-enough";
+        deferred.push({
+          dateKey: day.dateKey,
+          sourceSessionIndex: sourceIndex,
+          itemIds: ids,
+          estimatedStudyMs: Number(sourceSession.estimatedStudyMs) || null,
+          reason
+        });
+        continue;
+      }
+      ids.forEach((id) => assigned.add(id));
+      const sessionIndex = nextSessionIndex++;
+      const session = { ...sourceSession, index: sessionIndex, scheduledDateKey: day.dateKey };
+      const sessionPlacement = { ...slot, sessionIndex, dateKey: day.dateKey };
+      entries.push({
+        session,
+        placement: sessionPlacement,
+        day,
+        dayPlan
+      });
+      placedSessionCount += 1;
+      placedStudyMs += Number(sourceSession.estimatedStudyMs) || 0;
+    }
+
+    daySummaries.push({
+      dateKey: day.dateKey,
+      status: placement.deferred.length
+        ? placedSessionCount ? "partially-placed" : "none-placed"
+        : "all-placed",
+      hardAvailableMs: Number(day.hardAvailableMs),
+      dailyStudyBudgetMs: Number(dayPlan.dailyStudyBudgetMs) || 0,
+      selectedWorkloadTargetMs: Number(dayPlan.selectedWorkloadTargetMs) || 0,
+      candidateCounts: dayPlan.candidateCounts ? { ...dayPlan.candidateCounts } : null,
+      workloadEnvelope: dayPlan.workloadEnvelope ? {
+        policyVersion: dayPlan.workloadEnvelope.policyVersion,
+        essentialDemandMs: dayPlan.workloadEnvelope.essentialDemandMs,
+        essentialFloorMs: dayPlan.workloadEnvelope.essentialFloorMs,
+        unmetEssentialMs: dayPlan.workloadEnvelope.unmetEssentialMs,
+        recommendedTargetMs: dayPlan.workloadEnvelope.recommendedTargetMs,
+        optionalStretchTargetMs: dayPlan.workloadEnvelope.optionalStretchTargetMs,
+        optionalStretchAvailable: dayPlan.workloadEnvelope.optionalStretchAvailable,
+        remainingUsefulDemandMs: dayPlan.workloadEnvelope.remainingUsefulDemandMs,
+        unestimatedCandidateCount: dayPlan.workloadEnvelope.unestimatedCandidateCount
+      } : null,
+      plannedSessionCount,
+      placedSessionCount,
+      placedStudyMs,
+      unestimatedCount: Array.isArray(dayPlan.unestimated) ? dayPlan.unestimated.length : 0
+    });
+  }
+
+  return {
+    policyVersion: SCHEDULER_HORIZON_PLANNING_POLICY_VERSION,
+    todayDateKey: today,
+    entries,
+    daySummaries,
+    deferred,
+    assignedItemIds: [...assigned].sort(),
+    nextSessionIndex
+  };
+}
