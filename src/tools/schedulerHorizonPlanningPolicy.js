@@ -86,8 +86,47 @@ export function buildSchedulerHorizonDayPlans({
     dayPlan.sessionPlacement = placement;
     dayPlan.availabilityDay = day;
     dayPlans.push({ day, dayPlan, placement });
-    const placementByIndex = new Map(placement.placements.map((row) => [row.sessionIndex, row]));
-    const deferredByIndex = new Map(placement.deferred.map((row) => [row.sessionIndex, row]));
+    const sourceIndexes = new Set();
+    for (const sourceSession of dayPlan.sessions) {
+      if (!Number.isSafeInteger(sourceSession?.index) || sourceSession.index < 1) {
+        throw new TypeError("Every planned future session requires a positive unique index.");
+      }
+      if (sourceIndexes.has(sourceSession.index)) {
+        throw new RangeError("A future day plan repeated a session index.");
+      }
+      sourceIndexes.add(sourceSession.index);
+    }
+    const placementByIndex = new Map();
+    for (const row of placement.placements) {
+      if (!sourceIndexes.has(row?.sessionIndex) || placementByIndex.has(row.sessionIndex)) {
+        throw new RangeError("A future-day placement must reference one unique planned session.");
+      }
+      const startAt = Number(row.startAt);
+      const endAt = Number(row.endAt);
+      if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
+        throw new TypeError("Every future-day slot must have a finite positive interval.");
+      }
+      if (row.dateKey && row.dateKey !== day.dateKey) {
+        throw new RangeError("A future-day slot must use the same local date as its plan.");
+      }
+      const fitsOneWindow = (day.freeIntervals || []).some((interval) =>
+        startAt >= Number(interval.startAt) && endAt <= Number(interval.endAt)
+      );
+      if (!fitsOneWindow) {
+        throw new RangeError("A future-day slot must fit inside one confirmed free interval.");
+      }
+      placementByIndex.set(row.sessionIndex, row);
+    }
+    const deferredByIndex = new Map();
+    for (const row of placement.deferred) {
+      if (!sourceIndexes.has(row?.sessionIndex) || deferredByIndex.has(row.sessionIndex)) {
+        throw new RangeError("A future-day deferral must reference one unique planned session.");
+      }
+      if (placementByIndex.has(row.sessionIndex)) {
+        throw new RangeError("A planned session cannot be both placed and deferred.");
+      }
+      deferredByIndex.set(row.sessionIndex, row);
+    }
     const plannedSessionCount = dayPlan.sessions.length;
     let placedSessionCount = 0;
     let placedStudyMs = 0;
