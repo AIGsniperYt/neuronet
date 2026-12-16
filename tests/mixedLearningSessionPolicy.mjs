@@ -362,6 +362,57 @@ export async function run() {
     assert.equal(result.targetPriority.candidateOrdering[0].candidateId, actualOrder[0]);
   });
 
+  check("unmapped candidates retain native activity order when shared priority ties", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:native-fallback-tie",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Membrane transport"
+    }, { now: 1 });
+    const link = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: { kind: "memory-card", id: "mapped-fallback-card" },
+      relationship: "supports",
+      dimension: null
+    }, { now: 2 });
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        {
+          id: "mapped-fallback-card",
+          kind: "flashcard",
+          estimatedDurationMs: minute,
+          priorityScore: 1,
+          selectionReason: "Mapped but no stronger target signal."
+        },
+        {
+          id: "unmapped-fallback-card",
+          kind: "flashcard",
+          estimatedDurationMs: minute,
+          priorityScore: 100,
+          selectionReason: "Higher native Memory priority."
+        }
+      ],
+      learningTargets: [target],
+      learningTargetLinks: [link],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const rows = result.targetPriority.candidateOrdering;
+    const mapped = rows.find((row) => row.candidateId === "memory:mapped-fallback-card");
+    const unmapped = rows.find((row) => row.candidateId === "memory:unmapped-fallback-card");
+    assert.equal(mapped.priorityScore, 0);
+    assert.equal(unmapped.priorityScore, 0);
+    assert.equal(mapped.fit, "supporting-memory-practice");
+    assert.equal(mapped.fitRank, 18);
+    assert.equal(unmapped.fitRank, 18);
+    assert.ok(unmapped.activityPriorityTieBreak > mapped.activityPriorityTieBreak);
+    const actualOrder = result.sessions.flatMap((session) => session.items.map((item) => item.id));
+    assert.equal(actualOrder[0], "memory:unmapped-fallback-card");
+    assert.equal(actualOrder[1], "memory:mapped-fallback-card");
+  });
+
   check("due priority applies only to the exact due action, not every action linked to its target", () => {
     const target = createLearningTargetRecord({
       id: "biology:action-specific-due",
