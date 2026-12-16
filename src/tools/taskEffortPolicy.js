@@ -1,4 +1,4 @@
-import { taskBucket, toDateKey } from "./tasksModel.js";
+import { taskBucket, toDateKey, normalizeTaskImportance } from "./tasksModel.js";
 
 /**
  * Evidence-gated effort estimates for explicitly comparable Todo checklist
@@ -263,10 +263,12 @@ export function recommendTaskChecklistFinishes(tasks = [], {
     if (hasAvailability && estimatedDurationMs > Number(availableMs)) continue;
 
     const due = dueOrder(task, todayKey);
+    const importance = normalizeTaskImportance(task.importance);
     suggestions.push({
       taskId: String(task.id),
       taskTitle: text(task.title),
       dueDate: text(task.dueDate) || null,
+      importance,
       remainingCount: remaining.length,
       remainingItems: remaining.map((item) => ({
         childId: String(item.id),
@@ -289,6 +291,7 @@ export function recommendTaskChecklistFinishes(tasks = [], {
   suggestions.sort((a, b) =>
     a._dueRank - b._dueRank ||
     a._dueDate.localeCompare(b._dueDate) ||
+    (b.importance ?? 0) - (a.importance ?? 0) ||
     a.remainingCount - b.remainingCount ||
     a._createdAt - b._createdAt ||
     a.taskId.localeCompare(b.taskId));
