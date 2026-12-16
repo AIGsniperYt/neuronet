@@ -378,11 +378,53 @@ function buildTargetPriorityDecision({
 }
 
 
+function actionSpecificPriorityFactors(decision, action, weights = {}) {
+  const repairFits = new Set([
+    "reactivate-target",
+    "repair-independent-retrieval",
+    "repair-understanding",
+    "repair-retrieval-evidence",
+    "repair-application",
+    "repair-analysis-evaluation",
+    "repair-transfer",
+    "repair-retention",
+    "repair-fluency"
+  ]);
+  const matches = {
+    userSelected: action.userSelected === true,
+    futureObligation: action.futureObligation === true || action.reactivationRecommended === true,
+    due: action.isDue === true,
+    repairSignal: repairFits.has(action.fit),
+    uncertainty: action.fit === "verify-low-confidence",
+    applicationCoverageGap: action.fit === "build-application-evidence"
+  };
+  const factors = decision.factors.map((factor) => {
+    const matched = matches[factor.name] === true;
+    const weight = Number(weights[factor.name] ?? factor.weight) || 0;
+    return {
+      ...factor,
+      value: matched,
+      weight,
+      contribution: matched ? weight : 0,
+      reason: matched
+        ? factor.reason
+        : factor.value
+          ? "This target-level signal does not apply to this particular practice action."
+          : factor.reason
+    };
+  });
+  return {
+    factors,
+    score: factors.reduce((sum, factor) => sum + factor.contribution, 0)
+  };
+}
+
 function compareTargetActionMatches(left, right) {
-  return (right.targetPriorityScore - left.targetPriorityScore) ||
+  return (right.actionPriorityScore - left.actionPriorityScore) ||
     (left.fitRank - right.fitRank) ||
     Number(right.action.userSelected) - Number(left.action.userSelected) ||
-    Number(right.action.futureObligation) - Number(left.action.futureObligation) ||
+    Number(right.action.futureObligation || right.action.reactivationRecommended) -
+      Number(left.action.futureObligation || left.action.reactivationRecommended) ||
     Number(right.action.isDue) - Number(left.action.isDue) ||
     left.targetId.localeCompare(right.targetId);
 }
@@ -420,11 +462,13 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
     ].filter(Boolean);
     for (const action of actions) {
       const rows = actionMatchesByCandidateId.get(action.candidateId) || [];
+      const actionPriority = actionSpecificPriorityFactors(decision, action, targetPriority.weights || {});
       rows.push({
         targetId: decision.targetId,
         targetTitle: decision.title,
         targetPriorityScore: Number(decision.priorityScore) || 0,
-        targetFactors: decision.factors.map((item) => ({ ...item })),
+        actionPriorityScore: actionPriority.score,
+        targetFactors: actionPriority.factors,
         action,
         fitRank: Number.isFinite(action.fitRank) ? action.fitRank : Number.MAX_SAFE_INTEGER
       });
@@ -439,11 +483,9 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       .sort(compareTargetActionMatches);
     const bestMatch = matches[0] || null;
 
-    let priorityScore = bestMatch?.targetPriorityScore ?? 0;
-    let fitRank = bestMatch?.fitRank ?? (
-      candidate.activity === "exam-question" ? 17 : 18
-    );
-    let prioritySource = bestMatch ? "linked-target" : "candidate-signals";
+    let priorityScore = bestMatch?.actionPriorityScore ?? 0;
+    let fitRank = bestMatch?.fitRank ?? Number.MAX_SAFE_INTEGER;
+    let prioritySource = bestMatch ? "linked-target-action" : "candidate-signals";
     let factors = bestMatch
       ? bestMatch.targetFactors.map((item) => ({ ...item }))
       : [];
@@ -552,6 +594,8 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
     };
     return {
       ...candidate,
+      priorityScore: entry.priorityScore,
+      targetPriorityScore: entry.priorityScore,
       decisionOrder: index,
       decisionInputs,
       selectionReason: [candidate.selectionReason, entry.explanation]
@@ -566,8 +610,8 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       ...targetPriority,
       executionMode: "operational",
       affectsSessionOrdering: true,
-      linkedCandidateCount: prepared.filter((item) => item.prioritySource === "linked-target").length,
-      unlinkedCandidateCount: prepared.filter((item) => item.prioritySource !== "linked-target").length,
+      linkedCandidateCount: prepared.filter((item) => item.prioritySource === "linked-target-action").length,
+      unlinkedCandidateCount: prepared.filter((item) => item.prioritySource !== "linked-target-action").length,
       orderedCandidateCount: orderedCandidates.length,
       candidateOrdering,
       note: "Shared target priority now controls mixed-session ordering. Each candidate inherits the highest priority of any explicitly linked active target; the target's matching action-fit order chooses among its practice options. A candidate linked to several targets is scheduled once using its best match, never counted repeatedly. Unmapped candidates use their own explicit selected, unfinished and due signals; the existing activity-native score is retained only as a tie-breaker. Priority is not a mastery or competence percentage."
