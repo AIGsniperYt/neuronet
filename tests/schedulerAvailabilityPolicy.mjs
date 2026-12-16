@@ -73,7 +73,7 @@ export async function run() {
   });
 
   check("invalid timezone, date, time, overnight windows and duplicate IDs are rejected", () => {
-    assert.throws(() => normalizeSchedulerAvailability(config({ timeZone: "Mars/Olympus" })), /IANA time zone/);
+    assert.throws(() => normalizeSchedulerAvailability(config({ timeZone: "Mars/Olympus" })), /recognised IANA zone/);
     assert.throws(() => normalizeSchedulerAvailability(config({
       fixedEvents: [fixedEvent("bad-date", { dateKey: "2026-02-30" })]
     })), /valid local YYYY-MM-DD/);
