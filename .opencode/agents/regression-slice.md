@@ -10,6 +10,9 @@ permissions:
   - action: edit
     resource: "tests/**"
     effect: allow
+  - action: subagent
+    resource: "*"
+    effect: deny
   - action: shell
     resource: "*"
     effect: ask
