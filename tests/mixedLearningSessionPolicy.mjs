@@ -540,6 +540,88 @@ export async function run() {
     assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "continue-unresolved-work");
   });
 
+  check("exam-part reactivation creates a version-pinned question obligation rather than a Memory repair", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:application-part-target",
+      subjectId: "biology",
+      kind: "skill",
+      title: "Apply osmosis"
+    }, { now: 1 });
+    const link = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: {
+        kind: "exam-question",
+        id: "osmosis-part-question",
+        partId: "part-b",
+        contentVersion: 2
+      },
+      relationship: "assesses",
+      dimension: "application"
+    }, { now: 2 });
+    const question = {
+      id: "osmosis-part-question",
+      prompt: "A cell is placed in a solution. Explain the change.",
+      contentVersion: 2,
+      totalMarks: 4,
+      parts: [{ id: "part-b", prompt: "Explain the movement of water.", marks: 2 }],
+      context: { subjectId: "biology", topicIds: ["membranes"] },
+      status: "active"
+    };
+    const attempt = (id, occurredAt, sessionId, awardedMarks, exposure) => ({
+      id,
+      occurredAt,
+      sessionId,
+      target: { kind: "exam-question", id: question.id },
+      questionVersion: 2,
+      attempt: { mode: "topic-practice", exposure },
+      timing: { answeringTimeMs: 30000, markingDwellMs: 5000 },
+      outcome: {
+        awardedMarks,
+        availableMarks: 2,
+        scoreRatio: awardedMarks / 2,
+        confidence: 0.8,
+        markingStatus: "self-marked",
+        markingSource: "mark-scheme"
+      },
+      parts: [{
+        partId: "part-b",
+        awardedMarks,
+        availableMarks: 2,
+        skillIds: [],
+        lostMarkReasons: []
+      }],
+      context: { subjectId: "biology" },
+      provenance: { questionSource: "test-fixture" }
+    });
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      questions: [question],
+      attempts: [
+        attempt("osmosis-part-success", 1000, "exam-success-session", 2, "unseen"),
+        attempt("osmosis-part-failure", 2000, "exam-failure-session", 1, "previously-seen")
+      ],
+      examScope: { subjectId: "biology", topicIds: ["membranes"] },
+      examMode: "due",
+      durationEstimateByQuestionId: { [question.id]: 2 * minute },
+      learningTargets: [target],
+      learningTargetLinks: [link],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 4 * minute,
+      now: 3000
+    });
+    assert.equal(result.reactivationObligationPolicy.obligationCount, 1);
+    const scheduled = result.sessions.flatMap((session) => session.items);
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].id, "exam-question:" + question.id);
+    assert.equal(scheduled[0].activity, "exam-question");
+    assert.equal(scheduled[0].futureObligation, true);
+    assert.equal(scheduled[0].reactivationObligations.length, 1);
+    assert.equal(scheduled[0].reactivationObligations[0].dimension, "application");
+    assert.equal(scheduled[0].reactivationObligations[0].practiceItem.partId, "part-b");
+    assert.equal(scheduled[0].reactivationObligations[0].practiceItem.contentVersion, 2);
+  });
+
   check("Scheduler uses the recommended workload target while keeping optional stretch outside the active plan", () => {
     const futureWork = [{
       id: "essential-work",
