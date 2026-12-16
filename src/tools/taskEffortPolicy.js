@@ -227,7 +227,8 @@ export function recommendTaskChecklistFinishes(tasks = [], {
   limit = 2,
   availableMs = null,
   subjectId = "",
-  subject = ""
+  subject = "",
+  targetTaskIds = null
 } = {}) {
   const rows = Array.isArray(tasks) ? tasks : [];
   const todayKey = toDateKey(new Date(Number(now)));
@@ -236,11 +237,15 @@ export function recommendTaskChecklistFinishes(tasks = [], {
 
   const requiredSubjectId = text(subjectId);
   const requiredSubject = text(subject).toLocaleLowerCase();
+  const requiredTaskIds = Array.isArray(targetTaskIds)
+    ? new Set(targetTaskIds.map((id) => String(id)))
+    : null;
   const hasAvailability = Number.isFinite(Number(availableMs)) && Number(availableMs) > 0;
   const suggestions = [];
 
   for (const task of rows) {
     if (!task || typeof task !== "object" || Array.isArray(task) || task.done === true) continue;
+    if (requiredTaskIds && !requiredTaskIds.has(String(task.id))) continue;
     if (requiredSubjectId && text(task.subjectId) !== requiredSubjectId) continue;
     if (!requiredSubjectId && requiredSubject && text(task.subject).toLocaleLowerCase() !== requiredSubject) continue;
 
