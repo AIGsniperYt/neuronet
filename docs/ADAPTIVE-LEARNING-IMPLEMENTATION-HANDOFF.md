@@ -10,7 +10,19 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Current checkpoint — archived-target mapping guard
+## Current checkpoint — uncertainty-aware daily capacity
+
+- **Implementation/test head:** `ab0ec383467e9ab2688f70bab926978d1632bf7b`.
+- **Frontend workflow #869 / run [49887201832](https://github.com/AIGsniperYt/neuronet/actions/runs/49887201832): passed.** Full harness **1,121 assertions passed, 0 failed**; 15 micro-session tests, 14 daily-envelope tests, 21 mixed-session tests and 10 allocation scenarios passed. IndexedDB recovery/cross-tab and both authenticated real-browser acceptance steps passed.
+- **Qt workflow #646 / run [49887201741](https://github.com/AIGsniperYt/neuronet/actions/runs/49887201741): passed** package builds on Ubuntu 24.04 and 26.04.
+- Capacity estimator v2 uses median absolute deviation (MAD) over recorded productive-day samples. Relative variability = MAD / median; stability factor = 1 / (1 + relative variability).
+- The stability factor dampens discretionary uplift above the median and the optional-stretch cap. It does not override reported availability, the essential floor, or learner control over stretch.
+- Scheduler now explains observed spread and the applied factor, and stores estimator/envelope policy versions plus the variability inputs in the saved decision trace.
+- Regression scenarios compare stable and volatile histories through the real mixed planner, verify a single extreme high day does not move the robust median, and verify a higher-capacity observation window raises the recommendation.
+- **Limitation:** this is dispersion among recorded activity days, not historical availability. It does not know the reason for unusual days, infer no-activity days, or validate answer-phase time as a complete capacity proxy.
+- PR #24 remains open/draft and unmerged. No release or deployment.
+
+## Previous checkpoint — archived-target mapping guard
 
 - **Implementation/test head:** 47ed3114180b26f205389a1772c7ebd4dd7f624f.
 - **Frontend workflow #860 / run [49885874362](https://github.com/AIGsniperYt/neuronet/actions/runs/49885874362): passed.** Full harness **1,115 assertions passed, 0 failed**. IndexedDB recovery/cross-tab checks and both authenticated browser acceptance steps passed.
