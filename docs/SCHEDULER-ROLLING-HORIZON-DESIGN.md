@@ -55,7 +55,7 @@ The first read-only adapter tranche is now implemented in `src/tools/schedulerSo
 - **Timer:** the existing local Timer history is exposed as daily session-count and total-focus-duration aggregates. It remains a secondary workload/capacity signal with no task, target or activity attribution; it is not fixed availability.
 - **Mindmap:** generic `meta.manualLinks` become deduplicated undirected associations. They are explicitly untyped, non-blocking and never treated as prerequisites. Missing endpoints remain visible as unresolved references.
 
-These remain read-only projections; canonical records stay owned by Todo, Timer and Mindmap. The Todo task projection now supports one downstream essential-obligation check, but does not place tasks into study slots, assign duration, create fixed events or change Memory/Exam candidate order. Recurring commitments, Timer and Mindmap remain advisory context only. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
+The source adapters remain read-only; canonical records stay owned by Todo, Commitments, Timer and Mindmap. The Todo projection supports a narrow essential-obligation check for high-importance tasks due today/overdue. The recurring-commitment projection now has a second downstream effect: open occurrences due today enter the essential workload as unestimated obligations, while future occurrences remain date-only preview context. Neither source receives a duration or creates a Memory/Exam learning action or timed block. Timer and Mindmap remain advisory context only. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
 
 **Latest validation (16 December 2026):** application/test head `e29be3279174a3ba90554081779ab578c18ba9ac`, frontend workflow #964 / run [49914434052](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434052) passed 1,197 assertions with zero failures, including Todo essential-workload 6/6, essential classifier 17/17, mixed planner 21/21, all 8 Scheduler source-adapter tests, IndexedDB recovery/cross-tab and both authenticated browser acceptance flows. Qt workflow #741 / run [49914434422](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434422) passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` saves the Todo policy version/candidate IDs plus the source-adapter summary when a learning-session planning context is persisted. Todo essential signals affect only the unestimated essential-obligation partition; they do not create timed work or change Memory/Exam candidate ordering.
 
@@ -229,6 +229,24 @@ Verification on `e29be3279174a3ba90554081779ab578c18ba9ac`: frontend workflow #9
 The current Scheduler v1 interface now makes the three daily bands visible alongside the hard availability ceiling. The recommended target remains the default active budget. The learner can explicitly opt into optional stretch through an unchecked-by-default control; that request is honoured only if the daily envelope already reports a positive available stretch after its observed-history, readiness, remaining-useful-demand, diminishing-efficiency and hard-availability gates. The selected band and target, plus the learner's original request, are retained in the saved session planning context.
 
 This is a bounded implementation of learner control and explainability, not the rolling-horizon planner itself. It does not create fixed events, convert date-only Todo deadlines into clock blocks, make untrusted tasks essential, or validate the provisional workload formula. Verification on application/test head `03f442a2338d06d8703829ae064fbecca06021db`: frontend workflow #939 passed 1,180 assertions with zero failures and authenticated browser acceptance; Qt workflow #716 passed Ubuntu 24.04 and 26.04 package builds. The detailed implementation checkpoint is in `docs/ADAPTIVE-LEARNING-IMPLEMENTATION-HANDOFF.md`.
+
+## 11.7 Recurring commitment workload bridge — 16 December 2026
+
+The Scheduler reads canonical recurring commitments over an explicit seven-local-day horizon. The daily workload policy separates current obligations from forward context:
+
+- **Due today:** an open recurrence occurrence is included in the shared essential-work view as an unestimated obligation. This reflects the existing daily dashboard's rule that a user-authored recurring responsibility is part of the required daily set.
+- **Completed today:** counted as already cleared, not left in the open essential set.
+- **Skipped today:** counted separately as explicitly skipped and not left in the open essential set.
+- **Future scheduled:** displayed in a separate seven-day date-only preview. It does not affect today's essential floor or timed allocation.
+- **Historical missed dates:** not reconstructed into overdue tasks. The recurrence source adapter starts at today and preserves its existing no-backfill rule.
+
+Commitments currently have no authored time-of-day or duration. Due-today occurrences therefore add no fabricated milliseconds to the essential duration floor; they are shown in the unestimated list. They never enter the Memory/Exam micro-session allocator, are not converted into Todo tasks, and cannot create a clock-time block or hard availability constraint.
+
+The Scheduler saves commitment workload policy version, due occurrence IDs, completed/skipped counts and a bounded upcoming ID/date preview in the saved planning context. The canonical recurrence and per-date completion map remain in the Commitments store. Todo small-finish suggestions are withheld while a due-today commitment remains unestimated, preventing discretionary work from jumping ahead of a current required responsibility.
+
+Verification on application/test head `7e3557cf3c36c67fabfe35028404d2da8db2c582`: frontend workflow #1021 / run [49924274239](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274239) passed 1,223 assertions with zero failures (commitment workload 7/7, mixed planner 22/22, Todo-finish gate 10/10), IndexedDB 73/73 and both authenticated browser flows; Qt workflow #798 / run [49924274236](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274236) passed Ubuntu 24.04 and 26.04 package builds.
+
+This bridge is not clock-time commitment placement. Fixed-event/availability sources, timezone-aware overlap, recurrence exceptions and hard/soft availability rules remain design/implementation gates for the rolling planner.
 
 ## 11.6 Append-only learner responses to Todo suggestions — 16 December 2026
 
