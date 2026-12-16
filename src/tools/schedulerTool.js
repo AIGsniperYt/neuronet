@@ -578,6 +578,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       parts.push(plan.candidateCounts.commitmentOccurrencesDueToday +
         " recurring commitment(s) due today · duration unknown");
     }
+    if (plan.candidateCounts.commitmentOccurrencesCompletedToday) {
+      parts.push(plan.candidateCounts.commitmentOccurrencesCompletedToday +
+        " commitment(s) completed today");
+    }
+    if (plan.candidateCounts.commitmentOccurrencesSkippedToday) {
+      parts.push(plan.candidateCounts.commitmentOccurrencesSkippedToday +
+        " commitment(s) explicitly skipped today");
+    }
     if (plan.todoFinishSuggestions?.selectedCount) {
       parts.push(plan.todoFinishSuggestions.selectedCount + " separate Todo small-finish suggestion(s) · ~" +
         durationLabel(plan.todoFinishSuggestions.reservedDurationMs));
@@ -1537,6 +1545,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               completedTodayCount: plan.commitmentWorkload?.completedTodayCount ?? 0,
               skippedTodayCount: plan.commitmentWorkload?.skippedTodayCount ?? 0,
               upcomingCount: plan.commitmentWorkload?.upcomingCount ?? 0,
+              upcomingOccurrences: (plan.commitmentWorkload?.upcoming || []).slice(0, 20).map((item) => ({
+                id: item.id,
+                sourceId: item.sourceId,
+                dateKey: item.dateKey
+              })),
               horizonDays: COMMITMENT_LOOKAHEAD_DAYS
             },
             todoFinishSuggestionSummary: {
