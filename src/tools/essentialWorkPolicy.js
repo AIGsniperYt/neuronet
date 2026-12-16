@@ -91,6 +91,25 @@ function readMemoryReviewDue(candidate, now) {
   }
   const value = candidate.reviewDueAt ?? candidate.dueAt ?? null;
   if (value == null || value === "") return { state: "unknown", value: null };
+
+  // Memory uses a zero/null nextReview value for genuinely new items as well
+  // as for old data paths. It is only evidence of an overdue review when a
+  // previous review is independently established.
+  const snapshot = candidate.decisionInputs?.memoryStateSnapshot || {};
+  const rawReviewCount = candidate.reviewCount ?? snapshot.reviewCount;
+  const reviewCount = rawReviewCount == null || rawReviewCount === ""
+    ? null
+    : Number(rawReviewCount);
+  if (Number(value) === 0) {
+    if (reviewCount === 0) return { state: "not-yet-reviewed", value };
+    if (Number.isFinite(reviewCount) && reviewCount > 0) return { state: "overdue", value };
+    const lastReview = candidate.lastReviewAt ?? snapshot.lastReview ?? null;
+    if (lastReview != null && lastReview !== "" && Number(lastReview) > 0) {
+      return { state: "overdue", value };
+    }
+    return { state: "unknown", value };
+  }
+
   const state = dateState(value, now);
   return { state, value };
 }
