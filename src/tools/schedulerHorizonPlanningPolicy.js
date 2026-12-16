@@ -3,7 +3,9 @@ export const SCHEDULER_HORIZON_PLANNING_POLICY_VERSION = 1;
 
 function dateKey(value) {
   const key = String(value ?? "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || Number.isNaN(Date.parse(key + "T00:00:00Z"))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key) ||
+      Number.isNaN(Date.parse(key + "T00:00:00Z")) ||
+      new Date(Date.parse(key + "T00:00:00Z")).toISOString().slice(0, 10) !== key) {
     throw new TypeError("Every horizon day requires a valid YYYY-MM-DD dateKey.");
   }
   return key;
@@ -53,6 +55,7 @@ export function buildSchedulerHorizonDayPlans({
   const entries = [];
   const daySummaries = [];
   const deferred = [];
+  const breaks = [];
   let nextSessionIndex = startSessionIndex;
 
   for (const day of orderedDays) {
@@ -84,6 +87,7 @@ export function buildSchedulerHorizonDayPlans({
     const plannedSessionCount = dayPlan.sessions.length;
     let placedSessionCount = 0;
     let placedStudyMs = 0;
+    const remappedSessionIndexes = new Map();
 
     for (const sourceSession of dayPlan.sessions) {
       const sourceIndex = sourceSession.index;
@@ -113,10 +117,19 @@ export function buildSchedulerHorizonDayPlans({
         session,
         placement: sessionPlacement,
         day,
-        dayPlan
+        dayPlan,
+        sourceSessionIndex: sourceIndex
       });
+      remappedSessionIndexes.set(sourceIndex, sessionIndex);
       placedSessionCount += 1;
       placedStudyMs += Number(sourceSession.estimatedStudyMs) || 0;
+    }
+
+    for (const breakRecord of Array.isArray(dayPlan.breaks) ? dayPlan.breaks : []) {
+      const remappedAfter = remappedSessionIndexes.get(breakRecord.afterSessionIndex);
+      if (remappedAfter != null) {
+        breaks.push({ ...breakRecord, afterSessionIndex: remappedAfter, dateKey: day.dateKey });
+      }
     }
 
     daySummaries.push({
@@ -152,6 +165,7 @@ export function buildSchedulerHorizonDayPlans({
     entries,
     daySummaries,
     deferred,
+    breaks,
     assignedItemIds: [...assigned].sort(),
     nextSessionIndex
   };
