@@ -71,6 +71,9 @@ function normalizePlanItem(item, index) {
     relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
     strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
     futureObligation: item.futureObligation === true,
+    reactivationObligations: Array.isArray(item.reactivationObligations)
+      ? JSON.parse(JSON.stringify(item.reactivationObligations))
+      : [],
     futureObligationAdjustment: Number.isFinite(Number(item.futureObligationAdjustment)) ? Number(item.futureObligationAdjustment) : 0,
     futureObligationSources: Array.isArray(item.futureObligationSources) ? [...new Set(item.futureObligationSources.map(String))] : [],
     priorityReasons: Array.isArray(item.priorityReasons) ? item.priorityReasons.map((reason) => ({ ...reason })) : [],
@@ -84,6 +87,29 @@ function normalizePlanItem(item, index) {
     repairStatus: "not-assessed",
     repairReasons: []
   };
+}
+
+function futureObligationForItem(item, reason, at, reactivation = null) {
+  const obligation = {
+    itemId: item.id,
+    activity: item.activity,
+    reason,
+    createdAt: at
+  };
+  if (reactivation) {
+    obligation.learningTargetId = reactivation.targetId;
+    obligation.reactivationTriggerId = reactivation.triggerId;
+    obligation.reactivationObligationId = reactivation.id;
+    obligation.dimension = reactivation.dimension ?? null;
+    obligation.source = reactivation.source ?? null;
+    obligation.practiceItem = reactivation.practiceItem
+      ? { ...reactivation.practiceItem }
+      : null;
+    obligation.sourceEvidenceReferences = Array.isArray(reactivation.evidenceReferences)
+      ? JSON.parse(JSON.stringify(reactivation.evidenceReferences))
+      : [];
+  }
+  return obligation;
 }
 
 function appendEvent(session, type, at, details = {}) {
@@ -350,10 +376,30 @@ export function recordFirstPassOutcome(session, {
       ? { retentionCalibrationUpdate: JSON.parse(JSON.stringify(retentionCalibrationUpdate)) }
       : {})
   });
-  if (items.every((item) => item.firstPass !== null)) {
-    return buildRepairPhase(next, timestamp, random);
+  const reactivationObligations = items[itemIndex].reactivationObligations || [];
+  let withReactivationObligations = next;
+  if (reactivationObligations.length) {
+    const futureObligations = next.futureObligations.slice();
+    for (const obligation of reactivationObligations) {
+      futureObligations.push(futureObligationForItem(
+        items[itemIndex],
+        "learning-target-reactivation",
+        timestamp,
+        obligation
+      ));
+    }
+    withReactivationObligations = appendEvent({
+      ...next,
+      futureObligations
+    }, "reactivation-obligations-retained", timestamp, {
+      itemId: id,
+      reactivationTriggerIds: reactivationObligations.map((item) => item.triggerId)
+    });
   }
-  return next;
+  if (items.every((item) => item.firstPass !== null)) {
+    return buildRepairPhase(withReactivationObligations, timestamp, random);
+  }
+  return withReactivationObligations;
 }
 
 /**
@@ -453,20 +499,29 @@ export function stopLearningSession(session, {
   const timestamp = finiteTime(now, Date.now());
   const futureObligations = session.futureObligations.slice();
   for (const item of session.items) {
+    const reactivation = item.reactivationObligations || [];
+    if (reactivation.length) {
+      const reason = item.firstPass === null
+        ? "first-pass-not-completed"
+        : item.repairStatus === "queued"
+          ? "repair-sweep-not-completed"
+          : "learning-target-reactivation";
+      for (const obligation of reactivation) {
+        futureObligations.push(futureObligationForItem(
+          item,
+          reason,
+          timestamp,
+          obligation
+        ));
+      }
+      continue;
+    }
+
+    let reason = null;
     if (item.firstPass === null) {
-      futureObligations.push({
-        itemId: item.id,
-        activity: item.activity,
-        reason: "first-pass-not-completed",
-        createdAt: timestamp
-      });
+      reason = "first-pass-not-completed";
     } else if (item.repairStatus === "queued") {
-      futureObligations.push({
-        itemId: item.id,
-        activity: item.activity,
-        reason: "repair-sweep-not-completed",
-        createdAt: timestamp
-      });
+      reason = "repair-sweep-not-completed";
     } else if (
       item.repairStatus === "not-assessed" &&
       (
@@ -479,13 +534,9 @@ export function stopLearningSession(session, {
           item.firstPass.uncertainty >= session.policy.uncertaintyThreshold)
       )
     ) {
-      futureObligations.push({
-        itemId: item.id,
-        activity: item.activity,
-        reason: "repair-sweep-not-reached",
-        createdAt: timestamp
-      });
+      reason = "repair-sweep-not-reached";
     }
+    if (reason) futureObligations.push(futureObligationForItem(item, reason, timestamp));
   }
   return appendEvent({
     ...session,
