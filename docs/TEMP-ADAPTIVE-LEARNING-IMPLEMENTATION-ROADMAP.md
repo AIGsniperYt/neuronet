@@ -1185,7 +1185,7 @@ The ledger is updated to 200 checked / 305 unchecked / 505 total (39.6%) in issu
 
 ## 2026-12-16 — integrated checklist regressions and finite horizon carry-over
 
-**Application/test code head:** `0fe86da60dc7ac33520def2d6009cdd72ac94b49` on `test/memory-policy-regression-baseline` (PR #24). The documentation commits that follow this code head update this roadmap and the durable architecture/handoff records.
+**Latest application/test head:** `74d9e1f088736c57205db944c2f620eec105c710` on `test/memory-policy-regression-baseline` (PR #24). The preceding carry-over code/test head `067cdfe` passed frontend workflow #49931030918 (1,267 assertions, IndexedDB and browser acceptance) and Qt #49931030980 on both Ubuntu versions; the zero-session guard added at `74d9e1f` is pending fresh CI.
 
 ### Reviewed agent deliverables
 
@@ -1211,6 +1211,6 @@ This stage does not place Todo tasks or recurring commitments, reserve recovery 
 
 ### Verification boundary
 
-The prior code head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend workflow #1053 (1,237 assertions, zero failures) and Qt workflow #830 (Ubuntu 24.04 and 26.04 package builds). Later exact-head workflows on `ef7055b` and `a2dc4b7` exercised the expanded runner but exposed a Scheduler UI string typo and then two incorrect placement-test fixtures; the code typo and fixture expectations have since been corrected. The exact latest head `067cdfe668696fd28cbca640d0d6b037dbfcf100` requires a fresh frontend workflow; do not describe the carry-over slice or integrated agent acceptance as CI-verified until it passes.
+The prior code head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend workflow #1053 (1,237 assertions, zero failures) and Qt workflow #830 (Ubuntu 24.04 and 26.04 package builds). Later exact-head workflows on `ef7055b` and `a2dc4b7` exercised the expanded runner but exposed a Scheduler UI string typo and then two incorrect placement-test fixtures; the code typo and fixture expectations have since been corrected. The corrected carry-over head `067cdfe668696fd28cbca640d0d6b037dbfcf100` passed frontend workflow #49931030918 with 1,267 assertions and zero failures, including IndexedDB recovery/cross-tab and all three authenticated browser acceptance flows; Qt workflow #49931030980 passed Ubuntu 24.04 and 26.04. The follow-up head `74d9e1f088736c57205db944c2f620eec105c710` adds a zero-session/no-cap safe return and has a fresh frontend/Qt run in progress. The exact current head remains unverified until those runs finish.
 
 The release boundary is unchanged: frontend PR #24 remains open/draft, backend PR #10 remains separate/draft, main is untouched, and there is no deployment or live cloud round-trip.
