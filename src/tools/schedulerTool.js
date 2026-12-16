@@ -507,16 +507,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           kind: item.kind,
           targetId: item.id.startsWith("memory:") ? item.id.slice(7) : item.id.slice(14)
         });
-        const priority = Number.isFinite(Number(item.relativePriority))
-          ? "Relative priority " + Number(item.relativePriority).toFixed(2)
-          : "Priority not calibrated";
-        const adjustment = Number(item.strategicAdjustment) > 0
-          ? " · exam preference +" + Number(item.strategicAdjustment).toFixed(2)
-          : "";
+        const decision = item.decisionInputs?.learningTargetPriority || null;
+        const priority = decision
+          ? (decision.mode === "operational" ? "Shared priority " : "Fallback priority ") +
+            Number(decision.score).toFixed(0)
+          : "Fallback priority " + Number(item.priorityScore || 0).toFixed(2);
+        const adjustment = "";
         return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
           '</strong><span>' + escapeHtml(item.kind) + " · ~" +
           escapeHtml(durationLabel(item.estimatedDurationMs)) + " · " +
-          escapeHtml(priority + adjustment) + "</span></div>" +
+          escapeHtml(priority) + "</span></div>" +
           '<div class="scheduler-note">' + escapeHtml(item.selectionReason) + "</div>" +
           renderDecisionTrace(item);
       }).join("");
@@ -744,9 +744,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       escapeHtml(content.body) + '</p>' +
       (content.extra ? '<p class="scheduler-note">' + escapeHtml(content.extra) + "</p>" : "") +
       '<p class="scheduler-note">Selected because: ' + escapeHtml(current.selectionReason) + "</p>" +
-      '<p class="scheduler-note">Priority: ' + escapeHtml(Number(current.relativePriority ?? 0.5).toFixed(2)) +
-      ' relative within its activity; native score ' + escapeHtml(current.nativePriorityScore == null ? "unavailable" : Number(current.nativePriorityScore).toFixed(2)) +
-      (current.strategicAdjustment ? '; exam-practice adjustment +' + escapeHtml(Number(current.strategicAdjustment).toFixed(2)) : "") +
+      '<p class="scheduler-note">Priority: ' + escapeHtml(Number(current.priorityScore || 0).toFixed(2)) +
+      ' from the saved planning decision; native activity score ' + escapeHtml(current.nativePriorityScore == null ? "unavailable" : Number(current.nativePriorityScore).toFixed(2)) +
       ".</p>" + renderDecisionTrace(current) + "</div>" +
       '<div class="scheduler-actions">' +
       '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' +
@@ -1237,7 +1236,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               crossActivityPriority: plan.priorityResolution.version,
               memoryPriority: 1,
               examQuestionSelection: 1,
-              learningTargetPriority: plan.targetPriorityShadow?.policyVersion ?? null,
+              learningTargetPriority: plan.targetPriority?.policyVersion ?? null,
               learningTargetLifecycle: plan.targetLifecycleShadow?.policyVersion ?? null,
               learningTargetObligation: plan.reactivationObligationPolicy?.policyVersion ?? null,
               microSessionAllocation: 1,
@@ -1259,20 +1258,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: plan.policyVersion,
             priorityResolution: { ...plan.priorityResolution },
-            targetPriorityShadow: plan.targetPriorityShadow ? {
-              policyVersion: plan.targetPriorityShadow.policyVersion,
-              executionMode: plan.targetPriorityShadow.executionMode,
-              affectsSessionOrdering: plan.targetPriorityShadow.affectsSessionOrdering,
-              scoreMeaning: plan.targetPriorityShadow.scoreMeaning,
-              weights: { ...plan.targetPriorityShadow.weights },
-              thresholds: { ...plan.targetPriorityShadow.thresholds },
-              note: plan.targetPriorityShadow.note,
-              candidateCount: plan.targetPriorityShadow.candidateCount,
-              targetCount: plan.targetPriorityShadow.targetCount,
-              actionableTargetCount: plan.targetPriorityShadow.actionableTargetCount,
-              unmappedCandidateCount: plan.targetPriorityShadow.unmappedCandidateCount,
-              inactiveTargetCount: plan.targetPriorityShadow.inactiveTargetCount,
-              decisions: plan.targetPriorityShadow.decisions.map((decision) => ({
+            targetPriority: plan.targetPriority ? {
+              policyVersion: plan.targetPriority.policyVersion,
+              executionMode: plan.targetPriority.executionMode,
+              affectsSessionOrdering: plan.targetPriority.affectsSessionOrdering,
+              scoreMeaning: plan.targetPriority.scoreMeaning,
+              weights: { ...plan.targetPriority.weights },
+              thresholds: { ...plan.targetPriority.thresholds },
+              note: plan.targetPriority.note,
+              candidateCount: plan.targetPriority.candidateCount,
+              targetCount: plan.targetPriority.targetCount,
+              actionableTargetCount: plan.targetPriority.actionableTargetCount,
+              unmappedCandidateCount: plan.targetPriority.unmappedCandidateCount,
+              inactiveTargetCount: plan.targetPriority.inactiveTargetCount,
+              decisions: plan.targetPriority.decisions.map((decision) => ({
                 targetId: decision.targetId,
                 subjectId: decision.subjectId,
                 title: decision.title,
