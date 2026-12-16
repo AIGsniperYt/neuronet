@@ -261,6 +261,61 @@ export async function run() {
     assert.match(result[0].reason, /one checklist step remains/);
   });
 
+  check("learner-declared importance breaks ties between equally urgent finishes", () => {
+    const tasks = [
+      ...historyTasks([20, 20, 20]),
+      {
+        id: "lower-importance",
+        title: "Lower importance",
+        subjectId: "biology",
+        dueDate: "2026-12-17",
+        importance: 2,
+        checklist: [candidateChild("lower-left")]
+      },
+      {
+        id: "higher-importance",
+        title: "Higher importance",
+        subjectId: "biology",
+        dueDate: "2026-12-17",
+        importance: 5,
+        checklist: [candidateChild("higher-left")]
+      }
+    ];
+    const result = recommendTaskChecklistFinishes(tasks, {
+      now: new Date("2026-12-16T12:00:00Z").getTime(),
+      limit: 2
+    });
+    assert.deepEqual(result.map((item) => item.taskId), ["higher-importance", "lower-importance"]);
+    assert.deepEqual(result.map((item) => item.importance), [5, 2]);
+  });
+
+  check("date urgency remains ahead of importance across different due dates", () => {
+    const tasks = [
+      ...historyTasks([20, 20, 20]),
+      {
+        id: "high-later",
+        title: "Important later",
+        subjectId: "biology",
+        dueDate: "2026-12-20",
+        importance: 5,
+        checklist: [candidateChild("later-left")]
+      },
+      {
+        id: "low-sooner",
+        title: "Less important but due sooner",
+        subjectId: "biology",
+        dueDate: "2026-12-17",
+        importance: 1,
+        checklist: [candidateChild("sooner-left")]
+      }
+    ];
+    const result = recommendTaskChecklistFinishes(tasks, {
+      now: new Date("2026-12-16T12:00:00Z").getTime(),
+      limit: 2
+    });
+    assert.deepEqual(result.map((item) => item.taskId), ["low-sooner", "high-later"]);
+  });
+
   check("a suggestion must fit a known available-time window and unknown work is not forced", () => {
     const tasks = [
       ...historyTasks([20, 20, 20]),
