@@ -1,6 +1,6 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Frontend draft PR #24 contains the exam-question evidence workflow, Scheduler v1 and mixed-session controller, shared target priority/reactivation, uncertainty-aware daily capacity, essential-first packing, evidence-gated Todo timing/effort, learner-controlled workload stretch, Todo essential-obligation detection, the separate residual-budget Todo finish lane, append-only learner responses, progress-aware cross-day fairness and the recurring-commitment workload bridge. Latest application/test head `7e3557cf3c36c67fabfe35028404d2da8db2c582`: frontend workflow #1021 / run `49924274239` passed **1,223 assertions, 0 failures**; IndexedDB 73/73 and both authenticated browser flows passed; Qt workflow #798 / run `49924274236` passed Ubuntu 24.04 and 26.04 package builds. Open recurring commitments due today now enter the essential-work view as unestimated obligations; completed/skipped occurrences are cleared and future occurrences appear in a seven-day date-only preview. They do not create timed placements or hard blocks, and Todo suggestions wait behind unresolved due commitments. PR #24 remains unmerged; `main` unchanged; no deployment or live cloud round-trip claimed. Explicit fixed-event/availability contracts and rolling-horizon clock-time placement remain outstanding.
+**Status:** Frontend draft PR #24 contains the exam-first learning workflow, Scheduler v1, shared target/action priority and lifecycle obligations, the daily workload envelope, evidence-gated Todo timing/effort, append-only learner responses, recurring-commitment workload bridge, native timezone-aware availability and first same-day clock-time session placement. Application code head `0fe86da60dc7ac33520def2d6009cdd72ac94b49` includes the placement policy and saved slot provenance; integrated-head CI is pending. Agent test PRs #36–#39 were reviewed and manually integrated because their branches were 90 commits behind; the combined checklist/storage/browser, workload-matrix and obligation-matrix tests still require current-head CI. The preceding application head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend workflow #1053 (1,237 assertions, 0 failures) and Qt workflow #830 on Ubuntu 24.04 and 26.04. PR #24 remains unmerged; `main` unchanged; no deployment or live cloud round-trip claimed.
 **Date:** 2026-12-15
 
 ## 0. How developer documentation should explain NeuroNet
@@ -258,7 +258,9 @@ PR #24 contains an end-to-end first implementation slice across Memory and exam-
 - narrow exam questions by topic IDs, specification references or paper ID;
 - state available clock time and a soft micro-session target;
 - optionally request a recovery break after sustained study;
-- build a plan of small sessions and inspect unestimated/deferred work;
+- configure an IANA timezone, recurring weekly permitted-study windows and learner-entered confirmed one-off fixed events;
+- build a plan of small sessions, inspect unestimated/deferred work and see a local clock-time slot for every session that fits a confirmed free interval;
+- see an explicit unplaced reason when an interval is too short or availability is unknown;
 - start, pause, resume, stop and inspect a saved session.
 
 The subject is the finite default scope; optional topic/specification/paper constraints narrow the exam-question bank further. The Scheduler does not currently infer what the learner has been taught from a calendar or syllabus-completion model. Until those relationships are connected, it works from the question bank and the scope the learner selects.
@@ -395,7 +397,7 @@ The Cloudflare Worker's allowlist and tests now include `learningSessions` on ba
 ### What Scheduler v1 is not yet
 
 This is a usable first execution slice, not the completed rolling-horizon learning-allocation system. Remaining integration includes:
-- fixed events, assessments, deadlines and availability contracts from Todo/calendar sources;
+- broader external calendar integration, event recurrence/cancellation exceptions, assessment dates/deadlines and typed prerequisites; the initial native weekly-availability/confirmed-one-off-event contract and same-day learning-session placement are implemented, but not a full rolling plan;
 - Timer interruption/context and complete actual-duration observations;
 - Mindmap prerequisites and relationship-driven acquisition/reactivation;
 - historical capacity validation: v1 aggregates daily Memory answer/review and exam answer/marking durations separately. Only answer-phase time contributes to the provisional productive-capacity anchor; review/marking dwell remains visible but does not inflate that estimate. The median is used after four observed days, with self-reported availability as a hard ceiling. This is a measurable proxy, not yet a validated cognitive-capacity model; evaluate its interpretation, minimum-history rule and stretch behaviour longitudinally;
@@ -876,4 +878,20 @@ The following is now implemented on frontend feature PR #24; it is not yet merge
 - The v1 estimator excludes all in-progress children rather than guessing remaining effort. A child with a prior interrupted/provisional interval also cannot be estimated until its history is resolved and it is completed.
 - The estimator thresholds require broader scenario validation and tuning before being considered calibrated. The current 3-sample and 0.35 variability gates are explicit provisional policy constants.
 - The Tasks UI includes an optional learner-declared minutes window and filters suggestions so the complete estimated remaining work fits. It also stores optional learner-declared importance, used only after date urgency as a same-deadline triage tie-break. Scheduler consumes high-importance due/overdue obligations as unestimated essentials and offers separate small-finish suggestions from residual workload budget using the confirmed-effort estimator. Open/defer/dismiss actions now append response events to the canonical Task and suppress immediate repeats. Cross-day fairness, outcome-aware rescheduling, response undo, full task execution, recurring commitment placement and rolling replanning remain open.
-- IndexedDB reopen/outbox persistence and real-browser lifecycle acceptance are being delegated as independent test-only packets in issues #32 and #33. They are not yet complete.
+- IndexedDB reopen/outbox persistence and dedicated real-browser checklist lifecycle acceptance were delivered as test-only PRs #36/#39 for issues #32/#33. Their test files have been manually integrated on the current feature branch because the agent branches were 90 commits behind; the combined-head CI execution is pending, so the acceptance is not yet marked verified.
+
+## 16 December 2026 — same-day Scheduler session placement and agent-test integration
+
+The Scheduler now has a first real temporal placement layer. The learner profile owns a validated native availability configuration: an IANA timezone, recurring weekly study windows, and one-off fixed events that must be both learner-entered and explicitly confirmed. The existing availability policy resolves local times to instants, subtracts confirmed hard blocks, handles overlapping intervals without double-counting, rejects nonexistent DST times, requires a choice for repeated DST times, and fails closed when a hard event is unresolved.
+
+After the mixed learning planner has selected finite micro-sessions under the existing daily workload envelope, `placeSchedulerSessionsInAvailability()` assigns each session to one contiguous permitted interval. For today, each interval is clipped to the current instant. The session must fit in full; the policy never splits it across a fixed event or free-time gap. It records exact start/end instants, local date, timezone and originating window IDs. A session that cannot fit is retained with an explicit deferral reason. If availability is not declared, it returns an unknown state instead of inventing times. Recovery breaks are still advisory rather than reserved blocks.
+
+The Scheduler renders slot times on the session cards and persists the placement policy version plus each session's slot or deferral explanation in LearningSession planning context. This is intentionally only **same-day placement**. The next major engineering boundary is to distribute deferred and future eligible work across the seven-day horizon with a whole-day plan manifest, immutable revisions and evidence-driven replanning. The current six-day future availability preview does not do that.
+
+The four requested agent packets were reviewed and their test-only work manually integrated into the feature branch:
+- PR #36 adds IndexedDB close/reopen, full checklist payload/outbox, workspace isolation, transaction race and stale-snapshot regressions.
+- PR #37 expands the actual mixed-planner daily workload matrix to 17 scenarios.
+- PR #38 expands target-reactivation obligation coverage to 15 scenarios; the current integrated suite also adds a resolved-trigger fail-closed case.
+- PR #39 adds real-browser checklist timing/confirmation/interruption acceptance and is now invoked by the frontend workflow.
+
+The agent branches were 90 commits behind the active feature branch, so the diffs were integrated into the current files rather than force-merging stale branch histories. The application/test head for this slice is `0fe86da60dc7ac33520def2d6009cdd72ac94b49`; the combined-head frontend CI result remains pending. The prior frontend workflow #1053 / run [49927388208](https://github.com/AIGsniperYt/neuronet/actions/runs/49927388208) passed 1,237 assertions, zero failures, and the prior Qt workflow #830 / run [49927386171](https://github.com/AIGsniperYt/neuronet/actions/runs/49927386171) passed Ubuntu 24.04 and 26.04 package builds on the preceding code head. Neither result is presented as verification of the new placement/integrated-agent-test head.
