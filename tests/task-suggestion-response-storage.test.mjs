@@ -78,7 +78,7 @@ test("Task suggestion responses persist with the canonical Task and queue a sync
     row.collection === "tasks" &&
     row.recordId === original.id &&
     row.type === "upsert" &&
-    row.record?.schedulerSuggestionEvents?.length === 1
+    row.payload?.schedulerSuggestionEvents?.length === 1
   ));
   assert.ok(events.some((event) =>
     event.detail?.type === "upsert-task" &&
