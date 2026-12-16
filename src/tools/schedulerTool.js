@@ -2246,7 +2246,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             },
             budgetSnapshot: { ...sessionPlan.budget },
             workloadSelection: {
-              requestedOptionalStretch: includeOptionalStretch,
+              requestedOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
               selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
               selectedTargetMs: sessionPlan.selectedWorkloadTargetMs,
               optionalStretchSelected: sessionPlan.optionalStretchSelected === true
