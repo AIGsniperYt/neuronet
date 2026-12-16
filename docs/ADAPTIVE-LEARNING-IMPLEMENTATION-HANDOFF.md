@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — separate Scheduler Todo finish lane
+**Last updated:** 16 December 2026 — Scheduler suggestion responses and repeat suppression
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,26 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — separate Scheduler Todo finish lane
+## Latest checkpoint — Scheduler suggestion responses and repeat suppression
+
+**Checkpoint date:** 16 December 2026.
+
+- **Live delivery ledger:** 197 checked / 305 unchecked / 502 total (**39.2%**), recorded in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Latest application/test head:** `6188fb1a6b23508e787f51aa11bd24ffc922da0b`.
+- **Frontend workflow #994 / run [49918417698](https://github.com/AIGsniperYt/neuronet/actions/runs/49918417698): passed** with **1,210 assertions, 0 failures**; Scheduler Todo finish policy 7/7 and Task suggestion response model 6/6.
+- **IndexedDB suite:** **73/73 tests passed**, including Task response persistence in the canonical Task record, sync-upsert payload, append-only ordinary/bulk update checks and rejection of malformed events. Both authenticated browser acceptance flows passed.
+- **Qt workflow #771 / run [49918417727](https://github.com/AIGsniperYt/neuronet/actions/runs/49918417727): passed** package builds on Ubuntu 24.04 and 26.04.
+- **Canonical event model:** `src/tools/taskSuggestionResponseModel.js` defines `opened`, `deferred` and `dismissed` event types. Events retain a unique ID, timestamp, local date, plan/policy provenance, suggested duration and (for deferral) an explicit later return date.
+- **Persistence/integrity:** Task normalisation retains `schedulerSuggestionEvents`; `addTask` and `addTasks` reject truncation, rewriting or erasure of existing events. The response remains inside the canonical Task record and its ordinary sync-upsert payload. This proves local persistence/outbox construction, not a live cloud round-trip.
+- **Learner controls:** Scheduler now exposes “Open in Tasks”, “Defer until tomorrow” and “Dismiss today”. Opening records the response and navigates to the canonical task; Tasks expands and scrolls to it without starting work or changing completion. Defer/dismiss record an event and leave the task itself unchanged.
+- **Repeat suppression:** opened/dismissed responses suppress the same task for the remainder of that local day; a deferred response suppresses it until its recorded return date. These are suggestion responses, not Memory grades, Exam marks or learning-attempt records.
+- **Release boundary:** frontend PR #24 remains draft/unmerged on the feature branch; backend PR #10 remains separate/draft. `main` is unchanged; no merge, deployment or release.
+
+**Next frontier:** validate cross-day fairness using Task progress and response history so easy finishes cannot monopolise residual capacity. Then integrate recurring commitments only from explicit source fields, and proceed to fixed-event/availability contracts and rolling-horizon planning.
+
+## Previous checkpoint — separate Scheduler Todo finish lane
+
+## Previous checkpoint — separate Scheduler Todo finish lane
 
 **Checkpoint date:** 16 December 2026.
 
