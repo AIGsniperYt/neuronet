@@ -10,7 +10,17 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Current checkpoint — same-session repair lifecycle evidence
+## Current checkpoint — archived-target mapping guard
+
+- **Implementation/test head:** 47ed3114180b26f205389a1772c7ebd4dd7f624f.
+- **Frontend workflow #860 / run [49885874362](https://github.com/AIGsniperYt/neuronet/actions/runs/49885874362): passed.** Full harness **1,115 assertions passed, 0 failed**. IndexedDB recovery/cross-tab checks and both authenticated browser acceptance steps passed.
+- The Learning Targets UI leaves archived targets visible for inspection/reactivation, but disables all new-mapping controls while one is selected and explains why.
+- The form submit handler rejects archived targets, and savePracticeTargetLink() enforces active status inside its IndexedDB transaction. A stale tab/direct caller cannot bypass the UI.
+- Browser acceptance verifies the disabled form, direct DB rejection, unchanged link count, no new association, and restored controls after reactivation. Existing mappings, historical attempts and canonical practice records remain intact.
+- **Qt workflow #637 / run [49885874445](https://github.com/AIGsniperYt/neuronet/actions/runs/49885874445): pending final Ubuntu 24.04 job at the time of this checkpoint; Ubuntu 26.04 passed.**
+- PR #24 remains open/draft and unmerged. No default-branch change, release or deployment.
+
+## Previous checkpoint — same-session repair lifecycle evidence
 
 - **Implementation/test commits:** lifecycle policy `65e8ccb5b86fc757a30446e35c66feffaff1b4b4`; six regression scenarios `14ba0ad039509eee8a8e843c6c1fde3b062d16a6`.
 - **Policy version:** `LEARNING_TARGET_LIFECYCLE_POLICY_VERSION = 2`.
