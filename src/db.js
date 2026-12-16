@@ -22,7 +22,7 @@ import {
 } from "./tools/learningTargetModel.js";
 import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
-import { normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
+import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 
 let db;
 let activeDBName = null;
@@ -3179,6 +3179,9 @@ function normalizeTaskRecord(task = {}) {
   const checklist = task.checklist == null
     ? undefined
     : normalizeTaskChecklist(task.checklist, { now });
+  if (done && checklist?.length && !canCompleteTask({ checklist })) {
+    throw new Error("A parent task cannot be completed until every checklist child is complete.");
+  }
   return {
     ...task,
     ...(checklist === undefined ? {} : { checklist }),
