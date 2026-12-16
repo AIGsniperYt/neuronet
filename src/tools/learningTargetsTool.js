@@ -316,6 +316,12 @@ export async function initLearningTargetsTool(deps = {}) {
   }
 
   function renderMappingClues() {
+    const selectedTarget = getSelectedTarget();
+    if (selectedTarget && selectedTarget.status !== "active") {
+      el.mappingClues.textContent =
+        "Archived targets cannot receive new practice links. Reactivate this target before adding another mapping; existing links and evidence remain available for inspection.";
+      return;
+    }
     const kind = el.sourceKind.value;
     const record = getCurrentSource();
     if (!record) {
@@ -400,9 +406,15 @@ export async function initLearningTargetsTool(deps = {}) {
       (target.tags?.length ? " · " + target.tags.join(", ") : "");
     el.archive.textContent = target.status === "archived" ? "Reactivate target" : "Archive target";
     el.archive.dataset.nextStatus = target.status === "archived" ? "active" : "archived";
+    const canAddLinks = target.status === "active";
+    el.linkForm.setAttribute("aria-disabled", String(!canAddLinks));
+    el.linkForm.querySelectorAll("button, input, select, textarea").forEach((control) => {
+      control.disabled = !canAddLinks;
+    });
     renderEvidence();
     renderLifecycle();
     renderLinks();
+    renderMappingClues();
   }
 
   function renderAll() {
@@ -490,6 +502,10 @@ export async function initLearningTargetsTool(deps = {}) {
     event.preventDefault();
     const target = getSelectedTarget();
     const record = getCurrentSource();
+    if (target && target.status !== "active") {
+      setStatus("Archived targets cannot receive new practice links. Reactivate the target first.", true);
+      return;
+    }
     if (!target || !record) {
       setStatus("Select a target and an existing practice item.", true);
       return;
