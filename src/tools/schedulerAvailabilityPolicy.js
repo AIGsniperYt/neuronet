@@ -219,7 +219,7 @@ export function resolveSchedulerLocalDateTime(dateKey, timeKey, timeZone) {
   return [...matches].sort((a, b) => a - b);
 }
 
-function resolveInterval(dateKey, startTime, endTime, timeZone, disambiguation, sourceId) {
+function resolveInterval(dateKey, startTime, endTime, timeZone, disambiguation, sourceId, label = "") {
   const starts = resolveSchedulerLocalDateTime(dateKey, startTime, timeZone);
   const ends = resolveSchedulerLocalDateTime(dateKey, endTime, timeZone);
   if (!starts.length || !ends.length) {
@@ -241,6 +241,7 @@ function resolveInterval(dateKey, startTime, endTime, timeZone, disambiguation, 
   return {
     interval: {
       sourceId,
+      label: text(label),
       dateKey,
       startTime,
       endTime,
@@ -354,7 +355,7 @@ export function buildSchedulerAvailabilitySnapshot({
     for (const record of config.weeklyWindows.filter((item) => item.weekday === weekday)) {
       const result = resolveInterval(
         dateKey, record.startTime, record.endTime, config.timeZone,
-        record.disambiguation, record.id
+        record.disambiguation, record.id, "Weekly availability"
       );
       if (result.interval) windows.push(result.interval);
       else exclusions.push({ ...result.exclusion, dateKey, type: "availability-window" });
@@ -362,7 +363,7 @@ export function buildSchedulerAvailabilitySnapshot({
     for (const record of config.fixedEvents.filter((item) => item.dateKey === dateKey)) {
       const result = resolveInterval(
         record.dateKey, record.startTime, record.endTime, record.timeZone,
-        record.disambiguation, record.id
+        record.disambiguation, record.id, record.title
       );
       if (result.interval) blocks.push(result.interval);
       else exclusions.push({ ...result.exclusion, dateKey, type: "fixed-event" });
@@ -381,6 +382,8 @@ export function buildSchedulerAvailabilitySnapshot({
       availabilityDeclared: config.weeklyWindows.length > 0,
       windowCount: windows.length,
       fixedEventCount: blocks.length,
+      availabilityWindows: windows,
+      fixedEvents: blocks,
       overlappingFixedEvents: findOverlaps(blocks),
       freeIntervals,
       availabilityMs: windowMs,
