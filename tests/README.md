@@ -21,8 +21,8 @@
 - `node tests/taskChecklistModel.mjs` — checklist child identity/completion, work-interval lifecycle, learner confirmation, interruption recovery and append-only timing events.
 - `node tests/dailyWorkloadSelectionPolicy.mjs` — recommended workload remains the default; explicit stretch opt-in is honoured only when readiness, evidence, useful demand, hard availability and diminishing-efficiency gates pass.
 - `node tests/todoEssentialWorkloadPolicy.mjs` — explicit high-importance Todo tasks due today/overdue enter the shared essential check as duration-unknown obligations; non-qualifying tasks stay out, and Todo work never enters Memory/Exam timed sessions.
-- `node tests/schedulerTodoFinishPolicy.mjs` — reliable, confirmed small Todo finishes can use only residual selected-workload budget after planned learning sessions; recommendations remain separate from learning sessions, cannot exceed combined residual budget, and are withheld behind unestimated urgent essentials.
-- `node tests/taskSuggestionResponseModel.mjs` — append-only `opened`, `deferred` and `dismissed` Task suggestion responses; same-day suppression, explicit defer-until dates and repeat suppression rules.
+- `node tests/schedulerTodoFinishPolicy.mjs` — reliable, confirmed small Todo finishes use only residual selected-workload budget; urgency and importance remain primary, while equal-priority candidates are ranked by fewer recent responses to reduce repetitive/easy-task loops.
+- `node tests/taskSuggestionResponseModel.mjs` — append-only `opened`, `deferred` and `dismissed` Task suggestion responses; checklist-progress-aware cooldowns, explicit defer-until dates and repeat suppression rules.
 - `node tests/taskEffortPolicy.mjs` — explicit comparison cohorts, median/MAD effort estimates, anomaly retention, estimate abstention and small-finish triage recommendations.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
