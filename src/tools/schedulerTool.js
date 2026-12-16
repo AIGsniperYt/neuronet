@@ -145,6 +145,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     target: $("schedulerTarget"),
     breakAfter: $("schedulerBreakAfter"),
     breakLength: $("schedulerBreakLength"),
+    includeStretch: $("schedulerIncludeStretch"),
     build: $("schedulerBuild"),
     refresh: $("schedulerRefresh"),
     export: $("schedulerExport"),
@@ -482,7 +483,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
       plan.sessions.length + " manageable sessions",
       "~" + durationLabel(plan.estimatedStudyMs) + " planned study",
-      durationLabel(plan.dailyStudyBudgetMs) + " available",
+      durationLabel(plan.dailyStudyBudgetMs) + " selected workload target",
+      plan.workloadEnvelope?.hardAvailableMs == null
+        ? "hard availability not supplied"
+        : durationLabel(plan.workloadEnvelope.hardAvailableMs) + " hard availability",
       plan.budget.historyDays
         ? "capacity anchored to " + plan.budget.historyDays + " observed days"
         : "capacity based on reported availability"
@@ -511,6 +515,42 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const byIndex = new Map(savedSessions.map((session) => [session.planSessionIndex, session]));
     const blocks = [];
     const envelope = plan.workloadEnvelope;
+    if (envelope) {
+      const stretchSelected = plan.optionalStretchSelected === true;
+      const stretchAvailable = envelope.optionalStretchAvailable === true &&
+        Number(envelope.optionalStretchMs) > 0;
+      const stretchValue = stretchAvailable
+        ? "+" + durationLabel(envelope.optionalStretchMs) + " · to " +
+          durationLabel(envelope.optionalStretchTargetMs)
+        : "Unavailable";
+      const stretchState = !stretchAvailable
+        ? "The evidence gate did not offer an extra workload band today."
+        : stretchSelected
+          ? "Explicitly selected for this plan."
+          : "Available, but not selected.";
+      const explanation = Array.isArray(envelope.reasons)
+        ? envelope.reasons.join(" ")
+        : envelope.note || "The recommended target remains the default.";
+      blocks.push(
+        '<div class="scheduler-workload-bands" aria-label="Daily workload bands">' +
+        '<article class="scheduler-workload-band' +
+          (plan.selectedWorkloadBand === "essential" ? " is-selected" : "") + '">' +
+          '<span>Essential floor</span><strong>' +
+          escapeHtml(durationLabel(envelope.essentialFloorMs)) +
+          '</strong><p>Explicit essential work and carried-forward obligations. Unmet demand is shown separately.</p></article>' +
+        '<article class="scheduler-workload-band' +
+          (plan.selectedWorkloadBand === "recommended" ? " is-selected" : "") + '">' +
+          '<span>Recommended target</span><strong>' +
+          escapeHtml(durationLabel(envelope.recommendedTargetMs)) +
+          '</strong><p>The normal workload choice. Used unless eligible optional stretch is explicitly selected.</p></article>' +
+        '<article class="scheduler-workload-band' +
+          (stretchSelected ? " is-selected" : "") + '">' +
+          '<span>Optional stretch</span><strong>' +
+          escapeHtml(stretchValue) +
+          '</strong><p>' + escapeHtml(stretchState) + '</p></article>' +
+        '</div><div class="scheduler-note">' + escapeHtml(explanation) + '</div>'
+      );
+    }
     if (Number(envelope?.unmetEssentialMs) > 0) {
       blocks.push(
         '<div class="scheduler-note"><strong>Essential work exceeds available time.</strong> Estimated essential demand is ' +
@@ -1173,6 +1213,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     };
     const availableMinutes = Number(el.available?.value);
     const sessionMinutes = Number(el.target?.value);
+    const includeOptionalStretch = Boolean(el.includeStretch?.checked);
     if (!Number.isFinite(availableMinutes) || availableMinutes <= 0) {
       throw new Error("Enter a positive amount of available study time.");
     }
@@ -1244,6 +1285,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       durationEstimateByQuestionId: durationEstimates,
       selfReportedAvailableMs: availableMinutes * 60000,
       historicalDailySamples,
+      includeOptionalStretch,
       sessionTargetMs: sessionMinutes * 60000,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
@@ -1273,7 +1315,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               availableMinutes,
               sessionTargetMinutes: sessionMinutes,
               recoveryBreakAfterMinutes: breakAfter,
-              recoveryBreakLengthMinutes: breakLength
+              recoveryBreakLengthMinutes: breakLength,
+              includeOptionalStretch
             },
             policyVersions: {
               mixedLearningSession: plan.policyVersion,
@@ -1295,6 +1338,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             },
             sourceAdapterSummary: JSON.parse(JSON.stringify(sourceAdapterSummary)),
             budgetSnapshot: { ...plan.budget },
+            workloadSelection: {
+              requestedOptionalStretch: includeOptionalStretch,
+              selectedWorkloadBand: plan.selectedWorkloadBand,
+              selectedTargetMs: plan.selectedWorkloadTargetMs,
+              optionalStretchSelected: plan.optionalStretchSelected === true
+            },
             historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
             selfReportedAvailableMs: availableMinutes * 60000,
             observedCapacityMedianMs: plan.budget.historicalMedianMs,
