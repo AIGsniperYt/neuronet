@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — Todo essential workload bridge
+**Last updated:** 16 December 2026 — separate Scheduler Todo finish lane
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,28 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — Todo essential workload bridge
+## Latest checkpoint — separate Scheduler Todo finish lane
+
+**Checkpoint date:** 16 December 2026.
+
+- **Live delivery ledger:** 194 checked / 305 unchecked / 499 total (**38.9%**). The separate suggestion lane and residual-budget bound are checked in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Latest application/test head:** `e07b13aca783004ebf3188f84f39984dec62679c`.
+- **Frontend workflow #977 / run [49916061440](https://github.com/AIGsniperYt/neuronet/actions/runs/49916061440): passed** with **1,202 assertions, 0 failures**; Task effort policy 14/14, Todo essential workload policy 6/6 and Scheduler Todo finish policy 5/5. IndexedDB recovery/cross-tab and both authenticated browser acceptance flows passed.
+- **Qt workflow #754 / run [49916061296](https://github.com/AIGsniperYt/neuronet/actions/runs/49916061296): passed** on Ubuntu 24.04 and 26.04.
+- **New policy:** `src/tools/schedulerTodoFinishPolicy.js` calls the existing `recommendTaskChecklistFinishes()` and accepts at most two parents with one or two remaining children, only when every remaining child has a reliable effort estimate. The estimator requires the explicit matching effort group/subject and at least three completed learner-confirmed/adjusted child samples; started/partial and unknown children cause abstention.
+- **Correct evidence/target separation:** the Scheduler passes the full canonical `state.tasks` array as the estimator's evidence pool, while `sourceTaskIds` from the selected Scheduler snapshot restricts which open tasks can become suggestions. This avoids accidentally stripping historical completed examples when the visible target scope is narrowed.
+- **Residual budget:** estimates are consumed sequentially from `max(0, selectedDailyStudyBudget - plannedLearningSessionTime)`. The lane has a two-suggestion maximum and cannot reserve more than the remaining budget.
+- **Essential guard:** optional small finishes are withheld while a qualifying high-importance due/overdue Todo obligation remains unestimated. This avoids recommending convenient finishes while a recognised essential task is unresolved.
+- **Presentation/ownership:** Scheduler displays a distinct “Suggested Todo finishes” section with task title, due/importance, remaining child names, estimate, sample counts, excluded anomaly count and reason. The card is not a learning session, fixed calendar slot or automatic task completion. It does not mutate Todo records or generate Memory/Exam outcomes.
+- **Persistence:** policy versions, selected Task IDs and reserved duration are stored in the planning decision context when sessions are saved. Task parent/child identity and all timing history remain owned by the canonical Tasks store.
+- **Interpretation boundary:** this is a bounded suggestion lane, not full task execution or rolling-horizon planning. Explicit defer/dismiss/override controls, durable suggestion-outcome evidence, cross-day anti-loop logic and recurring commitment placement remain open.
+- **Release boundary:** frontend PR #24 remains open/draft, backend PR #10 remains separate/draft; `main` is unchanged. No merge, deployment or release.
+
+**Next frontier:** add learner controls and decision history for Todo suggestions, then validate cross-day fairness so easy finishes do not monopolise spare workload. After that, integrate recurring commitments from their explicit source fields and proceed to fixed-event/availability contracts and rolling-horizon planning.
+
+## Previous checkpoint — Todo essential workload bridge
+
+## Previous checkpoint — Todo essential workload bridge
 
 **Checkpoint date:** 16 December 2026.
 
@@ -28,8 +49,6 @@ This file is the active session handoff. The roadmap remains the detailed tempor
 - **Independent OpenCode packets:** issues #32–#35 remain open, independent, test-only and not dispatched from this chat.
 
 **Next frontier:** use the existing confirmed child-effort estimator to build a separate, typed Todo action suggestion lane after learning sessions. Only offer a small finish if every remaining child has a reliable estimate; unknown or partially started work stays unplaced. Do not route Todo through Memory/Exam outcomes. Then integrate explicit dated recurring commitments without inventing times, and build a rolling-horizon plan.
-
-## Previous checkpoint — learner-declared Todo importance and Scheduler projection
 
 ## Previous checkpoint — learner-declared Todo importance and Scheduler projection
 
