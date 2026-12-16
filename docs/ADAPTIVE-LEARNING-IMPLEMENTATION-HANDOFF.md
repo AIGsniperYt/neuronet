@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — recurring commitment workload bridge verified
+**Last updated:** 16 December 2026 — timezone-aware Scheduler availability (verification pending); four agent test PRs delivered
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,26 +10,30 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — recurring commitment workload bridge verified
+## Latest checkpoint — timezone-aware Scheduler availability (verification pending)
 
 **Checkpoint date:** 16 December 2026.
 
-- **Verified application/test head:** `7e3557cf3c36c67fabfe35028404d2da8db2c582`.
-- **Frontend workflow #1021 / run [49924274239](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274239): passed** — **1,223 assertions, 0 failures**; Commitment workload policy 7/7, Scheduler Todo finish policy 10/10, mixed-session planner 22/22, Task suggestion response model 8/8 and the broader model/lifecycle suites passed.
-- **IndexedDB:** 73/73 tests passed. Both authenticated browser acceptance flows passed.
-- **Qt workflow #798 / run [49924274236](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274236): passed** package builds on Ubuntu 24.04 and 26.04.
-- **Live delivery ledger:** 204 checked / 305 unchecked / 509 total (**40.1%**), recorded in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
-- **Seven-day source window:** Scheduler now requests an explicit seven-local-day occurrence horizon from the canonical Commitments store, preserving daily/weekly recurrence, subject scope and per-date status. The adapter still starts at today; missed historical dates are not backfilled.
-- **Today's obligation policy:** `src/tools/commitmentWorkloadPolicy.js` selects only open recurring commitment occurrences dated today. The existing daily dashboard already places these in its required set; the Scheduler now sends them through the shared essential-work classifier as **unestimated essential obligations**. Completed and skipped occurrences are counted as cleared and do not enter the floor.
-- **Time semantics:** commitments have no authored time-of-day or duration in the current model. Today's obligations remain unestimated; upcoming occurrences appear in a separate seven-day date-only preview. No fixed interval, hard block or timed Memory/Exam session item is created.
-- **Todo interaction:** the separate Todo small-finish lane is withheld while any due-today commitment remains an unestimated essential obligation, just as it already waits behind an urgent unestimated high-importance Todo obligation.
-- **Decision provenance:** saved Scheduler planning context records commitment workload policy version, today's occurrence IDs, completed/skipped counts, upcoming count and a bounded upcoming ID/date list. Commitments remain canonically owned by the Commitments store; the Scheduler reads but does not duplicate or mutate them.
-- **Policy versions:** mixed learning-session planner v5; commitment workload policy v1; Todo small-finish suggestion policy v3 (the latter adds the commitment holdback).
-- **Regression evidence:** `tests/commitmentWorkloadPolicy.mjs` verifies due/done/skipped/upcoming, invalid dates, no historical backfill and no timed-placement invariants. The mixed planner test proves commitments affect the unestimated essential view but never become session items. The Todo finish policy confirms unresolved commitments block optional suggestions.
-- **Release boundary:** PR #24 remains open/draft and unmerged; backend PR #10 remains separate/draft; `main` unchanged. No deployment or live cloud round-trip claimed.
+- **Current application/test head:** `303fa9ccfd5fca16a695ed5fff8e653b02244c96`.
+- **Frontend workflow #1053 / run [49927388208](https://github.com/AIGsniperYt/neuronet/actions/runs/49927388208):** in progress at checkpoint; its real-browser account lifecycle step was still running.
+- **Qt workflow #830 / run [49927386171](https://github.com/AIGsniperYt/neuronet/actions/runs/49927386171): passed** package builds on Ubuntu 24.04 and 26.04 for this head.
+- **Prior intermediate application head:** `afd24c0` passed 1,234 assertions, 74/74 IndexedDB tests and both authenticated browser flows; Qt also passed. Later additions (IANA-zone local-date alignment, seven-day saved interval provenance, unresolved fixed-event fail-closed handling and settings-list warnings) are not all covered by that intermediate result.
+- **Latest frontend status:** earlier run #1053 was still in progress on exact head `303fa9c`; no current-head frontend success is claimed yet.
+- **Availability contract:** `src/tools/schedulerAvailabilityPolicy.js` v1 accepts an explicit IANA timezone, learner-declared weekly permitted windows and only learner-entered, confirmed one-off fixed events. Weekly windows are recurring by weekday. Overnight windows are currently rejected; events must use the same timezone as the profile.
+- **Time-zone resolution:** wall-clock times are resolved to actual instants in the selected IANA zone. Nonexistent DST times are excluded; repeated DST times require an explicit earlier/later choice. If a confirmed fixed event remains unresolved, that day's permitted availability fails closed to zero until corrected. Changing the profile timezone while fixed events remain is rejected until those events are removed/re-entered under the new zone.
+- **Daily budget:** when weekly windows are declared, free time after confirmed fixed-event subtraction is a hard upper bound on the existing manually reported study minutes. Manual minutes may tighten but never increase the window-derived ceiling. No windows means availability remains unknown and the existing manual ceiling continues to apply; it is not treated as zero availability.
+- **Seven-day view:** the Scheduler displays today’s permitted intervals and fixed events plus the next six days’ availability preview. It still does not allocate each Memory/Exam micro-session to individual clock-time slots; actual rolling placement remains future work.
+- **Saved provenance:** the saved Scheduler plan context contains the policy version, timezone, resolved weekly-window and fixed-event intervals, free intervals, source IDs, overlap pairs and date-specific exclusions for the seven-day horizon.
+- **Persistence:** availability settings live in the existing account-scoped learner profile and are carried by the ordinary learner-profile sync outbox. No new DB store/schema was introduced. A storage regression verifies the profile save/read/outbox payload.
+- **Safety/unknown-state boundaries:** only explicitly learner-entered confirmed fixed events create hard blocks. Imported/calendar-inferred data is rejected by this model. Date-only Todo deadlines and recurring commitments remain date-level; they do not become events. Unresolved time data is never guessed.
+- **Agent test packets delivered:** PR [#36](https://github.com/AIGsniperYt/neuronet/pull/36) (#32 storage), [#39](https://github.com/AIGsniperYt/neuronet/pull/39) (#33 browser), [#37](https://github.com/AIGsniperYt/neuronet/pull/37) (#34 workload scenarios) and [#38](https://github.com/AIGsniperYt/neuronet/pull/38) (#35 target reactivation) are open against `test/memory-policy-regression-baseline`. All are test-only; none is merged. User-reported checks: #36 node tests 8/8 and full storage set 77/77; #39 real Chromium/Playwright PASS; #37 scenario matrix 17/17 and main test runner 1209/0; #38 target obligations 15/15 and main test runner 1209/0. These results are recorded as agent-provided evidence pending independent PR review and branch integration.
+- **Agent details:** #33 and #35 were completed manually after the OpenCode subagent sessions hit their usage limit; no unfinished subagent output is assumed. A `tests/browser/__pycache__` untracked artifact exists only in the #33 agent worktree and is not part of its PR diff.
+- **Live delivery ledger:** 204 checked / 305 unchecked / 509 total (**40.1%**), recorded in [issue #27](https://github.com/AIGsniperYt/neuronet). Availability work and the four delivered agent PRs have not yet been ticked complete in the ledger.
+- **Release boundary:** frontend PR #24 remains open/draft and unmerged; backend PR #10 remains separate/draft; `main` unchanged. No merge, deployment or release.
 
-**Next frontier:** define explicit fixed-event and availability contracts (timezone, date/time source, recurrence exceptions, overlap, hard vs soft constraints and unknown states). Only after that should the rolling-horizon planner place work into clock-time intervals. Keep the current date-only commitment model intact until the learner/source actually provides times or durations.
+**Next actions:** (1) obtain the exact-head frontend result for `303fa9c`, correct failures, and verify any subsequent fixes; (2) review all four test-only PRs for invariant coverage, fixture validity, leakage/flakiness and CI wiring; (3) integrate only after review, keeping the PRs test-only and based on the feature branch; (4) then design the first rolling-horizon placement slice.
 
+## Previous checkpoint — recurring commitment workload bridge verified
 ## Previous checkpoint — cross-day Todo suggestion fairness verified
 
 ## Previous checkpoint — cross-day Todo suggestion fairness verified
