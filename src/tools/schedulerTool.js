@@ -1751,6 +1751,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               availabilityMs: availabilitySnapshot.today.availabilityMs,
               hardBlockedMs: availabilitySnapshot.today.hardBlockedMs,
               hardAvailableMs: availabilitySnapshot.today.hardAvailableMs,
+              weeklyWindows: availabilitySnapshot.today.availabilityWindows.map((interval) => ({
+                sourceId: interval.sourceId,
+                startAt: interval.startAt,
+                endAt: interval.endAt,
+                durationMs: interval.durationMs
+              })),
+              confirmedFixedEvents: availabilitySnapshot.today.fixedEvents.map((interval) => ({
+                sourceId: interval.sourceId,
+                title: interval.label,
+                startAt: interval.startAt,
+                endAt: interval.endAt,
+                durationMs: interval.durationMs
+              })),
               freeIntervals: availabilitySnapshot.today.freeIntervals.map((interval) => ({
                 startAt: interval.startAt,
                 endAt: interval.endAt,
