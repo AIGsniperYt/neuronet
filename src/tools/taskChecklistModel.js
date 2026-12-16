@@ -297,22 +297,26 @@ export function markTaskChecklistWorkInterrupted(checklist, childId, {
 } = {}) {
   const interruptedAt = timestamp(now, "now");
   return updateChecklist(checklist, childId, (item) => {
-    let found = false;
-    const workIntervals = item.workIntervals.map((interval) => {
-      if (intervalId != null && interval.id !== String(intervalId)) return interval;
-      if (!["active", "pending-confirmation"].includes(interval.status)) return interval;
-      found = true;
-      return {
-        ...interval,
-        stoppedAt: interval.stoppedAt ?? interruptedAt,
-        status: "interrupted",
-        confirmedDurationMs: null,
-        confirmedAt: null,
-        interruptedAt,
-        interruptionReason: text(reason) || "learner-marked-interrupted"
-      };
-    });
-    if (!found) throw new Error("No active or provisional work interval exists to mark interrupted.");
+    const index = intervalId == null
+      ? item.workIntervals.findIndex((interval) => interval.status === "active")
+      : item.workIntervals.findIndex((interval) =>
+        interval.id === String(intervalId) &&
+        ["active", "pending-confirmation"].includes(interval.status)
+      );
+    if (index < 0) {
+      throw new Error("No active or provisional work interval exists to mark interrupted.");
+    }
+    const workIntervals = item.workIntervals.map((interval, entryIndex) => entryIndex !== index
+      ? interval
+      : {
+          ...interval,
+          stoppedAt: interval.stoppedAt ?? interruptedAt,
+          status: "interrupted",
+          confirmedDurationMs: null,
+          confirmedAt: null,
+          interruptedAt,
+          interruptionReason: text(reason) || "learner-marked-interrupted"
+        });
     return { ...item, updatedAt: interruptedAt, workIntervals };
   }, now);
 }
