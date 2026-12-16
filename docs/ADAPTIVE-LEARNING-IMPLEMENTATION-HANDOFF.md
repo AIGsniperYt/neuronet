@@ -30,8 +30,6 @@ This file is the active session handoff. The roadmap remains the detailed tempor
 
 ## Previous checkpoint — explicit learner-controlled workload bands
 
-## Previous checkpoint — explicit learner-controlled workload bands
-
 **Checkpoint date:** 16 December 2026.
 
 - **Live delivery ledger:** 187 checked / 306 unchecked / 493 total (**37.9%**). The workload-band display and optional-stretch selection deliverables are checked in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27); the still-unimplemented fixed-commitment display item remains unchecked.
