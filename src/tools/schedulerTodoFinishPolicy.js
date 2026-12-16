@@ -56,6 +56,7 @@ export function buildSchedulerTodoFinishSuggestions({
   sourceTaskIds = [],
   residualWorkloadMs = 0,
   unestimatedEssentialTodoCount = 0,
+  unestimatedEssentialCommitmentCount = 0,
   now = Date.now(),
   limit = 2
 } = {}) {
@@ -90,6 +91,7 @@ export function buildSchedulerTodoFinishSuggestions({
     candidateCount: 0,
     selectedCount: 0,
     unestimatedEssentialTodoCount: Math.max(0, Number(unestimatedEssentialTodoCount) || 0),
+    unestimatedEssentialCommitmentCount: Math.max(0, Number(unestimatedEssentialCommitmentCount) || 0),
     residualWorkloadMs: budgetMs,
     reservedDurationMs: 0,
     remainingWorkloadMs: budgetMs,
@@ -97,9 +99,13 @@ export function buildSchedulerTodoFinishSuggestions({
     withheldReason: reason
   });
 
-  if (unestimatedEssentialTodoCount > 0) {
+  if (unestimatedEssentialTodoCount > 0 || unestimatedEssentialCommitmentCount > 0) {
+    const reasons = [];
+    if (unestimatedEssentialTodoCount > 0) reasons.push("a high-importance due/overdue Todo obligation");
+    if (unestimatedEssentialCommitmentCount > 0) reasons.push("a recurring commitment scheduled for today");
     return empty(
-      "Optional Todo finishes are withheld while a high-importance due/overdue Todo obligation still has no trustworthy duration estimate."
+      "Optional Todo finishes are withheld while " + reasons.join(" and ") +
+      " remain as unestimated essential obligation(s)."
     );
   }
   if (budgetMs <= 0) {
@@ -160,6 +166,7 @@ export function buildSchedulerTodoFinishSuggestions({
     candidateCount: candidates.length,
     selectedCount: suggestions.length,
     unestimatedEssentialTodoCount: Math.max(0, Number(unestimatedEssentialTodoCount) || 0),
+    unestimatedEssentialCommitmentCount: Math.max(0, Number(unestimatedEssentialCommitmentCount) || 0),
     residualWorkloadMs: budgetMs,
     reservedDurationMs,
     remainingWorkloadMs,
