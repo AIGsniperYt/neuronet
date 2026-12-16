@@ -271,6 +271,31 @@ export async function run() {
     assert.equal(dimension.independentSuccessObservationCount, 0);
   });
 
+  check("a strong previously-seen exam result can resolve reactivation without counting as independent first-exposure success", () => {
+    const result = evaluate(
+      [exam],
+      [links[3]],
+      [],
+      [
+        examEvent("seen-prior-strong", "seen-session-1", base, "exam-question", {
+          exposure: "previously-seen", awardedMarks: 4, availableMarks: 4
+        }),
+        examEvent("seen-later-weak", "seen-session-2", base + day, "exam-question", {
+          exposure: "previously-seen", awardedMarks: 1, availableMarks: 4
+        }),
+        examEvent("seen-repair-strong", "seen-session-3", base + 2 * day, "exam-question", {
+          exposure: "previously-seen", awardedMarks: 3, availableMarks: 4
+        })
+      ]
+    );
+    const row = profile(result, exam.id);
+    const dimension = row.dimensionProfiles.application;
+    assert.equal(dimension.phase, "acquisition");
+    assert.equal(dimension.independentSuccessObservationCount, 0);
+    assert.equal(row.reactivation.active, false);
+    assert.equal(dimension.latestComparableOutcomesBySource["exam-question"].classification, "observed-success");
+  });
+
   check("unmarked and below-threshold exam outcomes are not independent successes", () => {
     const result = evaluate(
       [exam],
