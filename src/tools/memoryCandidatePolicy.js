@@ -120,7 +120,12 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
     memoryPhase: phase,
     uncertainty,
     overdueDays,
-    importance
+    importance,
+    essential: record.essential === true,
+    essentialOverride: record.essentialOverride ?? null,
+    assessmentDate: record.assessmentDate ?? null,
+    deadlineAt: record.deadlineAt ?? null,
+    deadlineDate: record.deadlineDate ?? null
   };
 }
 
