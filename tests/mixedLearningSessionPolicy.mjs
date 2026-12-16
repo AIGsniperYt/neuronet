@@ -471,7 +471,9 @@ export async function run() {
     assert.equal(targetDecision.recommendedAction.reactivationRecommended, true);
 
     assert.equal(result.priorityResolution.method, "within-activity-percentile");
-    assert.equal(result.priorityResolution.targetLifecycleAffectsScheduling, false);
+    assert.equal(result.priorityResolution.targetLifecycleAffectsScheduling, true);
+    assert.equal(result.priorityResolution.targetLifecycleDirectlyOrdersCandidates, false);
+    assert.equal(result.priorityResolution.reactivationObligationsAffectCandidateEligibility, true);
     assert.ok(result.sessions.length > 0);
   });
 
