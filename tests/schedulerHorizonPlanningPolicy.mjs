@@ -88,6 +88,39 @@ export async function run() {
     assert.deepEqual(result.deferred.map((x) => x.dateKey), ["2026-12-17"]);
   });
 
+  check("session indexes are remapped across dates and recovery breaks follow their placed session", () => {
+    const result = buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-16",
+      days: [day("2026-12-17"), day("2026-12-18")],
+      startSessionIndex: 8,
+      buildDayPlan: ({ day: d }) => ({
+        sessions: [session(1, "memory:" + d.dateKey)],
+        breaks: [{ afterSessionIndex: 1, recommendedDurationMs: 5 * minute }]
+      }),
+      placeDaySessions: placement
+    });
+    assert.deepEqual(result.entries.map((entry) => entry.session.index), [8, 9]);
+    assert.deepEqual(result.breaks.map((item) => item.afterSessionIndex), [8, 9]);
+    assert.deepEqual(result.breaks.map((item) => item.dateKey), ["2026-12-17", "2026-12-18"]);
+  });
+
+  check("future slots outside confirmed free intervals are rejected", () => {
+    assert.throws(() => buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-16",
+      days: [day("2026-12-17")],
+      buildDayPlan: () => ({ sessions: [session(1, "memory:outside")] }),
+      placeDaySessions: ({ day: d, sessions }) => ({
+        placements: [{
+          sessionIndex: sessions[0].index,
+          dateKey: d.dateKey,
+          startAt: Date.parse(d.dateKey + "T10:00:00Z"),
+          endAt: Date.parse(d.dateKey + "T10:20:00Z")
+        }],
+        deferred: []
+      })
+    }), /confirmed free interval/);
+  });
+
   check("a repeated candidate from a defective day planner is rejected", () => {
     assert.throws(() => buildSchedulerHorizonDayPlans({
       todayDateKey: "2026-12-16",
