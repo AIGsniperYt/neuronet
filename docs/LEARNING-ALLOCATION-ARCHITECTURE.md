@@ -708,3 +708,38 @@ Missing/invalid importance and dates remain unknown. Missing values never become
 The classification, source, rule codes, reason text, and signal states are attached to each candidate, included in the essential-floor counts, shown for scheduled/deferred/unestimated work in Scheduler, and saved with the policy version and plan decision trace. The existing allocator still resolves essential work first and preserves shared priority ordering within each tier. When essential demand exceeds hard availability, the existing workload envelope continues to expose the unmet amount rather than pretending it fits.
 
 **Limitations:** importance threshold 4 is inherited from the established Memory UI band, not newly calibrated. The assessment-date rule awaits a trusted source field/producer; forgetting risk, weakness, deadlines across full assessment calendars, prerequisites and competing-deadline trade-offs remain part of the wider shared-priority work. A classification is a transparent scheduling decision, not proof that the activity is objectively necessary or educationally optimal.
+
+
+## Time-aware Todo decomposition and effort evidence — product direction recorded 16 December 2026
+
+The existing Tasks tool currently stores flat one-off tasks and recurring commitments. It supports adding, editing, completing and deleting a task, but has no checklist-child model or per-task start/pause/stop history. Timer history is currently an aggregate workload signal; it does not establish which Todo item or checklist child consumed the time. This is a distinct future capability, not something already implemented by the Scheduler source adapter.
+
+### Canonical task structure and independent progress
+
+A Todo may optionally become a parent task with an ordered or otherwise explicitly arranged checklist of smaller, independently actionable child items. Child items need stable IDs and their own completion, deferral and work-session state. They should remain attached to the canonical parent rather than being copied into separate unrelated tasks. The parent remains open while required children remain incomplete; completion/omission rules must be explicit so a learner can finish a parent directly without silently discarding unfinished child work. A child can be scheduled or worked on without forcing the learner to start its siblings.
+
+The Tasks tool remains the owner of Todo and checklist records. Scheduler may consume read-only projections and recommend an actionable child, but it must not create duplicate task records or silently change their completion state.
+
+### Work-session evidence
+
+A learner should be able to start, pause, resume and stop work against an individual task/checklist child. Record append-only events or session records with stable item references and timestamps. Distinguish active focused work from elapsed wall-clock time, pauses, breaks and known interruptions. A pause is not task completion; an unfinished child remains available for later work. Several separate work intervals may contribute to the same child's accumulated effort without erasing the individual observations.
+
+Timer integration should preserve Timer's own session semantics and avoid double-counting aggregate focus time. Task-attributed intervals should only be claimed when the learner explicitly starts/attributes them to that task or an equivalently trustworthy event source identifies the item. Do not infer attribution from temporal overlap alone.
+
+### Robust effort estimation and automatic abstention
+
+Use observed completed work intervals from comparable tasks, not arbitrary global averages. Candidate evidence cohorts may include repeated instances of the same checklist template or explicitly comparable task types with matching context (for example, activity kind, subject/topic and comparable scope/size). Do not pool unrelated items merely because their titles look similar. Preserve provenance, sample count and cohort definition.
+
+Use a robust centre such as the median. Track dispersion (for example median absolute deviation and a relative variability measure where the median is safely above zero), sample sufficiency and anomaly frequency. The estimate is eligible only when there is enough comparable evidence and the observed spread is acceptably stable. Thresholds and minimum sample requirements must be scenario-tested and calibrated, not guessed into the product. When observations are inconsistent, too sparse, context-mismatched or dominated by unusual sessions, the estimator must abstain: show that duration is currently unpredictable/unestimated and do not produce a misleading point estimate. Anomalies should be retained and explained, not silently deleted; a single outlier should not automatically redefine typical duration.
+
+A displayed estimate should distinguish the observed median from uncertainty/reliability and actual remaining work. Historical time to complete the whole parent cannot automatically be reused as the estimate for one remaining child. Estimate the remaining children from comparable child-level evidence, then aggregate them only when the items are separately estimable. A task with one or two predictable items left may therefore produce a useful small-effort recommendation; an inconsistent task should not.
+
+### Triage recommendations
+
+The Tasks/Todo triage experience may surface one or a small number of suitable next actions, such as “two checklist items remain; comparable attempts typically take about 20 minutes”. Recommendation should combine effort fit with explicit urgency/deadlines, importance, available time, current workload and learner choice. It must not become an “always pick the easiest task” loop: preserve important/urgent work and show why a small item is being suggested (for example, it fits a short available window or closes a nearly completed parent). The learner remains free to start, defer, skip or override; a recommendation never marks work complete.
+
+### Required scenario coverage
+
+Test parent/child completion and independent execution; one and two items remaining; no time history; very small and zero-duration samples; consistent/repeated sessions; interrupted and paused sessions; isolated long/short anomalies; multi-modal or highly variable times; mismatched subject/task types; changed task scope; incomplete work; and estimates that should be withheld. Also test that triage does not over-recommend easy items at the expense of urgent obligations, and that task-attributed time never duplicates Timer aggregates.
+
+This direction complements, but does not collapse into, the learning workload controller. Essential/recommended/stretch decides how much learning work is worthwhile; task-level effort estimation predicts the effort of an individual actionable Todo child; triage selects which eligible work to offer next. These responsibilities should share evidence carefully without treating their outputs as interchangeable.
