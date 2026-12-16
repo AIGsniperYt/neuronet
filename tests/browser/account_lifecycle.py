@@ -809,7 +809,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     analysis_item = next(item for item in saved_before[0]["items"] if item["targetId"] == "scheduler-biology-analysis")
     assert analysis_item["decisionInputs"]["model"] == "memory-priority", analysis_item
     assert analysis_item["decisionInputs"]["score"] == analysis_item["nativePriorityScore"], analysis_item
-    assert analysis_item["decisionInputs"]["essentialWorkClassification"]["classification"] == "discretionary", analysis_item
+    assert analysis_item["decisionInputs"]["essentialWorkClassification"]["classification"] == "essential", analysis_item
+    assert analysis_item["decisionInputs"]["essentialWorkClassification"]["source"] == "high-importance-due-memory-review", analysis_item
     assert analysis_item["priorityReasons"], analysis_item
 
     await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
