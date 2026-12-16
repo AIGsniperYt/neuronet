@@ -751,13 +751,21 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const blocks = [];
     const envelope = plan.workloadEnvelope;
     const availabilitySnapshot = plan.availabilitySnapshot;
-    if (availabilitySnapshot?.availabilityDeclared || availabilitySnapshot?.today?.fixedEventCount) {
+    if (availabilitySnapshot?.availabilityDeclared ||
+        availabilitySnapshot?.today?.fixedEventCount ||
+        (availabilitySnapshot?.exclusions || []).some((item) => item.dateKey === availabilitySnapshot.today?.dateKey)) {
       const todayAvailability = availabilitySnapshot.today;
       const freeRows = (todayAvailability.freeIntervals || []).map((interval) =>
         '<div class="scheduler-session-item"><strong>' +
         escapeHtml(localClockLabel(interval.startAt, availabilitySnapshot.timeZone) + "–" +
           localClockLabel(interval.endAt, availabilitySnapshot.timeZone)) +
         '</strong><span>' + escapeHtml(durationLabel(interval.durationMs)) + " permitted</span></div>"
+      ).join("");
+      const fixedRows = (todayAvailability.fixedEvents || []).map((event) =>
+        '<div class="scheduler-session-item"><strong>' +
+        escapeHtml(event.label || "Confirmed fixed event") + '</strong><span>' +
+        escapeHtml(localClockLabel(event.startAt, event.timeZone) + "–" +
+          localClockLabel(event.endAt, event.timeZone)) + " · hard block</span></div>"
       ).join("");
       const warnings = [];
       if (todayAvailability.overlappingFixedEvents?.length) {
@@ -771,6 +779,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       blocks.push(
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Today's explicit time constraints</strong>' +
         '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
+        (fixedRows ? '<div class="scheduler-note"><strong>Confirmed fixed events</strong></div>' + fixedRows : '') +
         (availabilitySnapshot.availabilityDeclared
           ? '<div class="scheduler-note">Permitted time after fixed-event blocks: ~' +
             escapeHtml(durationLabel(todayAvailability.hardAvailableMs)) + '. ' +
