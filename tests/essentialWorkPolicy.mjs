@@ -5,6 +5,7 @@ import {
   classifyEssentialWorkCandidates
 } from "../src/tools/essentialWorkPolicy.js";
 import { buildMixedLearningSessionPlan } from "../src/tools/mixedLearningSessionPolicy.js";
+import { buildMemoryReviewCandidates } from "../src/tools/memoryCandidatePolicy.js";
 
 const minute = 60_000;
 const now = new Date(2026, 11, 16, 12, 0, 0).getTime();
@@ -82,6 +83,34 @@ export async function run() {
     }, { now });
     assert.equal(result.essential, false);
     assert.equal(result.memoryReviewDueState, "unknown");
+  });
+
+  check("canonical Memory state distinguishes new acquisition from previously reviewed due work", () => {
+    const built = buildMemoryReviewCandidates({
+      cards: [
+        {
+          id: "new-acquisition",
+          priority: 5,
+          meta: { nextReview: 0, reviewCount: 0 }
+        },
+        {
+          id: "reviewed-overdue",
+          priority: 5,
+          meta: { nextReview: 0, reviewCount: 2 }
+        }
+      ],
+      now
+    });
+    const newItem = built.candidates.find((candidate) => candidate.id === "new-acquisition");
+    const reviewedItem = built.candidates.find((candidate) => candidate.id === "reviewed-overdue");
+    assert.equal(newItem.decisionInputs.memoryStateSnapshot.reviewCount, 0);
+    assert.equal(reviewedItem.decisionInputs.memoryStateSnapshot.reviewCount, 2);
+    const newDecision = classifyEssentialWorkCandidate({ ...newItem, activity: "memory" }, { now });
+    const reviewedDecision = classifyEssentialWorkCandidate({ ...reviewedItem, activity: "memory" }, { now });
+    assert.equal(newDecision.essential, false);
+    assert.equal(newDecision.memoryReviewDueState, "not-yet-reviewed");
+    assert.equal(reviewedDecision.essential, true);
+    assert.equal(reviewedDecision.memoryReviewDueState, "overdue");
   });
 
   check("ordinary due Memory review remains discretionary without high importance", () => {
