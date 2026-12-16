@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — learner-controlled workload-band selection
+**Last updated:** 16 December 2026 — learner-declared Todo importance and Scheduler projection
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,27 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — explicit learner-controlled workload bands
+## Latest checkpoint — learner-declared Todo importance and Scheduler projection
+
+**Checkpoint date:** 16 December 2026.
+
+- **Live delivery ledger:** 189 checked / 306 unchecked / 495 total (**38.2%**). The two new atomic Todo-importance deliverables are checked in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Latest application/test head:** `ad58f579403f799933653b12744b9a91498a0e25`.
+- **Frontend workflow #950 / run [49912485474](https://github.com/AIGsniperYt/neuronet/actions/runs/49912485474): passed** with **1,191 assertions, 0 failures**. Task checklist model 14/14; Task effort policy 14/14; Scheduler source-adapter tests 8/8; daily workload selection 5/5. IndexedDB recovery/cross-tab, authenticated account lifecycle and authenticated Learning Targets browser acceptance all passed.
+- **Qt workflow #727 / run [49912485406](https://github.com/AIGsniperYt/neuronet/actions/runs/49912485406): passed** Debian package builds on Ubuntu 24.04 and 26.04.
+- **Canonical Todo field:** `src/tools/tasksModel.js` exports `normalizeTaskImportance()`; only explicit integer 1–5 values (or the matching single-digit form choice) are accepted. Missing, invalid and non-string/non-number coerced values stay `null`. `src/db.js` persists the normalized field in the canonical task record without introducing a second source of truth.
+- **Tasks UI and triage:** `tools/tasks.html` and `src/tools/tasksTool.js` expose the optional importance selector on one-off task create/edit, hide it for recurring commitments, and show declared ratings on task rows/small-finish suggestions. Date urgency remains the primary order; importance only breaks ties within the same due-date position. It does not make a later task outrank an earlier one.
+- **Scheduler source adapter v2:** `src/tools/schedulerSourceAdapter.js` projects the explicit numeric value plus `importanceState: learner-declared | unknown`. It continues to keep Todo projections read-only, with no invented duration, clock-time block or hard scheduling effect. The signal is not yet connected to Scheduler candidate priority or essential classification.
+- **Interpretation boundary:** the value is the learner's own relative judgement, not an objective property and not an inference from title, subject or deadline. It is distinct from Memory's importance scale and is not automatically treated as an essential override.
+- **Regression coverage:** `tests/tasks.mjs` covers valid, blank, invalid and non-coercible inputs; `tests/taskEffortPolicy.mjs` confirms date urgency precedes importance and importance breaks equal-urgency ties; `tests/schedulerSourceAdapter.mjs` verifies declared/unknown provenance and preserves non-operative date-only semantics.
+- **Independent OpenCode work:** test-only issues [#32](https://github.com/AIGsniperYt/neuronet/issues/32), [#33](https://github.com/AIGsniperYt/neuronet/issues/33), [#34](https://github.com/AIGsniperYt/neuronet/issues/34) and [#35](https://github.com/AIGsniperYt/neuronet/issues/35) remain independent packets, open and ready for separate agents; they have not been dispatched from this chat.
+- **Release boundary:** frontend PR #24 remains draft/unmerged on the feature branch; backend PR #10 remains separate and draft. `main` was not changed. No deployment or release.
+
+**Next frontier:** connect only trustworthy Todo checklist actions/effort signals into Scheduler's wider workload model, preserving canonical Todo ownership. A date-only due date remains urgency, never a fixed block; unknown duration stays unknown; task importance alone must not promote work to essential. Keep Scheduler task execution distinct from Memory/Exam outcome semantics and validate all new cross-source interactions before enabling placement.
+
+## Previous checkpoint — explicit learner-controlled workload bands
+
+## Previous checkpoint — explicit learner-controlled workload bands
 
 **Checkpoint date:** 16 December 2026.
 
@@ -28,9 +48,7 @@ This file is the active session handoff. The roadmap remains the detailed tempor
 
 **Next frontier:** complete the workload decision's wider source contract and scenario validation, then connect only trustworthy Todo actions to Scheduler. A date-only due date remains an urgency signal, not a fixed time block; checklist effort estimates may inform duration only when their explicit cohort evidence is reliable, and must not make an item essential by themselves. Avoid fabricating importance, dates, durations, or calendar windows.
 
-## Previous checkpoint — evidence-gated Todo effort estimation and triage
-
-## Previous checkpoint — evidence-gated Todo effort estimation and triage
+## Earlier checkpoint — evidence-gated Todo effort estimation and triage
 
 **Checkpoint date:** 16 December 2026.
 
