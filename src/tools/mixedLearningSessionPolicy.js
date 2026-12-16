@@ -486,7 +486,12 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
     const bestMatch = matches[0] || null;
 
     let priorityScore = bestMatch?.actionPriorityScore ?? 0;
-    let fitRank = bestMatch?.fitRank ?? Number.MAX_SAFE_INTEGER;
+    // An unmapped item gets the neutral fit rank for its own activity. It
+    // remains comparable with mapped candidates on a true priority tie and
+    // is then ordered by its existing activity-native score.
+    let fitRank = bestMatch?.fitRank ?? (
+      candidate.activity === "exam-question" ? 17 : 18
+    );
     let prioritySource = bestMatch ? "linked-target-action" : "candidate-signals";
     let factors = bestMatch
       ? bestMatch.targetFactors.map((item) => ({ ...item }))
