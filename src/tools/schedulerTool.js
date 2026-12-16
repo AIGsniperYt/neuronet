@@ -229,6 +229,108 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     .map((part) => part.trim())
     .filter(Boolean);
 
+  const weekdayLabels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function defaultSchedulerAvailability() {
+    let timeZone = "UTC";
+    try {
+      timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch {}
+    return normalizeSchedulerAvailability({
+      timeZone,
+      weeklyWindows: [],
+      fixedEvents: []
+    });
+  }
+
+  function renderSchedulerAvailability() {
+    const settings = state.schedulerAvailability || defaultSchedulerAvailability();
+    if (el.availabilityTimeZone) el.availabilityTimeZone.value = settings.timeZone;
+    if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = toDateKey();
+    if (!el.availabilityList) return;
+    const windows = settings.weeklyWindows.map((window) =>
+      '<div class="scheduler-availability-item"><span><strong>Permitted weekly window</strong>' +
+      escapeHtml(weekdayLabels[window.weekday] + " · " + window.startTime + "–" + window.endTime) +
+      '</span><button type="button" class="scheduler-btn subtle" data-action="remove-availability-window" data-record-id="' +
+      escapeHtml(window.id) + '">Remove</button></div>'
+    );
+    const events = settings.fixedEvents.map((event) =>
+      '<div class="scheduler-availability-item"><span><strong>' +
+      escapeHtml(event.title) + '</strong>' +
+      escapeHtml(event.dateKey + " · " + event.startTime + "–" + event.endTime + " · " + event.timeZone) +
+      '</span><button type="button" class="scheduler-btn subtle" data-action="remove-fixed-event" data-record-id="' +
+      escapeHtml(event.id) + '">Remove</button></div>'
+    );
+    el.availabilityList.innerHTML = windows.length || events.length
+      ? windows.concat(events).join("")
+      : '<div class="scheduler-empty">No explicit time windows or fixed events have been recorded. The existing study-minutes input remains the only availability ceiling.</div>';
+  }
+
+  async function persistSchedulerAvailability(nextValue, message) {
+    if (typeof saveLearnerProfile !== "function") {
+      throw new Error("Learner profile storage is unavailable; Scheduler availability was not saved.");
+    }
+    const next = normalizeSchedulerAvailability({
+      ...nextValue,
+      updatedAt: Date.now()
+    });
+    const profile = state.learnerProfile?.profile && typeof state.learnerProfile.profile === "object"
+      ? state.learnerProfile.profile
+      : {};
+    const saved = await saveLearnerProfile({
+      ...profile,
+      schedulerAvailability: next
+    });
+    state.learnerProfile = saved;
+    state.schedulerAvailability = next;
+    renderSchedulerAvailability();
+    setStatus(message || "Scheduler time constraints saved to this account.");
+  }
+
+  async function addWeeklyAvailabilityWindow() {
+    const current = state.schedulerAvailability || defaultSchedulerAvailability();
+    const next = {
+      ...current,
+      timeZone: el.availabilityTimeZone?.value || current.timeZone,
+      weeklyWindows: [...current.weeklyWindows, {
+        id: crypto.randomUUID(),
+        weekday: Number(el.availabilityWeekday?.value),
+        startTime: el.availabilityStart?.value || "",
+        endTime: el.availabilityEnd?.value || ""
+      }]
+    };
+    await persistSchedulerAvailability(next, "Weekly availability window saved to your account.");
+  }
+
+  async function addConfirmedFixedEvent() {
+    const current = state.schedulerAvailability || defaultSchedulerAvailability();
+    const timeZone = el.availabilityTimeZone?.value || current.timeZone;
+    const next = {
+      ...current,
+      timeZone,
+      fixedEvents: [...current.fixedEvents, {
+        id: crypto.randomUUID(),
+        title: el.fixedEventTitle?.value || "Fixed event",
+        dateKey: el.fixedEventDate?.value || "",
+        startTime: el.fixedEventStart?.value || "",
+        endTime: el.fixedEventEnd?.value || "",
+        timeZone,
+        source: "learner-entered",
+        confirmed: true,
+        disambiguation: el.fixedEventDisambiguation?.value || null
+      }]
+    };
+    await persistSchedulerAvailability(next, "Confirmed fixed event saved. It will block overlapping declared availability.");
+    if (el.fixedEventTitle) el.fixedEventTitle.value = "";
+  }
+
+  async function removeSchedulerAvailabilityRecord(type, recordId) {
+    const current = state.schedulerAvailability || defaultSchedulerAvailability();
+    const next = type === "window"
+      ? { ...current, weeklyWindows: current.weeklyWindows.filter((item) => item.id !== recordId) }
+      : { ...current, fixedEvents: current.fixedEvents.filter((item) => item.id !== recordId) };
+    await persistSchedulerAvailability(next, "Scheduler time constraint removed.");
+  }
+
   function setStatus(message, isError = false) {
     if (!el.status) return;
     if (statusClearTimer) clearTimeout(statusClearTimer);
