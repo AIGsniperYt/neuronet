@@ -5,19 +5,24 @@
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
 **Companion backend:** draft PR #10  
+**Live delivery ledger:** https://github.com/AIGsniperYt/neuronet/issues/27 — exhaustive atomic checklist and progress record.  
 **Safety boundary:** do not merge, deploy, rebase, force-push or change `main` without explicit owner approval.
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
 ## Current checkpoint
 
-The first operational shared-priority slice has been implemented on the PR #24 feature branch. The shared learning-target/action resolver now supplies the primary order for mixed Memory and exam candidates before finite micro-session allocation. This supersedes the earlier diagnostic-only integration on this branch.
+The shared target/action resolver is operational in the mixed-session planning path on the PR #24 draft branch. The priority decision is applied before the finite micro-session allocator; the allocator preserves its deterministic tie-break order.
 
-- **Latest code-and-test commit:** `85377d3482014899908e470d8de08cd665943d68`
-- **Latest roadmap documentation commit:** `85b1105d2de172bc8f67ae51d6ce46120833c5d8`
-- **Latest architecture documentation commit:** `2446bbbdd11a882b03893000b090a48a6e5c6130`
-- **PR #24 head before this handoff file is committed:** `85b1105d2de172bc8f67ae51d6ce46120833c5d8`; the PR remains open and draft.
+- **Latest verified code/test head:** `a2c5e4fbcb9d3ca914e8a3b7a55f52216b26a649`.
+- **Frontend workflow:** #49868631652 passed — **1,063 assertions, 0 failed**, including real-browser account lifecycle, Scheduler session and Learning Targets acceptance.
+- **Qt workflow:** #49868631374 passed for Ubuntu 24.04 and 26.04 on the same code head.
+- **Latest verified priority behaviour:** action-specific due/selection/unfinished/repair/confidence/application signals; multi-target candidates scheduled once using their strongest match; native fallback for unmapped candidates; allocator tie-break preservation.
+- **Live delivery ledger:** issue [#27](https://github.com/AIGsniperYt/neuronet/issues/27). It is the detailed checklist to update after every substantial slice.
+- **PR #24:** open, draft, unmerged. **Backend PR #10:** open, draft, unmerged.
 - **Base:** unchanged `main`, `1f29e5b8616377085b3c3aa9dc0d9f29f3b86877`.
+
+The weights are still provisional. Broader condition-matrix/baseline validation is not complete. The daily workload controller and real rolling-horizon Scheduler are still substantial unfinished work. Nothing in this priority slice changes live Memory SRS or canonical source records.
 
 ### What changed in this slice
 
