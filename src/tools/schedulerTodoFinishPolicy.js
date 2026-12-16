@@ -5,7 +5,7 @@ import {
 import { normalizeTaskSuggestionResponseEvents, isTaskSuggestionSuppressedOnDate, isValidTaskDateKey } from "./taskSuggestionResponseModel.js";
 import { toDateKey } from "./tasksModel.js";
 
-export const SCHEDULER_TODO_FINISH_POLICY_VERSION = 1;
+export const SCHEDULER_TODO_FINISH_POLICY_VERSION = 2;
 
 function dateKeyDistance(fromKey, toKey) {
   if (!isValidTaskDateKey(fromKey) || !isValidTaskDateKey(toKey)) return null;
