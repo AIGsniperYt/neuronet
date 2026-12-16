@@ -2,10 +2,48 @@ import {
   TASK_EFFORT_POLICY_VERSION,
   recommendTaskChecklistFinishes
 } from "./taskEffortPolicy.js";
-import { isTaskSuggestionSuppressedOnDate } from "./taskSuggestionResponseModel.js";
+import { normalizeTaskSuggestionResponseEvents, isTaskSuggestionSuppressedOnDate, isValidTaskDateKey } from "./taskSuggestionResponseModel.js";
 import { toDateKey } from "./tasksModel.js";
 
 export const SCHEDULER_TODO_FINISH_POLICY_VERSION = 1;
+
+function dateKeyDistance(fromKey, toKey) {
+  if (!isValidTaskDateKey(fromKey) || !isValidTaskDateKey(toKey)) return null;
+  const [fy, fm, fd] = fromKey.split("-").map(Number);
+  const [ty, tm, td] = toKey.split("-").map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+}
+
+function recentResponseSummary(task, todayKey) {
+  const events = normalizeTaskSuggestionResponseEvents(task?.schedulerSuggestionEvents || []);
+  const recent = events.filter((event) => {
+    const age = dateKeyDistance(event.localDate, todayKey);
+    return age != null && age >= 0 && age <= 6;
+  });
+  return {
+    recentResponseCount: recent.length,
+    lastResponseAt: events.length ? events[events.length - 1].at : 0
+  };
+}
+
+function candidateUrgency(candidate, todayKey) {
+  if (!isValidTaskDateKey(candidate.dueDate)) return { rank: 3, date: "9999-12-31" };
+  if (candidate.dueDate < todayKey) return { rank: 0, date: candidate.dueDate };
+  if (candidate.dueDate === todayKey) return { rank: 1, date: candidate.dueDate };
+  return { rank: 2, date: candidate.dueDate };
+}
+
+function compareFairnessCandidates(a, b, todayKey) {
+  const urgencyA = candidateUrgency(a, todayKey);
+  const urgencyB = candidateUrgency(b, todayKey);
+  return urgencyA.rank - urgencyB.rank ||
+    urgencyA.date.localeCompare(urgencyB.date) ||
+    (b.importance ?? 0) - (a.importance ?? 0) ||
+    a.recentResponseCount - b.recentResponseCount ||
+    a.lastResponseAt - b.lastResponseAt ||
+    a.remainingCount - b.remainingCount ||
+    a.taskId.localeCompare(b.taskId);
+}
 
 /**
  * Create a distinct suggestion lane for reliable small Todo finishes.
@@ -81,15 +119,23 @@ export function buildSchedulerTodoFinishSuggestions({
 
   const candidates = recommendTaskChecklistFinishes(tasks, {
     now,
-    limit: maxSuggestions,
+    limit: Math.min(100, eligibleTaskIds.length),
     availableMs: budgetMs,
     targetTaskIds: eligibleTaskIds
-  });
+  }).map((candidate) => {
+    const sourceTask = scopedTasks.find((task) => String(task.id) === candidate.taskId);
+    return {
+      ...candidate,
+      ...recentResponseSummary(sourceTask, todayKey)
+    };
+  }).sort((a, b) => compareFairnessCandidates(a, b, todayKey));
+
   let remainingWorkloadMs = budgetMs;
   let reservedDurationMs = 0;
   const suggestions = [];
 
   for (const candidate of candidates) {
+    if (suggestions.length >= maxSuggestions) break;
     const durationMs = Number(candidate.estimatedDurationMs);
     if (!Number.isFinite(durationMs) || durationMs <= 0 ||
         durationMs > remainingWorkloadMs) continue;
