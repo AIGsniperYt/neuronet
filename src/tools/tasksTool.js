@@ -299,6 +299,181 @@ export async function initTasksTool(deps, context = {}) {
     </div>`;
   }
 
+  function checklistFor(task) {
+    return normalizeTaskChecklist(Array.isArray(task?.checklist) ? task.checklist : []);
+  }
+
+  function durationLabel(milliseconds) {
+    const value = Math.max(0, Number(milliseconds) || 0);
+    const minutes = value / 60000;
+    if (minutes < 1) return Math.round(value / 1000) + " sec";
+    if (minutes < 60) return (Math.round(minutes * 10) / 10) + " min";
+    const hours = Math.floor(minutes / 60);
+    const remainder = Math.round((minutes - hours * 60) * 10) / 10;
+    return remainder ? hours + " h " + remainder + " min" : hours + " h";
+  }
+
+  function checklistItemMarkup(task, item, activeElsewhere) {
+    const activeInterval = item.workIntervals.find((interval) => interval.status === "active");
+    const pendingIntervals = item.workIntervals.filter((interval) =>
+      interval.status === "pending-confirmation"
+    );
+    const confirmedIntervals = item.workIntervals.filter((interval) =>
+      ["confirmed", "adjusted"].includes(interval.status)
+    );
+    const confirmedMs = confirmedIntervals.reduce((sum, interval) =>
+      sum + Number(interval.confirmedDurationMs || 0), 0);
+    const intervalSummary = confirmedIntervals.length
+      ? confirmedIntervals.length + " confirmed interval" +
+        (confirmedIntervals.length === 1 ? "" : "s") + " · " +
+        durationLabel(confirmedMs) + " confirmed"
+      : item.workIntervals.some((interval) => interval.status === "interrupted")
+        ? "Interrupted timing kept out of estimates"
+        : "No confirmed work time yet";
+    const workControl = activeInterval
+      ? '<button type="button" class="tasks-ghost-btn" data-action="stop-checklist-work" data-child-id="' +
+        escapeHtml(item.id) + '" data-interval-id="' + escapeHtml(activeInterval.id) + '">Stop</button>'
+      : '<button type="button" class="tasks-ghost-btn" data-action="start-checklist-work" data-child-id="' +
+        escapeHtml(item.id) + '"' + (task.done || item.done ? " disabled" : "") + '>Start work</button>';
+    const pendingMarkup = pendingIntervals.map((interval) => {
+      const rawMinutes = Math.round(Number(interval.rawElapsedMs || 0) / 6000) / 10;
+      return '<form class="task-work-confirm" data-child-id="' + escapeHtml(item.id) +
+        '" data-interval-id="' + escapeHtml(interval.id) + '">' +
+        '<div class="task-work-confirm-copy"><strong>Recorded ' +
+        escapeHtml(durationLabel(interval.rawElapsedMs)) +
+        '</strong><span>Wall-clock interval. Confirm it, adjust it, or mark it interrupted.</span></div>' +
+        '<label class="task-work-confirm-input"><span>Confirmed minutes</span>' +
+        '<input class="tasks-field" name="confirmedMinutes" type="number" min="0.1" step="0.1" value="' +
+        escapeHtml(rawMinutes) + '" required></label>' +
+        '<div class="task-work-confirm-actions">' +
+        '<button type="submit" class="tasks-add-btn">Confirm time</button>' +
+        '<button type="button" class="tasks-ghost-btn" data-action="interrupt-checklist-work" data-child-id="' +
+        escapeHtml(item.id) + '" data-interval-id="' + escapeHtml(interval.id) + '">Interrupted / mixed</button>' +
+        '</div></form>';
+    }).join("");
+    return '<li class="task-checklist-item' + (item.done ? " done" : "") +
+      '" data-child-id="' + escapeHtml(item.id) + '">' +
+      '<button type="button" class="task-checklist-check" data-action="toggle-checklist-child" data-child-id="' +
+      escapeHtml(item.id) + '" aria-label="' + (item.done ? "Reopen " : "Complete ") +
+      escapeHtml(item.title) + '" aria-pressed="' + String(item.done) + '"' +
+      (activeInterval || pendingIntervals.length ? " disabled" : "") + '>' +
+      '<i class="fa-solid fa-check" aria-hidden="true"></i></button>' +
+      '<div class="task-checklist-content"><strong>' + escapeHtml(item.title) + '</strong>' +
+      (item.effortGroupKey ? '<span class="task-chip">' + escapeHtml(item.effortGroupKey) + '</span>' : "") +
+      '<small>' + escapeHtml(intervalSummary) + '</small>' +
+      (activeInterval ? '<small class="task-work-active">Work started · ' +
+        escapeHtml(new Date(activeInterval.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) +
+        ' · stop to confirm the interval</small>' : "") +
+      '</div><div class="task-checklist-actions">' + workControl + '</div>' +
+      pendingMarkup + '</li>';
+  }
+
+  function renderTaskChecklist(task) {
+    const checklist = checklistFor(task);
+    const summary = summarizeTaskChecklist(checklist);
+    const activeAnywhere = state.tasks.some((record) =>
+      checklistFor(record).some((item) => item.workIntervals.some((interval) => interval.status === "active"))
+    );
+    const open = state.expandedTaskIds.has(task.id);
+    const label = summary.total
+      ? "Checklist · " + summary.completed + "/" + summary.total + " complete"
+      : "Checklist · add smaller steps";
+    return '<details class="task-checklist" data-task-checklist="' + escapeHtml(task.id) +
+      (open ? '" open>' : '">') +
+      '<summary>' + escapeHtml(label) + '</summary>' +
+      (summary.activeWorkIntervals ? '<p class="task-checklist-note">A task child is being timed. Stopping it records a provisional wall-clock duration for confirmation.</p>' : "") +
+      '<ul class="task-checklist-list">' +
+      checklist.map((item) => checklistItemMarkup(task, item, activeAnywhere)).join("") +
+      '</ul>' +
+      '<form class="task-checklist-add-form" data-parent-task-id="' + escapeHtml(task.id) + '">' +
+      '<input class="tasks-field" name="childTitle" type="text" maxlength="200" placeholder="Add a smaller actionable step" aria-label="New checklist item" required>' +
+      '<input class="tasks-field" name="effortGroupKey" type="text" maxlength="100" placeholder="Comparable group (optional)" aria-label="Comparable effort group">' +
+      '<button type="submit" class="tasks-add-btn">Add step</button>' +
+      '</form><small class="task-checklist-hint">Work time is captured automatically after Start. Each stopped interval stays provisional until you confirm or adjust it; interrupted intervals are not treated as reliable effort data.</small>' +
+      '</details>';
+  }
+
+  async function saveChecklist(task, checklist, message) {
+    try {
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      if (message) setStatus(message);
+      return updated;
+    } catch (error) {
+      setStatus(error?.message || "Could not save the checklist.", true);
+      return null;
+    }
+  }
+
+  async function stopAnyActiveChecklistWork(exceptTaskId = null) {
+    const active = [];
+    for (const task of state.tasks) {
+      if (task.id === exceptTaskId) continue;
+      for (const item of checklistFor(task)) {
+        for (const interval of item.workIntervals) {
+          if (interval.status === "active") active.push({ task, item, interval });
+        }
+      }
+    }
+    for (const entry of active) {
+      const checklist = stopTaskChecklistWork(entry.task.checklist || [], entry.item.id, {
+        intervalId: entry.interval.id,
+        now: Date.now()
+      });
+      const saved = await saveChecklist(entry.task, checklist, null);
+      if (!saved) throw new Error("Could not close the previous checklist timer.");
+    }
+  }
+
+  async function startChecklistWork(task, childId) {
+    try {
+      await stopAnyActiveChecklistWork(task.id);
+      const checklist = startTaskChecklistWork(task.checklist || [], childId, {
+        now: Date.now(),
+        id: crypto.randomUUID()
+      });
+      const saved = await saveChecklist(task, checklist, "Timing started. Stop the item to confirm its recorded duration.");
+      if (saved) state.expandedTaskIds.add(task.id);
+    } catch (error) {
+      setStatus(error?.message || "Could not start timing this item.", true);
+    }
+  }
+
+  async function stopChecklistWork(task, childId, intervalId) {
+    const checklist = stopTaskChecklistWork(task.checklist || [], childId, {
+      intervalId,
+      now: Date.now()
+    });
+    await saveChecklist(task, checklist, "Time captured provisionally. Confirm or adjust the interval.");
+  }
+
+  async function confirmChecklistWork(form) {
+    const task = state.tasks.find((item) => item.id === form.dataset.parentTaskId ||
+      form.closest("[data-task-id]")?.dataset.taskId === item.id);
+    const row = form.closest("[data-task-id]");
+    const parent = task || state.tasks.find((item) => item.id === row?.dataset.taskId);
+    if (!parent) return;
+    const data = new FormData(form);
+    const minutes = Number(data.get("confirmedMinutes"));
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      setStatus("Enter a positive confirmed duration, or mark the interval interrupted.", true);
+      form.querySelector('[name="confirmedMinutes"]')?.focus();
+      return;
+    }
+    try {
+      const checklist = confirmTaskChecklistWork(parent.checklist || [], form.dataset.childId, {
+        intervalId: form.dataset.intervalId,
+        confirmedDurationMs: minutes * 60000,
+        now: Date.now()
+      });
+      await saveChecklist(parent, checklist, "Confirmed work time saved.");
+    } catch (error) {
+      setStatus(error?.message || "Could not confirm the work interval.", true);
+    }
+  }
+
   function renderTask(task, todayKey) {
     if (state.editingTaskId === task.id) {
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
