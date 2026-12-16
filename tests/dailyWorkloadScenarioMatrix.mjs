@@ -153,7 +153,7 @@ export async function run() {
   check("essential obligations outrank optional work even when optional native priority is higher", () => {
     const result = plan({
       candidates: [
-        memory("optional-high-score", 1, { priorityScore: 100_000, importance: 1 }),
+        memory("optional-high-score", 6, { priorityScore: 100_000, importance: 1 }),
         memory("essential-a", 15, {
           priorityScore: 1,
           importance: 5,
