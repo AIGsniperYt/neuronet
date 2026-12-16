@@ -707,8 +707,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
       plan.sessions.length + " manageable sessions",
-      "~" + durationLabel(plan.estimatedStudyMs) + " planned study",
-      durationLabel(plan.dailyStudyBudgetMs) + " selected workload target",
+      "~" + durationLabel(plan.horizonEstimatedStudyMs ?? plan.estimatedStudyMs) + " planned study across horizon",
+      durationLabel(plan.dailyStudyBudgetMs) + " today&#39;s selected workload target",
       plan.workloadEnvelope?.hardAvailableMs == null
         ? "hard availability not supplied"
         : durationLabel(plan.workloadEnvelope.hardAvailableMs) + " hard availability",
@@ -845,7 +845,33 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Next six days · time availability</strong>' +
         '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
         futureAvailabilityRows +
-        '<div class="scheduler-note">These windows may receive only carry-over sessions already selected by today&#39;s finite workload plan. The planner does not invent future work or claim a separately recomputed workload for later days.</div></article>'
+        '<div class="scheduler-note">Each declared future date is planned independently from its own due work, current learning evidence, source records and availability. Work already assigned earlier in the horizon is excluded from later days; unknown or blocked availability never produces a plan.</div></article>'
+      );
+    }
+    if (Array.isArray(plan.horizonDayPlans) && plan.horizonDayPlans.length > 1) {
+      const dayRows = plan.horizonDayPlans.slice(1).map((day) => {
+        const target = Number(day.selectedWorkloadTargetMs) > 0
+          ? "~" + durationLabel(day.selectedWorkloadTargetMs) + " selected"
+          : "no timed target";
+        const placed = Number(day.placedSessionCount) || 0;
+        const count = Number(day.plannedSessionCount) || 0;
+        const essential = Number(day.workloadEnvelope?.essentialFloorMs) > 0
+          ? " · " + durationLabel(day.workloadEnvelope.essentialFloorMs) + " essential floor"
+          : "";
+        const unestimated = Number(day.unestimatedCount) > 0
+          ? " · " + day.unestimatedCount + " unestimated"
+          : "";
+        return '<div class="scheduler-session-item"><strong>' +
+          escapeHtml(day.dateKey) + '</strong><span>' +
+          escapeHtml(day.status.replace(/-/g, " ") + " · " + target +
+            " · " + placed + "/" + count + " sessions placed" + essential + unestimated) +
+          '</span></div>';
+      }).join("");
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Future-day workload plans</strong>' +
+        '<span class="scheduler-chip">' + plan.horizonDayPlans.length + ' dates</span></div>' +
+        dayRows +
+        '<div class="scheduler-note">Each date uses its own candidate selection and workload envelope. The current plan is a snapshot; later learning outcomes or availability changes require a new plan run.</div></article>'
       );
     }
     if (envelope) {
@@ -1935,6 +1961,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ...horizonPlan.deferred
     ].map((item) => ({
       ...item,
+      sessionIndex: item.sessionIndex ?? item.sourceSessionIndex ?? null,
+      dateKey: item.dateKey || todayKey,
       itemIds: (item.itemIds || []).filter((id) => !finalAssignedItemIds.has(String(id)))
     })).filter((item) => item.itemIds.length);
 
