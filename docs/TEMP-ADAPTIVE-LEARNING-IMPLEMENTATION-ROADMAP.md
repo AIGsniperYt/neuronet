@@ -33,7 +33,7 @@ The shared target/action resolver controls mixed-session candidate order on this
 
 **Five active workstreams — the remaining engineering fronts for bringing the original algorithmic vision into the product:**
 1. **Knowledge lifecycle and reactivation:** the deterministic diagnostic lifecycle now produces source-/dimension-/practice-matched obligations; obligation identity and provenance persist through session completion/stop, requeue into later Scheduler work and retire only when the same trigger clears. The current condition tests cover core source-specific cases; broader multi-target/version/history matrices, validated thresholds, external-signal authoring and skill/part-level diagnosis remain.
-2. **Rolling-horizon Scheduler:** Step A source adapters and the initial Step B native temporal contract are implemented. The learner profile owns a timezone, recurring weekly permitted-study windows and learner-entered/confirmed one-off fixed events. Confirmed events subtract from availability; timezone/DST/overlap and unknown-state rules fail closed. Current-day finite Memory/Exam sessions now receive indivisible contiguous clock-time slots where they fit, with elapsed time excluded and explicit deferral reasons otherwise. Todo/Commitments remain date-level unless they supply an authored time/duration; Timer and Mindmap remain advisory. Still open: full seven-day workload distribution, day-plan/revision manifests, assessment deadlines, typed prerequisites and evidence-driven replanning.
+2. **Rolling-horizon Scheduler:** Step A source adapters and the initial Step B native temporal contract are implemented. The learner profile owns a timezone, recurring weekly permitted-study windows and learner-entered/confirmed one-off fixed events. Confirmed events subtract from availability; timezone/DST/overlap and unknown-state rules fail closed. Today's already-selected finite Memory/Exam sessions now receive indivisible contiguous placements across the explicit availability horizon, with today's elapsed time excluded and explicit deferral reasons otherwise. A per-date cap uses today's selected daily workload target as a provisional bound, tightened by that date's hard free time; no new work is generated. Todo/Commitments remain date-level unless they supply authored time/duration; Timer and Mindmap remain advisory. Still open: date-specific future candidate/workload recomputation, day-plan/revision manifests, assessment deadlines, typed prerequisites and evidence-driven replanning.
 3. **Exam practice and shared targets:** canonical questions, attempts, marks/confidence and Learning Targets mappings are implemented. The shared target/action resolver now controls mixed-session order on the draft feature branch, with explicit candidate-level factor scoping and deterministic best-match handling for multi-target items. Its weights are provisional; broader coverage/priority simulations, longer histories, custom assessment manifests, external/full-paper attempts and isolated question-part repair remain.
 4. **Retention validation:** an experimental predictor/calibration loop is integrated but does not change live SRS; baseline/alternative-model comparison and longitudinal validation remain.
 5. **Cloud integration and release:** frontend PR #24 and backend PR #10 carry the paired sixteen-collection contract; both remain drafts and live cross-device acceptance is outstanding.
@@ -776,7 +776,7 @@ The current commitment source has no authored time-of-day or duration. According
 
 Verification on application/test head `7e3557cf3c36c67fabfe35028404d2da8db2c582`: frontend #1021 passed 1,223 assertions with zero failures, commitment workload 7/7, Todo finish gate 10/10 and mixed planner 22/22; IndexedDB 73/73 and both authenticated browser acceptance flows passed. Qt #798 passed Ubuntu 24.04 and 26.04 packages.
 
-The native fixed-event/availability contract and first same-day indivisible session placement are now implemented. The seven-day commitment/availability display is still not a multi-day workload plan: deferred work is not yet distributed across future dates, and there is no immutable full-day manifest or revision/replanning engine.
+The native fixed-event/availability contract and finite carry-over placement are now implemented: sessions already selected by today's daily workload planner may move into later explicitly available days, under a provisional per-day cap based on today's selected workload. This is not a future-day workload planner; no new candidates are selected and each future day's envelope is not recomputed. There is still no immutable full-day manifest or revision/replanning engine.
 
 **Exit:** Scheduler coordinates a useful, explainable and continuously revisable daily workload and rolling plan using the existing tools.
 
@@ -1183,7 +1183,7 @@ New tests cover snapshot validation, opened/dismissed cool-downs, progress overr
 
 The ledger is updated to 200 checked / 305 unchecked / 505 total (39.6%) in issue #27.
 
-## 2026-12-16 — integrated checklist regressions and first same-day clock placement
+## 2026-12-16 — integrated checklist regressions and finite horizon carry-over
 
 **Application/test code head:** `0fe86da60dc7ac33520def2d6009cdd72ac94b49` on `test/memory-policy-regression-baseline` (PR #24). The documentation commits that follow this code head update this roadmap and the durable architecture/handoff records.
 
@@ -1199,17 +1199,18 @@ These tests were reported passing by the agents on their isolated old branch hea
 
 ### New Scheduler execution layer
 
-`src/tools/schedulerSessionPlacementPolicy.js` v1 now turns today's already-selected finite learning sessions into explicit clock-time placements:
-- Inputs are only the validated timezone-aware availability snapshot and the finite sessions emitted by the existing daily allocator.
-- Today's free intervals are clipped at the current instant.
-- A session is placed only if its full estimated duration fits inside one contiguous free interval. Sessions are never split across a confirmed event or gap.
-- Placed entries retain start/end instants, date, timezone and source window IDs. An unplaceable session remains saved with a reason; unknown availability never yields a guessed time.
-- Scheduler renders the local time range and persists the policy version plus the session's slot/defer explanation with the LearningSession planning context.
+`src/tools/schedulerSessionPlacementPolicy.js` v1 now turns today's already-selected finite learning sessions into explicit clock-time placements across the supplied availability horizon:
+- It sorts local dates chronologically, clips today's free intervals at the current instant and leaves future-day intervals unchanged.
+- Each full session must fit inside one contiguous interval. Sessions are never split across a confirmed event or gap.
+- Successful placements retain start/end instants, date, timezone, item IDs and source window IDs. Unplaceable work remains saved with a reason; unknown availability never yields a guessed time.
+- Each date is capped by the lower of its hard free time and today's selected daily workload target. This per-day target is a provisional future-capacity ceiling, not a recomputed workload envelope.
+- Scheduler renders the local date/time and persists the policy version plus the session's slot/defer explanation with LearningSession planning context.
+- The policy only moves sessions already selected today. It does not add future candidates or increase the total chosen learning work.
 
-This first stage does not place Todo tasks or recurring commitments, reserve recovery breaks, redistribute unplaced learning sessions to future dates, or create immutable plan revisions. The next frontier is a full seven-day rolling allocator with per-day workload feasibility, whole-day revision manifests and evidence-triggered replanning—not another round of isolated low-risk test chores.
+This stage does not place Todo tasks or recurring commitments, reserve recovery breaks, calculate future-day priority/capacity, or create immutable plan revisions. The next frontier is a true seven-day allocator with daily candidate/workload recomputation, whole-day revision manifests and evidence-triggered replanning—not another round of isolated low-risk test chores.
 
 ### Verification boundary
 
-The prior code head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend workflow #1053 (1,237 assertions, zero failures) and Qt workflow #830 (Ubuntu 24.04 and 26.04 package builds). Those runs do not cover this later same-day placement implementation or the four manually integrated tests. The current combined head requires a fresh frontend workflow; do not describe the new slice as CI-verified until that result exists.
+The prior code head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend workflow #1053 (1,237 assertions, zero failures) and Qt workflow #830 (Ubuntu 24.04 and 26.04 package builds). Later exact-head workflows on `ef7055b` and `a2dc4b7` exercised the expanded runner but exposed a Scheduler UI string typo and then two incorrect placement-test fixtures; the code typo and fixture expectations have since been corrected. The exact latest head `067cdfe668696fd28cbca640d0d6b037dbfcf100` requires a fresh frontend workflow; do not describe the carry-over slice or integrated agent acceptance as CI-verified until it passes.
 
 The release boundary is unchanged: frontend PR #24 remains open/draft, backend PR #10 remains separate/draft, main is untouched, and there is no deployment or live cloud round-trip.
