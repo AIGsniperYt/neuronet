@@ -68,7 +68,10 @@ function normaliseWindow(record, index) {
     startTime,
     endTime,
     source: "learner-declared",
-    confirmed: true
+    confirmed: true,
+    disambiguation: ["earlier", "later"].includes(record.disambiguation)
+      ? record.disambiguation
+      : null
   };
 }
 
