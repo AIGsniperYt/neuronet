@@ -1,0 +1,83 @@
+import { HIGH_IMPORTANCE_MINIMUM } from "./essentialWorkPolicy.js";
+import { normalizeTaskImportance } from "./tasksModel.js";
+
+export const TODO_ESSENTIAL_WORKLOAD_POLICY_VERSION = 1;
+
+function text(value) {
+  return value == null ? "" : String(value).trim();
+}
+
+function validDateKey(value) {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text(value));
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day;
+}
+
+/**
+ * Select only the narrow Todo signals that can currently justify an essential
+ * workload warning: an explicit high importance rating plus a valid due date
+ * already due today or overdue.
+ *
+ * These candidates deliberately have no duration and are never packed into
+ * Memory/Exam learning sessions. The caller feeds them to the shared essential
+ * classifier so the daily envelope can expose their unestimated status.
+ */
+export function projectTodoEssentialWorkCandidates(tasks = []) {
+  if (!Array.isArray(tasks)) {
+    throw new TypeError("Todo workload tasks must be an array.");
+  }
+
+  const candidates = [];
+  const seen = new Set();
+  for (const task of tasks) {
+    if (!task || typeof task !== "object" || Array.isArray(task)) continue;
+    const sourceId = text(task.sourceId);
+    const importance = normalizeTaskImportance(task.importance);
+    const dueDate = text(task.dueDate);
+    const dueState = text(task.dueState);
+    if (!sourceId || task.done === true) continue;
+    if (importance == null || importance < HIGH_IMPORTANCE_MINIMUM) continue;
+    if (!validDateKey(dueDate) || !["overdue", "today"].includes(dueState)) continue;
+
+    const id = "todo-task:" + sourceId;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    candidates.push({
+      id,
+      source: "Todo",
+      sourceId,
+      title: text(task.title) || "Untitled Todo task",
+      activity: "todo-task",
+      kind: "todo-task",
+      importance,
+      importanceState: "learner-declared",
+      deadlineDate: dueDate,
+      deadlineProvenance: "canonical-todo-due-date",
+      deadlineState: dueState,
+      estimatedDurationMs: null,
+      fixedInterval: null,
+      mayCreateHardBlock: false,
+      selectionReason: "This open Todo task has learner-declared high importance and a date-only due date that is " +
+        dueState + ". It is included in the essential-work check, but its duration is unknown so it is not placed in a timed session."
+    });
+  }
+
+  candidates.sort((a, b) =>
+    (a.deadlineDate || "9999-12-31").localeCompare(b.deadlineDate || "9999-12-31") ||
+    b.importance - a.importance ||
+    a.sourceId.localeCompare(b.sourceId)
+  );
+
+  return {
+    policyVersion: TODO_ESSENTIAL_WORKLOAD_POLICY_VERSION,
+    sourceTaskCount: tasks.length,
+    candidateCount: candidates.length,
+    candidates
+  };
+}
