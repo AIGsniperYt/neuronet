@@ -333,7 +333,7 @@ function targetPracticeCandidate(candidate, activity, now) {
   };
 }
 
-function buildTargetPriorityShadow({
+function buildTargetPriorityDecision({
   targets,
   links,
   memoryCandidates,
@@ -370,10 +370,208 @@ function buildTargetPriorityShadow({
   });
   return {
     ...result,
-    executionMode: "shadow",
-    affectsSessionOrdering: false,
+    executionMode: "operational",
+    affectsSessionOrdering: true,
     candidateCount: practiceCandidates.length,
-    note: "This target/action policy is diagnostic only. Existing Memory/exam selection and cross-activity ordering still determine this session until shadow comparisons are evaluated and the replacement is deliberately activated."
+    note: "Shared target/action decisions are applied to candidate ordering after the target-level factors and matching action fits have been resolved."
+  };
+}
+
+
+function compareTargetActionMatches(left, right) {
+  return (right.targetPriorityScore - left.targetPriorityScore) ||
+    (left.fitRank - right.fitRank) ||
+    Number(right.action.userSelected) - Number(left.action.userSelected) ||
+    Number(right.action.futureObligation) - Number(left.action.futureObligation) ||
+    Number(right.action.isDue) - Number(left.action.isDue) ||
+    left.targetId.localeCompare(right.targetId);
+}
+
+function candidateDueAtOrBefore(candidate, now) {
+  if (candidate?.isDue === true) return true;
+  const value = candidate?.dueAt ?? candidate?.decisionInputs?.dueAt ?? null;
+  if (value == null || value === "") return false;
+  const numeric = Number(value);
+  const timestamp = Number.isFinite(numeric) && numeric >= 0
+    ? numeric
+    : (typeof value === "string" ? Date.parse(value) : NaN);
+  return Number.isFinite(timestamp) && timestamp <= now;
+}
+
+/**
+ * Make the existing shared target/action resolver authoritative for the
+ * mixed-session order. Target factors rank the target; that target's
+ * action-fit ranking resolves which linked practice item should represent it.
+ * A candidate linked to multiple targets is considered once and takes its
+ * best target match. Unmapped candidates retain their own explicit selected,
+ * unresolved and due signals, with the existing activity-native ranking as a
+ * tie-breaker rather than a competing primary policy.
+ */
+function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Date.now() } = {}) {
+  if (!targetPriority) {
+    return { candidates: candidates.slice(), targetPriority: null };
+  }
+
+  const actionMatchesByCandidateId = new Map();
+  for (const decision of targetPriority.decisions) {
+    const actions = [
+      decision.recommendedAction,
+      ...(decision.alternatives || [])
+    ].filter(Boolean);
+    for (const action of actions) {
+      const rows = actionMatchesByCandidateId.get(action.candidateId) || [];
+      rows.push({
+        targetId: decision.targetId,
+        targetTitle: decision.title,
+        targetPriorityScore: Number(decision.priorityScore) || 0,
+        targetFactors: decision.factors.map((item) => ({ ...item })),
+        action,
+        fitRank: Number.isFinite(action.fitRank) ? action.fitRank : Number.MAX_SAFE_INTEGER
+      });
+      actionMatchesByCandidateId.set(action.candidateId, rows);
+    }
+  }
+
+  const weights = targetPriority.weights || {};
+  const prepared = candidates.map((candidate) => {
+    const matches = (actionMatchesByCandidateId.get(candidate.id) || [])
+      .slice()
+      .sort(compareTargetActionMatches);
+    const bestMatch = matches[0] || null;
+
+    let priorityScore = bestMatch?.targetPriorityScore ?? 0;
+    let fitRank = bestMatch?.fitRank ?? (
+      candidate.activity === "exam-question" ? 17 : 18
+    );
+    let prioritySource = bestMatch ? "linked-target" : "candidate-signals";
+    let factors = bestMatch
+      ? bestMatch.targetFactors.map((item) => ({ ...item }))
+      : [];
+
+    if (!bestMatch) {
+      const selected = candidate.userSelected === true ||
+        candidate.decisionInputs?.learnerSelected === true;
+      const future = candidate.futureObligation === true;
+      const due = candidateDueAtOrBefore(candidate, now);
+      factors = [
+        {
+          name: "userSelected",
+          value: selected,
+          weight: Number(weights.userSelected) || 0,
+          contribution: selected ? (Number(weights.userSelected) || 0) : 0,
+          reason: selected
+            ? "The learner explicitly selected this practice item."
+            : "No explicit learner selection is recorded for this item."
+        },
+        {
+          name: "futureObligation",
+          value: future,
+          weight: Number(weights.futureObligation) || 0,
+          contribution: future ? (Number(weights.futureObligation) || 0) : 0,
+          reason: future
+            ? "This item is unfinished work carried forward from an earlier session."
+            : "No unfinished-session obligation is recorded for this item."
+        },
+        {
+          name: "due",
+          value: due,
+          weight: Number(weights.due) || 0,
+          contribution: due ? (Number(weights.due) || 0) : 0,
+          reason: due
+            ? "This item is due now."
+            : "No current due signal is recorded for this item."
+        }
+      ];
+      priorityScore = factors.reduce((sum, item) => sum + item.contribution, 0);
+    }
+
+    const targetIds = [...new Set(matches.map((item) => item.targetId))].sort();
+    const baselinePriorityScore = finiteScore(candidate.priorityScore);
+    const fit = bestMatch?.action.fit ?? null;
+    const fitReason = bestMatch?.action.fitReason ?? null;
+    const explanation = bestMatch
+      ? "Shared target priority " + priorityScore + " for “" + bestMatch.targetTitle +
+        "”; best matching action: " + fit + ". " + fitReason
+      : "No active explicit target link is available for this item. Its own selected, unfinished and due signals apply, with activity-native priority used as the tie-breaker.";
+
+    return {
+      candidate,
+      priorityScore,
+      fitRank,
+      prioritySource,
+      factors,
+      targetIds,
+      fit,
+      fitReason,
+      bestTargetId: bestMatch?.targetId ?? null,
+      baselinePriorityScore,
+      explanation
+    };
+  });
+
+  prepared.sort((left, right) =>
+    right.priorityScore - left.priorityScore ||
+    left.fitRank - right.fitRank ||
+    right.baselinePriorityScore - left.baselinePriorityScore ||
+    (Number(left.candidate.dueAt) || Number.MAX_SAFE_INTEGER) -
+      (Number(right.candidate.dueAt) || Number.MAX_SAFE_INTEGER) ||
+    left.candidate.id.localeCompare(right.candidate.id)
+  );
+
+  const candidateOrdering = prepared.map((entry, index) => ({
+    candidateId: entry.candidate.id,
+    rank: index + 1,
+    priorityScore: entry.priorityScore,
+    prioritySource: entry.prioritySource,
+    targetIds: entry.targetIds,
+    bestTargetId: entry.bestTargetId,
+    fit: entry.fit,
+    fitRank: entry.fitRank,
+    fitReason: entry.fitReason,
+    factors: entry.factors.map((item) => ({ ...item })),
+    activityPriorityTieBreak: entry.baselinePriorityScore
+  }));
+
+  const orderedCandidates = prepared.map((entry, index) => {
+    const candidate = entry.candidate;
+    const decisionInputs = candidate.decisionInputs && typeof candidate.decisionInputs === "object"
+      ? JSON.parse(JSON.stringify(candidate.decisionInputs))
+      : {};
+    decisionInputs.learningTargetPriority = {
+      policyVersion: targetPriority.policyVersion,
+      mode: "operational",
+      rank: index + 1,
+      score: entry.priorityScore,
+      source: entry.prioritySource,
+      targetIds: entry.targetIds,
+      bestTargetId: entry.bestTargetId,
+      fit: entry.fit,
+      fitReason: entry.fitReason,
+      factors: entry.factors.map((item) => ({ ...item })),
+      activityPriorityTieBreak: entry.baselinePriorityScore
+    };
+    return {
+      ...candidate,
+      decisionOrder: index,
+      decisionInputs,
+      selectionReason: [candidate.selectionReason, entry.explanation]
+        .filter(Boolean)
+        .join(" · ")
+    };
+  });
+
+  return {
+    candidates: orderedCandidates,
+    targetPriority: {
+      ...targetPriority,
+      executionMode: "operational",
+      affectsSessionOrdering: true,
+      linkedCandidateCount: prepared.filter((item) => item.prioritySource === "linked-target").length,
+      unlinkedCandidateCount: prepared.filter((item) => item.prioritySource !== "linked-target").length,
+      orderedCandidateCount: orderedCandidates.length,
+      candidateOrdering,
+      note: "Shared target priority now controls mixed-session ordering. Each candidate inherits the highest priority of any explicitly linked active target; the target's matching action-fit order chooses among its practice options. A candidate linked to several targets is scheduled once using its best match, never counted repeatedly. Unmapped candidates use their own explicit selected, unfinished and due signals; the existing activity-native score is retained only as a tie-breaker. Priority is not a mastery or competence percentage."
+    }
   };
 }
 
@@ -727,10 +925,10 @@ export function buildMixedLearningSessionPlan({
   }
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
-  const candidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
+  const harmonizedCandidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
   const workloadEnvelope = resolveDailyWorkloadEnvelope({
     capacityBudget,
-    candidates,
+    candidates: harmonizedCandidates,
     unestimatedCandidates: [...memory.unestimated, ...exam.unestimated],
     readiness: dailyWorkloadReadiness,
     allowOptionalStretch,
@@ -746,7 +944,7 @@ export function buildMixedLearningSessionPlan({
   const lifecycleProfilesByTargetId = targetLifecycleShadow
     ? new Map(targetLifecycleShadow.profiles.map((profile) => [profile.targetId, profile]))
     : null;
-  const targetPriorityShadow = buildTargetPriorityShadow({
+  const targetPriorityDecision = buildTargetPriorityDecision({
     targets: learningTargets,
     links: learningTargetLinks,
     memoryCandidates: memory.scheduled,
@@ -759,6 +957,9 @@ export function buildMixedLearningSessionPlan({
     weights: learningTargetPriorityWeights,
     thresholds: learningTargetPriorityThresholds
   });
+  const ordering = orderCandidatesByTargetPriority(harmonizedCandidates, targetPriorityDecision, { now });
+  const candidates = ordering.candidates;
+  const targetPriority = ordering.targetPriority;
   const plan = buildMicroSessionPlan({
     candidates,
     dailyStudyBudgetMs: workloadEnvelope.recommendedTargetMs,
@@ -776,24 +977,26 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 2,
+    policyVersion: 3,
     priorityResolution: {
-      version: 1,
-      method: "within-activity-percentile",
+      version: 2,
+      method: targetPriority ? "shared-target-action-priority" : "within-activity-percentile-fallback",
+      fallbackMethod: "within-activity-percentile",
       examFocusBonus,
       futureObligationBonus,
-      note: "Native policy scores remain separate. Existing within-activity percentile ranking still orders candidates, with explicit provisional exam and unresolved-obligation adjustments. The target/action resolver remains shadow-only; evidence-backed lifecycle reactivation can add matched actions through the separate obligation policy, but does not replace or directly reorder the existing ranking.",
-      targetAwareShadowPolicyVersion: targetPriorityShadow?.policyVersion ?? null,
-      targetAwareShadowAffectsOrdering: false,
+      note: "The shared target/action resolver now sets the primary candidate order. Its weighted target factors rank learning targets, matching action fit resolves practice options, and the existing activity-native ranking is only a tie-breaker/fallback. Native Memory and exam scores remain separate.",
+      targetAwarePriorityPolicyVersion: targetPriority?.policyVersion ?? null,
+      targetAwarePriorityAffectsOrdering: targetPriority?.affectsSessionOrdering === true,
+      targetAwareLinkedCandidateCount: targetPriority?.linkedCandidateCount ?? 0,
       targetLifecyclePolicyVersion: targetLifecycleShadow?.policyVersion ?? null,
       targetLifecycleAffectsScheduling: reactivationObligationPolicy.obligationCount > 0,
-      targetLifecycleDirectlyOrdersCandidates: false,
+      targetLifecycleDirectlyOrdersCandidates: targetPriority?.affectsSessionOrdering === true,
       reactivationObligationPolicyVersion: reactivationObligationPolicy.policyVersion,
       reactivationObligationsAffectCandidateEligibility: true,
       dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
       optionalStretchAffectsScheduling: false
     },
-    targetPriorityShadow,
+    targetPriority,
     targetLifecycleShadow,
     reactivationObligationPolicy,
     workloadEnvelope,
