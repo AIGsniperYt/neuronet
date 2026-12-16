@@ -364,7 +364,7 @@ export async function run() {
       occurredAt: 50,
       target: { kind: "card", id: "shared-card" },
       action: { type: "retrieval" },
-      outcome: { grade: "good" }
+      outcome: { grade: "easy" }
     }]
   });
   const sharedAProfile = getLearningTargetEvidenceProfile(sharedProjection, sharedA.id);
@@ -382,7 +382,7 @@ export async function run() {
       sharedAProfile.byDimension.fluency[0].nativeEvidence.grade,
       sharedBProfile.byDimension.understanding[0].nativeEvidence.grade
     ],
-    ["good", "good", "good"]);
+    ["easy", "easy", "easy"]);
   equal("one shared event is counted once per target, not per link or dimension",
     [sharedAProfile.sourceEvidenceCount, sharedBProfile.sourceEvidenceCount],
     [1, 1]);
@@ -583,7 +583,7 @@ export async function run() {
         occurredAt: 300,
         target: { kind: "card", id: "interleave-card" },
         action: { type: "retrieval" },
-        outcome: { grade: "again", responseTimeMs: 5000 }
+        outcome: { grade: "didnt_know", responseTimeMs: 5000 }
       },
       {
         id: "memory-interleave-2",
@@ -624,7 +624,7 @@ export async function run() {
       interleaveProfile.byDimension.retention[1].nativeEvidence.grade,
       interleaveProfile.byDimension.retention[2].nativeEvidence.grade
     ],
-    [3, 4, "again", "easy"]);
+    [3, 4, "didnt_know", "easy"]);
   check("Memory observations do not acquire exam marks or confidence",
     interleaveProfile.byDimension.retention.slice(1).every((observation) =>
       !Object.hasOwn(observation.nativeEvidence, "marks") &&
@@ -683,7 +683,7 @@ export async function run() {
     occurredAt: 100 * attempt,
     target: { kind: "card", id: "repeat-card" },
     action: { type: "retrieval" },
-    outcome: { grade: ["again", "kinda", "easy"][attempt - 1] }
+    outcome: { grade: ["didnt_know", "kinda", "easy"][attempt - 1] }
   }));
   const repeatExam = [1, 2].map((attempt) => ({
     id: "repeat-exam-" + attempt,
@@ -902,14 +902,14 @@ export async function run() {
     occurredAt: 100,
     target: { kind: "card", id: "perm-card" },
     action: { type: "retrieval" },
-    outcome: { grade: "good" }
+    outcome: { grade: "easy" }
   };
   const permMemory2 = {
     id: "perm-memory-2",
     occurredAt: null,
     target: { kind: "card", id: "perm-card" },
     action: { type: "retrieval" },
-    outcome: { grade: "again" }
+    outcome: { grade: "didnt_know" }
   };
   const permExam1 = {
     id: "perm-exam-1",
