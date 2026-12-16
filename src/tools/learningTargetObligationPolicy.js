@@ -69,6 +69,10 @@ export function buildLearningTargetReactivationObligations({
 
     for (const trigger of profile.reactivation.triggers || []) {
       const triggerId = stableText(trigger.id);
+      if (trigger.resolved === true) {
+        exclusions.push({ targetId: target.id, triggerId: triggerId || null, reason: "Reactivation trigger is already resolved." });
+        continue;
+      }
       if (!triggerId) {
         exclusions.push({ targetId: target.id, reason: "Reactivation trigger has no stable ID." });
         continue;
