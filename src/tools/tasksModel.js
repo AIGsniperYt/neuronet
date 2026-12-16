@@ -19,9 +19,13 @@ export function toDateKey(date = new Date()) {
 // Importance is an explicit learner judgement, not inferred from the title,
  // deadline, subject or amount of work. Blank/invalid values stay unknown.
 export function normalizeTaskImportance(value) {
-  if (value == null || value === "") return null;
-  const number = Number(value);
-  return Number.isInteger(number) && number >= 1 && number <= 5 ? number : null;
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+  }
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  if (!/^[1-5]$/.test(normalized)) return null;
+  return Number(normalized);
 }
 
 export function taskBucket(task, todayKey = toDateKey()) {
