@@ -262,7 +262,7 @@ function summarizeDimension(dimension, rows, thresholds) {
         previousSuccessEvidenceId: priorSuccess.evidenceId,
         occurredAt: latestComparable.occurredAt,
         practiceItems: latestComparable.practiceItems,
-        reason: "A later result from this same practice format was weaker than an earlier independent success in the same mapped dimension. This is a reason to reassess, not proof that knowledge has been forgotten."
+        reason: "A later result from this same practice format was weaker than an earlier qualifying stronger result in the same mapped dimension. This is a reason to reassess, not proof that knowledge has been forgotten."
       });
     }
   }
