@@ -22,6 +22,7 @@ import {
 } from "./tools/learningTargetModel.js";
 import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
+import { normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 
 let db;
 let activeDBName = null;
@@ -3175,8 +3176,12 @@ function normalizeTaskRecord(task = {}) {
   const now = Date.now();
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(task.dueDate || "")) ? String(task.dueDate) : "";
   const done = !!task.done;
+  const checklist = task.checklist == null
+    ? undefined
+    : normalizeTaskChecklist(task.checklist, { now });
   return {
     ...task,
+    ...(checklist === undefined ? {} : { checklist }),
     id: task.id || crypto.randomUUID(),
     type: "task",
     title: String(task.title || "").trim(),
