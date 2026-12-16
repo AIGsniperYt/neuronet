@@ -1,4 +1,4 @@
-export const DAILY_WORKLOAD_ENVELOPE_POLICY_VERSION = 1;
+export const DAILY_WORKLOAD_ENVELOPE_POLICY_VERSION = 2;
 
 export const DEFAULT_DAILY_WORKLOAD_ENVELOPE_SETTINGS = Object.freeze({
   minHistoryDays: 4,
@@ -121,6 +121,11 @@ export function resolveDailyWorkloadEnvelope({
   const historicalMedianMs = finitePositive(capacityBudget.historicalMedianMs);
   const historyDays = Math.max(0, Math.floor(Number(capacityBudget.historyDays) || 0));
   const hasReliableHistory = historyDays >= settings.minHistoryDays && historicalMedianMs !== null;
+  const suppliedStabilityFactor = finiteNonNegative(capacityBudget.capacityStabilityFactor);
+  const capacityStabilityFactor = hasReliableHistory && suppliedStabilityFactor !== null
+    ? Math.max(0, Math.min(1, suppliedStabilityFactor))
+    : null;
+  const capacityVariabilityRatio = finiteNonNegative(capacityBudget.capacityVariabilityRatio);
   const capacityAnchorMs = hasReliableHistory
     ? historicalMedianMs
     : finitePositive(capacityBudget.suggestedStudyMs);
@@ -152,8 +157,10 @@ export function resolveDailyWorkloadEnvelope({
   const hardHeadroomMs = reportedAvailabilityMs === null
     ? 0
     : Math.max(0, reportedAvailabilityMs - recommendedTargetMs);
+  // Missing stability data preserves legacy behaviour; current callers supply
+  // the MAD-based factor whenever sufficient historical days exist.
   const stretchCapMs = hasReliableHistory
-    ? capacityAnchorMs * settings.maximumStretchCapacityRatio
+    ? capacityAnchorMs * settings.maximumStretchCapacityRatio * (capacityStabilityFactor ?? 1)
     : 0;
   const efficiencyCapMs = settings.minimumStretchEfficiencyFactor >= 1
     ? 0
@@ -200,6 +207,15 @@ export function resolveDailyWorkloadEnvelope({
   }
   if (hasReliableHistory) {
     reasons.push("The observed historical median is used as a soft capacity anchor, not as a hard limit.");
+    if (capacityVariabilityRatio !== null && capacityStabilityFactor !== null &&
+        capacityVariabilityRatio > 0) {
+      reasons.push(
+        "Observed daily productive time varies: the median absolute deviation is " +
+        Math.round(capacityVariabilityRatio * 100) +
+        "% of the median. Capacity uplift and optional stretch are damped by a stability factor of " +
+        capacityStabilityFactor.toFixed(2) + "."
+      );
+    }
   } else {
     reasons.push("There are not enough observed days to estimate typical productive capacity; the budget falls back to the current reported or provisional amount.");
   }
@@ -223,6 +239,9 @@ export function resolveDailyWorkloadEnvelope({
     capacityBasis: hasReliableHistory ? "observed-historical-median" : String(capacityBudget.basis || "reported-or-provisional"),
     historyDays,
     hasReliableHistory,
+    capacityVariabilityRatio,
+    capacityStabilityFactor,
+    capacityStabilityAdjustmentApplied: capacityStabilityFactor !== null && capacityStabilityFactor < 1,
     essentialDemandMs: Math.round(essentialDemandMs),
     essentialFloorMs: floorMs,
     unmetEssentialMs: Math.round(unmetEssentialMs),
