@@ -454,7 +454,8 @@ export async function run() {
     assert.equal(lifecycle.affectsLiveScheduling, false);
     assert.equal(lifecycle.targetCount, 1);
     assert.equal(lifecycle.reactivationTargetCount, 1);
-    assert.match(lifecycle.note, /do not change live scheduling/);
+    assert.match(lifecycle.note, /does not score or directly order candidates/);
+    assert.equal(lifecycle.feedsReactivationObligations, true);
     const row = lifecycle.profiles[0];
     assert.equal(row.phase, "acquisition");
     assert.equal(row.dimensionProfiles.retrieval.phase, "maintenance");
