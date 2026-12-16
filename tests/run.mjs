@@ -31,6 +31,7 @@ import { run as runSchedulerTodoFinishPolicy } from "./schedulerTodoFinishPolicy
 import { run as runTaskSuggestionResponseModel } from "./taskSuggestionResponseModel.mjs";
 import { run as runCommitmentWorkloadPolicy } from "./commitmentWorkloadPolicy.mjs";
 import { run as runSchedulerAvailabilityPolicy } from "./schedulerAvailabilityPolicy.mjs";
+import { run as runSchedulerSessionPlacementPolicy } from "./schedulerSessionPlacementPolicy.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -97,6 +98,7 @@ async function main() {
     { name: "taskSuggestionResponseModel", fn: runTaskSuggestionResponseModel },
     { name: "commitmentWorkloadPolicy", fn: runCommitmentWorkloadPolicy },
     { name: "schedulerAvailabilityPolicy", fn: runSchedulerAvailabilityPolicy },
+    { name: "schedulerSessionPlacementPolicy", fn: runSchedulerSessionPlacementPolicy },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
