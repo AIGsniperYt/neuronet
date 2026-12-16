@@ -112,6 +112,21 @@ function futureObligationForItem(item, reason, at, reactivation = null) {
   return obligation;
 }
 
+function reactivationObligationKey(obligation) {
+  if (!obligation?.reactivationTriggerId) return null;
+  return String(obligation.reactivationObligationId ||
+    [obligation.learningTargetId || "", obligation.reactivationTriggerId, obligation.itemId || ""].join("|"));
+}
+
+function appendReactivationObligation(obligations, item, reason, at, reactivation) {
+  const next = futureObligationForItem(item, reason, at, reactivation);
+  const key = reactivationObligationKey(next);
+  if (!key || obligations.some((existing) => reactivationObligationKey(existing) === key)) {
+    return obligations;
+  }
+  return [...obligations, next];
+}
+
 function appendEvent(session, type, at, details = {}) {
   return {
     ...session,
@@ -290,12 +305,14 @@ function buildRepairPhase(session, at, random) {
     : [];
   const futureObligations = session.policy.maxAdditionalAttempts > 0
     ? session.futureObligations
-    : selected.map((item) => ({
-        itemId: item.id,
-        activity: items.find((entry) => entry.id === item.id)?.activity,
-        reason: "repair-attempt-limit-is-zero",
-        createdAt: at
-      }));
+    : selected
+        .filter((item) => !(items.find((entry) => entry.id === item.id)?.reactivationObligations || []).length)
+        .map((item) => ({
+          itemId: item.id,
+          activity: items.find((entry) => entry.id === item.id)?.activity,
+          reason: "repair-attempt-limit-is-zero",
+          createdAt: at
+        }));
   const noRepairWork = repairQueue.length === 0;
   return appendEvent({
     ...session,
@@ -379,14 +396,15 @@ export function recordFirstPassOutcome(session, {
   const reactivationObligations = items[itemIndex].reactivationObligations || [];
   let withReactivationObligations = next;
   if (reactivationObligations.length) {
-    const futureObligations = next.futureObligations.slice();
+    let futureObligations = next.futureObligations.slice();
     for (const obligation of reactivationObligations) {
-      futureObligations.push(futureObligationForItem(
+      futureObligations = appendReactivationObligation(
+        futureObligations,
         items[itemIndex],
         "learning-target-reactivation",
         timestamp,
         obligation
-      ));
+      );
     }
     withReactivationObligations = appendEvent({
       ...next,
@@ -448,7 +466,10 @@ export function recordRepairOutcome(session, {
   const futureObligations = session.futureObligations.slice();
   if (classification.disposition === "another-repair-opportunity") {
     repairQueue.push(id);
-  } else if (classification.disposition === "future-obligation") {
+  } else if (
+    classification.disposition === "future-obligation" &&
+    !(items[itemIndex].reactivationObligations || []).length
+  ) {
     futureObligations.push({
       itemId: id,
       activity: items[itemIndex].activity,
@@ -507,12 +528,16 @@ export function stopLearningSession(session, {
           ? "repair-sweep-not-completed"
           : "learning-target-reactivation";
       for (const obligation of reactivation) {
-        futureObligations.push(futureObligationForItem(
+        const next = appendReactivationObligation(
+          futureObligations,
           item,
           reason,
           timestamp,
           obligation
-        ));
+        );
+        if (next !== futureObligations) {
+          futureObligations.splice(0, futureObligations.length, ...next);
+        }
       }
       continue;
     }
