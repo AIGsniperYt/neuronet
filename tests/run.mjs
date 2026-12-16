@@ -32,6 +32,7 @@ import { run as runTaskSuggestionResponseModel } from "./taskSuggestionResponseM
 import { run as runCommitmentWorkloadPolicy } from "./commitmentWorkloadPolicy.mjs";
 import { run as runSchedulerAvailabilityPolicy } from "./schedulerAvailabilityPolicy.mjs";
 import { run as runSchedulerSessionPlacementPolicy } from "./schedulerSessionPlacementPolicy.mjs";
+import { run as runSchedulerHorizonPlanningPolicy } from "./schedulerHorizonPlanningPolicy.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -99,6 +100,7 @@ async function main() {
     { name: "commitmentWorkloadPolicy", fn: runCommitmentWorkloadPolicy },
     { name: "schedulerAvailabilityPolicy", fn: runSchedulerAvailabilityPolicy },
     { name: "schedulerSessionPlacementPolicy", fn: runSchedulerSessionPlacementPolicy },
+    { name: "schedulerHorizonPlanningPolicy", fn: runSchedulerHorizonPlanningPolicy },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
