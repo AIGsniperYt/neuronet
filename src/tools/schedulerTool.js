@@ -1134,6 +1134,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               examQuestionSelection: 1,
               learningTargetPriority: plan.targetPriorityShadow?.policyVersion ?? null,
               learningTargetLifecycle: plan.targetLifecycleShadow?.policyVersion ?? null,
+              learningTargetObligation: plan.reactivationObligationPolicy?.policyVersion ?? null,
               microSessionAllocation: 1,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
@@ -1182,6 +1183,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               policyVersion: plan.targetLifecycleShadow.policyVersion,
               executionMode: plan.targetLifecycleShadow.executionMode,
               affectsLiveScheduling: plan.targetLifecycleShadow.affectsLiveScheduling,
+              feedsReactivationObligations: plan.targetLifecycleShadow.feedsReactivationObligations === true,
               thresholds: { ...plan.targetLifecycleShadow.thresholds },
               note: plan.targetLifecycleShadow.note,
               targetCount: plan.targetLifecycleShadow.targetCount,
@@ -1198,6 +1200,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 dimensionProfiles: JSON.parse(JSON.stringify(profile.dimensionProfiles)),
                 reactivation: JSON.parse(JSON.stringify(profile.reactivation))
               }))
+            } : null,
+            reactivationObligationPolicy: plan.reactivationObligationPolicy ? {
+              policyVersion: plan.reactivationObligationPolicy.policyVersion,
+              targetCount: plan.reactivationObligationPolicy.targetCount,
+              triggerCount: plan.reactivationObligationPolicy.triggerCount,
+              obligationCount: plan.reactivationObligationPolicy.obligationCount,
+              obligations: JSON.parse(JSON.stringify(plan.reactivationObligationPolicy.obligations)),
+              exclusions: JSON.parse(JSON.stringify(plan.reactivationObligationPolicy.exclusions))
             } : null,
             workloadEnvelope: plan.workloadEnvelope ? {
               policyVersion: plan.workloadEnvelope.policyVersion,
@@ -1231,6 +1241,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               unresolved: futureWork.unresolved.map((item) => ({ ...item })),
               satisfiedCount: futureWork.satisfiedCount,
               outOfScopeCount: futureWork.outOfScopeCount
+            },
+            reactivationObligationSummary: {
+              policyVersion: plan.reactivationObligationPolicy?.policyVersion ?? null,
+              triggerCount: plan.reactivationObligationPolicy?.triggerCount ?? 0,
+              obligationCount: plan.reactivationObligationPolicy?.obligationCount ?? 0,
+              exclusionCount: plan.reactivationObligationPolicy?.exclusions?.length ?? 0
             },
             recoveryBreaks: plan.breaks.map((item) => ({ ...item })),
             unestimated: plan.unestimated.map((item) => ({ ...item })),
