@@ -1185,7 +1185,7 @@ The ledger is updated to 200 checked / 305 unchecked / 505 total (39.6%) in issu
 
 ## 2026-12-16 — integrated checklist regressions and finite horizon carry-over
 
-**Latest application/test head:** `74d9e1f088736c57205db944c2f620eec105c710` on `test/memory-policy-regression-baseline` (PR #24). The preceding carry-over code/test head `067cdfe` passed frontend workflow #49931030918 (1,267 assertions, IndexedDB and browser acceptance) and Qt #49931030980 on both Ubuntu versions; the zero-session guard added at `74d9e1f` is pending fresh CI.
+**Latest application/test head:** `f28fdd8b2fd8e612f224b1be10866ca010690c4a` on `test/memory-policy-regression-baseline` (PR #24). Frontend #49931587271 passed 1,268 assertions, IndexedDB 82/82 and all three browser flows. Qt #49931587227 passed Ubuntu 24.04 and was completing Ubuntu 26.04.
 
 ### Reviewed agent deliverables
 
