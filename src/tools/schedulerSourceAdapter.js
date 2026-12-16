@@ -7,7 +7,7 @@
  * appointments, Timer history is aggregate workload context, and generic
  * Mindmap links remain associations rather than prerequisites.
  */
-import { taskBucket, toDateKey } from "./tasksModel.js";
+import { taskBucket, toDateKey, normalizeTaskImportance } from "./tasksModel.js";
 import {
   activeCommitments,
   addDays,
@@ -17,7 +17,7 @@ import {
 } from "./commitmentsModel.js";
 import { normalizeTimerHistory } from "../timerEngine.js";
 
-export const SCHEDULER_SOURCE_ADAPTER_VERSION = 1;
+export const SCHEDULER_SOURCE_ADAPTER_VERSION = 2;
 
 function text(value) {
   return String(value ?? "").trim();
@@ -91,6 +91,7 @@ export function projectTodoTaskSignals({
     const dueState = dueDate
       ? taskBucket({ done: false, dueDate }, today)
       : rawDueDate ? "unknown-date" : "unscheduled";
+    const importance = normalizeTaskImportance(task.importance);
 
     projected.push({
       id: "todo-task:" + id,
@@ -102,6 +103,8 @@ export function projectTodoTaskSignals({
       scope: scopeLabel(task),
       dueDate,
       dueState,
+      importance,
+      importanceState: importance == null ? "unknown" : "learner-declared",
       temporalMeaning: "date-only-deadline",
       estimatedDurationMs: null,
       fixedInterval: null,
