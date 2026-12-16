@@ -385,6 +385,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return saved;
   }
 
+  function localClockLabel(timestamp, timeZone) {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date(timestamp));
+  }
+
   function durationLabel(value) {
     const ms = Number(value);
     if (!Number.isFinite(ms) || ms < 0) return "Not estimated";
@@ -1550,6 +1559,23 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.etaHistory = Array.isArray(etaHistory) ? etaHistory : [];
     const now = Date.now();
     const todayKey = toDateKey(new Date(now));
+    const availabilityConfig = state.schedulerAvailability || defaultSchedulerAvailability();
+    const availabilitySnapshot = buildSchedulerAvailabilitySnapshot({
+      availability: availabilityConfig,
+      startDateKey: todayKey,
+      horizonDays: COMMITMENT_LOOKAHEAD_DAYS
+    });
+    const reportedAvailableMs = availableMinutes * 60000;
+    const effectiveAvailableMs = availabilitySnapshot.availabilityDeclared
+      ? Math.min(reportedAvailableMs, availabilitySnapshot.today.hardAvailableMs)
+      : reportedAvailableMs;
+    if (availabilitySnapshot.availabilityDeclared && effectiveAvailableMs <= 0) {
+      throw new Error(
+        "No declared study availability remains today after confirmed fixed events. " +
+        "The Scheduler will not place work outside your permitted windows."
+      );
+    }
+    const effectiveSessionTargetMs = Math.min(sessionMinutes * 60000, effectiveAvailableMs);
     const sourceSnapshot = buildSchedulerSourceSnapshot({
       tasks: state.tasks,
       commitments: state.commitments,
@@ -1594,15 +1620,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       examMode,
       futureObligationQuestionIds: futureWork.examQuestionIds,
       durationEstimateByQuestionId: durationEstimates,
-      selfReportedAvailableMs: availableMinutes * 60000,
+      selfReportedAvailableMs: effectiveAvailableMs,
       historicalDailySamples,
       includeOptionalStretch,
-      sessionTargetMs: sessionMinutes * 60000,
+      sessionTargetMs: effectiveSessionTargetMs,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
       now
     });
     plan.sourceAdapterSummary = sourceAdapterSummary;
+    plan.availabilitySnapshot = availabilitySnapshot;
+    plan.reportedAvailableMs = reportedAvailableMs;
+    plan.availabilityUsedMs = effectiveAvailableMs;
     const visibleTodoTaskIds = (sourceSnapshot.todo.tasks || [])
       .map((task) => String(task.sourceId));
     const residualWorkloadMs = Math.max(0,
@@ -1639,8 +1668,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               activityMode,
               examMode,
               examScope: { ...examScope },
-              availableMinutes,
-              sessionTargetMinutes: sessionMinutes,
+              reportedAvailableMinutes: availableMinutes,
+              effectiveAvailableMinutes: effectiveAvailableMs / 60000,
+              availabilityConfigured: availabilitySnapshot.availabilityDeclared,
+              sessionTargetMinutes: effectiveSessionTargetMs / 60000,
               recoveryBreakAfterMinutes: breakAfter,
               recoveryBreakLengthMinutes: breakLength,
               includeOptionalStretch
@@ -1665,13 +1696,32 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
               retentionCalibrationHistory: 1,
-              schedulerSourceAdapters: sourceSnapshot.policyVersion
+              schedulerSourceAdapters: sourceSnapshot.policyVersion,
+              schedulerAvailability: availabilitySnapshot.policyVersion
             },
             sourceAdapterSummary: JSON.parse(JSON.stringify(sourceAdapterSummary)),
             todoEssentialWorkloadSummary: {
               policyVersion: plan.todoEssentialWorkload?.policyVersion ?? null,
               candidateCount: plan.todoEssentialWorkload?.candidateCount ?? 0,
               candidateIds: (plan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+            },
+            availabilitySummary: {
+              policyVersion: availabilitySnapshot.policyVersion,
+              timeZone: availabilitySnapshot.timeZone,
+              dateKey: availabilitySnapshot.today.dateKey,
+              availabilityDeclared: availabilitySnapshot.availabilityDeclared,
+              availabilityMs: availabilitySnapshot.today.availabilityMs,
+              hardBlockedMs: availabilitySnapshot.today.hardBlockedMs,
+              hardAvailableMs: availabilitySnapshot.today.hardAvailableMs,
+              freeIntervals: availabilitySnapshot.today.freeIntervals.map((interval) => ({
+                startAt: interval.startAt,
+                endAt: interval.endAt,
+                durationMs: interval.durationMs,
+                windowSourceIds: [...interval.windowSourceIds]
+              })),
+              fixedEventCount: availabilitySnapshot.today.fixedEventCount,
+              overlappingFixedEvents: availabilitySnapshot.today.overlappingFixedEvents.map((item) => ({ ...item })),
+              exclusions: availabilitySnapshot.exclusions.filter((item) => item.dateKey === todayKey)
             },
             commitmentWorkloadSummary: {
               policyVersion: plan.commitmentWorkload?.policyVersion ?? null,
