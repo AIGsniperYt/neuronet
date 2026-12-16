@@ -148,6 +148,25 @@ export function normalizeSchedulerAvailability(value = {}) {
   };
 }
 
+export function schedulerLocalDateKeyAt(timestamp = Date.now(), timeZone) {
+  const value = Number(timestamp);
+  if (!Number.isFinite(value)) {
+    throw new TypeError("A finite timestamp is required to resolve the Scheduler local date.");
+  }
+  const zone = assertTimeZone(timeZone);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date(value));
+  const values = Object.fromEntries(
+    parts.filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value])
+  );
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
 function localPartsAt(timestamp, timeZone) {
   const formatter = new Intl.DateTimeFormat("en-GB", {
     timeZone,
