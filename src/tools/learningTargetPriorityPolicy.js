@@ -226,14 +226,20 @@ function normalizePracticeCandidate(candidate) {
   }
   const kind = asText(practiceItem.kind);
   const activity = kind === "exam-question" ? "exam-question" : "memory";
+  const reactivationObligations = Array.isArray(candidate.reactivationObligations)
+    ? JSON.parse(JSON.stringify(candidate.reactivationObligations))
+    : [];
   return {
     id,
     practiceItem,
     activity,
     dueAt: safeTimestamp(candidate.dueAt),
     isDue: candidate.isDue === true,
-    futureObligation: candidate.futureObligation === true ||
-      candidate.hasFutureObligation === true,
+    // A lifecycle trigger is not the same thing as unfinished session work.
+    // Keep the two reasons separate so the resolver can explain the right one.
+    futureObligation: (candidate.futureObligation === true ||
+      candidate.hasFutureObligation === true) && reactivationObligations.length === 0,
+    reactivationObligations,
     userSelected: candidate.userSelected === true,
     sourceSelectionReason: candidate.selectionReason == null ? null : String(candidate.selectionReason),
     sourcePriorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
@@ -288,23 +294,29 @@ function buildTargetActions(target, candidateLinks, signals, now, lifecycleProfi
       left.dimension.localeCompare(right.dimension)
     );
     const leastAdvancedCandidateDimension = candidateDimensionStages[0] || null;
-    const reactivationTriggers = (lifecycleProfile?.reactivation?.triggers || []).filter((trigger) => {
+    const activeTriggers = (lifecycleProfile?.reactivation?.triggers || []).filter((trigger) => {
       if (trigger.dimension && !dimensions.includes(trigger.dimension)) return false;
       if (trigger.source && trigger.source !== (candidate.activity === "memory" ? "memory" : "exam-question")) return false;
       return true;
     });
-    const reactivationRecommended = lifecycleProfile?.reactivation?.active === true &&
-      reactivationTriggers.length > 0;
+    const obligationTriggerIds = new Set(
+      candidate.reactivationObligations.map((obligation) => String(obligation.triggerId || ""))
+        .filter(Boolean)
+    );
+    const reactivationTriggers = obligationTriggerIds.size
+      ? activeTriggers.filter((trigger) => obligationTriggerIds.has(String(trigger.id)))
+      : [];
+    const reactivationRecommended = reactivationTriggers.length > 0;
 
     let fit = null;
     let fitReason = "";
-    if (candidate.futureObligation) {
+    if (reactivationRecommended) {
+      fit = "reactivate-target";
+      fitReason = "This practice action is retained for an active lifecycle trigger: " +
+        reactivationTriggers.map((trigger) => trigger.reason).join(" · ");
+    } else if (candidate.futureObligation) {
       fit = "continue-unresolved-work";
       fitReason = "This practice item is still owed from an earlier unfinished session.";
-    } else if (reactivationRecommended) {
-      fit = "reactivate-target";
-      fitReason = "The target has an active reason to be revisited: " +
-        reactivationTriggers.map((trigger) => trigger.reason).join(" · ");
     } else if (signals.retrieval.repairSignal && candidate.activity === "memory" && linkedRetrieval) {
       fit = "repair-independent-retrieval";
       fitReason = "The latest linked Memory retrieval was partial or unsuccessful, and this item practises independent retrieval.";
