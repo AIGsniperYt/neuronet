@@ -286,6 +286,92 @@
 
     .tasks-status.error { color: #ff8c8c; }
 
+    .tasks-triage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 15px;
+      border: 1px solid var(--glass-border);
+      border-radius: 15px;
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+    }
+
+    #tasksTriage[hidden] { display: none !important; }
+
+    .tasks-triage-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tasks-triage-head h2 {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-base, 0.92rem);
+      font-weight: 700;
+    }
+
+    .tasks-triage-head p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+    }
+
+    .tasks-triage-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+      gap: 8px;
+    }
+
+    .tasks-triage-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+      padding: 10px 11px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.10);
+      border-radius: 12px;
+      background: rgba(var(--overlay-rgb), 0.035);
+    }
+
+    .tasks-triage-copy {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .tasks-triage-copy strong {
+      overflow-wrap: anywhere;
+      color: var(--text-main);
+      font-size: var(--text-base, 0.92rem);
+    }
+
+    .tasks-triage-kicker {
+      color: var(--accent);
+      font-size: var(--text-xs, 0.76rem);
+      font-weight: 700;
+    }
+
+    .tasks-triage-steps,
+    .tasks-triage-copy small {
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+      overflow-wrap: anywhere;
+    }
+
+    .task-effort-estimate {
+      color: var(--accent) !important;
+    }
+
+    .task-effort-withheld {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
     .tasks-group {
       display: flex;
       flex-direction: column;
@@ -727,6 +813,14 @@
   </header>
 
   <div id="tasksContent">
+    <section id="tasksTriage" class="tasks-triage" aria-labelledby="tasksTriageTitle" hidden>
+      <div class="tasks-triage-head">
+        <h2 id="tasksTriageTitle">Small finish opportunities</h2>
+        <p>Optional suggestions from confirmed, comparable work history.</p>
+      </div>
+      <div id="tasksTriageList" class="tasks-triage-list"></div>
+    </section>
+
     <form id="tasksQuickAdd" class="tasks-quick-add" autocomplete="off">
       <input id="tasksQuickTitle" class="tasks-field" type="text" maxlength="200" placeholder="Add a task — e.g. Finish Macbeth essay" aria-label="Task title">
       <select id="tasksQuickRepeat" class="tasks-field" aria-label="Repeats">
