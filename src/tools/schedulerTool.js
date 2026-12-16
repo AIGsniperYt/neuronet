@@ -511,8 +511,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         const priority = decision
           ? (decision.mode === "operational" ? "Shared priority " : "Fallback priority ") +
             Number(decision.score).toFixed(0)
-          : "Fallback priority " + Number(item.priorityScore || 0).toFixed(2);
-        const adjustment = "";
+          : Number.isFinite(Number(item.relativePriority))
+            ? "Relative priority " + Number(item.relativePriority).toFixed(2)
+            : "Fallback priority " + Number(item.priorityScore || 0).toFixed(2);
         return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
           '</strong><span>' + escapeHtml(item.kind) + " · ~" +
           escapeHtml(durationLabel(item.estimatedDurationMs)) + " · " +
