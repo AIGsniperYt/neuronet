@@ -59,12 +59,10 @@ export async function run() {
   });
 
   check("start and stop captures a provisional raw duration without confirming it", () => {
-    let checklist = createTaskChecklistItem({
+    let checklist = [createTaskChecklistItem({
       id: "child",
       title: "Complete a worksheet section"
-    }, { now: 100 }).workIntervals.length === 0
-      ? [{ ...createTaskChecklistItem({ id: "child", title: "Complete a worksheet section" }, { now: 100 }) }]
-      : [];
+    }, { now: 100 })];
     checklist = startTaskChecklistWork(checklist, "child", { now: 1_000, id: "work-1" });
     assert.equal(checklist[0].workIntervals[0].status, "active");
     checklist = stopTaskChecklistWork(checklist, "child", { now: 13_000, intervalId: "work-1" });
