@@ -226,6 +226,44 @@ export async function run() {
     assert.throws(() => normalizeTaskChecklist([{ id: "missing-title", title: "" }]), /title is required/);
   });
 
+  check("a persisted work-interval status must agree with its final event", () => {
+    assert.throws(() => normalizeTaskChecklist([{
+      id: "child",
+      title: "Inconsistent history",
+      workIntervals: [{
+        id: "bad-history",
+        startedAt: 1_000,
+        stoppedAt: null,
+        rawElapsedMs: null,
+        confirmedDurationMs: null,
+        status: "active",
+        events: [
+          { id: "bad-start", type: "started", occurredAt: 1_000 },
+          { id: "bad-stop", type: "stopped", occurredAt: 2_000, rawElapsedMs: 1_000 }
+        ]
+      }]
+    }]), /final work event must match/);
+  });
+
+  check("work-interval event IDs must be unique", () => {
+    assert.throws(() => normalizeTaskChecklist([{
+      id: "child",
+      title: "Duplicate events",
+      workIntervals: [{
+        id: "duplicate-history",
+        startedAt: 1_000,
+        stoppedAt: null,
+        rawElapsedMs: null,
+        confirmedDurationMs: null,
+        status: "active",
+        events: [
+          { id: "same-event", type: "started", occurredAt: 1_000 },
+          { id: "same-event", type: "started", occurredAt: 2_000 }
+        ]
+      }]
+    }]), /event IDs must be unique/);
+  });
+
   console.log("\nTask checklist model: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
