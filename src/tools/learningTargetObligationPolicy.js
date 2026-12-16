@@ -140,13 +140,19 @@ export function buildLearningTargetReactivationObligations({
         seenItems.add(itemKey);
 
         const id = obligationId(target.id, triggerId, practiceItem);
-        const evidenceReferences = [
-          trigger.evidenceReference,
-          trigger.previousSuccessEvidenceId
-        ].filter(Boolean).map((evidenceId, index) => ({
-          evidenceId: String(evidenceId),
-          role: index === 0 ? "triggering-outcome" : "previous-independent-success"
-        }));
+        const evidenceReferences = [];
+        if (trigger.evidenceReference) {
+          evidenceReferences.push({
+            evidenceId: String(trigger.evidenceReference),
+            role: "triggering-outcome"
+          });
+        }
+        if (trigger.previousSuccessEvidenceId) {
+          evidenceReferences.push({
+            evidenceId: String(trigger.previousSuccessEvidenceId),
+            role: "previous-qualifying-result"
+          });
+        }
 
         obligations.set(id, {
           id,
