@@ -12,6 +12,7 @@ import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import { buildLearningTargetReactivationObligations } from "./learningTargetObligationPolicy.js";
 import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
+import { classifyEssentialWorkCandidates } from "./essentialWorkPolicy.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -72,6 +73,14 @@ function normalizeMemoryCandidates(candidates = []) {
           : null,
         futureObligation: normalized.futureObligation === true,
         futureObligationSources: [...(normalized.futureObligationSources || [])],
+        importance: normalized.importance ?? null,
+        dueAt: normalized.dueAt ?? null,
+        reviewDueAt: normalized.reviewDueAt ?? null,
+        assessmentDate: normalized.assessmentDate ?? null,
+        deadlineAt: normalized.deadlineAt ?? null,
+        deadlineDate: normalized.deadlineDate ?? null,
+        essential: normalized.essential === true,
+        essentialOverride: normalized.essentialOverride ?? null,
         selectionReason: normalized.selectionReason
       });
     } else {
@@ -800,6 +809,12 @@ function classifyExamCandidates(candidates) {
           ? JSON.parse(JSON.stringify(candidate.decisionInputs))
           : null,
         futureObligation: candidate.futureObligation === true,
+        importance: candidate.importance ?? null,
+        assessmentDate: candidate.assessmentDate ?? null,
+        deadlineAt: candidate.deadlineAt ?? null,
+        deadlineDate: candidate.deadlineDate ?? null,
+        essential: candidate.essential === true,
+        essentialOverride: candidate.essentialOverride ?? null,
         reactivationObligations: Array.isArray(candidate.reactivationObligations)
           ? JSON.parse(JSON.stringify(candidate.reactivationObligations))
           : [],
@@ -977,10 +992,17 @@ export function buildMixedLearningSessionPlan({
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
   const harmonizedCandidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
+  const rawUnestimatedCandidates = [...memory.unestimated, ...exam.unestimated];
+  const essentialClassification = classifyEssentialWorkCandidates(
+    [...harmonizedCandidates, ...rawUnestimatedCandidates],
+    { now }
+  );
+  const classifiedCandidates = essentialClassification.candidates.slice(0, harmonizedCandidates.length);
+  const classifiedUnestimatedCandidates = essentialClassification.candidates.slice(harmonizedCandidates.length);
   const workloadEnvelope = resolveDailyWorkloadEnvelope({
     capacityBudget,
-    candidates: harmonizedCandidates,
-    unestimatedCandidates: [...memory.unestimated, ...exam.unestimated],
+    candidates: classifiedCandidates,
+    unestimatedCandidates: classifiedUnestimatedCandidates,
     readiness: dailyWorkloadReadiness,
     allowOptionalStretch,
     settings: dailyWorkloadEnvelopeSettings
@@ -1008,7 +1030,7 @@ export function buildMixedLearningSessionPlan({
     weights: learningTargetPriorityWeights,
     thresholds: learningTargetPriorityThresholds
   });
-  const ordering = orderCandidatesByTargetPriority(harmonizedCandidates, targetPriorityDecision, { now });
+  const ordering = orderCandidatesByTargetPriority(classifiedCandidates, targetPriorityDecision, { now });
   const candidates = ordering.candidates;
   const targetPriority = ordering.targetPriority;
   const plan = buildMicroSessionPlan({
@@ -1045,18 +1067,21 @@ export function buildMixedLearningSessionPlan({
       reactivationObligationPolicyVersion: reactivationObligationPolicy.policyVersion,
       reactivationObligationsAffectCandidateEligibility: true,
       dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
+      essentialWorkPolicyVersion: essentialClassification.policy.policyVersion,
+      essentialClassificationAffectsWorkloadFloor: true,
       optionalStretchAffectsScheduling: false
     },
     targetPriority,
     targetLifecycleShadow,
     reactivationObligationPolicy,
+    essentialWorkPolicy: essentialClassification.policy,
     workloadEnvelope,
     budget,
     memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
     breaks: plan.breaks,
     deferred: plan.deferred,
-    unestimated: [...memory.unestimated, ...exam.unestimated],
+    unestimated: classifiedUnestimatedCandidates,
     candidateCounts: {
       memory: selectedMemoryCandidates.length,
       examQuestions: examCandidates.length,
@@ -1064,6 +1089,9 @@ export function buildMixedLearningSessionPlan({
       unestimated: memory.unestimated.length + exam.unestimated.length,
       deferred: plan.deferredItemCount,
       scheduledItems: plan.scheduledItemCount,
+      essential: essentialClassification.policy.counts.essential,
+      discretionary: essentialClassification.policy.counts.discretionary,
+      essentialUnestimated: classifiedUnestimatedCandidates.filter((item) => item.essential === true).length,
       futureObligations: [...memory.scheduled, ...memory.unestimated]
         .filter((item) => item.futureObligation === true).length +
         examCandidates.filter((item) => item.futureObligation === true).length,
