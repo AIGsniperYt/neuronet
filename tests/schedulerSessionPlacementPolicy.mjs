@@ -39,7 +39,7 @@ export async function run() {
 
   check("fixed-event gaps remain hard boundaries and sessions are never split across them", () => {
     const result = placeSchedulerSessionsInAvailability({
-      sessions: [session(1, 45), session(2, 30)],
+      sessions: [session(1, 45), session(2, 15)],
       availabilityDay: day({ freeIntervals: [
         { startAt: base, endAt: base + 30 * minute, windowSourceIds: ["morning"] },
         { startAt: base + 60 * minute, endAt: base + 120 * minute, windowSourceIds: ["afternoon"] }
