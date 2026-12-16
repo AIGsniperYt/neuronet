@@ -43,6 +43,8 @@ eq("importance zero is rejected", normalizeTaskImportance(0), null);
 eq("out-of-range importance is rejected", normalizeTaskImportance(6), null);
 eq("fractional importance is rejected", normalizeTaskImportance(3.5), null);
 eq("non-numeric importance is rejected", normalizeTaskImportance("urgent"), null);
+eq("boolean values are not coerced into importance", normalizeTaskImportance(true), null);
+eq("padded numeric choice is normalised", normalizeTaskImportance(" 5 "), 5);
 
 // ---- Buckets ---------------------------------------------------------------
 eq("past date is overdue", taskBucket(tasks[3], today), "overdue");
