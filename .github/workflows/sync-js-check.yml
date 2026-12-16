@@ -114,6 +114,7 @@ jobs:
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js
           python -m py_compile tests/browser/learning_targets.py
+          python -m py_compile tests/browser/tasks_checklist.py
           node --input-type=module --check < src/tools/memoryPolicy.js
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
@@ -130,6 +131,8 @@ jobs:
           node --input-type=module --check < src/tools/schedulerTool.js
           node --input-type=module --check < src/tools/schedulerAvailabilityPolicy.js
           node --input-type=module --check < tests/schedulerAvailabilityPolicy.mjs
+          node --input-type=module --check < src/tools/schedulerSessionPlacementPolicy.js
+          node --input-type=module --check < tests/schedulerSessionPlacementPolicy.mjs
           node --input-type=module --check < src/tools/schedulerTodoFinishPolicy.js
           node --input-type=module --check < src/tools/taskSuggestionResponseModel.js
           node --input-type=module --check < src/tools/taskEffortPolicy.js
@@ -162,3 +165,5 @@ jobs:
         run: python tests/browser/account_lifecycle.py
       - name: Exercise shared learning-target mapping in a real browser
         run: python tests/browser/learning_targets.py
+      - name: Exercise Todo checklist timing in a real browser
+        run: python tests/browser/tasks_checklist.py
