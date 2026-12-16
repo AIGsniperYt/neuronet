@@ -239,6 +239,472 @@ async def test_learning_target_mapping(browser, base_url):
     await context.close()
 
 
+async def test_learning_target_mapping_edits_and_lifecycle(browser, base_url):
+    account_id = "browser-e2e-learning-targets-lifecycle"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "learning-targets-lifecycle@example.test",
+            "name": "Learning Target Lifecycle Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    seeded = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          await db.addCard({
+            id: "lt-lifecycle-card",
+            front: "State the role of ATP in active transport.",
+            back: "ATP hydrolysis supplies energy to move substances against a concentration gradient.",
+            deck: subject.key,
+            tags: ["transport", "atp"],
+            meta: { nextReview: 0, U: 0.7, S: 0.5, D: 2, reviewCount: 1, recentGrades: [] }
+          });
+          const card = await db.getCard("lt-lifecycle-card");
+          const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
+          const memoryEvidence = createMemoryAttemptEvidence({
+            attemptId: "lt-lifecycle-memory-attempt",
+            occurredAt: 1000,
+            sessionId: "lt-lifecycle-seed-session",
+            targetKind: "card",
+            targetId: card.id,
+            grade: "easy",
+            observedResponseTimeMs: 4200,
+            responseTimeMsUsedForSrs: 4200,
+            answerReviewDwellMs: 900,
+            memoryBefore: card.meta,
+            memoryAfter: card.meta,
+            profileBefore: {},
+            profileAfter: {},
+            context: { subjectId: subject.id }
+          });
+          await db.persistMemoryAttempt({
+            targetKind: "card",
+            targetRecord: card,
+            evidence: memoryEvidence,
+            learnerProfile: {}
+          });
+
+          const question = await db.saveExamQuestion({
+            id: "lt-lifecycle-question",
+            prompt: "Explain how ATP powers active transport.",
+            totalMarks: 2,
+            parts: [{
+              id: "a",
+              label: "(a)",
+              prompt: "Explain the movement of substances.",
+              marks: 2,
+              topicIds: ["transport"],
+              skillIds: ["explanation"]
+            }],
+            context: {
+              subjectId: subject.id,
+              topicIds: ["membranes"],
+              skillIds: ["explanation"]
+            }
+          });
+          const { createExamQuestionAttemptEvidence } = await import("/src/tools/examQuestionEvidence.js");
+          const examEvidence = createExamQuestionAttemptEvidence({
+            attemptId: "lt-lifecycle-exam-attempt",
+            sessionId: "lt-lifecycle-seed-session",
+            questionId: question.id,
+            questionVersion: question.contentVersion,
+            mode: "topic-practice",
+            exposure: "unknown",
+            answeringTimeMs: 32000,
+            markingDwellMs: 4000,
+            confidence: 0.75,
+            awardedMarks: 1,
+            availableMarks: 2,
+            parts: [{
+              partId: "a",
+              awardedMarks: 1,
+              availableMarks: 2,
+              skillIds: ["explanation"]
+            }],
+            markingStatus: "self-marked",
+            markingSource: "learner",
+            context: { subjectId: subject.id }
+          });
+          await db.persistExamQuestionAttempt(examEvidence);
+          return { subjectId: subject.id, questionId: question.id, cardId: card.id };
+        }"""
+    )
+
+    async def read_state():
+        return await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const targets = await db.getAllLearningTargets();
+              const links = await db.getAllPracticeTargetLinks();
+              const projection = await db.getLearningTargetEvidenceProjection();
+              const lifecycle = await db.getLearningTargetLifecycleProjection();
+              const memoryEvidence = await db.getAllLearningEvidence();
+              const examEvidence = await db.getAllExamQuestionAttempts();
+              const card = await db.getCard("lt-lifecycle-card");
+              const question = await db.getExamQuestion("lt-lifecycle-question");
+              return {
+                targets: targets.map((target) => {
+                  const profile = projection.profilesByTargetId.get(target.id);
+                  return {
+                    id: target.id,
+                    title: target.title,
+                    status: target.status,
+                    links: links.filter((link) => link.targetId === target.id).map((link) => ({
+                      id: link.id,
+                      practiceItem: link.practiceItem,
+                      relationship: link.relationship,
+                      dimension: link.dimension
+                    })),
+                    evidence: profile ? {
+                      sourceEvidenceCount: profile.sourceEvidenceCount,
+                      associationObservationCount: profile.associationObservationCount,
+                      byDimension: Object.fromEntries(Object.entries(profile.byDimension)
+                        .map(([key, rows]) => [key, rows.length])),
+                      unassigned: profile.unassigned.length
+                    } : null,
+                    lifecycleActive: !!lifecycle.profilesByTargetId.get(target.id)
+                  };
+                }),
+                linkCount: links.length,
+                card: card ? { id: card.id, front: card.front } : null,
+                question: question ? {
+                  id: question.id,
+                  prompt: question.prompt,
+                  contentVersion: question.contentVersion,
+                  contentHistory: (question.contentHistory || []).map((entry) => ({
+                    prompt: entry.prompt,
+                    version: entry.version
+                  }))
+                } : null,
+                memoryEvidenceIds: memoryEvidence.map((row) => row.id),
+                examAttempts: examEvidence.map((row) => ({
+                  id: row.id,
+                  questionVersion: row.questionVersion,
+                  awardedMarks: row.outcome?.awardedMarks ?? null,
+                  availableMarks: row.outcome?.availableMarks ?? null,
+                  scoreRatio: row.outcome?.scoreRatio ?? null
+                }))
+              };
+            }"""
+        )
+
+    def target_by_title(state, title):
+        return next(item for item in state["targets"] if item["title"] == title)
+
+    await page.locator('.tool-btn[data-tool="learningTargets"]').click()
+    await page.locator("#ltCreateForm").wait_for(state="visible", timeout=15_000)
+    for title, description in [
+        ("Osmosis", "Water movement across partially permeable membranes."),
+        ("Membrane Transport", "Explain how substances cross cell membranes.")
+    ]:
+        await page.locator("#ltCreateSubject").select_option(seeded["subjectId"])
+        await page.locator("#ltCreateKind").select_option("concept")
+        await page.locator("#ltCreateTitle").fill(title)
+        await page.locator("#ltCreateDescription").fill(description)
+        await page.locator("#ltCreateForm button[type='submit']").click()
+        await page.locator(".lt-target-row", has_text=title).wait_for(
+            state="visible", timeout=15_000
+        )
+
+    await page.locator('.lt-target-row:has-text("Osmosis")').click()
+    await page.wait_for_function(
+        "() => document.querySelector('#ltSelectedTitle')?.textContent === 'Osmosis'",
+        timeout=15_000
+    )
+
+    # One target mapped to both an exam-question part and a Memory card.
+    await page.locator("#ltSourceKind").select_option("exam-question")
+    await page.locator("#ltSourceItem").select_option(seeded["questionId"])
+    await page.locator("#ltSourcePart").select_option("a")
+    await page.locator("#ltRelationship").select_option("assesses")
+    await page.locator("#ltDimension").select_option("application")
+    await page.locator("#ltLinkForm button[type='submit']").click()
+    await page.wait_for_function(
+        """() => {
+          const text = document.querySelector('#ltLinksList')?.innerText || '';
+          return text.includes('Part a') && text.includes('v1');
+        }""",
+        timeout=15_000
+    )
+
+    await page.locator("#ltSourceKind").select_option("memory-card")
+    await page.locator("#ltSourceItem").select_option(seeded["cardId"])
+    await page.locator("#ltRelationship").select_option("practises")
+    await page.locator("#ltDimension").select_option("retrieval")
+    await page.locator("#ltLinkForm button[type='submit']").click()
+    await page.wait_for_function(
+        """() => {
+          const list = document.querySelector('#ltLinksList');
+          return (list?.querySelectorAll('.lt-link-row').length || 0) === 2;
+        }""",
+        timeout=15_000
+    )
+    await page.wait_for_function(
+        """() => {
+          const text = document.querySelector('#ltEvidenceSummary')?.innerText || '';
+          return text.includes('Independent retrieval') && text.includes('Application') &&
+            text.includes('2 source event');
+        }""",
+        timeout=15_000
+    )
+
+    # One practice item mapped to a second target with its own dimension.
+    await page.locator('.lt-target-row:has-text("Membrane Transport")').click()
+    await page.wait_for_function(
+        "() => document.querySelector('#ltSelectedTitle')?.textContent === 'Membrane Transport'",
+        timeout=15_000
+    )
+    await page.locator("#ltSourceKind").select_option("memory-card")
+    await page.locator("#ltSourceItem").select_option(seeded["cardId"])
+    await page.locator("#ltRelationship").select_option("practises")
+    await page.locator("#ltDimension").select_option("understanding")
+    await page.locator("#ltLinkForm button[type='submit']").click()
+    await page.wait_for_function(
+        """() => {
+          const list = document.querySelector('#ltLinksList');
+          return (list?.querySelectorAll('.lt-link-row').length || 0) === 1 &&
+            (list?.innerText || '').includes('Memory card');
+        }""",
+        timeout=15_000
+    )
+
+    state = await read_state()
+    osmosis = target_by_title(state, "Osmosis")
+    transport = target_by_title(state, "Membrane Transport")
+    assert len(osmosis["links"]) == 2, osmosis
+    assert len(transport["links"]) == 1, transport
+    assert any(link["practiceItem"]["kind"] == "exam-question" and
+               link["practiceItem"].get("partId") == "a" and
+               link["practiceItem"].get("contentVersion") == 1 and
+               link["dimension"] == "application" for link in osmosis["links"]), osmosis
+    assert any(link["practiceItem"]["kind"] == "memory-card" and
+               link["dimension"] == "retrieval" for link in osmosis["links"]), osmosis
+    assert transport["links"][0]["practiceItem"]["kind"] == "memory-card", transport
+    assert transport["links"][0]["practiceItem"]["id"] == seeded["cardId"], transport
+    assert transport["links"][0]["dimension"] == "understanding", transport
+    assert osmosis["evidence"]["sourceEvidenceCount"] == 2, osmosis
+    assert osmosis["evidence"]["byDimension"]["application"] == 1, osmosis
+    assert osmosis["evidence"]["byDimension"]["retrieval"] == 1, osmosis
+    assert transport["evidence"]["sourceEvidenceCount"] == 1, transport
+    assert transport["evidence"]["byDimension"]["understanding"] == 1, transport
+    card_before = state["card"]
+    exam_attempts_before = state["examAttempts"]
+    old_memory_link = next(link for link in osmosis["links"] if
+                           link["practiceItem"]["kind"] == "memory-card")
+    exam_link_before = next(link for link in osmosis["links"] if
+                            link["practiceItem"]["kind"] == "exam-question")
+
+    # Removing a mapping updates only the current projection.
+    await page.locator('.lt-target-row:has-text("Osmosis")').click()
+    await page.wait_for_function(
+        "() => document.querySelector('#ltSelectedTitle')?.textContent === 'Osmosis'",
+        timeout=15_000
+    )
+    await page.locator('#ltLinksList .lt-link-row:has-text("Memory card") button[data-remove-link]').click()
+    await page.wait_for_function(
+        """() => {
+          const list = document.querySelector('#ltLinksList');
+          const text = document.querySelector('#ltEvidenceSummary')?.innerText || '';
+          return (list?.querySelectorAll('.lt-link-row').length || 0) === 1 &&
+            !(list?.innerText || '').includes('Memory card') &&
+            text.includes('1 source event');
+        }""",
+        timeout=15_000
+    )
+
+    state = await read_state()
+    osmosis = target_by_title(state, "Osmosis")
+    transport = target_by_title(state, "Membrane Transport")
+    assert len(osmosis["links"]) == 1, osmosis
+    assert osmosis["evidence"]["sourceEvidenceCount"] == 1, osmosis
+    assert osmosis["evidence"]["byDimension"]["retrieval"] == 0, osmosis
+    assert osmosis["evidence"]["byDimension"]["application"] == 1, osmosis
+    assert transport["evidence"]["sourceEvidenceCount"] == 1, transport
+    assert state["card"] == card_before, state
+    assert state["examAttempts"] == exam_attempts_before, state
+    assert "lt-lifecycle-memory-attempt" in state["memoryEvidenceIds"], state
+
+    # The tool has no inline mapping edit, so editing is remove + re-link with a
+    # new relationship/dimension; the old link ID must not survive.
+    await page.locator("#ltSourceKind").select_option("memory-card")
+    await page.locator("#ltSourceItem").select_option(seeded["cardId"])
+    await page.locator("#ltRelationship").select_option("supports")
+    await page.locator("#ltDimension").select_option("understanding")
+    await page.locator("#ltLinkForm button[type='submit']").click()
+    await page.wait_for_function(
+        """() => {
+          const text = document.querySelector('#ltEvidenceSummary')?.innerText || '';
+          return text.includes('2 source event');
+        }""",
+        timeout=15_000
+    )
+
+    state = await read_state()
+    osmosis = target_by_title(state, "Osmosis")
+    assert len(osmosis["links"]) == 2, osmosis
+    new_memory_link = next(link for link in osmosis["links"] if
+                           link["practiceItem"]["kind"] == "memory-card")
+    assert new_memory_link["id"] != old_memory_link["id"], osmosis
+    assert new_memory_link["relationship"] == "supports", osmosis
+    assert new_memory_link["dimension"] == "understanding", osmosis
+    assert osmosis["evidence"]["byDimension"]["retrieval"] == 0, osmosis
+    assert osmosis["evidence"]["byDimension"]["understanding"] == 1, osmosis
+    assert osmosis["evidence"]["sourceEvidenceCount"] == 2, osmosis
+    assert state["card"] == card_before, state
+    assert state["examAttempts"] == exam_attempts_before, state
+    evidence_before_archive = osmosis["evidence"]
+    links_before_archive = osmosis["links"]
+
+    # Archiving excludes the target from the active lifecycle while retaining
+    # its links and the projection of historical evidence.
+    await page.locator("#ltArchiveTarget").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const targets = await db.getAllLearningTargets();
+          const target = targets.find((row) => row.title === 'Osmosis');
+          return target?.status === 'archived' &&
+            document.querySelector('#ltArchiveTarget')?.textContent === 'Reactivate target' &&
+            (document.querySelector('#ltLifecycleSummary')?.innerText || '')
+              .includes('Archived targets are excluded');
+        }""",
+        timeout=15_000
+    )
+    state = await read_state()
+    osmosis = target_by_title(state, "Osmosis")
+    assert osmosis["status"] == "archived", osmosis
+    assert osmosis["lifecycleActive"] is False, osmosis
+    assert osmosis["links"] == links_before_archive, osmosis
+    assert osmosis["evidence"] == evidence_before_archive, osmosis
+    assert state["card"] == card_before, state
+    assert state["examAttempts"] == exam_attempts_before, state
+
+    # Reload preserves explicit mappings and the archived lifecycle state.
+    await page.reload()
+    await assert_ready(page, account_id)
+    await page.locator('.tool-btn[data-tool="learningTargets"]').click()
+    await page.locator("#ltCreateForm").wait_for(state="visible", timeout=15_000)
+    await page.locator(".lt-target-row", has_text="Osmosis").wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator('.lt-target-row:has-text("Osmosis")').click()
+    await page.wait_for_function(
+        """() => document.querySelector('#ltSelectedTitle')?.textContent === 'Osmosis' &&
+          document.querySelector('#ltArchiveTarget')?.textContent === 'Reactivate target' &&
+          (document.querySelector('#ltLifecycleSummary')?.innerText || '')
+            .includes('Archived targets are excluded') &&
+          (document.querySelector('#ltLinksList')?.querySelectorAll('.lt-link-row').length || 0) === 2""",
+        timeout=15_000
+    )
+    reloaded = await read_state()
+    reloaded_osmosis = target_by_title(reloaded, "Osmosis")
+    reloaded_transport = target_by_title(reloaded, "Membrane Transport")
+    assert reloaded["linkCount"] == 3, reloaded
+    assert reloaded_osmosis["status"] == "archived", reloaded
+    assert reloaded_osmosis["lifecycleActive"] is False, reloaded
+    assert reloaded_osmosis["links"] == links_before_archive, reloaded
+    assert reloaded_osmosis["evidence"] == evidence_before_archive, reloaded
+    assert len(reloaded_transport["links"]) == 1, reloaded
+    assert reloaded_transport["links"][0]["practiceItem"]["id"] == seeded["cardId"], reloaded
+
+    # Reactivation restores lifecycle participation without rewriting evidence.
+    await page.locator("#ltArchiveTarget").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const targets = await db.getAllLearningTargets();
+          const target = targets.find((row) => row.title === 'Osmosis');
+          return target?.status === 'active' &&
+            document.querySelector('#ltArchiveTarget')?.textContent === 'Archive target' &&
+            (document.querySelector('#ltLifecycleSummary')?.innerText || '')
+              .includes('Overall diagnostic stage');
+        }""",
+        timeout=15_000
+    )
+    state = await read_state()
+    osmosis = target_by_title(state, "Osmosis")
+    assert osmosis["status"] == "active", osmosis
+    assert osmosis["lifecycleActive"] is True, osmosis
+    assert osmosis["links"] == links_before_archive, osmosis
+    assert osmosis["evidence"] == evidence_before_archive, osmosis
+
+    # Change the canonical question content version through the existing exam UI.
+    await page.locator('.tool-btn[data-tool="exam"]').click()
+    await page.locator("#eqSubjectFilter").wait_for(state="visible", timeout=15_000)
+    await page.locator("#eqSubjectFilter").select_option(seeded["subjectId"])
+    await page.locator(
+        '.eq-question-row[data-question-id="' + seeded["questionId"] + '"]'
+    ).click()
+    await page.locator('#eqDetail [data-action="edit"]').wait_for(state="visible", timeout=15_000)
+    await page.locator('#eqDetail [data-action="edit"]').click()
+    await page.locator("#eqEditor").wait_for(state="visible", timeout=15_000)
+    updated_prompt = "Describe how ATP hydrolysis powers membrane transport."
+    await page.locator("#eqPrompt").fill(updated_prompt)
+    await page.locator('#eqEditorForm button[name="saveAction"][value="save-only"]').click()
+    await page.wait_for_function(
+        """async (id) => {
+          const db = await import("/src/db.js");
+          const question = await db.getExamQuestion(id);
+          return question?.contentVersion === 2;
+        }""",
+        arg=seeded["questionId"],
+        timeout=15_000
+    )
+
+    # Reload and confirm the older version-pinned mapping and attempt remain intact.
+    await page.reload()
+    await assert_ready(page, account_id)
+    await page.locator('.tool-btn[data-tool="learningTargets"]').click()
+    await page.locator("#ltCreateForm").wait_for(state="visible", timeout=15_000)
+    await page.locator(".lt-target-row", has_text="Osmosis").wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator('.lt-target-row:has-text("Osmosis")').click()
+    await page.wait_for_function(
+        """() => {
+          const list = document.querySelector('#ltLinksList');
+          const text = list?.innerText || '';
+          return (list?.querySelectorAll('.lt-link-row').length || 0) === 2 &&
+            text.includes('Part a') && text.includes('· v1') && text.includes('Memory card');
+        }""",
+        timeout=15_000
+    )
+    state = await read_state()
+    osmosis = target_by_title(state, "Osmosis")
+    assert state["question"]["contentVersion"] == 2, state
+    assert state["question"]["prompt"] == updated_prompt, state
+    assert any(entry["prompt"] == "Explain how ATP powers active transport." and
+               entry["version"] == 1 for entry in state["question"]["contentHistory"]), state
+    assert state["examAttempts"] == exam_attempts_before, state
+    exam_link_after = next(link for link in osmosis["links"] if
+                           link["practiceItem"]["kind"] == "exam-question")
+    assert exam_link_after == exam_link_before, osmosis
+    assert exam_link_after["practiceItem"]["contentVersion"] == 1, osmosis
+    assert osmosis["links"] == links_before_archive, osmosis
+    assert osmosis["evidence"] == evidence_before_archive, osmosis
+    assert state["card"] == card_before, state
+    assert not browser_errors, browser_errors
+
+    print("PASS: one target maps to Memory and exam practice, and one practice item maps to multiple targets and dimensions")
+    print("PASS: removing and re-adding a mapping updates the current projection without deleting canonical content or attempts")
+    print("PASS: archiving and reactivating a target changes active lifecycle participation without rewriting links or evidence")
+    print("PASS: browser reload preserves explicit mappings and target lifecycle state")
+    print("PASS: editing question content version keeps the historical attempt and older version-pinned mapping unchanged")
+    await context.close()
+
+
 async def main():
     server, base_url = start_static_server()
     try:
@@ -246,6 +712,7 @@ async def main():
             browser = await playwright.chromium.launch(headless=True)
             try:
                 await test_learning_target_mapping(browser, base_url)
+                await test_learning_target_mapping_edits_and_lifecycle(browser, base_url)
             finally:
                 await browser.close()
     finally:
