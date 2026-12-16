@@ -12,8 +12,14 @@ import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitme
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
-import { normalizeSchedulerAvailability, buildSchedulerAvailabilitySnapshot, schedulerLocalDateKeyAt } from "./schedulerAvailabilityPolicy.js";
-import { placeSchedulerSessionsAcrossHorizon } from "./schedulerSessionPlacementPolicy.js";
+import {
+  normalizeSchedulerAvailability,
+  buildSchedulerAvailabilitySnapshot,
+  schedulerLocalDateKeyAt,
+  resolveSchedulerLocalDateTime
+} from "./schedulerAvailabilityPolicy.js";
+import { placeSchedulerSessionsInAvailability } from "./schedulerSessionPlacementPolicy.js";
+import { buildSchedulerHorizonDayPlans } from "./schedulerHorizonPlanningPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
