@@ -14,8 +14,8 @@ This file is the active session handoff. The roadmap remains the detailed tempor
 
 **Checkpoint date:** 16 December 2026.
 
-- **Live delivery ledger:** 187 checked / 305 unchecked / 492 total (**38.0%**). The two workload-band display/selection deliverables have been marked complete in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27); the overall denominator remains unchanged.
-- **Latest application/test head:** `03f442a2338d06d8703829ae064fbecca06021db`. Latest documentation/branch head at the start of this handoff refresh: `0a597b667397401f50261f6ff441a7cb181e852c`.
+- **Live delivery ledger:** 187 checked / 306 unchecked / 493 total (**37.9%**). The workload-band display and optional-stretch selection deliverables are checked in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27); the still-unimplemented fixed-commitment display item remains unchecked.
+- **Latest application/test head:** `03f442a2338d06d8703829ae064fbecca06021db`. Latest documentation head before this handoff refresh: `560852870970f0ee9956cdc870c5aadd7a6e5c95` (architecture, roadmap and Scheduler design updated); this handoff commit records that checkpoint.
 - **Frontend workflow #939 / run [49911000755](https://github.com/AIGsniperYt/neuronet/actions/runs/49911000755): passed** with **1,180 assertions, 0 failures**. The new workload-selection policy has 5/5 cases; Task checklist model 14/14; Task effort policy 12/12; daily-envelope policy 14/14; workload scenario matrix 10/10. IndexedDB recovery/cross-tab, authenticated account lifecycle and authenticated Learning Targets browser acceptance all passed.
 - **Qt workflow #716 / run [49911000717](https://github.com/AIGsniperYt/neuronet/actions/runs/49911000717): passed** package builds on Ubuntu 24.04 and 26.04.
 - **Code change:** `src/tools/mixedLearningSessionPolicy.js` now accepts `includeOptionalStretch`, default false. The learner's request is honoured only when the existing workload envelope exposes positive, available stretch. The selected workload target is then passed through the real micro-session allocator; no policy ceiling is relaxed.
