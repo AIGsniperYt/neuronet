@@ -109,13 +109,13 @@ export async function run() {
     );
     const stable = plan({
       candidates,
-      availabilityMinutes: 120,
+      availabilityMinutes: 45,
       historicalMinutes: [30, 30, 30, 30],
       sessionMinutes: 10
     });
     const volatile = plan({
       candidates,
-      availabilityMinutes: 120,
+      availabilityMinutes: 45,
       historicalMinutes: [10, 50, 10, 50],
       sessionMinutes: 10
     });
@@ -127,8 +127,8 @@ export async function run() {
     assert.equal(volatile.budget.capacityVariabilityRatio, 2 / 3);
     assert.ok(stable.dailyStudyBudgetMs > volatile.dailyStudyBudgetMs);
     assert.ok(stable.workloadEnvelope.optionalStretchMs > volatile.workloadEnvelope.optionalStretchMs);
-    assertHardInvariants(stable, 120);
-    assertHardInvariants(volatile, 120);
+    assertHardInvariants(stable, 45);
+    assertHardInvariants(volatile, 45);
   });
 
   check("reported time below historical capacity remains the hard ceiling", () => {
@@ -236,30 +236,30 @@ export async function run() {
 
   check("low readiness blocks optional stretch without reducing the essential floor", () => {
     const candidates = [
-      memory("essential-today", 25, {
+      memory("essential-today", 5, {
         importance: 5,
         dueAt: now - minute,
         reviewCount: 2
       }),
-      memory("optional-practice-a", 25, { importance: 2 }),
-      memory("optional-practice-b", 25, { importance: 2 })
+      memory("optional-practice-a", 10, { importance: 2 }),
+      memory("optional-practice-b", 10, { importance: 2 })
     ];
     const rested = plan({
       candidates,
-      availabilityMinutes: 90,
-      historicalMinutes: [30, 30, 30, 30],
+      availabilityMinutes: 25,
+      historicalMinutes: [20, 20, 20, 20],
       sessionMinutes: 10,
       readiness: "normal"
     });
     const lowReadiness = plan({
       candidates,
-      availabilityMinutes: 90,
-      historicalMinutes: [30, 30, 30, 30],
+      availabilityMinutes: 25,
+      historicalMinutes: [20, 20, 20, 20],
       sessionMinutes: 10,
       readiness: "low"
     });
     results.lowReadiness = lowReadiness;
-    assert.equal(lowReadiness.workloadEnvelope.essentialFloorMs, 25 * minute);
+    assert.equal(lowReadiness.workloadEnvelope.essentialFloorMs, 5 * minute);
     assert.equal(lowReadiness.workloadEnvelope.optionalStretchMs, 0);
     assert.ok(rested.workloadEnvelope.optionalStretchMs > 0);
     assert.equal(lowReadiness.workloadEnvelope.recommendedTargetMs,
@@ -267,7 +267,7 @@ export async function run() {
     assert.ok(lowReadiness.workloadEnvelope.reasons.some((reason) =>
       /readiness is low/.test(reason)
     ));
-    assertHardInvariants(lowReadiness, 90);
+    assertHardInvariants(lowReadiness, 25);
   });
 
   check("thin capacity history falls back to reported availability and withholds stretch", () => {
