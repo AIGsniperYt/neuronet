@@ -1096,3 +1096,6 @@ Design constraints:
 - Validate parent/child lifecycle, one/two items remaining, reliable and unreliable histories, anomalies, interruption, changed task scope and competing urgent work.
 
 This requirement is added to Phase 6's task/source contract and rolling-horizon work. It is deliberately separate from the current essential-work classifier and does not alter the classifier's rules.
+
+
+**Verification for this slice:** frontend workflow #887 / run 49895822730 passed **1,136 assertions, 0 failures**; essential-work policy tests passed 14/14 and Memory candidate policy tests 7/7. Authenticated account/Scheduler and Learning Targets browser acceptance both passed. Qt workflow #664 / run 49895822786 passed Ubuntu 24.04 and 26.04 package builds. Verified application/test head: 7155e6004f73fde77fc68dab591cc8d4d3d8da57.
