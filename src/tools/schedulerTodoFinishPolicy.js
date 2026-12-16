@@ -27,10 +27,10 @@ export function buildSchedulerTodoFinishSuggestions({
   }
 
   const allowedIds = new Set(sourceTaskIds.map((id) => String(id)));
-  const scopedTasks = tasks.filter((task) =>
+  const scopedTaskCount = tasks.filter((task) =>
     task && typeof task === "object" && !Array.isArray(task) &&
     allowedIds.has(String(task.id))
-  );
+  ).length;
   const budgetMs = Number.isFinite(Number(residualWorkloadMs))
     ? Math.max(0, Number(residualWorkloadMs))
     : 0;
@@ -39,7 +39,7 @@ export function buildSchedulerTodoFinishSuggestions({
   const empty = (reason) => ({
     policyVersion: SCHEDULER_TODO_FINISH_POLICY_VERSION,
     effortPolicyVersion: TASK_EFFORT_POLICY_VERSION,
-    scopedTaskCount: scopedTasks.length,
+    scopedTaskCount,
     candidateCount: 0,
     selectedCount: 0,
     unestimatedEssentialTodoCount: Math.max(0, Number(unestimatedEssentialTodoCount) || 0),
@@ -64,10 +64,11 @@ export function buildSchedulerTodoFinishSuggestions({
     return empty("No in-scope open Todo tasks are available for small-finish suggestions.");
   }
 
-  const candidates = recommendTaskChecklistFinishes(scopedTasks, {
+  const candidates = recommendTaskChecklistFinishes(tasks, {
     now,
     limit: maxSuggestions,
-    availableMs: budgetMs
+    availableMs: budgetMs,
+    targetTaskIds: [...allowedIds]
   });
   let remainingWorkloadMs = budgetMs;
   let reservedDurationMs = 0;
@@ -93,7 +94,7 @@ export function buildSchedulerTodoFinishSuggestions({
   return {
     policyVersion: SCHEDULER_TODO_FINISH_POLICY_VERSION,
     effortPolicyVersion: TASK_EFFORT_POLICY_VERSION,
-    scopedTaskCount: scopedTasks.length,
+    scopedTaskCount,
     candidateCount: candidates.length,
     selectedCount: suggestions.length,
     unestimatedEssentialTodoCount: Math.max(0, Number(unestimatedEssentialTodoCount) || 0),
