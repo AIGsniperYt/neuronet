@@ -1078,3 +1078,21 @@ Rules: carried-forward unfinished work remains essential; explicit source/caller
 Scheduler now displays essential/discretionary classification and its rationale across scheduled, deferred and unestimated candidates. Saved session planning context retains classifier version, counts and per-candidate reasons/signals. Essential demand beyond the hard availability limit is still shown as unmet by the existing envelope.
 
 **Source boundary:** the integrated live rule presently activates for explicit Memory importance (4–5) paired with a due/overdue SRS review and for saved future obligations. Canonical exam-question records do not yet carry assessment dates, and Todo deadline projections remain advisory only. Do not mark full deadline/prerequisite/importance resolution complete on that basis.
+
+
+## New product requirement — time-aware Todo checklists and triage (recorded 16 December 2026)
+
+The owner proposed extending a Todo into a parent with independently actionable checklist children, each of which can be started, paused/resumed and stopped. NeuroNet should learn from task-attributed work intervals and use robust comparable-history estimates to recommend small next actions in triage (for example, a small number of remaining items with a reliable typical duration).
+
+This is new scope, not an implemented feature. The existing Tasks tool is currently flat; the Timer adapter only exposes aggregate focus history and cannot attribute that time to a Todo or checklist item.
+
+Design constraints:
+- Preserve canonical parent/child Todo ownership and stable child identities. A child can be worked independently; parent completion must not conceal unfinished required children.
+- Persist task-attributed work sessions and interruption/pause semantics. Do not infer task attribution from clock overlap, and do not double-count Timer aggregate time.
+- Estimate only from sufficiently large, genuinely comparable cohorts. Use robust medians and dispersion/anomaly diagnostics; retain source observations and explain the cohort.
+- The estimator must self-disable/abstain when the sample is sparse, context is mismatched or timing is too inconsistent. No fabricated estimate or confidence label; do not silently discard unusual observations.
+- Never apply a whole-parent completion time directly to one remaining child. Estimate children from child-level comparable evidence before aggregating remaining work.
+- Triage should make restrained, explainable suggestions that consider fit to available time while preserving urgency, importance, workload and learner overrides. Avoid an easy-task-only feedback loop.
+- Validate parent/child lifecycle, one/two items remaining, reliable and unreliable histories, anomalies, interruption, changed task scope and competing urgent work.
+
+This requirement is added to Phase 6's task/source contract and rolling-horizon work. It is deliberately separate from the current essential-work classifier and does not alter the classifier's rules.
