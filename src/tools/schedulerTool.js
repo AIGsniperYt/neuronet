@@ -1349,6 +1349,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               dailyCapacityEstimation: plan.budget.capacityPolicyVersion ?? null,
               dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null,
               essentialWorkClassifier: plan.essentialWorkPolicy?.policyVersion ?? null,
+              todoEssentialWorkload: plan.todoEssentialWorkload?.policyVersion ?? null,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
@@ -1356,6 +1357,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               schedulerSourceAdapters: sourceSnapshot.policyVersion
             },
             sourceAdapterSummary: JSON.parse(JSON.stringify(sourceAdapterSummary)),
+            todoEssentialWorkloadSummary: {
+              policyVersion: plan.todoEssentialWorkload?.policyVersion ?? null,
+              candidateCount: plan.todoEssentialWorkload?.candidateCount ?? 0,
+              candidateIds: (plan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+            },
             budgetSnapshot: { ...plan.budget },
             workloadSelection: {
               requestedOptionalStretch: includeOptionalStretch,
