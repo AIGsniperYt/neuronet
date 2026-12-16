@@ -506,7 +506,7 @@ This gives us a direct comparison on the same candidate pool: what the current S
 - The resolver does not yet balance breadth across a large topic, taught/covered scope or the learner's chosen topic scope independently of the Scheduler's candidate filters.
 - It does not yet account for the full retention forecast, forgetting risk or the daily cognitive-capacity model.
 - It uses the latest marked result for each dimension; it does not yet require a repeated pattern before suggesting repair.
-- It uses the diagnostic lifecycle result to describe the candidate's phase and guide action fit, but it does not change phases itself or create/dismiss reactivation obligations.
+- It uses the diagnostic lifecycle result to describe each mapped dimension's phase and guide action fit. Active reactivation triggers now become stable, source- and dimension-matched Scheduler obligations; they do not rewrite the underlying phase or the source evidence.
 - The weights and thresholds have not been validated against learner outcomes.
 
 The scenario and weight-sensitivity tests are software simulations. They check the rules, boundaries and repeatability; they are not empirical evidence that this policy improves exam results.
@@ -579,19 +579,28 @@ The current retention predictor is experimental and not validated, so its foreca
 
 A reactivation report includes its reason and evidence references, while retaining the phase that would apply after the temporary repair. Later evidence is assessed again from the complete history; prior successes are never deleted. Explicit external signals can be marked resolved by their source. A later successful result can clear an evidence-derived deterioration signal.
 
-**Shadow integration and limits**
+**Lifecycle-to-obligation integration — implementation version 1**
 
-The lifecycle policy is now called by Scheduler before the target/action priority policy. Its per-dimension stages are passed into the resolver so the recommended practice action can fit acquisition, consolidation, maintenance or a matching reactivation reason. Scheduler stores both the lifecycle profile and the lifecycle-aware action explanations in the session decision snapshot. Both policies are still diagnostic: they do not change session order, due dates, Memory SRS or review intervals.
+The lifecycle assessment remains a read-only projection of canonical Memory and exam evidence. It does not write learner history or store a second copy of mastery state. A separate deterministic policy converts active triggers into concrete practice obligations.
 
-This first version does not yet:
-- automatically create or retire reactivation obligations in the Scheduler;
-- persist an independent lifecycle-state record—the reported stage is rebuilt from canonical evidence when requested;
-- infer prerequisite links from tags or names;
-- treat the experimental retention prediction as validated;
-- reconcile the current question-level provisional/repeatably-secure labels with target-level phases;
-- prove long-term transfer or mastery from one or several similar questions.
+1. **Identify the trigger.** Every trigger has a stable ID. An observed-deterioration trigger identifies the failed evidence event, the earlier independent success, the mapped dimension, the source format and the practice reference(s) that produced the comparison.
+2. **Match the permitted action.** The policy considers only active targets and explicitly confirmed links whose relationship is `practises` or `assesses`. A source-specific trigger can only select that source; a dimension-specific trigger can only select that dimension. If the trigger identifies exact practice references, those references constrain the action. External target-level reassessment signals may use all eligible links for that target, but never infer a mapping.
+3. **Preserve canonical identity.** Memory cards and analysis items become Memory candidates; exam references become question candidates. Exam part IDs and content versions remain attached to the obligation. A link pinned to an older question version is not silently applied to the current version. Unsupported Memory quote practice is reported as an exclusion rather than being converted into a different item.
+4. **Deduplicate deterministically.** The obligation ID is derived from target, trigger and canonical practice reference. Rebuilding the same trigger produces the same ID. Multiple triggers for one item remain separate obligations, while a single trigger does not create duplicates for the same item.
+5. **Make the action eligible.** Matched Memory candidates are added to the mixed plan even when they are not currently due; matched exam questions enter through the existing future-obligation eligibility path. They use the existing Scheduler ordering and future-obligation adjustment. The target/action priority resolver remains shadow-only and does not take over live ranking.
+6. **Persist the reason through execution.** The micro-session manifest retains each reactivation obligation. When the learner records the first-pass result or stops the session, the session's future-obligation history stores the trigger ID, target, dimension, source, practice reference and source-evidence references. No new database collection is needed; this extends the existing account-owned `learningSessions` record.
+7. **Retire by the original condition.** On a later planning pass, Scheduler rebuilds the lifecycle profile from current canonical evidence. A lifecycle obligation is satisfied only when its exact trigger ID is no longer active. A later confident Memory retrieval clears a retrieval deterioration trigger. A later marked exam result at or above the provisional 0.75 threshold can clear the immediate reactivation concern even when the question was previously seen; that result does **not** count as independent first-exposure success for acquisition/consolidation/maintenance. The old obligation remains in the immutable session history as a satisfied historical record.
 
-Those steps need further evidence and testing before the lifecycle state can control planning.
+This closes the previous gap between a diagnostic lifecycle flag and an executable, resumable Scheduler action. It does not make reactivation a permanent fourth phase, erase past successes or failures, alter Memory SRS, or treat an experimental retention forecast as validated.
+
+**Current integration boundaries**
+
+- The exam part and version are preserved in the obligation, but the current executable activity still opens the canonical question. A dedicated part-level repair/marking workflow remains to be built; this implementation must not claim that the UI executes an isolated part.
+- Only currently supported Memory cards/analysis items and exam questions can be launched. Other practice kinds remain explicit exclusions.
+- Observed deterioration is wired into the live obligation path. The pure lifecycle policy accepts external prerequisite/content-change/explicit-reassessment signals, but their durable source records and user-facing authoring flows are not yet connected to Scheduler.
+- Repeated evidence, exact lifecycle thresholds and the 0.75 exam repair threshold remain provisional and require broader scenario/historical validation.
+- The target/action resolver still runs in shadow mode. Its broader importance, breadth, prerequisite, retention-risk and capacity factors remain incomplete; the existing cross-activity percentile ordering is still transitional.
+- The lifecycle stage remains rebuilt from source evidence on demand; no duplicate lifecycle state store exists.
 
 
 ## 10. Owner clarifications — 15 December 2026
