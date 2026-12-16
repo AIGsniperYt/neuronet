@@ -46,6 +46,7 @@ The weights are still provisional. Broader condition-matrix/baseline validation 
 4. Tests
    - `tests/mixedLearningSessionPolicy.mjs`: target-aware order controls the real mixed plan; exact due-action scoping; one item linked to multiple targets is scheduled only once; lifecycle obligations use their matching action; unmapped candidates retain native order on a true shared-score/fit tie.
    - `tests/microSessionPolicy.mjs`: allocator preserves the upstream decision order when scores tie.
+   - `tests/mixedLearningPriorityScenarioMatrix.mjs`: version-1 integration matrix runs the operational resolver through `buildMixedLearningSessionPlan()`, combines unfinished/selected/due/application-gap/retrieval-repair candidates in one plan, checks exact per-action factors and scheduled order, and compares a second same-candidate case with the preserved activity-native baseline. It intentionally tests only supported signals; scope/breadth/deadline/capacity axes remain open.
    - The existing `tests/run.mjs` already includes both test suites.
 
 5. Documentation
@@ -71,7 +72,7 @@ The daily workload envelope's formula has not been changed in this slice. Full d
 ## Next action — keep the slice moving
 
 1. Re-check current Qt packaging and the documentation-triggered checks after the last docs commits; the frontend code/test head `fedb19f` has already passed 1,061 assertions and browser acceptance.
-2. Extend the integrated priority simulation from the current isolated divergence example into deterministic mixed-session scenarios. Compare the actual operational candidate order with the existing fallback/baseline under due vs non-due items, mapped vs unmapped candidates, unfinished obligations, learner-selected actions, dimension-specific repair, low confidence, application-coverage gaps and one-to-many/many-to-one target links.
+2. Broaden the integration matrix only as trusted inputs are defined: explicit taught/covered scope, target breadth, typed prerequisites, assessment deadlines, changing availability/capacity, longer histories and low-confidence interactions. Compare multiple baselines/ablations without presenting provisional weights as calibrated.
 3. Add topic breadth, taught/covered scope, deadline and changing-capacity scenarios only where the existing model has explicit trusted inputs. Do not invent weights or infer relationships from tags.
 4. Keep each scenario's expected choice, rationale, policy version and baseline result inspectable. Retain the simpler baseline and explain any disagreement; do not call the weights calibrated merely because tests pass.
 5. Once this priority slice has a defensible scenario matrix and regression gate, move to the next major integrated workstream: the daily workload controller. Do not drift into cosmetic Scheduler work or unrelated low-risk polish.

@@ -976,3 +976,12 @@ This distinction must remain explicit in architecture and implementation. The tw
 **Evaluation should be hypothesis-led.** Record why a factor/weight change is proposed, what benefit is expected, which scenarios could regress, what baseline it is compared with and what evidence would justify keeping or reverting it. Use deterministic simulations and regression tests for invariants, plus real longitudinal outcomes for calibration and learning effectiveness. Same-session repair is not proof of mastery; correlation is not causation; incomparable attempts should not be treated as prediction errors.
 
 The chess-engine analogy is a design reference for the separation between supplied model structure and internal optimisation, not a claim that NeuroNet should copy Stockfish's algorithms literally. The system should be able to improve the parameters it has been designed to optimise, while developers remain responsible for improving the model's conceptual vocabulary and objective.
+
+
+### 2026-12-16 — version-1 operational priority integration matrix
+
+The feature branch now has `tests/mixedLearningPriorityScenarioMatrix.mjs`, wired into the full `tests/run.mjs` harness. It exercises the real `buildMixedLearningSessionPlan()` path rather than testing the target resolver in isolation.
+
+The first matrix combines several candidate-specific reasons in one plan and checks the resulting scheduled order and factor explanations: unfinished work (125), learner selection (100), due practice (55), an application-evidence gap (45) and an evidenced Memory retrieval repair (30). It also checks that a future-dated item does not receive the due contribution and that an unmapped candidate remains eligible without inventing a target link. A second same-candidate scenario compares the actual shared-target order with the pre-existing activity-native score retained in each decision trace; a real Memory retrieval failure correctly changes the order from the old exam-first baseline to Memory repair first.
+
+This is an integration/regression gate for the currently implemented signals, not a validation of the weights or evidence that one ranking improves learning outcomes. The explicit scope, breadth, deadline, prerequisite, changing-capacity, long-history and wider ablation scenarios remain open until their input contracts are trustworthy.
