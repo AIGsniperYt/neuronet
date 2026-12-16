@@ -591,6 +591,61 @@ async def test_learning_target_mapping_edits_and_lifecycle(browser, base_url):
     assert state["card"] == card_before, state
     assert state["examAttempts"] == exam_attempts_before, state
 
+    # The UI disables all mapping controls for archived targets and explains why.
+    archived_form_state = await page.evaluate(
+        """() => {
+          const form = document.querySelector("#ltLinkForm");
+          const controls = [...(form?.querySelectorAll("button, input, select, textarea") || [])];
+          return {
+            ariaDisabled: form?.getAttribute("aria-disabled"),
+            allControlsDisabled: controls.length > 0 && controls.every((control) => control.disabled),
+            submitDisabled: form?.querySelector("button[type='submit']")?.disabled,
+            mappingClue: document.querySelector("#ltMappingClues")?.textContent || ""
+          };
+        }"""
+    )
+    assert archived_form_state["ariaDisabled"] == "true", archived_form_state
+    assert archived_form_state["allControlsDisabled"] is True, archived_form_state
+    assert archived_form_state["submitDisabled"] is True, archived_form_state
+    assert "Archived targets cannot receive new practice links" in archived_form_state["mappingClue"], archived_form_state
+
+    # The persistence boundary must reject an attempted new mapping too, even
+    # when called directly or from a stale tab that bypasses the disabled UI.
+    rejected_archived_link = await page.evaluate(
+        """async (targetId) => {
+          const db = await import("/src/db.js");
+          const before = await db.getAllPracticeTargetLinks();
+          let rejected = false;
+          let message = "";
+          try {
+            await db.savePracticeTargetLink({
+              targetId,
+              practiceItem: { kind: "memory-card", id: "lt-lifecycle-card" },
+              relationship: "supports",
+              dimension: "fluency",
+              provenance: { kind: "manual", referenceId: "archived-target-rejection-test" }
+            });
+          } catch (error) {
+            rejected = true;
+            message = error?.message || String(error);
+          }
+          const after = await db.getAllPracticeTargetLinks();
+          return {
+            rejected,
+            message,
+            beforeCount: before.length,
+            afterCount: after.length,
+            newLinkExists: after.some((link) =>
+              link.targetId === targetId && link.dimension === "fluency")
+          };
+        }""",
+        arg=osmosis["id"]
+    )
+    assert rejected_archived_link["rejected"] is True, rejected_archived_link
+    assert "Archived learning targets cannot receive new practice associations" in rejected_archived_link["message"], rejected_archived_link
+    assert rejected_archived_link["beforeCount"] == rejected_archived_link["afterCount"], rejected_archived_link
+    assert rejected_archived_link["newLinkExists"] is False, rejected_archived_link
+
     # Reload preserves explicit mappings and the archived lifecycle state.
     await page.reload()
     await assert_ready(page, account_id)
@@ -628,6 +683,8 @@ async def test_learning_target_mapping_edits_and_lifecycle(browser, base_url):
           const target = targets.find((row) => row.title === 'Osmosis');
           return target?.status === 'active' &&
             document.querySelector('#ltArchiveTarget')?.textContent === 'Archive target' &&
+            document.querySelector('#ltLinkForm button[type="submit"]')?.disabled === false &&
+            document.querySelector("#ltSourceKind")?.disabled === false &&
             (document.querySelector('#ltLifecycleSummary')?.innerText || '')
               .includes('Overall diagnostic stage');
         }""",
@@ -699,6 +756,7 @@ async def test_learning_target_mapping_edits_and_lifecycle(browser, base_url):
 
     print("PASS: one target maps to Memory and exam practice, and one practice item maps to multiple targets and dimensions")
     print("PASS: removing and re-adding a mapping updates the current projection without deleting canonical content or attempts")
+    print("PASS: archived targets are excluded as new mapping destinations in both the UI and IndexedDB write boundary")
     print("PASS: archiving and reactivating a target changes active lifecycle participation without rewriting links or evidence")
     print("PASS: browser reload preserves explicit mappings and target lifecycle state")
     print("PASS: editing question content version keeps the historical attempt and older version-pinned mapping unchanged")
