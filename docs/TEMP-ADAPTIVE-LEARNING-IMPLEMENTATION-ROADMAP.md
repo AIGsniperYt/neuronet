@@ -1048,3 +1048,22 @@ Browser acceptance attempts a new mapping through the disabled UI and directly t
 **Verification:** frontend workflow #860 / run 49885874362 passed: **1,115 assertions, 0 failed**; all authenticated browser acceptance tests passed, including the new archived-destination checks and mapping edit/archive/reactivation/question-version scenarios. Qt workflow #637 was still running at the time this note was written; its outcome is recorded in the handoff when complete.
 
 PR #24 remains an unmerged draft; no deployment or change to the default branch occurred.
+
+
+
+### 2026-12-16 — uncertainty-aware productive-capacity estimation
+
+Capacity estimation now uses a robust dispersion measure once the configured minimum history is met:
+
+- Calculate the median of observed productive-day answer-phase durations and the median absolute deviation (MAD).
+- Calculate relative variability as MAD / median, then stability as 1 / (1 + relative variability).
+- Multiply the discretionary uplift ratio above the historical median by this stability factor.
+- Multiply the optional-stretch cap by the same stability factor.
+- Preserve the hard self-reported availability ceiling, the historical median anchor, the essential floor and the rule that optional stretch is not automatically scheduled.
+- Persist the capacity-estimator version, median absolute deviation, variability ratio and stability factor in the saved budget/workload decision trace; show a plain-language Scheduler explanation when variability dampens the recommendation.
+
+Regression scenarios cover stable observations, volatile observations, one isolated extreme high day, a sustained higher-capacity history window, a lower reported-availability hard ceiling, direct daily-envelope stretch dampening, and stable-versus-volatile input through the real mixed planner.
+
+**Verification:** frontend workflow #869 / run `49887201832` passed with **1,121 assertions, 0 failures**. Micro-session policy: 15 passed; daily workload envelope: 14 passed; mixed-learning policy: 21 passed; allocation simulations: 10 passed. IndexedDB recovery/cross-tab checks and both authenticated browser acceptance steps passed. Qt workflow #646 / run `49887201741` passed Debian package builds on Ubuntu 24.04 and 26.04.
+
+**Boundary:** the estimator measures dispersion among days with recorded learning activity, not historical free time or unrecorded days off. It cannot explain why a day was unusual and does not establish that answer-phase time is a validated complete measure of learning capacity. Multi-day disruption, calendar availability, alternative estimators and longitudinal validation remain open.
