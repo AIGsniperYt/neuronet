@@ -14,7 +14,7 @@ This file is the active session handoff. The roadmap remains the detailed tempor
 
 The shared target/action resolver is operational in the mixed-session planning path on the PR #24 draft branch. The priority decision is applied before the finite micro-session allocator; the allocator preserves its deterministic tie-break order.
 
-- **Latest verified code/test head:** `a2c5e4fbcb9d3ca914e8a3b7a55f52216b26a649`.
+- **Latest verified code/test head:** `a020ca55e5da9e2eefef0c87762786ec3d530736`.
 - **Frontend workflow:** #49868631652 passed — **1,063 assertions, 0 failed**, including real-browser account lifecycle, Scheduler session and Learning Targets acceptance.
 - **Qt workflow:** #49868631374 passed for Ubuntu 24.04 and 26.04 on the same code head.
 - **Latest verified priority behaviour:** action-specific due/selection/unfinished/repair/confidence/application signals; multi-target candidates scheduled once using their strongest match; native fallback for unmapped candidates; allocator tie-break preservation.
@@ -56,10 +56,13 @@ The weights are still provisional. Broader condition-matrix/baseline validation 
 
 ## Verification status
 
-- Frontend workflow `49866899867` on code head `19594a8c1b0771f96b6abb2447a08aeb0314858f`: **passed**. The harness reported **1,059 assertions passed, 0 failed**. Browser acceptance passed authenticated startup, exam attempt/session completion, audit export, question capture, mixed Memory/Exam preview, Scheduler decision-history export, mixed micro-session completion, future-obligation re-entry/retirement, account isolation and Learning Targets behavior.
-- Qt Linux package workflow `49866927842` on code head `85377d3482014899908e470d8de08cd665943d68`: **passed** for Ubuntu 24.04 and 26.04.
-- Frontend workflow `49866927878` on code head `85377d3482014899908e470d8de08cd665943d68`: was **in progress** when this handoff was prepared. It includes the additional allocator tie-break assertion. Re-check its final result before treating the latest code/test head as verified.
-- An earlier frontend run `49866511043` failed because the browser test expected the old text label `Relative priority` for a legacy plan with no target links. The UI now retains that label for the no-target fallback; the subsequent frontend run `49866899867` passed. This was a compatibility/display regression, not a failed priority-policy assertion.
+All checks below ran against the same implementation/test commit, `a020ca55e5da9e2eefef0c87762786ec3d530736`.
+
+- **Frontend workflow #843 / run `49871827719`: passed.** The zero-dependency harness reported **1,065 assertions passed, 0 failed**. The new operational-priority integration matrix reported **2 scenarios passed, 0 failed**. IndexedDB recovery/cross-tab tests passed, and both authenticated real-browser acceptance steps passed: account lifecycle and Learning Targets mapping.
+- **Qt Linux package workflow #620 / run `49871827711`: passed.** Debian packages built and validated on Ubuntu 24.04 and Ubuntu 26.04.
+- **New matrix evidence:** `tests/mixedLearningPriorityScenarioMatrix.mjs` runs the actual `buildMixedLearningSessionPlan()` path. It checks five action-specific priority signals in one mixed plan, checks that a future-dated candidate does not get a due boost, keeps an unmapped candidate eligible, and compares a second actual plan order with its same-candidate activity-native baseline.
+- **What this proves:** deterministic integration behaviour and regression protection for the currently supported signals. It does not prove the initial weights are optimal or that the resulting order improves real learning outcomes.
+- **Branch/release state:** PR #24 remains open and draft, based on unchanged `main`. No merge or deployment is claimed.
 
 ## What this does and does not deliver
 
@@ -71,10 +74,9 @@ The daily workload envelope's formula has not been changed in this slice. Full d
 
 ## Next action — keep the slice moving
 
-1. Re-check current Qt packaging and the documentation-triggered checks after the last docs commits; the frontend code/test head `fedb19f` has already passed 1,061 assertions and browser acceptance.
-2. Broaden the integration matrix only as trusted inputs are defined: explicit taught/covered scope, target breadth, typed prerequisites, assessment deadlines, changing availability/capacity, longer histories and low-confidence interactions. Compare multiple baselines/ablations without presenting provisional weights as calibrated.
-3. Add topic breadth, taught/covered scope, deadline and changing-capacity scenarios only where the existing model has explicit trusted inputs. Do not invent weights or infer relationships from tags.
-4. Keep each scenario's expected choice, rationale, policy version and baseline result inspectable. Retain the simpler baseline and explain any disagreement; do not call the weights calibrated merely because tests pass.
-5. Once this priority slice has a defensible scenario matrix and regression gate, move to the next major integrated workstream: the daily workload controller. Do not drift into cosmetic Scheduler work or unrelated low-risk polish.
+1. Do not expand the priority model using guessed inputs. First define and implement explicit data contracts for taught/covered scope, target breadth, typed prerequisites, deadlines and capacity interactions.
+2. Extend the versioned integration matrix only when each signal has a trustworthy source and a clear meaning. Include longer and changing histories where those contracts exist.
+3. Add broader comparisons against a simpler baseline and controlled factor ablations; preserve each scenario's expected choice, rationale, policy version and disagreement explanation.
+4. Once the expanded priority gate is defensible, move to the next major integrated workstream: the daily workload controller. Avoid cosmetic Scheduler work or unrelated low-risk polish.
 
-**Resume from the code and the failed/passing CI evidence above, not by repeating the design discussion.**
+**Resume from this verified code/test head and its CI evidence, not by repeating the design discussion.**
