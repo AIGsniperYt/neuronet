@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026 — evidence-gated task effort/triage slice 20:56 UTC  
+**Last updated:** 16 December 2026 — learner-controlled workload-band selection
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,27 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — evidence-gated Todo effort estimation and triage
+## Latest checkpoint — explicit learner-controlled workload bands
+
+**Checkpoint date:** 16 December 2026.
+
+- **Live delivery ledger:** 187 checked / 305 unchecked / 492 total (**38.0%**). The two workload-band display/selection deliverables have been marked complete in [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27); the overall denominator remains unchanged.
+- **Latest application/test head:** `03f442a2338d06d8703829ae064fbecca06021db`. Latest documentation/branch head at the start of this handoff refresh: `0a597b667397401f50261f6ff441a7cb181e852c`.
+- **Frontend workflow #939 / run [49911000755](https://github.com/AIGsniperYt/neuronet/actions/runs/49911000755): passed** with **1,180 assertions, 0 failures**. The new workload-selection policy has 5/5 cases; Task checklist model 14/14; Task effort policy 12/12; daily-envelope policy 14/14; workload scenario matrix 10/10. IndexedDB recovery/cross-tab, authenticated account lifecycle and authenticated Learning Targets browser acceptance all passed.
+- **Qt workflow #716 / run [49911000717](https://github.com/AIGsniperYt/neuronet/actions/runs/49911000717): passed** package builds on Ubuntu 24.04 and 26.04.
+- **Code change:** `src/tools/mixedLearningSessionPolicy.js` now accepts `includeOptionalStretch`, default false. The learner's request is honoured only when the existing workload envelope exposes positive, available stretch. The selected workload target is then passed through the real micro-session allocator; no policy ceiling is relaxed.
+- **Scheduler UI:** `tools/scheduler.html` shows the essential floor, recommended target, optional stretch and hard availability as separate values. A default-off checkbox explicitly requests stretch. The current selected target is called out separately from the hard clock-time ceiling.
+- **Decision provenance:** `src/tools/schedulerTool.js` stores both the requested checkbox value and the actually selected workload band/target in each saved learning-session planning context. A rejected/unavailable request falls back to the recommended target.
+- **Regression coverage:** `tests/dailyWorkloadSelectionPolicy.mjs` verifies default-off, valid selection, low-readiness rejection, stricter diminishing-efficiency rejection and insufficient useful demand. It is registered in `tests/run.mjs`.
+- **Interpretation boundary:** this closes the missing choice/display plumbing; it does not calibrate the envelope's provisional capacity or diminishing-return thresholds, nor claim that the stretch band improves learning outcomes. Todo/commitment source signals still remain read-only and do not yet generate Scheduler placements.
+- **Independent OpenCode work:** test-only issues [#32](https://github.com/AIGsniperYt/neuronet/issues/32), [#33](https://github.com/AIGsniperYt/neuronet/issues/33), [#34](https://github.com/AIGsniperYt/neuronet/issues/34) and [#35](https://github.com/AIGsniperYt/neuronet/issues/35) are independent packets, open and ready for separate agents; they have not been dispatched from this chat.
+- **Release boundary:** frontend PR #24 remains draft/unmerged on the feature branch; backend PR #10 remains separate and draft. `main` was not changed. No deployment or release.
+
+**Next frontier:** complete the workload decision's wider source contract and scenario validation, then connect only trustworthy Todo actions to Scheduler. A date-only due date remains an urgency signal, not a fixed time block; checklist effort estimates may inform duration only when their explicit cohort evidence is reliable, and must not make an item essential by themselves. Avoid fabricating importance, dates, durations, or calendar windows.
+
+## Previous checkpoint — evidence-gated Todo effort estimation and triage
+
+## Previous checkpoint — evidence-gated Todo effort estimation and triage
 
 **Checkpoint date:** 16 December 2026.
 
@@ -168,11 +188,8 @@ Implemented and integrated a conservative essential-work classifier before the d
 **Resume from the latest branch commit recorded in the PR, after confirming its CI results. Do not reset to an older implementation checkpoint.**
 
 
-## Additional owner direction captured — time-aware Todo checklist effort (16 December 2026)
+## Historical owner direction — time-aware Todo checklist effort (16 December 2026)
 
-A new, separate future requirement is recorded in the architecture and Phase 6 ledger: allow a Todo parent to contain independently actionable checklist children; track child-level start/pause/resume/stop work intervals; estimate effort from robust, comparable histories; and surface a small number of appropriately timed next actions in Todo triage. The estimate must abstain when sample size, comparability or consistency is inadequate. It must retain anomalous observations rather than hide them, avoid applying a parent-level duration to an individual remaining child, and avoid double-counting aggregate Timer history. The Tasks tool is currently flat and Timer history is aggregate-only, so this remains a future implementation direction, not a claim about existing capability. Keep it separate from the essential-work classifier now under validation.
+This original requirement has since progressed into the Tasks implementation described in the previous checkpoint: canonical parent-owned checklist children; automatic child-attributed interval capture after explicit Start; pause/resume as separate intervals; raw elapsed duration separated from learner-confirmed/adjusted duration; interruption/reload recovery; append-only transition events; and a robust estimator that abstains on sparse, mismatched or inconsistent evidence. The Tasks surface also provides restrained, date-urgency-ordered small-finish suggestions when all remaining children have reliable estimates.
 
-
-## Owner refinement — automatic task-time capture and confirmation (16 December 2026)
-
-Task-linked effort must be collected automatically once the learner explicitly starts a specific checklist child; no separate stopwatch operation should be required. Capture every interval, with pause/resume producing separate immutable observations. All raw measurements start provisional and should receive a lightweight learner confirm/edit/interrupt step before becoming estimator evidence. Preserve raw observations and append corrections; do not overwrite history. Suspicious idle, interruption, sleep/reload, overlap, extreme outlier or task-scope changes must be flagged and withheld from reliable estimation until reviewed. Start by confirming all intervals, with any future anomaly-only prompt mode gated on evidence and learner preference. Do not infer focus from wall-clock duration or use keystroke/screen surveillance. This refines the separate Todo checklist idea; none of this is implemented yet.
+Remaining gaps are not the original flat-task design: direct storage/reopen/outbox and real-browser checklist acceptance are delegated to issues #32/#33; automatic idle/focus diagnosis is not implemented and must not be approximated with keystroke/screen surveillance; anomaly prompting remains learner-confirmation-first; and Task-to-Scheduler placement/importance integration remains future work. The aggregate Timer adapter is still not a source of task attribution.
