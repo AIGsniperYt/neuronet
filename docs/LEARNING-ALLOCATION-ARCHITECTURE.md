@@ -712,7 +712,7 @@ The classification, source, rule codes, reason text, and signal states are attac
 
 ## Time-aware Todo decomposition and effort evidence — product direction recorded 16 December 2026
 
-The existing Tasks tool currently stores flat one-off tasks and recurring commitments. It supports adding, editing, completing and deleting a task, but has no checklist-child model or per-task start/pause/stop history. Timer history is currently an aggregate workload signal; it does not establish which Todo item or checklist child consumed the time. This is a distinct future capability, not something already implemented by the Scheduler source adapter.
+The Tasks tool now has a first implemented checklist/timing layer on the feature branch. A Todo parent record can embed independently completable children with stable IDs. A child can be started and stopped; each interval is stored against that child, and the learner must confirm, adjust or mark the captured wall-clock observation interrupted before it becomes effort evidence. Reload recovery marks a still-active interval interrupted rather than inventing focused time. This is canonical Tasks-owned data stored inside the parent task record and synced as part of the existing `tasks` collection. The separate Timer remains an aggregate workload signal and is not used to attribute time to a Todo item. The estimator/triage behaviour described below is a later implementation slice and must not be confused with the existing Scheduler's read-only Todo adapter.
 
 ### Canonical task structure and independent progress
 
@@ -758,3 +758,35 @@ The system should do the measuring once the learner starts a specific task/check
 - If the app closes/crashes or the device sleeps, close the observation as interrupted/uncertain on recovery; do not pretend the task ran continuously. A task switch should stop or pause the current child interval and ask how to handle a mixed transition if attribution is ambiguous.
 
 The estimator should consume learner-confirmed effective durations by default. A correction is legitimate evidence about the measurement, not a negative learner-behaviour signal. Report both observed and learner-confirmed history so anomalies, systematic timer drift and estimation reliability can be diagnosed.
+
+
+### Implemented first slice — checklist timing, effort estimation and triage
+
+The following is now implemented on frontend feature PR #24; it is not yet merged or released.
+
+**Canonical checklist and lifecycle**
+- Each parent Todo may embed a checklist array. Child records carry stable IDs, title/notes, an optional learner-supplied `effortGroupKey`, independent completion state and their own `workIntervals`.
+- Parent completion is blocked by the Tasks UI and by `normalizeTaskRecord()` at the IndexedDB persistence boundary until every child is complete. Direct DB callers cannot bypass this invariant.
+- A learner explicitly starts a child. NeuroNet stores an active interval; Stop stores the raw wall-clock duration as provisional. The learner can confirm the duration, adjust the effective duration, or mark the interval interrupted/mixed. Reload/pagehide recovery does not convert the elapsed wall-clock gap into focused time.
+- Each interval retains an event sequence for start, stop, confirmation/adjustment and interruption. The raw wall-clock measurement is retained separately from the learner-confirmed effective duration. Multiple intervals on a child are aggregated only when estimating the completed child as a whole.
+- Children remain embedded in the canonical parent task so the existing task sync/export ownership boundary is preserved. Timer aggregates are not copied into task effort history.
+- The current UI has explicit Start/Stop rather than a separate stopwatch. Resuming work starts another interval after the previous interval is stopped; stopping never completes the child.
+
+**Effort estimator policy v1**
+- A learner must explicitly give the child an `effortGroupKey`. NeuroNet matches exact group key and subject identity; it does not infer comparability from similar titles.
+- A sample is one *completed child*, not one timer interval. Every interval contributing to that child must be learner-confirmed or adjusted. The child sample is the sum of those confirmed interval durations.
+- The estimator requires at least three completed comparable children. It uses the median and median absolute deviation (MAD). An observation whose modified deviation exceeds 3.5 scaled MAD units is flagged as an anomaly and retained in the returned/source history, but excluded from the estimate.
+- At least three consistent samples must remain, and scaled MAD divided by the median must be no greater than 0.35. These are versioned provisional engineering gates, not calibrated probabilities or claims of scientific confidence.
+- The estimator abstains when the group is missing, there are too few confirmed samples, the candidate child has already started, the remaining history is too variable, or anomaly review leaves too few usable samples. It never subtracts elapsed time to guess the remaining duration of a partly completed child.
+
+**Tasks triage nudge v1**
+- The Tasks surface displays at most two optional “small finish opportunities” when a parent has one or two remaining children and every remaining child has a reliable estimate.
+- The suggestion shows the parent, remaining steps, summed estimate, comparable-sample count and any unusual samples retained but excluded. Selecting Review expands the canonical task; it does not mutate progress.
+- Suggestions are ordered by explicit date-only urgency (overdue, due today, upcoming, undated), then by remaining child count and stable tie-breaks. They do not currently consume a live availability window, current workload or an explicit importance signal; the policy accepts an availability ceiling when a caller supplies one, but the Tasks UI does not yet provide one. This is a completion nudge, not a complete Scheduler task allocator or a priority/essential classifier.
+
+**Current limitations and next integration**
+- The effort group is optional and learner-supplied. No automatic semantic matching of task descriptions/templates is claimed.
+- The v1 estimator excludes all in-progress children rather than guessing remaining effort. A child with a prior interrupted/provisional interval also cannot be estimated until its history is resolved and it is completed.
+- The estimator thresholds require broader scenario validation and tuning before being considered calibrated. The current 3-sample and 0.35 variability gates are explicit provisional policy constants.
+- The Tasks UI does not yet expose an available-time input or incorporate full workload/importance/competing-obligation context. Scheduler integration, robust priority integration and avoidance of easy-task-only recommendation loops remain open.
+- IndexedDB reopen/outbox persistence and real-browser lifecycle acceptance are being delegated as independent test-only packets in issues #32 and #33. They are not yet complete.
