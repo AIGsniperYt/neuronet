@@ -6204,6 +6204,11 @@ export function savePracticeTargetLink(input = {}) {
         try { tx.abort(); } catch {}
         return;
       }
+      if (target.status !== "active") {
+        failure = new Error("Archived learning targets cannot receive new practice associations. Reactivate the target first.");
+        try { tx.abort(); } catch {}
+        return;
+      }
       try {
         validatePracticeItemSource(link.practiceItem, source);
         saved = normalizeStoredPracticeTargetLink({
