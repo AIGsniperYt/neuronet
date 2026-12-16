@@ -115,6 +115,24 @@ export async function run() {
     assert.deepEqual(first.obligations.map((row) => row.id), second.obligations.map((row) => row.id));
   });
 
+  check("a prior-result reference without a triggering event keeps its correct evidence role", () => {
+    const result = buildLearningTargetReactivationObligations({
+      targets: [t],
+      links: [memory],
+      lifecycleProfiles: [profile(t.id, {
+        id: "trigger-prior-only",
+        type: "explicit-reassessment",
+        previousSuccessEvidenceId: "memory-prior-result",
+        reason: "The learner requested a fresh check."
+      })],
+      now: 200
+    });
+    assert.deepEqual(result.obligations[0].evidenceReferences, [{
+      evidenceId: "memory-prior-result",
+      role: "previous-qualifying-result"
+    }]);
+  });
+
   check("unsupported Memory quote practice is not silently scheduled", () => {
     const quote = link(t.id, "memory-quote", "source-quote", "understanding");
     const result = buildLearningTargetReactivationObligations({
