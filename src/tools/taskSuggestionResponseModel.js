@@ -40,6 +40,14 @@ export function normalizeTaskSuggestionResponseEvents(events = []) {
       : Number(event.suggestedDurationMs);
     const planId = text(event.planId) || null;
     const deferredUntil = text(event.deferredUntil) || null;
+    const completedChildIds = event.completedChildIds == null
+      ? []
+      : event.completedChildIds;
+    if (!Array.isArray(completedChildIds) ||
+        completedChildIds.some((childId) => !text(childId)) ||
+        new Set(completedChildIds.map((childId) => String(childId))).size !== completedChildIds.length) {
+      throw new Error("Task suggestion response completed-child snapshot is invalid.");
+    }
 
     if (!id || seen.has(id)) {
       throw new Error("Task suggestion response events require unique IDs.");
@@ -78,7 +86,8 @@ export function normalizeTaskSuggestionResponseEvents(events = []) {
       planId,
       policyVersion,
       suggestedDurationMs,
-      deferredUntil
+      deferredUntil,
+      completedChildIds: completedChildIds.map((childId) => String(childId))
     };
   });
 }
@@ -88,9 +97,27 @@ export function appendTaskSuggestionResponseEvent(events, event) {
   return normalizeTaskSuggestionResponseEvents([...existing, event]);
 }
 
+function dateKeyDistance(fromKey, toKey) {
+  if (!isValidTaskDateKey(fromKey) || !isValidTaskDateKey(toKey)) return null;
+  const [fromYear, fromMonth, fromDay] = fromKey.split("-").map(Number);
+  const [toYear, toMonth, toDay] = toKey.split("-").map(Number);
+  const fromUtc = Date.UTC(fromYear, fromMonth - 1, fromDay);
+  const toUtc = Date.UTC(toYear, toMonth - 1, toDay);
+  return Math.round((toUtc - fromUtc) / 86_400_000);
+}
+
+function taskHasProgressSinceResponse(task, event) {
+  const before = new Set(event.completedChildIds || []);
+  const current = Array.isArray(task?.checklist) ? task.checklist : [];
+  return current.some((child) =>
+    child?.done === true && !before.has(String(child.id))
+  );
+}
+
 /**
- * Opened/dismissed suggestions are suppressed for the rest of that local day.
- * Deferred suggestions are suppressed until their explicit deferred-until day.
+ * Deferral is authoritative until its return date. Opened/dismissed responses
+ * use a finite cool-down, but real checklist progress can make a task eligible
+ * again the following day. No unfinished task is hidden permanently.
  */
 export function isTaskSuggestionSuppressedOnDate(task, todayKey) {
   if (!isValidTaskDateKey(todayKey)) {
@@ -102,6 +129,12 @@ export function isTaskSuggestionSuppressedOnDate(task, todayKey) {
   if (latest.type === "deferred") {
     return todayKey < latest.deferredUntil;
   }
-  return ["opened", "dismissed"].includes(latest.type) &&
-    latest.localDate === todayKey;
+
+  const daysSinceResponse = dateKeyDistance(latest.localDate, todayKey);
+  if (daysSinceResponse == null || daysSinceResponse <= 0) return true;
+  if (taskHasProgressSinceResponse(task, latest)) return false;
+
+  if (latest.type === "opened") return daysSinceResponse < 2;
+  if (latest.type === "dismissed") return daysSinceResponse < 3;
+  return false;
 }
