@@ -14,7 +14,7 @@ function dateKeyDistance(fromKey, toKey) {
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
 }
 
-function recentResponseSummary(task, todayKey) {
+function recentResponseSummary(task, schedulerDateKey) {
   const events = normalizeTaskSuggestionResponseEvents(task?.schedulerSuggestionEvents || []);
   const recent = events.filter((event) => {
     const age = dateKeyDistance(event.localDate, schedulerDateKey);
@@ -26,16 +26,16 @@ function recentResponseSummary(task, todayKey) {
   };
 }
 
-function candidateUrgency(candidate, todayKey) {
+function candidateUrgency(candidate, schedulerDateKey) {
   if (!isValidTaskDateKey(candidate.dueDate)) return { rank: 3, date: "9999-12-31" };
-  if (candidate.dueDate < todayKey) return { rank: 0, date: candidate.dueDate };
-  if (candidate.dueDate === todayKey) return { rank: 1, date: candidate.dueDate };
+  if (candidate.dueDate < schedulerDateKey) return { rank: 0, date: candidate.dueDate };
+  if (candidate.dueDate === schedulerDateKey) return { rank: 1, date: candidate.dueDate };
   return { rank: 2, date: candidate.dueDate };
 }
 
 function compareFairnessCandidates(a, b, schedulerDateKey) {
-  const urgencyA = candidateUrgency(a, todayKey);
-  const urgencyB = candidateUrgency(b, todayKey);
+  const urgencyA = candidateUrgency(a, schedulerDateKey);
+  const urgencyB = candidateUrgency(b, schedulerDateKey);
   return urgencyA.rank - urgencyB.rank ||
     urgencyA.date.localeCompare(urgencyB.date) ||
     (b.importance ?? 0) - (a.importance ?? 0) ||
@@ -136,7 +136,7 @@ export function buildSchedulerTodoFinishSuggestions({
     const sourceTask = scopedTasks.find((task) => String(task.id) === candidate.taskId);
     return {
       ...candidate,
-      ...recentResponseSummary(sourceTask, todayKey)
+      ...recentResponseSummary(sourceTask, schedulerDateKey)
     };
   }).sort((a, b) => compareFairnessCandidates(a, b, schedulerDateKey));
 
