@@ -13,7 +13,7 @@ import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolic
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import { normalizeSchedulerAvailability, buildSchedulerAvailabilitySnapshot, schedulerLocalDateKeyAt } from "./schedulerAvailabilityPolicy.js";
-import { placeSchedulerSessionsInAvailability } from "./schedulerSessionPlacementPolicy.js";
+import { placeSchedulerSessionsAcrossHorizon } from "./schedulerSessionPlacementPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -719,8 +719,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (plan.sessionPlacement?.status === "availability-unknown") {
       parts.push("clock-time slots not inferred · no weekly availability declared");
     } else if (plan.sessionPlacement) {
+      const daysUsed = new Set(plan.sessionPlacement.placements.map((row) => row.dateKey)).size;
       parts.push(plan.sessionPlacement.placements.length + " / " + plan.sessions.length +
-        " sessions placed into clock-time windows");
+        " sessions placed across " + daysUsed + " day(s)");
+      if (plan.sessionPlacement.futureDaysUsed) {
+        parts.push(plan.sessionPlacement.futureDaysUsed + " future day(s) used for carry-over");
+      }
     }
     const sourceSummary = plan.sourceAdapterSummary;
     if (sourceSummary) {
@@ -807,7 +811,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             (freeRows || '<div class="scheduler-empty">No permitted study interval remains today.</div>')
           : '<div class="scheduler-note">Confirmed fixed events exist, but no weekly study-availability windows are configured. The manual study-minutes ceiling remains in use because the system does not know when you are otherwise available.</div>') +
         warnings.map((warning) => '<div class="scheduler-note">' + escapeHtml(warning) + '</div>').join("") +
-        '<div class="scheduler-note">Each placed session occupies one continuous interval; sessions are never split across a fixed event or unavailable gap. Sessions without a suitable window remain unplaced.</div></article>'
+        '<div class="scheduler-note">Each placed session occupies one continuous interval; sessions are never split across a fixed event or unavailable gap. Today's selected work may carry into later declared days when no suitable interval remains today. This does not create additional work or a new future-day workload.</div></article>'
       );
     }
     const futureAvailabilityDays = (availabilitySnapshot?.days || []).slice(1);
@@ -835,7 +839,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Next six days · time availability</strong>' +
         '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
         futureAvailabilityRows +
-        '<div class="scheduler-note">Forward-looking time windows and confirmed events only; no learning task or session is assigned to these intervals yet.</div></article>'
+        '<div class="scheduler-note">These windows may receive only carry-over sessions already selected by today's finite workload plan. The planner does not invent future work or claim a separately recomputed workload for later days.</div></article>'
       );
     }
     if (envelope) {
@@ -908,8 +912,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     for (const session of plan.sessions) {
       const saved = byIndex.get(session.index);
       const slot = placementBySessionIndex.get(session.index) || null;
+      const todayDateKey = plan.availabilitySnapshot?.today?.dateKey || plan.sessionPlacement?.dateKey;
       const slotLabel = slot
-        ? " · " + localClockLabel(slot.startAt, slot.timeZone) + "–" + localClockLabel(slot.endAt, slot.timeZone)
+        ? " · " + (slot.dateKey === todayDateKey ? "Today " : slot.dateKey + " ") +
+          localClockLabel(slot.startAt, slot.timeZone) + "–" + localClockLabel(slot.endAt, slot.timeZone)
         : "";
       const rows = session.items.map((item) => {
         const title = itemLabel({
@@ -1752,10 +1758,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.availabilitySnapshot = availabilitySnapshot;
     plan.reportedAvailableMs = reportedAvailableMs;
     plan.availabilityUsedMs = effectiveAvailableMs;
-    plan.sessionPlacement = placeSchedulerSessionsInAvailability({
+    plan.sessionPlacement = placeSchedulerSessionsAcrossHorizon({
       sessions: plan.sessions,
-      availabilityDay: availabilitySnapshot.today,
-      timeZone: availabilitySnapshot.timeZone,
+      availabilitySnapshot,
+      dailyCapacityMs: plan.dailyStudyBudgetMs,
       notBeforeAt: now
     });
     const visibleTodoTaskIds = (sourceSnapshot.todo.tasks || [])
