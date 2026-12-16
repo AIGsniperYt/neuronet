@@ -94,6 +94,42 @@ export async function run() {
     assert.deepEqual(plan.sessions[0].items.map((item) => item.decisionOrder), [0, 1]);
   });
 
+  check("essential floor work is allocated before discretionary work without disturbing priority within either tier", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 4 * minute,
+      sessionTargetMs: 2 * minute,
+      candidates: [
+        {
+          id: "optional-high-score",
+          estimatedDurationMs: 2 * minute,
+          priorityScore: 1000
+        },
+        {
+          id: "unfinished-obligation",
+          estimatedDurationMs: 2 * minute,
+          priorityScore: 1,
+          futureObligation: true
+        },
+        {
+          id: "explicit-essential",
+          estimatedDurationMs: 2 * minute,
+          priorityScore: 2,
+          essential: true
+        }
+      ]
+    });
+
+    const scheduled = plan.sessions.flatMap((session) => session.items);
+    assert.deepEqual(scheduled.map((item) => item.id), [
+      "explicit-essential",
+      "unfinished-obligation"
+    ]);
+    assert.ok(scheduled.every((item) => item.essential === true));
+    assert.equal(scheduled[1].futureObligation, true);
+    assert.deepEqual(plan.deferred.map((item) => item.id), ["optional-high-score"]);
+    assert.equal(plan.deferred[0].essential, false);
+  });
+
   check("session allocation preserves the numerical decision trace for each selected activity", () => {
     const decisionInputs = {
       model: "exam-question-selection",
