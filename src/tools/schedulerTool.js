@@ -2032,7 +2032,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     const planId = crypto.randomUUID();
     const saved = [];
-    for (const planSession of plan.sessions) {
+    for (const saveEntry of sessionSaveEntries) {
+      const {
+        planSession,
+        dayPlan: sessionPlan,
+        placement: sessionSlot,
+        dateKey: sessionDateKey,
+        availabilityDay: sessionAvailabilityDay,
+        sourceSnapshot: sessionSourceSnapshot,
+        sourceAdapterSummary: sessionSourceAdapterSummary,
+        availableMs: sessionAvailableMs
+      } = saveEntry;
       const session = createLearningSession({
         id: crypto.randomUUID(),
         planId,
@@ -2046,86 +2056,113 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             examMode,
             examScope,
             sessionPlacement: {
-              policyVersion: plan.sessionPlacement.policyVersion,
-              status: plan.sessionPlacement.status,
-              dateKey: plan.sessionPlacement.dateKey,
-              timeZone: plan.sessionPlacement.timeZone,
-              slot: plan.sessionPlacement.placements.find((row) => row.sessionIndex === planSession.index) || null,
-              deferred: plan.sessionPlacement.deferred.find((row) => row.sessionIndex === planSession.index) || null
+              policyVersion: sessionPlan.sessionPlacement.policyVersion,
+              status: sessionPlan.sessionPlacement.status,
+              dateKey: sessionDateKey,
+              timeZone: sessionPlan.sessionPlacement.timeZone,
+              slot: sessionSlot || null,
+              deferred: null
             },
             planningInputs: {
               activityMode,
               examMode,
               examScope: { ...examScope },
-              reportedAvailableMinutes: availableMinutes,
-              effectiveAvailableMinutes: effectiveAvailableMs / 60000,
-              availabilityConfigured: availabilitySnapshot.availabilityDeclared,
-              sessionTargetMinutes: effectiveSessionTargetMs / 60000,
+              reportedAvailableMinutes: sessionDateKey === todayKey ? availableMinutes : sessionAvailableMs / 60000,
+              effectiveAvailableMinutes: sessionDateKey === todayKey
+                ? effectiveAvailableMs / 60000
+                : sessionAvailableMs / 60000,
+              availabilityConfigured: sessionAvailabilityDay.availabilityDeclared === true,
+              sessionTargetMinutes: Number(sessionPlan.sessionTargetMs || effectiveSessionTargetMs) / 60000,
               recoveryBreakAfterMinutes: breakAfter,
               recoveryBreakLengthMinutes: breakLength,
-              includeOptionalStretch
+              includeOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
+              plannedDateKey: sessionDateKey
             },
             policyVersions: {
-              mixedLearningSession: plan.policyVersion,
-              crossActivityPriority: plan.priorityResolution.version,
+              mixedLearningSession: sessionPlan.policyVersion,
+              crossActivityPriority: sessionPlan.priorityResolution.version,
               memoryPriority: 1,
               examQuestionSelection: 1,
-              learningTargetPriority: plan.targetPriority?.policyVersion ?? null,
-              learningTargetLifecycle: plan.targetLifecycleShadow?.policyVersion ?? null,
-              learningTargetObligation: plan.reactivationObligationPolicy?.policyVersion ?? null,
+              learningTargetPriority: sessionPlan.targetPriority?.policyVersion ?? null,
+              learningTargetLifecycle: sessionPlan.targetLifecycleShadow?.policyVersion ?? null,
+              learningTargetObligation: sessionPlan.reactivationObligationPolicy?.policyVersion ?? null,
               microSessionAllocation: 1,
-              dailyCapacityEstimation: plan.budget.capacityPolicyVersion ?? null,
-              dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null,
-              essentialWorkClassifier: plan.essentialWorkPolicy?.policyVersion ?? null,
-              todoEssentialWorkload: plan.todoEssentialWorkload?.policyVersion ?? null,
-              commitmentWorkload: plan.commitmentWorkload?.policyVersion ?? null,
-              schedulerTodoFinishSuggestions: plan.todoFinishSuggestions?.policyVersion ?? null,
-              taskEffort: plan.todoFinishSuggestions?.effortPolicyVersion ?? null,
+              dailyCapacityEstimation: sessionPlan.budget.capacityPolicyVersion ?? null,
+              dailyWorkloadEnvelope: sessionPlan.workloadEnvelope?.policyVersion ?? null,
+              essentialWorkClassifier: sessionPlan.essentialWorkPolicy?.policyVersion ?? null,
+              todoEssentialWorkload: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
+              commitmentWorkload: sessionPlan.commitmentWorkload?.policyVersion ?? null,
+              schedulerTodoFinishSuggestions: sessionPlan.todoFinishSuggestions?.policyVersion ?? null,
+              taskEffort: sessionPlan.todoFinishSuggestions?.effortPolicyVersion ?? null,
               learningSessionLifecycle: 1,
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
               retentionCalibrationHistory: 1,
               schedulerSourceAdapters: sourceSnapshot.policyVersion,
-              schedulerAvailability: availabilitySnapshot.policyVersion
+              schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
+              schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null
             },
             sourceAdapterSummary: JSON.parse(JSON.stringify(sourceAdapterSummary)),
             todoEssentialWorkloadSummary: {
-              policyVersion: plan.todoEssentialWorkload?.policyVersion ?? null,
-              candidateCount: plan.todoEssentialWorkload?.candidateCount ?? 0,
-              candidateIds: (plan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+              policyVersion: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
+              candidateCount: sessionPlan.todoEssentialWorkload?.candidateCount ?? 0,
+              candidateIds: (sessionPlan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+            },
+            horizonDayPlanning: {
+              policyVersion: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
+              dateKey: sessionDateKey,
+              selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
+              selectedWorkloadTargetMs: sessionPlan.selectedWorkloadTargetMs,
+              dailyStudyBudgetMs: sessionPlan.dailyStudyBudgetMs,
+              candidateCounts: { ...(sessionPlan.candidateCounts || {}) },
+              essentialDemandMs: sessionPlan.workloadEnvelope?.essentialDemandMs ?? 0,
+              essentialFloorMs: sessionPlan.workloadEnvelope?.essentialFloorMs ?? 0,
+              unmetEssentialMs: sessionPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
+              recommendedTargetMs: sessionPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
+              optionalStretchTargetMs: sessionPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
+              unestimatedCandidateCount: sessionPlan.workloadEnvelope?.unestimatedCandidateCount ?? 0,
+              hardAvailableMs: sessionAvailableMs,
+              availabilityDeclared: sessionAvailabilityDay.availabilityDeclared === true,
+              availabilityResolutionBlocked: sessionAvailabilityDay.availabilityResolutionBlocked === true,
+              freeIntervals: (sessionAvailabilityDay.freeIntervals || []).map((interval) => ({
+                startAt: interval.startAt,
+                endAt: interval.endAt,
+                windowSourceIds: [...(interval.windowSourceIds || [])]
+              })),
+              sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary))
             },
             availabilitySummary: {
-              policyVersion: availabilitySnapshot.policyVersion,
-              timeZone: availabilitySnapshot.timeZone,
-              dateKey: availabilitySnapshot.today.dateKey,
-              availabilityDeclared: availabilitySnapshot.availabilityDeclared,
-              availabilityMs: availabilitySnapshot.today.availabilityMs,
-              hardBlockedMs: availabilitySnapshot.today.hardBlockedMs,
-              hardAvailableMs: availabilitySnapshot.today.hardAvailableMs,
-              weeklyWindows: availabilitySnapshot.today.availabilityWindows.map((interval) => ({
+              policyVersion: sessionPlan.availabilitySnapshot.policyVersion,
+              timeZone: sessionPlan.availabilitySnapshot.timeZone,
+              dateKey: sessionDateKey,
+              availabilityDeclared: sessionAvailabilityDay.availabilityDeclared === true,
+              availabilityMs: sessionAvailabilityDay.availabilityMs,
+              hardBlockedMs: sessionAvailabilityDay.hardBlockedMs,
+              hardAvailableMs: sessionAvailableMs,
+              weeklyWindows: sessionPlan.availabilitySnapshot.today.availabilityWindows.map((interval) => ({
                 sourceId: interval.sourceId,
                 startAt: interval.startAt,
                 endAt: interval.endAt,
                 durationMs: interval.durationMs
               })),
-              confirmedFixedEvents: availabilitySnapshot.today.fixedEvents.map((interval) => ({
+              confirmedFixedEvents: sessionPlan.availabilitySnapshot.today.fixedEvents.map((interval) => ({
                 sourceId: interval.sourceId,
                 title: interval.label,
                 startAt: interval.startAt,
                 endAt: interval.endAt,
                 durationMs: interval.durationMs
               })),
-              freeIntervals: availabilitySnapshot.today.freeIntervals.map((interval) => ({
+              freeIntervals: sessionPlan.availabilitySnapshot.today.freeIntervals.map((interval) => ({
                 startAt: interval.startAt,
                 endAt: interval.endAt,
                 durationMs: interval.durationMs,
                 windowSourceIds: [...interval.windowSourceIds]
               })),
-              fixedEventCount: availabilitySnapshot.today.fixedEventCount,
-              overlappingFixedEvents: availabilitySnapshot.today.overlappingFixedEvents.map((item) => ({ ...item })),
-              exclusions: availabilitySnapshot.exclusions.filter((item) => item.dateKey === todayKey),
-              horizonDays: availabilitySnapshot.horizonDays,
-              horizon: availabilitySnapshot.days.map((day) => ({
+              fixedEventCount: sessionPlan.availabilitySnapshot.today.fixedEventCount,
+              overlappingFixedEvents: sessionPlan.availabilitySnapshot.today.overlappingFixedEvents.map((item) => ({ ...item })),
+              exclusions: sessionPlan.availabilitySnapshot.exclusions.filter((item) => item.dateKey === sessionDateKey),
+              horizonDays: sessionPlan.availabilitySnapshot.horizonDays,
+              horizon: sessionPlan.availabilitySnapshot.days.map((day) => ({
                 dateKey: day.dateKey,
                 availabilityDeclared: day.availabilityDeclared,
                 availabilityMs: day.availabilityMs,
@@ -2151,18 +2188,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                   windowSourceIds: [...interval.windowSourceIds]
                 })),
                 overlappingFixedEvents: day.overlappingFixedEvents.map((item) => ({ ...item })),
-                exclusions: availabilitySnapshot.exclusions.filter((item) => item.dateKey === day.dateKey)
+                exclusions: sessionPlan.availabilitySnapshot.exclusions.filter((item) => item.dateKey === day.dateKey)
               }))
             },
             commitmentWorkloadSummary: {
-              policyVersion: plan.commitmentWorkload?.policyVersion ?? null,
-              todayKey: plan.commitmentWorkload?.todayKey || todayKey,
-              dueTodayCount: plan.commitmentWorkload?.dueTodayCount ?? 0,
-              dueTodayIds: (plan.commitmentWorkload?.dueToday || []).map((item) => item.id),
-              completedTodayCount: plan.commitmentWorkload?.completedTodayCount ?? 0,
-              skippedTodayCount: plan.commitmentWorkload?.skippedTodayCount ?? 0,
-              upcomingCount: plan.commitmentWorkload?.upcomingCount ?? 0,
-              upcomingOccurrences: (plan.commitmentWorkload?.upcoming || []).slice(0, 20).map((item) => ({
+              policyVersion: sessionPlan.commitmentWorkload?.policyVersion ?? null,
+              todayKey: sessionPlan.commitmentWorkload?.todayKey || sessionDateKey,
+              dueTodayCount: sessionPlan.commitmentWorkload?.dueTodayCount ?? 0,
+              dueTodayIds: (sessionPlan.commitmentWorkload?.dueToday || []).map((item) => item.id),
+              completedTodayCount: sessionPlan.commitmentWorkload?.completedTodayCount ?? 0,
+              skippedTodayCount: sessionPlan.commitmentWorkload?.skippedTodayCount ?? 0,
+              upcomingCount: sessionPlan.commitmentWorkload?.upcomingCount ?? 0,
+              upcomingOccurrences: (sessionPlan.commitmentWorkload?.upcoming || []).slice(0, 20).map((item) => ({
                 id: item.id,
                 sourceId: item.sourceId,
                 dateKey: item.dateKey
@@ -2170,43 +2207,43 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               horizonDays: COMMITMENT_LOOKAHEAD_DAYS
             },
             todoFinishSuggestionSummary: {
-              policyVersion: plan.todoFinishSuggestions?.policyVersion ?? null,
-              effortPolicyVersion: plan.todoFinishSuggestions?.effortPolicyVersion ?? null,
-              selectedCount: plan.todoFinishSuggestions?.selectedCount ?? 0,
-              reservedDurationMs: plan.todoFinishSuggestions?.reservedDurationMs ?? 0,
-              selectedTaskIds: (plan.todoFinishSuggestions?.suggestions || []).map((item) => item.taskId)
+              policyVersion: sessionPlan.todoFinishSuggestions?.policyVersion ?? null,
+              effortPolicyVersion: sessionPlan.todoFinishSuggestions?.effortPolicyVersion ?? null,
+              selectedCount: sessionPlan.todoFinishSuggestions?.selectedCount ?? 0,
+              reservedDurationMs: sessionPlan.todoFinishSuggestions?.reservedDurationMs ?? 0,
+              selectedTaskIds: (sessionPlan.todoFinishSuggestions?.suggestions || []).map((item) => item.taskId)
             },
-            budgetSnapshot: { ...plan.budget },
+            budgetSnapshot: { ...sessionPlan.budget },
             workloadSelection: {
               requestedOptionalStretch: includeOptionalStretch,
-              selectedWorkloadBand: plan.selectedWorkloadBand,
-              selectedTargetMs: plan.selectedWorkloadTargetMs,
-              optionalStretchSelected: plan.optionalStretchSelected === true
+              selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
+              selectedTargetMs: sessionPlan.selectedWorkloadTargetMs,
+              optionalStretchSelected: sessionPlan.optionalStretchSelected === true
             },
             historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
-            selfReportedAvailableMs: availableMinutes * 60000,
-            observedCapacityMedianMs: plan.budget.historicalMedianMs,
-            capacityHistoryDays: plan.budget.historyDays,
-            capacityBasis: plan.budget.basis,
-            sessionTargetMs: sessionMinutes * 60000,
+            selfReportedAvailableMs: sessionPlan.reportedAvailableMs ?? sessionAvailableMs,
+            observedCapacityMedianMs: sessionPlan.budget.historicalMedianMs,
+            capacityHistoryDays: sessionPlan.budget.historyDays,
+            capacityBasis: sessionPlan.budget.basis,
+            sessionTargetMs: sessionPlan.sessionTargetMs ?? Math.min(sessionMinutes * 60000, sessionAvailableMs),
             maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-            policyVersion: plan.policyVersion,
-            priorityResolution: { ...plan.priorityResolution },
-            targetPriority: plan.targetPriority ? {
-              policyVersion: plan.targetPriority.policyVersion,
-              executionMode: plan.targetPriority.executionMode,
-              affectsSessionOrdering: plan.targetPriority.affectsSessionOrdering,
-              scoreMeaning: plan.targetPriority.scoreMeaning,
-              weights: { ...plan.targetPriority.weights },
-              thresholds: { ...plan.targetPriority.thresholds },
-              note: plan.targetPriority.note,
-              candidateCount: plan.targetPriority.candidateCount,
-              targetCount: plan.targetPriority.targetCount,
-              actionableTargetCount: plan.targetPriority.actionableTargetCount,
-              unmappedCandidateCount: plan.targetPriority.unmappedCandidateCount,
-              inactiveTargetCount: plan.targetPriority.inactiveTargetCount,
-              decisions: plan.targetPriority.decisions.map((decision) => ({
+            policyVersion: sessionPlan.policyVersion,
+            priorityResolution: { ...sessionPlan.priorityResolution },
+            targetPriority: sessionPlan.targetPriority ? {
+              policyVersion: sessionPlan.targetPriority.policyVersion,
+              executionMode: sessionPlan.targetPriority.executionMode,
+              affectsSessionOrdering: sessionPlan.targetPriority.affectsSessionOrdering,
+              scoreMeaning: sessionPlan.targetPriority.scoreMeaning,
+              weights: { ...sessionPlan.targetPriority.weights },
+              thresholds: { ...sessionPlan.targetPriority.thresholds },
+              note: sessionPlan.targetPriority.note,
+              candidateCount: sessionPlan.targetPriority.candidateCount,
+              targetCount: sessionPlan.targetPriority.targetCount,
+              actionableTargetCount: sessionPlan.targetPriority.actionableTargetCount,
+              unmappedCandidateCount: sessionPlan.targetPriority.unmappedCandidateCount,
+              inactiveTargetCount: sessionPlan.targetPriority.inactiveTargetCount,
+              decisions: sessionPlan.targetPriority.decisions.map((decision) => ({
                 targetId: decision.targetId,
                 subjectId: decision.subjectId,
                 title: decision.title,
@@ -2220,18 +2257,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 alternatives: decision.alternatives.map(summarizeTargetPriorityAction)
               }))
             } : null,
-            targetLifecycleShadow: plan.targetLifecycleShadow ? {
-              policyVersion: plan.targetLifecycleShadow.policyVersion,
-              executionMode: plan.targetLifecycleShadow.executionMode,
-              affectsLiveScheduling: plan.targetLifecycleShadow.affectsLiveScheduling,
-              feedsReactivationObligations: plan.targetLifecycleShadow.feedsReactivationObligations === true,
-              thresholds: { ...plan.targetLifecycleShadow.thresholds },
-              note: plan.targetLifecycleShadow.note,
-              targetCount: plan.targetLifecycleShadow.targetCount,
-              reactivationTargetCount: plan.targetLifecycleShadow.reactivationTargetCount,
-              rejectedSignalCount: plan.targetLifecycleShadow.rejectedSignalCount,
-              rejectedSignals: plan.targetLifecycleShadow.rejectedSignals.map((signal) => ({ ...signal })),
-              profiles: plan.targetLifecycleShadow.profiles.map((profile) => ({
+            targetLifecycleShadow: sessionPlan.targetLifecycleShadow ? {
+              policyVersion: sessionPlan.targetLifecycleShadow.policyVersion,
+              executionMode: sessionPlan.targetLifecycleShadow.executionMode,
+              affectsLiveScheduling: sessionPlan.targetLifecycleShadow.affectsLiveScheduling,
+              feedsReactivationObligations: sessionPlan.targetLifecycleShadow.feedsReactivationObligations === true,
+              thresholds: { ...sessionPlan.targetLifecycleShadow.thresholds },
+              note: sessionPlan.targetLifecycleShadow.note,
+              targetCount: sessionPlan.targetLifecycleShadow.targetCount,
+              reactivationTargetCount: sessionPlan.targetLifecycleShadow.reactivationTargetCount,
+              rejectedSignalCount: sessionPlan.targetLifecycleShadow.rejectedSignalCount,
+              rejectedSignals: sessionPlan.targetLifecycleShadow.rejectedSignals.map((signal) => ({ ...signal })),
+              profiles: sessionPlan.targetLifecycleShadow.profiles.map((profile) => ({
                 targetId: profile.targetId,
                 subjectId: profile.subjectId,
                 title: profile.title,
@@ -2242,22 +2279,22 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 reactivation: JSON.parse(JSON.stringify(profile.reactivation))
               }))
             } : null,
-            reactivationObligationPolicy: plan.reactivationObligationPolicy ? {
-              policyVersion: plan.reactivationObligationPolicy.policyVersion,
-              targetCount: plan.reactivationObligationPolicy.targetCount,
-              triggerCount: plan.reactivationObligationPolicy.triggerCount,
-              obligationCount: plan.reactivationObligationPolicy.obligationCount,
-              obligations: JSON.parse(JSON.stringify(plan.reactivationObligationPolicy.obligations)),
-              exclusions: JSON.parse(JSON.stringify(plan.reactivationObligationPolicy.exclusions))
+            reactivationObligationPolicy: sessionPlan.reactivationObligationPolicy ? {
+              policyVersion: sessionPlan.reactivationObligationPolicy.policyVersion,
+              targetCount: sessionPlan.reactivationObligationPolicy.targetCount,
+              triggerCount: sessionPlan.reactivationObligationPolicy.triggerCount,
+              obligationCount: sessionPlan.reactivationObligationPolicy.obligationCount,
+              obligations: JSON.parse(JSON.stringify(sessionPlan.reactivationObligationPolicy.obligations)),
+              exclusions: JSON.parse(JSON.stringify(sessionPlan.reactivationObligationPolicy.exclusions))
             } : null,
-            essentialWorkPolicy: plan.essentialWorkPolicy ? {
-              policyVersion: plan.essentialWorkPolicy.policyVersion,
-              method: plan.essentialWorkPolicy.method,
-              highImportanceMinimum: plan.essentialWorkPolicy.highImportanceMinimum,
-              deadlineUrgencyStates: [...plan.essentialWorkPolicy.deadlineUrgencyStates],
-              notes: [...plan.essentialWorkPolicy.notes],
-              counts: { ...plan.essentialWorkPolicy.counts },
-              decisions: plan.essentialWorkPolicy.decisions.map((decision) => ({
+            essentialWorkPolicy: sessionPlan.essentialWorkPolicy ? {
+              policyVersion: sessionPlan.essentialWorkPolicy.policyVersion,
+              method: sessionPlan.essentialWorkPolicy.method,
+              highImportanceMinimum: sessionPlan.essentialWorkPolicy.highImportanceMinimum,
+              deadlineUrgencyStates: [...sessionPlan.essentialWorkPolicy.deadlineUrgencyStates],
+              notes: [...sessionPlan.essentialWorkPolicy.notes],
+              counts: { ...sessionPlan.essentialWorkPolicy.counts },
+              decisions: sessionPlan.essentialWorkPolicy.decisions.map((decision) => ({
                 candidateId: decision.candidateId,
                 classification: decision.classification,
                 essential: decision.essential,
@@ -2273,51 +2310,51 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 learnerOverride: decision.learnerOverride
               }))
             } : null,
-            workloadEnvelope: plan.workloadEnvelope ? {
-              policyVersion: plan.workloadEnvelope.policyVersion,
-              settings: { ...plan.workloadEnvelope.settings },
-              readiness: plan.workloadEnvelope.readiness,
-              hardAvailableMs: plan.workloadEnvelope.hardAvailableMs,
-              capacityAnchorMs: plan.workloadEnvelope.capacityAnchorMs,
-              capacityBasis: plan.workloadEnvelope.capacityBasis,
-              historyDays: plan.workloadEnvelope.historyDays,
-              hasReliableHistory: plan.workloadEnvelope.hasReliableHistory,
-              capacityVariabilityRatio: plan.workloadEnvelope.capacityVariabilityRatio,
-              capacityStabilityFactor: plan.workloadEnvelope.capacityStabilityFactor,
-              capacityStabilityAdjustmentApplied: plan.workloadEnvelope.capacityStabilityAdjustmentApplied,
-              essentialDemandMs: plan.workloadEnvelope.essentialDemandMs,
-              essentialFloorMs: plan.workloadEnvelope.essentialFloorMs,
-              unmetEssentialMs: plan.workloadEnvelope.unmetEssentialMs,
-              essentialCandidateIds: [...plan.workloadEnvelope.essentialCandidateIds],
-              recommendedTargetMs: plan.workloadEnvelope.recommendedTargetMs,
-              optionalStretchMs: plan.workloadEnvelope.optionalStretchMs,
-              optionalStretchTargetMs: plan.workloadEnvelope.optionalStretchTargetMs,
-              optionalStretchAvailable: plan.workloadEnvelope.optionalStretchAvailable,
-              totalCandidateDemandMs: plan.workloadEnvelope.totalCandidateDemandMs,
-              remainingUsefulDemandMs: plan.workloadEnvelope.remainingUsefulDemandMs,
-              unestimatedCandidateCount: plan.workloadEnvelope.unestimatedCandidateCount,
-              unestimatedEssentialCount: plan.workloadEnvelope.unestimatedEssentialCount,
-              unestimatedEssentialIds: [...plan.workloadEnvelope.unestimatedEssentialIds],
-              marginalCapacityFactorAtRecommended: plan.workloadEnvelope.marginalCapacityFactorAtRecommended,
-              marginalCapacityFactorAtStretch: plan.workloadEnvelope.marginalCapacityFactorAtStretch,
-              note: plan.workloadEnvelope.note,
-              reasons: [...plan.workloadEnvelope.reasons]
+            workloadEnvelope: sessionPlan.workloadEnvelope ? {
+              policyVersion: sessionPlan.workloadEnvelope.policyVersion,
+              settings: { ...sessionPlan.workloadEnvelope.settings },
+              readiness: sessionPlan.workloadEnvelope.readiness,
+              hardAvailableMs: sessionPlan.workloadEnvelope.hardAvailableMs,
+              capacityAnchorMs: sessionPlan.workloadEnvelope.capacityAnchorMs,
+              capacityBasis: sessionPlan.workloadEnvelope.capacityBasis,
+              historyDays: sessionPlan.workloadEnvelope.historyDays,
+              hasReliableHistory: sessionPlan.workloadEnvelope.hasReliableHistory,
+              capacityVariabilityRatio: sessionPlan.workloadEnvelope.capacityVariabilityRatio,
+              capacityStabilityFactor: sessionPlan.workloadEnvelope.capacityStabilityFactor,
+              capacityStabilityAdjustmentApplied: sessionPlan.workloadEnvelope.capacityStabilityAdjustmentApplied,
+              essentialDemandMs: sessionPlan.workloadEnvelope.essentialDemandMs,
+              essentialFloorMs: sessionPlan.workloadEnvelope.essentialFloorMs,
+              unmetEssentialMs: sessionPlan.workloadEnvelope.unmetEssentialMs,
+              essentialCandidateIds: [...sessionPlan.workloadEnvelope.essentialCandidateIds],
+              recommendedTargetMs: sessionPlan.workloadEnvelope.recommendedTargetMs,
+              optionalStretchMs: sessionPlan.workloadEnvelope.optionalStretchMs,
+              optionalStretchTargetMs: sessionPlan.workloadEnvelope.optionalStretchTargetMs,
+              optionalStretchAvailable: sessionPlan.workloadEnvelope.optionalStretchAvailable,
+              totalCandidateDemandMs: sessionPlan.workloadEnvelope.totalCandidateDemandMs,
+              remainingUsefulDemandMs: sessionPlan.workloadEnvelope.remainingUsefulDemandMs,
+              unestimatedCandidateCount: sessionPlan.workloadEnvelope.unestimatedCandidateCount,
+              unestimatedEssentialCount: sessionPlan.workloadEnvelope.unestimatedEssentialCount,
+              unestimatedEssentialIds: [...sessionPlan.workloadEnvelope.unestimatedEssentialIds],
+              marginalCapacityFactorAtRecommended: sessionPlan.workloadEnvelope.marginalCapacityFactorAtRecommended,
+              marginalCapacityFactorAtStretch: sessionPlan.workloadEnvelope.marginalCapacityFactorAtStretch,
+              note: sessionPlan.workloadEnvelope.note,
+              reasons: [...sessionPlan.workloadEnvelope.reasons]
             } : null,
-            candidateCounts: { ...plan.candidateCounts },
+            candidateCounts: { ...sessionPlan.candidateCounts },
             futureObligationSummary: {
-              unresolved: futureWork.unresolved.map((item) => ({ ...item })),
-              satisfiedCount: futureWork.satisfiedCount,
-              outOfScopeCount: futureWork.outOfScopeCount
+              unresolved: (sessionPlan.futureWork || futureWork).unresolved.map((item) => ({ ...item })),
+              satisfiedCount: (sessionPlan.futureWork || futureWork).satisfiedCount,
+              outOfScopeCount: (sessionPlan.futureWork || futureWork).outOfScopeCount
             },
             reactivationObligationSummary: {
-              policyVersion: plan.reactivationObligationPolicy?.policyVersion ?? null,
-              triggerCount: plan.reactivationObligationPolicy?.triggerCount ?? 0,
-              obligationCount: plan.reactivationObligationPolicy?.obligationCount ?? 0,
-              exclusionCount: plan.reactivationObligationPolicy?.exclusions?.length ?? 0
+              policyVersion: sessionPlan.reactivationObligationPolicy?.policyVersion ?? null,
+              triggerCount: sessionPlan.reactivationObligationPolicy?.triggerCount ?? 0,
+              obligationCount: sessionPlan.reactivationObligationPolicy?.obligationCount ?? 0,
+              exclusionCount: sessionPlan.reactivationObligationPolicy?.exclusions?.length ?? 0
             },
-            recoveryBreaks: plan.breaks.map((item) => ({ ...item })),
-            unestimated: plan.unestimated.map((item) => ({ ...item })),
-            deferred: plan.deferred.map((item) => ({ ...item }))
+            recoveryBreaks: sessionPlan.breaks.map((item) => ({ ...item })),
+            unestimated: sessionPlan.unestimated.map((item) => ({ ...item })),
+            deferred: sessionPlan.deferred.map((item) => ({ ...item }))
           }
         },
         now
