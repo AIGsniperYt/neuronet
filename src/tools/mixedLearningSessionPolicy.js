@@ -13,6 +13,7 @@ import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.j
 import { buildLearningTargetReactivationObligations } from "./learningTargetObligationPolicy.js";
 import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
 import { classifyEssentialWorkCandidates } from "./essentialWorkPolicy.js";
+import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 
 function finitePositive(value) {
   if (value == null || value === "") return null;
@@ -883,6 +884,7 @@ export function buildMixedLearningSessionPlan({
   allowOptionalStretch = true,
   includeOptionalStretch = false,
   dailyWorkloadEnvelopeSettings,
+  todoTasks = [],
   now = Date.now()
 } = {}) {
   const memorySelection = memoryCandidates == null
@@ -995,7 +997,12 @@ export function buildMixedLearningSessionPlan({
 
   const unrankedCandidates = [...memory.scheduled, ...exam.scheduled];
   const harmonizedCandidates = harmonizeMixedActivityPriorities(unrankedCandidates, { examFocusBonus, futureObligationBonus });
-  const rawUnestimatedCandidates = [...memory.unestimated, ...exam.unestimated];
+  const todoEssentialWorkload = projectTodoEssentialWorkCandidates(todoTasks);
+  const rawUnestimatedCandidates = [
+    ...memory.unestimated,
+    ...exam.unestimated,
+    ...todoEssentialWorkload.candidates
+  ];
   const essentialClassification = classifyEssentialWorkCandidates(
     [...harmonizedCandidates, ...rawUnestimatedCandidates],
     { now }
@@ -1060,7 +1067,7 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 3,
+    policyVersion: 4,
     priorityResolution: {
       version: 2,
       method: targetPriority ? "shared-target-action-priority" : "within-activity-percentile-fallback",
@@ -1078,6 +1085,9 @@ export function buildMixedLearningSessionPlan({
       reactivationObligationsAffectCandidateEligibility: true,
       dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
       essentialWorkPolicyVersion: essentialClassification.policy.policyVersion,
+      todoEssentialWorkloadPolicyVersion: todoEssentialWorkload.policyVersion,
+      todoEssentialSignalsAffectWorkloadFloor: todoEssentialWorkload.candidateCount > 0,
+      todoEssentialSignalsAffectTimedPlacement: false,
       essentialClassificationAffectsWorkloadFloor: true,
       optionalStretchAffectsScheduling: optionalStretchSelected,
       optionalStretchSelected
@@ -1086,6 +1096,7 @@ export function buildMixedLearningSessionPlan({
     targetLifecycleShadow,
     reactivationObligationPolicy,
     essentialWorkPolicy: essentialClassification.policy,
+    todoEssentialWorkload,
     workloadEnvelope,
     selectedWorkloadBand,
     selectedWorkloadTargetMs,
@@ -1100,7 +1111,9 @@ export function buildMixedLearningSessionPlan({
       memory: selectedMemoryCandidates.length,
       examQuestions: examCandidates.length,
       scheduled: candidates.length,
-      unestimated: memory.unestimated.length + exam.unestimated.length,
+      unestimated: memory.unestimated.length + exam.unestimated.length + todoEssentialWorkload.candidateCount,
+      todoEssentialSignals: todoEssentialWorkload.candidateCount,
+      todoEssentialUnestimated: todoEssentialWorkload.candidateCount,
       deferred: plan.deferredItemCount,
       scheduledItems: plan.scheduledItemCount,
       essential: essentialClassification.policy.counts.essential,
