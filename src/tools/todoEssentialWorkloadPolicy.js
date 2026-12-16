@@ -8,7 +8,7 @@ function text(value) {
 }
 
 function validDateKey(value) {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text(value));
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(value));
   if (!match) return false;
   const year = Number(match[1]);
   const month = Number(match[2]);
