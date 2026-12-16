@@ -49,15 +49,39 @@ export async function run() {
     assert.equal(result.memoryReviewDueState, "overdue");
   });
 
-  check("a zero-valued Memory review timestamp is recognised as due", () => {
+  check("a zero-valued Memory review timestamp with zero prior reviews is not overdue", () => {
     const result = classifyEssentialWorkCandidate({
-      id: "zero-timestamp-memory",
+      id: "zero-timestamp-new-memory",
+      activity: "memory",
+      importance: 5,
+      dueAt: 0,
+      reviewCount: 0
+    }, { now });
+    assert.equal(result.essential, false);
+    assert.equal(result.memoryReviewDueState, "not-yet-reviewed");
+  });
+
+  check("a zero-valued Memory review timestamp with prior review evidence is overdue", () => {
+    const result = classifyEssentialWorkCandidate({
+      id: "zero-timestamp-reviewed-memory",
       activity: "memory",
       importance: 4,
-      dueAt: 0
+      dueAt: 0,
+      reviewCount: 1
     }, { now });
     assert.equal(result.essential, true);
     assert.equal(result.memoryReviewDueState, "overdue");
+  });
+
+  check("a zero-valued Memory timestamp without review history stays unknown", () => {
+    const result = classifyEssentialWorkCandidate({
+      id: "zero-timestamp-unknown-memory",
+      activity: "memory",
+      importance: 5,
+      dueAt: 0
+    }, { now });
+    assert.equal(result.essential, false);
+    assert.equal(result.memoryReviewDueState, "unknown");
   });
 
   check("ordinary due Memory review remains discretionary without high importance", () => {
@@ -215,7 +239,7 @@ export async function run() {
           kind: "flashcard",
           estimatedDurationMs: 4 * minute,
           importance: 5,
-          dueAt: 0
+          dueAt: now - minute
         },
         {
           id: "essential-b",
@@ -246,7 +270,8 @@ export async function run() {
           id: "essential-unestimated",
           kind: "analysis",
           importance: 5,
-          dueAt: 0
+          dueAt: 0,
+          reviewCount: 1
         }
       ],
       selfReportedAvailableMs: 10 * minute,
