@@ -25,6 +25,9 @@
 - `node tests/taskSuggestionResponseModel.mjs` — append-only `opened`, `deferred` and `dismissed` Task suggestion responses; checklist-progress-aware cooldowns, explicit defer-until dates and repeat suppression rules.
 - `node tests/commitmentWorkloadPolicy.mjs` — today-due recurring commitments enter the essential floor as unestimated obligations; completed/skipped are cleared, future occurrences stay context-only, and no duration/time block is inferred.
 - `node tests/schedulerAvailabilityPolicy.mjs` — validated learner-declared weekly availability windows and confirmed one-off fixed events; tests timezone/DST resolution, overlap union/subtraction, explicit unknown states and hard-block boundaries.
+- `node tests/schedulerSessionPlacementPolicy.mjs` — whole-session clock-time placement into explicit free intervals; preserves continuity, hard gaps, session ordering, elapsed-time exclusion and unknown/fail-closed states.
+- `node --test tests/task-checklist-storage.test.mjs` — parent/child checklist persistence, work-interval history, sync outbox, account separation, concurrent timer exclusion and stale-snapshot protection.
+- `python tests/browser/tasks_checklist.py` — real-browser checklist timing, confirmation, interruption recovery and available-window Todo suggestion acceptance.
 - `node tests/taskEffortPolicy.mjs` — explicit comparison cohorts, median/MAD effort estimates, anomaly retention, estimate abstention and small-finish triage recommendations.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
 - \`node tests/sessionRepairPolicy.mjs\` — first-pass repair selection, uncertainty inclusion and bounded follow-up.
