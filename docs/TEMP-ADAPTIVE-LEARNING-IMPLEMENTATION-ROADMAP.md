@@ -1143,21 +1143,25 @@ Automatically capture every interval after the learner explicitly starts a check
 
 The canonical Todo task record now accepts an optional explicit 1–5 learner importance value. `normalizeTaskImportance()` accepts only a whole-number choice in range; blank, invalid and coercible non-number values stay unknown. The Tasks UI supports setting/editing this on one-off tasks and hides the field for recurring commitments. Task triage keeps due-date urgency first and uses importance only to break ties when the due date/urgency position is the same.
 
-`src/tools/schedulerSourceAdapter.js` is now policy v2 and projects both the numeric value and `importanceState` (`learner-declared` or `unknown`). It remains a read-only source adapter with no fixed interval, duration or active priority effect. Todo importance has not been connected to Scheduler candidate ordering or essential-work classification, and is not an essential override.
+`src/tools/schedulerSourceAdapter.js` is policy v2 and projects both the numeric value and `importanceState` (`learner-declared` or `unknown`). The adapter itself remains read-only with no fixed interval or duration. A separate downstream policy combines learner-declared high importance with a valid due date today/overdue to surface an unestimated essential obligation; importance alone is not an essential override.
 
 Verification on head `ad58f579403f799933653b12744b9a91498a0e25`: frontend workflow #950 / run `49912485474` passed 1,191 assertions, zero failures; Task checklist model 14/14, Task effort policy 14/14, Scheduler source-adapter tests 8/8, daily workload selection 5/5; IndexedDB recovery/cross-tab and both authenticated browser acceptance flows passed. Qt workflow #727 / run `49912485406` passed Ubuntu 24.04 and 26.04 package builds.
 
 
-### 2026-12-16 — cross-day Todo suggestion fairness (verification pending)
+### 2026-12-16 — cross-day Todo suggestion fairness (verified)
 
-**Active branch head at this checkpoint:** `9b00fc09efcf1f442383c25a1db30c951b4c2299`.
+**Verified application/test head:** `a176f8d2d05f9718513e26d26bb29765d9c3b9dd`.
 
 Implementation now captures a completed-child-ID baseline with each Scheduler suggestion response. Opened suggestions receive a two-local-day cool-down, dismissed suggestions three local days, and new completed checklist progress since the response can make a task eligible again from the next day. Explicit deferral remains authoritative until its stored return date.
 
 The Scheduler's final small-finish ranking preserves due urgency/date and learner-declared importance, then prefers the candidate with fewer response events in the preceding seven local days. It uses the longer-unseen response history as the next tie-break and retains the existing completion-proximity/stable-ID ordering after that. The effort estimator returns up to 100 bounded candidates for this Scheduler-only ranking, but the Scheduler's visible suggestion limit remains two.
 
-New tests cover snapshot validation, opened/dismissed cool-downs, progress override, recent-response fairness and the priority ordering guard. The policy version is now 2. **Do not tick the corresponding delivery items until exact-head frontend and Qt CI both pass.**
+New tests cover snapshot validation, opened/dismissed cool-downs, progress override, recent-response fairness and the priority ordering guard. The policy version is 2. This slice is verified on the exact application/test head below.
 
-- [ ] Verify progress-aware opened/dismissed cooldowns and explicit deferral precedence.
-- [ ] Verify seven-day response-history fairness tie-break without outranking due-date urgency or learner importance.
-- [ ] Verify candidate cap, full evidence-pool/target-scope separation, existing append-only Task response storage, and full frontend/Qt CI on the same head.
+- [x] Verify progress-aware opened/dismissed cooldowns and explicit deferral precedence; Task suggestion response model 8/8.
+- [x] Verify seven-day response-history fairness tie-break without outranking due-date urgency or learner importance; Scheduler Todo finish policy 9/9.
+- [x] Verify candidate cap, full evidence-pool/target-scope separation, existing append-only Task response storage, and full frontend/Qt CI on the same head.
+
+**Verification:** frontend workflow #1008 / run [49920632649](https://github.com/AIGsniperYt/neuronet/actions/runs/49920632649) passed **1,214 assertions, 0 failures** on `a176f8d2d05f9718513e26d26bb29765d9c3b9dd`, including Task effort policy 14/14, Todo essential workload 6/6, Scheduler Todo finish policy 9/9 and Task suggestion response model 8/8. IndexedDB recovery/cross-tab and both authenticated browser acceptance flows passed. Qt workflow #785 / run [49920632549](https://github.com/AIGsniperYt/neuronet/actions/runs/49920632549) passed Ubuntu 24.04 and 26.04 package builds on the same head.
+
+The ledger is updated to 200 checked / 305 unchecked / 505 total (39.6%) in issue #27.
