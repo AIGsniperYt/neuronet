@@ -997,3 +997,12 @@ Added `tests/mixedLearningPriorityAblation.mjs` to the full test runner. The sce
 With the normal weight, the explicitly selected item ranks first despite having a much lower activity-native score. With that one weight set to zero, both shared scores tie and the actual plan returns to the activity-native baseline. The learner-selection fact remains recorded as true with weight/contribution zero. This isolates the effect of one factor without mistaking a changed action-fit recommendation or different candidate pool for a weight effect.
 
 This is a software ablation/regression test, not evidence that the default weight of 100 is educationally optimal. It does not change production weights or learner data.
+
+
+### 2026-12-16 — controlled learner-selection weight ablation
+
+Added `tests/mixedLearningPriorityAblation.mjs` to the full test runner. It keeps candidates, explicit target links, action fits and native priorities identical, then changes only the learner-selection weight. With the default weight the learner-selected item wins despite its lower native rank; with that one weight set to zero the shared scores tie and the actual planner returns to native ordering. The selection fact remains visible as true with zero contribution.
+
+**Verification:** frontend workflow #845 (`49873044941`) passed on code/test head `dc1e1ad7311bd4793dff5ea4a6674e0d55978753`: **1,068 assertions passed, 0 failed**, including **3/3** ablation scenarios, **2/2** integration-matrix scenarios, IndexedDB recovery/cross-tab tests and both authenticated browser acceptance steps. Qt package workflow #621 (`49873044918`) passed for Ubuntu 24.04 and 26.04.
+
+This establishes a controlled regression test for one factor, not evidence that its default weight is educationally optimal. No production weights or learner data were changed.

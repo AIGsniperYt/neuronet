@@ -47,6 +47,7 @@ The weights are still provisional. Broader condition-matrix/baseline validation 
    - `tests/mixedLearningSessionPolicy.mjs`: target-aware order controls the real mixed plan; exact due-action scoping; one item linked to multiple targets is scheduled only once; lifecycle obligations use their matching action; unmapped candidates retain native order on a true shared-score/fit tie.
    - `tests/microSessionPolicy.mjs`: allocator preserves the upstream decision order when scores tie.
    - `tests/mixedLearningPriorityScenarioMatrix.mjs`: version-1 integration matrix runs the operational resolver through `buildMixedLearningSessionPlan()`, combines unfinished/selected/due/application-gap/retrieval-repair candidates in one plan, checks exact per-action factors and scheduled order, and compares a second same-candidate case with the preserved activity-native baseline. It intentionally tests only supported signals; scope/breadth/deadline/capacity axes remain open.
+   - `tests/mixedLearningPriorityAblation.mjs`: isolates the learner-selection weight in the actual mixed planner, demonstrates the order change with the default factor, then disables only that factor and verifies a return to the activity-native baseline without deleting the recorded selection fact.
    - `tests/mixedLearningPriorityAblation.mjs`: compares the same real mixed plan with the normal learner-selection weight and with that single weight set to zero. It proves the signal changes order when enabled, remains visible as an observed fact when disabled, and that disabling it returns the plan to its native-priority baseline.
    - The existing `tests/run.mjs` already includes both test suites.
 
@@ -57,12 +58,13 @@ The weights are still provisional. Broader condition-matrix/baseline validation 
 
 ## Verification status
 
-All checks below ran against the same implementation/test commit, `a020ca55e5da9e2eefef0c87762786ec3d530736`.
+All checks below ran against the same implementation/test commit, `dc1e1ad7311bd4793dff5ea4a6674e0d55978753`.
 
-- **Frontend workflow #843 / run `49871827719`: passed.** The zero-dependency harness reported **1,065 assertions passed, 0 failed**. The new operational-priority integration matrix reported **2 scenarios passed, 0 failed**. IndexedDB recovery/cross-tab tests passed, and both authenticated real-browser acceptance steps passed: account lifecycle and Learning Targets mapping.
-- **Qt Linux package workflow #620 / run `49871827711`: passed.** Debian packages built and validated on Ubuntu 24.04 and Ubuntu 26.04.
-- **New matrix evidence:** `tests/mixedLearningPriorityScenarioMatrix.mjs` runs the actual `buildMixedLearningSessionPlan()` path. It checks five action-specific priority signals in one mixed plan, checks that a future-dated candidate does not get a due boost, keeps an unmapped candidate eligible, and compares a second actual plan order with its same-candidate activity-native baseline.
-- **What this proves:** deterministic integration behaviour and regression protection for the currently supported signals. It does not prove the initial weights are optimal or that the resulting order improves real learning outcomes.
+- **Frontend workflow #845 / run `49873044941`: passed.** The zero-dependency harness reported **1,068 assertions passed, 0 failed**. The operational integration matrix reported **2 scenarios passed, 0 failed**; the new weight-ablation suite reported **3 scenarios passed, 0 failed**. IndexedDB recovery/cross-tab tests passed, and both authenticated real-browser acceptance steps passed: account lifecycle and Learning Targets mapping.
+- **Qt Linux package workflow #621 / run `49873044918`: passed.** Debian packages built and validated on Ubuntu 24.04 and Ubuntu 26.04.
+- **Integration matrix:** `tests/mixedLearningPriorityScenarioMatrix.mjs` exercises the actual `buildMixedLearningSessionPlan()` path. It combines five action-specific priority signals, checks a future-dated item receives no due boost, keeps an unmapped item eligible, and compares a real plan order with its same-candidate activity-native baseline.
+- **Weight ablation:** `tests/mixedLearningPriorityAblation.mjs` holds the candidates, target links and action fits constant while changing only the learner-selection weight. With the normal weight, the selected item wins despite a lower native score. With that factor set to zero, the score tie returns the actual plan to the native baseline, while the recorded learner-selection fact remains true with zero contribution.
+- **What this proves:** deterministic integration and a controlled software ablation for one factor. It does not prove that the factor weights are educationally optimal or that this policy improves real learning outcomes.
 - **Branch/release state:** PR #24 remains open and draft, based on unchanged `main`. No merge or deployment is claimed.
 
 ## What this does and does not deliver
