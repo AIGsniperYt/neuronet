@@ -247,21 +247,35 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function renderSchedulerAvailability() {
     const settings = state.schedulerAvailability || defaultSchedulerAvailability();
     if (el.availabilityTimeZone) el.availabilityTimeZone.value = settings.timeZone;
-    if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = schedulerLocalDateKeyAt(Date.now(), settings.timeZone);
+    const todayKey = schedulerLocalDateKeyAt(Date.now(), settings.timeZone);
+    if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = todayKey;
+    const resolution = buildSchedulerAvailabilitySnapshot({
+      availability: settings,
+      startDateKey: todayKey,
+      horizonDays: COMMITMENT_LOOKAHEAD_DAYS
+    });
+    const exclusions = new Map((resolution.exclusions || []).map((item) => [
+      item.sourceId,
+      item.reason
+    ]));
     if (!el.availabilityList) return;
-    const windows = settings.weeklyWindows.map((window) =>
-      '<div class="scheduler-availability-item"><span><strong>Permitted weekly window</strong>' +
-      escapeHtml(weekdayLabels[window.weekday] + " · " + window.startTime + "–" + window.endTime) +
-      '</span><button type="button" class="scheduler-btn subtle" data-action="remove-availability-window" data-record-id="' +
-      escapeHtml(window.id) + '">Remove</button></div>'
-    );
-    const events = settings.fixedEvents.map((event) =>
-      '<div class="scheduler-availability-item"><span><strong>' +
-      escapeHtml(event.title) + '</strong>' +
-      escapeHtml(event.dateKey + " · " + event.startTime + "–" + event.endTime + " · " + event.timeZone) +
-      '</span><button type="button" class="scheduler-btn subtle" data-action="remove-fixed-event" data-record-id="' +
-      escapeHtml(event.id) + '">Remove</button></div>'
-    );
+    const windows = settings.weeklyWindows.map((window) => {
+      const issue = exclusions.get(window.id);
+      return '<div class="scheduler-availability-item"><span><strong>Permitted weekly window</strong>' +
+        escapeHtml(weekdayLabels[window.weekday] + " · " + window.startTime + "–" + window.endTime) +
+        (issue ? '<em class="scheduler-availability-issue">Needs time correction: ' + escapeHtml(issue) + '</em>' : '') +
+        '</span><button type="button" class="scheduler-btn subtle" data-action="remove-availability-window" data-record-id="' +
+        escapeHtml(window.id) + '">Remove</button></div>';
+    });
+    const events = settings.fixedEvents.map((event) => {
+      const issue = exclusions.get(event.id);
+      return '<div class="scheduler-availability-item"><span><strong>' +
+        escapeHtml(event.title) + '</strong>' +
+        escapeHtml(event.dateKey + " · " + event.startTime + "–" + event.endTime + " · " + event.timeZone) +
+        (issue ? '<em class="scheduler-availability-issue">Not applied as a hard block: ' + escapeHtml(issue) + '</em>' : '') +
+        '</span><button type="button" class="scheduler-btn subtle" data-action="remove-fixed-event" data-record-id="' +
+        escapeHtml(event.id) + '">Remove</button></div>';
+    });
     el.availabilityList.innerHTML = windows.length || events.length
       ? windows.concat(events).join("")
       : '<div class="scheduler-empty">No explicit time windows or fixed events have been recorded. The existing study-minutes input remains the only availability ceiling.</div>';
@@ -1643,6 +1657,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const effectiveAvailableMs = availabilitySnapshot.availabilityDeclared
       ? Math.min(reportedAvailableMs, availabilitySnapshot.today.hardAvailableMs)
       : reportedAvailableMs;
+    if (availabilitySnapshot.today.availabilityResolutionBlocked) {
+      throw new Error(
+        "A confirmed fixed event has an ambiguous or nonexistent local time in " +
+        availabilitySnapshot.timeZone + ". Resolve its time before preparing today's plan."
+      );
+    }
     if (availabilitySnapshot.availabilityDeclared && effectiveAvailableMs <= 0) {
       throw new Error(
         "No declared study availability remains today after confirmed fixed events. " +
