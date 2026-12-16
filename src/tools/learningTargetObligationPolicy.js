@@ -173,7 +173,7 @@ export function buildLearningTargetReactivationObligations({
         });
       }
 
-      if (!seenItems.size) {
+      if (!matchingLinks.length) {
         exclusions.push({
           targetId: target.id,
           triggerId,
