@@ -189,3 +189,9 @@ Session boundaries are not automatically recovery boundaries. Recommend recovery
 ### 11.1 Feasibility and communication
 
 If the essential floor is infeasible, state which constraints conflict (for example, available time, fixed commitments, deadlines or capacity) and present the trade-off. Do not silently discard work, overbook a day or pretend a single precise duration is known. A plan should make clear what is essential, what is recommended, what is optional, and what remains unestimated.
+
+## 11.2 Implemented workload-band choice boundary — 16 December 2026
+
+The current Scheduler v1 interface now makes the three daily bands visible alongside the hard availability ceiling. The recommended target remains the default active budget. The learner can explicitly opt into optional stretch through an unchecked-by-default control; that request is honoured only if the daily envelope already reports a positive available stretch after its observed-history, readiness, remaining-useful-demand, diminishing-efficiency and hard-availability gates. The selected band and target, plus the learner's original request, are retained in the saved session planning context.
+
+This is a bounded implementation of learner control and explainability, not the rolling-horizon planner itself. It does not create fixed events, convert date-only Todo deadlines into clock blocks, make untrusted tasks essential, or validate the provisional workload formula. Verification on application/test head `03f442a2338d06d8703829ae064fbecca06021db`: frontend workflow #939 passed 1,180 assertions with zero failures and authenticated browser acceptance; Qt workflow #716 passed Ubuntu 24.04 and 26.04 package builds. The detailed implementation checkpoint is in `docs/ADAPTIVE-LEARNING-IMPLEMENTATION-HANDOFF.md`.
