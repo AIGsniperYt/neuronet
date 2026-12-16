@@ -203,8 +203,27 @@ export async function run() {
       residualWorkloadMs: minute(25),
       now: new Date(2026, 11, 17, 12, 0, 0).getTime()
     });
-    assert.equal(tomorrow.suppressedTaskCount, 0);
-    assert.equal(tomorrow.selectedCount, 1);
+    assert.equal(tomorrow.suppressedTaskCount, 2);
+    assert.equal(tomorrow.selectedCount, 0);
+
+    const openedCooldownComplete = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["opened", "dismissed"],
+      residualWorkloadMs: minute(25),
+      now: new Date(2026, 11, 18, 12, 0, 0).getTime()
+    });
+    assert.equal(openedCooldownComplete.suppressedTaskCount, 1);
+    assert.equal(openedCooldownComplete.selectedCount, 1);
+    assert.equal(openedCooldownComplete.suggestions[0].taskId, "opened");
+
+    const bothCooldownsComplete = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["opened", "dismissed"],
+      residualWorkloadMs: minute(45),
+      now: new Date(2026, 11, 19, 12, 0, 0).getTime()
+    });
+    assert.equal(bothCooldownsComplete.suppressedTaskCount, 0);
+    assert.equal(bothCooldownsComplete.selectedCount, 2);
   });
 
   check("deferred suggestions stay suppressed until the explicit return date", () => {
