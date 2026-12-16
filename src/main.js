@@ -322,6 +322,7 @@ const tools = {
       getLearningSession,
       saveLearningSession,
       getLearnerProfile,
+      saveLearnerProfile,
       getMemoryEtaHistory: () => readEtaHistory(),
       openTool: (toolName, toolContext) => loadTool(toolName, toolContext)
     }, context)
