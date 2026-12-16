@@ -155,6 +155,82 @@ check("first-pass events retain forecasts and prediction-error calibration even 
   assert.deepEqual(event.retentionCalibrationUpdate, calibrationUpdate);
 });
 
+check("reactivation evidence is retained as a future obligation until the lifecycle trigger is cleared", () => {
+  const reactivation = {
+    id: "learning-reactivation-obligation-v1|biology|trigger-1|memory-card|card-reactivation",
+    targetId: "biology:osmosis",
+    triggerId: "trigger-1",
+    triggerType: "observed-deterioration",
+    dimension: "retrieval",
+    source: "memory",
+    practiceItem: { kind: "memory-card", id: "card-reactivation" },
+    reason: "A later retrieval was unsuccessful.",
+    evidenceReferences: [
+      { evidenceId: "memory-failure-1", role: "triggering-outcome" },
+      { evidenceId: "memory-success-1", role: "previous-independent-success" }
+    ]
+  };
+  const plan = {
+    index: 1,
+    items: [{
+      id: "memory:card-reactivation",
+      kind: "flashcard",
+      estimatedDurationMs: 5000,
+      futureObligation: true,
+      reactivationObligations: [reactivation]
+    }]
+  };
+  let session = startLearningSession(createLearningSession({
+    id: "reactivation-session",
+    planSession: plan,
+    now: 100
+  }), { now: 110 });
+  session = recordFirstPassOutcome(session, {
+    itemId: "memory:card-reactivation",
+    outcome: "correct",
+    confidence: 0.9,
+    now: 120
+  });
+  assert.equal(session.status, "completed");
+  assert.equal(session.futureObligations.length, 1);
+  assert.equal(session.futureObligations[0].reactivationTriggerId, "trigger-1");
+  assert.equal(session.futureObligations[0].learningTargetId, "biology:osmosis");
+  assert.deepEqual(session.futureObligations[0].sourceEvidenceReferences, reactivation.evidenceReferences);
+  assert.ok(session.events.some((event) => event.type === "reactivation-obligations-retained"));
+});
+
+check("stopping before a reactivation practice item is attempted preserves its trigger provenance", () => {
+  const reactivation = {
+    id: "reactivation-stop",
+    targetId: "biology:osmosis",
+    triggerId: "trigger-stop",
+    dimension: "application",
+    source: "exam-question",
+    practiceItem: { kind: "exam-question", id: "q-stop", partId: "b", contentVersion: 2 },
+    evidenceReferences: [{ evidenceId: "exam-failure-stop", role: "triggering-outcome" }],
+    reason: "The mapped application dimension needs reassessment."
+  };
+  const session = startLearningSession(createLearningSession({
+    id: "reactivation-stop-session",
+    planSession: {
+      index: 1,
+      items: [{
+        id: "exam-question:q-stop",
+        kind: "exam-question",
+        estimatedDurationMs: 60000,
+        contentVersion: 2,
+        reactivationObligations: [reactivation]
+      }]
+    },
+    now: 100
+  }), { now: 110 });
+  const stopped = stopLearningSession(session, { now: 120 });
+  assert.equal(stopped.futureObligations.length, 1);
+  assert.equal(stopped.futureObligations[0].reactivationTriggerId, "trigger-stop");
+  assert.equal(stopped.futureObligations[0].practiceItem.partId, "b");
+  assert.equal(stopped.futureObligations[0].practiceItem.contentVersion, 2);
+});
+
 check("repair sweep includes partial and meaningfully uncertain correct outcomes", () => {
   let session = startLearningSession(createLearningSession({
     id: "session-3", planSession: plannedSession, now: 100
