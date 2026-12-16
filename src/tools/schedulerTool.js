@@ -168,7 +168,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     breakLength: $("schedulerBreakLength"),
     includeStretch: $("schedulerIncludeStretch"),
     availabilityTimeZone: $("schedulerAvailabilityTimeZone"),
+    availabilitySaveTimeZone: $("schedulerAvailabilitySaveTimeZone"),
     availabilityWeekday: $("schedulerAvailabilityWeekday"),
+    availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
     availabilityStart: $("schedulerAvailabilityStart"),
     availabilityEnd: $("schedulerAvailabilityEnd"),
     availabilityWindowAdd: $("schedulerAvailabilityWindowAdd"),
@@ -451,7 +453,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   async function loadData() {
     const [
       subjects, cards, nodes, quotes, cues, tasks, commitments, timerHistory,
-      questions, questionAttempts, memoryEvidence, sessions, learningTargets, learningTargetLinks
+      questions, questionAttempts, memoryEvidence, sessions, learningTargets, learningTargetLinks,
+      learnerProfile
     ] = await Promise.all([
       getSubjects(),
       getAllCards(),
@@ -466,7 +469,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       getAllLearningEvidence(),
       getAllLearningSessions(),
       getAllLearningTargets(),
-      getAllPracticeTargetLinks()
+      getAllPracticeTargetLinks(),
+      typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
     ]);
     state.subjects = subjects || [];
     state.cards = cards || [];
@@ -482,6 +486,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.learningTargets = learningTargets || [];
     state.learningTargetLinks = learningTargetLinks || [];
     state.sessions = sessions || [];
+    state.learnerProfile = learnerProfile || null;
+    try {
+      const storedAvailability = learnerProfile?.profile?.schedulerAvailability;
+      state.schedulerAvailability = storedAvailability
+        ? normalizeSchedulerAvailability(storedAvailability)
+        : defaultSchedulerAvailability();
+    } catch (error) {
+      state.schedulerAvailability = defaultSchedulerAvailability();
+      setStatus("Saved Scheduler time constraints were invalid and were not applied: " + error.message, true);
+    }
     const retentionReplay = rebuildRetentionCalibrationStates(state.sessions);
     state.retentionCalibrationStates = retentionReplay.states;
     state.retentionCalibrationDiagnostics = retentionReplay.diagnostics;
@@ -492,6 +506,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
+    renderSchedulerAvailability();
+    if (el.availabilityWeekday && !el.availabilityWeekday.value) {
+      el.availabilityWeekday.value = String(new Date().getDay());
+    }
     renderSavedSessions();
     renderRunner();
   }
@@ -1525,7 +1543,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const [cards, analyses, profile, etaHistory] = await Promise.all([
       includeMemory ? getDueCardsForDeck(subject.key, { limit: 999 }) : Promise.resolve([]),
       includeMemory ? getDueAnalysisNodesForSubject(subject.key, { limit: 999 }) : Promise.resolve([]),
-      typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null),
+      Promise.resolve(state.learnerProfile),
       typeof getMemoryEtaHistory === "function" ? getMemoryEtaHistory() : Promise.resolve([])
     ]);
 
