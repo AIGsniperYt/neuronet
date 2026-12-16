@@ -282,6 +282,20 @@ export async function run() {
     assert.equal(result.placements[1].startAt, tomorrow);
   });
 
+  check("an empty finite plan remains a valid no-sessions result without a daily target", () => {
+    const result = placeSchedulerSessionsAcrossHorizon({
+      sessions: [],
+      availabilitySnapshot: {
+        timeZone: "Europe/London",
+        days: [{ dateKey: "2026-12-16", availabilityDeclared: false, freeIntervals: [] }]
+      },
+      dailyCapacityMs: 0
+    });
+    assert.equal(result.status, "no-sessions");
+    assert.deepEqual(result.placements, []);
+    assert.deepEqual(result.deferred, []);
+  });
+
   check("invalid IANA timezone and zero daily capacity are rejected", () => {
     const snapshot = {
       timeZone: "Not/A_Timezone",
