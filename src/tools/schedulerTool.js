@@ -13,6 +13,7 @@ import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolic
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import { normalizeSchedulerAvailability, buildSchedulerAvailabilitySnapshot, schedulerLocalDateKeyAt } from "./schedulerAvailabilityPolicy.js";
+import { placeSchedulerSessionsInAvailability } from "./schedulerSessionPlacementPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -715,6 +716,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         " free today · " + plan.availabilitySnapshot.timeZone
       );
     }
+    if (plan.sessionPlacement?.status === "availability-unknown") {
+      parts.push("clock-time slots not inferred · no weekly availability declared");
+    } else if (plan.sessionPlacement) {
+      parts.push(plan.sessionPlacement.placements.length + " / " + plan.sessions.length +
+        " sessions placed into clock-time windows");
+    }
     const sourceSummary = plan.sourceAdapterSummary;
     if (sourceSummary) {
       const hasContext = sourceSummary.todo.openTaskCount ||
@@ -800,7 +807,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             (freeRows || '<div class="scheduler-empty">No permitted study interval remains today.</div>')
           : '<div class="scheduler-note">Confirmed fixed events exist, but no weekly study-availability windows are configured. The manual study-minutes ceiling remains in use because the system does not know when you are otherwise available.</div>') +
         warnings.map((warning) => '<div class="scheduler-note">' + escapeHtml(warning) + '</div>').join("") +
-        '<div class="scheduler-note">These windows constrain the total daily budget. Scheduler does not yet assign each micro-session to a clock-time slot.</div></article>'
+        '<div class="scheduler-note">Each placed session occupies one continuous interval; sessions are never split across a fixed event or unavailable gap. Sessions without a suitable window remain unplaced.</div></article>'
       );
     }
     const futureAvailabilityDays = (availabilitySnapshot?.days || []).slice(1);
@@ -895,8 +902,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         " Reported availability remains the hard ceiling.</div>"
       );
     }
+    const placementBySessionIndex = new Map(
+      (plan.sessionPlacement?.placements || []).map((placement) => [placement.sessionIndex, placement])
+    );
     for (const session of plan.sessions) {
       const saved = byIndex.get(session.index);
+      const slot = placementBySessionIndex.get(session.index) || null;
+      const slotLabel = slot
+        ? " · " + localClockLabel(slot.startAt, slot.timeZone) + "–" + localClockLabel(slot.endAt, slot.timeZone)
+        : "";
       const rows = session.items.map((item) => {
         const title = itemLabel({
           activity: item.id.startsWith("exam-question:") ? "exam-question" : "memory",
@@ -921,7 +935,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       blocks.push(
         '<article class="scheduler-session-card">' +
         '<div class="scheduler-session-head"><strong>Session ' + session.index +
-        " · ~" + escapeHtml(durationLabel(session.estimatedStudyMs)) +
+        escapeHtml(slotLabel) + " · ~" + escapeHtml(durationLabel(session.estimatedStudyMs)) +
         '</strong><span class="scheduler-chip">' + session.items.length + " items</span></div>" +
         '<div class="scheduler-session-items">' + rows + "</div>" +
         '<div class="scheduler-actions">' +
@@ -934,6 +948,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           escapeHtml(durationLabel(recovery.recommendedDurationMs)) +
           '. This is guidance, not a compulsory cooldown.</div>');
       }
+    }
+    if (plan.sessionPlacement?.deferred?.length) {
+      const deferredRows = plan.sessionPlacement.deferred.map((item) =>
+        '<div class="scheduler-session-item"><strong>' +
+        escapeHtml(item.sessionIndex == null ? "Unidentified session" : "Session " + item.sessionIndex) +
+        '</strong><span>' + escapeHtml(item.reason.replace(/-/g, " ")) + "</span></div>"
+      ).join("");
+      blocks.push(
+        '<article class="scheduler-session-card"><strong>Not assigned a clock-time slot</strong>' +
+        deferredRows +
+        '<div class="scheduler-note">The learning work remains saved and resumable; this plan has not fabricated a time outside confirmed availability.</div></article>'
+      );
     }
     if (plan.unestimated.length) {
       blocks.push('<article class="scheduler-session-card"><strong>Needs a duration estimate</strong>' +
@@ -1726,6 +1752,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.availabilitySnapshot = availabilitySnapshot;
     plan.reportedAvailableMs = reportedAvailableMs;
     plan.availabilityUsedMs = effectiveAvailableMs;
+    plan.sessionPlacement = placeSchedulerSessionsInAvailability({
+      sessions: plan.sessions,
+      availabilityDay: availabilitySnapshot.today,
+      timeZone: availabilitySnapshot.timeZone,
+      notBeforeAt: now
+    });
     const visibleTodoTaskIds = (sourceSnapshot.todo.tasks || [])
       .map((task) => String(task.sourceId));
     const residualWorkloadMs = Math.max(0,
@@ -1759,6 +1791,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             activityMode,
             examMode,
             examScope,
+            sessionPlacement: {
+              policyVersion: plan.sessionPlacement.policyVersion,
+              status: plan.sessionPlacement.status,
+              dateKey: plan.sessionPlacement.dateKey,
+              timeZone: plan.sessionPlacement.timeZone,
+              slot: plan.sessionPlacement.placements.find((row) => row.sessionIndex === planSession.index) || null,
+              deferred: plan.sessionPlacement.deferred.find((row) => row.sessionIndex === planSession.index) || null
+            },
             planningInputs: {
               activityMode,
               examMode,
