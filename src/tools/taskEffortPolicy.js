@@ -217,10 +217,10 @@ function dueOrder(task, todayKey) {
 }
 
 /**
- * Return at most two small-finish suggestions. A parent is suggested only
- * when one or two children remain and every remaining child has a reliable
- * estimate. This is a nudge, not a Scheduler placement or an essential-work
- * classification. An unknown availability window is never assumed.
+ * Return a bounded set of small-finish candidates. A parent is suggested
+ * only when one or two children remain and every remaining child has a reliable
+ * estimate. The caller can rank the candidates and apply its own final display
+ * cap. This is not an essential-work classification.
  */
 export function recommendTaskChecklistFinishes(tasks = [], {
   now = Date.now(),
@@ -232,7 +232,7 @@ export function recommendTaskChecklistFinishes(tasks = [], {
 } = {}) {
   const rows = Array.isArray(tasks) ? tasks : [];
   const todayKey = toDateKey(new Date(Number(now)));
-  const maxSuggestions = Math.min(2, Math.max(0, Math.floor(Number(limit) || 0)));
+  const maxSuggestions = Math.min(100, Math.max(0, Math.floor(Number(limit) || 0)));
   if (!maxSuggestions) return [];
 
   const requiredSubjectId = text(subjectId);
