@@ -1739,6 +1739,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       residualWorkloadMs,
       unestimatedEssentialTodoCount: plan.todoEssentialWorkload?.candidateCount || 0,
       unestimatedEssentialCommitmentCount: plan.commitmentWorkload?.dueTodayCount || 0,
+      todayKey,
       now,
       limit: 2
     });
