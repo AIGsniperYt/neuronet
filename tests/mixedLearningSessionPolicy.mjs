@@ -475,6 +475,71 @@ export async function run() {
     assert.ok(result.sessions.length > 0);
   });
 
+  check("confirmed target reactivation adds only the matched Memory practice action to the executable plan", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:reactivation-plan-target",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Active transport"
+    }, { now: 1 });
+    const link = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: { kind: "memory-card", id: "reactivation-plan-card" },
+      relationship: "practises",
+      dimension: "retrieval"
+    }, { now: 2 });
+    const memoryEvidence = [{
+      id: "reactivation-plan-success",
+      occurredAt: 1000,
+      sessionId: "reactivation-session-1",
+      target: { kind: "card", id: "reactivation-plan-card" },
+      action: { type: "retrieval" },
+      outcome: { grade: "easy" },
+      context: { subjectId: "biology" }
+    }, {
+      id: "reactivation-plan-failure",
+      occurredAt: 2000,
+      sessionId: "reactivation-session-2",
+      target: { kind: "card", id: "reactivation-plan-card" },
+      action: { type: "retrieval" },
+      outcome: { grade: "didnt_know" },
+      context: { subjectId: "biology" }
+    }];
+    const card = {
+      id: "reactivation-plan-card",
+      front: "Explain active transport.",
+      back: "Movement against a concentration gradient using energy.",
+      deck: "Biology",
+      meta: { nextReview: 9999999999999 }
+    };
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      memoryCards: [],
+      allMemoryCards: [card],
+      memoryAnalyses: [],
+      allMemoryAnalyses: [],
+      memoryDurationEstimateByItemId: { "reactivation-plan-card": 2 * minute },
+      memoryEvidence,
+      learningTargets: [target],
+      learningTargetLinks: [link],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 4 * minute,
+      now: 3000
+    });
+
+    assert.equal(result.reactivationObligationPolicy.obligationCount, 1);
+    const scheduled = result.sessions.flatMap((session) => session.items);
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].id, "memory:reactivation-plan-card");
+    assert.equal(scheduled[0].futureObligation, true);
+    assert.equal(scheduled[0].reactivationObligations.length, 1);
+    assert.equal(scheduled[0].reactivationObligations[0].targetId, target.id);
+    assert.equal(scheduled[0].reactivationObligations[0].triggerType, "observed-deterioration");
+    assert.equal(scheduled[0].reactivationObligations[0].evidenceReferences[0].evidenceId, "reactivation-plan-failure");
+    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "continue-unresolved-work");
+  });
+
   check("Scheduler uses the recommended workload target while keeping optional stretch outside the active plan", () => {
     const futureWork = [{
       id: "essential-work",
