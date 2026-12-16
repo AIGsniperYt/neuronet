@@ -1882,8 +1882,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         dayPlan.futureWork = dayFutureWork;
         dayPlan.reportedAvailableMs = dayAvailableMs;
         dayPlan.availabilityUsedMs = dayAvailableMs;
+        dayPlan.sessionTargetMs = Math.min(sessionMinutes * 60000, dayAvailableMs);
         dayPlan.availabilitySnapshot = { ...availabilitySnapshot, today: day };
         dayPlan.plannedDateKey = day.dateKey;
+        dayPlan.horizonPlanningPolicyVersion = 1;
         return dayPlan;
       },
       placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
@@ -2098,11 +2100,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
               retentionCalibrationHistory: 1,
-              schedulerSourceAdapters: sourceSnapshot.policyVersion,
+              schedulerSourceAdapters: sessionSourceSnapshot.policyVersion,
               schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
               schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null
             },
-            sourceAdapterSummary: JSON.parse(JSON.stringify(sourceAdapterSummary)),
+            sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary)),
             todoEssentialWorkloadSummary: {
               policyVersion: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
               candidateCount: sessionPlan.todoEssentialWorkload?.candidateCount ?? 0,
