@@ -23,6 +23,7 @@ import {
 import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
+import { normalizeTaskImportance } from "./tools/tasksModel.js";
 
 let db;
 let activeDBName = null;
@@ -3191,6 +3192,7 @@ function normalizeTaskRecord(task = {}) {
     notes: String(task.notes || "").trim(),
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
+    importance: normalizeTaskImportance(task.importance),
     dueDate,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
