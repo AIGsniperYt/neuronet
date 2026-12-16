@@ -7,6 +7,7 @@ import {
 } from "./retentionCalibrationHistory.js";
 import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
 import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
+import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -28,6 +29,7 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
   const timer = snapshot.timer || {};
   const mindmap = snapshot.mindmap || {};
   const count = (rows, key, value) => rows.filter((row) => row[key] === value).length;
+  const todoEssentialWorkload = projectTodoEssentialWorkCandidates(tasks);
   return {
     policyVersion: snapshot.policyVersion,
     asOfDateKey: snapshot.todo?.todayKey || null,
@@ -39,7 +41,10 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
       unscheduledCount: count(tasks, "dueState", "unscheduled"),
       unknownDateCount: count(tasks, "dueState", "unknown-date"),
       excludedCount: snapshot.todo?.exclusions?.length || 0,
-      affectsScheduling: false
+      essentialWorkloadCandidateCount: todoEssentialWorkload.candidateCount,
+      contributesToEssentialWorkloadFloor: todoEssentialWorkload.candidateCount > 0,
+      affectsLearningCandidateOrdering: false,
+      affectsTimedPlacement: false
     },
     commitments: {
       windowStartDateKey: snapshot.commitments?.startDateKey || null,
@@ -499,7 +504,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         sourceSummary.mindmap.workspaceAssociationCount;
       if (hasContext) {
         parts.push(
-          "read-only context: " + sourceSummary.todo.openTaskCount + " Todo tasks · " +
+          "source context: " + sourceSummary.todo.openTaskCount + " Todo tasks · " +
+          sourceSummary.todo.essentialWorkloadCandidateCount +
+          " high-importance due/overdue Todo obligation(s) in the essential check (duration unknown, not timed) · " +
           sourceSummary.commitments.occurrenceCount + " commitment occurrences · " +
           sourceSummary.timer.dayCount + " Timer days · " +
           sourceSummary.mindmap.workspaceAssociationCount + " untyped Mindmap links"
@@ -507,6 +514,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       }
     }
     if (plan.candidateCounts.unestimated) parts.push(plan.candidateCounts.unestimated + " without an estimate");
+    if (plan.candidateCounts.todoEssentialSignals) {
+      parts.push(plan.candidateCounts.todoEssentialSignals +
+        " urgent high-importance Todo obligation(s) shown as unestimated essentials; not timed");
+    }
     if (plan.candidateCounts.deferred) parts.push(plan.candidateCounts.deferred + " deferred");
     el.planSummary.innerHTML = parts.map((part) =>
       '<span class="scheduler-stat">' + escapeHtml(part) + "</span>"
@@ -622,13 +633,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (plan.unestimated.length) {
       blocks.push('<article class="scheduler-session-card"><strong>Needs a duration estimate</strong>' +
         plan.unestimated.map((item) => {
-          const title = itemLabel({
-            activity: item.activity,
-            kind: item.kind,
-            targetId: item.sourceId
-          });
+          const isTodo = item.activity === "todo-task";
+          const title = isTodo
+            ? (item.title || "Todo task")
+            : itemLabel({
+                activity: item.activity,
+                kind: item.kind,
+                targetId: item.sourceId
+              });
+          const detail = isTodo
+            ? "Todo · Importance " + item.importance + "/5 · Due " +
+              item.deadlineDate + " (" + item.deadlineState + ") · duration unknown"
+            : "Not packed into a timed session";
           return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
-            '</strong><span>Not packed into a timed session</span></div>' +
+            '</strong><span>' + escapeHtml(detail) + "</span></div>" +
             '<div class="scheduler-note">' + escapeHtml(item.selectionReason || item.reason || "No trustworthy duration estimate yet.") + "</div>" +
             renderEssentialWorkTrace(item) +
             renderDecisionTrace(item);
@@ -1267,6 +1285,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
+      todoTasks: sourceSnapshot.todo.tasks || [],
       additionalMemoryCandidates: futureWork.memoryCandidates,
       allMemoryCards: includeMemory
         ? state.cards.filter((record) => String(record.deck || "") === subject.key)
