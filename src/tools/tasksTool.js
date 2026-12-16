@@ -414,9 +414,9 @@ export async function initTasksTool(deps, context = {}) {
       '</ul>' +
       '<form class="task-checklist-add-form" data-parent-task-id="' + escapeHtml(task.id) + '">' +
       '<input class="tasks-field" name="childTitle" type="text" maxlength="200" placeholder="Add a smaller actionable step" aria-label="New checklist item" required>' +
-      '<input class="tasks-field" name="effortGroupKey" type="text" maxlength="100" placeholder="Comparable group (optional)" aria-label="Comparable effort group">' +
+      '<input class="tasks-field" name="effortGroupKey" type="text" maxlength="100" placeholder="Same comparison group (optional)" aria-label="Comparable effort group">' +
       '<button type="submit" class="tasks-add-btn">Add step</button>' +
-      '</form><small class="task-checklist-hint">Work time is captured automatically after Start. Each stopped interval stays provisional until you confirm or adjust it; interrupted intervals are not treated as reliable effort data.</small>' +
+      '</form><small class="task-checklist-hint">Start captures the task-linked interval; Stop records wall-clock time for confirmation or adjustment. Estimates require at least three completed, confirmed children with the same comparison group and subject. Interrupted or inconsistent history stays out of estimates.</small>' +
       '</details>';
   }
 
