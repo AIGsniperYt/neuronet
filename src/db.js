@@ -24,6 +24,7 @@ import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js
 import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 import { normalizeTaskImportance } from "./tools/tasksModel.js";
+import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 
 let db;
 let activeDBName = null;
@@ -3193,6 +3194,7 @@ function normalizeTaskRecord(task = {}) {
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     importance: normalizeTaskImportance(task.importance),
+    schedulerSuggestionEvents: normalizeTaskSuggestionResponseEvents(task.schedulerSuggestionEvents),
     dueDate,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
@@ -3260,6 +3262,20 @@ function validateTaskChecklistHistoryTransition(existingTask, nextTask) {
   }
 }
 
+function validateTaskSuggestionResponseHistoryTransition(existingTask, nextTask) {
+  const previousEvents = normalizeTaskSuggestionResponseEvents(
+    existingTask?.schedulerSuggestionEvents || []
+  );
+  const nextEvents = normalizeTaskSuggestionResponseEvents(
+    nextTask?.schedulerSuggestionEvents || []
+  );
+  if (nextEvents.length < previousEvents.length ||
+      previousEvents.some((event, index) =>
+        JSON.stringify(event) !== JSON.stringify(nextEvents[index]))) {
+    throw new Error("A stale task update cannot replace or erase Scheduler suggestion-response history.");
+  }
+}
+
 export function addTask(task) {
   return new Promise((resolve, reject) => {
     if (!db || !taskStoreExists()) {
@@ -3298,6 +3314,7 @@ export function addTask(task) {
       if (existing.result) {
         try {
           validateTaskChecklistHistoryTransition(existing.result, record);
+          validateTaskSuggestionResponseHistoryTransition(existing.result, record);
         } catch (error) {
           abortTaskWrite(error);
           return;
@@ -3370,6 +3387,7 @@ export function addTasks(tasks) {
         if (existing.result) {
           try {
             validateTaskChecklistHistoryTransition(existing.result, record);
+            validateTaskSuggestionResponseHistoryTransition(existing.result, record);
           } catch (error) {
             abortTaskWrite(error);
             return;
