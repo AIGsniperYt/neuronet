@@ -44,6 +44,58 @@ export async function run() {
     assert.equal(budget.basis, "observed-capacity");
   });
 
+  check("volatile observed days dampen the discretionary uplift above the historical median", () => {
+    const budget = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 60 * minute,
+      historicalDailySamples: [15, 45, 15, 45].map(value => value * minute),
+      stretchRatio: 0.2
+    });
+    assert.equal(budget.capacityPolicyVersion, 2);
+    assert.equal(budget.historicalMedianMs, 30 * minute);
+    assert.equal(budget.historicalMedianAbsoluteDeviationMs, 15 * minute);
+    assert.equal(budget.capacityVariabilityRatio, 0.5);
+    assert.equal(budget.capacityStabilityFactor, 2 / 3);
+    assert.equal(budget.effectiveStretchRatio, 0.2 * 2 / 3);
+    assert.equal(budget.suggestedStudyMs, 34 * minute);
+  });
+
+  check("one extreme day does not distort the robust capacity variability estimate", () => {
+    const budget = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 60 * minute,
+      historicalDailySamples: [30, 30, 30, 180].map(value => value * minute),
+      stretchRatio: 0.2
+    });
+    assert.equal(budget.historicalMedianMs, 30 * minute);
+    assert.equal(budget.historicalMedianAbsoluteDeviationMs, 0);
+    assert.equal(budget.capacityVariabilityRatio, 0);
+    assert.equal(budget.capacityStabilityFactor, 1);
+    assert.equal(budget.suggestedStudyMs, 36 * minute);
+  });
+
+  check("a sustained higher-capacity history gradually raises the recommendation", () => {
+    const earlier = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 60 * minute,
+      historicalDailySamples: [20, 30, 40, 50].map(value => value * minute)
+    });
+    const later = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 60 * minute,
+      historicalDailySamples: [40, 50, 60, 70].map(value => value * minute)
+    });
+    assert.ok(later.suggestedStudyMs > earlier.suggestedStudyMs);
+    assert.ok(later.historicalMedianMs > earlier.historicalMedianMs);
+    assert.ok(later.suggestedStudyMs <= 60 * minute);
+  });
+
+  check("reported availability below the historical median remains the hard ceiling under variability", () => {
+    const budget = resolveDailyStudyBudget({
+      selfReportedAvailableMs: 20 * minute,
+      historicalDailySamples: [15, 45, 15, 45].map(value => value * minute)
+    });
+    assert.equal(budget.historicalMedianMs, 30 * minute);
+    assert.equal(budget.capacityStabilityFactor, 2 / 3);
+    assert.equal(budget.suggestedStudyMs, 20 * minute);
+  });
+
   check("mixed flashcard and exam-question candidates form small ordered sessions", () => {
     const plan = buildMicroSessionPlan({
       dailyStudyBudgetMs: 23 * minute,
