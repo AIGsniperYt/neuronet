@@ -242,7 +242,7 @@ export async function run() {
     assert.deepEqual(result.placements, []);
     assert.equal(result.deferred[0].reason, "unresolved-fixed-event-time");
     assert.throws(() => placeSchedulerSessionsAcrossHorizon({
-      sessions: [], availabilitySnapshot: {
+      sessions: [session(1, 20)], availabilitySnapshot: {
         timeZone: "Europe/London", days: [
           { dateKey: "2026-12-16", availabilityDeclared: false },
           { dateKey: "2026-12-16", availabilityDeclared: false }
