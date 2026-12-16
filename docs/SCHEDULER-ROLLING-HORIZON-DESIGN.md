@@ -180,7 +180,7 @@ Before calling this milestone complete, tests should demonstrate:
 - No plan exceeds available time or overlaps fixed events.
 - Scenario evaluation covers irregular availability, deadlines, missed sessions, overload/underload and conflicting priorities.
 
-**Current recommendation:** Step A's first read-only projections are implemented. Review decisions 1–5 before Step B–D: the adapters deliberately do not choose a calendar source, invent fixed events or reinterpret generic Mindmap links as prerequisites.
+**Current recommendation:** Step A read-only projections and the first native Step B availability contract are implemented. Same-day session placement is now operational on the feature branch. Keep the remaining boundaries explicit: external calendar source/recurrence policy, typed prerequisites, a durable multi-day plan manifest and evidence-driven re-planning are not implemented. Generic Mindmap links remain associations, never prerequisites.
 
 ## 11. Owner clarification — daily workload envelope
 
@@ -262,7 +262,7 @@ The Scheduler saves commitment workload policy version, due occurrence IDs, comp
 
 Verification on application/test head `7e3557cf3c36c67fabfe35028404d2da8db2c582`: frontend workflow #1021 / run [49924274239](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274239) passed 1,223 assertions with zero failures (commitment workload 7/7, mixed planner 22/22, Todo-finish gate 10/10), IndexedDB 73/73 and both authenticated browser flows; Qt workflow #798 / run [49924274236](https://github.com/AIGsniperYt/neuronet/actions/runs/49924274236) passed Ubuntu 24.04 and 26.04 package builds.
 
-This bridge is not clock-time commitment placement. Fixed-event/availability sources, timezone-aware overlap, recurrence exceptions and hard/soft availability rules remain design/implementation gates for the rolling planner.
+This bridge is not clock-time commitment placement. The separate native Scheduler availability source and same-day learning-session placement now exist, but recurring commitments still have no authored time/duration and remain date-level obligations. Recurrence exceptions, multi-day workload placement and automatic replanning remain future work.
 
 ## 11.6 Append-only learner responses to Todo suggestions — 16 December 2026
 
