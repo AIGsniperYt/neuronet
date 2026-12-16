@@ -10,6 +10,25 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
+## Latest checkpoint — cross-day Todo suggestion fairness (implementation in progress)
+
+**Checkpoint date:** 16 December 2026.
+
+- **Current branch application/test head:** `e812a9f4e47ac68a8de064f0c0917c15a0a5de06`.
+- **Latest workflow status at checkpoint:** #1004 Frontend sync syntax checks: completed / failure ([run 49920178603](undefined)); #781 Qt Linux desktop package: in_progress ([run 49920178614](undefined))
+- **Delivery ledger remains unchanged:** 197 checked / 305 unchecked / 502 total (**39.2%**). Fairness items remain open until same-head CI is green.
+- **Progress snapshot:** each new `opened`, `deferred` or `dismissed` response stores the IDs of checklist children already completed at that moment (`completedChildIds`). This provides a baseline to recognise a genuinely newly completed child after the response.
+- **Cooldown policy version 2:** `opened` suppresses the task for two local calendar days unless a new checklist child is completed after the response; `dismissed` suppresses it for three local days unless new checklist progress occurs; both may re-enter from the next day after new progress. An explicit `deferred` response remains authoritative until its stored return date. No unfinished task is hidden permanently.
+- **Cross-day fairness tie-break:** among candidates with the same due-date urgency/date and learner-declared importance, prefer the task with fewer suggestion responses in the preceding seven local days; if equal, prefer the longer-unseen response timestamp, then existing completion-proximity and stable ID tie-breaks. Deadline urgency and explicit importance remain ahead of fairness.
+- **Candidate pool:** the effort policy can now return a bounded candidate pool (up to 100) to the Scheduler's final fairness ranker; the Scheduler still caps actual suggestions at two. The full Task history remains available for estimation and only current source-scope task IDs can become targets.
+- **Tests added/expanded:** response model tests cover completed-child snapshot validity, two-/three-day cooldowns and progress override; Scheduler policy tests cover seven-day response counts, fairness tie-break and the invariant that urgency/importance outrank fairness. Existing append-only IndexedDB/outbox tests remain in place.
+- **Verification boundary:** this slice is not marked complete yet. Test files have been updated, but current same-head frontend/Qt workflow results must be checked before ledger completion.
+- **Release boundary:** PR #24 remains draft/unmerged; main is untouched.
+
+**Next action:** inspect the current exact-head frontend and Qt results, correct any failures, then record the verified result and resume the Scheduler rolling-horizon work.
+
+
+
 ## Latest checkpoint — Scheduler suggestion responses and repeat suppression
 
 **Checkpoint date:** 16 December 2026.
