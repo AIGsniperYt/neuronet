@@ -99,7 +99,7 @@ export async function run() {
     assert.equal(result.workloadEnvelope.unestimatedEssentialCount, 2);
     assert.deepEqual(
       result.workloadEnvelope.unestimatedEssentialIds,
-      ["todo-task:today", "todo-task:overdue"]
+      ["todo-task:overdue", "todo-task:today"]
     );
     assert.equal(result.sessions.length, 0);
     assert.equal(result.estimatedStudyMs, 0);
