@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 16 December 2026  
+**Last updated:** 16 December 2026 20:56 UTC  
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,23 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Current checkpoint — uncertainty-aware daily capacity
+## Latest checkpoint — essential-work classifier and time-aware Todo direction
+
+**Checkpoint date:** 16 December 2026, 20:56 UTC.
+
+- **Ledger:** 182 / 490 atomic tasks complete (**37.1%**); 308 remain. Live checklist: [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27).
+- **Verified application/test head:** `7155e6004f73fde77fc68dab591cc8d4d3d8da57`.
+- **Latest feature-branch head:** `96bfbac19ba9690ca34bfc13945faa21a1494e0c`. This later commit updates the handoff only; the tested application code is the earlier head above.
+- **Frontend workflow #887 / run [49895822730](https://github.com/AIGsniperYt/neuronet/actions/runs/49895822730): passed**, with **1,136 assertions and 0 failures**. Essential-work policy tests passed 14/14 and Memory candidate policy tests 7/7. IndexedDB recovery/cross-tab and both authenticated browser acceptance stages passed.
+- **Qt workflow #664 / run [49895822786](https://github.com/AIGsniperYt/neuronet/actions/runs/49895822786): passed** package builds on Ubuntu 24.04 and 26.04.
+- **Latest delivered slice:** `src/tools/essentialWorkPolicy.js` v1 is integrated before the workload envelope and micro-session allocator. Carried-forward unfinished work and explicit essential labels remain protected; high-importance Memory reviews qualify only when due/overdue; high-importance plus a trusted confirmed deadline due/overdue can qualify when supplied. Normal due reviews, future deadlines and unknown values are not promoted. Scheduler displays and persists per-item reasons, and exposes essential demand that exceeds availability or has no estimate.
+- **Known classifier gaps:** canonical exam-question records do not yet provide assessment dates; generic Todo deadlines remain advisory; a per-candidate override exists at the policy boundary but is not exposed in Scheduler. This is a conservative first classifier, not complete urgency/importance resolution.
+- **New owner direction:** time-aware Todo parents/checklists, independently actionable children, automatic child-attributed start/pause/resume/stop capture, provisional observations with learner confirmation/correction, robust comparable-history estimates with anomaly retention and abstention, and explainable triage are documented in the architecture, roadmap and this handoff. **This is not implemented yet.** The existing Tasks tool is flat and Timer history is aggregate-only.
+- **Release boundary:** frontend PR #24 and backend PR #10 remain open/draft and unmerged. No deployment, release or change to `main`.
+
+**Next implementation frontier:** move from documented design into the time-aware Todo vertical slice, beginning with the canonical parent/child task model and persistence/lifecycle invariants. Keep the start/stop event history append-only and task-attributed; do not introduce effort prediction until confirmed, comparable child-level samples exist. Continue to update this handoff and issue #27 after each substantial slice.
+
+## Previous checkpoint — uncertainty-aware daily capacity
 
 - **Implementation/test head:** `ab0ec383467e9ab2688f70bab926978d1632bf7b`.
 - **Frontend workflow #869 / run [49887201832](https://github.com/AIGsniperYt/neuronet/actions/runs/49887201832): passed.** Full harness **1,121 assertions passed, 0 failed**; 15 micro-session tests, 14 daily-envelope tests, 21 mixed-session tests and 10 allocation scenarios passed. IndexedDB recovery/cross-tab and both authenticated real-browser acceptance steps passed.
