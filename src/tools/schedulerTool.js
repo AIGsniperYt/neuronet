@@ -839,7 +839,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Next six days · time availability</strong>' +
         '<span class="scheduler-chip">' + escapeHtml(availabilitySnapshot.timeZone) + '</span></div>' +
         futureAvailabilityRows +
-        '<div class="scheduler-note">These windows may receive only carry-over sessions already selected by today's finite workload plan. The planner does not invent future work or claim a separately recomputed workload for later days.</div></article>'
+        '<div class="scheduler-note">These windows may receive only carry-over sessions already selected by today&#39;s finite workload plan. The planner does not invent future work or claim a separately recomputed workload for later days.</div></article>'
       );
     }
     if (envelope) {
