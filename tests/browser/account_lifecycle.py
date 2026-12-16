@@ -777,6 +777,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert "Relative priority" in plan_text, plan_text
     plan_summary = await page.locator("#schedulerPlanSummary").inner_text()
     assert "capacity anchored to 4 observed days" in plan_summary, plan_summary
+    assert "Discretionary" in plan_text or "Essential" in plan_text, plan_text
 
     saved_before = await page.evaluate(
         """async () => {
@@ -802,9 +803,13 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
     assert planning["policyVersions"]["memoryPriority"] == 1, planning
     assert planning["policyVersions"]["microSessionAllocation"] == 1, planning
+    assert planning["policyVersions"]["essentialWorkClassifier"] == 1, planning
+    assert planning["essentialWorkPolicy"]["policyVersion"] == 1, planning
+    assert planning["essentialWorkPolicy"]["counts"]["total"] == 2, planning
     analysis_item = next(item for item in saved_before[0]["items"] if item["targetId"] == "scheduler-biology-analysis")
     assert analysis_item["decisionInputs"]["model"] == "memory-priority", analysis_item
     assert analysis_item["decisionInputs"]["score"] == analysis_item["nativePriorityScore"], analysis_item
+    assert analysis_item["decisionInputs"]["essentialWorkClassification"]["classification"] == "discretionary", analysis_item
     assert analysis_item["priorityReasons"], analysis_item
 
     await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
