@@ -92,6 +92,9 @@ function normaliseFixedEvent(record, index, defaultTimeZone) {
     throw new TypeError("Only explicitly learner-entered and confirmed fixed events may create hard blocks.");
   }
   const timeZone = assertTimeZone(record.timeZone || defaultTimeZone);
+  if (timeZone !== defaultTimeZone) {
+    throw new TypeError("Fixed event time zone must match the Scheduler availability time zone. Remove or re-enter fixed events after changing the Scheduler time zone.");
+  }
   return {
     id: makeId(record.id, "Fixed event"),
     title: text(record.title).slice(0, 160) || "Fixed event",
@@ -371,6 +374,7 @@ export function buildSchedulerAvailabilitySnapshot({
     const weekday = weekdayOf(dateKey);
     const windows = [];
     const blocks = [];
+    let unresolvedFixedEventCount = 0;
     for (const record of config.weeklyWindows.filter((item) => item.weekday === weekday)) {
       const result = resolveInterval(
         dateKey, record.startTime, record.endTime, config.timeZone,
@@ -385,15 +389,27 @@ export function buildSchedulerAvailabilitySnapshot({
         record.disambiguation, record.id, record.title
       );
       if (result.interval) blocks.push(result.interval);
-      else exclusions.push({ ...result.exclusion, dateKey, type: "fixed-event" });
+      else {
+        unresolvedFixedEventCount += 1;
+        exclusions.push({ ...result.exclusion, dateKey, type: "fixed-event" });
+      }
     }
 
     const mergedWindows = mergeIntervals(windows);
     const mergedBlocks = mergeIntervals(blocks);
-    const freeIntervals = subtractBlocks(mergedWindows, mergedBlocks);
+    const calculatedFreeIntervals = subtractBlocks(mergedWindows, mergedBlocks);
+    // A confirmed but unresolved fixed event could overlap any remaining
+    // permitted interval. Do not expose any interval as free until the learner
+    // corrects the nonexistent/ambiguous local time.
+    const availabilityResolutionBlocked = config.weeklyWindows.length > 0 &&
+      unresolvedFixedEventCount > 0;
+    const freeIntervals = availabilityResolutionBlocked ? [] : calculatedFreeIntervals;
     const windowMs = mergedWindows.reduce((sum, item) => sum + item.durationMs, 0);
-    const freeMs = freeIntervals.reduce((sum, item) => sum + item.durationMs, 0);
-    const blockedWithinAvailabilityMs = Math.max(0, windowMs - freeMs);
+    const calculatedFreeMs = freeIntervals.reduce((sum, item) => sum + item.durationMs, 0);
+    const freeMs = availabilityResolutionBlocked ? 0 : calculatedFreeMs;
+    const blockedWithinAvailabilityMs = availabilityResolutionBlocked
+      ? null
+      : Math.max(0, windowMs - freeMs);
 
     dayRows.push({
       dateKey,
@@ -408,6 +424,8 @@ export function buildSchedulerAvailabilitySnapshot({
       availabilityMs: windowMs,
       hardBlockedMs: blockedWithinAvailabilityMs,
       hardAvailableMs: freeMs,
+      unresolvedFixedEventCount,
+      availabilityResolutionBlocked,
       hasKnownAvailability: config.weeklyWindows.length > 0
     });
   }
