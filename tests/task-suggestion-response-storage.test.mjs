@@ -46,6 +46,7 @@ function response(overrides = {}) {
     policyVersion: 1,
     suggestedDurationMs: 20 * 60_000,
     deferredUntil: null,
+    completedChildIds: [],
     ...overrides
   };
 }
