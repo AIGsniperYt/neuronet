@@ -16,7 +16,7 @@ The next step is not to add more priority weights. It is to define what the plan
 
 The `tasks` store contains task records with a title, optional subject/subjectId, a local date-only `dueDate`, optional learner-declared importance (integer 1–5), `done`, timestamps and other UI fields. Missing/invalid importance remains unknown. `tasksModel.js` groups tasks into overdue/today/upcoming/no-date/done buckets and normalises the importance value.
 
-**Interpretation:** a date-only due date communicates urgency / latest intended completion date. It does not provide a start time, duration or fixed calendar interval. Scheduler must not reserve a clock-time block merely because a task has a due date. Importance is a separate learner judgement, not inferred from title, subject or deadline; it cannot silently replace the due-date order.
+**Interpretation:** a date-only due date communicates urgency / latest intended completion date. It does not provide a start time, duration or fixed calendar interval. Scheduler must not reserve a clock-time block merely because a task has a due date. Importance is a separate learner judgement, not inferred from title, subject or deadline; it cannot silently replace the due-date order. The current essential-work bridge requires both learner-declared high importance (4–5) and a valid due date today/overdue; either signal alone is insufficient.
 
 ### Recurring commitments
 
@@ -50,14 +50,14 @@ Memory, exam-question and learning-session records remain canonical in their exi
 
 The first read-only adapter tranche is now implemented in `src/tools/schedulerSourceAdapter.js`, with pure regression coverage in `tests/schedulerSourceAdapter.mjs` and registration in the zero-dependency runner.
 
-- **Todo tasks:** open tasks are projected with their existing subject scope, local date-only due date and optional learner-declared importance plus explicit/unknown provenance. Overdue/today/upcoming/unscheduled/invalid-date states remain distinct. A task has no invented duration or fixed interval.
+- **Todo tasks:** open tasks are projected with their existing subject scope, local date-only due date and optional learner-declared importance plus explicit/unknown provenance. Overdue/today/upcoming/unscheduled/invalid-date states remain distinct. A task has no invented duration or fixed interval. A separate narrow policy admits only importance 4–5 plus a valid today/overdue due date to the essential-work classifier; the resulting candidate remains unestimated and cannot become a time block or Memory/Exam session item.
 - **Recurring commitments:** recurrence rules are expanded only across an explicitly supplied date window. Today's completed/skipped state is preserved; future dates are labelled scheduled. Past uncompleted dates are not backfilled into overdue tasks. No time-of-day or duration is inferred.
 - **Timer:** the existing local Timer history is exposed as daily session-count and total-focus-duration aggregates. It remains a secondary workload/capacity signal with no task, target or activity attribution; it is not fixed availability.
 - **Mindmap:** generic `meta.manualLinks` become deduplicated undirected associations. They are explicitly untyped, non-blocking and never treated as prerequisites. Missing endpoints remain visible as unresolved references.
 
-These are read-only projections; canonical records stay owned by Todo, Timer and Mindmap. They do not yet place tasks or commitments into study slots, create fixed events, alter learning priority, or perform rolling re-planning. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
+These remain read-only projections; canonical records stay owned by Todo, Timer and Mindmap. The Todo task projection now supports one downstream essential-obligation check, but does not place tasks into study slots, assign duration, create fixed events or change Memory/Exam candidate order. Recurring commitments, Timer and Mindmap remain advisory context only. The design decisions below about fixed-event sources and typed prerequisite edges remain open gates for later steps.
 
-**Latest validation (16 December 2026):** application/test head `ad58f579403f799933653b12744b9a91498a0e25`, frontend workflow #950 / run [49912485474](https://github.com/AIGsniperYt/neuronet/actions/runs/49912485474) passed 1,191 assertions with zero failures, including all 8 Scheduler source-adapter tests, task importance/triage regressions, IndexedDB recovery/cross-tab and both authenticated browser acceptance flows. Qt workflow #727 / run [49912485406](https://github.com/AIGsniperYt/neuronet/actions/runs/49912485406) passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` saves a compact source-adapter summary and adapter version in planning context. This integration remains read-only: Todo projections are still marked non-operative for scheduling; no task placement, fixed-time blocking, Scheduler priority change or rolling-plan behaviour is claimed.
+**Latest validation (16 December 2026):** application/test head `e29be3279174a3ba90554081779ab578c18ba9ac`, frontend workflow #964 / run [49914434052](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434052) passed 1,197 assertions with zero failures, including Todo essential-workload 6/6, essential classifier 17/17, mixed planner 21/21, all 8 Scheduler source-adapter tests, IndexedDB recovery/cross-tab and both authenticated browser acceptance flows. Qt workflow #741 / run [49914434422](https://github.com/AIGsniperYt/neuronet/actions/runs/49914434422) passed Ubuntu 24.04 and 26.04 package builds. `schedulerTool.js` saves the Todo policy version/candidate IDs plus the source-adapter summary when a learning-session planning context is persisted. Todo essential signals affect only the unestimated essential-obligation partition; they do not create timed work or change Memory/Exam candidate ordering.
 
 ## 3. Proposed planning vocabulary
 
@@ -194,9 +194,21 @@ If the essential floor is infeasible, state which constraints conflict (for exam
 
 Todo task importance is an optional learner-declared integer from 1 to 5, stored on the canonical Todo record. Missing, invalid or unrecognised values remain unknown. Tasks triage preserves due-date urgency as the primary ordering and uses importance only as a tie-break when due urgency/date is equal; it cannot make a later deadline outrank an earlier one.
 
-Scheduler source-adapter v2 projects the explicit number and `importanceState` (`learner-declared` or `unknown`) while retaining the source task ID, local date-only due date and the no-duration/no-fixed-interval contract. The adapter does not create a hard block or change the scheduler candidate order. The projected importance is not yet connected to Scheduler's priority resolver or essential-work classifier, and the field is not itself an automatic essential override.
+Scheduler source-adapter v2 projects the explicit number and `importanceState` (`learner-declared` or `unknown`) while retaining the source task ID, local date-only due date and the no-duration/no-fixed-interval contract. The adapter does not create a hard block or change the scheduler candidate order. The projected importance is not used by Scheduler's candidate-priority resolver. A separate Todo-essential workload policy now combines it with a valid due date today/overdue; the field is not itself an automatic essential override.
 
-Verification on application/test head `ad58f579403f799933653b12744b9a91498a0e25`: frontend workflow #950 passed 1,191 assertions, zero failures; Qt workflow #727 passed Ubuntu 24.04 and 26.04 packages.
+Importance capture/triage was verified on frontend #950 and Qt #727; the subsequent workload bridge is verified on application/test head `e29be3279174a3ba90554081779ab578c18ba9ac` by frontend #964 (1,197 assertions, zero failures) and Qt #741 (Ubuntu 24.04/26.04).
+
+## 11.4 Implemented Todo essential-obligation boundary — 16 December 2026
+
+The canonical Todo task can carry explicit learner-declared importance 1–5 and an optional date-only due date. `src/tools/todoEssentialWorkloadPolicy.js` projects a candidate only when the task is open, importance is at least 4, the due date is a valid local `YYYY-MM-DD` date, and the source adapter has classified it as today/overdue. The threshold is shared with `essentialWorkPolicy.js`.
+
+The mixed planner sends these candidates through the same essential-work classifier as Memory/Exam and carries them only in the unestimated partition. The daily envelope therefore reports them as unestimated essential obligations. They do not add fake milliseconds to the essential floor. The Scheduler renders title, due date, importance and reason in the unestimated section; the policy explicitly has no duration, fixed interval or hard-block capability.
+
+They never enter the Memory/Exam micro-session allocator, are not saved as learning-session items, and cannot receive Memory or Exam outcomes. The planner persists the policy version and candidate IDs in planning context when a learning session is also saved. Tasks remains the canonical owner of the record.
+
+The following do not qualify: importance alone, an urgent date alone, upcoming/undated/invalid dates, completed tasks and unknown/low importance. No date-only due date is converted into a calendar slot.
+
+Verification on `e29be3279174a3ba90554081779ab578c18ba9ac`: frontend workflow #964 passed 1,197 assertions with zero failures (Todo essential workload 6/6, essential classifier 17/17, mixed planner 21/21); Qt workflow #741 passed Ubuntu 24.04 and 26.04 package builds.
 
 ## 11.2 Implemented workload-band choice boundary — 16 December 2026
 
