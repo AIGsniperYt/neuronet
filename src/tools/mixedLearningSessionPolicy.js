@@ -881,6 +881,7 @@ export function buildMixedLearningSessionPlan({
   learningTargetLifecycleThresholds,
   dailyWorkloadReadiness = "unknown",
   allowOptionalStretch = true,
+  includeOptionalStretch = false,
   dailyWorkloadEnvelopeSettings,
   now = Date.now()
 } = {}) {
@@ -1009,12 +1010,19 @@ export function buildMixedLearningSessionPlan({
     allowOptionalStretch,
     settings: dailyWorkloadEnvelopeSettings
   });
-  // The normal plan uses the recommended target. Optional stretch is recorded
-  // separately and is never added to the schedule without a learner choice.
+  // Stretch is opt-in. A request is honoured only when the envelope's
+  // evidence, readiness, useful-demand and hard-availability gates all pass.
+  const optionalStretchSelected = includeOptionalStretch === true &&
+    workloadEnvelope.optionalStretchAvailable === true &&
+    workloadEnvelope.optionalStretchMs > 0;
+  const selectedWorkloadBand = optionalStretchSelected ? "optional-stretch" : "recommended";
+  const selectedWorkloadTargetMs = optionalStretchSelected
+    ? workloadEnvelope.optionalStretchTargetMs
+    : workloadEnvelope.recommendedTargetMs;
   const budget = {
     ...capacityBudget,
     capacitySuggestedStudyMs: capacityBudget.suggestedStudyMs,
-    suggestedStudyMs: workloadEnvelope.recommendedTargetMs
+    suggestedStudyMs: selectedWorkloadTargetMs
   };
   const lifecycleProfilesByTargetId = targetLifecycleShadow
     ? new Map(targetLifecycleShadow.profiles.map((profile) => [profile.targetId, profile]))
@@ -1037,7 +1045,7 @@ export function buildMixedLearningSessionPlan({
   const targetPriority = ordering.targetPriority;
   const plan = buildMicroSessionPlan({
     candidates,
-    dailyStudyBudgetMs: workloadEnvelope.recommendedTargetMs,
+    dailyStudyBudgetMs: selectedWorkloadTargetMs,
     sessionTargetMs,
     maxContinuousStudyMs,
     recoveryBreakMs,
@@ -1071,13 +1079,17 @@ export function buildMixedLearningSessionPlan({
       dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
       essentialWorkPolicyVersion: essentialClassification.policy.policyVersion,
       essentialClassificationAffectsWorkloadFloor: true,
-      optionalStretchAffectsScheduling: false
+      optionalStretchAffectsScheduling: optionalStretchSelected,
+      optionalStretchSelected
     },
     targetPriority,
     targetLifecycleShadow,
     reactivationObligationPolicy,
     essentialWorkPolicy: essentialClassification.policy,
     workloadEnvelope,
+    selectedWorkloadBand,
+    selectedWorkloadTargetMs,
+    optionalStretchSelected,
     budget,
     memorySelection: memorySelection?.counts || null,
     sessions: plan.sessions,
