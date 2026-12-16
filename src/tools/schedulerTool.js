@@ -1799,6 +1799,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     });
     const todayPlacedIndexes = new Set(todayPlacement.placements.map((item) => item.sessionIndex));
     const todayPlacedSessions = plan.sessions.filter((session) => todayPlacedIndexes.has(session.index));
+    // Without declared clock windows, retain the legacy study-minute plan as
+    // usable but explicitly unslotted work. Never invent start times.
+    const todayClockAvailabilityUnknown = todayPlacement.status === "availability-unknown";
+    const todaySessionsToSave = todayClockAvailabilityUnknown ? plan.sessions : todayPlacedSessions;
+    const todayDeferralByIndex = new Map(
+      todayPlacement.deferred.map((item) => [item.sessionIndex, item])
+    );
     const todayAssignedItemIds = todayPlacedSessions.flatMap((session) =>
       session.items.map((item) => String(item.id))
     );
@@ -1925,10 +1932,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const todayPlacementByIndex = new Map(
       todayPlacement.placements.map((slot) => [slot.sessionIndex, slot])
     );
-    const sessionSaveEntries = todayPlacedSessions.map((planSession) => ({
+    const sessionSaveEntries = todaySessionsToSave.map((planSession) => ({
       planSession,
       dayPlan: { ...plan, sessionPlacement: todayPlacement },
-      placement: todayPlacementByIndex.get(planSession.index),
+      placement: todayPlacementByIndex.get(planSession.index) || null,
+      deferral: todayDeferralByIndex.get(planSession.index) || null,
       dateKey: todayKey,
       availabilityDay: availabilitySnapshot.today,
       sourceSnapshot,
@@ -1940,6 +1948,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         planSession: entry.session,
         dayPlan: entry.dayPlan,
         placement: entry.placement,
+        deferral: null,
         dateKey: entry.day.dateKey,
         availabilityDay: entry.day,
         sourceSnapshot: entry.dayPlan.sourceSnapshot,
@@ -1988,9 +1997,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     const todayDaySummary = {
       dateKey: todayKey,
-      status: todayPlacement.deferred.length
-        ? todayPlacement.placements.length ? "partially-placed" : "none-placed"
-        : "all-placed",
+      status: todayPlacement.status === "availability-unknown"
+        ? "availability-unknown"
+        : todayPlacement.status === "availability-blocked"
+          ? "availability-blocked"
+          : todayPlacement.deferred.length
+            ? todayPlacement.placements.length ? "partially-placed" : "none-placed"
+            : "all-placed",
       hardAvailableMs: availabilitySnapshot.today.hardAvailableMs,
       dailyStudyBudgetMs: plan.dailyStudyBudgetMs,
       selectedWorkloadTargetMs: plan.selectedWorkloadTargetMs,
@@ -2012,7 +2025,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       unestimatedCount: plan.unestimated.length
     };
     const allPlacedSessions = [
-      ...todayPlacedSessions,
+      ...todaySessionsToSave,
       ...horizonPlan.entries.map((entry) => entry.session)
     ];
     const allPlacements = [
@@ -2021,7 +2034,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ];
     plan.horizonDayPlans = [todayDaySummary, ...horizonPlan.daySummaries];
     plan.horizonPlanningPolicyVersion = horizonPlan.policyVersion;
-    plan.horizonEstimatedStudyMs = allPlacements.reduce((sum, item) => sum + item.durationMs, 0);
+    plan.horizonEstimatedStudyMs = allPlacedSessions.reduce(
+      (sum, session) => sum + Math.max(0, Number(session.estimatedStudyMs) || 0), 0
+    );
     plan.sessions = allPlacedSessions;
     plan.breaks = [
       ...plan.breaks.filter((item) => todayPlacedIndexes.has(item.afterSessionIndex)),
@@ -2031,9 +2046,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.unestimated = [...unestimatedByItem.values()];
     plan.sessionPlacement = {
       policyVersion: plan.sessionPlacement?.policyVersion ?? todayPlacement.policyVersion,
-      status: sessionDeferralRows.length
-        ? allPlacements.length ? "partially-placed" : "none-placed"
-        : allPlacements.length ? "all-placed" : "no-sessions",
+      status: todayClockAvailabilityUnknown && !allPlacements.length
+        ? "availability-unknown"
+        : sessionDeferralRows.length
+          ? allPlacements.length ? "partially-placed" : "none-placed"
+          : allPlacements.length ? "all-placed" : "no-sessions",
       dateKey: todayKey,
       timeZone: availabilitySnapshot.timeZone,
       placements: allPlacements,
@@ -2068,6 +2085,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         planSession,
         dayPlan: sessionPlan,
         placement: sessionSlot,
+        deferral: sessionDeferral,
         dateKey: sessionDateKey,
         availabilityDay: sessionAvailabilityDay,
         sourceSnapshot: sessionSourceSnapshot,
@@ -2088,11 +2106,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             examScope,
             sessionPlacement: {
               policyVersion: sessionPlan.sessionPlacement.policyVersion,
-              status: sessionPlan.sessionPlacement.status,
+              status: sessionSlot ? "placed" : sessionDeferral ? "deferred" : "availability-unknown",
               dateKey: sessionDateKey,
               timeZone: sessionPlan.sessionPlacement.timeZone,
               slot: sessionSlot || null,
-              deferred: null
+              deferred: sessionDeferral ? { ...sessionDeferral } : null
             },
             planningInputs: {
               activityMode,
