@@ -406,8 +406,10 @@ function actionSpecificPriorityFactors(decision, action, weights = {}) {
       value: matched,
       weight,
       contribution: matched ? weight : 0,
-      reason: matched
-        ? factor.reason
+      reason: matched && factor.name === "futureObligation" && action.reactivationRecommended
+        ? "This exact practice action fulfils an active, evidence-backed reactivation obligation."
+        : matched
+          ? factor.reason
         : factor.value
           ? "This target-level signal does not apply to this particular practice action."
           : factor.reason
@@ -1029,12 +1031,12 @@ export function buildMixedLearningSessionPlan({
       examFocusBonus,
       futureObligationBonus,
       note: "The shared target/action resolver now sets the primary candidate order. Its weighted target factors rank learning targets, matching action fit resolves practice options, and the existing activity-native ranking is only a tie-breaker/fallback. Native Memory and exam scores remain separate.",
-      targetAwarePriorityPolicyVersion: targetPriority?.policyVersion ?? null,
-      targetAwarePriorityAffectsOrdering: targetPriority?.affectsSessionOrdering === true,
-      targetAwareLinkedCandidateCount: targetPriority?.linkedCandidateCount ?? 0,
+      targetPriorityPolicyVersion: targetPriority?.policyVersion ?? null,
+      targetPriorityAffectsOrdering: targetPriority?.affectsSessionOrdering === true,
+      targetLinkedCandidateCount: targetPriority?.linkedCandidateCount ?? 0,
       targetLifecyclePolicyVersion: targetLifecycleShadow?.policyVersion ?? null,
       targetLifecycleAffectsScheduling: reactivationObligationPolicy.obligationCount > 0,
-      targetLifecycleDirectlyOrdersCandidates: targetPriority?.affectsSessionOrdering === true,
+      targetLifecycleContributesToPriority: reactivationObligationPolicy.obligationCount > 0,
       reactivationObligationPolicyVersion: reactivationObligationPolicy.policyVersion,
       reactivationObligationsAffectCandidateEligibility: true,
       dailyWorkloadEnvelopePolicyVersion: workloadEnvelope.policyVersion,
