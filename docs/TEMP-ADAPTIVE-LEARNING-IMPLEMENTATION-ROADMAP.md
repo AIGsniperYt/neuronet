@@ -757,6 +757,7 @@ This is a central original algorithmic objective; it must not be displaced indef
 
 - [x] Build a learner-controlled session experience through the dedicated Scheduler/learning-controller boundary.
 - [x] Carry active reactivation obligations into saved session manifests and future-obligation history, including source evidence references, target/dimension, trigger identity and question part/version where applicable.
+- [x] Make session retention idempotent across first-pass recording, failed bounded repair and stopping; the same target/trigger/practice obligation is stored once, while distinct triggers remain distinct.
 - [x] Recompute lifecycle state from canonical evidence on later planning passes and retire only the matching reactivation trigger; preserve satisfied history instead of rewriting the original session.
 - [x] Preserve subject/selected exam scope, planning constraints and session manifests with stable item references.
 - [x] Launch the exact Memory card, Memory analysis item or exam question in its owning tool and correlate its evidence by session ID/target ID.
