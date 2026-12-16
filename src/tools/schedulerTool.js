@@ -1780,7 +1780,36 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               })),
               fixedEventCount: availabilitySnapshot.today.fixedEventCount,
               overlappingFixedEvents: availabilitySnapshot.today.overlappingFixedEvents.map((item) => ({ ...item })),
-              exclusions: availabilitySnapshot.exclusions.filter((item) => item.dateKey === todayKey)
+              exclusions: availabilitySnapshot.exclusions.filter((item) => item.dateKey === todayKey),
+              horizonDays: availabilitySnapshot.horizonDays,
+              horizon: availabilitySnapshot.days.map((day) => ({
+                dateKey: day.dateKey,
+                availabilityDeclared: day.availabilityDeclared,
+                availabilityMs: day.availabilityMs,
+                hardBlockedMs: day.hardBlockedMs,
+                hardAvailableMs: day.hardAvailableMs,
+                weeklyWindows: day.availabilityWindows.map((interval) => ({
+                  sourceId: interval.sourceId,
+                  startAt: interval.startAt,
+                  endAt: interval.endAt,
+                  durationMs: interval.durationMs
+                })),
+                confirmedFixedEvents: day.fixedEvents.map((interval) => ({
+                  sourceId: interval.sourceId,
+                  title: interval.label,
+                  startAt: interval.startAt,
+                  endAt: interval.endAt,
+                  durationMs: interval.durationMs
+                })),
+                freeIntervals: day.freeIntervals.map((interval) => ({
+                  startAt: interval.startAt,
+                  endAt: interval.endAt,
+                  durationMs: interval.durationMs,
+                  windowSourceIds: [...interval.windowSourceIds]
+                })),
+                overlappingFixedEvents: day.overlappingFixedEvents.map((item) => ({ ...item })),
+                exclusions: availabilitySnapshot.exclusions.filter((item) => item.dateKey === day.dateKey)
+              }))
             },
             commitmentWorkloadSummary: {
               policyVersion: plan.commitmentWorkload?.policyVersion ?? null,
