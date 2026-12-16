@@ -28,6 +28,7 @@ function response(type, overrides = {}) {
     policyVersion: 1,
     suggestedDurationMs: 20 * 60_000,
     deferredUntil: null,
+    completedChildIds: [],
     ...overrides
   };
 }
@@ -61,12 +62,30 @@ export async function run() {
     ]), /unique IDs/);
   });
 
-  check("opened and dismissed responses suppress repeats for the same local day only", () => {
-    for (const type of ["opened", "dismissed"]) {
-      const events = [response(type)];
-      assert.equal(isTaskSuggestionSuppressedOnDate({ schedulerSuggestionEvents: events }, "2026-12-16"), true);
-      assert.equal(isTaskSuggestionSuppressedOnDate({ schedulerSuggestionEvents: events }, "2026-12-17"), false);
-    }
+  check("opened responses cool down for two days unless checklist progress occurs", () => {
+    const events = [response("opened")];
+    const task = { schedulerSuggestionEvents: events, checklist: [{ id: "step-a", done: false }] };
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "2026-12-16"), true);
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "2026-12-17"), true);
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "2026-12-18"), false);
+    const progressed = {
+      ...task,
+      checklist: [{ id: "step-a", done: false }, { id: "step-b", done: true }]
+    };
+    assert.equal(isTaskSuggestionSuppressedOnDate(progressed, "2026-12-17"), false);
+  });
+
+  check("dismissed responses cool down for three days unless checklist progress occurs", () => {
+    const events = [response("dismissed")];
+    const task = { schedulerSuggestionEvents: events, checklist: [{ id: "step-a", done: false }] };
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "2026-12-17"), true);
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "2026-12-18"), true);
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "2026-12-19"), false);
+    const progressed = {
+      ...task,
+      checklist: [{ id: "step-a", done: true }]
+    };
+    assert.equal(isTaskSuggestionSuppressedOnDate(progressed, "2026-12-17"), false);
   });
 
   check("deferred responses suppress until the learner-selected return date", () => {
@@ -74,6 +93,14 @@ export async function run() {
     assert.equal(isTaskSuggestionSuppressedOnDate({ schedulerSuggestionEvents: events }, "2026-12-16"), true);
     assert.equal(isTaskSuggestionSuppressedOnDate({ schedulerSuggestionEvents: events }, "2026-12-17"), true);
     assert.equal(isTaskSuggestionSuppressedOnDate({ schedulerSuggestionEvents: events }, "2026-12-18"), false);
+  });
+
+  check("completed-child snapshot is normalised and validates unique child IDs", () => {
+    const event = response("opened", { completedChildIds: ["child-1", "child-2"] });
+    assert.deepEqual(normalizeTaskSuggestionResponseEvents([event])[0].completedChildIds, ["child-1", "child-2"]);
+    assert.throws(() => normalizeTaskSuggestionResponseEvents([
+      response("opened", { completedChildIds: ["child-1", "child-1"] })
+    ]), /completed-child snapshot is invalid/);
   });
 
   check("new responses append without changing previous response evidence", () => {
