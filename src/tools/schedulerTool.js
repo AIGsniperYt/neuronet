@@ -6,6 +6,8 @@ import {
   rebuildRetentionCalibrationStates
 } from "./retentionCalibrationHistory.js";
 import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
+import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
+import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import {
   createLearningSession,
   startLearningSession,
@@ -743,6 +745,27 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function collectUnresolvedFutureObligations(subject, activityMode, examScope) {
     const includeMemory = activityMode !== "exam-only";
+    const lifecycleProjection = state.learningTargets.length
+      ? projectLearningTargetEvidence({
+          targets: state.learningTargets,
+          links: state.learningTargetLinks,
+          memoryEvidence: state.memoryEvidence,
+          examEvidence: state.questionAttempts
+        })
+      : null;
+    const lifecycleSnapshot = lifecycleProjection
+      ? assessLearningTargetLifecycle({
+          targets: state.learningTargets,
+          links: state.learningTargetLinks,
+          evidenceProjection: lifecycleProjection,
+          now: Date.now()
+        })
+      : null;
+    const activeReactivationTriggerIds = new Set(
+      (lifecycleSnapshot?.results || []).flatMap((profile) =>
+        (profile.reactivation?.triggers || []).map((trigger) => String(trigger.id))
+      )
+    );
     const includeExam = activityMode !== "memory-only";
     const obligationsById = new Map();
     let satisfiedCount = 0;
@@ -760,7 +783,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           prefix === "memory" ? (obligation.activity || "memory") : null;
         if (!activity) continue;
 
-        if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
+        if (obligation.reactivationTriggerId) {
+          if (!activeReactivationTriggerIds.has(String(obligation.reactivationTriggerId))) {
+            satisfiedCount += 1;
+            continue;
+          }
+        } else if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
           satisfiedCount += 1;
           continue;
         }
@@ -804,12 +832,35 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           targetId,
           reason: String(obligation.reason || "Unresolved work from an earlier session."),
           createdAt: Number(obligation.createdAt) || 0,
-          sourceSessionId: session.id
+          sourceSessionId: session.id,
+          reactivationTriggerId: obligation.reactivationTriggerId ?? null,
+          reactivationObligationId: obligation.reactivationObligationId ?? null,
+          learningTargetId: obligation.learningTargetId ?? null,
+          dimension: obligation.dimension ?? null,
+          source: obligation.source ?? null,
+          practiceItem: obligation.practiceItem ? { ...obligation.practiceItem } : null,
+          sourceEvidenceReferences: Array.isArray(obligation.sourceEvidenceReferences)
+            ? JSON.parse(JSON.stringify(obligation.sourceEvidenceReferences))
+            : []
         };
         if (!existing) {
           obligationsById.set(itemId, { ...source, sourceSessionIds: [session.id] });
         } else {
           existing.sourceSessionIds = [...new Set([...existing.sourceSessionIds, session.id])];
+          if (source.reactivationTriggerId) {
+            const previous = existing.reactivationObligations || [];
+            const combined = [...previous, {
+              id: source.reactivationObligationId || source.reactivationTriggerId,
+              targetId: source.learningTargetId,
+              triggerId: source.reactivationTriggerId,
+              dimension: source.dimension,
+              source: source.source,
+              practiceItem: source.practiceItem,
+              reason: source.reason,
+              evidenceReferences: source.sourceEvidenceReferences
+            }];
+            existing.reactivationObligations = [...new Map(combined.map((item) => [item.id, item])).values()];
+          }
           if (source.createdAt > existing.createdAt) {
             existing.createdAt = source.createdAt;
             existing.reason = source.reason;
@@ -848,7 +899,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         priorityScore: 0,
         estimatedDurationMs,
         futureObligation: true,
-        futureObligationSources: obligation.sourceSessionIds,
+        futureObligationSources: [
+          ...obligation.sourceSessionIds,
+          ...(obligation.reactivationObligations || []).map((item) => item.triggerId)
+        ],
+        reactivationObligations: obligation.reactivationObligations || [],
         reasons: [{
           code: "future-obligation",
           label: "Unresolved work carried forward from an earlier learning session",
@@ -1024,6 +1079,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
       additionalMemoryCandidates: futureWork.memoryCandidates,
+      allMemoryCards: includeMemory
+        ? state.cards.filter((record) => String(record.deck || "") === subject.key)
+        : [],
+      allMemoryAnalyses: includeMemory
+        ? state.nodes.filter((record) => record.type === "analysis" &&
+            (record.subjectId === subject.id || String(record.subject || "") === subject.key))
+        : [],
       learningTargets: state.learningTargets,
       learningTargetLinks: state.learningTargetLinks,
       questions: includeExam ? state.questions : [],
