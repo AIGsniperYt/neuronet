@@ -540,7 +540,9 @@ export async function run() {
     assert.equal(scheduled[0].reactivationObligations[0].targetId, target.id);
     assert.equal(scheduled[0].reactivationObligations[0].triggerType, "observed-deterioration");
     assert.equal(scheduled[0].reactivationObligations[0].evidenceReferences[0].evidenceId, "reactivation-plan-failure");
-    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "continue-unresolved-work");
+    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "reactivate-target");
+    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.reactivationRecommended, true);
+    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.reactivationReasons.length, 1);
   });
 
   check("exam-part reactivation creates a version-pinned question obligation rather than a Memory repair", () => {
@@ -623,6 +625,8 @@ export async function run() {
     assert.equal(scheduled[0].reactivationObligations[0].dimension, "application");
     assert.equal(scheduled[0].reactivationObligations[0].practiceItem.partId, "part-b");
     assert.equal(scheduled[0].reactivationObligations[0].practiceItem.contentVersion, 2);
+    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.fit, "reactivate-target");
+    assert.equal(result.targetPriorityShadow.decisions[0].recommendedAction.reactivationRecommended, true);
   });
 
   check("Scheduler uses the recommended workload target while keeping optional stretch outside the active plan", () => {
