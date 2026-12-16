@@ -722,7 +722,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 ## Phase 6 — build the dedicated rolling-horizon Scheduler
 
 - [x] Implement Scheduler as a separate first-party tool, not Today/Launchpad; it exists on PR #24's feature branch, not deployed main.
-- [ ] Establish contracts for Todo commitments, assessment dates/deadlines, availability, learning obligations, Timer observations and Mindmap prerequisite/relationship data; keep canonical ownership in the source tools.
+- [x] Add read-only source projections for Todo tasks/date-only deadlines and recurring commitments, aggregate Timer workload observations, and undirected Mindmap associations; preserve canonical ownership and explicitly avoid invented time blocks or inferred prerequisites.
+- [ ] Extend source contracts to assessment dates/deadlines, explicit availability windows, confirmed fixed events and typed/directed prerequisites; keep canonical ownership in the source tools.
 - [ ] Distinguish fixed/confirmed events from recommendations, estimates and provisional forecasts.
 - [x] Allocate current mixed-priority candidates into small finite sessions under a self-reported hard clock-time ceiling and soft session targets.
 - [x] Agree that the full planner must produce both a daily workload envelope (essential floor, recommended target, optional stretch) and multiple small sessions that deliver it.
@@ -731,6 +732,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [ ] Model diminishing returns and sustainable capacity; do not fill all free time or equate availability with cognitive capacity.
 - [ ] Explain why an activity is recommended and how timing, scope, urgency, prerequisites, workload and uncertainty shaped placement.
 - [ ] Keep Scheduler a coordinator; do not turn it into a duplicate task manager, Memory queue or question bank.
+
+**Step A source-adapter checkpoint (16 December 2026):** `src/tools/schedulerSourceAdapter.js` and its pure test suite now provide date-only Todo signals, bounded recurring commitment occurrences, secondary daily Timer aggregates and untyped undirected Mindmap associations. They do not yet schedule tasks, create fixed blocks, interpret generic links as prerequisites or implement the rolling plan. Fresh CI for this latest adapter tranche remains pending. See `docs/SCHEDULER-ROLLING-HORIZON-DESIGN.md` for the source contracts and remaining owner decisions.
 
 **Exit:** Scheduler coordinates a useful, explainable and continuously revisable daily workload and rolling plan using the existing tools.
 
