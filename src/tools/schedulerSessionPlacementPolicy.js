@@ -202,6 +202,10 @@ export function placeSchedulerSessionsAcrossHorizon({
     };
   }).sort((left, right) => left.dateKey.localeCompare(right.dateKey));
 
+  if (new Set(days.map((day) => day.dateKey)).size !== days.length) {
+    throw new RangeError("Availability horizon must contain unique local dates.");
+  }
+
   const placements = [];
   const deferred = [];
   let earliestDayIndex = 0;
