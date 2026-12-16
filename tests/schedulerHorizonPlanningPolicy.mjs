@@ -160,6 +160,17 @@ export async function run() {
     }), /repeated an item already assigned/);
   });
 
+  check("duplicate candidate items within one future day are rejected even when unplaced", () => {
+    assert.throws(() => buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-16",
+      days: [day("2026-12-17", { placeCount: 0 })],
+      buildDayPlan: () => ({
+        sessions: [session(1, "memory:duplicate"), session(2, "memory:duplicate")]
+      }),
+      placeDaySessions: placement
+    }), /within the same date/);
+  });
+
   check("dates are unique and ordered and every planned session has stable item IDs", () => {
     assert.throws(() => buildSchedulerHorizonDayPlans({
       todayDateKey: "2026-12-16",
