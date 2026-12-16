@@ -817,7 +817,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             (freeRows || '<div class="scheduler-empty">No permitted study interval remains today.</div>')
           : '<div class="scheduler-note">Confirmed fixed events exist, but no weekly study-availability windows are configured. The manual study-minutes ceiling remains in use because the system does not know when you are otherwise available.</div>') +
         warnings.map((warning) => '<div class="scheduler-note">' + escapeHtml(warning) + '</div>').join("") +
-        '<div class="scheduler-note">Each placed session occupies one continuous interval; sessions are never split across a fixed event or unavailable gap. Today&#39;s selected work may carry into later declared days when no suitable interval remains today. This does not create additional work or a new future-day workload.</div></article>'
+        '<div class="scheduler-note">Each placed session occupies one continuous interval; sessions are never split across a fixed event or unavailable gap. Every later declared date receives its own candidate selection and workload envelope; items assigned earlier in the horizon are excluded from later dates.</div></article>'
       );
     }
     const futureAvailabilityDays = (availabilitySnapshot?.days || []).slice(1);
