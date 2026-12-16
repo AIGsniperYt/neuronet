@@ -18,9 +18,9 @@ export async function run() {
   const todayKey = "2026-12-16";
   const tomorrowKey = "2026-12-17";
   const tasks = [
-    { id: "task-overdue", title: "Finish notes", dueDate: "2026-12-15", subjectId: "biology" },
+    { id: "task-overdue", title: "Finish notes", dueDate: "2026-12-15", importance: 5, subjectId: "biology" },
     { id: "task-today", title: "Submit worksheet", dueDate: todayKey, subject: "Biology" },
-    { id: "task-future", title: "Read chapter", dueDate: tomorrowKey, subject: "biology" },
+    { id: "task-future", title: "Read chapter", dueDate: tomorrowKey, importance: 7, subject: "biology" },
     { id: "task-unscheduled", title: "Organise folder", subject: "" },
     { id: "task-invalid-date", title: "Check date", dueDate: "tomorrow" },
     { id: "task-completed", title: "Already done", dueDate: todayKey, done: true, subject: "biology" },
@@ -38,6 +38,10 @@ export async function run() {
     assert.equal(result.hardBlockCount, 0);
     const byId = new Map(result.tasks.map((item) => [item.sourceId, item]));
     assert.equal(byId.get("task-overdue").dueState, "overdue");
+    assert.equal(byId.get("task-overdue").importance, 5);
+    assert.equal(byId.get("task-overdue").importanceState, "learner-declared");
+    assert.equal(byId.get("task-future").importance, null);
+    assert.equal(byId.get("task-future").importanceState, "unknown");
     assert.equal(byId.get("task-today").dueState, "today");
     assert.equal(byId.get("task-future").dueState, "upcoming");
     assert.equal(byId.get("task-unscheduled").dueState, "unscheduled");
@@ -216,7 +220,7 @@ export async function run() {
       todayKey,
       endDateKey: tomorrowKey
     });
-    assert.equal(result.policyVersion, 1);
+    assert.equal(result.policyVersion, 2);
     assert.equal(result.todo.tasks[0].source, "todo-task");
     assert.equal(result.commitments.occurrences[0].source, "recurring-commitment");
     assert.equal(result.timer.days[0].source, "timer-daily-aggregate");
