@@ -12,6 +12,7 @@ import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitme
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
+import { normalizeSchedulerAvailability, buildSchedulerAvailabilitySnapshot } from "./schedulerAvailabilityPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -143,6 +144,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getAllPracticeTargetLinks,
     saveLearningSession,
     getLearnerProfile,
+    saveLearnerProfile,
     getMemoryEtaHistory,
     openTool
   } = deps;
@@ -165,6 +167,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     breakAfter: $("schedulerBreakAfter"),
     breakLength: $("schedulerBreakLength"),
     includeStretch: $("schedulerIncludeStretch"),
+    availabilityTimeZone: $("schedulerAvailabilityTimeZone"),
+    availabilityWeekday: $("schedulerAvailabilityWeekday"),
+    availabilityStart: $("schedulerAvailabilityStart"),
+    availabilityEnd: $("schedulerAvailabilityEnd"),
+    availabilityWindowAdd: $("schedulerAvailabilityWindowAdd"),
+    fixedEventTitle: $("schedulerFixedEventTitle"),
+    fixedEventDate: $("schedulerFixedEventDate"),
+    fixedEventStart: $("schedulerFixedEventStart"),
+    fixedEventEnd: $("schedulerFixedEventEnd"),
+    fixedEventDisambiguation: $("schedulerFixedEventDisambiguation"),
+    fixedEventAdd: $("schedulerFixedEventAdd"),
+    availabilityList: $("schedulerAvailabilityList"),
     build: $("schedulerBuild"),
     refresh: $("schedulerRefresh"),
     export: $("schedulerExport"),
@@ -194,6 +208,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     sessions: [],
     retentionCalibrationStates: new Map(),
     retentionCalibrationDiagnostics: null,
+    learnerProfile: null,
+    schedulerAvailability: null,
     selectedSubjectId: String(context.subjectId || ""),
     currentSessionId: null,
     latestPlan: null,
