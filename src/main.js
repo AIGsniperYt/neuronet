@@ -310,6 +310,7 @@ const tools = {
       getAllQuotes,
       getAllCues,
       getAllTasks,
+      addTask,
       getAllCommitments,
       getTimerHistory: () => timerStore.getHistory(),
       getAllExamQuestions,
