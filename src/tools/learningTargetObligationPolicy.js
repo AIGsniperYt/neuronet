@@ -42,6 +42,7 @@ export function buildLearningTargetReactivationObligations({
   targets = [],
   links = [],
   lifecycleProfiles = [],
+  questions = [],
   now = Date.now()
 } = {}) {
   if (!Array.isArray(targets) || !Array.isArray(links) || !Array.isArray(lifecycleProfiles)) {
@@ -53,6 +54,9 @@ export function buildLearningTargetReactivationObligations({
   }
 
   const graph = indexLearningTargets(targets, links);
+  const questionsById = new Map((Array.isArray(questions) ? questions : [])
+    .filter((question) => question?.id)
+    .map((question) => [String(question.id), question]));
   const profilesById = new Map(lifecycleProfiles.map((profile) => [profile.targetId, profile]));
   const obligations = new Map();
   const exclusions = [];
@@ -91,6 +95,19 @@ export function buildLearningTargetReactivationObligations({
         : null;
 
       const matchingLinks = linkedPractice.filter((link) => {
+        if (link.practiceItem.kind === "exam-question" &&
+            link.practiceItem.contentVersion != null) {
+          const question = questionsById.get(link.practiceItem.id);
+          if (question && Number(question.contentVersion || 1) !== link.practiceItem.contentVersion) {
+            exclusions.push({
+              targetId: target.id,
+              triggerId,
+              practiceItem: { ...link.practiceItem },
+              reason: "The reactivation link refers to an older question content version."
+            });
+            return false;
+          }
+        }
         if (!allowedKeys) return true;
         const item = link.practiceItem;
         const exact = [item.kind, item.id, item.partId || "",
