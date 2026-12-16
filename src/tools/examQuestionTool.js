@@ -468,6 +468,14 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     return memoryItemLabel(item.id.slice("memory:".length));
   }
 
+  function mixedEssentialDescription(item) {
+    const decision = item?.decisionInputs?.essentialWorkClassification;
+    if (!decision) return "";
+    const label = decision.essential === true ? "Essential" : "Discretionary";
+    const reasons = Array.isArray(decision.reasons) ? decision.reasons.join(" ") : "";
+    return '<p><strong>' + label + '</strong> · ' + esc(reasons) + "</p>";
+  }
+
   function renderMixedSessionPreview() {
     if (!el.mixedPlanList || !el.mixedPlanSummary) return;
     const plan = state.mixedPlan;
@@ -481,6 +489,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     const sessionCount = plan.sessions.length;
     const parts = [
       plan.candidateCounts.scheduledItems + " items scheduled",
+      (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
+        (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
       sessionCount + " " + (sessionCount === 1 ? "session" : "sessions"),
       "~" + minuteLabel(plan.estimatedStudyMs) + " study",
       "from " + minuteLabel(plan.dailyStudyBudgetMs) + " available"
@@ -500,6 +510,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           <strong>${esc(mixedPlanItemLabel(item))}</strong>
           <span>${esc(item.kind)} · ~${esc(minuteLabel(item.estimatedDurationMs))}</span>
           <p>${esc(item.selectionReason)}</p>
+          ${mixedEssentialDescription(item)}
         </div>
       `).join("");
       const warning = session.overTarget
@@ -534,6 +545,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
                 : memoryItemLabel(item.sourceId))}</strong>
               <span>${esc(item.activity)} · no trustworthy per-item duration yet</span>
               <p>${esc(item.selectionReason || item.reason)}</p>
+              ${mixedEssentialDescription(item)}
             </div>
           `).join("")}
         </section>
@@ -550,6 +562,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
                 ? mixedPlanItemLabel({ id: item.id })
                 : memoryItemLabel(item.id.replace(/^memory:/, "")))}</strong>
               <span>Deferred · remaining daily study budget is insufficient</span>
+              ${mixedEssentialDescription(item)}
             </div>
           `).join("")}
         </section>
