@@ -362,6 +362,115 @@ export async function run() {
     assert.equal(result.targetPriority.candidateOrdering[0].candidateId, actualOrder[0]);
   });
 
+  check("due priority applies only to the exact due action, not every action linked to its target", () => {
+    const target = createLearningTargetRecord({
+      id: "biology:action-specific-due",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Active transport"
+    }, { now: 1 });
+    const dueLink = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: { kind: "memory-card", id: "due-action-card" },
+      relationship: "practises",
+      dimension: "retrieval"
+    }, { now: 2 });
+    const laterLink = createPracticeTargetLink({
+      targetId: target.id,
+      practiceItem: { kind: "memory-card", id: "later-action-card" },
+      relationship: "practises",
+      dimension: "retrieval"
+    }, { now: 3 });
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        {
+          id: "due-action-card",
+          kind: "flashcard",
+          estimatedDurationMs: minute,
+          dueAt: 1000,
+          priorityScore: 1,
+          selectionReason: "Due card."
+        },
+        {
+          id: "later-action-card",
+          kind: "flashcard",
+          estimatedDurationMs: minute,
+          dueAt: 9999999999999,
+          priorityScore: 999,
+          selectionReason: "Not-yet-due card."
+        }
+      ],
+      learningTargets: [target],
+      learningTargetLinks: [dueLink, laterLink],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const rows = result.targetPriority.candidateOrdering;
+    const due = rows.find((row) => row.candidateId === "memory:due-action-card");
+    const later = rows.find((row) => row.candidateId === "memory:later-action-card");
+    assert.equal(due.priorityScore, 55);
+    assert.equal(later.priorityScore, 0);
+    assert.equal(due.factors.find((factor) => factor.name === "due").value, true);
+    assert.equal(later.factors.find((factor) => factor.name === "due").value, false);
+    const actualOrder = result.sessions.flatMap((session) => session.items.map((item) => item.id));
+    assert.equal(actualOrder[0], "memory:due-action-card");
+  });
+
+  check("a practice item linked to several targets is ranked once using its strongest matching action", () => {
+    const firstTarget = createLearningTargetRecord({
+      id: "biology:shared-target-a",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Osmosis"
+    }, { now: 1 });
+    const secondTarget = createLearningTargetRecord({
+      id: "biology:shared-target-b",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Water potential"
+    }, { now: 2 });
+    const links = [firstTarget, secondTarget].map((target, index) =>
+      createPracticeTargetLink({
+        targetId: target.id,
+        practiceItem: { kind: "memory-card", id: "shared-memory-card" },
+        relationship: "practises",
+        dimension: "retrieval"
+      }, { now: index + 3 })
+    );
+    const memoryEvidence = [{
+      id: "shared-memory-failure",
+      occurredAt: 4000,
+      target: { kind: "card", id: "shared-memory-card" },
+      action: { type: "retrieval" },
+      outcome: { grade: "didnt_know" }
+    }];
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "shared-memory-card",
+        kind: "flashcard",
+        estimatedDurationMs: minute,
+        priorityScore: 10
+      }],
+      memoryEvidence,
+      learningTargets: [firstTarget, secondTarget],
+      learningTargetLinks: links,
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const scheduled = result.sessions.flatMap((session) => session.items);
+    assert.deepEqual(scheduled.map((item) => item.id), ["memory:shared-memory-card"]);
+    assert.equal(result.targetPriority.candidateOrdering.length, 1);
+    assert.deepEqual(
+      result.targetPriority.candidateOrdering[0].targetIds.sort(),
+      [firstTarget.id, secondTarget.id].sort()
+    );
+    assert.equal(result.targetPriority.candidateOrdering[0].priorityScore, 30);
+  });
+
   check("Scheduler applies evidence-backed lifecycle reactivation through the shared candidate priority", () => {
     const now = Date.now();
     const target = createLearningTargetRecord({
