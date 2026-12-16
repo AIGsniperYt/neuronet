@@ -55,6 +55,75 @@ function requireText(value, field) {
   return normalized;
 }
 
+const WORK_EVENT_TYPES = new Set(["started", "stopped", "confirmed", "adjusted", "interrupted"]);
+
+function normalizeWorkEvent(input, intervalId, index) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new TypeError("workIntervals[" + intervalId + "].events[" + index + "] must be an object.");
+  }
+  const type = text(input.type);
+  if (!WORK_EVENT_TYPES.has(type)) {
+    throw new TypeError("workIntervals[" + intervalId + "].events[" + index + "].type is unsupported.");
+  }
+  const event = {
+    id: text(input.id) || intervalId + ":event:" + index,
+    type,
+    occurredAt: timestamp(input.occurredAt, "work interval event occurredAt")
+  };
+  if (input.rawElapsedMs != null) {
+    event.rawElapsedMs = nonNegativeDuration(input.rawElapsedMs, "work interval event rawElapsedMs");
+  }
+  if (input.confirmedDurationMs != null) {
+    event.confirmedDurationMs = positiveDuration(input.confirmedDurationMs, "work interval event confirmedDurationMs");
+  }
+  if (text(input.note)) event.note = text(input.note);
+  if (text(input.reason)) event.reason = text(input.reason);
+  return event;
+}
+
+function legacyWorkEvents(interval) {
+  const events = [{
+    id: interval.id + ":legacy:started",
+    type: "started",
+    occurredAt: interval.startedAt
+  }];
+  if (interval.stoppedAt !== null) {
+    events.push({
+      id: interval.id + ":legacy:stopped",
+      type: "stopped",
+      occurredAt: interval.stoppedAt,
+      ...(interval.rawElapsedMs === null ? {} : { rawElapsedMs: interval.rawElapsedMs })
+    });
+  }
+  if (interval.confirmedAt !== null) {
+    events.push({
+      id: interval.id + ":legacy:" + interval.status,
+      type: interval.status === "adjusted" ? "adjusted" : "confirmed",
+      occurredAt: interval.confirmedAt,
+      confirmedDurationMs: interval.confirmedDurationMs,
+      ...(interval.correctionNote ? { note: interval.correctionNote } : {})
+    });
+  }
+  if (interval.interruptedAt !== null) {
+    events.push({
+      id: interval.id + ":legacy:interrupted",
+      type: "interrupted",
+      occurredAt: interval.interruptedAt,
+      ...(interval.rawElapsedMs === null ? {} : { rawElapsedMs: interval.rawElapsedMs }),
+      ...(interval.interruptionReason ? { reason: interval.interruptionReason } : {})
+    });
+  }
+  return events;
+}
+
+function appendWorkEvent(interval, event) {
+  const events = Array.isArray(interval.events) ? interval.events : [];
+  return [...events, normalizeWorkEvent({
+    ...event,
+    id: event.id || interval.id + ":" + event.type + ":" + (events.length + 1)
+  }, interval.id, events.length)];
+}
+
 function normalizeWorkInterval(input, index) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("workIntervals[" + index + "] must be an object.");
@@ -86,9 +155,9 @@ function normalizeWorkInterval(input, index) {
     throw new TypeError("A confirmed interval requires raw and learner-confirmed durations.");
   }
 
-  return {
+  const interval = {
     id,
-    policyVersion: TASK_WORK_INTERVAL_POLICY_VERSION,
+    policyVersion: Number(input.policyVersion) || TASK_WORK_INTERVAL_POLICY_VERSION,
     startedAt,
     stoppedAt,
     rawElapsedMs,
@@ -100,6 +169,10 @@ function normalizeWorkInterval(input, index) {
     interruptionReason: text(input.interruptionReason),
     correctionNote: text(input.correctionNote)
   };
+  interval.events = Array.isArray(input.events)
+    ? input.events.map((event, eventIndex) => normalizeWorkEvent(event, id, eventIndex))
+    : legacyWorkEvents(interval);
+  return interval;
 }
 
 export function createTaskChecklistItem(input, { now = Date.now(), id } = {}) {
@@ -221,7 +294,12 @@ export function startTaskChecklistWork(checklist, childId, {
         confirmedAt: null,
         interruptedAt: null,
         interruptionReason: "",
-        correctionNote: ""
+        correctionNote: "",
+        events: [{
+          id: intervalId + ":started",
+          type: "started",
+          occurredAt: startedAt
+        }]
       }]
     };
   }, now);
@@ -249,7 +327,12 @@ export function stopTaskChecklistWork(checklist, childId, {
           ...entry,
           stoppedAt,
           rawElapsedMs,
-          status: "pending-confirmation"
+          status: "pending-confirmation",
+          events: appendWorkEvent(entry, {
+            type: "stopped",
+            occurredAt: stoppedAt,
+            rawElapsedMs
+          })
         }
       : entry);
     return { ...item, updatedAt: stoppedAt, workIntervals };
@@ -282,7 +365,13 @@ export function confirmTaskChecklistWork(checklist, childId, {
         confirmedDurationMs: confirmedDuration,
         confirmedAt,
         status,
-        correctionNote: text(correctionNote)
+        correctionNote: text(correctionNote),
+        events: appendWorkEvent(interval, {
+          type: status,
+          occurredAt: confirmedAt,
+          confirmedDurationMs: confirmedDuration,
+          note: text(correctionNote)
+        })
       };
     });
     if (!found) throw new Error("Work interval not found: " + targetId);
@@ -315,7 +404,13 @@ export function markTaskChecklistWorkInterrupted(checklist, childId, {
           confirmedDurationMs: null,
           confirmedAt: null,
           interruptedAt,
-          interruptionReason: text(reason) || "learner-marked-interrupted"
+          interruptionReason: text(reason) || "learner-marked-interrupted",
+          events: appendWorkEvent(interval, {
+            type: "interrupted",
+            occurredAt: interruptedAt,
+            rawElapsedMs: interval.rawElapsedMs,
+            reason: text(reason) || "learner-marked-interrupted"
+          })
         });
     return { ...item, updatedAt: interruptedAt, workIntervals };
   }, now);
@@ -340,7 +435,12 @@ export function recoverInterruptedTaskChecklist(checklist, { now = Date.now() } 
           confirmedDurationMs: null,
           confirmedAt: null,
           interruptedAt: recoveredAt,
-          interruptionReason: "app-reopened-before-the-work-interval-was-stopped"
+          interruptionReason: "app-reopened-before-the-work-interval-was-stopped",
+          events: appendWorkEvent(interval, {
+            type: "interrupted",
+            occurredAt: recoveredAt,
+            reason: "app-reopened-before-the-work-interval-was-stopped"
+          })
         }),
     updatedAt: item.workIntervals.some((interval) => interval.status === "active")
       ? recoveredAt
