@@ -1067,3 +1067,14 @@ Regression scenarios cover stable observations, volatile observations, one isola
 **Verification:** frontend workflow #869 / run `49887201832` passed with **1,121 assertions, 0 failures**. Micro-session policy: 15 passed; daily workload envelope: 14 passed; mixed-learning policy: 21 passed; allocation simulations: 10 passed. IndexedDB recovery/cross-tab checks and both authenticated browser acceptance steps passed. Qt workflow #646 / run `49887201741` passed Debian package builds on Ubuntu 24.04 and 26.04.
 
 **Boundary:** the estimator measures dispersion among days with recorded learning activity, not historical free time or unrecorded days off. It cannot explain why a day was unusual and does not establish that answer-phase time is a validated complete measure of learning capacity. Multi-day disruption, calendar availability, alternative estimators and longitudinal validation remain open.
+
+
+## Essential-work classifier checkpoint — 16 December 2026
+
+Implemented src/tools/essentialWorkPolicy.js v1 and integrated it into the mixed planner before resolveDailyWorkloadEnvelope and buildMicroSessionPlan. The existing essential-first allocator remains the packing boundary; the new classifier supplies its trusted labels.
+
+Rules: carried-forward unfinished work remains essential; explicit source/caller labels are honoured; high-importance Memory reviews become essential only when their review is due/overdue; and high importance plus a confirmed assessment/deadline date due today/overdue qualifies when such a producer supplies that date. A normal due review, a future date, or an exam-question dueAt by itself does not promote work. Missing/invalid importance and deadline values remain unknown. An explicit caller override is supported, but no per-item override control is yet exposed in Scheduler.
+
+Scheduler now displays essential/discretionary classification and its rationale across scheduled, deferred and unestimated candidates. Saved session planning context retains classifier version, counts and per-candidate reasons/signals. Essential demand beyond the hard availability limit is still shown as unmet by the existing envelope.
+
+**Source boundary:** the integrated live rule presently activates for explicit Memory importance (4–5) paired with a due/overdue SRS review and for saved future obligations. Canonical exam-question records do not yet carry assessment dates, and Todo deadline projections remain advisory only. Do not mark full deadline/prerequisite/importance resolution complete on that basis.
