@@ -33,11 +33,21 @@
     .scheduler-current-item h3 { margin:0 0 7px; font-size:var(--text-base); }
     .scheduler-current-item p { margin:0; white-space:pre-wrap; line-height:1.55; }
     .scheduler-evidence { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .scheduler-workload-bands { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:10px 0; }
+    .scheduler-workload-band { min-width:0; border:1px solid var(--glass-border); border-radius:10px; padding:11px; background:rgba(var(--overlay-rgb),.025); }
+    .scheduler-workload-band.is-selected { border-color:var(--accent); background:rgba(var(--accent-rgb),.06); }
+    .scheduler-workload-band span { display:block; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-workload-band strong { display:block; margin:5px 0; font-size:var(--text-base); }
+    .scheduler-workload-band p { margin:0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.45; }
+    .scheduler-stretch-choice { display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:11px; border:1px solid var(--glass-border); border-radius:10px; cursor:pointer; }
+    .scheduler-stretch-choice input { width:18px; height:18px; margin:2px 0 0; accent-color:var(--accent); }
+    .scheduler-stretch-choice span { display:grid; gap:3px; }
+    .scheduler-stretch-choice small { color:var(--text-muted); line-height:1.45; }
     .scheduler-empty { color:var(--text-muted); padding:14px 0; font-size:var(--text-sm); }
     @media(max-width:680px) {
       .scheduler-tool { padding:14px; }
       .scheduler-header { display:block; }
-      .scheduler-grid,.scheduler-evidence { grid-template-columns:1fr; }
+      .scheduler-grid,.scheduler-evidence,.scheduler-workload-bands { grid-template-columns:1fr; }
     }
   </style>
 
@@ -90,6 +100,13 @@
         <input id="schedulerBreakLength" type="number" min="1" step="1" placeholder="e.g. 10">
       </label>
     </div>
+    <label class="scheduler-stretch-choice">
+      <input id="schedulerIncludeStretch" type="checkbox">
+      <span>
+        <strong>Include optional stretch when eligible</strong>
+        <small>Off by default. This only extends the recommended target when stable history, remaining useful work, readiness, diminishing returns and your available-time ceiling all permit it.</small>
+      </span>
+    </label>
     <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Productive-capacity calibration will become more personalised as NeuroNet accumulates reliable daily-work history.</p>
     <div class="scheduler-actions">
       <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build my learning plan</button>
