@@ -27,6 +27,7 @@ import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.m
 import { run as runDailyWorkloadScenarioMatrix } from "./dailyWorkloadScenarioMatrix.mjs";
 import { run as runDailyWorkloadSelectionPolicy } from "./dailyWorkloadSelectionPolicy.mjs";
 import { run as runTodoEssentialWorkloadPolicy } from "./todoEssentialWorkloadPolicy.mjs";
+import { run as runSchedulerTodoFinishPolicy } from "./schedulerTodoFinishPolicy.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -89,6 +90,7 @@ async function main() {
     { name: "dailyWorkloadScenarioMatrix", fn: runDailyWorkloadScenarioMatrix },
     { name: "dailyWorkloadSelectionPolicy", fn: runDailyWorkloadSelectionPolicy },
     { name: "todoEssentialWorkloadPolicy", fn: runTodoEssentialWorkloadPolicy },
+    { name: "schedulerTodoFinishPolicy", fn: runSchedulerTodoFinishPolicy },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
