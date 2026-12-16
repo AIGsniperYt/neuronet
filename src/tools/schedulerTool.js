@@ -511,6 +511,21 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const byIndex = new Map(savedSessions.map((session) => [session.planSessionIndex, session]));
     const blocks = [];
     const envelope = plan.workloadEnvelope;
+    if (Number(envelope?.unmetEssentialMs) > 0) {
+      blocks.push(
+        '<div class="scheduler-note"><strong>Essential work exceeds available time.</strong> Estimated essential demand is ' +
+        escapeHtml(durationLabel(envelope.essentialDemandMs)) + ", against a hard limit of " +
+        escapeHtml(durationLabel(envelope.hardAvailableMs)) + ". The unresolved difference is " +
+        escapeHtml(durationLabel(envelope.unmetEssentialMs)) +
+        "; essential items that do not fit remain visibly marked rather than silently downgraded.</div>"
+      );
+    }
+    if (Number(envelope?.unestimatedEssentialCount) > 0) {
+      blocks.push(
+        '<div class="scheduler-note">' + envelope.unestimatedEssentialCount +
+        " essential item(s) have no trustworthy duration estimate. They are surfaced separately and are not treated as timed work.</div>"
+      );
+    }
     if (envelope?.hasReliableHistory && envelope.capacityVariabilityRatio != null &&
         envelope.capacityStabilityFactor != null) {
       const variationPercent = Math.round(envelope.capacityVariabilityRatio * 100);
