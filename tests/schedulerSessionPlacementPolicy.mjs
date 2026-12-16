@@ -188,8 +188,8 @@ export async function run() {
       days: [
         {
           dateKey: "2026-12-16", availabilityDeclared: true,
-          availabilityResolutionBlocked: false, hardAvailableMs: 45 * minute,
-          freeIntervals: [{ startAt: base, endAt: base + 45 * minute }]
+          availabilityResolutionBlocked: false, hardAvailableMs: 30 * minute,
+          freeIntervals: [{ startAt: base, endAt: base + 30 * minute }]
         },
         {
           dateKey: "2026-12-17", availabilityDeclared: true,
@@ -264,8 +264,8 @@ export async function run() {
         },
         {
           dateKey: "2026-12-16", availabilityDeclared: true,
-          availabilityResolutionBlocked: false, hardAvailableMs: 30 * minute,
-          freeIntervals: [{ startAt: base, endAt: base + 30 * minute }]
+          availabilityResolutionBlocked: false, hardAvailableMs: 45 * minute,
+          freeIntervals: [{ startAt: base, endAt: base + 45 * minute }]
         }
       ]
     };
