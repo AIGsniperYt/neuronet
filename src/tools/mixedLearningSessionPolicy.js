@@ -6,9 +6,11 @@
 import { resolveDailyStudyBudget, buildMicroSessionPlan } from "./microSessionPolicy.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
+import { estimateCardsMs } from "./sessionEta.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
+import { buildLearningTargetReactivationObligations } from "./learningTargetObligationPolicy.js";
 import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
 
 function finitePositive(value) {
@@ -412,6 +414,115 @@ function buildTargetLifecycleShadow({
   };
 }
 
+function buildReactivationMemoryCandidates({
+  obligations,
+  memoryCards,
+  memoryAnalyses,
+  durationEstimateByItemId,
+  etaHistory
+}) {
+  const cardsById = new Map(memoryCards.map((record) => [String(record.id), record]));
+  const analysesById = new Map(memoryAnalyses.map((record) => [String(record.id), record]));
+  const grouped = new Map();
+  for (const obligation of obligations) {
+    if (obligation.activity !== "memory") continue;
+    const current = grouped.get(obligation.itemId) || [];
+    current.push(obligation);
+    grouped.set(obligation.itemId, current);
+  }
+
+  const candidates = [];
+  for (const [itemId, rows] of grouped) {
+    const sourceId = itemId.startsWith("memory:") ? itemId.slice("memory:".length) : "";
+    if (!sourceId) continue;
+    const card = cardsById.get(sourceId) || null;
+    const analysis = analysesById.get(sourceId) || null;
+    if (!card && !analysis) continue;
+
+    const supplied = durationEstimateByItemId instanceof Map
+      ? durationEstimateByItemId.get(sourceId)
+      : durationEstimateByItemId?.[sourceId];
+    const estimatedDurationMs = finitePositive(supplied) ??
+      (card ? estimateCardsMs({ cards: 1, records: etaHistory }) : null);
+    const triggerIds = [...new Set(rows.map((row) => row.triggerId))].sort();
+    candidates.push({
+      id: sourceId,
+      kind: card ? "flashcard" : "analysis",
+      practiceItem: rows[0].practiceItem,
+      estimatedDurationMs,
+      priorityScore: 0,
+      futureObligation: true,
+      futureObligationSources: triggerIds,
+      reactivationObligations: rows.map((row) => ({ ...row })),
+      reasons: rows.map((row) => ({
+        code: "learning-target-reactivation",
+        label: row.reason,
+        contribution: 0,
+        rawContribution: 0
+      })),
+      decisionInputs: {
+        model: "learning-target-reactivation",
+        policyVersion: 1,
+        targetId: rows[0].targetId,
+        triggerIds,
+        evidenceReferences: rows.flatMap((row) => row.evidenceReferences || []),
+        durationEstimate: {
+          estimatedMs: estimatedDurationMs,
+          source: supplied != null ? "repeated-exact-item-history" :
+            card ? "existing-card-session-pace-prior" : "unavailable"
+        }
+      },
+      selectionReason: rows.map((row) => "Reactivation: " + row.reason).join(" · ")
+    });
+  }
+  return candidates;
+}
+
+function attachReactivationObligations(candidates, obligations, activity) {
+  const prefix = activity === "exam-question" ? "exam-question:" : "memory:";
+  const grouped = new Map();
+  for (const obligation of obligations) {
+    if (obligation.activity !== activity) continue;
+    const rows = grouped.get(obligation.itemId) || [];
+    rows.push(obligation);
+    grouped.set(obligation.itemId, rows);
+  }
+  return candidates.map((candidate) => {
+    const itemId = candidate.id.startsWith(prefix)
+      ? candidate.id
+      : prefix + String(candidate.questionId || candidate.sourceId || candidate.id);
+    const rows = grouped.get(itemId);
+    if (!rows?.length) return candidate;
+    const triggerIds = [...new Set(rows.map((row) => row.triggerId))].sort();
+    return {
+      ...candidate,
+      futureObligation: true,
+      futureObligationSources: [...new Set([
+        ...(candidate.futureObligationSources || []),
+        ...triggerIds
+      ])],
+      reactivationObligations: rows.map((row) => ({ ...row })),
+      selectionReason: [
+        candidate.selectionReason,
+        ...rows.map((row) => "Reactivation: " + row.reason)
+      ].filter(Boolean).join(" · "),
+      decisionInputs: {
+        ...(candidate.decisionInputs && typeof candidate.decisionInputs === "object"
+          ? JSON.parse(JSON.stringify(candidate.decisionInputs))
+          : {}),
+        reactivationObligations: rows.map((row) => ({
+          id: row.id,
+          targetId: row.targetId,
+          triggerId: row.triggerId,
+          dimension: row.dimension,
+          source: row.source,
+          evidenceReferences: row.evidenceReferences
+        }))
+      }
+    };
+  });
+}
+
 function classifyExamCandidates(candidates) {
   const scheduled = [];
   const unestimated = [];
@@ -460,6 +571,8 @@ export function buildMixedLearningSessionPlan({
   memoryDurationEstimateByItemId = {},
   memoryEvidence = [],
   additionalMemoryCandidates = [],
+  allMemoryCards = null,
+  allMemoryAnalyses = null,
   questions = [],
   attempts = [],
   examScope = {},
@@ -508,11 +621,64 @@ export function buildMixedLearningSessionPlan({
     : memoryCandidates;
   const baseMemory = normalizeMemoryCandidates(selectedMemoryCandidates);
   const additionalMemory = normalizeMemoryCandidates(additionalMemoryCandidates);
-  const memory = mergeMemoryCandidateSets(baseMemory, additionalMemory);
+  let memory = mergeMemoryCandidateSets(baseMemory, additionalMemory);
   if (!Array.isArray(questions)) {
     throw new TypeError("questions must be an array.");
   }
-  const examCandidates = questions.length
+  const targetEvidenceProjection = learningTargets.length
+    ? (learningTargetEvidenceProjection || projectLearningTargetEvidence({
+        targets: learningTargets,
+        links: learningTargetLinks,
+        memoryEvidence,
+        examEvidence: attempts
+      }))
+    : null;
+  const targetLifecycleShadow = buildTargetLifecycleShadow({
+    targets: learningTargets,
+    links: learningTargetLinks,
+    suppliedProjection: targetEvidenceProjection,
+    reactivationSignals: learningTargetReactivationSignals,
+    now,
+    thresholds: learningTargetLifecycleThresholds
+  });
+  const activeLifecycleProfiles = targetLifecycleShadow?.profiles || [];
+  const reactivationObligationPolicy = targetLifecycleShadow
+    ? buildLearningTargetReactivationObligations({
+        targets: learningTargets,
+        links: learningTargetLinks,
+        lifecycleProfiles: activeLifecycleProfiles,
+        questions,
+        now
+      })
+    : {
+        policyVersion: 1,
+        targetCount: 0,
+        triggerCount: 0,
+        obligationCount: 0,
+        obligations: [],
+        exclusions: []
+      };
+
+  const reactivationMemoryCandidates = buildReactivationMemoryCandidates({
+    obligations: reactivationObligationPolicy.obligations,
+    memoryCards: Array.isArray(allMemoryCards) ? allMemoryCards : memoryCards,
+    memoryAnalyses: Array.isArray(allMemoryAnalyses) ? allMemoryAnalyses : memoryAnalyses,
+    durationEstimateByItemId: memoryDurationEstimateByItemId,
+    etaHistory: memoryEtaHistory
+  });
+  if (reactivationMemoryCandidates.length) {
+    const reactivationMemory = normalizeMemoryCandidates(reactivationMemoryCandidates);
+    memory = mergeMemoryCandidateSets(memory, reactivationMemory);
+  }
+
+  const lifecycleQuestionIds = reactivationObligationPolicy.obligations
+    .filter((item) => item.activity === "exam-question")
+    .map((item) => item.practiceItem.id);
+  const combinedFutureQuestionIds = [...new Set([
+    ...futureObligationQuestionIds,
+    ...lifecycleQuestionIds
+  ])];
+  let examCandidates = questions.length
     ? buildExamQuestionCandidates({
         questions,
         attempts,
@@ -520,13 +686,18 @@ export function buildMixedLearningSessionPlan({
         mode: examMode,
         dueAtByQuestion,
         preferredQuestionIds,
-        futureObligationQuestionIds,
+        futureObligationQuestionIds: combinedFutureQuestionIds,
         weights: examWeights,
         thresholds: examThresholds,
         durationEstimateByQuestionId,
         now
       })
     : [];
+  examCandidates = attachReactivationObligations(
+    examCandidates,
+    reactivationObligationPolicy.obligations,
+    "exam-question"
+  );
   const exam = classifyExamCandidates(examCandidates);
 
   const capacityBudget = resolveDailyStudyBudget({
@@ -559,22 +730,6 @@ export function buildMixedLearningSessionPlan({
     capacitySuggestedStudyMs: capacityBudget.suggestedStudyMs,
     suggestedStudyMs: workloadEnvelope.recommendedTargetMs
   };
-  const targetEvidenceProjection = learningTargets.length
-    ? (learningTargetEvidenceProjection || projectLearningTargetEvidence({
-        targets: learningTargets,
-        links: learningTargetLinks,
-        memoryEvidence,
-        examEvidence: attempts
-      }))
-    : null;
-  const targetLifecycleShadow = buildTargetLifecycleShadow({
-    targets: learningTargets,
-    links: learningTargetLinks,
-    suppliedProjection: targetEvidenceProjection,
-    reactivationSignals: learningTargetReactivationSignals,
-    now,
-    thresholds: learningTargetLifecycleThresholds
-  });
   const lifecycleProfilesByTargetId = targetLifecycleShadow
     ? new Map(targetLifecycleShadow.profiles.map((profile) => [profile.targetId, profile]))
     : null;
@@ -624,6 +779,7 @@ export function buildMixedLearningSessionPlan({
     },
     targetPriorityShadow,
     targetLifecycleShadow,
+    reactivationObligationPolicy,
     workloadEnvelope,
     budget,
     memorySelection: memorySelection?.counts || null,
