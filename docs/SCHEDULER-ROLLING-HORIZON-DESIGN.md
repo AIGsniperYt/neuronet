@@ -229,3 +229,26 @@ Verification on `e29be3279174a3ba90554081779ab578c18ba9ac`: frontend workflow #9
 The current Scheduler v1 interface now makes the three daily bands visible alongside the hard availability ceiling. The recommended target remains the default active budget. The learner can explicitly opt into optional stretch through an unchecked-by-default control; that request is honoured only if the daily envelope already reports a positive available stretch after its observed-history, readiness, remaining-useful-demand, diminishing-efficiency and hard-availability gates. The selected band and target, plus the learner's original request, are retained in the saved session planning context.
 
 This is a bounded implementation of learner control and explainability, not the rolling-horizon planner itself. It does not create fixed events, convert date-only Todo deadlines into clock blocks, make untrusted tasks essential, or validate the provisional workload formula. Verification on application/test head `03f442a2338d06d8703829ae064fbecca06021db`: frontend workflow #939 passed 1,180 assertions with zero failures and authenticated browser acceptance; Qt workflow #716 passed Ubuntu 24.04 and 26.04 package builds. The detailed implementation checkpoint is in `docs/ADAPTIVE-LEARNING-IMPLEMENTATION-HANDOFF.md`.
+
+## 11.6 Append-only learner responses to Todo suggestions — 16 December 2026
+
+Scheduler Todo finish cards now offer three explicit responses:
+
+- **Open in Tasks:** append an `opened` event, then navigate to the canonical Task. The Tasks tool clears restrictive filters if necessary, expands the parent and scrolls to the row. It does not start an interval or change task completion.
+- **Defer until tomorrow:** append a `deferred` event with a local-date return key one calendar day later. It does not mutate the due date or checklist state.
+- **Dismiss today:** append a `dismissed` event, suppressing the same suggestion for the remainder of the local day without changing the task.
+
+The event model in `src/tools/taskSuggestionResponseModel.js` only accepts `opened`, `deferred` and `dismissed`. Each event includes a unique ID, positive ordered timestamp, local date, plan ID when present, policy version, optional suggested duration, and a later `deferredUntil` date only for deferrals. Invalid event type/date, duplicate IDs, non-monotonic timestamps and invalid defer dates are rejected.
+
+The history is stored as `schedulerSuggestionEvents` on the canonical Todo task. `src/db.js` normalises it and enforces prefix immutability in both `addTask` and `addTasks`: an existing event cannot be rewritten, truncated or erased by a stale record. Because it is part of the canonical Task object, the event history travels in the ordinary task sync-upsert payload. CI proves local IndexedDB persistence and outbox construction; no live cloud round-trip is claimed by this slice.
+
+The suggestion policy uses the latest response:
+- Opened or dismissed: suppress until the next local date.
+- Deferred: suppress until the event's explicit return date.
+- After the suppression expires, the task can be considered again if it still qualifies under scope, effort and workload gates.
+
+This is response provenance, not a learning outcome: these events are not Memory attempts, exam marks, LearningSession results or Task-completion events. Task data remains canonically owned by Tasks.
+
+Verification on application/test head `6188fb1a6b23508e787f51aa11bd24ffc922da0b`: frontend workflow #994 passed 1,210 assertions with zero failures; Scheduler Todo finish policy 7/7 and response model 6/6. IndexedDB suite passed 73/73, including Task-event persistence/outbox and stale single/bulk update protection. Qt workflow #771 passed Ubuntu 24.04 and 26.04 package builds.
+
+This does **not** complete cross-day fairness. Opened/dismissed tasks may reappear on the following day, and the current lane does not yet measure progress after an opened suggestion or learn from repeated dismissals. The next policy must combine actual checklist progress, remaining work, urgency and importance with response history, without permanently hiding unfinished tasks or rewarding easy work alone.
