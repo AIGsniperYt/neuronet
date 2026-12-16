@@ -54,6 +54,30 @@ export async function run() {
     assert.match(result.note, /must not be added to the plan/);
   });
 
+  check("observed capacity variability dampens optional stretch without changing hard availability", () => {
+    const result = resolveDailyWorkloadEnvelope({
+      capacityBudget: {
+        ...capacityBudget,
+        capacityVariabilityRatio: 0.5,
+        capacityStabilityFactor: 2 / 3
+      },
+      candidates: [
+        candidate("unfinished", 1.5 * minute, { futureObligation: true }),
+        candidate("due-recommended", 5 * minute),
+        candidate("extra-practice", 6 * minute)
+      ]
+    });
+    assert.equal(result.capacityVariabilityRatio, 0.5);
+    assert.equal(result.capacityStabilityFactor, 2 / 3);
+    assert.equal(result.capacityStabilityAdjustmentApplied, true);
+    assert.equal(result.hardAvailableMs, 10 * minute);
+    assert.equal(result.capacityAnchorMs, 8 * minute);
+    assert.equal(result.recommendedTargetMs, 8.4 * minute);
+    assert.equal(result.optionalStretchMs, Math.round(8 * minute * 0.2 * 2 / 3));
+    assert.ok(result.optionalStretchMs < 1.6 * minute);
+    assert.ok(result.reasons.some((reason) => /damped by a stability factor/.test(reason)));
+  });
+
   check("essential work raises the recommended target above the capacity anchor when needed", () => {
     const result = resolveDailyWorkloadEnvelope({
       capacityBudget: {
