@@ -487,7 +487,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.pendingReplanTriggers = state.pendingReplanTriggers.filter((trigger) =>
         !consumedIds.has(trigger.id)
       );
-      renderReplanNotice();
+      // Re-read after the revision is committed. The latest source watermark
+      // is authoritative for deciding whether an event remains outstanding.
+      await loadData();
+      reconcilePendingReplanTriggers();
     } finally {
       state.buildingPlan = false;
       state.expectedInitialSessionSaveIds.clear();
@@ -893,6 +896,40 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       });
       if (trigger) queueSchedulerReplanTrigger(trigger);
     }
+  }
+
+  function reconcilePendingReplanTriggers() {
+    if (!state.pendingReplanTriggers.length) {
+      renderReplanNotice();
+      return;
+    }
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    if (!subject) return;
+    const activityMode = el.activities?.value || "mixed";
+    const examMode = el.examMode?.value || "mixed";
+    const seriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
+    const latest = (state.planRevisions || [])
+      .filter((revision) => revision?.seriesKey === seriesKey && revision.sourceWatermarks)
+      .sort((left, right) =>
+        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
+        String(left.id || "").localeCompare(String(right.id || ""))
+      )[0];
+    if (!latest?.sourceWatermarks) return;
+
+    const current = buildSchedulerSourceWatermarkSnapshot(subject);
+    const changedStores = new Set(
+      compareSchedulerSourceWatermarks(latest.sourceWatermarks, current)
+        .map((entry) => entry.store)
+    );
+    // A queued event is only still actionable when its source has changed
+    // relative to the revision now on disk. This prevents duplicate/late
+    // notifications from re-opening a prompt after a successful rebuild,
+    // while retaining any source change that arrived during the build.
+    state.pendingReplanTriggers = state.pendingReplanTriggers.filter((trigger) =>
+      changedStores.has(trigger.store)
+    );
+    renderReplanNotice();
   }
 
   function sessionFor(id) {
