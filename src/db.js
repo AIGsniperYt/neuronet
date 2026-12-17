@@ -6142,7 +6142,8 @@ export function getAllSchedulerPlanRevisions() {
       const rows = request.result || [];
       rows.sort((left, right) =>
         Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
-        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
+        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
+        String(left.id || "").localeCompare(String(right.id || ""))
       );
       resolve(rows);
     };
