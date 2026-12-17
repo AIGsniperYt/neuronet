@@ -13,6 +13,7 @@ import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolic
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
 import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave, isSchedulerRemoteSourceRefresh } from "./schedulerReplanTriggerPolicy.js";
 import { createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
+import { diffSchedulerPlanRevisions } from "./schedulerRevisionDiffPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import {
@@ -209,6 +210,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     replanBuild: $("schedulerReplanBuild"),
     planPanel: $("schedulerPlanPanel"),
     planSummary: $("schedulerPlanSummary"),
+    revisionDiff: $("schedulerRevisionDiff"),
+    revisionDiffSummary: $("schedulerRevisionDiffSummary"),
+    revisionDiffScope: $("schedulerRevisionDiffScope"),
+    revisionDiffItems: $("schedulerRevisionDiffItems"),
     planList: $("schedulerPlanList"),
     saved: $("schedulerSavedSessions"),
     runnerPanel: $("schedulerRunnerPanel"),
@@ -1027,6 +1032,149 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       escapeHtml(reasons.join(" ")) + "</div>";
   }
 
+  function revisionDiffItemLabel(itemId) {
+    const id = String(itemId || "");
+    if (id.startsWith("exam-question:")) {
+      const targetId = id.slice("exam-question:".length);
+      const question = state.questions.find((record) => String(record.id) === targetId);
+      return question
+        ? String(question.prompt || "Exam question").replace(/\s+/g, " ").slice(0, 115)
+        : "Exam question (" + targetId + ")";
+    }
+    if (id.startsWith("memory:")) {
+      const targetId = id.slice("memory:".length);
+      const card = state.cards.find((record) => String(record.id) === targetId);
+      if (card) return String(card.front || "Memory card").replace(/\s+/g, " ").slice(0, 115);
+      const node = state.nodes.find((record) => String(record.id) === targetId);
+      return node
+        ? String(node.title || node.analysis || "Analysis item").replace(/\s+/g, " ").slice(0, 115)
+        : "Memory item (" + targetId + ")";
+    }
+    return id || "Unknown learning item";
+  }
+
+  function revisionDiffLocation(item, revision) {
+    if (!item) return "not included in this revision";
+    if (item.status === "deferred") {
+      return "deferred" + (item.dateKey ? " for " + item.dateKey : "") +
+        (item.reason ? " · " + item.reason : "");
+    }
+    if (item.status === "unestimated") {
+      return "unestimated" + (item.reason ? " · " + item.reason : "");
+    }
+    if (item.dateKey) {
+      let location = item.dateKey;
+      if (item.slot) {
+        try {
+          const formatter = new Intl.DateTimeFormat("en-GB", {
+            timeZone: revision?.timeZone || "UTC",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+          });
+          location += " · " + formatter.format(new Date(item.slot.startAt)) +
+            "–" + formatter.format(new Date(item.slot.endAt));
+        } catch {}
+      } else if (item.sessionIndex != null) {
+        location += " · session " + item.sessionIndex;
+      }
+      return location;
+    }
+    return item.status || "included";
+  }
+
+  function renderRevisionDiff(diff) {
+    if (!el.revisionDiff) return;
+    if (!diff?.hasPreviousRevision) {
+      el.revisionDiff.hidden = true;
+      if (el.revisionDiffSummary) el.revisionDiffSummary.textContent = "";
+      if (el.revisionDiffScope) {
+        el.revisionDiffScope.hidden = true;
+        el.revisionDiffScope.textContent = "";
+      }
+      if (el.revisionDiffItems) el.revisionDiffItems.innerHTML = "";
+      return;
+    }
+
+    const counts = diff.counts || {};
+    const countLabels = [
+      ["added", "added"],
+      ["moved", "moved"],
+      ["removed", "no longer planned"],
+      ["retained", "retained"],
+      ["deferred", "deferred"],
+      ["unestimated", "unestimated"],
+      ["reintroduced", "returned to the plan"]
+    ];
+    const summary = countLabels
+      .filter(([key]) => Number(counts[key]) > 0)
+      .map(([key, label]) => Number(counts[key]) + " " + label);
+    if (el.revisionDiffSummary) {
+      el.revisionDiffSummary.textContent = "Compared with revision #" +
+        String(diff.previousRevision?.revisionNumber ?? "—") + ": " +
+        (summary.length ? summary.join(" · ") : "no item changes");
+    }
+
+    const scope = diff.scopeChanges || {};
+    const scopeNotes = [];
+    if (scope.activityModeChanged) scopeNotes.push("activity selection changed");
+    if (scope.examModeChanged) scopeNotes.push("exam selection changed");
+    if (scope.horizonChanged) scopeNotes.push("planning horizon changed");
+    if (scope.seriesChanged && !scopeNotes.length) scopeNotes.push("planning series changed");
+    if (el.revisionDiffScope) {
+      el.revisionDiffScope.hidden = !scopeNotes.length;
+      el.revisionDiffScope.textContent = scopeNotes.length
+        ? "The planning scope also changed (" + scopeNotes.join(", ") +
+          "); additions and omissions should be read in that context."
+        : "";
+    }
+
+    const actionLabels = {
+      added: "Added",
+      moved: "Moved",
+      removed: "No longer planned",
+      retained: "Retained",
+      deferred: "Deferred",
+      unestimated: "Unestimated",
+      reintroduced: "Returned to the plan"
+    };
+    const order = ["added", "moved", "removed", "retained", "deferred", "unestimated", "reintroduced"];
+    const changes = Array.isArray(diff.changes) ? diff.changes : [];
+    const sections = order.map((action) => {
+      const rows = changes.filter((entry) => entry.action === action);
+      if (!rows.length) return "";
+      const visibleRows = rows.slice(0, 12).map((entry) => {
+        const label = escapeHtml(revisionDiffItemLabel(entry.itemId));
+        let detail = "";
+        if (action === "moved") {
+          detail = revisionDiffLocation(entry.previous, diff.previousRevision) +
+            " → " + revisionDiffLocation(entry.current, diff.currentRevision);
+        } else if (action === "deferred" || action === "unestimated" || action === "reintroduced") {
+          detail = revisionDiffLocation(entry.current, diff.currentRevision);
+        } else if (action === "added") {
+          detail = revisionDiffLocation(entry.current, diff.currentRevision);
+        } else if (action === "removed") {
+          detail = "No longer included in this plan; the canonical learning item was not deleted.";
+        } else if (action === "retained") {
+          detail = revisionDiffLocation(entry.current, diff.currentRevision);
+        }
+        return '<div class="scheduler-note"><strong>' + label + '</strong>' +
+          (detail ? " · " + escapeHtml(detail) : "") + "</div>";
+      }).join("");
+      const remainder = rows.length > visibleRows.length
+        ? '<div class="scheduler-note">' + (rows.length - visibleRows.length) +
+          " more item(s)</div>"
+        : "";
+      return '<section class="scheduler-revision-diff-group"><strong>' +
+        escapeHtml(actionLabels[action]) + " (" + rows.length + ")</strong>" +
+        visibleRows + remainder + "</section>";
+    }).join("");
+
+    if (el.revisionDiffItems) el.revisionDiffItems.innerHTML = sections ||
+      '<div class="scheduler-note">No item membership or placement changes.</div>';
+    el.revisionDiff.hidden = false;
+  }
+
   function itemLabel(item) {
     if (item.activity === "exam-question") {
       const question = state.questions.find((record) => record.id === item.targetId);
@@ -1103,6 +1251,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderPlan(plan, savedSessions) {
+    renderRevisionDiff(plan.revisionDiff);
     if (!el.planPanel || !el.planSummary || !el.planList) return;
     el.planPanel.hidden = false;
     const parts = [
@@ -2725,6 +2874,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null
           }
         });
+    const previousSubjectRevision = latestSavedRevisionForSubject(subject);
     const revisionManifest = typeof saveSchedulerPlanRevision === "function"
       ? await saveSchedulerPlanRevision(revisionSeriesKey, buildRevisionManifest)
       : buildRevisionManifest((state.planRevisions || []).reduce((maximum, revision) =>
@@ -2737,6 +2887,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ...(state.planRevisions || []).filter((revision) => revision.id !== revisionManifest.id)
       ];
     }
+    plan.revisionDiff = revisionManifest
+      ? diffSchedulerPlanRevisions(previousSubjectRevision, revisionManifest)
+      : null;
     plan.planRevision = revisionManifest ? {
       id: revisionManifest.id,
       seriesKey: revisionManifest.seriesKey,
