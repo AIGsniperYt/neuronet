@@ -10,7 +10,7 @@ import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
 import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
-import { collectSchedulerRevisionReservations } from "./schedulerRevisionReservationPolicy.js";
+import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import {
@@ -721,6 +721,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         "warning: " + plan.revisionReservations.conflicts.length +
         " item(s) were already committed in multiple earlier sessions"
       ] : []),
+      ...(plan.revisionSequenceConflicts?.length ? [
+        "warning: " + plan.revisionSequenceConflicts.length +
+        " concurrent revision-number conflict(s) from another device; all immutable plans preserved"
+      ] : []),
       plan.candidateCounts.scheduledItems + " items scheduled",
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
@@ -939,6 +943,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       blocks.push(
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Saved plan revisions</strong>' +
         '<span class="scheduler-chip">Append-only</span></div>' +
+        (plan.revisionSequenceConflicts?.length
+          ? '<div class="scheduler-note">Concurrent device revisions share sequence numbers: '+
+            escapeHtml(plan.revisionSequenceConflicts.map((item) => "#"+item.revisionNumber+
+              " ("+item.revisionIds.length+" immutable plans)").join(", "))+
+            '. These plans are all retained; revision IDs distinguish them.</div>'
+          : "") +
         revisionRows +
         '<div class="scheduler-note">Each revision preserves the exact plan shown at generation time. A later plan creates a new revision; it does not rewrite earlier decisions.</div></article>'
       );
@@ -1797,6 +1807,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.sessions = typeof getAllLearningSessions === "function"
       ? await getAllLearningSessions()
       : (state.sessions || []);
+    state.planRevisions = typeof getAllSchedulerPlanRevisions === "function"
+      ? await getAllSchedulerPlanRevisions()
+      : (state.planRevisions || []);
     const revisionReservations = collectSchedulerRevisionReservations({
       sessions: state.sessions,
       seriesKey: revisionSeriesKey,
@@ -2327,6 +2340,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       createdAt: revisionManifest.createdAt
     } : null;
     plan.revisionReservations = revisionManifest?.revisionReservations || revisionReservations;
+    plan.revisionSequenceConflicts = findSchedulerRevisionSequenceConflicts(
+      state.planRevisions,
+      revisionSeriesKey
+    );
     const manifestAnchorSessionId = sessionSaveEntries[0]?.sessionId || null;
     const saved = [];
     for (const saveEntry of sessionSaveEntries) {
