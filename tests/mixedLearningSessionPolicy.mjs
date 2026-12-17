@@ -365,6 +365,72 @@ export async function run() {
     assert.equal(result.targetPriority.candidateOrdering[0].candidateId, actualOrder[0]);
   });
 
+  check("coverage breadth interleaves explicit exam topics without demoting essential or learner-selected work", () => {
+    const topicA = createLearningTargetRecord({
+      id: "biology:topic-a-target",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Topic A"
+    }, { now: 1 });
+    const topicB = createLearningTargetRecord({
+      id: "biology:topic-b-target",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Topic B"
+    }, { now: 1 });
+    const questionIds = ["a1", "a2", "b1"];
+    const links = [
+      ...["a1", "a2"].map((id) => createPracticeTargetLink({
+        targetId: topicA.id,
+        practiceItem: { kind: "exam-question", id, contentVersion: 1 },
+        relationship: "assesses",
+        dimension: "application"
+      }, { now: 2 })),
+      createPracticeTargetLink({
+        targetId: topicB.id,
+        practiceItem: { kind: "exam-question", id: "b1", contentVersion: 1 },
+        relationship: "assesses",
+        dimension: "application"
+      }, { now: 3 })
+    ];
+    const result = buildMixedLearningSessionPlan({
+      questions: questionIds.map((id) => ({
+        id,
+        prompt: "Explain the process.",
+        contentVersion: 1,
+        totalMarks: 2,
+        context: {
+          subjectId: "biology",
+          topicIds: [id.startsWith("a") ? "topic-a" : "topic-b"]
+        },
+        status: "active"
+      })),
+      examScope: { subjectId: "biology" },
+      durationEstimateByQuestionId: {
+        a1: minute, a2: minute, b1: minute
+      },
+      learningTargets: [topicA, topicB],
+      learningTargetLinks: links,
+      selfReportedAvailableMs: 5 * minute,
+      historicalDailySamples: history,
+      sessionTargetMs: 5 * minute,
+      now: 5000
+    });
+    const ordering = result.targetPriority.candidateOrdering;
+    assert.deepEqual(ordering.map((row) => row.candidateId), [
+      "exam-question:a1", "exam-question:b1", "exam-question:a2"
+    ]);
+    assert.deepEqual(ordering[0].coverageBreadth.groups, ["topic:topic-a"]);
+    assert.equal(ordering[0].basePriorityScore, 45);
+    assert.equal(ordering[2].basePriorityScore, 45);
+    assert.ok(ordering[2].priorityScore < ordering[2].basePriorityScore);
+    assert.equal(result.targetPriority.coverageBreadth.groupCount, 2);
+    assert.equal(result.targetPriority.coverageBreadth.rebalancedCandidateCount, 1);
+    const selected = result.sessions.flatMap((session) => session.items);
+    assert.deepEqual(selected.map((item) => item.id), ordering.map((row) => row.candidateId));
+    assert.ok(selected[2].selectionReason.includes("Coverage breadth reduced repeated discretionary priority"));
+  });
+
   check("unmapped candidates retain native activity order when shared priority ties", () => {
     const target = createLearningTargetRecord({
       id: "biology:native-fallback-tie",
