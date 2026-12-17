@@ -51,6 +51,7 @@ import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
 import { run as runSessionProgressPolicy } from "./sessionProgressPolicy.mjs";
 import { run as runLearningEvidence } from "./learningEvidence.mjs";
 import { run as runExamQuestionEvidence } from "./examQuestionEvidence.mjs";
+import { run as runExamQuestionMarkingRevision } from "./examQuestionMarkingRevision.mjs";
 import { run as runExamQuestionModel } from "./examQuestionModel.mjs";
 import { run as runExamQuestionSelectionPolicy } from "./examQuestionSelectionPolicy.mjs";
 import { run as runAttemptTimingPolicy } from "./attemptTimingPolicy.mjs";
@@ -130,6 +131,7 @@ async function main() {
     { name: "sessionProgressPolicy", fn: runSessionProgressPolicy },
     { name: "learningEvidence", fn: runLearningEvidence },
     { name: "examQuestionEvidence", fn: runExamQuestionEvidence },
+    { name: "examQuestionMarkingRevision", fn: runExamQuestionMarkingRevision },
     { name: "examQuestionModel", fn: runExamQuestionModel },
     { name: "examQuestionSelectionPolicy", fn: runExamQuestionSelectionPolicy },
     { name: "attemptTimingPolicy", fn: runAttemptTimingPolicy },
