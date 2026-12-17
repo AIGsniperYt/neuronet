@@ -74,6 +74,18 @@ The first native temporal source contract and a first clock-time placement stage
 **Tests added:** `tests/schedulerAvailabilityPolicy.mjs` covers the availability/DST contract; `tests/schedulerSessionPlacementPolicy.mjs` covers chronological placement, fixed-event gaps, non-splitting, elapsed time, unknown/unresolved availability, invalid intervals and input immutability. Four agent PR test packets (#36–#39) have been reviewed and their test-only changes manually integrated on the active feature branch because their heads were 90 commits behind the branch. The current integrated PR head's CI is not yet available; no success is claimed for the combined head.
 
 
+## 2.3 Step C implementation checkpoint — independently planned future dates and revision snapshots (17 December 2026)
+
+The availability horizon is now used for more than carrying today's finite session list. For each later declared date, buildSchedulerHorizonDayPlans() invokes the existing mixed-learning candidate/workload planner again with that local date, its hard available minutes, its date-specific due/source snapshot and retained learner evidence. It reuses the established priority resolver, Memory/Exam selection policies, essential/recommended/stretch envelope and micro-session allocator rather than creating a second future-only priority model.
+
+Earlier assigned item IDs are excluded from later date planning. An unplaceable session is not reserved and can remain eligible on a later date. Unknown, unresolved or zero-permitted-time dates remain explicit non-planning states. Slots must fit one confirmed free interval, match the complete estimated session duration and not overlap another session on that date. The UI displays date-specific workload summaries and the resulting plan revision.
+
+Each revision manifest is a detached snapshot of date-specific source-adapter summaries, selected and excluded candidate IDs, deferred/unestimated IDs, workload bands/targets, availability and exact free intervals, session IDs/dates/durations/slots/deferrals and policy versions. The full manifest is stored on the first saved LearningSession; sibling sessions retain a stable revision reference. This reuses the existing append-only LearningSession persistence and sync-outbox path.
+
+**Verification on application/test head** 34f7f53445abccdeab5168da1acf1387c8f94066: frontend workflow #49986608220 passed 1,299 assertions with zero failures, IndexedDB 84/84 and all three authenticated browser flows; Qt workflow #49986608213 passed Ubuntu 24.04 and 26.04 package builds. The new horizon suite passed 15/15; manifest adversarial tests passed 16/16; session placement 16/16; the workload matrix 17/17; reactivation obligations 16/16.
+
+**Boundaries still open:** a revision is currently persisted only when at least one LearningSession exists to anchor it, so deferred-only/unestimated-only or completely empty plans are not durable revisions. A new plan must be generated manually; completion/failure/stop, material availability edits and deadlines do not yet trigger automatic replanning. Cross-revision reservation of active/completed work and atomic revision numbering under concurrent generation also need explicit contracts. Typed prerequisites and trusted assessment-date sources remain separate gates.
+
 ## 3. Proposed planning vocabulary
 
 Keep these concepts separate in the planning layer:
@@ -304,11 +316,11 @@ A later, shorter session may still fit when an earlier longer one cannot; the po
 
 The plan context stores the policy version and each session's exact date/slot or deferral reason. The carry-over policy returns per-day placed-time summaries and labels its capacity basis: today's selected daily target is reused as a provisional per-day cap for future dates, and actual declared free time tightens that cap. This does not create more work than today's finite candidate/session plan already contained.
 
-This is not yet a complete multi-day planner. It does not independently select candidates or recompute each future day's essential/recommended/stretch envelope. It does not shift tasks or commitments, reason about deadlines or prerequisites, or revise a saved plan after new evidence. There is no immutable whole-day plan manifest/revision chain or automatic replanning; future placements are simply carry-over of today's existing finite sessions into the current availability snapshot.
+At this historical checkpoint, this was not yet a complete multi-day planner: future-day candidate selection, workload recomputation, immutable revision manifests and evidence-driven replanning were still open. The next implementation stage below supersedes that boundary for date-specific learning candidate/workload planning and revision snapshots; automatic replanning, cross-revision reservations and durable no-session revisions remain open.
 
 Verified application/test head `f28fdd8b2fd8e612f224b1be10866ca010690c4a`: frontend workflow #49931587271 passed 1,268 assertions with zero failures, IndexedDB 82/82, and all three browser acceptance flows; Qt workflow #49931587227 passed Ubuntu 24.04 and 26.04 package builds. The new empty-plan/no-cap guard is included. Agent test PRs #36–#39 and issues #32–#35 are closed as completed/superseded by the exact-head integration on PR #24.
 
-### 11.8 Multi-day carry-over policy — first integration stage
+### 11.8 Historical implementation stage — finite multi-day carry-over (superseded by 11.9)
 
 The next implementation step after same-day placement is now present as a separate policy function, `placeSchedulerSessionsAcrossHorizon()`. It addresses a narrow but useful case: a learning session already selected by today's workload planner may not fit into the remaining permitted windows today, but a later explicitly declared availability window in the current horizon may fit it.
 
@@ -326,3 +338,23 @@ The algorithm:
 **What it does not prove:** that a future date's capacity or priority is actually the same as today's; that the day's work remains optimal after new attempts, deadlines or interruptions; or that a complete rolling plan has been constructed. The current policy does not re-select the candidate pool for future days, apply future deadlines, or create immutable plan revisions. It is a placement bridge, not the final rolling-horizon algorithm.
 
 Exact-head verification: frontend workflow #49931587271 passed the pure policy suite (16/16), full runner (1,268/1,268), IndexedDB (82/82), authenticated account/Scheduler and Learning Targets browser flows, and the new checklist browser flow; Qt workflow #49931587227 passed both Ubuntu package builds. The finite carry-over placement deliverable is verified; full future-day workload recomputation and plan revisions remain open.
+
+### 11.9 Date-specific planning and revision manifests — 17 December 2026
+
+The future-day coordinator no longer carries only today's session list. It calls the same mixed-learning planner independently for each later declared date. Each call receives that date's local key, explicit hard availability, date-filtered source snapshot and existing learner evidence/history. The existing candidate selectors, action-priority resolver, essential/recommended/stretch workload envelope and session allocator remain the single source of learning decisions.
+
+Previously assigned item IDs are passed as exclusions to later dates. An item is reserved only after its full session is successfully placed. If it cannot fit on one date, it remains available for a later date. Unknown/blocked/no-time dates are preserved as statuses and are not treated as empty confirmed calendars. The placement coordinator validates that each slot references a real planned session, has a finite positive interval matching the session estimate, fits inside one declared free interval, uses the same local date and does not overlap another slot.
+
+The revision manifest is a versioned, detached snapshot. It contains:
+- local start/end date, timezone, series/revision identity and policy versions;
+- per-date source-adapter summary, candidate counts, selected/excluded/deferred/unestimated item IDs, workload band/targets and availability/free-interval provenance;
+- each saved LearningSession ID, session index, local date, target item IDs, estimated duration and exact slot or deferral reason; and
+- the horizon's date summaries and unresolved work.
+
+The full manifest is attached to the first saved LearningSession's immutable planning context; other sessions retain the revision ID/series/revision/anchor reference. This allows the snapshot to travel through the existing LearningSession account store and sync outbox without a separate cloud collection. Scheduler shows recent saved revisions as history, not mutable current-state records.
+
+The current manifest builder also rejects cross-session slot overlap. The adversarial agent test originally identified this gap on an older base; the active implementation already contains the guard. The integrated test now constructs a valid availability day and asserts the exact overlap rejection so an unrelated missing-snapshot error cannot masquerade as success.
+
+**Verified:** application/test head 34f7f53445abccdeab5168da1acf1387c8f94066; frontend #49986608220 passed 1,299 assertions/0 failures, IndexedDB 84/84 and all three browser flows; Qt #49986608213 passed Ubuntu 24.04 and 26.04. The 16-case adversarial manifest suite is registered in the full test runner and syntax-checked in CI.
+
+**Not yet complete:** no-session plans cannot yet persist a revision because no LearningSession anchor exists. Automatic event-triggered replanning, protection against reintroducing active/completed work from earlier revisions, and concurrency-safe revision numbering remain next-stage work. Do not create dummy LearningSessions to work around the missing plan-revision persistence owner.
