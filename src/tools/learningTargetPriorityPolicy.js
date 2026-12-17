@@ -457,6 +457,7 @@ export function resolveLearningTargetPriorities({
     const matchedLinks = getLinksForCandidate(graph, candidate);
     if (!matchedLinks.length) {
       unmappedCandidateCount += 1;
+      unmappedCandidateIds.add(candidate.id);
       continue;
     }
     for (const link of matchedLinks) {
@@ -469,6 +470,7 @@ export function resolveLearningTargetPriorities({
   }
 
   const decisions = [];
+  const unmappedCandidateIds = new Set();
   const inactiveTargetCount = [...graph.targetsById.values()]
     .filter((target) => target.status !== "active").length;
 
@@ -566,6 +568,33 @@ export function resolveLearningTargetPriorities({
     left.targetId.localeCompare(right.targetId)
   );
 
+  // Candidate-level signals are resolved here as well as target-linked
+  // signals. This keeps selected/due/carried-forward work under one policy,
+  // including learners who have not created explicit Learning Targets yet.
+  const unmappedCandidateDecisions = candidates
+    .filter((candidate) => unmappedCandidateIds.has(candidate.id))
+    .map((candidate) => {
+      const selected = candidate.userSelected === true;
+      const future = candidate.futureObligation === true ||
+        candidate.reactivationObligations.length > 0;
+      const due = candidate.isDue === true ||
+        (candidate.dueAt !== null && candidate.dueAt <= currentTime);
+      const factors = [
+        factor("userSelected", selected, weights.userSelected,
+          selected ? "The learner explicitly selected this practice item." : "No explicit learner selection is recorded for this item."),
+        factor("futureObligation", future, weights.futureObligation,
+          future ? "This item carries unfinished or evidence-backed reactivation work." : "No unfinished or reactivation obligation is recorded for this item."),
+        factor("due", due, weights.due,
+          due ? "This practice item is due now." : "No current due signal is recorded for this item.")
+      ];
+      return {
+        candidateId: candidate.id,
+        priorityScore: factors.reduce((sum, item) => sum + item.contribution, 0),
+        nativePriorityScore: candidate.sourcePriorityScore,
+        factors
+      };
+    });
+
   return {
     policyVersion: LEARNING_TARGET_PRIORITY_POLICY_VERSION,
     scoreMeaning: "decision priority only; not mastery or competence",
@@ -574,6 +603,7 @@ export function resolveLearningTargetPriorities({
     targetCount: decisions.length,
     actionableTargetCount: decisions.filter((item) => item.recommendedAction).length,
     unmappedCandidateCount,
+    unmappedCandidateDecisions,
     inactiveTargetCount,
     decisions
   };
