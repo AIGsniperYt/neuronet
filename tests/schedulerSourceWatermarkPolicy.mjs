@@ -217,6 +217,231 @@ export async function run() {
     assert.throws(() => compareSchedulerSourceWatermarks(null, {}), /Two Scheduler source-watermark snapshots/);
   });
 
+
+  check("session watermark tracks each material first-pass evidence field without persisting private text", () => {
+    const session = (overrides = {}) => ({
+      id: "session-evidence",
+      status: "active",
+      phase: "first-pass",
+      createdAt: 1,
+      startedAt: 2,
+      completedAt: null,
+      currentItemId: "memory:target-a",
+      repairCursor: 0,
+      repairQueue: [],
+      futureObligations: [],
+      items: [{
+        id: "memory:target-a",
+        activity: "memory",
+        firstPass: {
+          occurredAt: 10,
+          outcome: "incorrect",
+          confidence: 0.4,
+          uncertainty: 0.6,
+          needsRepair: true,
+          reason: "PRIVATE_REASON_BASE"
+        },
+        repairStatus: "queued",
+        repairReasons: ["incorrect"],
+        repairAttempts: 0,
+        repairResolvedAt: null
+      }],
+      events: [{ type: "first-pass-outcome-recorded", details: "PRIVATE_EVENT_BASE" }],
+      ...overrides
+    });
+    const snapshot = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { learningSessions: [record] }
+    });
+    const changed = (before, after) => {
+      assert.deepEqual(compareSchedulerSourceWatermarks(snapshot(before), snapshot(after)), [
+        { store: "learningSessions", previousRecordCount: 1, currentRecordCount: 1 }
+      ]);
+    };
+
+    const base = session();
+    changed(base, session({ items: [{
+      ...base.items[0], firstPass: { ...base.items[0].firstPass, outcome: "partial" }
+    }] }));
+    changed(base, session({ items: [{
+      ...base.items[0], firstPass: { ...base.items[0].firstPass, confidence: 0.8 }
+    }] }));
+    changed(base, session({ items: [{
+      ...base.items[0], firstPass: { ...base.items[0].firstPass, uncertainty: 0.2 }
+    }] }));
+    changed(base, session({ items: [{
+      ...base.items[0], firstPass: { ...base.items[0].firstPass, needsRepair: false }
+    }] }));
+
+    const privateEdit = session({
+      items: [{
+        ...base.items[0],
+        firstPass: { ...base.items[0].firstPass, reason: "PRIVATE_REASON_CHANGED" }
+      }],
+      events: [{ type: "first-pass-outcome-recorded", details: "PRIVATE_EVENT_CHANGED" }]
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(snapshot(base), snapshot(privateEdit)), []);
+    const persisted = JSON.stringify(snapshot(base));
+    assert.equal(persisted.includes("PRIVATE_REASON_BASE"), false);
+    assert.equal(persisted.includes("PRIVATE_EVENT_BASE"), false);
+  });
+
+  check("session watermark tracks repair-sweep entry, attempt progression and resolution", () => {
+    const firstPass = {
+      id: "session-repair",
+      status: "active",
+      phase: "first-pass",
+      createdAt: 1,
+      startedAt: 2,
+      currentItemId: "exam-question:q1",
+      repairCursor: 0,
+      repairQueue: [],
+      futureObligations: [],
+      items: [{
+        id: "exam-question:q1",
+        activity: "exam-question",
+        firstPass: {
+          occurredAt: 10, outcome: "partial", confidence: 0.5,
+          uncertainty: 0.5, needsRepair: true
+        },
+        repairStatus: "queued",
+        repairReasons: ["explicit-repair"],
+        repairAttempts: 0,
+        repairResolvedAt: null
+      }]
+    };
+    const repair = {
+      ...firstPass,
+      phase: "repair-sweep",
+      repairQueue: ["exam-question:q1"],
+      items: [{ ...firstPass.items[0], repairStatus: "queued" }]
+    };
+    const attempted = {
+      ...repair,
+      repairCursor: 1,
+      currentItemId: "exam-question:q1",
+      items: [{ ...repair.items[0], repairAttempts: 1 }]
+    };
+    const resolved = {
+      ...attempted,
+      phase: "completed",
+      status: "completed",
+      completedAt: 50,
+      items: [{
+        ...attempted.items[0],
+        repairStatus: "resolved-for-now",
+        repairResolvedAt: 50
+      }]
+    };
+    const watermark = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology", sources: { learningSessions: [record] }
+    });
+    const expected = [{ store: "learningSessions", previousRecordCount: 1, currentRecordCount: 1 }];
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(firstPass), watermark(repair)), expected);
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(repair), watermark(attempted)), expected);
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(attempted), watermark(resolved)), expected);
+  });
+
+  check("future-obligation watermark preserves item, activity and reason identity across add/change/retirement", () => {
+    const base = {
+      id: "session-obligation",
+      status: "stopped",
+      phase: "first-pass",
+      createdAt: 1,
+      items: [{
+        id: "memory:target-a", activity: "memory", firstPass: null,
+        repairStatus: "future-obligation", repairAttempts: 1
+      }],
+      repairQueue: [],
+      repairCursor: 0,
+      futureObligations: []
+    };
+    const obligation = {
+      itemId: "memory:target-a",
+      activity: "memory",
+      reason: "repair-attempt-limit",
+      createdAt: 20
+    };
+    const added = { ...base, futureObligations: [obligation] };
+    const changedIdentity = {
+      ...base,
+      futureObligations: [{
+        ...obligation,
+        itemId: "exam-question:q2",
+        activity: "exam-question",
+        reason: "explicit-repair-needed"
+      }]
+    };
+    const retired = { ...base, futureObligations: [] };
+    const watermark = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology", sources: { learningSessions: [record] }
+    });
+    const expected = [{ store: "learningSessions", previousRecordCount: 1, currentRecordCount: 1 }];
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(base), watermark(added)), expected);
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(added), watermark(changedIdentity)), expected);
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(added), watermark(retired)), expected);
+
+    const privateReasonEdit = {
+      ...added,
+      futureObligations: [{
+        ...obligation,
+        reason: "This is private free text with changed wording"
+      }]
+    };
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark({
+      ...base,
+      futureObligations: [{ ...obligation, reason: "This is private free text with original wording" }]
+    }), watermark(privateReasonEdit)), []);
+    assert.equal(JSON.stringify(watermark(privateReasonEdit)).includes("PRIVATE_FREE_TEXT"), false);
+  });
+
+  check("stopped and completed sessions remain distinguishable, including unresolved versus resolved work", () => {
+    const stopped = {
+      id: "session-terminal",
+      status: "stopped",
+      phase: "first-pass",
+      createdAt: 1,
+      startedAt: 2,
+      completedAt: null,
+      repairCursor: 0,
+      repairQueue: [],
+      futureObligations: [{
+        itemId: "memory:target-a",
+        activity: "memory",
+        reason: "unfinished-first-pass",
+        createdAt: 30
+      }],
+      items: [{
+        id: "memory:target-a",
+        activity: "memory",
+        firstPass: null,
+        repairStatus: "future-obligation",
+        repairAttempts: 0
+      }]
+    };
+    const completed = {
+      ...stopped,
+      status: "completed",
+      phase: "completed",
+      completedAt: 40,
+      futureObligations: [],
+      items: [{
+        ...stopped.items[0],
+        firstPass: {
+          occurredAt: 10, outcome: "correct", confidence: 0.9,
+          uncertainty: 0.1, needsRepair: false
+        },
+        repairStatus: "not-required"
+      }]
+    };
+    const watermark = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology", sources: { learningSessions: [record] }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(watermark(stopped), watermark(completed)), [
+      { store: "learningSessions", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
   console.log("\\nScheduler source watermark policy: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
