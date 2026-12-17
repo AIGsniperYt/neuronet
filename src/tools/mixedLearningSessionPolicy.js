@@ -8,6 +8,7 @@ import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
+import { orderLearningCandidatesForCoverageBreadth } from "./learningCoverageBreadthPolicy.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import { buildLearningTargetReactivationObligations } from "./learningTargetObligationPolicy.js";
@@ -282,6 +283,9 @@ function targetPracticeCandidate(candidate, activity, now) {
     if (!questionId) return null;
     return {
       id: candidate.id,
+      coverageTopicIds: Array.isArray(candidate.coverageTopicIds)
+        ? [...new Set(candidate.coverageTopicIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+        : [],
       practiceItem: {
         kind: "exam-question",
         id: questionId,
@@ -572,21 +576,22 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
     };
   });
 
-  prepared.sort((left, right) =>
-    right.priorityScore - left.priorityScore ||
-    left.fitRank - right.fitRank ||
-    right.baselinePriorityScore - left.baselinePriorityScore ||
-    (Number(left.candidate.dueAt) || Number.MAX_SAFE_INTEGER) -
-      (Number(right.candidate.dueAt) || Number.MAX_SAFE_INTEGER) ||
-    left.candidate.id.localeCompare(right.candidate.id)
-  );
+  const breadthOrder = orderLearningCandidatesForCoverageBreadth(prepared.map((entry) => ({
+    ...entry,
+    coverageGroups: entry.candidate.coverageTopicIds?.length
+      ? entry.candidate.coverageTopicIds.map((id) => "topic:" + id)
+      : entry.targetIds.map((id) => "target:" + id)
+  })));
+  const orderedPrepared = breadthOrder.ordered;
 
-  const candidateOrdering = prepared.map((entry, index) => ({
+  const candidateOrdering = orderedPrepared.map((entry, index) => ({
     candidateId: entry.candidate.id,
     rank: index + 1,
-    priorityScore: entry.priorityScore,
+    priorityScore: entry.adjustedPriorityScore,
+    basePriorityScore: entry.basePriorityScore,
     prioritySource: entry.prioritySource,
     targetIds: entry.targetIds,
+    coverageBreadth: entry.coverageBreadth,
     bestTargetId: entry.bestTargetId,
     fit: entry.fit,
     fitRank: entry.fitRank,
@@ -595,7 +600,7 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
     activityPriorityTieBreak: entry.baselinePriorityScore
   }));
 
-  const orderedCandidates = prepared.map((entry, index) => {
+  const orderedCandidates = orderedPrepared.map((entry, index) => {
     const candidate = entry.candidate;
     const decisionInputs = candidate.decisionInputs && typeof candidate.decisionInputs === "object"
       ? JSON.parse(JSON.stringify(candidate.decisionInputs))
@@ -604,8 +609,10 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       policyVersion: targetPriority.policyVersion,
       mode: "operational",
       rank: index + 1,
-      score: entry.priorityScore,
+      score: entry.adjustedPriorityScore,
+      baseScore: entry.basePriorityScore,
       source: entry.prioritySource,
+      coverageBreadth: entry.coverageBreadth,
       targetIds: entry.targetIds,
       bestTargetId: entry.bestTargetId,
       fit: entry.fit,
@@ -631,11 +638,12 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       ...targetPriority,
       executionMode: "operational",
       affectsSessionOrdering: true,
-      linkedCandidateCount: prepared.filter((item) => item.prioritySource === "linked-target-action").length,
-      unlinkedCandidateCount: prepared.filter((item) => item.prioritySource !== "linked-target-action").length,
+      linkedCandidateCount: orderedPrepared.filter((item) => item.prioritySource === "linked-target-action").length,
+      unlinkedCandidateCount: orderedPrepared.filter((item) => item.prioritySource !== "linked-target-action").length,
       orderedCandidateCount: orderedCandidates.length,
+      coverageBreadth: breadthOrder.summary,
       candidateOrdering,
-      note: "Shared target priority now controls mixed-session ordering. Each candidate inherits the highest priority of any explicitly linked active target; the target's matching action-fit order chooses among its practice options. A candidate linked to several targets is scheduled once using its best match, never counted repeatedly. Unmapped candidates use their own explicit selected, unfinished and due signals; the existing activity-native score is retained only as a tie-breaker. Priority is not a mastery or competence percentage."
+      note: "Shared target priority controls mixed-session ordering. After base target/action priority is resolved, a deterministic diminishing-returns coverage pass gives discretionary candidates from less-covered explicit topics/targets earlier opportunities. Essential, learner-selected and carried-forward work is protected. A candidate linked to several targets is scheduled once using its best match, never counted repeatedly. Unmapped candidates retain their own explicit signals; activity-native score remains a tie-breaker. Priority is not a mastery or competence percentage."
     }
   };
 }
