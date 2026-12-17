@@ -35,7 +35,7 @@ async def main():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = await browser.new_page()
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("pageerror", lambda error: errors.append({"message": str(error), "stack": error.stack}))
         await page.route("**/*", local_only)
         try:
             await page.goto(base_url + "/index.html", wait_until="domcontentloaded")
@@ -151,6 +151,7 @@ async def main():
             assert result["invalidCriterionRejected"], result
             assert "Identifies ATP hydrolysis." in result["historyText"], result["historyText"]
             assert "Identifies ATP hydrolysis and phosphate release." in result["detailText"], result["detailText"]
+            print("PAGE ERRORS:", errors)
             assert not errors, errors
             print("exam_question_mark_scheme_criteria.py: PASS")
         finally:
