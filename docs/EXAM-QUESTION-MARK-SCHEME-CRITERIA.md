@@ -26,6 +26,12 @@ Criterion outcomes are immutable attempt evidence pinned to the exact question c
 
 The database validates that each criterion outcome references a criterion in the attempt's pinned question version and that any criterion mark denominator matches that definition. Backup replacement applies the same validation.
 
+## Append-only marking corrections
+
+A later self-mark, teacher mark or official confirmation is recorded as a separate immutable marking-revision event in the existing synced exam-question event collection. Each revision references the original attempt and its exact question content version, carries a revision number and previous-revision link, and records the new awarded/available marks, marking status/source and a required reason.
+
+The database validates that the referenced attempt exists, the question/version matches, the denominator is unchanged, and the revision chain is contiguous and chronological. Corrections do not create new practice attempts and do not modify the original attempt. Export/restore includes the revision history; sync uses the existing exam-question event collection with a distinct model version.
+
 ## Current boundary
 
-This slice provides optional criterion authoring, versioned storage, per-attempt criterion outcomes and version-correct history display. It deliberately does not parse or auto-convert raw mark schemes, infer criterion outcomes, enforce alternative/conditional group scoring, or implement post-attempt marking corrections. Those require explicit human review and an append-only correction workflow; existing attempts are never edited in place.
+This implementation provides optional criterion authoring, versioned storage, per-attempt criterion outcomes, append-only overall-mark corrections and version-correct history display. It deliberately does not parse or auto-convert raw mark schemes, infer criterion outcomes, automatically enforce alternative/conditional group scoring, or revise criterion-level outcomes after an attempt. Human marking remains authoritative.

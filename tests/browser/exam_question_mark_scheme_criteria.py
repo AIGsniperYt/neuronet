@@ -118,11 +118,30 @@ async def main():
                 "() => document.querySelector('#eqDetail')?.textContent.includes('Identifies ATP hydrolysis and phosphate release.')"
             )
 
+            correction = page.locator("#eqDetail [data-marking-correction-form]").first
+            await correction.locator('[name="awardedMarks"]').fill("1.5")
+            await correction.locator('[name="availableMarks"]').fill("2")
+            await correction.locator('[name="markingStatus"]').select_option("teacher-marked")
+            await correction.locator('[name="markingSource"]').select_option("official-mark-scheme")
+            await correction.locator('[name="correctionReason"]').fill("Official scheme confirms the method mark.")
+            await correction.evaluate("(form) => form.requestSubmit()")
+            await page.wait_for_function("() => document.querySelector('#eqDetail')?.textContent.includes('revision #1')")
+
+            correction = page.locator("#eqDetail [data-marking-correction-form]").first
+            await correction.locator('[name="awardedMarks"]').fill("2")
+            await correction.locator('[name="availableMarks"]').fill("2")
+            await correction.locator('[name="markingStatus"]').select_option("externally-confirmed")
+            await correction.locator('[name="markingSource"]').select_option("official-mark-scheme")
+            await correction.locator('[name="correctionReason"]').fill("Second review confirms full credit.")
+            await correction.evaluate("(form) => form.requestSubmit()")
+            await page.wait_for_function("() => document.querySelector('#eqDetail')?.textContent.includes('revision #2')")
+
             result = await page.evaluate("""async () => {
               const db = await import("/src/db.js");
               const evidence = await import("/src/tools/examQuestionEvidence.js");
               const questions = await db.getAllExamQuestions();
               const attempts = await db.getAllExamQuestionAttempts();
+              const markingRevisions = await db.getAllExamQuestionMarkingRevisions();
               const question = questions[0];
               const attempt = attempts[0];
               let invalidCriterionRejected = false;
@@ -139,11 +158,53 @@ async def main():
               } catch (error) {
                 invalidCriterionRejected = /criterion missing from question version/.test(error.message);
               }
+              let staleRevisionRejected = false;
+              let wrongDenominatorRejected = false;
+              try {
+                await db.persistExamQuestionMarkingRevision(evidence.createExamQuestionMarkingRevisionEvidence({
+                  revisionId: "stale-marking-revision",
+                  occurredAt: Date.now() + 10,
+                  questionId: question.id,
+                  correctsAttemptId: attempt.id,
+                  questionVersion: attempt.questionVersion,
+                  revisionNumber: 1,
+                  awardedMarks: 1,
+                  availableMarks: 2,
+                  markingStatus: "teacher-marked",
+                  markingSource: "teacher",
+                  correctionReason: "Stale correction attempt."
+                }));
+              } catch (error) {
+                staleRevisionRejected = /stale/.test(error.message);
+              }
+              try {
+                await db.persistExamQuestionMarkingRevision(evidence.createExamQuestionMarkingRevisionEvidence({
+                  revisionId: "wrong-denominator-marking-revision",
+                  occurredAt: Date.now() + 20,
+                  questionId: question.id,
+                  correctsAttemptId: attempt.id,
+                  questionVersion: attempt.questionVersion,
+                  revisionNumber: 3,
+                  supersedesRevisionId: markingRevisions[1]?.id,
+                  awardedMarks: 1,
+                  availableMarks: 3,
+                  markingStatus: "teacher-marked",
+                  markingSource: "teacher",
+                  correctionReason: "Invalid denominator."
+                }));
+              } catch (error) {
+                wrongDenominatorRejected = /available-mark denominator/.test(error.message);
+              }
+              await db.replaceExamQuestionData({ questions, attempts, markingRevisions });
               return {
                 question,
                 attempt,
+                markingRevisions,
                 attemptCountAfterInvalidWrite: (await db.getAllExamQuestionAttempts()).length,
+                revisionCountAfterBackup: (await db.getAllExamQuestionMarkingRevisions()).length,
                 invalidCriterionRejected,
+                staleRevisionRejected,
+                wrongDenominatorRejected,
                 historyText: document.getElementById("eqAttemptHistory")?.textContent || "",
                 detailText: document.getElementById("eqDetail")?.textContent || ""
               };
@@ -159,6 +220,16 @@ async def main():
             assert result["attempt"]["criterionOutcomes"][1]["status"] == "uncertain", result["attempt"]
             assert result["attemptCountAfterInvalidWrite"] == 1, result
             assert result["invalidCriterionRejected"], result
+            assert len(result["markingRevisions"]) == 2, result
+            assert result["markingRevisions"][0]["outcome"]["awardedMarks"] == 1.5, result
+            assert result["markingRevisions"][1]["outcome"]["awardedMarks"] == 2, result
+            assert result["attempt"]["outcome"]["awardedMarks"] == 1, result
+            assert result["attempt"]["outcome"]["markingStatus"] == "self-marked", result
+            assert result["revisionCountAfterBackup"] == 2, result
+            assert result["staleRevisionRejected"], result
+            assert result["wrongDenominatorRejected"], result
+            assert "Official scheme confirms the method mark." in result["historyText"], result["historyText"]
+            assert "Second review confirms full credit." in result["historyText"], result["historyText"]
             assert "Identifies ATP hydrolysis." in result["historyText"], result["historyText"]
             assert "Identifies ATP hydrolysis and phosphate release." in result["detailText"], result["detailText"]
             print("PAGE ERRORS:", errors)

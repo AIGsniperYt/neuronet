@@ -1,4 +1,4 @@
-import { createExamQuestionAttemptEvidence } from "./examQuestionEvidence.js";
+import { createExamQuestionAttemptEvidence, createExamQuestionMarkingRevisionEvidence } from "./examQuestionEvidence.js";
 import { getExamQuestionContentVersion } from "./examQuestionModel.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { estimateQuestionDurationMs } from "./attemptTimingPolicy.js";
@@ -10,9 +10,11 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   const {
     getAllExamQuestions,
     getAllExamQuestionAttempts,
+    getAllExamQuestionMarkingRevisions = async () => [],
     saveExamQuestion,
     archiveExamQuestion,
     persistExamQuestionAttempt,
+    persistExamQuestionMarkingRevision,
     getSubjects,
     getDueCardsForDeck,
     getDueAnalysisNodesForSubject,
@@ -76,6 +78,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   const state = {
     questions: [],
     attempts: [],
+    markingRevisions: [],
     subjects: [],
     selectedId: null,
     editingId: null,
@@ -850,10 +853,21 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         <div id="eqAttemptHistory">
           ${attempts.length ? attempts.map((attempt) => {
             const outcome = attempt.outcome || {};
-            const score = outcome.awardedMarks == null || outcome.availableMarks == null
+            const revisions = state.markingRevisions
+              .filter((revision) => revision.correctsAttemptId === attempt.id)
+              .sort((left, right) => Number(left.revisionNumber) - Number(right.revisionNumber));
+            const latestRevision = revisions[revisions.length - 1] || null;
+            const effectiveOutcome = latestRevision?.outcome || outcome;
+            const score = effectiveOutcome.awardedMarks == null || effectiveOutcome.availableMarks == null
               ? "Unmarked"
-              : outcome.awardedMarks + " / " + outcome.availableMarks + " marks";
-            const ratio = outcome.scoreRatio == null ? "" : " · " + Math.round(outcome.scoreRatio * 100) + "%";
+              : effectiveOutcome.awardedMarks + " / " + effectiveOutcome.availableMarks + " marks";
+            const ratio = effectiveOutcome.scoreRatio == null ? "" : " · " + Math.round(effectiveOutcome.scoreRatio * 100) + "%";
+            const originalScore = outcome.awardedMarks == null || outcome.availableMarks == null
+              ? "Unmarked" : outcome.awardedMarks + " / " + outcome.availableMarks + " marks";
+            const correctionSummary = latestRevision
+              ? '<span>Corrected from original ' + esc(originalScore) + ' · revision #' + esc(latestRevision.revisionNumber) +
+                ' · ' + esc(effectiveOutcome.markingStatus) + ' / ' + esc(effectiveOutcome.markingSource) + '</span>'
+              : "";
             const response = String(attempt.responseText || "");
             const notes = String(attempt.reviewNotes || "");
             const savedText = response || notes
@@ -878,10 +892,41 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
             const criterionHistoryHtml = criterionHistory
               ? '<details class="eq-attempt-response"><summary>View criterion evidence</summary><ul>' + criterionHistory + '</ul></details>'
               : "";
+            const correctionHistoryHtml = revisions.length
+              ? '<details class="eq-attempt-response"><summary>Marking revision history (' + revisions.length + ')</summary>' +
+                '<p>Original attempt: ' + esc(originalScore) + ' · ' + esc(outcome.markingStatus || "unmarked") + ' / ' + esc(outcome.markingSource || "unknown") + '</p>' +
+                revisions.map((revision) => '<p>Revision #' + esc(revision.revisionNumber) + ': ' +
+                  esc(revision.outcome.awardedMarks + ' / ' + revision.outcome.availableMarks + ' marks') +
+                  ' · ' + esc(revision.outcome.markingStatus) + ' / ' + esc(revision.outcome.markingSource) +
+                  ' · ' + esc(formatDate(revision.occurredAt)) + '<br>' + esc(revision.correctionReason) + '</p>').join("") +
+                '</details>'
+              : "";
+            const correctionFormHtml = typeof persistExamQuestionMarkingRevision === "function"
+              ? '<details class="eq-marking-correction"><summary>Correct marking</summary>' +
+                '<form data-marking-correction-form data-attempt-id="' + esc(attempt.id) + '">' +
+                  '<p>Append a new marking revision. The original attempt and any earlier revisions remain unchanged.</p>' +
+                  '<div class="eq-form-grid">' +
+                    '<label>Marks awarded<input type="number" name="awardedMarks" min="0" step="0.5" required value="' +
+                      (effectiveOutcome.awardedMarks == null ? "" : esc(effectiveOutcome.awardedMarks)) + '"></label>' +
+                    '<label>Available marks<input type="number" name="availableMarks" min="0.5" step="0.5" required value="' +
+                      esc(effectiveOutcome.availableMarks ?? version?.totalMarks ?? question.totalMarks ?? "") + '"></label>' +
+                    '<label>Marking status<select name="markingStatus" required>' +
+                      ['self-marked','teacher-marked','externally-confirmed'].map((value) =>
+                        '<option value="' + value + '"' + ((effectiveOutcome.markingStatus === value || ((!effectiveOutcome.markingStatus || effectiveOutcome.markingStatus === "unmarked") && value === "teacher-marked")) ? " selected" : "") + '>' + value + '</option>'
+                      ).join("") + '</select></label>' +
+                    '<label>Marking source<select name="markingSource" required>' +
+                      ['learner','teacher','official-mark-scheme','other'].map((value) =>
+                        '<option value="' + value + '"' + ((effectiveOutcome.markingSource === value || ((!effectiveOutcome.markingSource || effectiveOutcome.markingSource === "unknown") && value === "teacher")) ? " selected" : "") + '>' + value + '</option>'
+                      ).join("") + '</select></label>' +
+                  '</div>' +
+                  '<label>Why is this being corrected?<textarea name="correctionReason" rows="2" required placeholder="Explain the marking correction and its source."></textarea></label>' +
+                  '<button type="submit" class="eq-btn">Save correction revision</button>' +
+                '</form></details>'
+              : "";
             const planned = attempt.timing?.plannedDurationMs == null
               ? ""
               : '<span>Target ' + esc(durationLabel(attempt.timing.plannedDurationMs)) + '</span>';
-            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + savedText + criterionHistoryHtml + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span>' + planned + '<span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
+            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + correctionSummary + savedText + criterionHistoryHtml + correctionHistoryHtml + correctionFormHtml + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span>' + planned + '<span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
           }).join("") : '<div class="eq-empty">No attempts recorded yet.</div>'}
         </div>
       </section>
@@ -977,6 +1022,57 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       }
     });
     el.attemptForm?.addEventListener("submit", saveAttempt);
+    el.detail.querySelectorAll("[data-marking-correction-form]").forEach((form) => {
+      form.addEventListener("submit", saveMarkingCorrection);
+    });
+  }
+
+  async function saveMarkingCorrection(event) {
+    event.preventDefault();
+    if (typeof persistExamQuestionMarkingRevision !== "function") return;
+    const form = event.currentTarget;
+    const attemptId = String(form.dataset.attemptId || "");
+    const attempt = state.attempts.find((row) => row.id === attemptId);
+    if (!attempt) {
+      setStatus("The original attempt is no longer available. Refresh the question before correcting it.", true);
+      return;
+    }
+    const question = state.questions.find((row) => row.id === attempt.target?.id);
+    if (!question) {
+      setStatus("The question for this attempt is no longer available.", true);
+      return;
+    }
+    try {
+      const formData = new FormData(form);
+      const awardedMarks = Number(formData.get("awardedMarks"));
+      const availableMarks = Number(formData.get("availableMarks"));
+      const revisions = state.markingRevisions
+        .filter((revision) => revision.correctsAttemptId === attempt.id)
+        .sort((left, right) => Number(left.revisionNumber) - Number(right.revisionNumber));
+      const previous = revisions[revisions.length - 1] || null;
+      const occurredAt = Math.max(Date.now(), Number(previous?.occurredAt || attempt.occurredAt) + 1);
+      const revision = createExamQuestionMarkingRevisionEvidence({
+        revisionId: crypto.randomUUID(),
+        occurredAt,
+        questionId: question.id,
+        correctsAttemptId: attempt.id,
+        questionVersion: attempt.questionVersion,
+        revisionNumber: revisions.length + 1,
+        supersedesRevisionId: previous?.id || null,
+        awardedMarks,
+        availableMarks,
+        markingStatus: String(formData.get("markingStatus") || ""),
+        markingSource: String(formData.get("markingSource") || ""),
+        correctionReason: String(formData.get("correctionReason") || "")
+      });
+      await persistExamQuestionMarkingRevision(revision);
+      await reload();
+      const refreshedQuestion = state.questions.find((row) => row.id === question.id);
+      if (refreshedQuestion) renderDetail(refreshedQuestion);
+      setStatus("Saved marking correction revision #" + revision.revisionNumber + ". The original attempt remains unchanged.");
+    } catch (error) {
+      setStatus(error.message || "Could not save marking correction.", true);
+    }
   }
 
   async function saveAttempt(event) {
@@ -1121,7 +1217,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
   }
 
-  function readCriterionEditor({ includeEmpty = false } = {}) {
+  function readCriterionEditor() {
     if (!el.criteria) return [];
     return [...el.criteria.querySelectorAll("[data-criterion-row]")].map((row) => {
       const input = (selector) => row.querySelector(selector)?.value || "";
@@ -1136,7 +1232,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         groupType: input("[data-criterion-group-type]") || "independent",
         ruleText: input("[data-criterion-rule]").trim()
       };
-    }).filter((criterion) => includeEmpty || criterion.text);
+    }).filter((criterion) => criterion.text);
   }
 
   function renderCriterionEditor(criteria = [], parts = []) {
@@ -1298,12 +1394,14 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   }
 
   async function reload() {
-    const [questions, attempts] = await Promise.all([
+    const [questions, attempts, markingRevisions] = await Promise.all([
       getAllExamQuestions(),
-      getAllExamQuestionAttempts()
+      getAllExamQuestionAttempts(),
+      getAllExamQuestionMarkingRevisions()
     ]);
     state.questions = questions || [];
     state.attempts = attempts || [];
+    state.markingRevisions = markingRevisions || [];
     if (!state.selectedId || !state.questions.some((question) => question.id === state.selectedId)) {
       state.selectedId = visibleQuestions()[0]?.id || null;
     }
@@ -1368,12 +1466,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const current = readPartEditor();
       current.push({ id: crypto.randomUUID() });
       renderPartEditor(current);
-      renderCriterionEditor(readCriterionEditor({ includeEmpty: true }), current);
+      renderCriterionEditor(readCriterionEditor(), current);
       const rows = el.parts.querySelectorAll("[data-part-row]");
       if (rows.length) rows[rows.length - 1].querySelector("[data-part-prompt]")?.focus();
     }
     if (event.target.closest("[data-add-criterion]")) {
-      const current = readCriterionEditor({ includeEmpty: true });
+      const current = readCriterionEditor();
       current.push({ id: crypto.randomUUID(), groupType: "independent" });
       renderCriterionEditor(current, readPartEditor());
       const rows = el.criteria.querySelectorAll("[data-criterion-row]");
@@ -1385,7 +1483,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     if (remove) {
       const row = remove.closest("[data-part-row]");
       row?.remove();
-      renderCriterionEditor(readCriterionEditor({ includeEmpty: true }), readPartEditor());
+      renderCriterionEditor(readCriterionEditor(), readPartEditor());
     }
   });
   try {

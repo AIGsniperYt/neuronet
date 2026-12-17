@@ -5,6 +5,7 @@ import { EXAM_QUESTION_MAX_SYNC_RECORD_BYTES } from "./examQuestionModel.js";
 
 export const EXAM_QUESTION_EVIDENCE_VERSION = 1;
 export const EXAM_QUESTION_EVIDENCE_MODEL = "exam-question-attempt-v1";
+export const EXAM_QUESTION_MARKING_REVISION_MODEL = "exam-question-marking-revision-v1";
 
 const ATTEMPT_MODES = new Set([
   "cold-first-attempt",
@@ -109,6 +110,68 @@ function normalizePart(part, index) {
  * Question prompt/mark-scheme content remains in the question record; the
  * learner's own response and review notes remain on this attempt event.
  */
+export function createExamQuestionMarkingRevisionEvidence({
+  revisionId,
+  occurredAt = Date.now(),
+  questionId,
+  correctsAttemptId,
+  questionVersion = 1,
+  revisionNumber,
+  supersedesRevisionId = null,
+  awardedMarks,
+  availableMarks,
+  markingStatus = "teacher-marked",
+  markingSource = "teacher",
+  correctionReason = ""
+} = {}) {
+  const id = String(revisionId || "").trim();
+  const question = String(questionId || "").trim();
+  const attemptId = String(correctsAttemptId || "").trim();
+  const contentVersion = Number(questionVersion);
+  const sequence = Number(revisionNumber);
+  if (!id || !question || !attemptId) {
+    throw new TypeError("revisionId, questionId and correctsAttemptId are required.");
+  }
+  if (!Number.isSafeInteger(contentVersion) || contentVersion < 1) {
+    throw new TypeError("questionVersion must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new TypeError("revisionNumber must be a positive safe integer.");
+  }
+  if (!MARKING_STATES.has(markingStatus) || markingStatus === "unmarked") {
+    throw new TypeError("A marking revision requires a marked markingStatus.");
+  }
+  if (!MARKING_SOURCES.has(markingSource) || markingSource === "unknown") {
+    throw new TypeError("A marking revision requires a known markingSource.");
+  }
+  const marks = normalizeMarks(awardedMarks, availableMarks, "markingRevision.marks");
+  if (marks.awarded === null || marks.available === null || marks.available <= 0) {
+    throw new TypeError("A marking revision requires awarded and positive available marks.");
+  }
+  const reason = boundedText(correctionReason, "correctionReason", 2000).trim();
+  if (!reason) throw new TypeError("A marking revision requires a correction reason.");
+  const supersedes = supersedesRevisionId == null ? null : String(supersedesRevisionId).trim() || null;
+  return {
+    id,
+    schemaVersion: EXAM_QUESTION_EVIDENCE_VERSION,
+    modelVersion: EXAM_QUESTION_MARKING_REVISION_MODEL,
+    occurredAt: finiteNonNegative(occurredAt, "occurredAt"),
+    target: { kind: "exam-question", id: question },
+    questionVersion: contentVersion,
+    correctsAttemptId: attemptId,
+    revisionNumber: sequence,
+    supersedesRevisionId: supersedes,
+    outcome: {
+      awardedMarks: marks.awarded,
+      availableMarks: marks.available,
+      scoreRatio: marks.awarded / marks.available,
+      markingStatus,
+      markingSource
+    },
+    correctionReason: reason
+  };
+}
+
 export function createExamQuestionAttemptEvidence({
   attemptId,
   occurredAt = Date.now(),
