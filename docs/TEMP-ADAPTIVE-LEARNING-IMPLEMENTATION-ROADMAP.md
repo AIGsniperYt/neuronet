@@ -1237,7 +1237,7 @@ Scheduler persists the full manifest in the standalone store and keeps only comp
 
 ### Manifest integrity and agent tests
 
-The manifest builder now checks required strings and metadata, positive safe-integer policy versions (nullable availability version), unique session/item identity, in-horizon dates, full estimated slot duration, one confirmed free interval, same-day non-overlap and disjoint scheduled/deferred/unestimated item dispositions. Nested slot provenance and day-plan availability/workload/provenance snapshots are detached from caller mutation.
+The manifest builder now checks required strings and metadata, positive safe-integer policy versions (nullable availability version), unique session/item identity, in-horizon dates, full estimated slot duration, one confirmed free interval, same-day non-overlap and consistent item dispositions: placed items cannot be deferred; session items cannot be unestimated; deferred/unestimated items cannot overlap; unplaced sessions may also appear in the plan-wide deferred summary. Nested slot provenance and day-plan availability/workload/provenance snapshots are detached from caller mutation.
 
 The revision-manifest adversarial suite has 22 checks. The horizon callback suite has 25 checks. The standalone IndexedDB revision-storage suite covers:
 - empty/deferred-only persistence with no LearningSession;
