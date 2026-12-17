@@ -313,6 +313,28 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await seed_account(page, base_url, account_id, TOKEN_A)
     await page.goto(base_url + "/")
     await assert_ready(page, account_id)
+    # This journey verifies persisted session execution, not the learner's
+    # availability preferences. Give the synthetic account explicit windows
+    # so the rolling-horizon planner is deterministic on every CI weekday.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const profile = await db.getLearnerProfile();
+          await db.saveLearnerProfile({
+            ...(profile?.profile || {}),
+            schedulerAvailability: {
+              timeZone: "UTC",
+              weeklyWindows: Array.from({ length: 7 }, (_, weekday) => ({
+                id: "browser-e2e-window-" + weekday,
+                weekday,
+                startTime: "00:00",
+                endTime: "23:59"
+              })),
+              fixedEvents: []
+            }
+          });
+        }"""
+    )
 
     subject = await page.evaluate(
         """async () => {
