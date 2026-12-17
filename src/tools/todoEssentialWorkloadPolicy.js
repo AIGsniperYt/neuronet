@@ -1,7 +1,7 @@
 import { HIGH_IMPORTANCE_MINIMUM } from "./essentialWorkPolicy.js";
-import { normalizeTaskImportance } from "./tasksModel.js";
+import { normalizeTaskImportance, normalizeEssentialOverride } from "./tasksModel.js";
 
-export const TODO_ESSENTIAL_WORKLOAD_POLICY_VERSION = 1;
+export const TODO_ESSENTIAL_WORKLOAD_POLICY_VERSION = 2;
 
 function text(value) {
   return value == null ? "" : String(value).trim();
@@ -41,9 +41,12 @@ export function projectTodoEssentialWorkCandidates(tasks = []) {
     const importance = normalizeTaskImportance(task.importance);
     const dueDate = text(task.dueDate);
     const dueState = text(task.dueState);
+    const essentialOverride = normalizeEssentialOverride(task.essentialOverride);
     if (!sourceId || task.done === true) continue;
-    if (importance == null || importance < HIGH_IMPORTANCE_MINIMUM) continue;
-    if (!validDateKey(dueDate) || !["overdue", "today"].includes(dueState)) continue;
+    const hasUrgentImportanceAndDeadline = importance != null &&
+      importance >= HIGH_IMPORTANCE_MINIMUM &&
+      validDateKey(dueDate) && ["overdue", "today"].includes(dueState);
+    if (!hasUrgentImportanceAndDeadline && !essentialOverride) continue;
 
     const id = "todo-task:" + sourceId;
     if (seen.has(id)) continue;
@@ -56,15 +59,20 @@ export function projectTodoEssentialWorkCandidates(tasks = []) {
       activity: "todo-task",
       kind: "todo-task",
       importance,
-      importanceState: "learner-declared",
-      deadlineDate: dueDate,
-      deadlineProvenance: "canonical-todo-due-date",
-      deadlineState: dueState,
+      importanceState: importance == null ? "unknown" : "learner-declared",
+      essentialOverride,
+      deadlineDate: validDateKey(dueDate) ? dueDate : null,
+      deadlineProvenance: validDateKey(dueDate) ? "canonical-todo-due-date" : null,
+      deadlineState: validDateKey(dueDate) ? dueState : "unknown",
       estimatedDurationMs: null,
       fixedInterval: null,
       mayCreateHardBlock: false,
-      selectionReason: "This open Todo task has learner-declared high importance and a date-only due date that is " +
-        dueState + ". It is included in the essential-work check, but its duration is unknown so it is not placed in a timed session."
+      selectionReason: essentialOverride === "essential"
+        ? "The learner explicitly promoted this Todo task into the essential floor. Its duration is unknown, so it is not placed in a timed session."
+        : essentialOverride === "discretionary"
+          ? "The learner explicitly kept this Todo task outside the essential floor."
+          : "This open Todo task has learner-declared high importance and a date-only due date that is " +
+            dueState + ". It is included in the essential-work check, but its duration is unknown so it is not placed in a timed session."
     });
   }
 
