@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -119,7 +119,10 @@ jobs:
           node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
           node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
           node --input-type=module --check < src/tools/learningTargetLifecyclePolicy.js
+          node --input-type=module --check < src/tools/learningTargetPrerequisitePolicy.js
           node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
+          node --input-type=module --check < tests/learningTargetPrerequisitePolicy.mjs
+          node --check tests/learning-target-prerequisite-storage.test.mjs
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js
