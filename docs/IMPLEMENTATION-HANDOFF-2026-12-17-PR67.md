@@ -5,7 +5,8 @@
 - Repository: `AIGsniperYt/neuronet`
 - Active branch: `feature/typed-prerequisite-persistence`
 - Active PR: [#67 — persist typed target prerequisites](https://github.com/AIGsniperYt/neuronet/pull/67)
-- Exact head at this handoff: `59e2ab093136e899b884522271ec9d2e86c3efe5`
+- Current branch head after the documentation-only handoff commit: `ff3b9ac5a641fba23156cf21988f4cf4537da978`.
+- Exact application/test code head validated by CI: `59e2ab093136e899b884522271ec9d2e86c3efe5` (the later commit changed only this handoff document).
 - Base: PR #57 branch `feature/typed-learning-prerequisites-current` at `a8b4c9282192d1c3ebe46b6a296710b08ace63ed`
 - PR #67 is draft. No PR has been merged and no deployment has been made.
 
@@ -33,7 +34,7 @@ GitHub Actions run for exact head `59e2ab093136e899b884522271ec9d2e86c3efe5`:
 - Syntax check: passed.
 - Zero-dependency harness: passed.
 - Full IndexedDB suite: passed.
-- Browser acceptance: in progress at time of handoff.
+- Browser acceptance: all six configured browser journeys passed.
 - Run: https://github.com/AIGsniperYt/neuronet/actions/runs/50142198136
 
 ## Important scope boundary
