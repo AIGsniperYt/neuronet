@@ -19,7 +19,10 @@ import {
   resolveSchedulerLocalDateTime
 } from "./schedulerAvailabilityPolicy.js";
 import { placeSchedulerSessionsInAvailability } from "./schedulerSessionPlacementPolicy.js";
-import { buildSchedulerHorizonDayPlans } from "./schedulerHorizonPlanningPolicy.js";
+import {
+  buildSchedulerHorizonDayPlans,
+  createSchedulerPlanRevisionManifest
+} from "./schedulerHorizonPlanningPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
@@ -2079,6 +2082,80 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     });
 
     const planId = crypto.randomUUID();
+    const revisionSeriesKey = [
+      "scheduler", subject.id, activityMode, examMode
+    ].join(":");
+    const priorRevisionNumber = (state.sessions || []).reduce((maximum, session) => {
+      const previousManifest = session.context?.planning?.horizonPlanRevision;
+      return previousManifest?.seriesKey === revisionSeriesKey
+        ? Math.max(maximum, Number(previousManifest.revisionNumber) || 0)
+        : maximum;
+    }, 0);
+    const planRevisionNumber = priorRevisionNumber + 1;
+    sessionSaveEntries.forEach((entry) => { entry.sessionId = crypto.randomUUID(); });
+    const horizonEndDateKey = availabilitySnapshot.days.reduce(
+      (latest, day) => day.dateKey > latest ? day.dateKey : latest,
+      todayKey
+    );
+    const revisionManifest = sessionSaveEntries.length
+      ? createSchedulerPlanRevisionManifest({
+          id: planId,
+          revisionNumber: planRevisionNumber,
+          seriesKey: revisionSeriesKey,
+          subjectId: subject.id,
+          subjectKey: subject.key,
+          createdAt: now,
+          todayDateKey: todayKey,
+          horizonEndDateKey,
+          timeZone: availabilitySnapshot.timeZone,
+          planningPolicyVersion: horizonPlan.policyVersion,
+          availabilityPolicyVersion: availabilitySnapshot.policyVersion,
+          activityMode,
+          examMode,
+          status: plan.sessionPlacement.status,
+          daySummaries: plan.horizonDayPlans,
+          sessions: sessionSaveEntries.map((entry) => ({
+            sessionId: entry.sessionId,
+            sessionIndex: entry.planSession.index,
+            dateKey: entry.dateKey,
+            itemIds: entry.planSession.items.map((item) => String(item.id)),
+            estimatedStudyMs: entry.planSession.estimatedStudyMs,
+            slot: entry.placement,
+            deferral: entry.deferral
+          })),
+          deferred: [
+            ...sessionDeferralRows.map((item) => ({
+              dateKey: item.dateKey,
+              itemIds: [...(item.itemIds || [])],
+              reason: item.reason
+            })),
+            ...plan.deferred.map((item) => ({
+              dateKey: item.dateKey || todayKey,
+              itemIds: [String(item.id || item.sourceId || "")].filter(Boolean),
+              reason: item.reason || "not-selected-by-daily-policy"
+            }))
+          ],
+          unestimated: plan.unestimated.map((item) => ({
+            id: String(item.id || item.sourceId || ""),
+            activity: String(item.activity || "unknown"),
+            reason: String(item.reason || "duration-not-estimated")
+          })).filter((item) => item.id),
+          policyVersions: {
+            mixedLearningSession: plan.policyVersion,
+            schedulerAvailability: availabilitySnapshot.policyVersion,
+            schedulerSessionPlacement: plan.sessionPlacement.policyVersion,
+            schedulerHorizonPlanning: horizonPlan.policyVersion,
+            dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null
+          }
+        })
+      : null;
+    plan.planRevision = revisionManifest ? {
+      id: revisionManifest.id,
+      seriesKey: revisionManifest.seriesKey,
+      revisionNumber: revisionManifest.revisionNumber,
+      createdAt: revisionManifest.createdAt
+    } : null;
+    const manifestAnchorSessionId = sessionSaveEntries[0]?.sessionId || null;
     const saved = [];
     for (const saveEntry of sessionSaveEntries) {
       const {
@@ -2093,7 +2170,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         availableMs: sessionAvailableMs
       } = saveEntry;
       const session = createLearningSession({
-        id: crypto.randomUUID(),
+        id: saveEntry.sessionId,
         planId,
         planSession,
         policy: { maxAdditionalAttempts: 1, includeUncertain: true },
@@ -2104,6 +2181,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             activityMode,
             examMode,
             examScope,
+            horizonPlanRevisionRef: revisionManifest ? {
+              id: revisionManifest.id,
+              seriesKey: revisionManifest.seriesKey,
+              revisionNumber: revisionManifest.revisionNumber,
+              anchorSessionId: manifestAnchorSessionId
+            } : null,
+            ...(revisionManifest && saveEntry.sessionId === manifestAnchorSessionId
+              ? { horizonPlanRevision: revisionManifest }
+              : {}),
             sessionPlacement: {
               policyVersion: sessionPlan.sessionPlacement.policyVersion,
               status: sessionSlot ? "placed" : sessionDeferral ? "deferred" : "availability-unknown",
