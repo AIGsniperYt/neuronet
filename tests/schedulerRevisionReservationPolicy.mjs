@@ -28,8 +28,8 @@ function session(id, status, dateKey, itemIds, overrides = {}) {
         sessionPlacement: {
           dateKey,
           slot: dateKey ? {
-            startAt: Date.parse(dateKey + "T09:00:00Z"),
-            endAt: Date.parse(dateKey + "T09:30:00Z")
+            startAt: Date.parse(dateKey + "T11:00:00Z"),
+            endAt: Date.parse(dateKey + "T11:30:00Z")
           } : null
         }
       }
