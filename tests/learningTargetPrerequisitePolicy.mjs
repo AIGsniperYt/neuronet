@@ -98,16 +98,42 @@ export async function run() {
     assert.equal(result.results.find((row) => row.targetId === "a").eligible, true);
   });
 
-  check("unknown dimension evidence stays unknown and does not masquerade as a failed outcome", () => {
+  check("no evidence and unmarked attempts remain unknown despite the lifecycle acquisition default", () => {
+    const prerequisiteGraph = graph([edge("a", "b")]);
+    for (const dimensionProfile of [
+      { phase: "acquisition", attemptCount: 0, latestComparableOutcomesBySource: { memory: null, "exam-question": null } },
+      { phase: "acquisition", attemptCount: 2, latestComparableOutcomesBySource: { memory: null, "exam-question": null } }
+    ]) {
+      const result = evaluateLearningTargetPrerequisites({
+        graph: prerequisiteGraph,
+        lifecycleProfiles: new Map([["a", { dimensionProfiles: { retrieval: dimensionProfile } }]])
+      });
+      const prerequisite = result.results.find((row) => row.targetId === "b").prerequisites[0];
+      assert.equal(prerequisite.status, "unknown");
+      assert.equal(prerequisite.observedPhase, null);
+      assert.equal(prerequisite.blocksEligibility, true);
+      assert.match(prerequisite.reason, /No phase evidence is recorded/);
+    }
+  });
+
+  check("comparable unsuccessful evidence is not-yet-met rather than unknown", () => {
     const result = evaluateLearningTargetPrerequisites({
       graph: graph([edge("a", "b")]),
-      lifecycleProfiles: new Map()
+      lifecycleProfiles: new Map([["a", { dimensionProfiles: {
+        retrieval: {
+          phase: "acquisition",
+          attemptCount: 1,
+          latestComparableOutcomesBySource: {
+            memory: { evidenceId: "failed-retrieval", classification: "not-success", occurredAt: 100 },
+            "exam-question": null
+          }
+        }
+      } }]])
     });
     const prerequisite = result.results.find((row) => row.targetId === "b").prerequisites[0];
-    assert.equal(prerequisite.status, "unknown");
-    assert.equal(prerequisite.observedPhase, null);
-    assert.equal(prerequisite.blocksEligibility, true);
-    assert.match(prerequisite.reason, /No phase evidence is recorded/);
+    assert.equal(prerequisite.status, "not-yet-met");
+    assert.equal(prerequisite.observedPhase, "acquisition");
+    assert.equal(prerequisite.evidenceReferences[0].evidenceId, "failed-retrieval");
   });
 
   check("multiple gates are all reported and one unmet gate keeps the target ineligible", () => {
