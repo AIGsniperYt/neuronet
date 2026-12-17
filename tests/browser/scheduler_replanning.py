@@ -934,6 +934,106 @@ async def test_scheduler_replan_prompt(browser, base_url):
 
 
 
+async def test_scheduler_deleted_memory_target(browser, base_url):
+    account_id = "browser-e2e-scheduler-deleted-memory-target"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "scheduler-deleted-target@example.test",
+            "name": "Scheduler Deleted Target Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    seeded = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          const planned = await db.addCard({
+            id: "scheduler-deleted-planned-card",
+            front: "PLANNED CARD THAT WILL BE DELETED",
+            back: "This card must not be replaced by another card.",
+            deck: subject.key,
+            meta: { nextReview: 0, reviewCount: 0 }
+          });
+          await db.addCard({
+            id: "scheduler-deleted-unrelated-card",
+            front: "UNRELATED CARD MUST NEVER LEAK",
+            back: "This is not the Scheduler target.",
+            deck: subject.key,
+            meta: { nextReview: 0, reviewCount: 0 }
+          });
+          const now = Date.now();
+          const session = lifecycle.createLearningSession({
+            id: "scheduler-deleted-target-session",
+            planId: "scheduler-deleted-target-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "memory:" + planned.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.8
+              }]
+            },
+            context: { subjectId: subject.id, subjectKey: subject.key },
+            now
+          });
+          await db.saveLearningSession(session);
+          await db.deleteCard(planned.id);
+          return { subjectId: subject.id, subjectKey: subject.key, sessionId: session.id };
+        }"""
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await expect(page.locator("#schedulerTool")).to_be_visible()
+    await expect(page.locator(
+        '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-deleted-target-session"]'
+    )).to_be_visible(timeout=20_000)
+    await page.locator(
+        '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-deleted-target-session"]'
+    ).click()
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await expect(page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-card"]'
+    )).to_be_visible()
+    await page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-card"]'
+    ).click()
+
+    await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#returnToSchedulerBtn")).to_be_visible()
+    await expect(page.locator("#flashcardContent")).to_contain_text(
+        "This planned Memory card is no longer available."
+    )
+    await expect(page.locator("#flashcardBackContent")).to_contain_text(
+        "No other cards have been loaded."
+    )
+    memory_text = await page.locator("#memoryTool").inner_text()
+    assert "UNRELATED CARD MUST NEVER LEAK" not in memory_text, memory_text
+    assert "PLANNED CARD THAT WILL BE DELETED" not in memory_text, memory_text
+
+    await page.locator("#returnToSchedulerBtn").click()
+    await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await expect(page.locator("#schedulerRunner")).to_contain_text(
+        "scheduler-deleted-target-session"
+    )
+    await expect(page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-card"]'
+    )).to_be_visible()
+    print("PASS: deleted Scheduler Memory targets fail closed, explain the stale reference and return to the exact session")
+    await context.close()
+
+
 async def test_scheduler_prerequisite_gates(browser, base_url):
     account_id = "browser-e2e-scheduler-prerequisite-gates"
     backend = BackendMock({
@@ -1048,6 +1148,7 @@ async def main():
             browser = await playwright.chromium.launch(headless=True)
             try:
                 await test_scheduler_replan_prompt(browser, base_url)
+                await test_scheduler_deleted_memory_target(browser, base_url)
                 await test_scheduler_prerequisite_gates(browser, base_url)
                 print("scheduler_replanning.py: PASS")
             finally:
