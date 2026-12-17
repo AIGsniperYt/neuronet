@@ -85,7 +85,7 @@ async function waitForDelete(name) {
 
 test("the completed attempt atomically persists current card, profile, evidence and sync operations", async () => {
   await db.initDB();
-  assert.equal(DB_VERSION, 24);
+  assert.equal(DB_VERSION, 25);
 
   const evidence = evidenceRecord();
   const targetRecord = cardRecord();
