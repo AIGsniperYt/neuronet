@@ -509,7 +509,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
               unestimated: session.context?.planning?.unestimated || [],
               deferred: session.context?.planning?.deferred || []
             })),
-            unresolvedCount: (today.futureObligationSummary?.unresolved || []).length,
+            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0,
             sourceSessionIds: planned[0]?.context?.planning?.futureObligationSummary?.unresolved
               ?.find((item) => item.itemId === "memory:future-obligation-card")?.sourceSessionIds || [],
             scheduledTargetCount: planned.reduce((count, session) => count +
