@@ -114,6 +114,25 @@ test("revision reservation provenance survives IndexedDB append and reload", asy
     revisionReservations);
 });
 
+
+test("replan trigger provenance survives immutable revision persistence and reload", async () => {
+  const base = revision(1);
+  const replanTriggers = [{
+    policyVersion: 1,
+    store: "examQuestionAttempts",
+    type: "upsert-exam-question-attempt",
+    reason: "A new exam-question attempt or mark was recorded.",
+    recordIds: ["attempt-a"],
+    remote: true,
+    occurredAt: 1700000000000
+  }];
+  const saved = await db.saveSchedulerPlanRevision(base.seriesKey, (next) =>
+    revision(next, { replanTriggers })
+  );
+  assert.deepEqual(saved.replanTriggers, replanTriggers);
+  assert.deepEqual((await db.getSchedulerPlanRevision(saved.id)).replanTriggers, replanTriggers);
+});
+
 test("revision numbering is allocated atomically for concurrent writes in one workspace", async () => {
   const seriesKey = "scheduler:biology:both:mixed";
   const saved = await Promise.all(Array.from({ length: 8 }, (_, index) =>
