@@ -353,7 +353,7 @@ function targetPracticeCandidate(candidate, activity, now) {
   };
 }
 
-function applyLearningTargetPrerequisiteGates({
+export function applyLearningTargetPrerequisiteGates({
   candidates,
   activity,
   targets,
