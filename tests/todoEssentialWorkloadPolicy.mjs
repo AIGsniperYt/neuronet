@@ -114,6 +114,8 @@ export async function run() {
     assert.equal(result.todoEssentialWorkload.candidateCount, 2);
     assert.equal(result.candidateCounts.essential, 1);
     assert.equal(result.candidateCounts.discretionary, 1);
+    assert.equal(result.candidateCounts.todoEssentialUnestimated, 1);
+    assert.equal(result.candidateCounts.unestimated, 2);
     assert.deepEqual(result.workloadEnvelope.unestimatedEssentialIds, [
       "todo-task:manual-essential"
     ]);
