@@ -581,14 +581,13 @@ async def test_scheduler_replan_prompt(browser, base_url):
         }""",
         obligation_seed["sourceSessionId"]
     )
+    for diagnostic in browser_errors:
+        if "[scheduler-future-obligation-evidence-check]" in diagnostic:
+            print(diagnostic)
     assert retired["satisfiedCount"] >= 1, retired
     assert not retired["unresolvedContainsItem"], retired
     assert not retired["candidateStillPresent"], retired
     print("PASS: future obligations re-enter the next plan and retire after later successful evidence")
-
-    for diagnostic in browser_errors:
-        if "[scheduler-future-obligation-evidence-check]" in diagnostic:
-            print(diagnostic)
 
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
