@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — trusted Todo deadline edits and cross-source Scheduler stale-plan acceptance verified; documentation and CI heads reconciled
+**Last updated:** 17 December 2026 — LearningSession failure/repair/missed outcomes now have immutable-replan browser coverage; retention benchmark and Scheduler CI reconciled
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,22 +10,21 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Current checkpoint — dependency audit and integration blockers
+## Current checkpoint — Scheduler lifecycle validation and retention evaluation
 
 **Checkpoint date:** 17 December 2026.
 
-- **Latest frontend branch head:** `d774fb87eed3df75ca16966a90f65edd3f751792` on `test/memory-policy-regression-baseline`; PR #24 remains open/draft/unmerged and `main` is unchanged.
-- **Latest frontend code changes in this checkpoint:** `src/tools/schedulerRevisionDiffPolicy.js` now classifies a newly represented deferred or unestimated item by its actual status instead of misclassifying a first-time unestimated item as an ordinary addition. `tests/schedulerRevisionDiffPolicy.mjs` now changes `seriesKey` together with `activityMode`, matching the revision identity contract.
-- **CI finding:** frontend run [#50115603552](https://github.com/AIGsniperYt/neuronet/actions/runs/50115603552) on the previous branch head failed the zero-dependency suite at two `schedulerRevisionDiffPolicy.mjs` assertions (first-time unestimated classification; selection-mode fixture did not change its series key). Both are addressed in the new head, but **post-fix verification has not run**. The workflow path filters do not currently trigger for these changed files on the feature-branch push or PR #24 target; this validation-routing gap must be solved without pushing to `main`.
-- **Typed prerequisites:** PR #57 now validates `minimumPhase` as consolidation/maintenance and `enforcement` as advisory/gate in `createLearningTargetPrerequisite()` (commit `f2d3a8c10fb25a6125ec4565099807c5edfa71d2`). Its focused and full suites remain unrun; do not approve or integrate until executable evidence exists.
-- **PR #51 review correction:** its terminal `console.log("\\\\n...")` is valid JavaScript syntax, not the syntax error initially suspected; it would print a literal backslash-n. The real blocker remains that the focused and full suites have not been run. A clarification is recorded in the PR discussion.
-- **PR #52:** the two-file test-only packet is genuinely tied to issue #50 and its scope is appropriate. Its Python compile, browser acceptance and full suite remain unrun. The workflow currently does not exercise its branch/base automatically.
-- **Outstanding PR bases:** PRs #51 and #52 were opened against an earlier feature-branch base; PR #57 was opened against the prior #24 head. Rebase each onto the latest feature head before admission, preserving their isolated diffs and agent branches. No PR is approved or merged.
-- **Ledger audit:** 234 checked / 302 unchecked / 536 total remains the last verified count; no checkbox is ticked by this audit. Independent bounded work: Tracker analytics (#58) and retention-baseline benchmarking (#59) do not depend on Scheduler/prerequisite implementation if they keep their file boundaries. Core dependency sequence: (1) canonical evidence/history and target projections; (2) lifecycle/obligation semantics and typed prerequisite contract; (3) validated shared priority factors (scope, breadth, importance, urgency, prerequisite and retention signals); (4) workload envelope/capacity/diminishing returns; (5) rolling-horizon eligibility and immutable plan placement; (6) source-triggered replanning and learner overrides; (7) controller outcome transitions and targeted repair; (8) integrated multi-learner simulations, baseline comparisons and policy evaluation; (9) paired cloud round-trip, account isolation and owner-approved release.
-- **Delegation rule:** only send isolated test/analytics/benchmark slices when the task has a clear ledger mapping, no shared production-policy files, and a runnable acceptance path. Keep core policy integration and end-to-end evaluation with the orchestrator. #58 and #59 are available packets, not yet assigned.
-- **Release boundary:** do not merge PR #24/#10, deploy, alter `main`, or claim cloud release completion without owner approval.
-
-## Latest checkpoint — trusted Todo deadline edits trigger immutable replanning
+- **Latest integration head:** 119c8a87a21bc341278b3f7eef9e667b7d859187 on test/memory-policy-regression-baseline. Frontend PR #24 remains open/draft/unmerged; main is unchanged. No release or deployment has occurred.
+- **Scheduler CI repair packets:** PRs #51 (source-watermark evidence matrix), #52 (Todo/commitment lifecycle browser acceptance) and #61 (historical revision comparison) passed exact-head CI after rebasing through ce92aaf. The integration base has since advanced; rebase these packets onto the latest feature head before admission. None has been merged.
+- **Retention evaluation:** draft PR #62 adds a deterministic rolling-origin benchmark. On 72 synthetic forecast points the model was available for 69 (95.8%); paired n=69. Brier: model 0.2372, fixed-3d 0.2350, empirical pooled 0.2075. MAE: 0.4374, 0.4284, 0.4114. Calibration gap: 0.0547, 0.0577, 0.0153. The empirical baseline wins on this fixture; this is not real-learner efficacy evidence and no live SRS policy was tuned. Latest-head CI: run #50128721691.
+- **LearningSession lifecycle acceptance:** draft PR #64 extends tests/browser/scheduler_replanning.py through real lifecycle and IndexedDB APIs. Incorrect first-pass, partial/repair-needed, failed repair, successful repair and stop-before-first-pass transitions each trigger a reasoned stale-plan notice and explicit rebuild. Each rebuild appends exactly one revision and preserves all previous snapshots. Latest-head CI: run #50130029055 passed the full workflow.
+- **Independent Tracker packet:** PR #63 is the agent-owned Tracker analytics slice for issue #58. Do not duplicate or overwrite its branch while it is active.
+- **Current test boundary:** PR #64 is test-only; no production lifecycle or schema code changed. PR #62 is test/documentation-only; no production predictor, SRS interval, due date or Scheduler priority changed. PRs #51/#52/#61 are open, unmerged packets; #62/#64 remain drafts. Keep code, test and documentation heads distinct.
+- **Ledger count:** 234 checked / 302 unchecked / 536 total remains the last verified checkbox count. Progress comments were added to issue #27, but no checkbox is ticked by these test packets.
+- **Next integrator-owned work:** learner-facing per-candidate essential override and its source-triggered replan path; then no-op/materiality churn assertions and obligation retirement across missed/failed/repaired sessions. Keep all prior plan revisions immutable and require explicit learner rebuilds.
+- **Delegation rule:** isolated analytics/benchmark/test packets may be delegated when they have clear acceptance and do not edit shared production-policy files. Keep shared priority/workload/Scheduler integration and end-to-end evaluation with the orchestrator.
+- **Release boundary:** do not merge PR #24/#10, deploy, alter main, or claim cloud release completion without owner approval.
+## Previous checkpoint — trusted Todo deadline edits trigger immutable replanning
 
 **Checkpoint date:** 17 December 2026.
 
