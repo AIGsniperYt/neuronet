@@ -123,6 +123,29 @@ async def test_scheduler_replan_prompt(browser, base_url):
     )
     assert persisted == {"id": seeded["revisionId"], "count": 1}, persisted
 
+    # Rebuild explicitly. The previous immutable snapshot must remain byte-for-byte
+    # unchanged, while the new revision records the trigger that caused it.
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30_000)
+    rebuilt = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const previous = revisions.find((item) => item.id === revisionId);
+          const current = revisions.find((item) => item.id !== revisionId);
+          return {
+            count: revisions.length,
+            previousId: previous?.id || null,
+            currentTriggerReasons: (current?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        seeded["revisionId"]
+    )
+    assert rebuilt["count"] == 2, rebuilt
+    assert rebuilt["previousId"] == seeded["revisionId"], rebuilt
+    assert "A Todo task, checklist or deadline changed." in rebuilt["currentTriggerReasons"], rebuilt
+
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
