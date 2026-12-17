@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import {
+  SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
+  classifySchedulerReplanTrigger
+} from "../src/tools/schedulerReplanTriggerPolicy.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+  try { fn(); passed += 1; console.log("[PASS] " + name); }
+  catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+export async function run() {
+  check("learning session lifecycle and outcome changes trigger a replan", () => {
+    const trigger = classifySchedulerReplanTrigger({
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      ids: ["session-b", "session-a"]
+    }, { now: 100 });
+    assert.deepEqual(trigger, {
+      policyVersion: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      reason: "A learning session changed or produced a new outcome.",
+      recordIds: ["session-a", "session-b"],
+      remote: false,
+      occurredAt: 100
+    });
+  });
+
+  check("evidence, marks, deadlines and learner availability changes have distinct explanations", () => {
+    const cases = [
+      ["learningEvidence", "New Memory learning evidence was recorded."],
+      ["examQuestionAttempts", "A new exam-question attempt or mark was recorded."],
+      ["tasks", "A Todo task, checklist or deadline changed."],
+      ["commitments", "A recurring commitment changed."],
+      ["learnerProfiles", "Availability or learner settings changed."]
+    ];
+    for (const [store, reason] of cases) {
+      assert.equal(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 200 }).reason, reason);
+    }
+  });
+
+  check("learning content and shared-target mapping changes request a fresh decision", () => {
+    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "learningTargets", "learningTargetLinks"]) {
+      assert.ok(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 300 }));
+    }
+  });
+
+  check("remote sync changes are distinguished and record IDs are normalized", () => {
+    const trigger = classifySchedulerReplanTrigger({
+      store: "tasks",
+      type: "bulk-upsert-task",
+      ids: [" task-b ", "", "task-a", "task-a"],
+      remote: true
+    }, { now: 400 });
+    assert.equal(trigger.remote, true);
+    assert.deepEqual(trigger.recordIds, ["task-a", "task-b"]);
+  });
+
+  check("Scheduler revision writes and unrelated stores do not cause replan loops", () => {
+    assert.equal(classifySchedulerReplanTrigger({
+      store: "schedulerPlanRevisions", type: "upsert-scheduler-plan-revision"
+    }, { now: 500 }), null);
+    assert.equal(classifySchedulerReplanTrigger({
+      store: "syncOutbox", type: "upsert"
+    }, { now: 500 }), null);
+    assert.equal(classifySchedulerReplanTrigger({
+      store: "tasks", type: "unknown-operation"
+    }, { now: 500 }), null);
+  });
+
+  check("legacy database refresh events remain actionable without inventing record IDs", () => {
+    const trigger = classifySchedulerReplanTrigger(null, { now: 600 });
+    assert.equal(trigger.store, "external");
+    assert.equal(trigger.type, "database-refresh");
+    assert.deepEqual(trigger.recordIds, []);
+    assert.equal(trigger.remote, true);
+  });
+
+  check("malformed event details and trigger timestamps are rejected", () => {
+    assert.throws(() => classifySchedulerReplanTrigger([], { now: 100 }), /must be an object/);
+    assert.throws(() => classifySchedulerReplanTrigger({}, { now: NaN }), /finite and non-negative/);
+    assert.equal(classifySchedulerReplanTrigger({}, { now: 100 }), null);
+  });
+
+  console.log("\\nScheduler replan trigger policy: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
