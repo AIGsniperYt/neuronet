@@ -24,7 +24,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 25);
+assert.equal(db.DB_VERSION, 26);
 
 function revision(revisionNumber, overrides = {}) {
   return {
@@ -166,12 +166,47 @@ test("existing immutable revision IDs cannot be rewritten by backup replacement"
   assert.deepEqual(await db.getSchedulerPlanRevision(saved.id), saved);
 });
 
-test("backup replacement rejects duplicate series revision numbers", async () => {
-  await assert.rejects(db.replaceSchedulerPlanRevisions([
-    revision(1, { id: "duplicate-a" }),
-    revision(1, { id: "duplicate-b" })
-  ]), /duplicate series revision number/);
-  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), []);
+test("cross-device duplicate sequence numbers survive backup replacement without rewriting either revision", async () => {
+  const first = revision(1, { id: "device-a-revision-1", createdAt: 1000 });
+  const second = revision(1, { id: "device-b-revision-1", createdAt: 1100 });
+  assert.equal(await db.replaceSchedulerPlanRevisions([first, second]), 2);
+  const records = await db.getAllSchedulerPlanRevisions();
+  assert.equal(records.length, 2);
+  assert.deepEqual(records.map((row) => row.id).sort(), [
+    "device-a-revision-1", "device-b-revision-1"
+  ]);
+  assert.deepEqual(records.map((row) => row.revisionNumber), [1, 1]);
+  assert.equal(await db.saveSchedulerPlanRevision(first.seriesKey, (next) =>
+    revision(next, { id: "after-conflict" })).then((row) => row.revisionNumber), 2);
+});
+
+test("database upgrade replaces the old unique series-number index with a non-unique index", async () => {
+  const legacyName = "neuronet-scheduler-plan-revision-legacy-v25";
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(legacyName, 25);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore("schedulerPlanRevisions", { keyPath: "id" });
+      store.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: true });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+
+  db.closeDB();
+  await db.initDB(legacyName);
+  const first = revision(1, { id: "legacy-device-a" });
+  const second = revision(1, { id: "legacy-device-b" });
+  assert.equal(await db.replaceSchedulerPlanRevisions([first, second]), 2);
+  const records = await db.getAllSchedulerPlanRevisions();
+  assert.equal(records.length, 2);
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(legacyName);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Legacy test database deletion was blocked."));
+  });
+  await db.initDB("neuronet-scheduler-plan-revision-storage-tests");
 });
 
 test("explicit backup replacement removes omitted revisions and restores new snapshots", async () => {
