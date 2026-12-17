@@ -2810,6 +2810,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               sourceAdapterSummary,
               candidateCounts: { ...plan.candidateCounts },
               selectedItemIds: plan.sessions.flatMap((session) => session.items.map((item) => String(item.id))),
+              futureObligationSummary: {
+                unresolved: futureWork.unresolved.map((item) => ({ ...item })),
+                satisfiedCount: futureWork.satisfiedCount,
+                outOfScopeCount: futureWork.outOfScopeCount
+              },
               excludedItemIds: [...revisionReservations.reservedItemIds],
               revisionReservationSummary: {
                 policyVersion: revisionReservations.policyVersion,
@@ -2845,6 +2850,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(dayPlan.candidateCounts || {}) },
               selectedItemIds: (dayPlan.sessions || []).flatMap((session) =>
                 session.items.map((item) => String(item.id))),
+              futureObligationSummary: {
+                unresolved: (dayPlan.futureWork?.unresolved || []).map((item) => ({ ...item })),
+                satisfiedCount: dayPlan.futureWork?.satisfiedCount ?? 0,
+                outOfScopeCount: dayPlan.futureWork?.outOfScopeCount ?? 0
+              },
               excludedItemIds: [...(dayPlan.horizonExcludedItemIds || [])],
               deferredItemIds: (dayPlan.deferred || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
