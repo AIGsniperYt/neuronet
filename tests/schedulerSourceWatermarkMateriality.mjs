@@ -65,7 +65,7 @@ export async function run() {
     const sample = { id:"sample",subjectId:"bio",subject:"Biology",done:true,
       checklist:[{id:"sample-child",done:true,effortGroupKey:"essay",
         workIntervals:[{id:"confirmed",status:"confirmed",confirmedDurationMs:600000}]}] };
-    onlyTaskChange(before, snap({tasks:[current,sample]}));
+    assert.deepEqual(changed(before, snap({tasks:[current,sample]})), ["tasks"]);
     const changedSample = snap({tasks:[current,{...sample,checklist:[{...sample.checklist[0],
       workIntervals:[{id:"confirmed",status:"confirmed",confirmedDurationMs:900000}]}]}]});
     onlyTaskChange(snap({tasks:[current,sample]}), changedSample);
