@@ -47,7 +47,7 @@ jobs:
             sudo rm -f "$source"
           done < <(grep -Rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
+          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev xvfb qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
 
       - name: Configure
         run: cmake -S desktop/linux/qt -B build/linux-qt -DCMAKE_BUILD_TYPE=Release -DNEURONET_REPO_ROOT="$GITHUB_WORKSPACE"
@@ -99,6 +99,12 @@ jobs:
           sudo apt-get install --yes "./$package"
           QT_QPA_PLATFORM=offscreen neuronet-desktop --help > "$RUNNER_TEMP/neuronet-help.txt"
           grep -q 'Native Linux desktop host' "$RUNNER_TEMP/neuronet-help.txt"
+          xvfb-run -a env \
+            QTWEBENGINE_DISABLE_SANDBOX=1 \
+            QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu --disable-dev-shm-usage" \
+            neuronet-desktop --smoke-test > "$RUNNER_TEMP/neuronet-smoke.log" 2>&1
+          grep -q 'NeuroNet frontend loaded successfully in smoke-test mode' \
+            "$RUNNER_TEMP/neuronet-smoke.log"
 
       - name: Upload installable package for testing
         uses: actions/upload-artifact@v4
