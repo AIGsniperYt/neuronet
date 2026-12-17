@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {
   SCHEDULER_REVISION_RESERVATION_POLICY_VERSION,
-  collectSchedulerRevisionReservations
+  collectSchedulerRevisionReservations,
+  findSchedulerRevisionSequenceConflicts
 } from "../src/tools/schedulerRevisionReservationPolicy.js";
 
 const seriesKey = "scheduler:subject-biology:both:mixed";
@@ -177,6 +178,38 @@ export async function run() {
     assert.throws(() => collectSchedulerRevisionReservations({
       seriesKey, todayDateKey, horizonEndDateKey, sessions: [], now: NaN
     }), /time must be finite/);
+  });
+
+
+  check("cross-device duplicate revision numbers are exposed while immutable revision IDs remain distinct", () => {
+    const revisions = [
+      { id: "device-a-rev-1", seriesKey, revisionNumber: 1, createdAt: 100 },
+      { id: "device-b-rev-1", seriesKey, revisionNumber: 1, createdAt: 120 },
+      { id: "device-a-rev-2", seriesKey, revisionNumber: 2, createdAt: 200 },
+      { id: "other-series-rev-1", seriesKey: "scheduler:chemistry:both:mixed", revisionNumber: 1 }
+    ];
+    const result = findSchedulerRevisionSequenceConflicts(revisions, seriesKey);
+    assert.deepEqual(result, [{
+      revisionNumber: 1,
+      revisions: [
+        { id: "device-a-rev-1", createdAt: 100 },
+        { id: "device-b-rev-1", createdAt: 120 }
+      ],
+      revisionIds: ["device-a-rev-1", "device-b-rev-1"]
+    }]);
+  });
+
+  check("revision conflict detection is deterministic and rejects malformed collection or series inputs", () => {
+    const input = [
+      { id: "z-device", seriesKey, revisionNumber: 4, createdAt: 500 },
+      { id: "a-device", seriesKey, revisionNumber: 4, createdAt: 400 }
+    ];
+    const first = findSchedulerRevisionSequenceConflicts(input, seriesKey);
+    const second = findSchedulerRevisionSequenceConflicts(input, seriesKey);
+    assert.deepEqual(first, second);
+    assert.deepEqual(first[0].revisionIds, ["a-device", "z-device"]);
+    assert.throws(() => findSchedulerRevisionSequenceConflicts({}, seriesKey), /must be an array/);
+    assert.throws(() => findSchedulerRevisionSequenceConflicts([], ""), /series key is required/);
   });
 
   console.log("\\nScheduler revision reservation policy: " + passed + " passed, " + failed + " failed.");
