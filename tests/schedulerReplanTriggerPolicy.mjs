@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {
   SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
   classifySchedulerReplanTrigger,
-  consumeExpectedSchedulerSessionSave
+  consumeExpectedSchedulerSessionSave,
+  isSchedulerRemoteSourceRefresh
 } from "../src/tools/schedulerReplanTriggerPolicy.js";
 
 let passed = 0;
@@ -97,6 +98,69 @@ export async function run() {
     assert.equal(classifySchedulerReplanTrigger({
       store: "tasks", type: "unknown-operation"
     }, { now: 500 }), null);
+  });
+
+  check("every persisted source-watermark category has a readable replan reason", () => {
+    const cases = [
+      ["learningSessions", "upsert-learning-session"],
+      ["learningEvidence", "bulk-upsert-learning-evidence"],
+      ["examQuestionAttempts", "bulk-upsert-exam-question-attempt"],
+      ["examQuestions", "upsert-exam-question"],
+      ["learningTargets", "bulk-upsert-learning-target"],
+      ["learningTargetLinks", "bulk-upsert-learning-target-link"],
+      ["learnerProfiles", "upsert-learner-profile"],
+      ["subjects", "bulk-upsert"],
+      ["decks", "upsert-deck"],
+      ["heaps", "upsert-heap"],
+      ["tags", "upsert-tag"],
+      ["tasks", "upsert-task"],
+      ["commitments", "upsert-commitment"],
+      ["cards", "upsert-card"],
+      ["nodes", "upsert"],
+      ["quotes", "upsert-quote"],
+      ["cues", "upsert-cue"],
+      ["timerHistory", "upsert"]
+    ];
+    for (const [store, type] of cases) {
+      const trigger = classifySchedulerReplanTrigger({ store, type }, { now: 900 });
+      assert.ok(trigger, store + " must create a reasoned trigger");
+      assert.ok(trigger.reason.length > 0, store + " must have a readable reason");
+    }
+  });
+
+  check("remote pull and snapshot notifications request a source reload only when records changed", () => {
+    assert.equal(isSchedulerRemoteSourceRefresh({
+      type: "sync-pull-applied", count: 2, remote: true
+    }), true);
+    assert.equal(isSchedulerRemoteSourceRefresh({
+      type: "sync-snapshot-applied", count: 1, remote: true
+    }), true);
+    assert.equal(isSchedulerRemoteSourceRefresh({
+      type: "sync-pull-applied", count: 0, remote: true
+    }), false);
+    assert.equal(isSchedulerRemoteSourceRefresh({
+      type: "sync-snapshot-applied", count: 3, remote: false
+    }), false);
+    assert.equal(isSchedulerRemoteSourceRefresh({
+      type: "ordinary-refresh", count: 3, remote: true
+    }), false);
+  });
+
+  check("only choosing the remote side of a source conflict triggers replanning", () => {
+    const remote = classifySchedulerReplanTrigger({
+      type: "sync-conflict-resolved",
+      store: "tasks",
+      ids: ["task-a"],
+      remote: true
+    }, { now: 901 });
+    assert.equal(remote.store, "tasks");
+    assert.equal(remote.remote, true);
+    assert.equal(classifySchedulerReplanTrigger({
+      type: "sync-conflict-resolved",
+      store: "tasks",
+      ids: ["task-a"],
+      remote: false
+    }, { now: 901 }), null);
   });
 
   check("legacy unscoped refresh events do not falsely stale a saved plan", () => {
