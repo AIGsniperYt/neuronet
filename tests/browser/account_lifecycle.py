@@ -940,6 +940,14 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
               row.store === "learningSessions")?.fingerprint || null,
             sessionCount: sessions.length,
             sessionStatus: session?.status,
+            activityMode: document.querySelector("#schedulerActivities")?.value || null,
+            examMode: document.querySelector("#schedulerExamMode")?.value || null,
+            currentSeriesKey: ["scheduler", subjectId,
+              document.querySelector("#schedulerActivities")?.value || "mixed",
+              document.querySelector("#schedulerExamMode")?.value || "mixed"].join(":"),
+            revisionSeriesKeys: revisions.map((row) => row.seriesKey),
+            observedSessionEvents: (window.__schedulerDbChangeEvents || [])
+              .filter((entry) => entry?.store === "learningSessions"),
             firstPass: session?.items?.find((row) => row.firstPass)?.firstPass || null
           };
         }""",
@@ -991,6 +999,14 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
+    )
+    await page.evaluate(
+        """() => {
+          window.__schedulerDbChangeEvents = [];
+          document.addEventListener("db-change", (event) => {
+            window.__schedulerDbChangeEvents.push(event.detail || null);
+          });
+        }"""
     )
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').click()
     await page.wait_for_function(
