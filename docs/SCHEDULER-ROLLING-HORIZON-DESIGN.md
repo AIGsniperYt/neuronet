@@ -339,7 +339,7 @@ The algorithm:
 
 Exact-head verification: frontend workflow #49931587271 passed the pure policy suite (16/16), full runner (1,268/1,268), IndexedDB (82/82), authenticated account/Scheduler and Learning Targets browser flows, and the new checklist browser flow; Qt workflow #49931587227 passed both Ubuntu package builds. The finite carry-over placement deliverable is verified; full future-day workload recomputation and plan revisions remain open.
 
-### 11.9 Date-specific planning and revision manifests — 17 December 2026
+### 11.9 Historical implementation stage — date-specific planning and session-anchored manifests (superseded by 11.10)
 
 The future-day coordinator no longer carries only today's session list. It calls the same mixed-learning planner independently for each later declared date. Each call receives that date's local key, explicit hard availability, date-filtered source snapshot and existing learner evidence/history. The existing candidate selectors, action-priority resolver, essential/recommended/stretch workload envelope and session allocator remain the single source of learning decisions.
 
@@ -351,10 +351,38 @@ The revision manifest is a versioned, detached snapshot. It contains:
 - each saved LearningSession ID, session index, local date, target item IDs, estimated duration and exact slot or deferral reason; and
 - the horizon's date summaries and unresolved work.
 
-The full manifest is attached to the first saved LearningSession's immutable planning context; other sessions retain the revision ID/series/revision/anchor reference. This allows the snapshot to travel through the existing LearningSession account store and sync outbox without a separate cloud collection. Scheduler shows recent saved revisions as history, not mutable current-state records.
+At this historical checkpoint, the full manifest was attached to the first saved LearningSession and siblings retained a compact reference. This was superseded by section 11.10: whole-plan revisions now live in the dedicated `schedulerPlanRevisions` store, and LearningSessions carry only compact references.
 
 The current manifest builder also rejects cross-session slot overlap. The adversarial agent test originally identified this gap on an older base; the active implementation already contains the guard. The integrated test now constructs a valid availability day and asserts the exact overlap rejection so an unrelated missing-snapshot error cannot masquerade as success.
 
 **Verified:** application/test head 34f7f53445abccdeab5168da1acf1387c8f94066; frontend #49986608220 passed 1,299 assertions/0 failures, IndexedDB 84/84 and all three browser flows; Qt #49986608213 passed Ubuntu 24.04 and 26.04. The 16-case adversarial manifest suite is registered in the full test runner and syntax-checked in CI.
 
-**Not yet complete:** no-session plans cannot yet persist a revision because no LearningSession anchor exists. Automatic event-triggered replanning, protection against reintroducing active/completed work from earlier revisions, and concurrency-safe revision numbering remain next-stage work. Do not create dummy LearningSessions to work around the missing plan-revision persistence owner.
+**Historical boundary (now resolved):** no-session plans initially had no revision owner. The standalone store in section 11.10 resolves that limitation. Automatic event-triggered replanning and cross-revision reservation remain open.
+
+### 11.10 Standalone Scheduler plan revisions, local atomicity and paired sync contract — 17 December 2026
+
+The old LearningSession-anchor design is no longer the persistence owner. A whole plan revision now has its own account-owned IndexedDB record in `schedulerPlanRevisions`. Empty plans and plans containing only deferred/unestimated work are first-class saved revisions; Scheduler does not create a dummy LearningSession to make history persist.
+
+The schema and storage versions are now SCHEMA_VERSION 16 and IndexedDB DB_VERSION 25. The collection has:
+- primary identity by immutable revision ID;
+- a unique compound `[seriesKey, revisionNumber]` index;
+- subject/creation-time and creation-time indexes for history retrieval.
+
+`saveSchedulerPlanRevision(seriesKey, builder)` opens one read/write IndexedDB transaction, reads the maximum revision number for that series, calls the synchronous manifest builder with the next number, validates the resulting snapshot and inserts it. Concurrent tabs/runs sharing the same local IndexedDB workspace serialize through the read/write transaction; the unique compound index is an additional guard. This does not allocate a globally ordered number across separate devices. Cross-device simultaneous creation still needs an explicit conflict-resolution policy.
+
+The store exposes list/get/append and explicit replacement/clear paths. Existing IDs cannot be rewritten. Full-backup replacement rejects duplicate IDs or series/revision pairs and rejects changed content under an existing ID; omitted records are explicitly removed with sync tombstones, and newly restored records queue full upserts. Export and restore include the new array.
+
+The store is account-workspace isolated and participates in the generic sync outbox, remote pull and replacement snapshot machinery. Backend draft PR #10 has the matching Worker allowlist addition and generic upsert/replacement coverage. Together with the frontend feature PR #24, this changes the *draft* paired sync contract from 16 to 17 collections (11 deployed + 6 feature additions). The deployed `main` contract is still 11 until both PRs are reviewed, merged and deployed together; no live cloud round-trip is claimed.
+
+Scheduler now persists the revision before saving per-session records, keeps only compact revision references in LearningSession contexts, and loads history from the standalone store. After saving, the currently displayed revision history updates immediately. The UI can therefore show revisions with no session rows.
+
+The manifest validator now enforces required metadata, positive safe-integer policy versions (nullable availability version), stable unique session/item identities, no intersection between session-assigned/deferred/unestimated item states, unique unestimated IDs, valid horizon dates, valid clock slots contained within one confirmed free interval, and no overlapping same-day slots. Snapshot detachment covers nested slot provenance and nested day-plan availability/workload/provenance.
+
+Verification and integration:
+- The dedicated storage suite covers no-session persistence, eight concurrent same-workspace writes, workspace isolation, outbox creation, immutable IDs and backup replacement.
+- The full browser syntax workflow runs `node --test tests/*.test.mjs`, so the IndexedDB revision-storage suite is included alongside existing persistence tests.
+- Revision-manifest adversarial tests now contain 22 checks; horizon callback tests contain 25 checks.
+- Agent PR #43 and #44 were reviewed and integrated manually into the current feature branch. Their issues #42/#41 and redundant PRs were closed as completed through integration elsewhere; neither stale agent branch was merged.
+- Backend workflow #49989600098 passed on backend PR #10 head `4c7bbb558c8465372a179be86cbeef02ea3bf57f`. Frontend workflow #49989739669 and Qt workflow #49989739549 were pending at this documentation checkpoint on frontend code head `f195554147c582c7b28c3ec5b49a52df62e717f5`.
+
+Still open: cross-revision reservation of active/completed work, conflict handling for concurrent revisions created on separate devices, and automatic replanning after meaningful outcomes/constraint changes. Keep old revisions immutable and explain every material change; no plan already shown to a learner should be silently rewritten.
