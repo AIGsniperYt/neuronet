@@ -785,6 +785,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
             """async () => {
               const db = await import("/src/db.js");
               const revisions = await db.getAllSchedulerPlanRevisions();
+              const sessions = await db.getAllLearningSessions();
               const latest = revisions.slice().sort((left, right) =>
                 Number(right.createdAt || 0) - Number(left.createdAt || 0)
               )[0];
@@ -792,12 +793,14 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 day.dateKey === latest.todayDateKey
               ) || latest?.dayPlans?.[0] || {};
               const summary = today.futureObligationSummary || {};
+              const itemId = "exam-question:future-obligation-exam-question";
               return {
-                unresolved: (summary.unresolved || []).some((item) =>
-                  item.itemId === "exam-question:future-obligation-exam-question"
+                unresolved: (summary.unresolved || []).some((item) => item.itemId === itemId),
+                futureCandidate: (today.futureObligationItemIds || []).includes(itemId),
+                reservedSessionPresent: sessions.some((session) =>
+                  ["ready", "active", "paused"].includes(session.status) &&
+                  (session.items || []).some((item) => item.id === itemId)
                 ),
-                futureCandidate: (today.futureObligationItemIds || [])
-                  .includes("exam-question:future-obligation-exam-question"),
                 satisfiedCount: summary.satisfiedCount || 0
               };
             }"""
@@ -820,7 +823,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         4,
         0.69
     )
-    assert lowConfidence["unresolved"] and lowConfidence["futureCandidate"], lowConfidence
+    assert lowConfidence["unresolved"] and lowConfidence["reservedSessionPresent"], lowConfidence
 
     # Nor is a partial mark, even when the learner reports high confidence.
     partial = await record_exam_attempt(
@@ -829,7 +832,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         3,
         0.95
     )
-    assert partial["unresolved"] and partial["futureCandidate"], partial
+    assert partial["unresolved"] and partial["reservedSessionPresent"], partial
 
     # Only later full-mark, high-confidence evidence retires the obligation.
     exam_retired = await record_exam_attempt(
@@ -840,6 +843,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     )
     assert not exam_retired["unresolved"], exam_retired
     assert not exam_retired["futureCandidate"], exam_retired
+    assert exam_retired["reservedSessionPresent"], exam_retired
     print("PASS: exam-question obligations re-enter and retire only after later full-mark, high-confidence evidence")
 
     severe = [error for error in browser_errors
