@@ -2877,16 +2877,6 @@ export async function initMemoryTool(deps, context = {}) {
           ? suppliedCards.filter((card) => String(card.record?.id || card.id) === String(focusCardId))
           : [])
       : suppliedCards;
-    if (schedulerScopedItem && !focusCardId) {
-      setStatus("The Scheduler activity has no target. Return to Scheduler and refresh the session.", true);
-    }
-    window.__neuronetMemoryQueueDebug = {
-      schedulerSessionId: contextSessionId || null,
-      focusCardId: focusCardId || null,
-      schedulerScopedItem,
-      suppliedIds: suppliedCards.map((card) => String(card.record?.id || card.id)),
-      queuedIds: allCards.map((card) => String(card.record?.id || card.id))
-    };
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
     state.session.systemState = buildLearningSystemState(allCards, state.userProfile);
