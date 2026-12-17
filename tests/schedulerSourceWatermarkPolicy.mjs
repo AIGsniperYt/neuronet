@@ -217,6 +217,41 @@ export async function run() {
     assert.throws(() => compareSchedulerSourceWatermarks(null, {}), /Two Scheduler source-watermark snapshots/);
   });
 
+  check("changing a live Todo essential override changes its source watermark", () => {
+    const task = {
+      id: "override-task",
+      done: false,
+      subjectId: "biology",
+      subject: "Biology",
+      dueDate: "",
+      importance: 2,
+      essentialOverride: null,
+      checklist: [],
+      schedulerSuggestionEvents: []
+    };
+    const before = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { tasks: [task] }
+    });
+    const after = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { tasks: [{ ...task, essentialOverride: "essential" }] }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(before, after), [
+      { store: "tasks", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+
+    const completedBefore = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { tasks: [{ ...task, done: true, essentialOverride: null }] }
+    });
+    const completedAfter = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { tasks: [{ ...task, done: true, essentialOverride: "essential" }] }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(completedBefore, completedAfter), []);
+  });
+
   console.log("\\nScheduler source watermark policy: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
