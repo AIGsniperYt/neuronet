@@ -524,7 +524,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert evidence_saved["evidenceId"], evidence_saved
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
-        "Learning evidence changed."
+        "New Memory learning evidence was recorded."
     )
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
