@@ -44,7 +44,7 @@ export async function run() {
   });
 
   check("learning content and shared-target mapping changes request a fresh decision", () => {
-    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "learningTargets", "learningTargetLinks"]) {
+    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "learningTargets", "learningTargetLinks", "subjects"]) {
       assert.ok(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 300 }));
     }
   });
