@@ -37,7 +37,7 @@
 - The horizon planner suite also checks malformed callback placement/deferral indexes, placed-plus-deferred rejection, wrong-local-date/invalid intervals and caller-input mutation isolation. The manifest suite validates required metadata, policy-version bounds, nested snapshot detachment and disjoint scheduled/deferred/unestimated item dispositions.
 - `node --test tests/task-checklist-storage.test.mjs` — parent/child checklist persistence, work-interval history, sync outbox, account separation, concurrent timer exclusion and stale-snapshot protection.
 - `python tests/browser/tasks_checklist.py` — real-browser checklist timing, confirmation, interruption recovery and available-window Todo suggestion acceptance.
-- `python tests/browser/scheduler_replanning.py` — real-browser stale-plan notice after a Todo change, with the original immutable revision verified unchanged.
+- `python tests/browser/scheduler_replanning.py` — real-browser stale-plan notice after a Todo change, with the original immutable revision verified unchanged. The account lifecycle browser flow also verifies a stopped session and later Memory evidence each require their own explicit replan prompt before the future obligation is reintroduced/retired.
 - `python tests/browser/scheduler_revision_history.py` — real-browser standalone empty revision, session/revision identity linkage, reload/history immutability, backup export and account-workspace isolation.
 - `node tests/taskEffortPolicy.mjs` — explicit comparison cohorts, median/MAD effort estimates, anomaly retention, estimate abstention and small-finish triage recommendations.
 - \`node tests/attemptTimingPolicy.mjs\` — robust question-duration estimates and evidence-gated progress interpretation.
