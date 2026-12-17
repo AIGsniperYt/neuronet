@@ -4,7 +4,7 @@ import {
   collectSchedulerRevisionReservations
 } from "../src/tools/schedulerRevisionReservationPolicy.js";
 
-const seriesKey = "scheduler:biology:both:mixed";
+const seriesKey = "scheduler:subject-biology:both:mixed";
 const todayDateKey = "2026-12-17";
 const horizonEndDateKey = "2026-12-23";
 const now = Date.parse("2026-12-17T10:00:00Z");
@@ -101,10 +101,10 @@ export async function run() {
         session("completed-past", "completed", "2026-12-16", ["memory:completed-past"])
       ]
     });
-    assert.deepEqual(result.reservedItemIds, ["memory:later", "memory:missed"]);
-    assert.equal(result.reservedSessionCount, 2);
+    assert.deepEqual(result.reservedItemIds, ["memory:later", "memory:missed", "memory:past"]);
+    assert.equal(result.reservedSessionCount, 3);
     assert.deepEqual(result.reservations.map((row) => row.reason), [
-      "ready-session", "ready-session"
+      "ready-session", "ready-session", "ready-session"
     ]);
   });
 
