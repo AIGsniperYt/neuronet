@@ -85,6 +85,7 @@ export function buildSchedulerHorizonDayPlans({
     }
     dayPlan.sessionPlacement = placement;
     dayPlan.availabilityDay = day;
+    dayPlan.horizonExcludedItemIds = [...excludedItemIds];
     dayPlans.push({ day, dayPlan, placement });
     const sourceIndexes = new Set();
     for (const sourceSession of dayPlan.sessions) {
