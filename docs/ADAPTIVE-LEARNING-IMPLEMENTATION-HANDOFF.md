@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — integrated horizon scenario matrix and revision-history browser acceptance; all exact-head frontend/browser and Qt CI passed
+**Last updated:** 17 December 2026 — Scheduler replanning now detects local, off-screen and remote-sync source changes; exact-head browser/frontend and Qt CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,20 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — horizon scenario matrix and revision-history browser acceptance
+## Latest checkpoint — remote-sync-aware Scheduler replanning
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test code head:** `a629a56d584c02d0b6614774434895ebfb5d5c35` on `test/memory-policy-regression-baseline`; documentation-only update advances the branch to `fdf78a2964c019808b27abf36ca98ab33460ecc8`. Frontend draft PR #24 remains open/draft/unmerged.
+- **Source coverage:** every one of the 18 source-watermark categories now has a reasoned replan trigger. The policy recognises legacy typed database events with no explicit store, remote source conflict resolution, and remote aggregate refreshes. A conflict resolved in favour of the remote record carries its collection and triggers a source check; selecting the local copy does not falsely stale the plan.
+- **Live remote sync:** `sync-pull-applied` and `sync-snapshot-applied` aggregate events request a reload of canonical records. Scheduler compares the refreshed sources with the latest saved watermark and displays the same explicit rebuild prompt. The remote refresh is queued safely if a plan is currently being built; Scheduler revision sync does not itself create a replan loop.
+- **Browser acceptance:** `tests/browser/scheduler_source_watermark.py` now checks both (1) a local Todo changed while Scheduler is closed, noticed on reopening, and (2) a remote Todo applied through the real `applyRemoteSyncChanges()` path while Scheduler is open, noticed without a synthetic event. Both require a learner-confirmed rebuild and verify previous immutable revisions remain unchanged.
+- **Exact-head verification:** frontend workflow [#49998222034](https://github.com/AIGsniperYt/neuronet/actions/runs/49998222034) passed at head `fdf78a2964c019808b27abf36ca98ab33460ecc8`: **1,354 assertions, 0 failures**; IndexedDB recovery/storage **94/94**; Scheduler horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan triggers **13/13**; source watermark **6/6**; all six authenticated Playwright browser scripts passed, including local/off-screen and remote-sync stale-plan checks. Qt workflow [#49998222185](https://github.com/AIGsniperYt/neuronet/actions/runs/49998222185) passed Debian packages on Ubuntu 24.04 and 26.04.
+- **Branch-routing incident — owner decision pending:** one GitHub Contents API update omitted the explicit feature-branch argument and created commit `4fdaccb0d757ee211da763cb3e33dea3d310c6a9` on `main`. That commit changes exactly one file, `tests/schedulerReplanTriggerPolicy.mjs` (211 additions); it contains tests only and no production source changes. The exact file was copied to the intended feature branch and re-verified in PR #24. The automatic Pages workflow [#49997486127](https://github.com/AIGsniperYt/neuronet/actions/runs/49997486127) ran from that main push and deployed a Pages artifact; its log states **“No showcase changes”**, so the `showcase` branch was not changed. The test file is excluded from the assembled Pages artifact. **Do not revert or rewrite `main` without explicit owner approval.** Ask the owner whether to create a revert for this one test-only commit or leave it in place.
+- **Cleanup candidates:** the integrated-but-unmerged agent branches `agent/issue-45-horizon-scenario-matrix` and `agent/issue-46-scheduler-revision-browser` remain on GitHub after PRs #47/#48 were closed as completed through manual integration. Do not delete without owner approval.
+- **Release boundary:** no PR was merged. Frontend PR #24 and backend PR #10 remain open/draft/unmerged. No backend deployment or live cross-device cloud round-trip is claimed.
+
+## Previous checkpoint — horizon scenario matrix and revision-history browser acceptance
 
 **Checkpoint date:** 17 December 2026.
 
