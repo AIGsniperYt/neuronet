@@ -605,6 +605,24 @@ export async function run() {
       ["futureObligation"]);
     const ordinary = result.unmappedCandidateDecisions.find((item) => item.candidateId === "ordinary");
     assert.equal(ordinary.priorityScore, 0);
+
+    const mixed = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink],
+      evidenceProjection: project([osmosis], [cardLink]),
+      practiceCandidates: [
+        candidate("mapped-card", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("unmapped-obligation", { kind: "memory-card", id: "unmapped-card" }, {
+          futureObligation: true
+        })
+      ],
+      now
+    });
+    assert.equal(mixed.targetCount, 1);
+    assert.equal(
+      mixed.unmappedCandidateDecisions.find((item) => item.candidateId === "unmapped-obligation").priorityScore,
+      DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS.futureObligation
+    );
   });
 
   check("archived targets are excluded from actionable decisions and counted transparently", () => {
