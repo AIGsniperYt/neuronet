@@ -26,7 +26,7 @@ import {
 import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
 import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
-import { normalizeTaskImportance } from "./tools/tasksModel.js";
+import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tasksModel.js";
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 import { createLearningTargetPrerequisite, indexLearningTargetPrerequisites } from "./tools/learningTargetPrerequisitePolicy.js";
@@ -3229,6 +3229,7 @@ function normalizeTaskRecord(task = {}) {
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     importance: normalizeTaskImportance(task.importance),
+    essentialOverride: normalizeEssentialOverride(task.essentialOverride),
     schedulerSuggestionEvents: normalizeTaskSuggestionResponseEvents(task.schedulerSuggestionEvents),
     dueDate,
     done,
