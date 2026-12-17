@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -10,18 +10,49 @@ on:
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
+      - "src/tools/schedulerTool.js"
+      - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
+      - "src/tools/memoryPolicy.js"
+      - "src/tools/learnerProfilePolicy.js"
+      - "src/tools/sessionProgressPolicy.js"
+      - "src/tools/examQuestionEvidence.js"
+      - "src/tools/examQuestionModel.js"
+      - "src/tools/examQuestionSelectionPolicy.js"
+      - "src/tools/examQuestionTool.js"
+      - "tools/exam.html"
+      - "src/tools/attemptTimingPolicy.js"
+      - "src/tools/sessionRepairPolicy.js"
+      - "src/tools/microSessionPolicy.js"
+      - "src/tools/memoryCandidatePolicy.js"
+      - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/schedulerSourceWatermarkPolicy.js"
+      - "src/tools/learningTargetModel.js"
+      - "src/tools/learningTargetEvidence.js"
+      - "src/tools/learningTargetPriorityPolicy.js"
+      - "src/tools/learningTargetLifecyclePolicy.js"
+      - "src/tools/dailyWorkloadEnvelopePolicy.js"
+      - "src/tools/learningTargetsTool.js"
+      - "tools/targets.html"
+      - "tests/browser/learning_targets.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
       - "index.html"
       - "tests/**"
+      - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main, feature/qt-desktop-host]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline]
     paths:
+      - "src/tools/schedulerTool.js"
+      - "src/tools/schedulerRevisionDiffPolicy.js"
+      - "src/tools/learningTargetPrerequisitePolicy.js"
+      - "tests/**"
+      - ".github/workflows/sync-js-check.yml"
+      - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/db.js"
       - "src/learningEvidence.js"
       - "src/schema.js"
@@ -31,6 +62,27 @@ on:
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
+      - "src/tools/memoryPolicy.js"
+      - "src/tools/learnerProfilePolicy.js"
+      - "src/tools/sessionProgressPolicy.js"
+      - "src/tools/examQuestionEvidence.js"
+      - "src/tools/examQuestionModel.js"
+      - "src/tools/examQuestionSelectionPolicy.js"
+      - "src/tools/examQuestionTool.js"
+      - "tools/exam.html"
+      - "src/tools/attemptTimingPolicy.js"
+      - "src/tools/sessionRepairPolicy.js"
+      - "src/tools/microSessionPolicy.js"
+      - "src/tools/memoryCandidatePolicy.js"
+      - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/learningTargetModel.js"
+      - "src/tools/learningTargetEvidence.js"
+      - "src/tools/learningTargetPriorityPolicy.js"
+      - "src/tools/learningTargetLifecyclePolicy.js"
+      - "src/tools/dailyWorkloadEnvelopePolicy.js"
+      - "src/tools/learningTargetsTool.js"
+      - "tools/targets.html"
+      - "tests/browser/learning_targets.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -58,6 +110,60 @@ jobs:
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
           node --input-type=module --check < src/tools/dialog.js
+          node --input-type=module --check < src/tools/memoryTool.js
+          node --input-type=module --check < src/tools/learningTargetModel.js
+          node --input-type=module --check < tests/learningTargetModel.mjs
+          node --input-type=module --check < src/tools/learningTargetEvidence.js
+          node --input-type=module --check < tests/learningTargetEvidence.mjs
+          node --input-type=module --check < src/tools/learningTargetPriorityPolicy.js
+          node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
+          node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
+          node --input-type=module --check < src/tools/learningTargetLifecyclePolicy.js
+          node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
+          node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
+          node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
+          node --input-type=module --check < src/tools/learningTargetsTool.js
+          python -m py_compile tests/browser/learning_targets.py
+          python -m py_compile tests/browser/tasks_checklist.py
+          python -m py_compile tests/browser/scheduler_revision_history.py
+          node --input-type=module --check < src/tools/memoryPolicy.js
+          node --input-type=module --check < src/tools/learnerProfilePolicy.js
+          node --input-type=module --check < src/tools/sessionProgressPolicy.js
+          node --input-type=module --check < src/tools/examQuestionEvidence.js
+          node --input-type=module --check < src/tools/examQuestionModel.js
+          node --input-type=module --check < src/tools/examQuestionSelectionPolicy.js
+          node --input-type=module --check < src/tools/examQuestionTool.js
+          node --input-type=module --check < src/tools/attemptTimingPolicy.js
+          node --input-type=module --check < src/tools/sessionRepairPolicy.js
+          node --input-type=module --check < src/tools/microSessionPolicy.js
+          node --input-type=module --check < src/tools/memoryCandidatePolicy.js
+          node --input-type=module --check < src/tools/mixedLearningSessionPolicy.js
+          node --input-type=module --check < src/tools/learningSessionLifecycle.js
+          node --input-type=module --check < src/tools/schedulerTool.js
+          node --input-type=module --check < src/tools/schedulerRevisionDiffPolicy.js
+          node --input-type=module --check < src/tools/schedulerAvailabilityPolicy.js
+          node --input-type=module --check < tests/schedulerAvailabilityPolicy.mjs
+          node --input-type=module --check < src/tools/schedulerSessionPlacementPolicy.js
+          node --input-type=module --check < tests/schedulerSessionPlacementPolicy.mjs
+          node --input-type=module --check < src/tools/schedulerHorizonPlanningPolicy.js
+          node --input-type=module --check < src/tools/schedulerRevisionReservationPolicy.js
+          node --input-type=module --check < src/tools/schedulerReplanTriggerPolicy.js
+          node --input-type=module --check < src/tools/schedulerSourceWatermarkPolicy.js
+          node --input-type=module --check < tests/schedulerSourceWatermarkMateriality.mjs
+          node --input-type=module --check < tests/schedulerRevisionDiffPolicy.mjs
+          node --input-type=module --check < tests/schedulerHorizonPlanningPolicy.mjs
+          node --input-type=module --check < tests/schedulerPlanRevisionManifest.test.mjs
+          node --input-type=module --check < src/tools/schedulerTodoFinishPolicy.js
+          node --input-type=module --check < src/tools/taskSuggestionResponseModel.js
+          node --input-type=module --check < src/tools/taskEffortPolicy.js
+          node --input-type=module --check < src/tools/tasksModel.js
+          node --input-type=module --check < src/tools/tasksTool.js
+          node --input-type=module --check < tests/taskSuggestionResponseModel.mjs
+          node --input-type=module --check < tests/schedulerTodoFinishPolicy.mjs
+          node --check tests/task-suggestion-response-storage.test.mjs
+          node --input-type=module --check < src/tools/retentionCalibrationPolicy.js
+          node --input-type=module --check < tests/retentionCalibrationPolicy.mjs
+          node --input-type=module --check < tests/learningAllocationSimulation.mjs
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
           node --input-type=module --check < src/tools/dataObservatory.js
@@ -74,6 +180,16 @@ jobs:
       - name: Install Playwright and Chromium
         run: |
           python -m pip install --disable-pip-version-check playwright==1.57.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
       - name: Exercise account lifecycle in a real browser
         run: python tests/browser/account_lifecycle.py
+      - name: Exercise shared learning-target mapping in a real browser
+        run: python tests/browser/learning_targets.py
+      - name: Exercise Todo checklist timing in a real browser
+        run: python tests/browser/tasks_checklist.py
+      - name: Exercise Scheduler revision history in a real browser
+        run: python tests/browser/scheduler_revision_history.py
+      - name: Exercise Scheduler evidence-triggered replanning in a real browser
+        run: python tests/browser/scheduler_replanning.py
+      - name: Exercise durable Scheduler source watermarks in a real browser
+        run: python tests/browser/scheduler_source_watermark.py

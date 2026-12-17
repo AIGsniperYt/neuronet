@@ -1,0 +1,229 @@
+<div id="schedulerTool" class="scheduler-tool">
+  <style>
+    .scheduler-tool { display:grid; gap:16px; padding:22px; max-width:1100px; margin:0 auto; color:var(--text-main); }
+    .scheduler-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+    .scheduler-header h1 { margin:0; font-size:var(--text-2xl); }
+    .scheduler-header p { margin:5px 0 0; color:var(--text-muted); max-width:680px; line-height:1.5; }
+    .scheduler-panel { border:1px solid var(--glass-border); border-radius:14px; background:var(--panel-surface); padding:16px; }
+    .scheduler-panel h2 { margin:0 0 12px; font-size:var(--text-lg); }
+    .scheduler-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .scheduler-field { display:grid; gap:6px; color:var(--text-muted); font-size:var(--text-sm); }
+    .scheduler-field input,.scheduler-field select { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--text-main); background:var(--field-surface); font-size:16px; }
+    .scheduler-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .scheduler-btn { border:1px solid var(--glass-border); border-radius:9px; padding:9px 13px; color:var(--text-main); background:rgba(var(--overlay-rgb),.05); cursor:pointer; font:inherit; }
+    .scheduler-btn.primary { background:var(--accent); color:var(--panel-bg); border-color:transparent; font-weight:650; }
+    .scheduler-btn.subtle { color:var(--text-muted); }
+    .scheduler-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .scheduler-status { min-height:20px; color:var(--accent); font-size:var(--text-sm); }
+    .scheduler-replan-notice { border:1px solid var(--accent); border-radius:12px; padding:13px 15px; background:rgba(var(--accent-rgb),.045); display:grid; gap:8px; }
+    .scheduler-replan-notice[hidden] { display:none; }
+    .scheduler-replan-notice p { margin:0; color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
+    .scheduler-note { margin:8px 0 0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .scheduler-summary { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+    .scheduler-stat { border:1px solid var(--glass-border); border-radius:9px; padding:7px 10px; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-session-list { display:grid; gap:10px; }
+    .scheduler-session-card { border:1px solid var(--glass-border); border-radius:12px; padding:12px; background:rgba(var(--overlay-rgb),.025); }
+    .scheduler-session-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .scheduler-session-head strong { font-size:var(--text-sm); }
+    .scheduler-session-head span { color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-session-items { display:grid; gap:6px; margin-top:9px; }
+    .scheduler-session-item { display:flex; justify-content:space-between; gap:10px; padding-top:7px; border-top:1px solid var(--glass-border); font-size:var(--text-sm); }
+    .scheduler-session-item span { color:var(--text-muted); font-size:var(--text-xs); text-align:right; }
+    .scheduler-chip { display:inline-flex; border:1px solid var(--glass-border); border-radius:999px; padding:3px 8px; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-break { color:var(--text-muted); font-size:var(--text-xs); padding:5px 2px; }
+    .scheduler-runner { display:grid; gap:12px; }
+    .scheduler-current-item { border:1px solid var(--glass-border); border-radius:12px; padding:14px; background:rgba(var(--accent-rgb),.035); }
+    .scheduler-current-item h3 { margin:0 0 7px; font-size:var(--text-base); }
+    .scheduler-current-item p { margin:0; white-space:pre-wrap; line-height:1.55; }
+    .scheduler-evidence { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .scheduler-workload-bands { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:10px 0; }
+    .scheduler-workload-band { min-width:0; border:1px solid var(--glass-border); border-radius:10px; padding:11px; background:rgba(var(--overlay-rgb),.025); }
+    .scheduler-workload-band.is-selected { border-color:var(--accent); background:rgba(var(--accent-rgb),.06); }
+    .scheduler-workload-band span { display:block; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-workload-band strong { display:block; margin:5px 0; font-size:var(--text-base); }
+    .scheduler-workload-band p { margin:0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.45; }
+    .scheduler-stretch-choice { display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:11px; border:1px solid var(--glass-border); border-radius:10px; cursor:pointer; }
+    .scheduler-stretch-choice input { width:18px; height:18px; margin:2px 0 0; accent-color:var(--accent); }
+    .scheduler-stretch-choice span { display:grid; gap:3px; }
+    .scheduler-stretch-choice small { color:var(--text-muted); line-height:1.45; }
+    .scheduler-empty { color:var(--text-muted); padding:14px 0; font-size:var(--text-sm); }
+    .scheduler-availability-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .scheduler-availability-item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--glass-border); font-size:var(--text-sm); }
+    .scheduler-availability-item span { display:grid; gap:3px; min-width:0; }
+    .scheduler-availability-item span strong { font-size:var(--text-sm); }
+    .scheduler-availability-item span { color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-availability-help { margin:0 0 10px; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .scheduler-availability-issue { color:var(--warning); font-style:normal; font-size:var(--text-xs); }
+    @media(max-width:680px) { .scheduler-availability-grid { grid-template-columns:1fr; } }
+    @media(max-width:680px) {
+      .scheduler-tool { padding:14px; }
+      .scheduler-header { display:block; }
+      .scheduler-grid,.scheduler-evidence,.scheduler-workload-bands { grid-template-columns:1fr; }
+    }
+  </style>
+
+  <header class="scheduler-header">
+    <div>
+      <h1>Scheduler</h1>
+      <p>Turn learning priorities into manageable sessions across your available time. Memory and exam questions keep their own evidence; Scheduler coordinates the work.</p>
+    </div>
+  </header>
+
+  <section class="scheduler-panel">
+    <h2>Prepare a learning plan across your available days</h2>
+    <div class="scheduler-grid">
+      <label class="scheduler-field">Subject
+        <select id="schedulerSubject"><option value="">Choose a subject</option></select>
+      </label>
+      <label class="scheduler-field">Activities
+        <select id="schedulerActivities">
+          <option value="mixed">Memory + exam questions</option>
+          <option value="memory-only">Memory only</option>
+          <option value="exam-only">Exam questions only</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Exam-question selection
+        <select id="schedulerExamMode">
+          <option value="mixed">Balanced priorities</option>
+          <option value="coverage">Untouched coverage</option>
+          <option value="weakness">Recent weaknesses</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Topic IDs (optional)
+        <input id="schedulerTopicIds" type="text" placeholder="e.g. membranes, transport">
+      </label>
+      <label class="scheduler-field">Specification references (optional)
+        <input id="schedulerSpecificationRefs" type="text" placeholder="e.g. 3.1.4, 3.1.5">
+      </label>
+      <label class="scheduler-field">Paper ID (optional)
+        <input id="schedulerPaperId" type="text" placeholder="Restrict practice to one paper">
+      </label>
+      <label class="scheduler-field">Study time available (minutes)
+        <input id="schedulerAvailable" type="number" min="1" step="1" value="45">
+      </label>
+      <label class="scheduler-field">Soft session target (minutes)
+        <input id="schedulerTarget" type="number" min="1" step="1" value="15">
+      </label>
+      <label class="scheduler-field">Recommend a recovery break after (minutes, optional)
+        <input id="schedulerBreakAfter" type="number" min="1" step="1" placeholder="e.g. 45">
+      </label>
+      <label class="scheduler-field">Recovery break length (minutes, optional)
+        <input id="schedulerBreakLength" type="number" min="1" step="1" placeholder="e.g. 10">
+      </label>
+    </div>
+    <label class="scheduler-stretch-choice">
+      <input id="schedulerIncludeStretch" type="checkbox">
+      <span>
+        <strong>Include optional stretch when eligible</strong>
+        <small>Off by default. This only extends the recommended target when stable history, remaining useful work, readiness, diminishing returns and your available-time ceiling all permit it.</small>
+      </span>
+    </label>
+    <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Future dates are independently planned from their own due work, learning evidence and daily capacity history. The current plan is a snapshot; new results or changed availability require a fresh plan.</p>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build my learning plan</button>
+      <button type="button" class="scheduler-btn subtle" id="schedulerRefresh">Refresh saved sessions</button>
+      <button type="button" class="scheduler-btn subtle" id="schedulerExport">Export decision history</button>
+    </div>
+    <p class="scheduler-note">The audit export contains saved planning inputs, model versions, score factors, evidence references and session outcomes. It does not copy question prompts, mark schemes or Memory card answers.</p>
+  </section>
+
+  <section class="scheduler-panel" id="schedulerAvailabilityPanel">
+    <h2>Weekly study windows and fixed events</h2>
+    <p class="scheduler-availability-help">Weekly windows are times you explicitly say study may happen. Confirmed fixed events block any overlap. Both use the selected IANA time zone. Each declared date receives its own candidate selection and workload envelope, then its selected sessions are placed into contiguous confirmed windows. Unavailable, ambiguous or unresolved dates are never guessed.</p>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Time zone (IANA)
+        <input id="schedulerAvailabilityTimeZone" type="text" placeholder="e.g. Europe/London">
+      </label>
+      <div class="scheduler-field">
+        <span>Current time-zone setting</span>
+        <button type="button" class="scheduler-btn subtle" id="schedulerAvailabilitySaveTimeZone">Save time zone</button>
+      </div>
+    </div>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Weekly window day
+        <select id="schedulerAvailabilityWeekday">
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+          <option value="0">Sunday</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Window starts
+        <input id="schedulerAvailabilityStart" type="time" value="16:00">
+      </label>
+      <label class="scheduler-field">Window ends
+        <input id="schedulerAvailabilityEnd" type="time" value="19:00">
+      </label>
+      <label class="scheduler-field">Repeated-clock-time handling
+        <select id="schedulerAvailabilityWindowDisambiguation">
+          <option value="">Require correction if ambiguous</option>
+          <option value="earlier">Earlier occurrence</option>
+          <option value="later">Later occurrence</option>
+        </select>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerAvailabilityWindowAdd">Add weekly window</button>
+    </div>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Fixed event title
+        <input id="schedulerFixedEventTitle" type="text" maxlength="160" placeholder="e.g. Chemistry lesson">
+      </label>
+      <label class="scheduler-field">Event date
+        <input id="schedulerFixedEventDate" type="date">
+      </label>
+      <label class="scheduler-field">Event starts
+        <input id="schedulerFixedEventStart" type="time" value="09:00">
+      </label>
+      <label class="scheduler-field">Event ends
+        <input id="schedulerFixedEventEnd" type="time" value="10:00">
+      </label>
+      <label class="scheduler-field">Repeated-clock-time handling
+        <select id="schedulerFixedEventDisambiguation">
+          <option value="">Require correction if ambiguous</option>
+          <option value="earlier">Earlier occurrence</option>
+          <option value="later">Later occurrence</option>
+        </select>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerFixedEventAdd">Add confirmed fixed event</button>
+    </div>
+    <div id="schedulerAvailabilityList" class="scheduler-session-list" aria-live="polite"></div>
+    <p class="scheduler-note">Only items explicitly entered here as confirmed fixed events create hard blocks. Date-only Todo deadlines and recurring commitments do not become appointments. Times that do not exist during a daylight-saving clock change, or that occur twice without an explicit choice, are excluded instead of guessed.</p>
+  </section>
+
+  <div id="schedulerStatus" class="scheduler-status" role="status" aria-live="polite"></div>
+  <section id="schedulerReplanNotice" class="scheduler-replan-notice" role="status" aria-live="polite" hidden>
+    <strong>Your saved plan may be out of date.</strong>
+    <p id="schedulerReplanReasons"></p>
+    <p>Your existing plan and saved sessions have not been changed. Refresh the source evidence and create a new immutable revision when you are ready.</p>
+    <div class="scheduler-actions"><button type="button" class="scheduler-btn primary" id="schedulerReplanBuild">Build updated plan</button></div>
+  </section>
+  <section class="scheduler-panel" id="schedulerPlanPanel" hidden>
+    <h2>Prepared micro-sessions</h2>
+    <div id="schedulerPlanSummary" class="scheduler-summary"></div>
+    <section id="schedulerRevisionDiff" class="scheduler-revision-diff" hidden>
+      <h3>Changes since the previous plan</h3>
+      <p id="schedulerRevisionDiffSummary" class="scheduler-note"></p>
+      <p id="schedulerRevisionDiffScope" class="scheduler-note" hidden></p>
+      <details>
+        <summary>Review item-by-item changes</summary>
+        <div id="schedulerRevisionDiffItems" class="scheduler-session-list"></div>
+      </details>
+    </section>
+    <div id="schedulerPlanList" class="scheduler-session-list"></div>
+  </section>
+
+  <section class="scheduler-panel">
+    <h2>Continue learning</h2>
+    <div id="schedulerSavedSessions" class="scheduler-session-list"><div class="scheduler-empty">Loading saved sessions…</div></div>
+  </section>
+
+  <section class="scheduler-panel" id="schedulerRunnerPanel" hidden>
+    <div id="schedulerRunner"></div>
+  </section>
+</div>

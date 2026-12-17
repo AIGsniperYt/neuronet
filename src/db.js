@@ -1,10 +1,36 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, migrateSubjectIdentity, compareSubjectRecords } from "./subjectModel.js";
 import { createLearnerProfileRecord } from "./learningEvidence.js";
+import {
+  createExamQuestionRecord,
+  createExamQuestionContentSnapshot,
+  getExamQuestionContentVersion,
+  examQuestionContentSignature,
+  examQuestionRecordsEqual
+} from "./tools/examQuestionModel.js";
+import {
+  createExamQuestionAttemptEvidence,
+  examQuestionEvidenceEqual
+} from "./tools/examQuestionEvidence.js";
+import {
+  createLearningTargetRecord,
+  createPracticeTargetLink,
+  indexLearningTargets,
+  getLinksForPracticeItem,
+  getLinksForExamQuestion,
+  getTargetsForPracticeItem,
+  practiceItemRefKey
+} from "./tools/learningTargetModel.js";
+import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
+import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
+import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
+import { normalizeTaskImportance } from "./tools/tasksModel.js";
+import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
+import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 21;
+export const DB_VERSION = 26;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -283,7 +309,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -294,6 +320,12 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-task", "bulk-upsert-task", "delete-task",
   "upsert-commitment", "bulk-upsert-commitment", "delete-commitment",
   "upsert-learning-evidence", "bulk-upsert-learning-evidence", "upsert-learner-profile",
+  "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
+  "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
+  "upsert-learning-session", "bulk-upsert-learning-session",
+  "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
+  "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
+  "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
   "sync-conflict-resolved"
 ]);
 
@@ -640,6 +672,63 @@ export function initDB(nameOverride = null) {
       if (!db.objectStoreNames.contains("learnerProfiles")) {
         db.createObjectStore("learnerProfiles", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("examQuestions")) {
+        const questionStore = db.createObjectStore("examQuestions", { keyPath: "id" });
+        questionStore.createIndex("subjectId", "context.subjectId", { unique: false });
+        questionStore.createIndex("paperId", "context.paperId", { unique: false });
+        questionStore.createIndex("status", "status", { unique: false });
+        questionStore.createIndex("updatedAt", "updatedAt", { unique: false });
+        questionStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("examQuestionAttempts")) {
+        const attemptStore = db.createObjectStore("examQuestionAttempts", { keyPath: "id" });
+        attemptStore.createIndex("questionId", "target.id", { unique: false });
+        attemptStore.createIndex("occurredAt", "occurredAt", { unique: false });
+        attemptStore.createIndex("sessionId", "sessionId", { unique: false });
+        attemptStore.createIndex("mode", "attempt.mode", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningSessions")) {
+        const sessionStore = db.createObjectStore("learningSessions", { keyPath: "id" });
+        sessionStore.createIndex("planId", "planId", { unique: false });
+        sessionStore.createIndex("status", "status", { unique: false });
+        sessionStore.createIndex("updatedAt", "updatedAt", { unique: false });
+        sessionStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      const revisionStore = db.objectStoreNames.contains("schedulerPlanRevisions")
+        ? tx.objectStore("schedulerPlanRevisions")
+        : db.createObjectStore("schedulerPlanRevisions", { keyPath: "id" });
+      // Revision IDs are authoritative across devices. Two offline replicas may
+      // legitimately create the same per-series sequence number; keep both and
+      // surface that collision to the learner rather than rejecting one snapshot.
+      if (revisionStore.indexNames.contains("seriesRevision")) {
+        if (revisionStore.index("seriesRevision").unique) {
+          revisionStore.deleteIndex("seriesRevision");
+          revisionStore.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: false });
+        }
+      } else {
+        revisionStore.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: false });
+      }
+      if (!revisionStore.indexNames.contains("subjectCreatedAt")) {
+        revisionStore.createIndex("subjectCreatedAt", ["subjectId", "createdAt"], { unique: false });
+      }
+      if (!revisionStore.indexNames.contains("createdAt")) {
+        revisionStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningTargets")) {
+        const targetStore = db.createObjectStore("learningTargets", { keyPath: "id" });
+        targetStore.createIndex("subjectId", "subjectId", { unique: false });
+        targetStore.createIndex("kind", "kind", { unique: false });
+        targetStore.createIndex("status", "status", { unique: false });
+        targetStore.createIndex("updatedAt", "updatedAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningTargetLinks")) {
+        const linkStore = db.createObjectStore("learningTargetLinks", { keyPath: "id" });
+        linkStore.createIndex("targetId", "targetId", { unique: false });
+        linkStore.createIndex("practiceItemKey", "practiceItemKey", { unique: false });
+        linkStore.createIndex("relationship", "relationship", { unique: false });
+        linkStore.createIndex("dimension", "dimension", { unique: false });
+        linkStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncState")) db.createObjectStore("syncState", { keyPath: "key" });
@@ -714,7 +803,7 @@ export function addNode(node) {
 
     req.onerror = () => reject(req.error);
     tx.oncomplete = () => {
-      emitDBChange({ type: "upsert", ids: [record.id] });
+      emitDBChange({ type: "upsert", store: "nodes", ids: [record.id] });
       resolve(record);
     };
     tx.onerror = () => reject(tx.error);
@@ -748,7 +837,7 @@ export function addNodes(nodes) {
     }
 
     tx.oncomplete = () => {
-      emitDBChange({ type: "bulk-upsert", ids: records.map((record) => record.id) });
+      emitDBChange({ type: "bulk-upsert", store: "nodes", ids: records.map((record) => record.id) });
       resolve(records);
     };
     tx.onerror = () => reject(tx.error);
@@ -891,7 +980,7 @@ export function deleteNode(id) {
 
     req.onerror = () => reject(req.error);
     tx.oncomplete = () => {
-      emitDBChange({ type: "delete", ids: [id] });
+      emitDBChange({ type: "delete", store: "nodes", ids: [id] });
       resolve(id);
     };
     tx.onerror = () => reject(tx.error);
@@ -3111,14 +3200,23 @@ function normalizeTaskRecord(task = {}) {
   const now = Date.now();
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(task.dueDate || "")) ? String(task.dueDate) : "";
   const done = !!task.done;
+  const checklist = task.checklist == null
+    ? undefined
+    : normalizeTaskChecklist(task.checklist, { now });
+  if (done && checklist?.length && !canCompleteTask({ checklist })) {
+    throw new Error("A parent task cannot be completed until every checklist child is complete.");
+  }
   return {
     ...task,
+    ...(checklist === undefined ? {} : { checklist }),
     id: task.id || crypto.randomUUID(),
     type: "task",
     title: String(task.title || "").trim(),
     notes: String(task.notes || "").trim(),
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
+    importance: normalizeTaskImportance(task.importance),
+    schedulerSuggestionEvents: normalizeTaskSuggestionResponseEvents(task.schedulerSuggestionEvents),
     dueDate,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
@@ -3128,6 +3226,78 @@ function normalizeTaskRecord(task = {}) {
   };
 }
 
+function taskHasActiveChecklistWork(task) {
+  return (Array.isArray(task?.checklist) ? task.checklist : [])
+    .some((item) => (Array.isArray(item?.workIntervals) ? item.workIntervals : [])
+      .some((interval) => interval?.status === "active"));
+}
+
+function validateTaskChecklistHistoryTransition(existingTask, nextTask) {
+  const previousChecklist = normalizeTaskChecklist(existingTask?.checklist || []);
+  if (!previousChecklist.length) return;
+
+  if (!Array.isArray(nextTask?.checklist)) {
+    throw new Error("A task update cannot omit an existing checklist and its work history.");
+  }
+  const nextChecklist = normalizeTaskChecklist(nextTask.checklist);
+  for (const previousItem of previousChecklist) {
+    const nextItem = nextChecklist.find((item) => item.id === previousItem.id);
+    if (!nextItem) {
+      throw new Error("A task update cannot remove an existing checklist child: " + previousItem.id);
+    }
+    for (const previousInterval of previousItem.workIntervals) {
+      const nextInterval = nextItem.workIntervals.find((interval) => interval.id === previousInterval.id);
+      if (!nextInterval) {
+        throw new Error("A task update cannot remove a recorded work interval: " + previousInterval.id);
+      }
+
+      const previousEvents = Array.isArray(previousInterval.events) ? previousInterval.events : [];
+      const nextEvents = Array.isArray(nextInterval.events) ? nextInterval.events : [];
+      if (nextEvents.length < previousEvents.length ||
+          previousEvents.some((event, index) => JSON.stringify(event) !== JSON.stringify(nextEvents[index]))) {
+        throw new Error("A stale task update cannot replace or erase checklist work-history events.");
+      }
+
+      const allowedStatuses = {
+        active: ["active", "pending-confirmation", "interrupted"],
+        "pending-confirmation": ["pending-confirmation", "confirmed", "adjusted", "interrupted"],
+        confirmed: ["confirmed"],
+        adjusted: ["adjusted"],
+        interrupted: ["interrupted"]
+      };
+      if (!(allowedStatuses[previousInterval.status] || []).includes(nextInterval.status)) {
+        throw new Error("The checklist work interval has an invalid status transition.");
+      }
+      if (previousInterval.status !== nextInterval.status) {
+        const lastEvent = nextEvents[nextEvents.length - 1];
+        const requiredEvent = {
+          "pending-confirmation": "stopped",
+          confirmed: "confirmed",
+          adjusted: "adjusted",
+          interrupted: "interrupted"
+        }[nextInterval.status];
+        if (!lastEvent || lastEvent.type !== requiredEvent) {
+          throw new Error("A checklist work-state change requires its matching appended event.");
+        }
+      }
+    }
+  }
+}
+
+function validateTaskSuggestionResponseHistoryTransition(existingTask, nextTask) {
+  const previousEvents = normalizeTaskSuggestionResponseEvents(
+    existingTask?.schedulerSuggestionEvents || []
+  );
+  const nextEvents = normalizeTaskSuggestionResponseEvents(
+    nextTask?.schedulerSuggestionEvents || []
+  );
+  if (nextEvents.length < previousEvents.length ||
+      previousEvents.some((event, index) =>
+        JSON.stringify(event) !== JSON.stringify(nextEvents[index]))) {
+    throw new Error("A stale task update cannot replace or erase Scheduler suggestion-response history.");
+  }
+}
+
 export function addTask(task) {
   return new Promise((resolve, reject) => {
     if (!db || !taskStoreExists()) {
@@ -3135,13 +3305,45 @@ export function addTask(task) {
       return;
     }
 
-    const record = normalizeTaskRecord(task);
+    let record;
+    try {
+      record = normalizeTaskRecord(task);
+    } catch (error) {
+      reject(error);
+      return;
+    }
     const tx = mutationTransaction("tasks");
     const store = tx.objectStore("tasks");
+    let taskWriteError = null;
+    const abortTaskWrite = (error) => {
+      taskWriteError = error;
+      try { tx.abort(); } catch {}
+    };
+
+    if (taskHasActiveChecklistWork(record)) {
+      const activeTasks = store.getAll();
+      activeTasks.onsuccess = () => {
+        const conflict = (activeTasks.result || []).find((savedTask) =>
+          savedTask.id !== record.id && taskHasActiveChecklistWork(savedTask));
+        if (conflict) {
+          abortTaskWrite(new Error("Another checklist item is already active in this workspace. Stop it before starting a different one."));
+        }
+      };
+    }
+
     const existing = store.get(record.id);
     existing.onsuccess = () => {
-      if (existing.result && !existing.result.done && record.done) {
-        queueActivityEvent(tx, "task-completed", record.id);
+      if (existing.result) {
+        try {
+          validateTaskChecklistHistoryTransition(existing.result, record);
+          validateTaskSuggestionResponseHistoryTransition(existing.result, record);
+        } catch (error) {
+          abortTaskWrite(error);
+          return;
+        }
+        if (!existing.result.done && record.done) {
+          queueActivityEvent(tx, "task-completed", record.id);
+        }
       }
     };
     queueSyncUpsert(tx, "tasks", record);
@@ -3151,8 +3353,8 @@ export function addTask(task) {
       emitDBChange({ type: "upsert-task", ids: [record.id] });
       resolve(record);
     };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(taskWriteError || tx.error);
+    tx.onabort = () => reject(taskWriteError || tx.error);
   });
 }
 
@@ -3163,19 +3365,58 @@ export function addTasks(tasks) {
       return;
     }
 
-    const records = (tasks || []).map(normalizeTaskRecord);
+    let records;
+    try {
+      records = (tasks || []).map(normalizeTaskRecord);
+    } catch (error) {
+      reject(error);
+      return;
+    }
     if (records.length === 0) {
       resolve([]);
       return;
     }
 
+    const activeRecords = records.filter(taskHasActiveChecklistWork);
+    if (activeRecords.length > 1) {
+      reject(new Error("A workspace can have only one active checklist work interval."));
+      return;
+    }
+
     const tx = mutationTransaction("tasks");
     const store = tx.objectStore("tasks");
+    let taskWriteError = null;
+    const abortTaskWrite = (error) => {
+      taskWriteError = error;
+      try { tx.abort(); } catch {}
+    };
+    const recordIds = new Set(records.map((record) => record.id));
+
+    if (activeRecords.length === 1) {
+      const activeTasks = store.getAll();
+      activeTasks.onsuccess = () => {
+        const conflict = (activeTasks.result || []).find((savedTask) =>
+          !recordIds.has(savedTask.id) && taskHasActiveChecklistWork(savedTask));
+        if (conflict) {
+          abortTaskWrite(new Error("Another checklist item is already active outside this bulk task update."));
+        }
+      };
+    }
+
     for (const record of records) {
       const existing = store.get(record.id);
       existing.onsuccess = () => {
-        if (existing.result && !existing.result.done && record.done) {
-          queueActivityEvent(tx, "task-completed", record.id);
+        if (existing.result) {
+          try {
+            validateTaskChecklistHistoryTransition(existing.result, record);
+            validateTaskSuggestionResponseHistoryTransition(existing.result, record);
+          } catch (error) {
+            abortTaskWrite(error);
+            return;
+          }
+          if (!existing.result.done && record.done) {
+            queueActivityEvent(tx, "task-completed", record.id);
+          }
         }
       };
       store.put(record);
@@ -3185,8 +3426,8 @@ export function addTasks(tasks) {
       emitDBChange({ type: "bulk-upsert-task", ids: records.map((record) => record.id) });
       resolve(records);
     };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(taskWriteError || tx.error);
+    tx.onabort = () => reject(taskWriteError || tx.error);
   });
 }
 
@@ -4026,7 +4267,7 @@ export function resolveSyncConflict(collection, recordId, choice) {
     };
 
     tx.oncomplete = () => {
-      emitDBChange({ type: "sync-conflict-resolved", ids: [String(recordId)] });
+      emitDBChange({ type: "sync-conflict-resolved", store: collection, ids: [String(recordId)], remote: choice === "remote" });
       resolve();
     };
     tx.onerror = () => reject(tx.error);
@@ -4906,7 +5147,7 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
     const targetStore = tx.objectStore(collection);
     const evidenceStore = tx.objectStore("learningEvidence");
     const profileStore = tx.objectStore("learnerProfiles");
-    const profileRecord = learnerProfileRecord(learnerProfile, learnerProfile.updatedAt);
+    let profileRecord = null;
     let abortReason = null;
     let duplicate = false;
 
@@ -4925,15 +5166,34 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
         return;
       }
 
-      evidenceStore.add(evidence);
-      queueSyncUpsert(tx, "learningEvidence", evidence);
-      targetStore.put(targetRecord);
-      queueSyncUpsert(tx, collection, targetRecord);
-      profileStore.put(profileRecord);
-      queueSyncUpsert(tx, "learnerProfiles", profileRecord);
-      if (collection === "cards") {
-        queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
-      }
+      // Memory and Scheduler share one account-owned learner-profile record,
+      // but each owns separate fields. Merge inside this transaction so a
+      // Memory review cannot erase Scheduler availability (or other profile
+      // extensions), and so concurrent writers observe the committed record.
+      const existingProfile = profileStore.get("current");
+      existingProfile.onsuccess = () => {
+        const priorProfile = existingProfile.result?.profile &&
+          typeof existingProfile.result.profile === "object" &&
+          !Array.isArray(existingProfile.result.profile)
+          ? existingProfile.result.profile
+          : {};
+        const mergedProfile = { ...priorProfile, ...learnerProfile };
+        profileRecord = learnerProfileRecord(mergedProfile, learnerProfile.updatedAt);
+
+        evidenceStore.add(evidence);
+        queueSyncUpsert(tx, "learningEvidence", evidence);
+        targetStore.put(targetRecord);
+        queueSyncUpsert(tx, collection, targetRecord);
+        profileStore.put(profileRecord);
+        queueSyncUpsert(tx, "learnerProfiles", profileRecord);
+        if (collection === "cards") {
+          queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
+        }
+      };
+      existingProfile.onerror = () => {
+        abortReason = existingProfile.error || new Error("Unable to read the existing learner profile.");
+        try { tx.abort(); } catch {}
+      };
     };
     existingEvidence.onerror = () => {
       abortReason = existingEvidence.error || new Error("Unable to check duplicate learning evidence.");
@@ -4947,10 +5207,16 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
           : collection === "quotes"
             ? "upsert-quote"
             : "upsert";
-        // One notification represents the atomic attempt transaction. The
-        // target store identifies a sync-relevant mutation; profile/evidence
-        // outbox rows were written in the same transaction.
+        // The transaction commits multiple canonical source records. Emit
+        // one scoped notification for the target projection and one for the
+        // immutable evidence record so Scheduler and other subscribers can
+        // distinguish review-state changes from new learning evidence.
         emitDBChange({ type, store: collection, ids: [targetRecord.id] });
+        emitDBChange({
+          type: "upsert-learning-evidence",
+          store: "learningEvidence",
+          ids: [evidence.id]
+        });
       }
       resolve({ duplicate, targetRecord, profileRecord, evidence });
     };
@@ -5051,3 +5317,1574 @@ export function replaceLearnerProfiles(records = []) {
     tx.onabort = () => reject(tx.error);
   });
 }
+
+
+// ---------------------------------------------------------------------------
+// First-class exam-question bank and immutable attempt history
+// ---------------------------------------------------------------------------
+
+function normalizeStoredExamQuestionAttempt(record) {
+  if (!record || record.target?.kind !== "exam-question" || !record.target?.id) {
+    throw new TypeError("An exam-question attempt must reference an exam-question record.");
+  }
+  return createExamQuestionAttemptEvidence({
+    attemptId: record.id,
+    occurredAt: record.occurredAt,
+    sessionId: record.sessionId,
+    questionId: record.target.id,
+    questionVersion: record.questionVersion,
+    mode: record.attempt?.mode,
+    exposure: record.attempt?.exposure,
+    answeringTimeMs: record.timing?.answeringTimeMs,
+    markingDwellMs: record.timing?.markingDwellMs,
+    plannedDurationMs: record.timing?.plannedDurationMs,
+    confidence: record.outcome?.confidence,
+    awardedMarks: record.outcome?.awardedMarks,
+    availableMarks: record.outcome?.availableMarks,
+    parts: record.parts,
+    markingStatus: record.outcome?.markingStatus,
+    markingSource: record.outcome?.markingSource,
+    responseText: record.responseText,
+    reviewNotes: record.reviewNotes,
+    context: record.context,
+    provenance: record.provenance
+  });
+}
+
+function uniqueRecordsById(records, createRecord, label) {
+  const result = [];
+  const ids = new Set();
+  for (const input of Array.isArray(records) ? records : []) {
+    const record = createRecord(input);
+    if (ids.has(record.id)) throw new Error("Duplicate " + label + " ID: " + record.id);
+    ids.add(record.id);
+    result.push(record);
+  }
+  return result;
+}
+
+export function getAllExamQuestions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) return resolve([]);
+    const tx = db.transaction("examQuestions", "readonly");
+    const request = tx.objectStore("examQuestions").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getExamQuestion(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) return resolve(null);
+    const tx = db.transaction("examQuestions", "readonly");
+    const request = tx.objectStore("examQuestions").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getExamQuestionsForSubject(subjectId, { includeArchived = false } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) return resolve([]);
+    const tx = db.transaction("examQuestions", "readonly");
+    const request = tx.objectStore("examQuestions").index("subjectId").getAll(String(subjectId || ""));
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      resolve(includeArchived ? rows : rows.filter((row) => row.status !== "archived"));
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Save one editable question record. The content version increments only when
+ * prompt, mark scheme, marks or part assessment content changes; taxonomy and
+ * display metadata edits do not invalidate existing attempt references.
+ */
+export function saveExamQuestion(question = {}) {
+  const id = String(question?.id || "").trim() || crypto.randomUUID();
+  const now = Date.now();
+  let candidate;
+  try {
+    candidate = createExamQuestionRecord({ ...question, id, updatedAt: now }, { now });
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions")) {
+      return reject(new Error("Exam-question storage is unavailable."));
+    }
+    const tx = mutationTransaction("examQuestions");
+    const store = tx.objectStore("examQuestions");
+    const request = store.get(id);
+    let saved = null;
+    let failure = null;
+
+    request.onsuccess = () => {
+      const previous = request.result || null;
+      const changed = previous &&
+        examQuestionContentSignature(previous) !== examQuestionContentSignature(candidate);
+      const previousVersion = Math.max(1, Math.floor(Number(previous?.contentVersion) || 1));
+      try {
+        saved = createExamQuestionRecord({
+          ...candidate,
+          createdAt: previous?.createdAt ?? candidate.createdAt,
+          contentVersion: previous
+            ? previousVersion + (changed ? 1 : 0)
+            : candidate.contentVersion,
+          contentHistory: previous
+            ? [
+                ...(Array.isArray(previous.contentHistory) ? previous.contentHistory : []),
+                ...(changed ? [createExamQuestionContentSnapshot(previous, previousVersion)] : [])
+              ]
+            : candidate.contentHistory,
+          updatedAt: now
+        }, { now });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      store.put(saved);
+      queueSyncUpsert(tx, "examQuestions", saved);
+    };
+    request.onerror = () => {
+      failure = request.error || new Error("Unable to read the existing exam question.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-exam-question", store: "examQuestions", ids: [id] });
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Exam-question save was aborted."));
+  });
+}
+
+export async function archiveExamQuestion(id) {
+  const existing = await getExamQuestion(id);
+  if (!existing) return null;
+  if (existing.status === "archived") return existing;
+  return saveExamQuestion({ ...existing, status: "archived" });
+}
+
+export function getAllExamQuestionAttempts() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestionAttempts")) return resolve([]);
+    const tx = db.transaction("examQuestionAttempts", "readonly");
+    const request = tx.objectStore("examQuestionAttempts").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => Number(left.occurredAt || 0) - Number(right.occurredAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getExamQuestionAttemptsForQuestion(questionId) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestionAttempts")) return resolve([]);
+    const tx = db.transaction("examQuestionAttempts", "readonly");
+    const request = tx.objectStore("examQuestionAttempts").index("questionId").getAll(String(questionId || ""));
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => Number(left.occurredAt || 0) - Number(right.occurredAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Append one immutable attempt. A write is accepted only when its question
+ * exists and the event references the question's current contentVersion.
+ */
+export function persistExamQuestionAttempt(attemptEvidence) {
+  let evidence;
+  try {
+    evidence = normalizeStoredExamQuestionAttempt(attemptEvidence);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) {
+      return reject(new Error("Exam-question attempt storage is unavailable."));
+    }
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questionRequest = tx.objectStore("examQuestions").get(evidence.target.id);
+    const attemptStore = tx.objectStore("examQuestionAttempts");
+    const existingRequest = attemptStore.get(evidence.id);
+    const priorAttemptsRequest = attemptStore.index("questionId").getAll(evidence.target.id);
+    let questionReady = false;
+    let existingReady = false;
+    let priorAttemptsReady = false;
+    let question = null;
+    let existing = null;
+    let priorAttempts = [];
+    let duplicate = false;
+    let failure = null;
+
+    const commitWhenReady = () => {
+      if (!questionReady || !existingReady || !priorAttemptsReady || failure) return;
+      if (!question) {
+        failure = new Error("The exam question must be saved before recording an attempt.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      // A retry of an already committed event remains idempotent even if the
+      // editable question has since advanced to a newer content version.
+      if (existing) {
+        if (!examQuestionEvidenceEqual(existing, evidence)) {
+          failure = new Error("This exam-question attempt ID already exists with different evidence; the attempt was not overwritten.");
+          try { tx.abort(); } catch {}
+          return;
+        }
+        duplicate = true;
+        return;
+      }
+      if (evidence.attempt.mode === "cold-first-attempt" && priorAttempts.length > 0) {
+        failure = new Error("A cold first attempt cannot be recorded after this question already has a NeuroNet attempt.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (Number(question.contentVersion || 1) !== evidence.questionVersion) {
+        failure = new Error("This question changed after it was opened. Refresh it before recording a new attempt.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+
+      attemptStore.add(evidence);
+      queueSyncUpsert(tx, "examQuestionAttempts", evidence);
+    };
+
+    questionRequest.onsuccess = () => {
+      question = questionRequest.result || null;
+      questionReady = true;
+      commitWhenReady();
+    };
+    questionRequest.onerror = () => {
+      failure = questionRequest.error || new Error("Unable to verify the exam question.");
+      try { tx.abort(); } catch {}
+    };
+    existingRequest.onsuccess = () => {
+      existing = existingRequest.result || null;
+      existingReady = true;
+      commitWhenReady();
+    };
+    existingRequest.onerror = () => {
+      failure = existingRequest.error || new Error("Unable to check for a duplicate exam-question attempt.");
+      try { tx.abort(); } catch {}
+    };
+    priorAttemptsRequest.onsuccess = () => {
+      priorAttempts = priorAttemptsRequest.result || [];
+      priorAttemptsReady = true;
+      commitWhenReady();
+    };
+    priorAttemptsRequest.onerror = () => {
+      failure = priorAttemptsRequest.error || new Error("Unable to check prior question attempts.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      if (!duplicate) {
+        emitDBChange({
+          type: "upsert-exam-question-attempt",
+          store: "examQuestionAttempts",
+          ids: [evidence.id]
+        });
+      }
+      resolve({ duplicate, evidence });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Exam-question attempt was aborted."));
+  });
+}
+
+/**
+ * Explicit full-backup replacement for the two related collections. Questions
+ * are editable, but an existing attempt ID remains immutable. Attempts must
+ * point to an included question and matching contentVersion.
+ */
+export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) {
+  let questionRows;
+  let attemptRows;
+  try {
+    questionRows = uniqueRecordsById(
+      questions,
+      (record) => createExamQuestionRecord(record),
+      "exam-question"
+    );
+    attemptRows = uniqueRecordsById(
+      attempts,
+      normalizeStoredExamQuestionAttempt,
+      "exam-question attempt"
+    );
+    const questionById = new Map(questionRows.map((record) => [record.id, record]));
+    for (const attempt of attemptRows) {
+      const question = questionById.get(attempt.target.id);
+      if (!question) throw new Error("Attempt " + attempt.id + " references a question missing from the imported question bank.");
+      if (!getExamQuestionContentVersion(question, attempt.questionVersion)) {
+        throw new Error("Attempt " + attempt.id + " references a question content version missing from its record.");
+      }
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) {
+      return reject(new Error("Exam-question backup storage is unavailable."));
+    }
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questionStore = tx.objectStore("examQuestions");
+    const attemptStore = tx.objectStore("examQuestionAttempts");
+    const questionRead = questionStore.getAll();
+    const attemptRead = attemptStore.getAll();
+    let questionReadDone = false;
+    let attemptReadDone = false;
+    let failure = null;
+    const changedQuestionIds = [];
+    const changedAttemptIds = [];
+
+    const reconcile = () => {
+      if (!questionReadDone || !attemptReadDone || failure) return;
+      const existingQuestions = new Map((questionRead.result || []).map((row) => [String(row.id), row]));
+      const existingAttempts = new Map((attemptRead.result || []).map((row) => [String(row.id), row]));
+      const nextQuestions = new Map(questionRows.map((row) => [row.id, row]));
+      const nextAttempts = new Map(attemptRows.map((row) => [row.id, row]));
+
+      for (const [id, previous] of existingAttempts) {
+        const next = nextAttempts.get(id);
+        if (next && !examQuestionEvidenceEqual(previous, next)) {
+          failure = new Error("Imported data conflicts with immutable exam-question attempt: " + id);
+          try { tx.abort(); } catch {}
+          return;
+        }
+      }
+
+      for (const [id] of existingQuestions) {
+        if (nextQuestions.has(id)) continue;
+        questionStore.delete(id);
+        queueSyncDelete(tx, "examQuestions", id);
+        changedQuestionIds.push(id);
+      }
+      for (const [id, record] of nextQuestions) {
+        const previous = existingQuestions.get(id);
+        if (previous && examQuestionRecordsEqual(previous, record)) continue;
+        questionStore.put(record);
+        queueSyncUpsert(tx, "examQuestions", record);
+        changedQuestionIds.push(id);
+      }
+
+      for (const [id] of existingAttempts) {
+        if (nextAttempts.has(id)) continue;
+        attemptStore.delete(id);
+        queueSyncDelete(tx, "examQuestionAttempts", id);
+        changedAttemptIds.push(id);
+      }
+      for (const [id, record] of nextAttempts) {
+        if (existingAttempts.has(id)) continue;
+        attemptStore.add(record);
+        queueSyncUpsert(tx, "examQuestionAttempts", record);
+        changedAttemptIds.push(id);
+      }
+    };
+
+    questionRead.onsuccess = () => {
+      questionReadDone = true;
+      reconcile();
+    };
+    questionRead.onerror = () => {
+      failure = questionRead.error || new Error("Unable to inspect the existing question bank.");
+      try { tx.abort(); } catch {}
+    };
+    attemptRead.onsuccess = () => {
+      attemptReadDone = true;
+      reconcile();
+    };
+    attemptRead.onerror = () => {
+      failure = attemptRead.error || new Error("Unable to inspect existing question attempts.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      if (changedQuestionIds.length) {
+        emitDBChange({
+          type: "bulk-upsert-exam-question",
+          store: "examQuestions",
+          ids: [...new Set(changedQuestionIds)]
+        });
+      }
+      if (changedAttemptIds.length) {
+        emitDBChange({
+          type: "bulk-upsert-exam-question-attempt",
+          store: "examQuestionAttempts",
+          ids: [...new Set(changedAttemptIds)]
+        });
+      }
+      resolve({
+        questionCount: questionRows.length,
+        attemptCount: attemptRows.length,
+        changedQuestionCount: new Set(changedQuestionIds).size,
+        changedAttemptCount: new Set(changedAttemptIds).size
+      });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Exam-question backup replacement was aborted."));
+  });
+}
+
+export function clearExamQuestionData() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) return resolve(0);
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questions = tx.objectStore("examQuestions");
+    const attempts = tx.objectStore("examQuestionAttempts");
+    queueSyncClear(tx, "examQuestions", questions);
+    queueSyncClear(tx, "examQuestionAttempts", attempts);
+    questions.clear();
+    attempts.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "examQuestions" });
+      emitDBChange({ type: "clear", store: "examQuestionAttempts" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Exam-question data clear was aborted."));
+  });
+}
+
+
+// ---------------------------------------------------------------------------
+// Resumable learning-session snapshots
+// ---------------------------------------------------------------------------
+
+const LEARNING_SESSION_STORE_SCHEMA = 1;
+const LEARNING_SESSION_TERMINAL_STATUSES = new Set(["completed", "stopped"]);
+const MAX_LEARNING_SESSION_RECORD_BYTES = 320 * 1024;
+
+function normalizeLearningSessionRecord(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new TypeError("A learning-session record must be an object.");
+  }
+  const id = String(record.id || "").trim();
+  if (!id || id.length > 128) throw new TypeError("A learning-session record requires a valid ID.");
+  if (Number(record.schemaVersion) !== LEARNING_SESSION_STORE_SCHEMA) {
+    throw new TypeError("Unsupported learning-session record schema.");
+  }
+  const statuses = new Set(["ready", "active", "paused", "completed", "stopped"]);
+  if (!statuses.has(record.status)) throw new TypeError("Invalid learning-session status.");
+  if (!["first-pass", "repair-sweep", "completed", "stopped"].includes(record.phase)) {
+    throw new TypeError("Invalid learning-session phase.");
+  }
+  if (!Array.isArray(record.items) || record.items.length < 1) {
+    throw new TypeError("A learning session must contain at least one item.");
+  }
+  if (!Array.isArray(record.events) || !Array.isArray(record.repairQueue) ||
+      !Array.isArray(record.futureObligations)) {
+    throw new TypeError("Learning-session events and queues must be arrays.");
+  }
+  const itemIds = new Set();
+  for (const item of record.items) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        typeof item.id !== "string" || !item.id.trim()) {
+      throw new TypeError("Every learning-session item requires a stable ID.");
+    }
+    if (itemIds.has(item.id)) throw new TypeError("Duplicate learning-session item ID: " + item.id);
+    itemIds.add(item.id);
+    if (!["memory", "exam-question"].includes(item.activity)) {
+      throw new TypeError("Unsupported learning-session activity: " + item.activity);
+    }
+    if (!Number.isFinite(Number(item.estimatedDurationMs)) || Number(item.estimatedDurationMs) <= 0) {
+      throw new TypeError("Every learning-session item requires a positive duration estimate.");
+    }
+  }
+  for (const idValue of [...record.repairQueue, ...record.items.map((item) => item.id)]) {
+    if (!itemIds.has(idValue)) throw new TypeError("A learning-session queue references an item outside the session.");
+  }
+  for (const event of record.events) {
+    if (!event || typeof event !== "object" || typeof event.type !== "string" ||
+        !Number.isFinite(Number(event.at)) || Number(event.at) < 0) {
+      throw new TypeError("Every learning-session event requires a type and timestamp.");
+    }
+  }
+  const normalized = {
+    ...record,
+    id,
+    createdAt: Number(record.createdAt),
+    updatedAt: Number(record.updatedAt),
+    items: record.items,
+    events: record.events,
+    repairQueue: record.repairQueue,
+    futureObligations: record.futureObligations
+  };
+  if (!Number.isFinite(normalized.createdAt) || normalized.createdAt < 0 ||
+      !Number.isFinite(normalized.updatedAt) || normalized.updatedAt < normalized.createdAt) {
+    throw new TypeError("Learning-session timestamps are invalid.");
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(normalized)).byteLength;
+  if (bytes > MAX_LEARNING_SESSION_RECORD_BYTES) {
+    throw new RangeError("This learning-session record exceeds the 320 KiB storage limit.");
+  }
+  return normalized;
+}
+
+const LEARNING_SESSION_IMMUTABLE_ITEM_FIELDS = Object.freeze([
+  "id",
+  "targetId",
+  "activity",
+  "kind",
+  "order",
+  "estimatedDurationMs",
+  "priorityScore",
+  "nativePriorityScore",
+  "relativePriority",
+  "strategicAdjustment",
+  "futureObligation",
+  "futureObligationAdjustment",
+  "futureObligationSources",
+  "priorityReasons",
+  "decisionInputs",
+  "selectionReason",
+  "contentVersion"
+]);
+
+function assertLearningSessionManifestUnchanged(previous, next) {
+  const immutableSessionFields = [
+    "planId",
+    "planSessionIndex",
+    "context",
+    "policy",
+    "estimatedStudyMs"
+  ];
+  for (const field of immutableSessionFields) {
+    if (JSON.stringify(previous[field] ?? null) !== JSON.stringify(next[field] ?? null)) {
+      throw new Error("A saved learning-session planning field cannot be rewritten: " + field + ".");
+    }
+  }
+  if (previous.items.length !== next.items.length) {
+    throw new Error("A saved learning-session manifest cannot add or remove items.");
+  }
+  for (let index = 0; index < previous.items.length; index += 1) {
+    const before = previous.items[index];
+    const after = next.items[index];
+    for (const field of LEARNING_SESSION_IMMUTABLE_ITEM_FIELDS) {
+      if (JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null)) {
+        throw new Error(
+          "A saved learning-session decision field cannot be rewritten: " +
+          String(before.id || index) + "." + field + "."
+        );
+      }
+    }
+  }
+}
+
+function assertLearningSessionProgressAppendOnly(previous, next) {
+  for (let index = 0; index < previous.items.length; index += 1) {
+    const before = previous.items[index];
+    const after = next.items[index];
+    if (before.firstPass != null &&
+        JSON.stringify(before.firstPass) !== JSON.stringify(after.firstPass)) {
+      throw new Error("A recorded first-pass outcome cannot be rewritten: " + before.id + ".");
+    }
+    if (Number(after.repairAttempts || 0) < Number(before.repairAttempts || 0)) {
+      throw new Error("Learning-session repair attempts cannot move backwards: " + before.id + ".");
+    }
+    if (Array.isArray(before.repairReasons) && before.repairReasons.length > 0 &&
+        JSON.stringify(before.repairReasons) !== JSON.stringify(after.repairReasons)) {
+      throw new Error("Recorded repair reasons cannot be rewritten: " + before.id + ".");
+    }
+    if (["resolved-for-now", "future-obligation", "not-required"].includes(before.repairStatus) &&
+        before.repairStatus !== after.repairStatus) {
+      throw new Error("A final repair disposition cannot be rewritten: " + before.id + ".");
+    }
+  }
+
+  if (next.repairCursor < previous.repairCursor) {
+    throw new Error("A learning-session repair cursor cannot move backwards.");
+  }
+  if (next.repairQueue.length < previous.repairQueue.length) {
+    throw new Error("A learning-session repair queue cannot be truncated.");
+  }
+  for (let index = 0; index < previous.repairQueue.length; index += 1) {
+    if (previous.repairQueue[index] !== next.repairQueue[index]) {
+      throw new Error("Existing repair-queue order cannot be rewritten.");
+    }
+  }
+  if (next.futureObligations.length < previous.futureObligations.length) {
+    throw new Error("Learning-session future obligations cannot be removed or truncated.");
+  }
+  for (let index = 0; index < previous.futureObligations.length; index += 1) {
+    if (JSON.stringify(previous.futureObligations[index]) !== JSON.stringify(next.futureObligations[index])) {
+      throw new Error("Existing future obligations cannot be rewritten or reordered.");
+    }
+  }
+
+  for (const field of ["startedAt", "completedAt", "stoppedAt"]) {
+    if (previous[field] != null && Number(previous[field]) !== Number(next[field])) {
+      throw new Error("A saved learning-session timestamp cannot be rewritten: " + field + ".");
+    }
+  }
+}
+
+function assertLearningSessionHistoryAppendOnly(previous, next) {
+  if (Number(previous.schemaVersion) !== Number(next.schemaVersion)) {
+    throw new Error("A saved learning session cannot change schema version.");
+  }
+  if (Number(previous.createdAt) !== Number(next.createdAt)) {
+    throw new Error("A saved learning session cannot change its creation time.");
+  }
+  if (LEARNING_SESSION_TERMINAL_STATUSES.has(previous.status) &&
+      JSON.stringify(previous) !== JSON.stringify(next)) {
+    throw new Error("A completed or stopped learning session is immutable.");
+  }
+  assertLearningSessionManifestUnchanged(previous, next);
+  assertLearningSessionProgressAppendOnly(previous, next);
+  if (Number(next.updatedAt) < Number(previous.updatedAt)) {
+    throw new Error("A learning-session update cannot move backwards in time.");
+  }
+  if (next.events.length < previous.events.length) {
+    throw new Error("Learning-session event history is append-only.");
+  }
+  for (let index = 0; index < previous.events.length; index += 1) {
+    if (JSON.stringify(previous.events[index]) !== JSON.stringify(next.events[index])) {
+      throw new Error("Existing learning-session events cannot be edited or reordered.");
+    }
+  }
+  if (JSON.stringify(previous) !== JSON.stringify(next) &&
+      next.events.length === previous.events.length) {
+    throw new Error("Every learning-session state change must append an audit event.");
+  }
+}
+
+/** Read one account-owned resumable session snapshot. */
+export function getLearningSession(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) return resolve(null);
+    const tx = db.transaction("learningSessions", "readonly");
+    const request = tx.objectStore("learningSessions").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Return session snapshots, most recently updated first. */
+export function getAllLearningSessions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) return resolve([]);
+    const tx = db.transaction("learningSessions", "readonly");
+    const request = tx.objectStore("learningSessions").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Persist the complete current session snapshot. The event history is an
+ * append-only audit trail; this operation may advance state but cannot rewrite
+ * previously recorded events.
+ */
+export function saveLearningSession(sessionRecord) {
+  let record;
+  try {
+    record = normalizeLearningSessionRecord(sessionRecord);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) {
+      return reject(new Error("Learning-session storage is unavailable."));
+    }
+    const tx = mutationTransaction("learningSessions");
+    const store = tx.objectStore("learningSessions");
+    const request = store.get(record.id);
+    let failure = null;
+    request.onsuccess = () => {
+      const previous = request.result || null;
+      if (previous) {
+        try {
+          assertLearningSessionHistoryAppendOnly(previous, record);
+        } catch (error) {
+          failure = error;
+          try { tx.abort(); } catch {}
+          return;
+        }
+      }
+      store.put(record);
+      queueSyncUpsert(tx, "learningSessions", record);
+    };
+    request.onerror = () => {
+      failure = request.error || new Error("Unable to inspect the existing learning session.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-learning-session", store: "learningSessions", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-session save was aborted."));
+  });
+}
+
+/**
+ * Explicit full-backup replacement for session snapshots. Existing events with
+ * matching session IDs must remain byte-for-byte identical prefixes. Sessions
+ * missing from the replacement are removed because the user explicitly chose
+ * to replace the full local dataset.
+ */
+export function replaceLearningSessions(sessions = []) {
+  let rows;
+  try {
+    rows = uniqueRecordsById(sessions, normalizeLearningSessionRecord, "learning session");
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) {
+      return reject(new Error("Learning-session backup storage is unavailable."));
+    }
+    const tx = mutationTransaction("learningSessions");
+    const store = tx.objectStore("learningSessions");
+    const read = store.getAll();
+    let failure = null;
+    read.onsuccess = () => {
+      const existing = new Map((read.result || []).map((item) => [item.id, item]));
+      const next = new Map(rows.map((item) => [item.id, item]));
+      for (const [id, previous] of existing) {
+        const replacement = next.get(id);
+        if (replacement) {
+          try {
+            assertLearningSessionHistoryAppendOnly(previous, replacement);
+          } catch (error) {
+            failure = error;
+            try { tx.abort(); } catch {}
+            return;
+          }
+        } else {
+          store.delete(id);
+          queueSyncDelete(tx, "learningSessions", id);
+        }
+      }
+      for (const [id, replacement] of next) {
+        if (existing.has(id)) continue;
+        store.add(replacement);
+        queueSyncUpsert(tx, "learningSessions", replacement);
+      }
+      for (const [id, replacement] of next) {
+        const previous = existing.get(id);
+        if (!previous || JSON.stringify(previous) === JSON.stringify(replacement)) continue;
+        store.put(replacement);
+        queueSyncUpsert(tx, "learningSessions", replacement);
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to inspect existing learning sessions.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "bulk-upsert-learning-session",
+        store: "learningSessions",
+        ids: rows.map((item) => item.id)
+      });
+      resolve(rows.length);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-session backup replacement was aborted."));
+  });
+}
+
+export function clearLearningSessions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningSessions")) return resolve(0);
+    const tx = mutationTransaction("learningSessions");
+    const store = tx.objectStore("learningSessions");
+    queueSyncClear(tx, "learningSessions", store);
+    store.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "learningSessions" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Learning-session clear was aborted."));
+  });
+}
+
+
+/** Normalize a plan revision through the same pure contract used by Scheduler. */
+function normalizeStoredSchedulerPlanRevision(input) {
+  return createSchedulerPlanRevisionManifest({
+    id: input?.id,
+    revisionNumber: input?.revisionNumber,
+    seriesKey: input?.seriesKey,
+    subjectId: input?.subjectId,
+    subjectKey: input?.subjectKey,
+    createdAt: input?.createdAt,
+    todayDateKey: input?.todayDateKey,
+    horizonEndDateKey: input?.horizonEndDateKey,
+    timeZone: input?.timeZone,
+    planningPolicyVersion: input?.planningPolicyVersion,
+    availabilityPolicyVersion: input?.availabilityPolicyVersion,
+    activityMode: input?.activityMode,
+    examMode: input?.examMode,
+    status: input?.status,
+    daySummaries: input?.daySummaries || [],
+    dayPlans: input?.dayPlans || [],
+    sessions: input?.sessions || [],
+    deferred: input?.deferred || [],
+    unestimated: input?.unestimated || [],
+    revisionReservations: input?.revisionReservations ?? null,
+    replanTriggers: input?.replanTriggers || [],
+    sourceWatermarks: input?.sourceWatermarks ?? null,
+    policyVersions: input?.policyVersions || {}
+  });
+}
+
+/** Return canonical plan revisions, newest first. */
+export function getAllSchedulerPlanRevisions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) return resolve([]);
+    const tx = db.transaction("schedulerPlanRevisions", "readonly");
+    const request = tx.objectStore("schedulerPlanRevisions").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) =>
+        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
+        String(left.id || "").localeCompare(String(right.id || ""))
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Read one immutable revision from the current account-owned workspace. */
+export function getSchedulerPlanRevision(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) return resolve(null);
+    const tx = db.transaction("schedulerPlanRevisions", "readonly");
+    const request = tx.objectStore("schedulerPlanRevisions").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Atomically allocate the next revision number for a series and append its
+ * immutable snapshot. Readwrite transactions on this store serialize across
+ * tabs sharing the same IndexedDB workspace; the unique compound index is a
+ * second line of defence against duplicate local revision numbers.
+ *
+ * The builder must be synchronous because IndexedDB transactions cannot be
+ * kept alive across arbitrary asynchronous work.
+ */
+export function saveSchedulerPlanRevision(seriesKey, buildRecord) {
+  const series = String(seriesKey || "").trim();
+  if (!series) return Promise.reject(new TypeError("A Scheduler revision series key is required."));
+  if (typeof buildRecord !== "function") {
+    return Promise.reject(new TypeError("A synchronous Scheduler revision builder is required."));
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) {
+      return reject(new Error("Scheduler plan revision storage is unavailable."));
+    }
+    const tx = mutationTransaction("schedulerPlanRevisions");
+    const store = tx.objectStore("schedulerPlanRevisions");
+    const range = IDBKeyRange.bound([series, 0], [series, Number.MAX_SAFE_INTEGER]);
+    const read = store.index("seriesRevision").getAll(range);
+    let record = null;
+    let failure = null;
+    read.onsuccess = () => {
+      try {
+        const previousMaximum = (read.result || []).reduce(
+          (maximum, row) => Math.max(maximum, Number(row.revisionNumber) || 0),
+          0
+        );
+        const nextRevisionNumber = previousMaximum + 1;
+        record = normalizeStoredSchedulerPlanRevision(buildRecord(nextRevisionNumber));
+        if (record.seriesKey !== series || record.revisionNumber !== nextRevisionNumber) {
+          throw new Error("The Scheduler revision builder must preserve its series and allocated revision number.");
+        }
+        store.add(record);
+        queueSyncUpsert(tx, "schedulerPlanRevisions", record);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to allocate a Scheduler plan revision number.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "upsert-scheduler-plan-revision",
+        store: "schedulerPlanRevisions",
+        ids: [record.id]
+      });
+      resolve(record);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Scheduler plan revision save was aborted."));
+  });
+}
+
+/** Explicit full-backup replacement; an existing revision ID cannot be rewritten. */
+export function replaceSchedulerPlanRevisions(revisions = []) {
+  let rows;
+  try {
+    if (!Array.isArray(revisions)) throw new TypeError("Scheduler plan revisions must be an array.");
+    rows = revisions.map(normalizeStoredSchedulerPlanRevision);
+    const ids = new Set();
+    for (const row of rows) {
+      if (ids.has(row.id)) throw new RangeError("Scheduler plan revision backup contains a duplicate ID.");
+      ids.add(row.id);
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) {
+      return reject(new Error("Scheduler plan revision backup storage is unavailable."));
+    }
+    const tx = mutationTransaction("schedulerPlanRevisions");
+    const store = tx.objectStore("schedulerPlanRevisions");
+    const read = store.getAll();
+    let failure = null;
+    read.onsuccess = () => {
+      const existing = new Map((read.result || []).map((item) => [item.id, item]));
+      const next = new Map(rows.map((item) => [item.id, item]));
+      for (const [id, previous] of existing) {
+        const replacement = next.get(id);
+        if (replacement && JSON.stringify(previous) !== JSON.stringify(replacement)) {
+          failure = new Error("An existing Scheduler plan revision is immutable and cannot be rewritten.");
+          try { tx.abort(); } catch {}
+          return;
+        }
+        if (!replacement) {
+          store.delete(id);
+          queueSyncDelete(tx, "schedulerPlanRevisions", id);
+        }
+      }
+      for (const [id, replacement] of next) {
+        if (existing.has(id)) continue;
+        store.add(replacement);
+        queueSyncUpsert(tx, "schedulerPlanRevisions", replacement);
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to inspect existing Scheduler plan revisions.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "bulk-upsert-scheduler-plan-revision",
+        store: "schedulerPlanRevisions",
+        ids: rows.map((item) => item.id)
+      });
+      resolve(rows.length);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Scheduler plan revision replacement was aborted."));
+  });
+}
+
+export function clearSchedulerPlanRevisions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) return resolve(0);
+    const tx = mutationTransaction("schedulerPlanRevisions");
+    const store = tx.objectStore("schedulerPlanRevisions");
+    queueSyncClear(tx, "schedulerPlanRevisions", store);
+    store.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "schedulerPlanRevisions" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Scheduler plan revision clear was aborted."));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Shared learning targets and canonical practice-item associations
+// ---------------------------------------------------------------------------
+
+function normalizeStoredLearningTarget(input, { now = Date.now() } = {}) {
+  return createLearningTargetRecord(input, { now });
+}
+
+function normalizeStoredPracticeTargetLink(input, { now = Date.now() } = {}) {
+  const link = createPracticeTargetLink(input, { now });
+  if (input?.id != null && String(input.id) !== link.id) {
+    throw new TypeError("A practice-to-target link ID must match its stable association identity.");
+  }
+  return {
+    ...link,
+    practiceItemKey: practiceItemRefKey(link.practiceItem)
+  };
+}
+
+function practiceItemStoreName(reference) {
+  switch (reference?.kind) {
+    case "memory-card": return "cards";
+    case "memory-quote": return "quotes";
+    case "memory-analysis": return "nodes";
+    case "exam-question": return "examQuestions";
+    default: throw new TypeError("Unsupported canonical practice-item kind.");
+  }
+}
+
+function validatePracticeItemSource(reference, sourceRecord) {
+  if (!sourceRecord) {
+    throw new Error("The canonical practice item must exist before it can be linked to a learning target.");
+  }
+  if (reference.kind === "memory-analysis" && sourceRecord.type !== "analysis") {
+    throw new Error("A Memory analysis link must reference a canonical analysis record.");
+  }
+  if (reference.kind === "exam-question") {
+    const version = reference.contentVersion == null
+      ? Math.max(1, Math.floor(Number(sourceRecord.contentVersion) || 1))
+      : reference.contentVersion;
+    const content = getExamQuestionContentVersion(sourceRecord, version);
+    if (!content) {
+      throw new Error("The practice link references an exam-question content version that does not exist.");
+    }
+    if (reference.partId && !(Array.isArray(content.parts) ? content.parts : [])
+      .some((part) => String(part?.id || "") === reference.partId)) {
+      throw new Error("The practice link references a question part that does not exist in that content version.");
+    }
+  }
+  return true;
+}
+
+export function getAllLearningTargets() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets")) return resolve([]);
+    const tx = db.transaction("learningTargets", "readonly");
+    const request = tx.objectStore("learningTargets").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) =>
+        String(left.subjectId).localeCompare(String(right.subjectId)) ||
+        String(left.title).localeCompare(String(right.title)) ||
+        String(left.id).localeCompare(String(right.id))
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getLearningTarget(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets")) return resolve(null);
+    const tx = db.transaction("learningTargets", "readonly");
+    const request = tx.objectStore("learningTargets").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getAllPracticeTargetLinks() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve([]);
+    const tx = db.transaction("learningTargetLinks", "readonly");
+    const request = tx.objectStore("learningTargetLinks").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => String(left.id).localeCompare(String(right.id)));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getPracticeTargetLinksForTarget(targetId) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve([]);
+    const tx = db.transaction("learningTargetLinks", "readonly");
+    const request = tx.objectStore("learningTargetLinks").index("targetId").getAll(String(targetId || ""));
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) => String(left.id).localeCompare(String(right.id)));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Return applicable whole-question/part associations. The pure model handles
+ * exact, version-independent and whole-question-to-part fallback semantics.
+ */
+export async function getPracticeTargetLinksForItem(practiceItem) {
+  const [targets, links] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
+  ]);
+  const graph = indexLearningTargets(targets, links);
+  const matchingIds = new Set(getLinksForPracticeItem(graph, practiceItem).map((link) => link.id));
+  return links.filter((link) => matchingIds.has(link.id));
+}
+
+export async function getPracticeTargetsForItem(practiceItem) {
+  const [targets, links] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
+  ]);
+  const graph = indexLearningTargets(targets, links);
+  return getTargetsForPracticeItem(graph, practiceItem);
+}
+
+/**
+ * Rebuild shared target evidence from canonical event stores on demand.
+ * No derived profile is persisted, so source history remains authoritative.
+ */
+export async function getLearningTargetEvidenceProjection() {
+  const [targets, links, memoryEvidence, examEvidence] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks(),
+    getAllLearningEvidence(),
+    getAllExamQuestionAttempts()
+  ]);
+  return projectLearningTargetEvidence({
+    targets,
+    links,
+    memoryEvidence,
+    examEvidence
+  });
+}
+
+/**
+ * Rebuild the diagnostic lifecycle view from canonical targets and attempts.
+ * No phase is persisted and this does not change scheduling or live SRS.
+ */
+export async function getLearningTargetLifecycleProjection({
+  reactivationSignals = [],
+  thresholds = {}
+} = {}) {
+  const [targets, links, evidenceProjection] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks(),
+    getLearningTargetEvidenceProjection()
+  ]);
+  return assessLearningTargetLifecycle({
+    targets,
+    links,
+    evidenceProjection,
+    reactivationSignals,
+    thresholds
+  });
+}
+
+export async function getPracticeTargetLinksForExamQuestion(questionId, contentVersion = null) {
+  const [targets, links] = await Promise.all([
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
+  ]);
+  const graph = indexLearningTargets(targets, links);
+  const matchingIds = new Set(
+    getLinksForExamQuestion(graph, { id: questionId, contentVersion }).map((link) => link.id)
+  );
+  return links.filter((link) => matchingIds.has(link.id));
+}
+
+/** Save or update one canonical learning target. Its identity never changes. */
+export function saveLearningTarget(input = {}) {
+  const id = String(input?.id || "").trim();
+  if (!id) return Promise.reject(new TypeError("A learning target requires a stable ID."));
+  const now = Date.now();
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets")) {
+      return reject(new Error("Learning-target storage is unavailable."));
+    }
+    const tx = mutationTransaction("learningTargets");
+    const store = tx.objectStore("learningTargets");
+    const request = store.get(id);
+    let saved = null;
+    let failure = null;
+    request.onsuccess = () => {
+      const previous = request.result || null;
+      try {
+        saved = normalizeStoredLearningTarget({
+          ...input,
+          id,
+          createdAt: previous?.createdAt ?? input.createdAt ?? now,
+          updatedAt: now
+        }, { now });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
+          JSON.stringify({ ...saved, updatedAt: null })) {
+        saved = previous;
+        return;
+      }
+      store.put(saved);
+      queueSyncUpsert(tx, "learningTargets", saved);
+    };
+    request.onerror = () => {
+      failure = request.error || new Error("Unable to inspect the existing learning target.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (saved && (!request.result || saved !== request.result)) {
+        emitDBChange({ type: "upsert-learning-target", store: "learningTargets", ids: [id] });
+      }
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target save was aborted."));
+  });
+}
+
+/** Create or update one explicit mapping after validating both canonical endpoints. */
+export function savePracticeTargetLink(input = {}) {
+  let link;
+  try {
+    link = normalizeStoredPracticeTargetLink(input);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  const sourceStoreName = practiceItemStoreName(link.practiceItem);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks") ||
+        !db.objectStoreNames.contains(sourceStoreName)) {
+      return reject(new Error("Learning-target association storage is unavailable."));
+    }
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", sourceStoreName]);
+    const targetRequest = tx.objectStore("learningTargets").get(link.targetId);
+    const sourceRequest = tx.objectStore(sourceStoreName).get(link.practiceItem.id);
+    const existingRequest = tx.objectStore("learningTargetLinks").get(link.id);
+    let targetReady = false;
+    let sourceReady = false;
+    let existingReady = false;
+    let target = null;
+    let source = null;
+    let previous = null;
+    let saved = null;
+    let changed = false;
+    let failure = null;
+
+    const commitWhenReady = () => {
+      if (!targetReady || !sourceReady || !existingReady || failure) return;
+      if (!target) {
+        failure = new Error("The learning target must be saved before adding a practice association.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (target.status !== "active") {
+        failure = new Error("Archived learning targets cannot receive new practice associations. Reactivate the target first.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      try {
+        validatePracticeItemSource(link.practiceItem, source);
+        saved = normalizeStoredPracticeTargetLink({
+          ...link,
+          createdAt: previous?.createdAt ?? link.createdAt
+        });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (previous && JSON.stringify(previous) === JSON.stringify(saved)) {
+        saved = previous;
+        return;
+      }
+      tx.objectStore("learningTargetLinks").put(saved);
+      queueSyncUpsert(tx, "learningTargetLinks", saved);
+      changed = true;
+    };
+
+    targetRequest.onsuccess = () => {
+      target = targetRequest.result || null;
+      targetReady = true;
+      commitWhenReady();
+    };
+    sourceRequest.onsuccess = () => {
+      source = sourceRequest.result || null;
+      sourceReady = true;
+      commitWhenReady();
+    };
+    existingRequest.onsuccess = () => {
+      previous = existingRequest.result || null;
+      existingReady = true;
+      commitWhenReady();
+    };
+    for (const [request, message] of [
+      [targetRequest, "Unable to read the learning target."],
+      [sourceRequest, "Unable to read the canonical practice item."],
+      [existingRequest, "Unable to inspect the existing practice association."]
+    ]) {
+      request.onerror = () => {
+        failure = request.error || new Error(message);
+        try { tx.abort(); } catch {}
+      };
+    }
+
+    tx.oncomplete = () => {
+      if (changed) emitDBChange({
+        type: "upsert-learning-target-link",
+        store: "learningTargetLinks",
+        ids: [saved.id]
+      });
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Practice-to-target association save was aborted."));
+  });
+}
+
+export function deletePracticeTargetLink(id) {
+  const linkId = String(id || "").trim();
+  if (!linkId) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve(false);
+    const tx = mutationTransaction("learningTargetLinks");
+    const store = tx.objectStore("learningTargetLinks");
+    const request = store.get(linkId);
+    let removed = false;
+    request.onsuccess = () => {
+      if (!request.result) return;
+      store.delete(linkId);
+      queueSyncDelete(tx, "learningTargetLinks", linkId);
+      removed = true;
+    };
+    request.onerror = () => {
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (removed) emitDBChange({
+        type: "delete-learning-target-link",
+        store: "learningTargetLinks",
+        ids: [linkId]
+      });
+      resolve(removed);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Practice-to-target association deletion was aborted."));
+  });
+}
+
+/** Delete a target and all its links atomically; source learning evidence remains untouched. */
+export function deleteLearningTarget(id) {
+  const targetId = String(id || "").trim();
+  if (!targetId) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks")) return resolve(false);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const targets = tx.objectStore("learningTargets");
+    const links = tx.objectStore("learningTargetLinks");
+    const targetRequest = targets.get(targetId);
+    const linkRequest = links.index("targetId").getAll(targetId);
+    let targetReady = false;
+    let linksReady = false;
+    let exists = false;
+    let failure = null;
+
+    const removeWhenReady = () => {
+      if (!targetReady || !linksReady || failure || !exists) return;
+      targets.delete(targetId);
+      queueSyncDelete(tx, "learningTargets", targetId);
+      for (const link of linkRequest.result || []) {
+        links.delete(link.id);
+        queueSyncDelete(tx, "learningTargetLinks", link.id);
+      }
+    };
+    targetRequest.onsuccess = () => {
+      exists = !!targetRequest.result;
+      targetReady = true;
+      removeWhenReady();
+    };
+    linkRequest.onsuccess = () => {
+      linksReady = true;
+      removeWhenReady();
+    };
+    targetRequest.onerror = linkRequest.onerror = () => {
+      failure = targetRequest.error || linkRequest.error || new Error("Unable to inspect learning-target records.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (exists) {
+        emitDBChange({ type: "delete-learning-target", store: "learningTargets", ids: [targetId] });
+        const linkIds = (linkRequest.result || []).map((link) => link.id);
+        if (linkIds.length) emitDBChange({
+          type: "delete-learning-target-link",
+          store: "learningTargetLinks",
+          ids: linkIds
+        });
+      }
+      resolve(exists);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target deletion was aborted."));
+  });
+}
+
+/**
+ * Atomically replace the target/link portion of a full backup. Canonical
+ * Memory and exam records remain in their own collections. Links are checked
+ * against targets, but historical links to now-deleted practice records are
+ * retained as references rather than silently discarded.
+ */
+export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
+  let targetRows;
+  let linkRows;
+  try {
+    targetRows = uniqueRecordsById(
+      targets,
+      (record) => normalizeStoredLearningTarget(record, { now: record?.createdAt ?? 0 }),
+      "learning target"
+    );
+    linkRows = uniqueRecordsById(
+      links,
+      (record) => normalizeStoredPracticeTargetLink(record, { now: record?.createdAt ?? 0 }),
+      "learning-target link"
+    );
+    indexLearningTargets(targetRows, linkRows);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks")) {
+      return reject(new Error("Learning-target backup storage is unavailable."));
+    }
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const targetStore = tx.objectStore("learningTargets");
+    const linkStore = tx.objectStore("learningTargetLinks");
+    const targetRead = targetStore.getAll();
+    const linkRead = linkStore.getAll();
+    let targetsReady = false;
+    let linksReady = false;
+    let failure = null;
+    const changedTargetIds = [];
+    const changedLinkIds = [];
+
+    const reconcile = () => {
+      if (!targetsReady || !linksReady || failure) return;
+      const existingTargets = new Map((targetRead.result || []).map((row) => [row.id, row]));
+      const existingLinks = new Map((linkRead.result || []).map((row) => [row.id, row]));
+      const nextTargets = new Map(targetRows.map((row) => [row.id, row]));
+      const nextLinks = new Map(linkRows.map((row) => [row.id, row]));
+
+      for (const [id] of existingLinks) {
+        if (nextLinks.has(id)) continue;
+        linkStore.delete(id);
+        queueSyncDelete(tx, "learningTargetLinks", id);
+        changedLinkIds.push(id);
+      }
+      for (const [id, row] of nextLinks) {
+        const previous = existingLinks.get(id);
+        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+        linkStore.put(row);
+        queueSyncUpsert(tx, "learningTargetLinks", row);
+        changedLinkIds.push(id);
+      }
+      for (const [id] of existingTargets) {
+        if (nextTargets.has(id)) continue;
+        targetStore.delete(id);
+        queueSyncDelete(tx, "learningTargets", id);
+        changedTargetIds.push(id);
+      }
+      for (const [id, row] of nextTargets) {
+        const previous = existingTargets.get(id);
+        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+        targetStore.put(row);
+        queueSyncUpsert(tx, "learningTargets", row);
+        changedTargetIds.push(id);
+      }
+    };
+
+    targetRead.onsuccess = () => { targetsReady = true; reconcile(); };
+    linkRead.onsuccess = () => { linksReady = true; reconcile(); };
+    targetRead.onerror = () => {
+      failure = targetRead.error || new Error("Unable to inspect existing learning targets.");
+      try { tx.abort(); } catch {}
+    };
+    linkRead.onerror = () => {
+      failure = linkRead.error || new Error("Unable to inspect existing practice-to-target links.");
+      try { tx.abort(); } catch {}
+    };
+
+    tx.oncomplete = () => {
+      if (changedTargetIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target",
+        store: "learningTargets",
+        ids: [...new Set(changedTargetIds)]
+      });
+      if (changedLinkIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target-link",
+        store: "learningTargetLinks",
+        ids: [...new Set(changedLinkIds)]
+      });
+      resolve({
+        targetCount: targetRows.length,
+        linkCount: linkRows.length,
+        changedTargetCount: new Set(changedTargetIds).size,
+        changedLinkCount: new Set(changedLinkIds).size
+      });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target backup replacement was aborted."));
+  });
+}
+
+export function clearLearningTargetData() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetLinks")) return resolve(0);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const targets = tx.objectStore("learningTargets");
+    const links = tx.objectStore("learningTargetLinks");
+    queueSyncClear(tx, "learningTargets", targets);
+    queueSyncClear(tx, "learningTargetLinks", links);
+    targets.clear();
+    links.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "learningTargets" });
+      emitDBChange({ type: "clear", store: "learningTargetLinks" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Learning-target data clear was aborted."));
+  });
+}
+

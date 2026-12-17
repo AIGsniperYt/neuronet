@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -11,6 +11,9 @@ import { initTrackerTool } from "./tools/trackerTool.js";
 import { install as installDiag } from "./tools/diag.js";
 import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
+import { initExamQuestionTool } from "./tools/examQuestionTool.js";
+import { initSchedulerTool } from "./tools/schedulerTool.js";
+import { initLearningTargetsTool } from "./tools/learningTargetsTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
@@ -260,6 +263,76 @@ const tools = {
       escapeHtml
     }, context)
   },
+  exam: {
+    name: "Exam Questions",
+    file: "exam.html",
+    init: (context) => initExamQuestionTool({
+      getAllExamQuestions,
+      getAllExamQuestionAttempts,
+      saveExamQuestion,
+      archiveExamQuestion,
+      persistExamQuestionAttempt,
+      getSubjects,
+      getDueCardsForDeck,
+      getDueAnalysisNodesForSubject,
+      getLearnerProfile,
+      getMemoryEtaHistory: () => readEtaHistory()
+    }, context)
+  },
+  learningTargets: {
+    name: "Learning Targets",
+    file: "targets.html",
+    init: (context) => initLearningTargetsTool({
+      getSubjects,
+      getAllNodes,
+      getAllQuotes,
+      getAllCards,
+      getAllExamQuestions,
+      getAllLearningTargets,
+      getAllPracticeTargetLinks,
+      getLearningTargetEvidenceProjection,
+      getLearningTargetLifecycleProjection,
+      saveLearningTarget,
+      savePracticeTargetLink,
+      deleteLearningTarget,
+      deletePracticeTargetLink
+    }, context)
+  },
+  scheduler: {
+    name: "Scheduler",
+    file: "scheduler.html",
+    init: (context) => initSchedulerTool({
+      getSubjects,
+      getDueCardsForDeck,
+      getDueAnalysisNodesForSubject,
+      getAllCards,
+      getAllNodes,
+      getAllDecks,
+      getAllHeaps,
+      getAllTags,
+      getAllQuotes,
+      getAllCues,
+      getAllTasks,
+      addTask,
+      getAllCommitments,
+      getTimerHistory: () => timerStore.getHistory(),
+      subscribeTimer: (listener) => timerStore.subscribe(listener),
+      getAllExamQuestions,
+      getAllExamQuestionAttempts,
+      getAllLearningEvidence,
+      getAllLearningSessions,
+      getAllSchedulerPlanRevisions,
+      saveSchedulerPlanRevision,
+      getAllLearningTargets,
+      getAllPracticeTargetLinks,
+      getLearningSession,
+      saveLearningSession,
+      getLearnerProfile,
+      saveLearnerProfile,
+      getMemoryEtaHistory: () => readEtaHistory(),
+      openTool: (toolName, toolContext) => loadTool(toolName, toolContext)
+    }, context)
+  },
   timer: {
     name: "Timer",
     file: "timer.html",
@@ -292,11 +365,14 @@ const tools = {
 
 const toolDefinitions = {
   analysis: { name: "Analysis", file: "analysis.html", icon: "fa-solid fa-pen-clip", desc: "Create source-linked analysis nodes and analyse a source text" },
-  memory: { name: "Memory", file: "memory.html", icon: "fa-solid fa-brain", desc: "Flashcard study across subjects to memorise nodes you analyse" },
+  memory: { name: "Memory", file: "memory.html", icon: "fa-solid fa-brain", desc: "Retrieve and strengthen concepts, explanations and linked knowledge" },
   mindmap: { name: "Mindmap", file: "mindmap.html", icon: "fa-solid fa-diagram-project", desc: "Visual database overview for establishing connections" },
   tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track study progress with past paper data" },
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
+  exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Build a question bank and record exam-practice attempts separately from flashcards" },
+  learningTargets: { name: "Learning Targets", file: "targets.html", icon: "fa-solid fa-bullseye", desc: "Connect canonical Memory and exam practice items to shared learning objectives" },
+  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Allocate learning priorities into manageable, resumable sessions across the day" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
   observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
@@ -718,6 +794,8 @@ async function loadTool(toolName, context = {}) {
   const previousCleanup = {
     analysis: window.__neuronetAnalysisCleanup,
     memory: window.__neuronetMemoryCleanup,
+    exam: window.__neuronetExamQuestionCleanup,
+    scheduler: window.__neuronetSchedulerCleanup,
     mindmap: window.__neuronetMindmapCleanup,
     timer: window.__neuronetTimerCleanup,
     journal: window.__neuronetJournalCleanup,
@@ -1328,7 +1406,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, learningSessions, schedulerPlanRevisions, learningTargets, learningTargetLinks] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1340,7 +1418,13 @@ async function exportDatabaseJson() {
     getAllCommitments(),
     getAllJournals(),
     getAllLearnerProfiles(),
-    getAllLearningEvidence()
+    getAllLearningEvidence(),
+    getAllExamQuestions(),
+    getAllExamQuestionAttempts(),
+    getAllLearningSessions(),
+    getAllSchedulerPlanRevisions(),
+    getAllLearningTargets(),
+    getAllPracticeTargetLinks()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1358,7 +1442,13 @@ async function exportDatabaseJson() {
     // PC/file-based storage. Never sent to the cloud sync.
     journals,
     learnerProfiles,
-    learningEvidence
+    learningEvidence,
+    examQuestions,
+    examQuestionAttempts,
+    learningSessions,
+    schedulerPlanRevisions,
+    learningTargets,
+    learningTargetLinks
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1435,6 +1525,12 @@ async function importPayload(payload) {
   const journals = dataset.journals || [];
   const learnerProfiles = dataset.learnerProfiles || [];
   const learningEvidence = dataset.learningEvidence || [];
+  const examQuestions = dataset.examQuestions || [];
+  const examQuestionAttempts = dataset.examQuestionAttempts || [];
+  const learningSessions = dataset.learningSessions || [];
+  const schedulerPlanRevisions = dataset.schedulerPlanRevisions || [];
+  const learningTargets = dataset.learningTargets || [];
+  const learningTargetLinks = dataset.learningTargetLinks || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1459,6 +1555,13 @@ async function importPayload(payload) {
   await addJournals(journals);
   await replaceLearnerProfiles(learnerProfiles);
   await replaceLearningEvidence(learningEvidence);
+  await replaceExamQuestionData({
+    questions: examQuestions,
+    attempts: examQuestionAttempts
+  });
+  await replaceLearningSessions(learningSessions);
+  await replaceSchedulerPlanRevisions(schedulerPlanRevisions);
+  await replaceLearningTargetData({ targets: learningTargets, links: learningTargetLinks });
   await ensureSubjectIdentity();
   await ensureDeckMembership();
   // Rebuild the derived tag index from the final imported records. This also
@@ -1605,6 +1708,8 @@ async function wipeDatabase() {
   await clearCommitments();
   await clearLearningEvidence();
   await clearLearnerProfiles();
+  await clearLearningSessions();
+  await clearSchedulerPlanRevisions();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
@@ -1683,6 +1788,7 @@ function hideLaunchpad() {
 }
 
 function openTool(toolName, context = {}) {
+  if (currentToolName === "exam") window.__neuronetExamQuestionCleanup?.();
   flushBoundaryCache();
   if (currentToolName && currentToolName !== toolName) previousToolName = currentToolName;
   currentToolName = toolName;
@@ -2762,6 +2868,7 @@ async function enterSubjectWorkspace(subject) {
 
 function returnToGlobalLaunchpad() {
   console.log("Returning to global launchpad");
+  if (currentToolName === "exam") window.__neuronetExamQuestionCleanup?.();
   previousToolName = "";
   currentToolName = "";
   currentSubject = null;

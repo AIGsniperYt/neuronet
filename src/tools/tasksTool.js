@@ -7,8 +7,25 @@ import {
   formatDueLabel,
   groupTasks,
   taskBucket,
-  toDateKey
+  toDateKey,
+  normalizeTaskImportance
 } from "./tasksModel.js";
+import {
+  addTaskChecklistItem,
+  canCompleteTask,
+  confirmTaskChecklistWork,
+  markTaskChecklistWorkInterrupted,
+  normalizeTaskChecklist,
+  recoverInterruptedTaskChecklist,
+  startTaskChecklistWork,
+  stopTaskChecklistWork,
+  summarizeTaskChecklist,
+  updateTaskChecklistItem
+} from "./taskChecklistModel.js";
+import {
+  estimateTaskChecklistItemEffort,
+  recommendTaskChecklistFinishes
+} from "./taskEffortPolicy.js";
 import {
   WEEKDAY_LABELS,
   WEEKDAY_ORDER,
@@ -45,6 +62,9 @@ export async function initTasksTool(deps, context = {}) {
     getSubjects,
     escapeHtml
   } = deps;
+  if (typeof window.__neuronetTasksCleanup === "function") {
+    window.__neuronetTasksCleanup();
+  }
   const $ = (id) => document.getElementById(id);
 
   const el = {
@@ -53,6 +73,7 @@ export async function initTasksTool(deps, context = {}) {
     quickTitle: $("tasksQuickTitle"),
     quickRepeat: $("tasksQuickRepeat"),
     quickDue: $("tasksQuickDue"),
+    quickImportance: $("tasksQuickImportance"),
     quickSubject: $("tasksQuickSubject"),
     quickSubmitLabel: $("tasksQuickSubmitLabel"),
     quickRepeatOptions: $("tasksQuickRepeatOptions"),
@@ -62,6 +83,9 @@ export async function initTasksTool(deps, context = {}) {
     filters: $("tasksFilters"),
     filterSubject: $("tasksSubjectFilter"),
     status: $("tasksStatus"),
+    triage: $("tasksTriage"),
+    triageList: $("tasksTriageList"),
+    triageAvailable: $("tasksTriageAvailableMinutes"),
     list: $("tasksList"),
     recurring: $("tasksRecurring"),
     recurringList: $("tasksRecurringList"),
@@ -76,7 +100,9 @@ export async function initTasksTool(deps, context = {}) {
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
-    editingCommitmentId: null
+    editingCommitmentId: null,
+    expandedTaskIds: new Set(),
+    triageAvailableMinutes: ""
   };
   let statusTimer = null;
 
@@ -164,6 +190,7 @@ export async function initTasksTool(deps, context = {}) {
     const recurring = mode !== "none";
     el.quickAdd?.classList.toggle("recurring", recurring);
     if (el.quickDue) el.quickDue.hidden = recurring;
+    if (el.quickImportance) el.quickImportance.hidden = recurring;
     if (el.quickRepeatOptions) el.quickRepeatOptions.hidden = !recurring;
     if (el.quickWeekdays) el.quickWeekdays.hidden = mode !== "weekly";
     if (el.quickRepeatHint) {
@@ -230,6 +257,7 @@ export async function initTasksTool(deps, context = {}) {
         const task = await addTask({
           title,
           dueDate: String(el.quickDue?.value || ""),
+          importance: normalizeTaskImportance(el.quickImportance?.value),
           subject,
           subjectId: record?.id || ""
         });
@@ -286,6 +314,132 @@ export async function initTasksTool(deps, context = {}) {
     </div>`;
   }
 
+  function checklistFor(task) {
+    return normalizeTaskChecklist(Array.isArray(task?.checklist) ? task.checklist : []);
+  }
+
+  function durationLabel(milliseconds) {
+    const value = Math.max(0, Number(milliseconds) || 0);
+    const minutes = value / 60000;
+    if (minutes < 1) return Math.round(value / 1000) + " sec";
+    if (minutes < 60) return (Math.round(minutes * 10) / 10) + " min";
+    const hours = Math.floor(minutes / 60);
+    const remainder = Math.round((minutes - hours * 60) * 10) / 10;
+    return remainder ? hours + " h " + remainder + " min" : hours + " h";
+  }
+
+  function checklistItemMarkup(task, item, effortEstimate = null) {
+    const activeInterval = item.workIntervals.find((interval) => interval.status === "active");
+    const pendingIntervals = item.workIntervals.filter((interval) =>
+      interval.status === "pending-confirmation"
+    );
+    const confirmedIntervals = item.workIntervals.filter((interval) =>
+      ["confirmed", "adjusted"].includes(interval.status)
+    );
+    const confirmedMs = confirmedIntervals.reduce((sum, interval) =>
+      sum + Number(interval.confirmedDurationMs || 0), 0);
+    const intervalSummary = confirmedIntervals.length
+      ? confirmedIntervals.length + " confirmed interval" +
+        (confirmedIntervals.length === 1 ? "" : "s") + " · " +
+        durationLabel(confirmedMs) + " confirmed"
+      : item.workIntervals.some((interval) => interval.status === "interrupted")
+        ? "Interrupted timing kept out of estimates"
+        : "No confirmed work time yet";
+    const workControl = activeInterval
+      ? '<button type="button" class="tasks-ghost-btn" data-action="stop-checklist-work" data-child-id="' +
+        escapeHtml(item.id) + '" data-interval-id="' + escapeHtml(activeInterval.id) + '">Stop</button>'
+      : '<button type="button" class="tasks-ghost-btn" data-action="start-checklist-work" data-child-id="' +
+        escapeHtml(item.id) + '"' + (task.done || item.done ? " disabled" : "") + '>Start work</button>';
+    const pendingMarkup = pendingIntervals.map((interval) => {
+      const rawMinutes = Math.round(Number(interval.rawElapsedMs || 0) / 6000) / 10;
+      return '<form class="task-work-confirm" data-child-id="' + escapeHtml(item.id) +
+        '" data-interval-id="' + escapeHtml(interval.id) + '">' +
+        '<div class="task-work-confirm-copy"><strong>Recorded ' +
+        escapeHtml(durationLabel(interval.rawElapsedMs)) +
+        '</strong><span>Wall-clock interval. Confirm it, adjust it, or mark it interrupted.</span></div>' +
+        '<label class="task-work-confirm-input"><span>Confirmed minutes</span>' +
+        '<input class="tasks-field" name="confirmedMinutes" type="number" min="0.1" step="0.1" value="' +
+        escapeHtml(rawMinutes) + '" required></label>' +
+        '<div class="task-work-confirm-actions">' +
+        '<button type="submit" class="tasks-add-btn">Confirm time</button>' +
+        '<button type="button" class="tasks-ghost-btn" data-action="interrupt-checklist-work" data-child-id="' +
+        escapeHtml(item.id) + '" data-interval-id="' + escapeHtml(interval.id) + '">Interrupted / mixed</button>' +
+        '</div></form>';
+    }).join("");
+    return '<li class="task-checklist-item' + (item.done ? " done" : "") +
+      '" data-child-id="' + escapeHtml(item.id) + '">' +
+      '<button type="button" class="task-checklist-check" data-action="toggle-checklist-child" data-child-id="' +
+      escapeHtml(item.id) + '" aria-label="' + (item.done ? "Reopen " : "Complete ") +
+      escapeHtml(item.title) + '" aria-pressed="' + String(item.done) + '"' +
+      (activeInterval || pendingIntervals.length ? " disabled" : "") + '>' +
+      '<i class="fa-solid fa-check" aria-hidden="true"></i></button>' +
+      '<div class="task-checklist-content"><strong>' + escapeHtml(item.title) + '</strong>' +
+      (item.effortGroupKey ? '<span class="task-chip">' + escapeHtml(item.effortGroupKey) + '</span>' : "") +
+      '<small>' + escapeHtml(intervalSummary) + '</small>' +
+      (effortEstimate?.status === "reliable"
+        ? '<small class="task-effort-estimate">About ' + escapeHtml(durationLabel(effortEstimate.estimatedDurationMs)) +
+          ' · ' + effortEstimate.sampleCount + ' comparable completions' +
+          (effortEstimate.anomalyCount ? ' · ' + effortEstimate.anomalyCount + ' unusual sample(s) retained but excluded' : '') +
+          '</small>'
+        : effortEstimate?.status === "abstain" && effortEstimate.reasonCode !== "missing-comparable-group" &&
+            effortEstimate.reasonCode !== "already-complete" && effortEstimate.reasonCode !== "item-already-started"
+          ? '<small class="task-effort-withheld">Estimate withheld: ' + escapeHtml(effortEstimate.reason) + '</small>'
+          : "") +
+      (activeInterval ? '<small class="task-work-active">Work started · ' +
+        escapeHtml(new Date(activeInterval.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) +
+        ' · stop to confirm the interval</small>' : "") +
+      '</div><div class="task-checklist-actions">' + workControl + '</div>' +
+      pendingMarkup + '</li>';
+  }
+
+  function renderTaskChecklist(task) {
+    const checklist = checklistFor(task);
+    const summary = summarizeTaskChecklist(checklist);
+    const open = state.expandedTaskIds.has(task.id);
+    const label = summary.total
+      ? "Checklist · " + summary.completed + "/" + summary.total + " complete"
+      : "Checklist · add smaller steps";
+    return '<details class="task-checklist" data-task-checklist="' + escapeHtml(task.id) +
+      (open ? '" open>' : '">') +
+      '<summary>' + escapeHtml(label) + '</summary>' +
+      (summary.activeWorkIntervals ? '<p class="task-checklist-note">A task child is being timed. Stopping it records a provisional wall-clock duration for confirmation.</p>' : "") +
+      '<ul class="task-checklist-list">' +
+      checklist.map((item) => {
+        const subjectScope = task.subjectId
+          ? "id:" + String(task.subjectId)
+          : (task.subject ? "name:" + String(task.subject).trim().toLocaleLowerCase() : "unscoped");
+        const effortEstimate = estimateTaskChecklistItemEffort({
+          ...item,
+          parentTaskId: String(task.id),
+          subjectScope
+        }, state.tasks);
+        return checklistItemMarkup(task, item, effortEstimate);
+      }).join("") +
+      '</ul>' +
+      '<form class="task-checklist-add-form" data-parent-task-id="' + escapeHtml(task.id) + '">' +
+      '<input class="tasks-field" name="childTitle" type="text" maxlength="200" placeholder="Add a smaller actionable step" aria-label="New checklist item" required>' +
+      '<input class="tasks-field" name="effortGroupKey" type="text" maxlength="100" placeholder="Same comparison group (optional)" aria-label="Comparable effort group">' +
+      '<button type="submit" class="tasks-add-btn">Add step</button>' +
+      '</form><small class="task-checklist-hint">Start captures the task-linked interval; Stop records wall-clock time for confirmation or adjustment. Estimates require at least three completed, confirmed children with the same comparison group and subject. Interrupted or inconsistent history stays out of estimates.</small>' +
+      '</details>';
+  }
+
+  function taskImportanceOptions(value) {
+    const current = normalizeTaskImportance(value);
+    return [
+      ["", "Unrated"],
+      ["1", "1 · Low"],
+      ["2", "2"],
+      ["3", "3 · Normal"],
+      ["4", "4"],
+      ["5", "5 · High"]
+    ].map(([raw, label]) => {
+      const selected = normalizeTaskImportance(raw) === current;
+      return '<option value="' + raw + '"' + (selected ? " selected" : "") + '>' +
+        escapeHtml(label) + '</option>';
+    }).join("");
+  }
+
   function renderTask(task, todayKey) {
     if (state.editingTaskId === task.id) {
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
@@ -293,6 +447,7 @@ export async function initTasksTool(deps, context = {}) {
           <input class="tasks-field task-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(task.title)}" aria-label="Task title">
           <div class="task-edit-fields">
             <input class="tasks-field" name="dueDate" type="date" value="${escapeHtml(task.dueDate || "")}" aria-label="Due date">
+            <select class="tasks-field" name="importance" aria-label="Task importance">${taskImportanceOptions(task.importance)}</select>
             <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(task.subject)}</select>
             <button type="submit" class="tasks-add-btn">Save</button>
             <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
@@ -304,9 +459,11 @@ export async function initTasksTool(deps, context = {}) {
     const bucket = taskBucket(task, todayKey);
     const subject = subjectLabelFor(task);
     const due = formatDueLabel(task.dueDate, todayKey);
+    const importance = normalizeTaskImportance(task.importance);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
+      importance == null ? "" : `<span class="task-chip">Importance ${importance}/5</span>`,
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
     ].filter(Boolean).join("");
 
@@ -317,6 +474,7 @@ export async function initTasksTool(deps, context = {}) {
       <div class="task-body">
         <button type="button" class="task-title-btn" data-action="edit" title="Edit task">${escapeHtml(task.title)}</button>
         ${chips ? `<div class="task-meta">${chips}</div>` : ""}
+        ${renderTaskChecklist(task)}
       </div>
       <div class="task-row-actions">
         <button type="button" class="task-icon-btn" data-action="edit" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
@@ -488,6 +646,72 @@ export async function initTasksTool(deps, context = {}) {
       .filter((group) => group.tasks.length || group.commitments.length);
   }
 
+  function renderTaskTriage(todayKey) {
+    if (!el.triage || !el.triageList) return;
+    if (state.filter === "done") {
+      el.triage.hidden = true;
+      el.triageList.innerHTML = "";
+      return;
+    }
+    const selectedSubject = state.subjects.find((item) => item.key === state.subjectFilter);
+    const filters = {
+      now: Date.now(),
+      limit: 2,
+      subjectId: selectedSubject?.id || "",
+      subject: selectedSubject ? "" : state.subjectFilter
+    };
+    const availableMinutes = Number(state.triageAvailableMinutes);
+    const hasAvailableWindow = state.triageAvailableMinutes.trim() !== "" &&
+      Number.isFinite(availableMinutes) && availableMinutes > 0;
+    const baseSuggestions = recommendTaskChecklistFinishes(state.tasks, filters);
+    if (!baseSuggestions.length) {
+      el.triage.hidden = true;
+      el.triageList.innerHTML = "";
+      return;
+    }
+    el.triage.hidden = false;
+    if (el.triageAvailable && el.triageAvailable.value !== state.triageAvailableMinutes) {
+      el.triageAvailable.value = state.triageAvailableMinutes;
+    }
+    const suggestions = hasAvailableWindow
+      ? recommendTaskChecklistFinishes(state.tasks, {
+          ...filters,
+          availableMs: availableMinutes * 60_000
+        })
+      : baseSuggestions;
+    if (!suggestions.length) {
+      el.triageList.innerHTML =
+        '<p class="tasks-triage-empty">No reliably estimated one- or two-step finish fits ' +
+        escapeHtml(availableMinutes) + ' minutes. NeuroNet is not shortening estimates to force a match.</p>';
+      return;
+    }
+    el.triageList.innerHTML = suggestions.map((suggestion) => {
+      const sampleCount = Math.min(...suggestion.sampleCounts);
+      const anomalyCount = suggestion.anomalyCounts.reduce((sum, count) => sum + count, 0);
+      const due = suggestion.dueDate ? formatDueLabel(suggestion.dueDate, todayKey) : "";
+      const items = suggestion.remainingItems.map((item) => escapeHtml(item.title)).join(" · ");
+      return '<article class="tasks-triage-card">' +
+        '<div class="tasks-triage-copy">' +
+          '<span class="tasks-triage-kicker">' +
+            (suggestion.remainingCount === 1 ? "One step left" : "Two steps left") +
+            (due ? " · " + escapeHtml(due) : "") +
+          '</span>' +
+          '<strong>' + escapeHtml(suggestion.taskTitle) + '</strong>' +
+          '<span class="tasks-triage-steps">' + items + '</span>' +
+          (suggestion.importance == null ? "" :
+            '<small>Importance ' + suggestion.importance + '/5 · learner-declared</small>') +
+          '<small>About ' + escapeHtml(durationLabel(suggestion.estimatedDurationMs)) +
+            ' · based on ' + sampleCount + ' comparable completed steps</small>' +
+          (anomalyCount
+            ? '<small>' + anomalyCount + ' unusual sample(s) remain in history but are excluded from this estimate.</small>'
+            : "") +
+        '</div>' +
+        '<button type="button" class="tasks-ghost-btn" data-action="open-triage-task" data-task-id="' +
+          escapeHtml(suggestion.taskId) + '">Review</button>' +
+      '</article>';
+    }).join("");
+  }
+
   function render() {
     if (!el.list) return;
     const todayKey = toDateKey();
@@ -495,6 +719,7 @@ export async function initTasksTool(deps, context = {}) {
     const openCount = countOpenTasks(state.tasks);
     const overdueCount = countOverdueTasks(state.tasks, todayKey);
     const dueRepeats = countDueCommitments(state.commitments, todayKey);
+    renderTaskTriage(todayKey);
 
     if (el.meta) {
       const parts = [];
@@ -539,6 +764,12 @@ export async function initTasksTool(deps, context = {}) {
   // ---- Task actions --------------------------------------------------------
   async function toggleTask(task) {
     const done = !task.done;
+    if (done && !canCompleteTask({ ...task, done: false })) {
+      setStatus("Complete every checklist step before completing the parent task.", true);
+      state.expandedTaskIds.add(task.id);
+      render();
+      return;
+    }
     try {
       const updated = await addTask({ ...task, done, completedAt: done ? Date.now() : null });
       replaceTask(updated);
@@ -546,6 +777,162 @@ export async function initTasksTool(deps, context = {}) {
       setStatus(done ? "Task completed." : "Task reopened.");
     } catch {
       setStatus("Could not update the task.", true);
+    }
+  }
+
+  async function toggleChecklistChild(task, childId) {
+    const checklist = checklistFor(task);
+    const child = checklist.find((item) => item.id === childId);
+    if (!child) return;
+    try {
+      const updatedChecklist = updateTaskChecklistItem(checklist, childId, {
+        done: !child.done,
+        completedAt: !child.done ? Date.now() : null
+      });
+      const parentDone = task.done && updatedChecklist.every((item) => item.done);
+      const updated = await addTask({
+        ...task,
+        checklist: updatedChecklist,
+        done: parentDone,
+        completedAt: parentDone ? (task.completedAt || Date.now()) : null
+      });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus(child.done ? "Checklist step reopened." : "Checklist step completed.");
+    } catch (error) {
+      setStatus(error?.message || "Could not update the checklist step.", true);
+    }
+  }
+
+  async function addChecklistChild(form, task) {
+    const data = new FormData(form);
+    const title = String(data.get("childTitle") || "").trim();
+    if (!title) {
+      setStatus("Give the checklist step a name first.", true);
+      form.querySelector('[name="childTitle"]')?.focus();
+      return;
+    }
+    try {
+      const checklist = addTaskChecklistItem(task.checklist || [], {
+        title,
+        effortGroupKey: String(data.get("effortGroupKey") || "").trim()
+      }, { now: Date.now(), id: crypto.randomUUID() });
+      const updated = await addTask({
+        ...task,
+        checklist,
+        done: false,
+        completedAt: null
+      });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Checklist step added.");
+    } catch (error) {
+      setStatus(error?.message || "Could not add the checklist step.", true);
+    }
+  }
+
+  async function stopAnyActiveChecklistWork() {
+    const active = [];
+    for (const task of state.tasks) {
+      for (const item of checklistFor(task)) {
+        for (const interval of item.workIntervals) {
+          if (interval.status === "active") active.push({ taskId: task.id, childId: item.id, intervalId: interval.id });
+        }
+      }
+    }
+    for (const entry of active) {
+      const task = state.tasks.find((item) => item.id === entry.taskId);
+      if (!task) continue;
+      const checklist = stopTaskChecklistWork(task.checklist || [], entry.childId, {
+        intervalId: entry.intervalId,
+        now: Date.now()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+    }
+  }
+
+  async function startChecklistWork(taskId, childId) {
+    try {
+      await stopAnyActiveChecklistWork();
+      const task = state.tasks.find((item) => item.id === taskId);
+      if (!task) return;
+      const checklist = startTaskChecklistWork(task.checklist || [], childId, {
+        now: Date.now(),
+        id: crypto.randomUUID()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Timing started. Stop the item to confirm its recorded duration.");
+    } catch (error) {
+      setStatus(error?.message || "Could not start timing this item.", true);
+    }
+  }
+
+  async function stopChecklistWork(taskId, childId, intervalId) {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    try {
+      const checklist = stopTaskChecklistWork(task.checklist || [], childId, {
+        intervalId,
+        now: Date.now()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Time captured provisionally. Confirm or adjust the interval.");
+    } catch (error) {
+      setStatus(error?.message || "Could not stop timing this item.", true);
+    }
+  }
+
+  async function interruptChecklistWork(taskId, childId, intervalId) {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    try {
+      const checklist = markTaskChecklistWorkInterrupted(task.checklist || [], childId, {
+        intervalId,
+        now: Date.now(),
+        reason: "learner-marked-interrupted-or-mixed"
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Interrupted timing retained but excluded from effort evidence.");
+    } catch (error) {
+      setStatus(error?.message || "Could not mark the interval interrupted.", true);
+    }
+  }
+
+  async function confirmChecklistWork(form, taskId) {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    const data = new FormData(form);
+    const minutes = Number(data.get("confirmedMinutes"));
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      setStatus("Enter a positive duration, or mark the interval interrupted.", true);
+      form.querySelector('[name="confirmedMinutes"]')?.focus();
+      return;
+    }
+    try {
+      const checklist = confirmTaskChecklistWork(task.checklist || [], form.dataset.childId, {
+        intervalId: form.dataset.intervalId,
+        confirmedDurationMs: minutes * 60000,
+        now: Date.now()
+      });
+      const updated = await addTask({ ...task, checklist });
+      replaceTask(updated);
+      state.expandedTaskIds.add(task.id);
+      render();
+      setStatus("Learner-confirmed work time saved.");
+    } catch (error) {
+      setStatus(error?.message || "Could not confirm the work interval.", true);
     }
   }
 
@@ -580,6 +967,7 @@ export async function initTasksTool(deps, context = {}) {
         ...task,
         title,
         dueDate: String(data.get("dueDate") || ""),
+        importance: normalizeTaskImportance(data.get("importance")),
         subject,
         subjectId: record?.id || ""
       });
@@ -757,6 +1145,23 @@ export async function initTasksTool(deps, context = {}) {
     render();
   });
 
+  el.triageAvailable?.addEventListener("change", () => {
+    state.triageAvailableMinutes = String(el.triageAvailable.value || "").trim();
+    renderTaskTriage(toDateKey());
+  });
+
+  el.triage?.addEventListener("click", (event) => {
+    const button = event.target.closest('[data-action="open-triage-task"]');
+    if (!button) return;
+    const taskId = button.dataset.taskId;
+    if (!state.tasks.some((task) => task.id === taskId)) return;
+    state.expandedTaskIds.add(taskId);
+    render();
+    const row = [...el.list.querySelectorAll("[data-task-id]")]
+      .find((element) => element.dataset.taskId === taskId);
+    row?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
   el.list.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-action]");
     if (!actionEl) return;
@@ -773,7 +1178,13 @@ export async function initTasksTool(deps, context = {}) {
     if (!task) return;
 
     const action = actionEl.dataset.action;
+    const childId = actionEl.dataset.childId;
+    const intervalId = actionEl.dataset.intervalId;
     if (action === "toggle") toggleTask(task);
+    else if (action === "toggle-checklist-child") toggleChecklistChild(task, childId);
+    else if (action === "start-checklist-work") startChecklistWork(task.id, childId);
+    else if (action === "stop-checklist-work") stopChecklistWork(task.id, childId, intervalId);
+    else if (action === "interrupt-checklist-work") interruptChecklistWork(task.id, childId, intervalId);
     else if (action === "edit") {
       state.editingCommitmentId = null;
       state.editingTaskId = task.id;
@@ -787,11 +1198,34 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.list.addEventListener("submit", (event) => {
+    const checklistAddForm = event.target.closest(".task-checklist-add-form");
+    if (checklistAddForm) {
+      event.preventDefault();
+      const task = state.tasks.find((item) => item.id === checklistAddForm.dataset.parentTaskId);
+      if (task) addChecklistChild(checklistAddForm, task);
+      return;
+    }
+    const workConfirmForm = event.target.closest(".task-work-confirm");
+    if (workConfirmForm) {
+      event.preventDefault();
+      const taskRow = workConfirmForm.closest("[data-task-id]");
+      const task = state.tasks.find((item) => item.id === taskRow?.dataset.taskId);
+      if (task) confirmChecklistWork(workConfirmForm, task.id);
+      return;
+    }
     const form = event.target.closest(".task-edit-form");
     if (!form) return;
     event.preventDefault();
     saveTaskRow(form);
   });
+
+  el.list.addEventListener("toggle", (event) => {
+    const details = event.target.closest("details[data-task-checklist]");
+    if (!details) return;
+    const taskId = details.dataset.taskChecklist;
+    if (details.open) state.expandedTaskIds.add(taskId);
+    else state.expandedTaskIds.delete(taskId);
+  }, true);
 
   el.list.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !state.editingTaskId) return;
@@ -848,6 +1282,23 @@ export async function initTasksTool(deps, context = {}) {
     state.tasks = tasks || [];
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
+
+    // Never infer focused duration from a timer left running across a reload.
+    // Preserve the start record but mark it interrupted with no measured time.
+    for (const task of [...state.tasks]) {
+      const checklist = checklistFor(task);
+      const hasOpenInterval = checklist.some((item) =>
+        item.workIntervals.some((interval) => interval.status === "active")
+      );
+      if (!hasOpenInterval) continue;
+      const recoveredChecklist = recoverInterruptedTaskChecklist(checklist, { now: Date.now() });
+      try {
+        const recoveredTask = await addTask({ ...task, checklist: recoveredChecklist });
+        replaceTask(recoveredTask);
+      } catch {
+        setStatus("An unfinished timer could not be recovered. Its original task data remains intact.", true);
+      }
+    }
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
@@ -862,6 +1313,25 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickWeekdays) el.quickWeekdays.innerHTML = weekdayChips([]);
     updateQuickRepeatUi();
     render();
+    if (context.taskId) {
+      const targetTaskId = String(context.taskId);
+      const targetTask = state.tasks.find((task) => String(task.id) === targetTaskId);
+      if (targetTask) {
+        // A Scheduler suggestion is navigation only: reveal the canonical
+        // task, but do not start work or change completion/timing state.
+        state.filter = "all";
+        state.subjectFilter = "";
+        if (el.filterSubject) el.filterSubject.value = "";
+        state.expandedTaskIds.add(targetTask.id);
+        render();
+        const row = [...el.list.querySelectorAll("[data-task-id]")]
+          .find((element) => element.dataset.taskId === targetTaskId);
+        row?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setStatus("Opened from Scheduler. Review the task and choose the next action.");
+      } else {
+        setStatus("That Todo task is no longer available. Refresh Scheduler suggestions.", true);
+      }
+    }
     if (context.intent === "habit") {
       if (el.quickRepeat) el.quickRepeat.value = "weekly";
       updateQuickRepeatUi({ seed: true });
@@ -873,4 +1343,31 @@ export async function initTasksTool(deps, context = {}) {
   } catch {
     setStatus("Could not load tasks.", true);
   }
+
+  const onPageHide = () => {
+    // The normal Stop flow asks for confirmation. A page close is different:
+    // mark the open interval interrupted and never treat the wall-clock span as
+    // learner-confirmed effort. Reload recovery repeats this safely if the
+    // browser cannot finish this write during unload.
+    for (const task of state.tasks) {
+      const checklist = checklistFor(task);
+      for (const item of checklist) {
+        const active = item.workIntervals.find((interval) => interval.status === "active");
+        if (!active) continue;
+        try {
+          const interrupted = markTaskChecklistWorkInterrupted(checklist, item.id, {
+            intervalId: active.id,
+            now: Date.now(),
+            reason: "tasks-page-closed-or-reloaded"
+          });
+          void addTask({ ...task, checklist: interrupted });
+        } catch {}
+      }
+    }
+  };
+  window.addEventListener("pagehide", onPageHide);
+  window.__neuronetTasksCleanup = () => {
+    window.removeEventListener("pagehide", onPageHide);
+    window.__neuronetTasksCleanup = null;
+  };
 }

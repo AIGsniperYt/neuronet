@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { buildMemoryReviewCandidates } from "../src/tools/memoryCandidatePolicy.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, fn) {
+  try { fn(); passed += 1; console.log("[PASS] " + name); }
+  catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+export async function run() {
+  const day = 24 * 60 * 60 * 1000;
+  const now = Date.parse("2026-12-14T12:00:00Z");
+
+  check("due cards reuse existing S/D/U priority and observed session pace", () => {
+    const cards = [
+      {
+        id: "card-old-weak",
+        priority: 5,
+        meta: {
+          nextReview: now - 8 * day,
+          U: 0.9,
+          S: 0.5,
+          D: 3,
+          reviewCount: 2,
+          recentGrades: ["didnt_know"]
+        }
+      },
+      {
+        id: "card-recent-stable",
+        priority: 2,
+        meta: {
+          nextReview: now - 1000,
+          U: 0.1,
+          S: 20,
+          D: 1,
+          reviewCount: 8,
+          easyStreak: 4,
+          recentGrades: ["easy", "easy", "easy"]
+        }
+      }
+    ];
+    const etaHistory = [{ actualMs: 60000, graded: 6 }];
+    const before = JSON.stringify(cards);
+    const result = buildMemoryReviewCandidates({
+      cards,
+      now,
+      etaHistory,
+      evidence: [{
+        id: "memory-evidence-old-weak",
+        occurredAt: now - day,
+        target: { kind: "card", id: "card-old-weak" },
+        outcome: { grade: "didnt_know" },
+        provenance: { modelVersion: "memory-srs-current" }
+      }]
+    });
+    assert.equal(JSON.stringify(cards), before, "candidate construction must be read-only");
+    assert.deepEqual(result.candidates.map((item) => item.id), ["card-old-weak", "card-recent-stable"]);
+    assert.equal(result.candidates[0].priorityScore > result.candidates[1].priorityScore, true);
+    assert.equal(result.candidates[0].estimatedDurationMs, 10000);
+    assert.equal(result.candidates[0].durationSource, "observed-session-pace");
+    assert.equal(result.candidates[0].decisionInputs.model, "memory-priority");
+    assert.equal(result.candidates[0].decisionInputs.overdueDays, 8);
+    assert.equal(result.candidates[0].decisionInputs.uncertainty, 0.9);
+    assert.equal(result.candidates[0].decisionInputs.memoryStateSnapshot.U, 0.9);
+    assert.equal(result.candidates[0].decisionInputs.memoryStateSnapshot.reviewCount, 2);
+    assert.equal(result.candidates[0].decisionInputs.phaseSettings.phaseThresholds.warmingReviews, 2);
+    assert.equal(result.candidates[0].decisionInputs.evidenceReferences[0].id, "memory-evidence-old-weak");
+    assert.equal(result.candidates[0].decisionInputs.evidenceReferences[0].grade, "didnt_know");
+    assert.equal(result.candidates[0].decisionInputs.score, result.candidates[0].priorityScore);
+    assert.ok(result.candidates[0].reasons.some((reason) => reason.code === "uncertainty"));
+    assert.ok(Math.abs(result.candidates[0].reasons.reduce((sum, reason) => sum + reason.contribution, 0) -
+      result.candidates[0].priorityScore) < 1e-10);
+    assert.match(result.candidates[0].selectionReason, /8 days overdue/);
+    assert.match(result.candidates[0].selectionReason, /high uncertainty/);
+    assert.equal(result.counts.dueCards, 2);
+  });
+
+  check("new cards without a review date remain eligible and use the existing cold-start prior", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{ id: "new-card", meta: {} }],
+      now
+    });
+    assert.equal(result.candidates.length, 1);
+    assert.equal(result.candidates[0].memoryPhase, "new");
+    assert.equal(result.candidates[0].estimatedDurationMs, 9000);
+    assert.equal(result.candidates[0].durationSource, "default-card-prior");
+    assert.match(result.candidates[0].selectionReason, /Not yet reviewed/);
+  });
+
+  check("future reviews are excluded without changing their stored review dates", () => {
+    const futureCard = {
+      id: "future-card",
+      meta: { nextReview: now + 3 * day, U: 0.9 }
+    };
+    const result = buildMemoryReviewCandidates({ cards: [futureCard], now });
+    assert.equal(result.candidates.length, 0);
+    assert.equal(result.counts.futureCards, 1);
+    assert.equal(futureCard.meta.nextReview, now + 3 * day);
+  });
+
+  check("analysis items share the existing Memory urgency but need a suitable duration estimate", () => {
+    const analyses = [
+      {
+        id: "analysis-1",
+        priority: 4,
+        meta: { nextReview: now - day, U: 0.7, reviewCount: 3 }
+      },
+      {
+        id: "analysis-2",
+        meta: { nextReview: now - day, U: 0.6, reviewCount: 2 }
+      }
+    ];
+    const result = buildMemoryReviewCandidates({
+      analyses,
+      now,
+      durationEstimateByItemId: { "analysis-1": 4 * 60 * 1000 }
+    });
+    assert.equal(result.counts.dueAnalyses, 2);
+    assert.equal(result.candidates[0].id, "analysis-1");
+    assert.equal(result.candidates[0].estimatedDurationMs, 4 * 60 * 1000);
+    assert.equal(result.candidates[1].estimatedDurationMs, null);
+    assert.equal(result.candidates[1].durationSource, "unavailable");
+    assert.equal(result.counts.unestimatedAnalyses, 1);
+  });
+
+  check("Memory source records pass through explicit essential and deadline inputs without inference", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{
+        id: "explicit-planning-signals",
+        priority: 4,
+        essential: true,
+        essentialOverride: "discretionary",
+        assessmentDate: "2026-12-16",
+        deadlineAt: 1797440000000,
+        deadlineDate: "2026-12-16",
+        meta: { nextReview: now - day }
+      }],
+      now
+    });
+    const candidate = result.candidates[0];
+    assert.equal(candidate.importance, 4);
+    assert.equal(candidate.essential, true);
+    assert.equal(candidate.essentialOverride, "discretionary");
+    assert.equal(candidate.assessmentDate, "2026-12-16");
+    assert.equal(candidate.deadlineAt, 1797440000000);
+    assert.equal(candidate.deadlineDate, "2026-12-16");
+  });
+
+  check("candidate IDs are unique across Memory item kinds", () => {
+    assert.throws(() => buildMemoryReviewCandidates({
+      cards: [{ id: "duplicate" }],
+      analyses: [{ id: "duplicate" }],
+      now
+    }), /Duplicate Memory record ID/);
+  });
+
+  check("missing IDs and invalid timestamps are rejected", () => {
+    assert.throws(() => buildMemoryReviewCandidates({
+      cards: [{ meta: {} }],
+      now
+    }), /stable id/);
+    assert.throws(() => buildMemoryReviewCandidates({
+      cards: [],
+      analyses: [],
+      now: -1
+    }), /non-negative timestamp/);
+    assert.throws(() => buildMemoryReviewCandidates({
+      cards: [],
+      analyses: {},
+      now
+    }), /must be arrays/);
+  });
+
+  console.log("\nMemory candidate policy tests: " + passed + " passed, " + failed + " failed.");
+  return { passed, failed };
+}
+
+if (import.meta.url === "file://" + process.argv[1]) {
+  const result = await run();
+  if (result.failed) process.exit(1);
+}
