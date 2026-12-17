@@ -23,7 +23,8 @@ import {
 export function initTrackerTool(deps, context = {}) {
   const {
     getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel,
-    getAllExamQuestions, getAllExamQuestionAttempts, escapeHtml, activityToast
+    getAllExamQuestions, getAllExamQuestionAttempts,
+    getAllExamQuestionMarkingRevisions = async () => [], escapeHtml, activityToast
   } = deps;
   // ---- DOM refs ----
   const $ = (id) => document.getElementById(id);
@@ -89,6 +90,7 @@ export function initTrackerTool(deps, context = {}) {
   let papers = [];
   let examQuestions = [];
   let examQuestionAttempts = [];
+  let examQuestionMarkingRevisions = [];
   let examQuestionDataAvailable = typeof getAllExamQuestions === "function" &&
     typeof getAllExamQuestionAttempts === "function";
   let subjectRecords = [];
@@ -156,15 +158,17 @@ export function initTrackerTool(deps, context = {}) {
   async function loadExamQuestionData() {
     if (!examQuestionDataAvailable) return;
     try {
-      [examQuestions, examQuestionAttempts] = await Promise.all([
-        getAllExamQuestions(), getAllExamQuestionAttempts()
+      [examQuestions, examQuestionAttempts, examQuestionMarkingRevisions] = await Promise.all([
+        getAllExamQuestions(), getAllExamQuestionAttempts(), getAllExamQuestionMarkingRevisions()
       ]);
-      if (!Array.isArray(examQuestions) || !Array.isArray(examQuestionAttempts)) {
+      if (!Array.isArray(examQuestions) || !Array.isArray(examQuestionAttempts) ||
+          !Array.isArray(examQuestionMarkingRevisions)) {
         throw new TypeError("Exam-question storage returned an invalid collection.");
       }
     } catch (error) {
       examQuestions = [];
       examQuestionAttempts = [];
+      examQuestionMarkingRevisions = [];
       examQuestionDataAvailable = false;
       console.warn("[Tracker] Exam-question analytics unavailable:", error);
     }
@@ -2338,11 +2342,13 @@ async function loadSubjectCatalogues() {
     const date = formatAnalyticsDate(attempt);
     if (attempt.scoreRatio !== null) {
       return String(attempt.awardedMarks) + "/" + String(attempt.availableMarks) +
-        " (" + Math.round(attempt.scoreRatio * 100) + "%) · " + date;
+        " (" + Math.round(attempt.scoreRatio * 100) + "%) · " + date +
+        (attempt.corrected ? " · corrected #" + attempt.correctionRevisionNumber : "");
     }
     if (attempt.awardedMarks !== null && attempt.availableMarks !== null) {
       return String(attempt.awardedMarks) + "/" + String(attempt.availableMarks) +
-        " · no percentage · " + date;
+        " · no percentage · " + date +
+        (attempt.corrected ? " · corrected #" + attempt.correctionRevisionNumber : "");
     }
     return "Unmarked · " + date;
   }
@@ -2404,7 +2410,9 @@ async function loadSubjectCatalogues() {
       return;
     }
     const analytics = buildExamQuestionTrackerAnalytics({
-      questions: examQuestions, attempts: examQuestionAttempts
+      questions: examQuestions,
+      attempts: examQuestionAttempts,
+      markingRevisions: examQuestionMarkingRevisions
     });
     el.questionStats.hidden = false;
     if (el.questionOverview) {
@@ -2416,7 +2424,9 @@ async function loadSubjectCatalogues() {
       const cards = [
         ["Unique question coverage", coverage, "Each active question counts once, regardless of retakes."],
         ["Recorded attempts", String(analytics.attemptCount), "Distinct attempts linked to active questions."],
-        ["Marks across attempts", formatAnalyticsMarks(analytics.marks), "Attempt-level total; retakes are included separately."],
+        ["Corrected attempts", String(analytics.correctedAttemptCount), analytics.correctionRevisionCount +
+          " append-only marking revisions applied; source attempts remain unchanged."],
+        ["Marks across attempts", formatAnalyticsMarks(analytics.marks), "Latest correction applied per attempt; retakes remain separate."],
         ["Mean answering time", formatAnalyticsDuration(analytics.meanAnsweringTimeMs),
           analytics.timedAttemptCount + " attempts with recorded timing."]
       ];
@@ -2439,22 +2449,22 @@ async function loadSubjectCatalogues() {
       const record = subjectRecords.find((subject) => subject.id === item.id);
       const label = item.id === "unassigned" ? "Unassigned" : (record?.name || record?.key || item.id);
       return [label, item.attemptedQuestionCount + "/" + item.questionCount, item.attemptCount,
-        formatAnalyticsMarks(item.marks), formatAnalyticsDuration(item.meanAnsweringTimeMs)];
+        item.correctedAttemptCount, formatAnalyticsMarks(item.marks), formatAnalyticsDuration(item.meanAnsweringTimeMs)];
     });
     appendAnalyticsTable(el.questionSubjects,
-      ["Subject", "Unique coverage", "Attempts", "Marks across attempts", "Mean answer time"], subjectRows);
+      ["Subject", "Unique coverage", "Attempts", "Corrected attempts", "Effective marks across attempts", "Mean answer time"], subjectRows);
     const topicRows = analytics.topics.map((item) => [
       item.id, item.attemptedQuestionCount + "/" + item.questionCount, item.attemptCount,
-      formatAnalyticsMarks(item.marks), formatAnalyticsDuration(item.meanAnsweringTimeMs)
+      item.correctedAttemptCount, formatAnalyticsMarks(item.marks), formatAnalyticsDuration(item.meanAnsweringTimeMs)
     ]);
     appendAnalyticsTable(el.questionTopics,
-      ["Topic ID", "Unique coverage", "Attempts", "Marks across attempts", "Mean answer time"], topicRows);
+      ["Topic ID", "Unique coverage", "Attempts", "Corrected attempts", "Effective marks across attempts", "Mean answer time"], topicRows);
     const questionRows = analytics.questions.map((item) => [
-      item.title, item.attemptCount, formatAnalyticsAttempt(item.first),
+      item.title, item.attemptCount, item.correctedAttemptCount, formatAnalyticsAttempt(item.first),
       formatAnalyticsAttempt(item.latest), formatAnalyticsAttempt(item.best)
     ]);
     appendAnalyticsTable(el.questionRows,
-      ["Question", "Attempts", "First", "Latest", "Best (latest attempted version)"], questionRows);
+      ["Question", "Attempts", "Corrected attempts", "First", "Latest", "Best (latest attempted version)"], questionRows);
   }
 
   // ---- export / import ----
