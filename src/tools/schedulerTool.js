@@ -2024,7 +2024,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       attempt.outcome?.grade === "easy"
     );
     if (String(targetId) === "future-obligation-card") {
-      console.info("[scheduler-future-obligation-evidence-check]", JSON.stringify({
+      console.error("[scheduler-future-obligation-evidence-check]", JSON.stringify({
         targetId,
         createdAt,
         memoryEvidenceCount: state.memoryEvidence.length,
