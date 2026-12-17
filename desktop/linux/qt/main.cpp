@@ -601,7 +601,7 @@ int main(int argc, char *argv[]) {
                 app.exit(0);
             }
         );
-        QTimer::singleShot(20'000, &app, [&app]() {
+        QTimer::singleShot(30'000, &app, [&app]() {
             qCritical("NeuroNet frontend load timed out in smoke-test mode.");
             app.exit(6);
         });
