@@ -473,13 +473,13 @@ async def test_scheduler_replan_prompt(browser, base_url):
           return {
             plannedSessionCount: planned.length,
             candidatePresent: planned.some((session) =>
-              (session.planSession?.items || []).some((item) =>
+              (session.items || []).some((item) =>
                 item.id === "memory:future-obligation-card"
               )
             ),
             plannedItems: planned.map((session) => ({
-              ids: (session.planSession?.items || []).map((item) => item.id),
-              futureFlags: (session.planSession?.items || []).map((item) => item.futureObligation === true),
+              ids: (session.items || []).map((item) => item.id),
+              futureFlags: (session.items || []).map((item) => item.futureObligation === true),
               unestimated: session.context?.planning?.unestimated || [],
               deferred: session.context?.planning?.deferred || []
             })),
@@ -551,7 +551,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
           const db = await import("/src/db.js");
           const sessions = await db.getAllLearningSessions();
           const planned = sessions.filter((session) =>
-            session.id !== sourceSessionId && session.planSession?.items?.length
+            session.id !== sourceSessionId && session.items?.length
           );
           const latest = planned.slice().sort((left, right) =>
             Number(right.createdAt || 0) - Number(left.createdAt || 0)
@@ -562,7 +562,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
             unresolvedContainsItem: (summary.unresolved || []).some((item) =>
               item.itemId === "memory:future-obligation-card"
             ),
-            candidateStillPresent: (latest?.planSession?.items || []).some((item) =>
+            candidateStillPresent: (latest?.items || []).some((item) =>
               item.id === "memory:future-obligation-card" && item.futureObligation === true
             )
           };
