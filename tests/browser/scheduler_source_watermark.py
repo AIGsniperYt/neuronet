@@ -213,8 +213,11 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
             previousId: previous?.id || null,
             previousTaskCount: previous?.sourceWatermarks?.sources
               ?.find((item) => item.store === "tasks")?.recordCount ?? null,
+            newestId: newest?.id || null,
             newestTaskCount: newest?.sourceWatermarks?.sources
               ?.find((item) => item.store === "tasks")?.recordCount ?? null,
+            newestTimerFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
             newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
           };
         }""",
@@ -225,6 +228,74 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert remote_after["previousTaskCount"] == 0, remote_after
     assert remote_after["newestTaskCount"] == 2, remote_after
     assert "A Todo task, checklist or deadline changed." in remote_after["newestReasons"], remote_after
+
+    # Timer history has its own store subscription rather than a db-change
+    # event. Simulate a cross-tab history update through the real storage
+    # listener and prove Scheduler observes it while this view remains open.
+    await page.evaluate(
+        """() => {
+          const key = "nn-timer-history-v1";
+          const dateKey = new Date().toISOString().slice(0, 10);
+          const history = { days: { [dateKey]: { sessions: 1, ms: 300000 } } };
+          const value = JSON.stringify(history);
+          localStorage.setItem(key, value);
+          window.dispatchEvent(new StorageEvent("storage", {
+            key,
+            newValue: value
+          }));
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Observed learning-time history changed."
+    )
+    timer_before = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const newest = revisions.find((row) => row.id !== revisionId &&
+            row.revisionNumber === Math.max(...revisions.map((entry) => entry.revisionNumber)));
+          return {
+            count: revisions.length,
+            newestId: newest?.id || null,
+            timerFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null
+          };
+        }""",
+        initial["id"]
+    )
+    assert timer_before["count"] == 3, timer_before
+    assert timer_before["newestId"] == remote_after["newestId"], timer_before
+    assert timer_before["timerFingerprint"] == remote_after["newestTimerFingerprint"], timer_before
+
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30000)
+    timer_after = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const previous = revisions.find((row) => row.id === revisionId);
+          const newest = revisions.find((row) => row.revisionNumber ===
+            Math.max(...revisions.map((entry) => entry.revisionNumber)));
+          return {
+            count: revisions.length,
+            previousTaskCount: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.recordCount ?? null,
+            previousTimerFingerprint: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
+            newestTimerFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
+            newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        initial["id"]
+    )
+    assert timer_after["count"] == 4, timer_after
+    assert timer_after["previousTaskCount"] == 0, timer_after
+    assert timer_after["previousTimerFingerprint"] == remote_after["newestTimerFingerprint"], timer_after
+    assert timer_after["newestTimerFingerprint"] != timer_after["previousTimerFingerprint"], timer_after
+    assert "Observed learning-time history changed." in timer_after["newestReasons"], timer_after
 
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
