@@ -624,7 +624,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_attempt["outcome"]["availableMarks"] == 3, exam_attempt
     assert exam_attempt["outcome"]["confidence"] == 1, exam_attempt
 
-    await page.locator("#returnToSchedulerBtn").click()
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
@@ -934,7 +934,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         timeout=15_000
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#returnToSchedulerBtn").click()
+    await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
     )
