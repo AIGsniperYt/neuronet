@@ -916,7 +916,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
     queue_debug = await page.evaluate("window.__neuronetMemoryQueueDebug")
     assert queue_debug["schedulerSessionId"] == active["id"], queue_debug
-    assert queue_debug["focusCardId"] == active["currentItemId"].removeprefix("memory:"), queue_debug
+    assert queue_debug["focusCardId"] == subject["analysisId"], queue_debug
     assert queue_debug["schedulerScopedItem"] is True, queue_debug
     assert len(queue_debug["queuedIds"]) == 1, queue_debug
     await page.locator("#flashcard").click()
