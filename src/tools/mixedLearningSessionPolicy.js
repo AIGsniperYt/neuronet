@@ -437,7 +437,9 @@ function buildTargetPriorityDecision({
   weights,
   thresholds
 }) {
-  if (!targets.length) return null;
+  // The shared resolver also owns unmapped-candidate signals (selected,
+  // carried-forward and due work). Do not bypass it merely because the learner
+  // has not created explicit Learning Targets yet.
   const practiceCandidates = [
     ...memoryCandidates.map((candidate) => targetPracticeCandidate(candidate, "memory", now)),
     ...examCandidates.map((candidate) => targetPracticeCandidate(candidate, "exam-question", now))
