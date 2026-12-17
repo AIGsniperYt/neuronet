@@ -675,7 +675,7 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "analysis-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextAnalysisId });
-        } else if (state.currentSubject) {
+        } else if (state.currentSubject && !contextSessionId) {
           state.currentMode = "analysis-learning";
           await loadFlashcards();
         }
@@ -694,7 +694,7 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "card-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextCardId });
-        } else if (state.currentSubject) {
+        } else if (state.currentSubject && !contextSessionId) {
           await loadFlashcards();
         }
       } else if (state.currentSubject) {
