@@ -38,7 +38,19 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     subject = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
-          return await db.addSubject("Biology");
+          const subject = await db.addSubject("Biology");
+          // Give the revision a stable starting availability profile so later
+          // preference-only edits can be distinguished from actual constraints.
+          if (!await db.getLearnerProfile()) {
+            await db.saveLearnerProfile({
+              schedulerAvailability: {
+                timeZone: "Europe/London",
+                weeklyWindows: [],
+                fixedEvents: []
+              }
+            });
+          }
+          return subject;
         }"""
     )
 
@@ -296,6 +308,96 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert timer_after["previousTimerFingerprint"] == remote_after["newestTimerFingerprint"], timer_after
     assert timer_after["newestTimerFingerprint"] != timer_after["previousTimerFingerprint"], timer_after
     assert "Observed learning-time history changed." in timer_after["newestReasons"], timer_after
+
+    # A profile write unrelated to availability must not prompt for a new plan.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const saved = await db.getLearnerProfile();
+          await db.saveLearnerProfile({
+            ...(saved?.profile || {}),
+            unrelatedDisplayPreference: "compact"
+          });
+        }"""
+    )
+    await page.wait_for_timeout(600)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden()
+    profile_noise = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length;
+        }"""
+    )
+    assert profile_noise == 4, profile_noise
+
+    # An actual weekly-window change must still be detected.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const saved = await db.getLearnerProfile();
+          await db.saveLearnerProfile({
+            ...(saved?.profile || {}),
+            schedulerAvailability: {
+              timeZone: "Europe/London",
+              weeklyWindows: [{
+                id: "availability-window-added",
+                weekday: 1,
+                startTime: "16:00",
+                endTime: "18:00",
+                disambiguation: null
+              }],
+              fixedEvents: []
+            }
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Availability or learner settings changed."
+    )
+    availability_before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const newest = revisions.find((row) =>
+            row.revisionNumber === Math.max(...revisions.map((entry) => entry.revisionNumber)));
+          return {
+            count: revisions.length,
+            id: newest?.id || null,
+            availabilityFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null
+          };
+        }"""
+    )
+    assert availability_before["count"] == 4, availability_before
+
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30000)
+    availability_after = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const previous = revisions.find((row) => row.id === revisionId);
+          const newest = revisions.find((row) => row.revisionNumber ===
+            Math.max(...revisions.map((entry) => entry.revisionNumber)));
+          return {
+            count: revisions.length,
+            previousId: previous?.id || null,
+            previousFingerprint: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null,
+            newestFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null,
+            newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        availability_before["id"]
+    )
+    assert availability_after["count"] == 5, availability_after
+    assert availability_after["previousId"] == availability_before["id"], availability_after
+    assert availability_after["previousFingerprint"] == availability_before["availabilityFingerprint"], availability_after
+    assert availability_after["newestFingerprint"] != availability_after["previousFingerprint"], availability_after
+    assert "Availability or learner settings changed." in availability_after["newestReasons"], availability_after
 
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
