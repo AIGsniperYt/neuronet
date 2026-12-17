@@ -40,6 +40,7 @@ on:
       - "tools/observatory.html"
       - "index.html"
       - "tests/**"
+      - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
     branches: [main, feature/qt-desktop-host]
