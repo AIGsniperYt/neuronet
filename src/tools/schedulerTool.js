@@ -2127,6 +2127,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       (latest, day) => day.dateKey > latest ? day.dateKey : latest,
       todayKey
     );
+    plan.subjectId = subject.id;
+    plan.subjectKey = subject.key;
     const revisionManifest = sessionSaveEntries.length
       ? createSchedulerPlanRevisionManifest({
           id: planId,
@@ -2144,6 +2146,56 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           examMode,
           status: plan.sessionPlacement.status,
           daySummaries: plan.horizonDayPlans,
+          dayPlans: [
+            {
+              dateKey: todayKey,
+              sourceAdapterSummary,
+              candidateCounts: { ...plan.candidateCounts },
+              selectedItemIds: plan.sessions.flatMap((session) => session.items.map((item) => String(item.id))),
+              deferredItemIds: plan.deferred.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
+              unestimatedItemIds: plan.unestimated.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
+              workload: {
+                selectedBand: plan.selectedWorkloadBand,
+                selectedTargetMs: plan.selectedWorkloadTargetMs,
+                dailyStudyBudgetMs: plan.dailyStudyBudgetMs,
+                essentialFloorMs: plan.workloadEnvelope?.essentialFloorMs ?? 0,
+                recommendedTargetMs: plan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchTargetMs: plan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
+                unmetEssentialMs: plan.workloadEnvelope?.unmetEssentialMs ?? 0
+              },
+              availability: {
+                declared: availabilitySnapshot.today.availabilityDeclared,
+                hardAvailableMs: availabilitySnapshot.today.hardAvailableMs,
+                resolutionBlocked: availabilitySnapshot.today.availabilityResolutionBlocked
+              }
+            },
+            ...horizonPlan.dayPlans.map(({ day, dayPlan, placement }) => ({
+              dateKey: day.dateKey,
+              sourceAdapterSummary: dayPlan.sourceAdapterSummary,
+              candidateCounts: { ...(dayPlan.candidateCounts || {}) },
+              selectedItemIds: (dayPlan.sessions || []).flatMap((session) =>
+                session.items.map((item) => String(item.id))),
+              deferredItemIds: (dayPlan.deferred || []).map((item) =>
+                String(item.id || item.sourceId || "")).filter(Boolean),
+              unestimatedItemIds: (dayPlan.unestimated || []).map((item) =>
+                String(item.id || item.sourceId || "")).filter(Boolean),
+              workload: {
+                selectedBand: dayPlan.selectedWorkloadBand,
+                selectedTargetMs: dayPlan.selectedWorkloadTargetMs,
+                dailyStudyBudgetMs: dayPlan.dailyStudyBudgetMs,
+                essentialFloorMs: dayPlan.workloadEnvelope?.essentialFloorMs ?? 0,
+                recommendedTargetMs: dayPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchTargetMs: dayPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
+                unmetEssentialMs: dayPlan.workloadEnvelope?.unmetEssentialMs ?? 0
+              },
+              availability: {
+                declared: day.availabilityDeclared,
+                hardAvailableMs: day.hardAvailableMs,
+                resolutionBlocked: day.availabilityResolutionBlocked
+              },
+              placementStatus: placement.status
+            }))
+          ],
           sessions: sessionSaveEntries.map((entry) => ({
             sessionId: entry.sessionId,
             sessionIndex: entry.planSession.index,
