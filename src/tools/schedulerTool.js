@@ -2051,8 +2051,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     );
     const includeExam = activityMode !== "memory-only";
     const obligationsById = new Map();
+    const satisfiedObligationKeys = new Set();
     let satisfiedCount = 0;
     let outOfScopeCount = 0;
+    const countSatisfiedObligation = (obligation, itemId) => {
+      const key = obligation.reactivationTriggerId
+        ? "reactivation:" + String(
+            obligation.reactivationObligationId || obligation.reactivationTriggerId
+          ) + ":" + itemId
+        : "item:" + itemId;
+      if (satisfiedObligationKeys.has(key)) return;
+      satisfiedObligationKeys.add(key);
+      satisfiedCount += 1;
+    };
 
     for (const session of state.sessions) {
       for (const obligation of session.futureObligations || []) {
@@ -2068,7 +2079,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
         if (obligation.reactivationTriggerId) {
           if (!activeReactivationTriggerIds.has(String(obligation.reactivationTriggerId))) {
-            satisfiedCount += 1;
+            countSatisfiedObligation(obligation, itemId);
             continue;
           }
         } else if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
