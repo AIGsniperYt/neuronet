@@ -71,12 +71,9 @@ export async function run() {
     }, { now: 500 }), null);
   });
 
-  check("legacy database refresh events remain actionable without inventing record IDs", () => {
-    const trigger = classifySchedulerReplanTrigger(null, { now: 600 });
-    assert.equal(trigger.store, "external");
-    assert.equal(trigger.type, "database-refresh");
-    assert.deepEqual(trigger.recordIds, []);
-    assert.equal(trigger.remote, true);
+  check("legacy unscoped refresh events do not falsely stale a saved plan", () => {
+    assert.equal(classifySchedulerReplanTrigger(null, { now: 600 }), null);
+    assert.equal(classifySchedulerReplanTrigger({}, { now: 600 }), null);
   });
 
   check("malformed event details and trigger timestamps are rejected", () => {
