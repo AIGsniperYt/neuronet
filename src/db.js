@@ -5147,7 +5147,7 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
     const targetStore = tx.objectStore(collection);
     const evidenceStore = tx.objectStore("learningEvidence");
     const profileStore = tx.objectStore("learnerProfiles");
-    const profileRecord = learnerProfileRecord(learnerProfile, learnerProfile.updatedAt);
+    let profileRecord = null;
     let abortReason = null;
     let duplicate = false;
 
@@ -5166,15 +5166,34 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
         return;
       }
 
-      evidenceStore.add(evidence);
-      queueSyncUpsert(tx, "learningEvidence", evidence);
-      targetStore.put(targetRecord);
-      queueSyncUpsert(tx, collection, targetRecord);
-      profileStore.put(profileRecord);
-      queueSyncUpsert(tx, "learnerProfiles", profileRecord);
-      if (collection === "cards") {
-        queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
-      }
+      // Memory and Scheduler share one account-owned learner-profile record,
+      // but each owns separate fields. Merge inside this transaction so a
+      // Memory review cannot erase Scheduler availability (or other profile
+      // extensions), and so concurrent writers observe the committed record.
+      const existingProfile = profileStore.get("current");
+      existingProfile.onsuccess = () => {
+        const priorProfile = existingProfile.result?.profile &&
+          typeof existingProfile.result.profile === "object" &&
+          !Array.isArray(existingProfile.result.profile)
+          ? existingProfile.result.profile
+          : {};
+        const mergedProfile = { ...priorProfile, ...learnerProfile };
+        profileRecord = learnerProfileRecord(mergedProfile, learnerProfile.updatedAt);
+
+        evidenceStore.add(evidence);
+        queueSyncUpsert(tx, "learningEvidence", evidence);
+        targetStore.put(targetRecord);
+        queueSyncUpsert(tx, collection, targetRecord);
+        profileStore.put(profileRecord);
+        queueSyncUpsert(tx, "learnerProfiles", profileRecord);
+        if (collection === "cards") {
+          queueActivityEvent(tx, "card-reviewed", targetRecord.id, Number(evidence.occurredAt) || Date.now(), false);
+        }
+      };
+      existingProfile.onerror = () => {
+        abortReason = existingProfile.error || new Error("Unable to read the existing learner profile.");
+        try { tx.abort(); } catch {}
+      };
     };
     existingEvidence.onerror = () => {
       abortReason = existingEvidence.error || new Error("Unable to check duplicate learning evidence.");
