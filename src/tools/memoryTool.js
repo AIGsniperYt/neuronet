@@ -2873,6 +2873,13 @@ export async function initMemoryTool(deps, context = {}) {
     const allCards = schedulerScopedItem
       ? suppliedCards.filter((card) => String(card.record?.id || card.id) === String(focusCardId))
       : suppliedCards;
+    window.__neuronetMemoryQueueDebug = {
+      schedulerSessionId: contextSessionId || null,
+      focusCardId: focusCardId || null,
+      schedulerScopedItem,
+      suppliedIds: suppliedCards.map((card) => String(card.record?.id || card.id)),
+      queuedIds: allCards.map((card) => String(card.record?.id || card.id))
+    };
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
     state.session.systemState = buildLearningSystemState(allCards, state.userProfile);
