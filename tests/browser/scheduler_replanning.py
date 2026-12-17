@@ -627,7 +627,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         }
     )
     assert retired["latestRevisionId"], retired
-    assert retired["satisfiedCount"] >= 1, retired
+    assert retired["satisfiedCount"] == 1, retired
     assert not retired["unresolvedContainsItem"], retired
     assert not retired["futureCandidateStillPresent"], retired
     assert retired["oldRevisionsUnchanged"], retired
@@ -844,6 +844,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert not exam_retired["unresolved"], exam_retired
     assert not exam_retired["futureCandidate"], exam_retired
     assert exam_retired["reservedSessionPresent"], exam_retired
+    assert exam_retired["satisfiedCount"] == 2, exam_retired
     print("PASS: exam-question obligations re-enter and retire only after later full-mark, high-confidence evidence")
 
     severe = [error for error in browser_errors
