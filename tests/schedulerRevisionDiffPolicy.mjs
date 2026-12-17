@@ -142,6 +142,7 @@ export async function run() {
     const before = revision({ sessions: [session("session-a", ["memory:card-a"])] });
     const after = revision({
       id: "revision-b", revisionNumber: 2, activityMode: "exam-only",
+      seriesKey: "scheduler:biology:exam-only:mixed",
       sessions: [session("session-b", ["exam-question:q1"])]
     });
     const diff = diffSchedulerPlanRevisions(before, after);
