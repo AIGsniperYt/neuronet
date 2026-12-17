@@ -49,6 +49,9 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
   const mindmap = snapshot.mindmap || {};
   const count = (rows, key, value) => rows.filter((row) => row[key] === value).length;
   const todoEssentialWorkload = projectTodoEssentialWorkCandidates(tasks);
+  const todoEssentialCount = todoEssentialWorkload.candidates.filter(
+    (candidate) => candidate.essentialOverride !== "discretionary"
+  ).length;
   const commitmentWorkload = projectCommitmentWorkload({
     occurrences,
     todayKey: snapshot.commitments?.startDateKey || snapshot.todo?.todayKey
@@ -64,8 +67,8 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
       unscheduledCount: count(tasks, "dueState", "unscheduled"),
       unknownDateCount: count(tasks, "dueState", "unknown-date"),
       excludedCount: snapshot.todo?.exclusions?.length || 0,
-      essentialWorkloadCandidateCount: todoEssentialWorkload.candidateCount,
-      contributesToEssentialWorkloadFloor: todoEssentialWorkload.candidateCount > 0,
+      essentialWorkloadCandidateCount: todoEssentialCount,
+      contributesToEssentialWorkloadFloor: todoEssentialCount > 0,
       affectsLearningCandidateOrdering: false,
       affectsTimedPlacement: false
     },
