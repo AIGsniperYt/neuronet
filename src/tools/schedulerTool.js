@@ -2304,6 +2304,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             schedulerAvailability: availabilitySnapshot.policyVersion,
             schedulerSessionPlacement: plan.sessionPlacement.policyVersion,
             schedulerHorizonPlanning: horizonPlan.policyVersion,
+            schedulerRevisionReservation: revisionReservations.policyVersion,
             dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null
           }
         });
@@ -2403,7 +2404,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               retentionCalibrationHistory: 1,
               schedulerSourceAdapters: sessionSourceSnapshot.policyVersion,
               schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
-              schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null
+              schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
+              schedulerRevisionReservation: revisionReservations.policyVersion
             },
             sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary)),
             todoEssentialWorkloadSummary: {
