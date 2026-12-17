@@ -410,35 +410,32 @@ test("an interrupted session/outbox transaction rolls back the whole snapshot", 
     }]
   };
 
-  const transactionPrototype = IDBTransaction.prototype;
-  const originalObjectStore = transactionPrototype.objectStore;
+  const probeRequest = indexedDB.open("neuronet-learning-session-storage-tests");
+  const probeDb = await new Promise((resolve, reject) => {
+    probeRequest.onsuccess = () => resolve(probeRequest.result);
+    probeRequest.onerror = () => reject(probeRequest.error);
+  });
+  const probeTransaction = probeDb.transaction(["syncOutbox"], "readwrite");
+  const objectStorePrototype = Object.getPrototypeOf(probeTransaction.objectStore("syncOutbox"));
+  probeTransaction.abort();
+
+  const originalPut = objectStorePrototype.put;
   let interrupted = false;
-  transactionPrototype.objectStore = function (name) {
-    const store = originalObjectStore.call(this, name);
-    if (name !== "syncOutbox") return store;
-    return new Proxy(store, {
-      get(target, property) {
-        if (property === "put") {
-          return (value, ...args) => {
-            const request = target.put(value, ...args);
-            if (!interrupted && value?.collection === "learningSessions" &&
-                value?.recordId === original.id) {
-              interrupted = true;
-              target.transaction.abort();
-            }
-            return request;
-          };
-        }
-        const result = Reflect.get(target, property, target);
-        return typeof result === "function" ? result.bind(target) : result;
-      }
-    });
+  objectStorePrototype.put = function (value, ...args) {
+    const request = originalPut.call(this, value, ...args);
+    if (!interrupted && value?.collection === "learningSessions" &&
+        value?.recordId === original.id) {
+      interrupted = true;
+      this.transaction.abort();
+    }
+    return request;
   };
 
   try {
     await assert.rejects(db.saveLearningSession(next), /aborted|abort|transaction/i);
   } finally {
-    transactionPrototype.objectStore = originalObjectStore;
+    objectStorePrototype.put = originalPut;
+    probeDb.close();
   }
 
   assert.equal(interrupted, true, "the test must interrupt the actual session sync write");
