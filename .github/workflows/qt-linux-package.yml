@@ -10,8 +10,9 @@ on:
       - "index.html"
       - "src/**"
       - "tools/**"
+  # Stacked feature PRs also need the same native-package acceptance;
+  # limiting this to main would leave integration branches unverified.
   pull_request:
-    branches: [main, feature/qt-desktop-host]
     paths:
       - "desktop/linux/qt/**"
       - ".github/workflows/qt-linux-package.yml"
