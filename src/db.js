@@ -30,7 +30,7 @@ import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPla
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 25;
+export const DB_VERSION = 26;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -694,10 +694,24 @@ export function initDB(nameOverride = null) {
         sessionStore.createIndex("updatedAt", "updatedAt", { unique: false });
         sessionStore.createIndex("createdAt", "createdAt", { unique: false });
       }
-      if (!db.objectStoreNames.contains("schedulerPlanRevisions")) {
-        const revisionStore = db.createObjectStore("schedulerPlanRevisions", { keyPath: "id" });
-        revisionStore.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: true });
+      const revisionStore = db.objectStoreNames.contains("schedulerPlanRevisions")
+        ? tx.objectStore("schedulerPlanRevisions")
+        : db.createObjectStore("schedulerPlanRevisions", { keyPath: "id" });
+      // Revision IDs are authoritative across devices. Two offline replicas may
+      // legitimately create the same per-series sequence number; keep both and
+      // surface that collision to the learner rather than rejecting one snapshot.
+      if (revisionStore.indexNames.contains("seriesRevision")) {
+        if (revisionStore.index("seriesRevision").unique) {
+          revisionStore.deleteIndex("seriesRevision");
+          revisionStore.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: false });
+        }
+      } else {
+        revisionStore.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: false });
+      }
+      if (!revisionStore.indexNames.contains("subjectCreatedAt")) {
         revisionStore.createIndex("subjectCreatedAt", ["subjectId", "createdAt"], { unique: false });
+      }
+      if (!revisionStore.indexNames.contains("createdAt")) {
         revisionStore.createIndex("createdAt", "createdAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("learningTargets")) {
@@ -6217,15 +6231,9 @@ export function replaceSchedulerPlanRevisions(revisions = []) {
     if (!Array.isArray(revisions)) throw new TypeError("Scheduler plan revisions must be an array.");
     rows = revisions.map(normalizeStoredSchedulerPlanRevision);
     const ids = new Set();
-    const seriesNumbers = new Set();
     for (const row of rows) {
       if (ids.has(row.id)) throw new RangeError("Scheduler plan revision backup contains a duplicate ID.");
       ids.add(row.id);
-      const key = JSON.stringify([row.seriesKey, row.revisionNumber]);
-      if (seriesNumbers.has(key)) {
-        throw new RangeError("Scheduler plan revision backup contains a duplicate series revision number.");
-      }
-      seriesNumbers.add(key);
     }
   } catch (error) {
     return Promise.reject(error);
