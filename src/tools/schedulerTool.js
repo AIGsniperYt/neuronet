@@ -706,6 +706,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!el.planPanel || !el.planSummary || !el.planList) return;
     el.planPanel.hidden = false;
     const parts = [
+      ...(plan.planRevision ? ["plan revision #" + plan.planRevision.revisionNumber + " saved · append-only snapshot"] : []),
       plan.candidateCounts.scheduledItems + " items scheduled",
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
@@ -872,9 +873,38 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       }).join("");
       blocks.push(
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Future-day workload plans</strong>' +
-        '<span class="scheduler-chip">' + plan.horizonDayPlans.length + ' dates</span></div>' +
+        '<span class="scheduler-session-chip">' +
+          (plan.planRevision ? "Revision #" + plan.planRevision.revisionNumber + " · " : "") +
+          plan.horizonDayPlans.length + ' dates</span></div>' +
         dayRows +
         '<div class="scheduler-note">Each date uses its own candidate selection and workload envelope. The current plan is a snapshot; later learning outcomes or availability changes require a new plan run.</div></article>'
+      );
+    }
+    const revisionHistory = [...new Map((state.sessions || [])
+      .map((session) => session.context?.planning?.horizonPlanRevision)
+      .filter((revision) => revision && revision.subjectId === plan.subjectId)
+      .map((revision) => [revision.id, revision])).values()]
+      .sort((left, right) => Number(right.createdAt) - Number(left.createdAt))
+      .slice(0, 4);
+    if (revisionHistory.length) {
+      const revisionRows = revisionHistory.map((revision) => {
+        const when = new Date(revision.createdAt).toLocaleString("en-GB", {
+          day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+        const sessionCount = revision.sessions?.length || 0;
+        const deferredCount = revision.deferred?.length || 0;
+        const unestimatedCount = revision.unestimated?.length || 0;
+        return '<div class="scheduler-session-item"><strong>Revision #' +
+          revision.revisionNumber + " · " + escapeHtml(when) + '</strong><span>' +
+          escapeHtml(revision.todayDateKey + "–" + revision.horizonEndDateKey +
+            " · " + sessionCount + " sessions · " + deferredCount + " deferred · " +
+            unestimatedCount + " unestimated") + '</span></div>';
+      }).join("");
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Saved plan revisions</strong>' +
+        '<span class="scheduler-chip">Append-only</span></div>' +
+        revisionRows +
+        '<div class="scheduler-note">Each revision preserves the exact plan shown at generation time. A later plan creates a new revision; it does not rewrite earlier decisions.</div></article>'
       );
     }
     if (envelope) {
