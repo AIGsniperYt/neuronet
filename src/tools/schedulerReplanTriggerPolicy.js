@@ -15,7 +15,7 @@ const STORE_REASONS = Object.freeze({
   cards: "Memory card content or review state changed.",
   decks: "Memory deck organisation changed.",
   heaps: "Memory study-heap organisation changed.",
-  tags: "Study tags or topic classification changed."
+  tags: "Study tags or topic classification changed.",
   nodes: "Memory analysis content or review state changed.",
   quotes: "A saved quote changed.",
   cues: "A saved cue changed.",
