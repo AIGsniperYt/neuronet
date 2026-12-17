@@ -14,6 +14,11 @@ const DIMENSIONS = [
   ["fluency", "Fluency"]
 ];
 
+const PREREQUISITE_PHASES = [
+  ["consolidation", "Consolidation"],
+  ["maintenance", "Maintenance"]
+];
+
 const RELATIONSHIPS = [
   ["practises", "Practises"],
   ["assesses", "Assesses"],
@@ -83,10 +88,13 @@ export async function initLearningTargetsTool(deps = {}) {
     getAllExamQuestions,
     getAllLearningTargets,
     getAllPracticeTargetLinks,
+    getAllLearningTargetPrerequisites,
     getLearningTargetEvidenceProjection,
     getLearningTargetLifecycleProjection,
     saveLearningTarget,
     savePracticeTargetLink,
+    saveLearningTargetPrerequisite,
+    deleteLearningTargetPrerequisite,
     deleteLearningTarget,
     deletePracticeTargetLink
   } = deps;
@@ -110,6 +118,13 @@ export async function initLearningTargetsTool(deps = {}) {
     evidenceSummary: $("ltEvidenceSummary"),
     lifecycleSummary: $("ltLifecycleSummary"),
     linksList: $("ltLinksList"),
+    prerequisiteList: $("ltPrerequisiteList"),
+    prerequisiteForm: $("ltPrerequisiteForm"),
+    prerequisiteTarget: $("ltPrerequisiteTarget"),
+    prerequisiteDimension: $("ltPrerequisiteDimension"),
+    prerequisitePhase: $("ltPrerequisitePhase"),
+    prerequisiteEnforcement: $("ltPrerequisiteEnforcement"),
+    prerequisiteConfirm: $("ltPrerequisiteConfirm"),
     sourceKind: $("ltSourceKind"),
     sourceItem: $("ltSourceItem"),
     sourcePart: $("ltSourcePart"),
@@ -128,6 +143,7 @@ export async function initLearningTargetsTool(deps = {}) {
   let questions = [];
   let targets = [];
   let links = [];
+  let prerequisites = [];
   let projection = null;
   let lifecycleProjection = null;
   let selectedTargetId = null;
@@ -392,6 +408,69 @@ export async function initLearningTargetsTool(deps = {}) {
     }).join("");
   }
 
+  function prerequisiteTargetTitle(id) {
+    return targets.find((target) => target.id === id)?.title || id;
+  }
+
+  function renderPrerequisiteOptions() {
+    const target = getSelectedTarget();
+    const previous = el.prerequisiteTarget.value;
+    const candidates = target && target.status === "active"
+      ? targets.filter((candidate) => candidate.status === "active" &&
+          candidate.subjectId === target.subjectId && candidate.id !== target.id)
+      : [];
+    el.prerequisiteTarget.innerHTML = '<option value="">Choose a prerequisite target</option>' +
+      candidates.map((candidate) => '<option value="' + escapeHtml(candidate.id) + '">' +
+        escapeHtml(candidate.title) + '</option>').join("");
+    if (candidates.some((candidate) => candidate.id === previous)) {
+      el.prerequisiteTarget.value = previous;
+    }
+    el.prerequisiteForm.querySelectorAll("button, input, select").forEach((control) => {
+      control.disabled = !target || target.status !== "active" || candidates.length === 0;
+    });
+    if (!target) {
+      el.prerequisiteTarget.innerHTML = '<option value="">Select a target first</option>';
+    } else if (target.status !== "active") {
+      el.prerequisiteTarget.innerHTML = '<option value="">Reactivate this target to add prerequisites</option>';
+    } else if (!candidates.length) {
+      el.prerequisiteTarget.innerHTML = '<option value="">Create another active target in this subject first</option>';
+    }
+  }
+
+  function renderPrerequisites() {
+    const target = getSelectedTarget();
+    if (!target) {
+      el.prerequisiteList.innerHTML = '<div class="lt-empty">Select a target to inspect its prerequisites.</div>';
+      return;
+    }
+    const related = prerequisites.filter((edge) =>
+      edge.dependentTargetId === target.id || edge.prerequisiteTargetId === target.id
+    ).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    if (!related.length) {
+      el.prerequisiteList.innerHTML = '<div class="lt-empty">No prerequisite relationships are recorded for this target.</div>';
+      return;
+    }
+    const phaseLabel = (phase) =>
+      PREREQUISITE_PHASES.find((entry) => entry[0] === phase)?.[1] || phase;
+    const dimensionLabel = (dimension) =>
+      DIMENSIONS.find((entry) => entry[0] === dimension)?.[1] || dimension;
+    el.prerequisiteList.innerHTML = related.map((edge) => {
+      const incoming = edge.dependentTargetId === target.id;
+      const counterpartId = incoming ? edge.prerequisiteTargetId : edge.dependentTargetId;
+      const direction = incoming
+        ? 'Requires <strong>' + escapeHtml(prerequisiteTargetTitle(counterpartId)) + '</strong> to demonstrate ' +
+          escapeHtml(phaseLabel(edge.minimumPhase)) + ' in ' + escapeHtml(dimensionLabel(edge.dimension))
+        : '<strong>' + escapeHtml(prerequisiteTargetTitle(counterpartId)) + '</strong> depends on this target reaching ' +
+          escapeHtml(phaseLabel(edge.minimumPhase)) + ' in ' + escapeHtml(dimensionLabel(edge.dimension));
+      const status = edge.status === "archived" ? "Archived" : "Active";
+      return '<div class="lt-prerequisite-row"><div class="lt-prerequisite-copy"><strong>' +
+        direction + '</strong><small>' + escapeHtml(edge.enforcement === "gate" ? "Gate" : "Advisory") +
+        ' · ' + escapeHtml(status) + ' · Explicitly learner-confirmed</small></div>' +
+        '<button type="button" class="lt-remove-link" data-remove-prerequisite="' +
+        escapeHtml(edge.id) + '" aria-label="Remove prerequisite relationship">Remove</button></div>';
+    }).join("");
+  }
+
   function renderSelectedTarget() {
     const target = getSelectedTarget();
     el.selectedPanel.hidden = !target;
@@ -399,6 +478,8 @@ export async function initLearningTargetsTool(deps = {}) {
       renderEvidence();
       renderLifecycle();
       renderLinks();
+      renderPrerequisiteOptions();
+      renderPrerequisites();
       return;
     }
     el.selectedTitle.textContent = target.title;
@@ -414,6 +495,8 @@ export async function initLearningTargetsTool(deps = {}) {
     renderEvidence();
     renderLifecycle();
     renderLinks();
+    renderPrerequisiteOptions();
+    renderPrerequisites();
     renderMappingClues();
   }
 
@@ -424,7 +507,7 @@ export async function initLearningTargetsTool(deps = {}) {
 
   async function reload({ keepTarget = true } = {}) {
     const previous = keepTarget ? selectedTargetId : null;
-    const [nextSubjects, nextNodes, nextQuotes, nextCards, nextQuestions, nextTargets, nextLinks, nextProjection, nextLifecycleProjection] =
+    const [nextSubjects, nextNodes, nextQuotes, nextCards, nextQuestions, nextTargets, nextLinks, nextPrerequisites, nextProjection, nextLifecycleProjection] =
       await Promise.all([
         getSubjects(),
         getAllNodes(),
@@ -433,6 +516,7 @@ export async function initLearningTargetsTool(deps = {}) {
         getAllExamQuestions(),
         getAllLearningTargets(),
         getAllPracticeTargetLinks(),
+        getAllLearningTargetPrerequisites(),
         getLearningTargetEvidenceProjection(),
         getLearningTargetLifecycleProjection()
       ]);
@@ -443,6 +527,7 @@ export async function initLearningTargetsTool(deps = {}) {
     questions = nextQuestions || [];
     targets = nextTargets || [];
     links = nextLinks || [];
+    prerequisites = nextPrerequisites || [];
     projection = nextProjection || null;
     lifecycleProjection = nextLifecycleProjection || null;
     selectedTargetId = targets.some((target) => target.id === previous)
@@ -528,6 +613,46 @@ export async function initLearningTargetsTool(deps = {}) {
       setStatus("Practice item linked to " + target.title + ".");
     } catch (error) {
       setStatus(error?.message || "Unable to link this practice item.", true);
+    }
+  });
+
+  el.prerequisiteForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const target = getSelectedTarget();
+    const prerequisiteTargetId = el.prerequisiteTarget.value;
+    if (!target || target.status !== "active" || !prerequisiteTargetId ||
+        !el.prerequisiteDimension.value || !el.prerequisiteConfirm.checked) {
+      setStatus("Choose an active prerequisite, an evidence dimension and explicitly confirm the relationship.", true);
+      return;
+    }
+    try {
+      await saveLearningTargetPrerequisite({
+        subjectId: target.subjectId,
+        prerequisiteTargetId,
+        dependentTargetId: target.id,
+        dimension: el.prerequisiteDimension.value,
+        minimumPhase: el.prerequisitePhase.value,
+        enforcement: el.prerequisiteEnforcement.value,
+        learnerConfirmed: true,
+        provenance: { kind: "manual", referenceId: "learning-targets-tool" }
+      });
+      el.prerequisiteConfirm.checked = false;
+      await reload();
+      setStatus("Prerequisite relationship saved. The Scheduler will only treat a confirmed gate as blocking.");
+    } catch (error) {
+      setStatus(error?.message || "Unable to save this prerequisite relationship.", true);
+    }
+  });
+
+  el.prerequisiteList.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-remove-prerequisite]");
+    if (!button) return;
+    try {
+      await deleteLearningTargetPrerequisite(button.dataset.removePrerequisite);
+      await reload();
+      setStatus("Prerequisite relationship removed. Learning targets and practice history were left untouched.");
+    } catch (error) {
+      setStatus(error?.message || "Unable to remove this prerequisite relationship.", true);
     }
   });
 
