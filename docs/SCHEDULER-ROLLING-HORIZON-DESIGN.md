@@ -4,6 +4,8 @@
 **Scope:** next architectural step after Scheduler v1. This document deliberately distinguishes existing source data from proposed planning semantics.  
 **Safety:** no canonical task, commitment, Timer, Mindmap or learning record is to be rewritten by Scheduler. No changes to `main`, merge or deployment.
 
+**Implementation status — 17 December 2026:** the feature branch now implements the date-specific horizon planner, confirmed weekly availability/fixed-event constraints, standalone immutable revisions (including empty plans), same-workspace atomic revision numbering, cross-revision reservations and source-watermark-based stale-plan notices. A meaningful source change does not silently rewrite a plan: Scheduler explains the change and the learner explicitly requests a rebuild. Live browser coverage includes session first-pass/stop, Memory evidence, local/off-screen/remote Todo changes, Timer history, availability changes, confirmed fixed-event add/reschedule/removal and trusted Todo due-date edits. The exact current branch head and CI evidence are recorded in docs/ADAPTIVE-LEARNING-IMPLEMENTATION-HANDOFF.md; PR #24/#10 remain unmerged and cloud round-trip remains unverified.
+
 ## 1. Why this is the next dependency
 
 Scheduler v1 can build and execute finite subject-scoped learning sessions. It cannot yet construct a dependable plan for the learner's wider day/week because its inputs are mostly a subject, selected learning scope and a self-reported available-time ceiling.
@@ -84,7 +86,7 @@ Each revision manifest is a detached snapshot of date-specific source-adapter su
 
 **Verification on application/test head** 34f7f53445abccdeab5168da1acf1387c8f94066: frontend workflow #49986608220 passed 1,299 assertions with zero failures, IndexedDB 84/84 and all three authenticated browser flows; Qt workflow #49986608213 passed Ubuntu 24.04 and 26.04 package builds. The new horizon suite passed 15/15; manifest adversarial tests passed 16/16; session placement 16/16; the workload matrix 17/17; reactivation obligations 16/16.
 
-**Boundaries still open:** a revision is currently persisted only when at least one LearningSession exists to anchor it, so deferred-only/unestimated-only or completely empty plans are not durable revisions. A new plan must be generated manually; completion/failure/stop, material availability edits and deadlines do not yet trigger automatic replanning. Cross-revision reservation of active/completed work and atomic revision numbering under concurrent generation also need explicit contracts. Typed prerequisites and trusted assessment-date sources remain separate gates.
+**Historical boundary — superseded by the implementation status above:** at this design checkpoint, empty plans were not durable, source changes did not raise stale-plan notices, and cross-revision reservation was incomplete. Those foundations are now implemented. Remaining work is broader missed/failed/repaired-session and obligation/override acceptance, validation against unnecessary replanning churn, trusted external assessment-date producers and typed/directed prerequisites. Rebuild remains an explicit learner action; no plan is silently rewritten.
 
 ## 3. Proposed planning vocabulary
 
@@ -193,7 +195,7 @@ Before calling this milestone complete, tests should demonstrate:
 - No plan exceeds available time or overlaps fixed events.
 - Scenario evaluation covers irregular availability, deadlines, missed sessions, overload/underload and conflicting priorities.
 
-**Current recommendation:** Step A read-only projections and the first native Step B availability contract are implemented. Carry-over placement now spans the explicit availability horizon for sessions already selected by today's finite workload planner. Keep the remaining boundaries explicit: each future date does not yet receive its own workload/candidate recomputation, external calendar source/recurrence policy, typed prerequisites, a durable whole-day revision manifest and evidence-driven re-planning are not implemented. Generic Mindmap links remain associations, never prerequisites.
+**Implementation update — 17 December 2026:** the original Step A/early Step B proposal has progressed into date-specific future-day workload/candidate recomputation, confirmed-window placement, durable immutable day-plan revisions and evidence/source-triggered stale-plan notices. External calendar ingestion/recurrence exceptions and typed/directed prerequisites remain open. Generic Mindmap links remain associations, never prerequisites.
 
 ## 11. Owner clarification — daily workload envelope
 
@@ -385,4 +387,20 @@ Verification and integration:
 - Agent PR #43 and #44 were reviewed and integrated manually into the current feature branch. Their issues #42/#41 and redundant PRs were closed as completed through integration elsewhere; neither stale agent branch was merged.
 - Backend workflow #49989600098 passed on backend PR #10 head `4c7bbb558c8465372a179be86cbeef02ea3bf57f`; Qt workflow #49989739549 passed both Ubuntu targets. Frontend code head is `c3707620d4bc69b481130188c23a3cd315fff30c`. The prior frontend run's zero-dependency runner passed 1,318 assertions, but browser acceptance exposed an invalid rejection of an unplaced session that also appears in the plan-wide deferred summary. The production guard and regression test now preserve that valid case. Frontend workflow #49990488880 was running on the updated PR at this documentation checkpoint; its browser result must be checked before claiming full CI success.
 
-Still open: cross-revision reservation of active/completed work, conflict handling for concurrent revisions created on separate devices, and automatic replanning after meaningful outcomes/constraint changes. Keep old revisions immutable and explain every material change; no plan already shown to a learner should be silently rewritten.
+## 12. Current implementation boundary — 17 December 2026
+
+Implemented on the unmerged frontend feature branch:
+- Date-specific future-day candidate/workload recomputation and whole-session placement inside confirmed availability windows.
+- Standalone append-only plan revisions, including empty/deferred-only plans; backup/export/restore and sync-outbox participation.
+- Atomic revision numbering inside one local IndexedDB workspace; cross-device sequence collisions retain unique immutable IDs and are surfaced rather than overwritten.
+- Cross-revision reservation for active/paused/ready/completed work, with stopped obligations eligible to return.
+- Reasoned stale-plan notices for source changes, followed only by explicit learner rebuilds. Browser coverage includes first-pass and stopped LearningSessions, Memory evidence, Todo created/edited off-screen, remote Todo sync, Timer history, scheduling availability changes, fixed-event add/reschedule/removal and trusted Todo deadline edits.
+
+Remaining:
+- Add live acceptance for missed, failed and repaired sessions; deadline clearing/retirement; future obligation creation and retirement outside the already-tested session/evidence path; and learner overrides.
+- Test no-op/materiality behaviour so irrelevant changes never create needless new revisions.
+- Add trusted external assessment-date producers and typed/directed prerequisite contracts.
+- Validate broader horizon populations (weekends, overnight windows, changing capacity, competing deadlines and disruption/recovery) and evaluate plan quality against simple baselines.
+- Resolve the operational cloud-release gates: PR #24 and backend PR #10 remain drafts, the Worker is not deployed and no live cross-device round-trip is claimed.
+
+The design contract remains: source changes may make the saved plan stale, but an already-shown revision is immutable; only the learner's explicit rebuild action creates its successor. Exact current code/test head, branch/documentation head and CI results are maintained in docs/ADAPTIVE-LEARNING-IMPLEMENTATION-HANDOFF.md.
