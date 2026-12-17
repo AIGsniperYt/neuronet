@@ -803,7 +803,7 @@ export function addNode(node) {
 
     req.onerror = () => reject(req.error);
     tx.oncomplete = () => {
-      emitDBChange({ type: "upsert", ids: [record.id] });
+      emitDBChange({ type: "upsert", store: "nodes", ids: [record.id] });
       resolve(record);
     };
     tx.onerror = () => reject(tx.error);
@@ -837,7 +837,7 @@ export function addNodes(nodes) {
     }
 
     tx.oncomplete = () => {
-      emitDBChange({ type: "bulk-upsert", ids: records.map((record) => record.id) });
+      emitDBChange({ type: "bulk-upsert", store: "nodes", ids: records.map((record) => record.id) });
       resolve(records);
     };
     tx.onerror = () => reject(tx.error);
@@ -980,7 +980,7 @@ export function deleteNode(id) {
 
     req.onerror = () => reject(req.error);
     tx.oncomplete = () => {
-      emitDBChange({ type: "delete", ids: [id] });
+      emitDBChange({ type: "delete", store: "nodes", ids: [id] });
       resolve(id);
     };
     tx.onerror = () => reject(tx.error);
