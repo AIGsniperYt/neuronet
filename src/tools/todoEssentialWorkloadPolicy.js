@@ -20,13 +20,13 @@ function validDateKey(value) {
 }
 
 /**
- * Select only the narrow Todo signals that can currently justify an essential
- * workload warning: an explicit high importance rating plus a valid due date
- * already due today or overdue.
+ * Select open Todo tasks that need an explicit decision in the essential-work
+ * policy: either a learner override, or high learner-declared importance paired
+ * with a valid due date that is already due today or overdue.
  *
  * These candidates deliberately have no duration and are never packed into
- * Memory/Exam learning sessions. The caller feeds them to the shared essential
- * classifier so the daily envelope can expose their unestimated status.
+ * Memory/Exam learning sessions. The shared classifier decides whether each
+ * signal is essential or discretionary; only essential items enter the floor.
  */
 export function projectTodoEssentialWorkCandidates(tasks = []) {
   if (!Array.isArray(tasks)) {
