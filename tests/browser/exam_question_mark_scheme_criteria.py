@@ -29,7 +29,13 @@ async def main():
     console_errors = []
 
     async def local_only(route):
-        if route.request.url.startswith(base_url):
+        if route.request.url == base_url + "/__exam_question_test__":
+            await route.fulfill(
+                status=200,
+                content_type="text/html",
+                body='<!doctype html><html><head><meta charset="utf-8"></head><body><div id="toolContainer"></div></body></html>'
+            )
+        elif route.request.url.startswith(base_url):
             await route.continue_()
         else:
             await route.fulfill(status=404, body="")
@@ -42,7 +48,7 @@ async def main():
         page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
         await page.route("**/*", local_only)
         try:
-            await page.goto(base_url + "/index.html", wait_until="domcontentloaded")
+            await page.goto(base_url + "/__exam_question_test__", wait_until="domcontentloaded")
             await page.evaluate("""async () => {
               const db = await import("/src/db.js");
               await db.initDB();
