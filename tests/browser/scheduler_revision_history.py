@@ -131,16 +131,16 @@ async def test_scheduler_revision_history(browser, base_url):
     previous = next(r for r in revisions2 if r["id"] != newest["id"])
     assert previous["id"] == empty_revision["id"]
 
-    # A second immutable plan should explain the item(s) added relative to the
-    # empty first revision, using canonical item labels rather than opaque IDs.
+    # A second immutable plan should explain the newly represented item relative
+    # to the empty first revision, using its actual deferred/placed status.
     await expect(page.locator("#schedulerRevisionDiff")).to_be_visible(timeout=10_000)
     await expect(page.locator("#schedulerRevisionDiffSummary")).to_contain_text(
         "Compared with revision #1"
     )
-    await expect(page.locator("#schedulerRevisionDiffSummary")).to_contain_text("added")
+    await expect(page.locator("#schedulerRevisionDiffSummary")).to_contain_text("deferred")
     await page.locator("#schedulerRevisionDiff details summary").click()
     await expect(page.locator("#schedulerRevisionDiffItems")).to_contain_text("What is osmosis?")
-    await expect(page.locator("#schedulerRevisionDiffItems")).to_contain_text("Added")
+    await expect(page.locator("#schedulerRevisionDiffItems")).to_contain_text("Deferred")
 
     sessions = await get_sessions(page)
     if newest.get("sessions"):
