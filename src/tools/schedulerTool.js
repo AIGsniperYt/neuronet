@@ -730,17 +730,25 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           endTime: window.endTime,
           enabled: window.enabled
         })),
+        updatedAt: availability.updatedAt ?? null,
+        policyVersion: availability.policyVersion ?? null,
+        weeklyWindows: (availability.weeklyWindows || []).map((window) => ({
+          id: window.id,
+          weekday: window.weekday,
+          startTime: window.startTime,
+          endTime: window.endTime,
+          confirmed: window.confirmed,
+          disambiguation: window.disambiguation
+        })),
         fixedEvents: (availability.fixedEvents || []).map((event) => ({
           id: event.id,
-          date: event.date,
           dateKey: event.dateKey,
-          start: event.start,
-          end: event.end,
           startTime: event.startTime,
           endTime: event.endTime,
           timeZone: event.timeZone,
           confirmed: event.confirmed,
-          status: event.status
+          source: event.source,
+          disambiguation: event.disambiguation
         }))
       }
     }] : [];
@@ -823,7 +831,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const examMode = el.examMode?.value || "mixed";
     const seriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
     const latest = (state.planRevisions || [])
-      .filter((revision) => revision?.seriesKey === seriesKey && revision.sourceWatermarks)
+      .filter((revision) => revision?.seriesKey === seriesKey)
       .sort((left, right) =>
         Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
         Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
@@ -3335,9 +3343,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   });
 
-  el.subject?.addEventListener("change", () => {
+  el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
+    try {
+      await detectSavedPlanSourceChanges();
+    } catch (error) {
+      setStatus("Scheduler could not compare saved source watermarks: " + error.message, true);
+    }
     renderReplanNotice();
+  });
+  el.activities?.addEventListener("change", async () => {
+    try {
+      await detectSavedPlanSourceChanges();
+    } catch (error) {
+      setStatus("Scheduler could not compare saved source watermarks: " + error.message, true);
+    }
+  });
+  el.examMode?.addEventListener("change", async () => {
+    try {
+      await detectSavedPlanSourceChanges();
+    } catch (error) {
+      setStatus("Scheduler could not compare saved source watermarks: " + error.message, true);
+    }
   });
   el.availabilitySaveTimeZone?.addEventListener("click", async () => {
     try {
