@@ -39,51 +39,45 @@ async def test_scheduler_replan_prompt(browser, base_url):
     seeded = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
-          const { createSchedulerPlanRevisionManifest } =
-            await import("/src/tools/schedulerHorizonPlanningPolicy.js");
           const subject = await db.addSubject("Biology");
-          const today = new Date();
-          const dateKey = (date) => [
-            date.getFullYear(),
-            String(date.getMonth() + 1).padStart(2, "0"),
-            String(date.getDate()).padStart(2, "0")
-          ].join("-");
-          const todayKey = dateKey(today);
-          const end = new Date(today);
-          end.setDate(end.getDate() + 6);
-          const horizonEndDateKey = dateKey(end);
-          const seriesKey = ["scheduler", subject.id, "both", "mixed"].join(":");
-          const revision = await db.saveSchedulerPlanRevision(seriesKey, (next) =>
-            createSchedulerPlanRevisionManifest({
-              id: "saved-before-new-evidence-" + next,
-              revisionNumber: next,
-              seriesKey,
-              subjectId: subject.id,
-              subjectKey: subject.key,
-              createdAt: Date.now() - 60000,
-              todayDateKey: todayKey,
-              horizonEndDateKey,
-              timeZone: "Europe/London",
-              planningPolicyVersion: 1,
-              availabilityPolicyVersion: null,
-              activityMode: "both",
-              examMode: "mixed",
-              status: "no-sessions",
-              daySummaries: [],
-              dayPlans: [],
-              sessions: [],
-              deferred: [],
-              unestimated: [],
-              policyVersions: { schedulerReplanTrigger: 1 }
-            })
-          );
-          return { subjectId: subject.id, revisionId: revision.id };
+          return { subjectId: subject.id };
         }"""
     )
 
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await expect(page.locator("#schedulerTool")).to_be_visible()
-    await expect(page.locator("#schedulerSubject")).to_have_value(seeded["subjectId"])
+    await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
+    await page.locator("#schedulerActivities").select_option("mixed")
+    await page.locator("#schedulerExamMode").select_option("mixed")
+    await page.locator("#schedulerAvailable").fill("20")
+    await page.locator("#schedulerTarget").fill("10")
+    # Build a genuine empty plan through Scheduler so the immutable revision
+    # carries the full current source-watermark baseline used by production.
+    await page.locator("#schedulerBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 1;
+        }""",
+        timeout=30_000
+    )
+    seeded = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const revision = revisions[0];
+          return {
+            subjectId,
+            revisionId: revision?.id || null,
+            sourceWatermarks: revision?.sourceWatermarks || null,
+            seriesKey: revision?.seriesKey || null
+          };
+        }""",
+        seeded["subjectId"]
+    )
+    assert seeded["revisionId"], seeded
+    assert seeded["sourceWatermarks"], seeded
     await expect(page.locator("#schedulerReplanNotice")).to_be_hidden()
 
     await page.evaluate(
