@@ -7,6 +7,7 @@ import { run as runDiscovery } from "./examdata/discovery.mjs";
 import { run as runAcquisition } from "./examdata/acquisition.mjs";
 import { run as runCourses } from "./examdata/courses.mjs";
 import { run as runTrackerViewModel } from "./examdata/tracker-view-model.mjs";
+import { run as runExamQuestionTrackerAnalytics } from "./examQuestionTrackerAnalytics.mjs";
 import { run as runDecks } from "./decks.mjs";
 import { run as runSubjects } from "./subjects.mjs";
 import { run as runTasks } from "./tasks.mjs";
@@ -85,6 +86,7 @@ async function main() {
     { name: "acquisition", fn: runAcquisition },
     { name: "courses", fn: runCourses },
     { name: "tracker-view-model", fn: runTrackerViewModel },
+    { name: "examQuestionTrackerAnalytics", fn: runExamQuestionTrackerAnalytics },
     { name: "decks", fn: runDecks },
     { name: "subjects", fn: runSubjects },
     { name: "tasks", fn: runTasks },

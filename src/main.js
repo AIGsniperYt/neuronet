@@ -235,6 +235,8 @@ const tools = {
       deleteNode,
       getSubjects,
       setSubjectLevel,
+      getAllExamQuestions,
+      getAllExamQuestionAttempts,
       escapeHtml,
       activityToast
     }, context)
