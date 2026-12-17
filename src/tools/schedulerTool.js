@@ -242,6 +242,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     currentSessionId: null,
     latestPlan: null,
     pendingReplanTriggers: [],
+    pendingSourceChangeEvents: [],
     sourceRefreshPending: false,
     refreshingSourceState: false,
     expectedInitialSessionSaveIds: new Set(),
@@ -453,19 +454,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     if (!trigger) return;
 
-    // Learner-profile records contain many non-Scheduler preferences. Reload
-    // and compare the availability-only watermark instead of prompting for
-    // every profile timestamp/update.
-    if (trigger.store === "learnerProfiles") {
-      void refreshReplanAfterExternalSourceRefresh();
-      return;
-    }
-
     // The first write of each newly generated session belongs to the revision
     // currently being built. It must not immediately stale that same revision.
     if (consumeExpectedSchedulerSessionSave(trigger, state.expectedInitialSessionSaveIds)) return;
 
-    queueSchedulerReplanTrigger(trigger);
+    // A database event is only a hint that a canonical source may have changed.
+    // Reload the source and queue a visible trigger only if its scheduling
+    // watermark differs from the saved revision. This keeps mounted and
+    // off-screen edits under the same materiality rule.
+    state.pendingSourceChangeEvents.push(trigger);
+    void refreshReplanAfterExternalSourceRefresh();
   }
 
   async function runPlanBuild() {
@@ -873,7 +871,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   async function detectSavedPlanSourceChanges() {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
-    if (!subject) return;
+    if (!subject) {
+      state.pendingSourceChangeEvents = [];
+      return;
+    }
     const activityMode = el.activities?.value || "mixed";
     const examMode = el.examMode?.value || "mixed";
     const seriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
@@ -884,11 +885,22 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
         String(left.id || "").localeCompare(String(right.id || ""))
       )[0];
-    if (!latest?.sourceWatermarks) return;
+    if (!latest?.sourceWatermarks) {
+      state.pendingSourceChangeEvents = [];
+      return;
+    }
 
+    const observedEvents = state.pendingSourceChangeEvents.slice();
     const current = buildSchedulerSourceWatermarkSnapshot(subject);
     const changed = compareSchedulerSourceWatermarks(latest.sourceWatermarks, current);
     for (const entry of changed) {
+      const matchingEvents = observedEvents.filter((trigger) => trigger.store === entry.store);
+      if (matchingEvents.length) {
+        matchingEvents.forEach(queueSchedulerReplanTrigger);
+        continue;
+      }
+      // Remote aggregate sync and Timer history have no record-level event.
+      // Their changed watermark still yields a reliable source-level reason.
       const trigger = classifySchedulerReplanTrigger({
         store: entry.store,
         type: "upsert",
@@ -896,6 +908,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       });
       if (trigger) queueSchedulerReplanTrigger(trigger);
     }
+    // Notifications are only hints. Once their canonical source has been
+    // compared, discard them whether they proved material or cosmetic.
+    state.pendingSourceChangeEvents = [];
   }
 
   function reconcilePendingReplanTriggers() {
