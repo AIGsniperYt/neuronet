@@ -186,6 +186,22 @@
     .tracker-bar { height: 8px; border-radius: 999px; background: rgba(var(--overlay-rgb),0.08); margin-top: 10px; overflow: hidden; }
     .tracker-bar > div { height: 100%; background: linear-gradient(90deg, rgba(var(--accent-rgb),0.3), var(--accent)); border-radius: 999px; transition: width 0.3s ease; }
     .tracker-trend { margin-top: 10px; font-size: var(--text-sm, 0.87rem); color: var(--text-muted); line-height: 1.6; }
+    .tracker-question-analytics { margin-top: 28px; }
+    .tracker-question-analytics h3 { margin: 0; color: var(--text-main); }
+    .tracker-question-analytics h4 { margin: 22px 0 8px; color: var(--text-main); }
+    .tracker-analytics-head p, .tracker-analytics-note, .tracker-analytics-empty {
+      color: var(--text-muted); font-size: var(--text-sm, 0.87rem); line-height: 1.5;
+    }
+    .tracker-analytics-table-wrap { overflow-x: auto; border: 1px solid var(--glass-border); border-radius: 12px; }
+    .tracker-analytics-table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    .tracker-analytics-table th, .tracker-analytics-table td {
+      padding: 10px 12px; border-bottom: 1px solid rgba(var(--overlay-rgb),0.08);
+      text-align: left; vertical-align: top; font-size: var(--text-sm, 0.87rem);
+    }
+    .tracker-analytics-table th { color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+    .tracker-analytics-table td { color: var(--text-main); }
+    .tracker-analytics-table tr:last-child td { border-bottom: 0; }
+    .tracker-analytics-empty { padding: 12px; }
 
     #trackerModal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 50; }
     #trackerModal.open { display: flex; }
@@ -556,6 +572,20 @@
         <p>Best, average &amp; latest per subject.</p>
       </div>
       <div id="trackerStatsGrid" class="tracker-stats-grid"></div>
+      <section id="trackerQuestionStats" class="tracker-question-analytics" hidden>
+        <div class="tracker-analytics-head">
+          <h3>Exam-question practice</h3>
+          <p>Read-only progress from your saved questions and attempt history.</p>
+        </div>
+        <div id="trackerQuestionOverview" class="tracker-stats-grid"></div>
+        <h4>By subject</h4>
+        <div id="trackerQuestionSubjects" class="tracker-analytics-table-wrap"></div>
+        <h4>By topic</h4>
+        <p class="tracker-analytics-note">Questions linked to multiple topics appear in each relevant topic view; topic coverage overlaps.</p>
+        <div id="trackerQuestionTopics" class="tracker-analytics-table-wrap"></div>
+        <h4>By question</h4>
+        <div id="trackerQuestionRows" class="tracker-analytics-table-wrap"></div>
+      </section>
     </div>
   </div>
 
