@@ -614,6 +614,16 @@ The candidate-level ordering rules are:
 4. Rank the candidate by its action-specific shared score, then action-fit rank, then the existing activity-native score and deterministic due-date/ID tie-breaks. An unmapped candidate is not discarded: its explicit learner-selection, unfinished-work and due signals form its fallback score, with the old activity ranking only resolving ties.
 5. Pass this order unchanged to the finite micro-session allocator. Items without trustworthy duration estimates remain visible but unplaced; daily availability remains the hard ceiling; the workload-envelope calculation is unchanged by this priority activation.
 
+
+
+### Coverage breadth — provisional ranking adjustment v1
+
+A candidate's base target/action priority is now followed by a separate coverage-breadth pass. The pass uses only explicit canonical topic IDs from an exam question (including its parts); when no explicit topic metadata exists, it uses the candidate's explicitly linked learning-target IDs. It never groups by matching tags, title text or guessed subject similarity. A candidate linked to several explicit groups contributes to all of them.
+
+The pass repeatedly selects the highest adjusted candidate score. For a discretionary candidate, its base priority is multiplied by `1 / sqrt(1 + n)`, where `n` is the smallest prior selection count among the explicit groups that candidate covers. This gives a candidate that can cover a less-represented topic/target an opportunity before NeuroNet repeatedly selects more items from a group already represented. Essential work, learner-selected work and carried-forward obligations are protected from this adjustment. Candidates without explicit groups remain neutral rather than receiving invented taxonomy.
+
+The base score, adjusted score, groups, prior coverage count and factor are retained in the candidate's decision trace. This is a deterministic ranking heuristic, not a mastery score or evidence that one topic is more important. Its factor is provisional and must be challenged through imbalanced-topic scenarios, urgency/essential-work cases and baseline comparisons before any claim of educational benefit.
+
 This is a real operational integration on the draft branch, not a claim that the initial weights are scientifically optimal. The previous within-activity percentile comparison and provisional exam preference are retained only for fallback/tie-breaking; they no longer overrule a mapped candidate's shared target/action score. The lifecycle stage assessment remains a diagnostic input to action fit, while exact reactivation obligations affect eligibility and their matching action. The branch is not merged or deployed. The broader scenario matrix, longer histories, baseline/ablation comparisons and real learner validation remain release gates; a mismatch between policies remains a review finding, not proof that either policy is correct.
 
 **What version 1 does not yet cover**
