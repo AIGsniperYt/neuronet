@@ -445,6 +445,42 @@ export async function run() {
     })), /unsupported session status/);
   });
 
+
+  check("reasoned replan triggers are versioned, detached and constrained to valid source evidence", () => {
+    const triggers = [{
+      policyVersion: 1,
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      reason: "A learning session changed or produced a new outcome.",
+      recordIds: ["session-b", "session-a"],
+      remote: false,
+      occurredAt: 1700000000000
+    }];
+    const manifest = createSchedulerPlanRevisionManifest(base({ replanTriggers: triggers }));
+    triggers[0].recordIds.push("mutated");
+    assert.deepEqual(manifest.replanTriggers, [{
+      policyVersion: 1,
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      reason: "A learning session changed or produced a new outcome.",
+      recordIds: ["session-a", "session-b"],
+      remote: false,
+      occurredAt: 1700000000000
+    }]);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      replanTriggers: [{ ...triggers[0], occurredAt: NaN }]
+    })), /time must be finite/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      replanTriggers: [{ ...triggers[0], reason: "" }]
+    })), /Replan trigger reason is required/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      replanTriggers: [{ ...triggers[0], recordIds: ["same", "same"] }]
+    })), /cannot repeat a source record ID/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      replanTriggers: {}
+    })), /must be an array/);
+  });
+
   console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);
   return { passed, failed };
 }
