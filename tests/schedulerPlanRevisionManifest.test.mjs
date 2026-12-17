@@ -344,23 +344,39 @@ export async function run() {
   });
 
   check("scheduled, deferred and unestimated item assignments cannot overlap", () => {
-    const scheduled = [session({ slot: null, itemIds: ["memory:card-a"] })];
-    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+    const startAt = Date.parse("2026-12-17T09:00:00Z");
+    const endAt = Date.parse("2026-12-17T09:20:00Z");
+    const scheduled = [session({
+      slot: { startAt, endAt, windowSourceIds: ["window-a"] },
+      itemIds: ["memory:card-a"]
+    })];
+    const placedBase = base({
       sessions: scheduled,
+      dayPlans: [{
+        dateKey: "2026-12-17",
+        availability: {
+          declared: true,
+          resolutionBlocked: false,
+          freeIntervals: [{ startAt, endAt, windowSourceIds: ["window-a"] }]
+        }
+      }]
+    });
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...placedBase,
       deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-a"], reason: "not-placed" }]
-    })), /assigned session item as deferred/);
-    assert.throws(() => createSchedulerPlanRevisionManifest(base({
-      sessions: scheduled,
+    }), /assigned to a placed session/);
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...placedBase,
       unestimated: [{ id: "memory:card-a", activity: "memory" }]
-    })), /assigned or deferred item as unestimated/);
+    }), /assigned to a session cannot also be marked unestimated/);
     assert.throws(() => createSchedulerPlanRevisionManifest(base({
       deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-b"], reason: "not-placed" }],
       unestimated: [{ id: "memory:card-b", activity: "memory" }]
-    })), /assigned or deferred item as unestimated/);
+    })), /cannot be both deferred and unestimated/);
   });
 
 
-  console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);  console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);
+  console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);
   return { passed, failed };
 }
 
