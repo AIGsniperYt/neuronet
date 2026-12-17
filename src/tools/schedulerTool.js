@@ -2003,7 +2003,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const createdAt = Math.max(0, Number(obligation.createdAt) || 0);
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
-        if (attempt.target?.id !== targetId || Number(attempt.occurredAt || 0) <= createdAt) return false;
+        if (String(attempt.target?.id || "") !== String(targetId) ||
+            Number(attempt.occurredAt || 0) <= createdAt) return false;
         const outcome = attempt.outcome || {};
         const awarded = Number(outcome.awardedMarks);
         const available = Number(outcome.availableMarks);
@@ -2014,7 +2015,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             ? awarded / available
             : null;
         const confidence = Number(outcome.confidence ?? attempt.confidence);
-        return ratio !== null && ratio >= 1 &&
+        return ratio !== null && ratio >= 1 && ratio <= 1 &&
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
