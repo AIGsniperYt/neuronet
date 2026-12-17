@@ -10,6 +10,8 @@ import { estimateCardsMs } from "./sessionEta.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
 import { orderLearningCandidatesForCoverageBreadth } from "./learningCoverageBreadthPolicy.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
+import { indexLearningTargets, getLinksForPracticeItem } from "./learningTargetModel.js";
+import { indexLearningTargetPrerequisites, evaluateLearningTargetPrerequisites } from "./learningTargetPrerequisitePolicy.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import { buildLearningTargetReactivationObligations } from "./learningTargetObligationPolicy.js";
 import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
@@ -349,6 +351,77 @@ function targetPracticeCandidate(candidate, activity, now) {
     priorityScore: Number.isFinite(candidate.priorityScore) ? candidate.priorityScore : null,
     sourceDecision: candidate.sourceDecision || candidate.decisionInputs || null
   };
+}
+
+function applyLearningTargetPrerequisiteGates({
+  candidates,
+  activity,
+  targets,
+  links,
+  prerequisites,
+  lifecycleProfiles,
+  now
+}) {
+  if (!Array.isArray(prerequisites) || prerequisites.length === 0 || !targets.length) {
+    return { candidates: candidates.slice(), exclusions: [], readiness: null };
+  }
+
+  const practiceGraph = indexLearningTargets(targets, links);
+  const prerequisiteGraph = indexLearningTargetPrerequisites(targets, prerequisites);
+  const readiness = evaluateLearningTargetPrerequisites({
+    graph: prerequisiteGraph,
+    lifecycleProfiles: new Map((lifecycleProfiles || []).map((profile) => [
+      profile.targetId,
+      profile
+    ]))
+  });
+  const readinessByTargetId = new Map(readiness.results.map((result) => [
+    result.targetId,
+    result
+  ]));
+  const eligible = [];
+  const exclusions = [];
+
+  for (const candidate of candidates) {
+    const practice = targetPracticeCandidate(candidate, activity, now);
+    if (!practice?.practiceItem) {
+      eligible.push(candidate);
+      continue;
+    }
+    const targetIds = [...new Set(getLinksForPracticeItem(
+      practiceGraph,
+      practice.practiceItem
+    ).map((link) => link.targetId))].sort();
+    const blocked = targetIds.map((targetId) => readinessByTargetId.get(targetId))
+      .filter((result) => result?.eligible === false);
+
+    // A shared practice item is still useful when at least one of its explicit
+    // target associations is eligible. Gate enforcement is target-scoped.
+    if (targetIds.length && blocked.length === targetIds.length) {
+      exclusions.push({
+        candidateId: candidate.id,
+        activity,
+        targetIds,
+        blockers: blocked.flatMap((result) => result.prerequisites
+          .filter((item) => item.blocksEligibility)
+          .map((item) => ({
+            prerequisiteId: item.id,
+            prerequisiteTargetId: item.prerequisiteTargetId,
+            dependentTargetId: item.dependentTargetId,
+            dimension: item.dimension,
+            requiredPhase: item.requiredPhase,
+            observedPhase: item.observedPhase,
+            status: item.status,
+            reason: item.reason
+          }))),
+        reason: "Every linked learning target is blocked by an unmet confirmed prerequisite gate."
+      });
+    } else {
+      eligible.push(candidate);
+    }
+  }
+
+  return { candidates: eligible, exclusions, readiness };
 }
 
 function buildTargetPriorityDecision({
@@ -890,6 +963,7 @@ export function buildMixedLearningSessionPlan({
   futureObligationBonus = 0.18,
   learningTargets = [],
   learningTargetLinks = [],
+  learningTargetPrerequisites = [],
   learningTargetEvidenceProjection = null,
   learningTargetPriorityWeights,
   learningTargetPriorityThresholds,
@@ -997,6 +1071,38 @@ export function buildMixedLearningSessionPlan({
     reactivationObligationPolicy.obligations,
     "exam-question"
   );
+
+  const memoryGateResult = applyLearningTargetPrerequisiteGates({
+    candidates: memory.scheduled,
+    activity: "memory",
+    targets: learningTargets,
+    links: learningTargetLinks,
+    prerequisites: learningTargetPrerequisites,
+    lifecycleProfiles: activeLifecycleProfiles,
+    now
+  });
+  memory = { ...memory, scheduled: memoryGateResult.candidates };
+  const examGateResult = applyLearningTargetPrerequisiteGates({
+    candidates: examCandidates,
+    activity: "exam-question",
+    targets: learningTargets,
+    links: learningTargetLinks,
+    prerequisites: learningTargetPrerequisites,
+    lifecycleProfiles: activeLifecycleProfiles,
+    now
+  });
+  examCandidates = examGateResult.candidates;
+  const prerequisiteEligibility = {
+    policyVersion: examGateResult.readiness?.policyVersion ??
+      memoryGateResult.readiness?.policyVersion ?? null,
+    evaluatedTargetCount: examGateResult.readiness?.targetCount ??
+      memoryGateResult.readiness?.targetCount ?? 0,
+    gatedTargetCount: examGateResult.readiness?.gatedTargetCount ??
+      memoryGateResult.readiness?.gatedTargetCount ?? 0,
+    exclusions: [...memoryGateResult.exclusions, ...examGateResult.exclusions],
+    excludedCandidateCount: memoryGateResult.exclusions.length + examGateResult.exclusions.length,
+    affectsCandidateEligibility: true
+  };
   const exam = classifyExamCandidates(examCandidates);
 
   const capacityBudget = resolveDailyStudyBudget({
@@ -1120,6 +1226,7 @@ export function buildMixedLearningSessionPlan({
     },
     targetPriority,
     targetLifecycleShadow,
+    prerequisiteEligibility,
     reactivationObligationPolicy,
     essentialWorkPolicy: essentialClassification.policy,
     todoEssentialWorkload,
