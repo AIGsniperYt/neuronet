@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — event-driven Scheduler replanning prompts and immutable trigger provenance integrated; exact-head frontend/browser and Qt CI passed
+**Last updated:** 17 December 2026 — integrated horizon scenario matrix and revision-history browser acceptance; all exact-head frontend/browser and Qt CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,19 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — event-driven replanning and append-only trigger provenance (in progress)
+## Latest checkpoint — horizon scenario matrix and revision-history browser acceptance
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test code head:** `55080287038aa87e6ff58807f0404b7e5a133a3c` on `test/memory-policy-regression-baseline`; frontend draft PR #24 remains open/draft/unmerged.
+- **Agent packets integrated manually, not merged:** PR #47 / issue #45 contributed `tests/schedulerHorizonScenarioMatrix.mjs` and its `tests/run.mjs` registration. PR #48 / issue #46 contributed `tests/browser/scheduler_revision_history.py` plus Playwright workflow wiring. Their two new test files, runner registration, py_compile and browser invocation are now on the active branch. The workflow's existing `tests/**` path filter already covers the new test files, so no redundant path entries were copied from the agent workflow.
+- **Horizon matrix:** five integrated real-policy scenarios pass (**5/5**) using `buildSchedulerAvailabilitySnapshot`, `placeSchedulerSessionsInAvailability` and `buildSchedulerHorizonDayPlans`: seven-day Europe/London spring DST; seven-day autumn repeated hour with explicit 01:30 earlier-occurrence disambiguation and fail-closed ambiguity; overlapping fixed events plus multiple weekly windows; distinct unknown/blocked/known-zero availability; and a session deferred on one day but eligible on a later valid day. Global invariants cover deterministic order, unique assignment, non-overlap, confirmed-interval containment and exact durations.
+- **Revision-history browser acceptance:** `tests/browser/scheduler_revision_history.py` passes. It proves empty plans create standalone immutable revisions without a fabricated session anchor; session-producing plans link persisted LearningSession IDs and revision IDs/numbers; reload retains history; a later build does not mutate the previous snapshot; backup export includes `schedulerPlanRevisions`; and another account workspace cannot see the first account's revisions.
+- **Exact-head verification:** frontend workflow [#49996684849](https://github.com/AIGsniperYt/neuronet/actions/runs/49996684849) passed **1,351 assertions, 0 failures**; IndexedDB recovery/storage suite **94/94**; horizon scenario matrix **5/5**; manifest adversarial suite **25/25**; revision reservation **9/9**; replan trigger **10/10**; source watermark policy **6/6**; all six real-browser scripts passed, including revision history, mounted replanning and off-screen source watermark detection. Qt workflow [#49996684784](https://github.com/AIGsniperYt/neuronet/actions/runs/49996684784) passed Ubuntu 24.04 and 26.04 Debian package builds.
+- **Storage-test correction:** manifest source-watermark canonical ordering is retained from the policy's declared source-store order; the exact-head IndexedDB test now confirms the entire snapshot survives persistence/reload without normalisation drift.
+- **Release boundary:** no agent PR was merged; no production source was changed by either packet; frontend PR #24 and backend PR #10 remain draft/unmerged; `main` is unchanged; no deployment or live cross-device cloud round-trip is claimed.
+
+## Previous checkpoint — event-driven replanning and append-only trigger provenance (in progress)
 
 **Checkpoint date:** 17 December 2026.
 
