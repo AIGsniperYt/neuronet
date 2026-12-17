@@ -2152,6 +2152,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               sourceAdapterSummary,
               candidateCounts: { ...plan.candidateCounts },
               selectedItemIds: plan.sessions.flatMap((session) => session.items.map((item) => String(item.id))),
+              excludedItemIds: [],
               deferredItemIds: plan.deferred.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: plan.unestimated.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               workload: {
@@ -2180,6 +2181,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(dayPlan.candidateCounts || {}) },
               selectedItemIds: (dayPlan.sessions || []).flatMap((session) =>
                 session.items.map((item) => String(item.id))),
+              excludedItemIds: [...(dayPlan.horizonExcludedItemIds || [])],
               deferredItemIds: (dayPlan.deferred || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: (dayPlan.unestimated || []).map((item) =>
