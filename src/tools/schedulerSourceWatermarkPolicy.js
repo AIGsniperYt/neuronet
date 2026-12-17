@@ -10,12 +10,17 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningTargets",
   "learningTargetLinks",
   "learnerProfiles",
+  "subjects",
+  "decks",
+  "heaps",
+  "tags",
   "tasks",
   "commitments",
   "cards",
   "nodes",
   "quotes",
-  "cues"
+  "cues",
+  "timerHistory"
 ]);
 
 const CONTENT_KEYS = new Set([
