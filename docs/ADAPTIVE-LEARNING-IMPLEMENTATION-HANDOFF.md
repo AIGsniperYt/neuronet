@@ -469,3 +469,21 @@ Remaining gaps are not the original flat-task design: direct storage/reopen/outb
 - Essential, learner-selected and carried-forward work is protected. A multi-topic candidate counts towards each explicit group it covers. Base and adjusted scores plus factor/group provenance are retained in the Scheduler candidate decision trace.
 - Added focused policy tests and an integrated mixed-session scenario intended to demonstrate that a large topic's second candidate yields to a first candidate from another topic when base priorities are comparable.
 - The factor is provisional. Full zero-dependency and browser/Qt workflows are still running/fixing; do not mark this slice complete until the exact integration head passes and the simulation results are reviewed.
+
+## 17 December 2026 — typed prerequisite persistence and cross-repository sync
+
+- PR #57 defines the explicit typed, learner-confirmed prerequisite model and readiness policy.
+- Frontend PR #67 adds account-local IndexedDB persistence at DB version 27, sync outbox integration, endpoint/same-subject/confirmation/DAG validation, archive/delete operations, target-deletion integrity protection, atomic backup replacement, and JSON backup export/restore.
+- Exact application/test head `a0167cc8e6f2a9fb853f0d3aaecc924828982e36` passed the complete frontend GitHub Actions workflow: syntax, model/schema harness, all IndexedDB tests and all configured browser acceptance journeys. Run: https://github.com/AIGsniperYt/neuronet/actions/runs/50143204956. A later commit changed documentation only.
+- The first full IndexedDB run exposed five stale DB-version assertions; all five were corrected. The owner-run zero-dependency harness passed 1,383 assertions; GitHub Actions independently passed the full IndexedDB suite after the fixes.
+- Cross-repository audit found the new collection would otherwise be rejected by the backend Worker allowlist. Backend draft PR #10 now adds `learningTargetPrerequisites` to its allowlist and operation/replacement tests. Its latest workflow passed: https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913.
+- Coordinated cloud contract is 18 collections: 11 currently deployed + 6 from frontend PR #24 + prerequisite edges from PR #67. This is still draft-only and unreleased. Frontend PRs #24/#67 and backend PR #10 must be reviewed and released together.
+- Scope boundary: there is not yet a learner-facing prerequisite editor or live Scheduler candidate gating. Advisory edges remain non-blocking; only explicitly confirmed gate edges may eventually constrain eligibility. Unknown evidence must remain distinct from failure.
+- PR #67 is draft and unmerged. No merge, deployment or branch deletion was performed.
+
+## 17 December 2026 — structured mark-scheme browser regression
+
+- PR #66's browser acceptance exposed two issues: adding a second empty criterion discarded the first draft row, and the test tried to fill a correction form while its disclosure panel was still closed.
+- The criterion editor now preserves empty draft rows while adding more criteria; ordinary persistence still omits blank criteria. The browser test explicitly opens the correction disclosure before editing.
+- The first two reruns failed at those precise points. A new exact-head workflow is running; do not mark PR #66 validated until the full browser workflow passes.
+
