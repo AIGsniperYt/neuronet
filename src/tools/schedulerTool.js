@@ -2083,7 +2083,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             continue;
           }
         } else if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
-          satisfiedCount += 1;
+          countSatisfiedObligation(obligation, itemId);
           continue;
         }
 
