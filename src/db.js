@@ -5342,6 +5342,7 @@ function normalizeStoredExamQuestionAttempt(record) {
     awardedMarks: record.outcome?.awardedMarks,
     availableMarks: record.outcome?.availableMarks,
     parts: record.parts,
+    criterionOutcomes: record.criterionOutcomes,
     markingStatus: record.outcome?.markingStatus,
     markingSource: record.outcome?.markingSource,
     responseText: record.responseText,
@@ -5349,6 +5350,24 @@ function normalizeStoredExamQuestionAttempt(record) {
     context: record.context,
     provenance: record.provenance
   });
+}
+
+function validateExamQuestionCriterionOutcomes(question, attempt) {
+  const version = getExamQuestionContentVersion(question, attempt.questionVersion);
+  if (!version) {
+    throw new Error("Attempt " + attempt.id + " references a missing question content version.");
+  }
+  const definitions = new Map((version.markSchemeCriteria || []).map((criterion) => [criterion.id, criterion]));
+  for (const outcome of attempt.criterionOutcomes || []) {
+    const criterion = definitions.get(outcome.criterionId);
+    if (!criterion) {
+      throw new Error("Attempt " + attempt.id + " references a criterion missing from question version " + attempt.questionVersion + ".");
+    }
+    if (outcome.availableMarks !== null &&
+        (criterion.marks === null || Number(outcome.availableMarks) !== Number(criterion.marks))) {
+      throw new Error("Criterion outcome marks must match the criterion's available marks in its question version.");
+    }
+  }
 }
 
 function uniqueRecordsById(records, createRecord, label) {
@@ -5562,6 +5581,13 @@ export function persistExamQuestionAttempt(attemptEvidence) {
         try { tx.abort(); } catch {}
         return;
       }
+      try {
+        validateExamQuestionCriterionOutcomes(question, evidence);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
 
       attemptStore.add(evidence);
       queueSyncUpsert(tx, "examQuestionAttempts", evidence);
@@ -5636,6 +5662,7 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
       if (!getExamQuestionContentVersion(question, attempt.questionVersion)) {
         throw new Error("Attempt " + attempt.id + " references a question content version missing from its record.");
       }
+      validateExamQuestionCriterionOutcomes(question, attempt);
     }
   } catch (error) {
     return Promise.reject(error);

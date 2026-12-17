@@ -52,6 +52,40 @@ function normalizeMarks(awarded, available, field = "marks") {
   return { awarded: score, available: max };
 }
 
+const CRITERION_OUTCOME_STATES = new Set([
+  "achieved", "missed", "partial", "uncertain", "not-applicable"
+]);
+
+function normalizeCriterionOutcome(outcome, index) {
+  if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
+    throw new TypeError("criterionOutcomes[" + index + "] must be an object.");
+  }
+  const criterionId = String(outcome.criterionId || "").trim();
+  if (!criterionId) throw new TypeError("criterionOutcomes[" + index + "].criterionId is required.");
+  const status = String(outcome.status || "");
+  if (!CRITERION_OUTCOME_STATES.has(status)) {
+    throw new TypeError("criterionOutcomes[" + index + "].status is unsupported.");
+  }
+  const marks = normalizeMarks(
+    outcome.awardedMarks,
+    outcome.availableMarks,
+    "criterionOutcomes[" + index + "].marks"
+  );
+  if (status === "partial" && (marks.awarded === null || marks.available === null || marks.available <= 0)) {
+    throw new TypeError("Partial criterion outcomes require awarded and available marks.");
+  }
+  if (status === "not-applicable" && (marks.awarded !== null || marks.available !== null)) {
+    throw new TypeError("Not-applicable criterion outcomes cannot carry marks.");
+  }
+  return {
+    criterionId,
+    status,
+    awardedMarks: marks.awarded,
+    availableMarks: marks.available,
+    reason: boundedText(outcome.reason, "criterionOutcomes[" + index + "].reason", 1000)
+  };
+}
+
 function normalizePart(part, index) {
   if (!part || typeof part !== "object" || Array.isArray(part)) {
     throw new TypeError("parts[" + index + "] must be an object.");
@@ -90,6 +124,7 @@ export function createExamQuestionAttemptEvidence({
   awardedMarks = null,
   availableMarks = null,
   parts = [],
+  criterionOutcomes = [],
   markingStatus = "unmarked",
   markingSource = "unknown",
   responseText = "",
@@ -124,6 +159,12 @@ export function createExamQuestionAttemptEvidence({
   }
 
   const normalizedParts = (Array.isArray(parts) ? parts : []).map(normalizePart);
+  const normalizedCriterionOutcomes = (Array.isArray(criterionOutcomes) ? criterionOutcomes : [])
+    .map(normalizeCriterionOutcome);
+  const criterionIds = normalizedCriterionOutcomes.map((outcome) => outcome.criterionId);
+  if (new Set(criterionIds).size !== criterionIds.length) {
+    throw new TypeError("Criterion outcome IDs must be unique.");
+  }
   const partIds = normalizedParts.map(part => part.partId);
   if (new Set(partIds).size !== partIds.length) throw new TypeError("Question part IDs must be unique.");
 
@@ -154,6 +195,7 @@ export function createExamQuestionAttemptEvidence({
       markingSource
     },
     parts: normalizedParts,
+    criterionOutcomes: normalizedCriterionOutcomes,
     responseText: boundedText(responseText, "responseText", 16000),
     reviewNotes: boundedText(reviewNotes, "reviewNotes", 4000),
     context: {

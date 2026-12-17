@@ -1,4 +1,5 @@
 import { createExamQuestionAttemptEvidence } from "./examQuestionEvidence.js";
+import { getExamQuestionContentVersion } from "./examQuestionModel.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { estimateQuestionDurationMs } from "./attemptTimingPolicy.js";
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
@@ -40,6 +41,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     saveStartCold: $("eqSaveStartCold"),
     subject: $("eqSubject"),
     parts: $("eqParts"),
+    criteria: $("eqCriteria"),
     status: $("eqStatus"),
     attemptForm: $("eqAttemptForm"),
     attemptMode: $("eqAttemptMode"),
@@ -687,6 +689,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     const topics = Array.isArray(question.context?.topicIds) ? question.context.topicIds : [];
     const skills = Array.isArray(question.context?.skillIds) ? question.context.skillIds : [];
     const parts = Array.isArray(question.parts) ? question.parts : [];
+    const criteria = Array.isArray(question.markSchemeCriteria) ? question.markSchemeCriteria : [];
     const attempts = state.attempts
       .filter((attempt) => attempt.target?.id === question.id)
       .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
@@ -721,6 +724,20 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         <div class="eq-question-content">${esc(question.markScheme || "No mark scheme saved yet.")}</div>
         ${parts.some((part) => part.markScheme) ? '<div class="eq-parts">' + parts.map((part) => part.markScheme ? '<div class="eq-part"><strong>' + esc(part.label || "Part") + '</strong><div class="eq-question-content">' + esc(part.markScheme) + "</div></div>" : "").join("") + "</div>" : ""}
       </details>
+      ${criteria.length ? '<section class="eq-structured-criteria"><h3>Structured criteria</h3><p>Optional learner-authored breakdown. The original mark scheme above remains authoritative; these criteria do not calculate the overall score.</p>' +
+        criteria.map((criterion) => {
+          const part = parts.find((item) => item.id === criterion.partId);
+          const group = criterion.groupType && criterion.groupType !== "independent"
+            ? criterion.groupType + (criterion.groupId ? " · " + criterion.groupId : "")
+            : "";
+          return '<div class="eq-criterion-view"><strong>' + esc(criterion.text) + '</strong>' +
+            (criterion.marks == null ? "" : '<span>' + esc(criterion.marks) + ' marks</span>') +
+            (part ? '<span>' + esc(part.label || "Part") + '</span>' : "") +
+            (criterion.category ? '<span>' + esc(criterion.category) + '</span>' : "") +
+            (group ? '<span>' + esc(group) + '</span>' : "") +
+            (criterion.ruleText ? '<p>' + esc(criterion.ruleText) + '</p>' : "") +
+            '</div>';
+        }).join("") + '</section>' : ""}
       <div class="eq-meta-grid">
         ${topics.length ? '<div><span>Topics</span><strong>' + esc(topics.join(", ")) + "</strong></div>" : ""}
         ${skills.length ? '<div><span>Skills</span><strong>' + esc(skills.join(", ")) + "</strong></div>" : ""}
@@ -796,12 +813,32 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               <small>How sure did you feel when you finished answering? Record it before checking the mark scheme where possible; leave it unrecorded rather than guess.</small>
             </label>
           </div>
-          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks</h4>' + parts.map((part, index) => `
-            <label class="eq-part-mark-row">
-              <span>${esc(part.label || "Part " + (index + 1))} ${part.marks == null ? "" : " / " + esc(part.marks)}</span>
-              <input type="number" step="0.5" min="0" max="${part.marks == null ? "" : esc(part.marks)}" data-attempt-part="${esc(part.id)}" placeholder="Awarded" ${part.marks == null ? "disabled" : ""}>
-              <input type="text" data-attempt-reason="${esc(part.id)}" placeholder="What was missing? (optional)" aria-label="Lost-mark reason for ${esc(part.label || "part " + (index + 1))}">
-            </label>`).join("") + "</div>" : ""}
+          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks</h4>' + parts.map((part, index) =>
+            '<label class="eq-part-mark-row">' +
+              '<span>' + esc(part.label || "Part " + (index + 1)) + (part.marks == null ? "" : " / " + esc(part.marks)) + '</span>' +
+              '<input type="number" step="0.5" min="0" max="' + (part.marks == null ? "" : esc(part.marks)) + '" data-attempt-part="' + esc(part.id) + '" placeholder="Awarded" ' + (part.marks == null ? "disabled" : "") + '>' +
+              '<input type="text" data-attempt-reason="' + esc(part.id) + '" placeholder="What was missing? (optional)" aria-label="Lost-mark reason for ' + esc(part.label || "part " + (index + 1)) + '">' +
+            '</label>'
+          ).join("") + "</div>" : ""}
+          ${criteria.length ? '<div class="eq-attempt-criteria"><h4>Optional criterion evidence</h4><p>Leave criteria unrecorded when unsure. These notes do not replace the overall marks awarded.</p>' +
+            criteria.map((criterion) => {
+              const part = parts.find((item) => item.id === criterion.partId);
+              const group = criterion.groupType && criterion.groupType !== "independent"
+                ? criterion.groupType + (criterion.groupId ? " · " + criterion.groupId : "")
+                : "";
+              return '<div class="eq-criterion-attempt" data-attempt-criterion="' + esc(criterion.id) + '">' +
+                '<div><strong>' + esc(criterion.text) + '</strong>' +
+                (criterion.marks == null ? "" : '<span>' + esc(criterion.marks) + ' marks</span>') +
+                (part ? '<span>' + esc(part.label || "Part") + '</span>' : "") +
+                (group ? '<span>' + esc(group) + '</span>' : "") +
+                (criterion.ruleText ? '<small>' + esc(criterion.ruleText) + '</small>' : "") + '</div>' +
+                '<select data-criterion-status="' + esc(criterion.id) + '" aria-label="Outcome for ' + esc(criterion.text) + '">' +
+                '<option value="">Not recorded</option><option value="achieved">Achieved</option><option value="missed">Missed</option>' +
+                '<option value="partial">Partial</option><option value="uncertain">Uncertain</option><option value="not-applicable">Not applicable</option></select>' +
+                (criterion.marks == null ? "" : '<input type="number" min="0" max="' + esc(criterion.marks) + '" step="0.5" data-criterion-awarded="' + esc(criterion.id) + '" placeholder="Marks earned" aria-label="Marks earned for ' + esc(criterion.text) + '">') +
+                '<input type="text" data-criterion-reason="' + esc(criterion.id) + '" placeholder="Optional reason / note" aria-label="Reason for ' + esc(criterion.text) + '">' +
+                '</div>';
+            }).join("") + '</div>' : ""}
           <div class="eq-attempt-actions">
             <button type="submit" class="eq-btn primary">Save attempt</button>
             <button type="button" class="eq-btn subtle" data-action="reset-timers">Reset timings</button>
@@ -825,10 +862,26 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
                 (notes ? '<div><strong>Review notes</strong><p>' + esc(notes) + '</p></div>' : "") +
                 '</details>'
               : "";
+            const version = getExamQuestionContentVersion(question, attempt.questionVersion);
+            const criterionDefinitions = version?.markSchemeCriteria || [];
+            const criterionHistory = (Array.isArray(attempt.criterionOutcomes) ? attempt.criterionOutcomes : [])
+              .map((outcome) => {
+                const definition = criterionDefinitions.find((item) => item.id === outcome.criterionId);
+                const label = definition?.text || outcome.criterionId;
+                const status = outcome.status === "not-applicable" ? "Not applicable" :
+                  outcome.status.charAt(0).toUpperCase() + outcome.status.slice(1);
+                const marks = outcome.awardedMarks == null || outcome.availableMarks == null
+                  ? "" : " · " + outcome.awardedMarks + "/" + outcome.availableMarks;
+                const reason = outcome.reason ? " · " + outcome.reason : "";
+                return '<li><strong>' + esc(label) + '</strong> — ' + esc(status + marks + reason) + '</li>';
+              }).join("");
+            const criterionHistoryHtml = criterionHistory
+              ? '<details class="eq-attempt-response"><summary>View criterion evidence</summary><ul>' + criterionHistory + '</ul></details>'
+              : "";
             const planned = attempt.timing?.plannedDurationMs == null
               ? ""
               : '<span>Target ' + esc(durationLabel(attempt.timing.plannedDurationMs)) + '</span>';
-            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + savedText + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span>' + planned + '<span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
+            return '<div class="eq-history-row"><div><strong>' + esc(score + ratio) + '</strong><span>' + esc(attempt.attempt?.mode || "Practice") + ' · ' + esc(formatDate(attempt.occurredAt)) + '</span>' + savedText + criterionHistoryHtml + '</div><div><span>Answer ' + esc(durationLabel(attempt.timing?.answeringTimeMs)) + '</span>' + planned + '<span>Mark ' + esc(durationLabel(attempt.timing?.markingDwellMs)) + '</span></div></div>';
           }).join("") : '<div class="eq-empty">No attempts recorded yet.</div>'}
         </div>
       </section>
@@ -953,6 +1006,35 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         throw new Error("Choose a marking status before saving entered marks.");
       }
       const hasMarks = markedStatus !== "unmarked" && awardedRaw !== "" && availableRaw !== "";
+      const criterionOutcomes = [];
+      el.attemptForm.querySelectorAll("[data-criterion-status]").forEach((input) => {
+        const criterionId = input.dataset.criterionStatus;
+        const status = String(input.value || "");
+        const awardedInput = el.attemptForm.querySelector('[data-criterion-awarded="' + CSS.escape(criterionId) + '"]');
+        const awardedRaw = String(awardedInput?.value || "").trim();
+        const reasonInput = el.attemptForm.querySelector('[data-criterion-reason="' + CSS.escape(criterionId) + '"]');
+        const reason = String(reasonInput?.value || "").trim();
+        if (!status && !awardedRaw && !reason) return;
+        if (!status) throw new Error("Choose a criterion outcome before saving its marks or note.");
+        const definition = (question.markSchemeCriteria || []).find((item) => item.id === criterionId);
+        if (awardedRaw && definition?.marks == null) {
+          throw new Error("A criterion needs an available mark value before recording marks earned.");
+        }
+        if (awardedRaw && Number(awardedRaw) > Number(definition.marks)) {
+          throw new Error("Criterion marks earned cannot exceed its available marks.");
+        }
+        if (status === "partial" && !awardedRaw) {
+          throw new Error("Enter the marks earned for a partial criterion outcome.");
+        }
+        criterionOutcomes.push({
+          criterionId,
+          status,
+          awardedMarks: awardedRaw ? Number(awardedRaw) : null,
+          availableMarks: awardedRaw ? Number(definition.marks) : null,
+          reason
+        });
+      });
+
       const partRows = [];
       el.attemptForm.querySelectorAll("[data-attempt-part]").forEach((input) => {
         const value = String(input.value || "").trim();
@@ -985,6 +1067,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         awardedMarks: hasMarks ? Number(awardedRaw) : null,
         availableMarks: hasMarks ? Number(availableRaw) : null,
         parts: partRows,
+        criterionOutcomes,
         responseText: form.get("responseText"),
         reviewNotes: form.get("reviewNotes"),
         markingStatus: hasMarks ? markedStatus : "unmarked",
@@ -1023,6 +1106,73 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     el.parts.innerHTML = rows || '<p class="eq-helper">No parts added. A single-question format works just as well.</p>';
   }
 
+  function readPartEditor() {
+    return [...el.parts.querySelectorAll("[data-part-row]")].map((row) => {
+      const input = (selector) => row.querySelector(selector)?.value || "";
+      return {
+        id: row.dataset.partId || crypto.randomUUID(),
+        label: input("[data-part-label]"),
+        prompt: input("[data-part-prompt]"),
+        marks: input("[data-part-marks]") === "" ? null : Number(input("[data-part-marks]")),
+        markScheme: input("[data-part-scheme]"),
+        topicIds: list(input("[data-part-topics]")),
+        skillIds: list(input("[data-part-skills]"))
+      };
+    }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
+  }
+
+  function readCriterionEditor() {
+    if (!el.criteria) return [];
+    return [...el.criteria.querySelectorAll("[data-criterion-row]")].map((row) => {
+      const input = (selector) => row.querySelector(selector)?.value || "";
+      const marks = input("[data-criterion-marks]");
+      return {
+        id: row.dataset.criterionId || crypto.randomUUID(),
+        text: input("[data-criterion-text]").trim(),
+        marks: marks === "" ? null : Number(marks),
+        partId: input("[data-criterion-part]"),
+        category: input("[data-criterion-category]").trim(),
+        groupId: input("[data-criterion-group-id]").trim(),
+        groupType: input("[data-criterion-group-type]") || "independent",
+        ruleText: input("[data-criterion-rule]").trim()
+      };
+    }).filter((criterion) => criterion.text);
+  }
+
+  function renderCriterionEditor(criteria = [], parts = []) {
+    if (!el.criteria) return;
+    const partOptions = ['<option value="">Whole question</option>',
+      ...parts.map((part, index) => '<option value="' + esc(part.id) + '">' +
+        esc(part.label || "Part " + (index + 1)) + '</option>')
+    ];
+    const rows = criteria.map((criterion, index) => {
+      const missingPart = criterion.partId && !parts.some((part) => part.id === criterion.partId);
+      const options = missingPart
+        ? [...partOptions, '<option value="' + esc(criterion.partId) + '">Missing part: ' + esc(criterion.partId) + '</option>']
+        : partOptions;
+      return '<div class="eq-criterion-editor" data-criterion-row data-criterion-id="' + esc(criterion.id || crypto.randomUUID()) + '">' +
+        '<div class="eq-part-editor-heading"><strong>Criterion ' + (index + 1) + '</strong><button type="button" class="eq-btn subtle" data-remove-criterion>Remove</button></div>' +
+        '<label>Criterion text<textarea rows="2" data-criterion-text placeholder="One independently assessable point or requirement">' + esc(criterion.text || "") + '</textarea></label>' +
+        '<div class="eq-form-grid">' +
+          '<label>Marks<input type="number" min="0" step="0.5" data-criterion-marks value="' + (criterion.marks == null ? "" : esc(criterion.marks)) + '" placeholder="Optional"></label>' +
+          '<label>Part<select data-criterion-part>' + options.join("") + '</select></label>' +
+          '<label>Category<input data-criterion-category value="' + esc(criterion.category || "") + '" placeholder="Knowledge, method, application…"></label>' +
+          '<label>Rule type<select data-criterion-group-type>' +
+            ['independent','alternative','conditional','grouped','holistic'].map((type) =>
+              '<option value="' + type + '"' + ((criterion.groupType || "independent") === type ? " selected" : "") + '>' + type + '</option>'
+            ).join("") + '</select></label>' +
+          '<label>Group ID<input data-criterion-group-id value="' + esc(criterion.groupId || "") + '" placeholder="Required for grouped rules"></label>' +
+        '</div>' +
+        '<label>Rule / interpretation notes<textarea rows="2" data-criterion-rule placeholder="Explain alternatives, dependencies, or holistic judgement">' + esc(criterion.ruleText || "") + '</textarea></label>' +
+      '</div>';
+    }).join("");
+    el.criteria.innerHTML = rows || '<p class="eq-helper">No structured criteria. The original mark scheme remains available as written; add criteria only when a checklist is a faithful representation.</p>';
+    el.criteria.querySelectorAll("[data-criterion-part]").forEach((select, index) => {
+      const criterion = criteria[index];
+      if (criterion?.partId) select.value = criterion.partId;
+    });
+  }
+
   function openEditor(question = null) {
     resetAttemptTiming();
     state.editingId = question?.id || null;
@@ -1058,6 +1208,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     set("markSchemeSourceUrl", question?.provenance?.markSchemeSourceUrl || "");
     el.subject.value = question?.context?.subjectId || state.subjectFilter || "";
     renderPartEditor(question?.parts || []);
+    renderCriterionEditor(question?.markSchemeCriteria || [], question?.parts || []);
     updateColdStartAvailability();
   }
 
@@ -1079,18 +1230,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       setStatus("A timed first attempt requires an explicitly unseen question and its available marks.", true);
       return;
     }
-    const partRows = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => {
-      const input = (selector) => row.querySelector(selector)?.value || "";
-      return {
-        id: row.dataset.partId || crypto.randomUUID(),
-        label: input("[data-part-label]"),
-        prompt: input("[data-part-prompt]"),
-        marks: input("[data-part-marks]") === "" ? null : Number(input("[data-part-marks]")),
-        markScheme: input("[data-part-scheme]"),
-        topicIds: list(input("[data-part-topics]")),
-        skillIds: list(input("[data-part-skills]"))
-      };
-    }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
+    const partRows = readPartEditor();
+    const markSchemeCriteria = readCriterionEditor();
 
     try {
       const saved = await saveExamQuestion({
@@ -1101,6 +1242,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         totalMarks,
         captureExposure: initialExposure,
         parts: partRows,
+        markSchemeCriteria,
         context: {
           subjectId: String(form.get("subjectId") || ""),
           qualification: String(form.get("qualification") || ""),
@@ -1223,24 +1365,27 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   });
   el.editorForm?.addEventListener("click", (event) => {
     if (event.target.closest("[data-add-part]")) {
-      const current = [...el.parts.querySelectorAll("[data-part-row]")].map((row) => ({
-        id: row.dataset.partId || crypto.randomUUID(),
-        label: row.querySelector("[data-part-label]")?.value || "",
-        prompt: row.querySelector("[data-part-prompt]")?.value || "",
-        marks: row.querySelector("[data-part-marks]")?.value || null,
-        markScheme: row.querySelector("[data-part-scheme]")?.value || "",
-        topicIds: list(row.querySelector("[data-part-topics]")?.value),
-        skillIds: list(row.querySelector("[data-part-skills]")?.value)
-      }));
+      const current = readPartEditor();
       current.push({ id: crypto.randomUUID() });
       renderPartEditor(current);
+      renderCriterionEditor(readCriterionEditor(), current);
       const rows = el.parts.querySelectorAll("[data-part-row]");
       if (rows.length) rows[rows.length - 1].querySelector("[data-part-prompt]")?.focus();
     }
+    if (event.target.closest("[data-add-criterion]")) {
+      const current = readCriterionEditor();
+      current.push({ id: crypto.randomUUID(), groupType: "independent" });
+      renderCriterionEditor(current, readPartEditor());
+      const rows = el.criteria.querySelectorAll("[data-criterion-row]");
+      if (rows.length) rows[rows.length - 1].querySelector("[data-criterion-text]")?.focus();
+    }
+    const removeCriterion = event.target.closest("[data-remove-criterion]");
+    if (removeCriterion) removeCriterion.closest("[data-criterion-row]")?.remove();
     const remove = event.target.closest("[data-remove-part]");
     if (remove) {
       const row = remove.closest("[data-part-row]");
       row?.remove();
+      renderCriterionEditor(readCriterionEditor(), readPartEditor());
     }
   });
   try {

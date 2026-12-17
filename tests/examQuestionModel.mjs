@@ -19,6 +19,10 @@ export async function run() {
     prompt: "Explain **how** active transport works.",
     markScheme: "Uses ATP; moves against the concentration gradient.",
     totalMarks: 3,
+    markSchemeCriteria: [
+      { id: "criterion-1", text: "Names ATP", marks: 1, partId: "b", category: "knowledge" },
+      { id: "criterion-2", text: "Explains an alternative route", marks: 2, groupId: "alternatives", groupType: "alternative", ruleText: "Accept either explanation." }
+    ],
     parts: [
       { id: "a", label: "(a)", prompt: "Define active transport.", marks: 1, markScheme: "Movement against gradient." },
       { id: "b", label: "(b)", prompt: "Explain the role of ATP.", marks: 2, skillIds: ["explanation"] }
@@ -49,6 +53,9 @@ export async function run() {
     assert.equal(record.markScheme, input.markScheme);
     assert.equal(record.parts.length, 2);
     assert.equal(record.parts[1].marks, 2);
+    assert.equal(record.markSchemeCriteria.length, 2);
+    assert.equal(record.markSchemeCriteria[1].groupType, "alternative");
+    assert.equal(record.markSchemeCriteria[0].partId, "b");
     assert.equal(record.context.paperId, "aqa-bio-2025-p1");
     assert.deepEqual(record.context.specificationRefs, ["3.1", "3.2"]);
     assert.deepEqual(record.tags, ["transport", "exam"]);
@@ -90,6 +97,34 @@ export async function run() {
     }), /positive safe integer/);
   });
 
+  check("structured criteria preserve multiple marks, part links and explicit group rules", () => {
+    const record = createExamQuestionRecord(input, { now: 1000 });
+    assert.equal(record.markSchemeCriteria[0].marks, 1);
+    assert.equal(record.markSchemeCriteria[0].partId, "b");
+    assert.equal(record.markSchemeCriteria[1].groupType, "alternative");
+    assert.equal(record.markSchemeCriteria[1].groupId, "alternatives");
+    assert.equal(record.markSchemeCriteria[1].ruleText, "Accept either explanation.");
+  });
+
+  check("structured criteria reject duplicate IDs, missing text, invalid groups and unknown part links", () => {
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-empty-criterion", prompt: "Question",
+      markSchemeCriteria: [{ id: "c1", text: " " }]
+    }), /text is required/);
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-duplicate-criterion", prompt: "Question",
+      markSchemeCriteria: [{ id: "c1", text: "First" }, { id: "c1", text: "Second" }]
+    }), /IDs must be unique/);
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-group-without-id", prompt: "Question",
+      markSchemeCriteria: [{ id: "c1", text: "Alternative", groupType: "alternative" }]
+    }), /groupId is required/);
+    assert.throws(() => createExamQuestionRecord({
+      id: "q-unknown-part", prompt: "Question",
+      markSchemeCriteria: [{ id: "c1", text: "Part criterion", partId: "missing" }]
+    }), /existing question part/);
+  });
+
   check("only active and archived question states are accepted", () => {
     assert.equal(createExamQuestionRecord({ id: "q-archived", prompt: "Q", status: "archived" }).status, "archived");
     assert.throws(() => createExamQuestionRecord({
@@ -107,6 +142,12 @@ export async function run() {
     assert.notEqual(examQuestionContentSignature(first), examQuestionContentSignature(promptEdit));
     const schemeEdit = createExamQuestionRecord({ ...input, markScheme: "Different criteria." }, { now: 2000 });
     assert.notEqual(examQuestionContentSignature(first), examQuestionContentSignature(schemeEdit));
+    const criteriaEdit = createExamQuestionRecord({
+      ...input,
+      markSchemeCriteria: input.markSchemeCriteria.map((criterion, index) =>
+        index === 0 ? { ...criterion, text: "Names ATP and explains why." } : criterion)
+    }, { now: 2000 });
+    assert.notEqual(examQuestionContentSignature(first), examQuestionContentSignature(criteriaEdit));
   });
 
   check("historical assessment snapshots remain addressable after edits", () => {
@@ -119,6 +160,7 @@ export async function run() {
         markScheme: input.markScheme,
         totalMarks: input.totalMarks,
         parts: input.parts,
+        markSchemeCriteria: input.markSchemeCriteria,
         provenance: input.provenance
       }],
       prompt: "Revised prompt.",
@@ -126,6 +168,7 @@ export async function run() {
     }, { now: 2000 });
     assert.equal(getExamQuestionContentVersion(current, 1).prompt, input.prompt);
     assert.equal(getExamQuestionContentVersion(current, 1).markScheme, input.markScheme);
+    assert.deepEqual(getExamQuestionContentVersion(current, 1).markSchemeCriteria, createExamQuestionRecord(input).markSchemeCriteria);
     assert.equal(getExamQuestionContentVersion(current, 2).prompt, "Revised prompt.");
     assert.equal(getExamQuestionContentVersion(current, 3), null);
     assert.throws(() => createExamQuestionRecord({
