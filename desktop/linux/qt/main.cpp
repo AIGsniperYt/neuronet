@@ -359,6 +359,8 @@ private:
 
 class NeuroNetWindow final : public QMainWindow {
 public:
+    QWebEnginePage *mainPage() const { return page_; }
+
     explicit NeuroNetWindow(QWebEngineProfile *profile, const QUrl &homeUrl)
         : profile_(profile) {
         nativeAuthBridge_ = new NativeAuthBridge(this);
@@ -368,19 +370,19 @@ public:
         setMinimumSize(360, 480);
 
         auto *view = new QWebEngineView(this);
-        auto *page = new HostPage(
+        page_ = new HostPage(
             profile_, view,
             [this](QWebEnginePage::WebWindowType type) {
                 return createPopupPage(type);
             }
         );
-        view->setPage(page);
-        installNativeAuthBridge(page);
-        page->settings()->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
-        page->settings()->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
-        page->settings()->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
+        view->setPage(page_);
+        installNativeAuthBridge(page_);
+        page_->settings()->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
+        page_->settings()->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
+        page_->settings()->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
 
-        connect(page, &QWebEnginePage::loadFinished, this, [this](bool ok) {
+        connect(page_, &QWebEnginePage::loadFinished, this, [this](bool ok) {
             if (!ok) {
                 statusBar()->showMessage(
                     QStringLiteral("NeuroNet could not load its local frontend. Check the application log.")
@@ -397,7 +399,7 @@ public:
         });
 
         setCentralWidget(view);
-        view->load(homeUrl);
+        page_->load(homeUrl);
     }
 
 private:
@@ -474,6 +476,7 @@ private:
     }
 
     QWebEngineProfile *profile_;
+    QWebEnginePage *page_ = nullptr;
     NativeAuthBridge *nativeAuthBridge_ = nullptr;
 };
 } // namespace
@@ -495,6 +498,10 @@ int main(int argc, char *argv[]) {
         QStringLiteral("Native Linux desktop host for the NeuroNet web application.")
     );
     parser.addHelpOption();
+    parser.addOption(QCommandLineOption(
+        QStringList{QStringLiteral("smoke-test")},
+        QStringLiteral("Open the frontend and exit after its first successful load (automated smoke test).")
+    ));
     parser.addOption(QCommandLineOption(
         QStringList{QStringLiteral("f"), QStringLiteral("frontend-dir")},
         QStringLiteral("Frontend directory containing index.html, src/ and tools/."),
@@ -576,6 +583,25 @@ int main(int argc, char *argv[]) {
             download->accept();
         }
     );
+
+    if (parser.isSet(QStringLiteral("smoke-test"))) {
+        QObject::connect(
+            window.mainPage(), &QWebEnginePage::loadFinished, &app,
+            [&app](bool ok) {
+                if (!ok) {
+                    qCritical("NeuroNet frontend failed to load in smoke-test mode.");
+                    app.exit(5);
+                    return;
+                }
+                qInfo("NeuroNet frontend loaded successfully in smoke-test mode.");
+                app.exit(0);
+            }
+        );
+        QTimer::singleShot(20'000, &app, [&app]() {
+            qCritical("NeuroNet frontend load timed out in smoke-test mode.");
+            app.exit(6);
+        });
+    }
 
     window.show();
     return app.exec();
