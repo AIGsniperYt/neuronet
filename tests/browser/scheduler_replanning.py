@@ -727,7 +727,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
 
     async def record_exam_attempt(attempt_id, occurred_at, awarded, confidence):
         saved = await page.evaluate(
-            """async ({ questionId, questionVersion, attemptId, occurredAt, awarded, confidence }) => {
+            """async ({ questionId, questionVersion, attemptId, occurredAt, awarded, confidence, subjectId }) => {
               const db = await import("/src/db.js");
               const evidenceModel = await import("/src/tools/examQuestionEvidence.js");
               const evidence = evidenceModel.createExamQuestionAttemptEvidence({
@@ -743,7 +743,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 availableMarks: 4,
                 markingStatus: "self-marked",
                 markingSource: "learner",
-                context: { subjectId: "BIOLOGY_PLACEHOLDER" }
+                context: { subjectId }
               });
               await db.persistExamQuestionAttempt(evidence);
               return { id: evidence.id, occurredAt: evidence.occurredAt };
@@ -754,7 +754,8 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 "attemptId": attempt_id,
                 "occurredAt": occurred_at,
                 "awarded": awarded,
-                "confidence": confidence
+                "confidence": confidence,
+                "subjectId": seeded["subjectId"]
             }
         )
         assert saved["id"] == attempt_id, saved
