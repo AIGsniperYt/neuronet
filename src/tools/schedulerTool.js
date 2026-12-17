@@ -885,11 +885,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
   }
 
-  function latestSavedRevisionForSubject(subject) {
+  function latestSavedRevisionForSubject(subject, { requireSourceWatermarks = false } = {}) {
     return (state.planRevisions || [])
       .filter((revision) =>
         String(revision?.subjectId || "") === String(subject?.id || "") &&
-        revision?.sourceWatermarks
+        (!requireSourceWatermarks || revision?.sourceWatermarks)
       )
       .sort((left, right) =>
         Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
@@ -904,7 +904,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.pendingSourceChangeEvents = [];
       return;
     }
-    const latest = latestSavedRevisionForSubject(subject);
+    const latest = latestSavedRevisionForSubject(subject, { requireSourceWatermarks: true });
     if (!latest?.sourceWatermarks) {
       state.pendingSourceChangeEvents = [];
       return;
