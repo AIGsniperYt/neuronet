@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Active branch: `feature/typed-prerequisite-persistence`
 - Active PR: [#67 — persist typed target prerequisites](https://github.com/AIGsniperYt/neuronet/pull/67)
-- Current branch head after the documentation-only handoff commit: `ff3b9ac5a641fba23156cf21988f4cf4537da978`.
+- Current branch head after documentation updates: `374a3e519cddfa8f8737e889c5559cc60dc32295`.
 - Exact application/test code head validated by CI: `59e2ab093136e899b884522271ec9d2e86c3efe5` (the later commit changed only this handoff document).
 - Base: PR #57 branch `feature/typed-learning-prerequisites-current` at `a8b4c9282192d1c3ebe46b6a296710b08ace63ed`
 - PR #67 is draft. No PR has been merged and no deployment has been made.
@@ -36,6 +36,10 @@ GitHub Actions run for exact head `59e2ab093136e899b884522271ec9d2e86c3efe5`:
 - Full IndexedDB suite: passed.
 - Browser acceptance: all six configured browser journeys passed.
 - Run: https://github.com/AIGsniperYt/neuronet/actions/runs/50142198136
+
+## Cross-repository cloud-sync contract
+
+The frontend's `learningTargetPrerequisites` outbox collection is now included in backend draft PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10): Worker allowlist, operation/replacement tests and release docs. Backend CI passed at `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`. The coordinated cloud contract is 18 collections: 11 currently deployed plus 6 from frontend PR #24 and this prerequisite collection from #67. These additions are not deployed; PRs #24, #67 and backend #10 must be reviewed and released together.
 
 ## Important scope boundary
 
