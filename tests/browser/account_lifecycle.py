@@ -1091,9 +1091,15 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
     assert stopped["futureObligations"][0]["itemId"] == "memory:future-obligation-card", stopped
     obligation_at = stopped["futureObligations"][0]["createdAt"]
 
+    # Stopping the in-progress session changes the current plan's durable work
+    # state. The learner must be offered an explicit new immutable revision.
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=10_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A learning session changed or produced a new outcome."
+    )
+
     # A later plan should reintroduce the stopped work, with source provenance.
-    await page.locator("#schedulerRefresh").click()
-    await page.locator("#schedulerBuild").click()
+    await page.locator("#schedulerReplanBuild").click()
     await page.wait_for_function(
         "() => document.querySelector('#schedulerStatus')?.textContent.includes('Prepared and saved')",
         timeout=15_000
@@ -1150,8 +1156,13 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         }
     )
 
-    await page.locator("#schedulerRefresh").click()
-    await page.locator("#schedulerBuild").click()
+    # New Memory evidence changes the candidate/obligation state. Require a
+    # second explicit replan and verify the obligation is retired by evidence.
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=10_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "New Memory learning evidence was recorded."
+    )
+    await page.locator("#schedulerReplanBuild").click()
     await page.wait_for_function(
         """() => {
           const status = document.querySelector('#schedulerStatus')?.textContent || '';
