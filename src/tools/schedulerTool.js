@@ -720,16 +720,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       updatedAt: Number(profile.updatedAt) || 0,
       schedulerAvailability: {
         timeZone: availability.timeZone,
-        weeklyWindows: (availability.weeklyWindows || []).map((window) => ({
-          id: window.id,
-          day: window.day,
-          weekday: window.weekday,
-          start: window.start,
-          end: window.end,
-          startTime: window.startTime,
-          endTime: window.endTime,
-          enabled: window.enabled
-        })),
         updatedAt: availability.updatedAt ?? null,
         policyVersion: availability.policyVersion ?? null,
         weeklyWindows: (availability.weeklyWindows || []).map((window) => ({
