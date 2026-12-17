@@ -634,6 +634,184 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert retired["sourceObligationPreserved"], retired
     print("PASS: future obligations re-enter the next plan and retire after later successful evidence")
 
+    # Exam-question obligations follow the same re-entry/retirement contract,
+    # but require their own canonical evidence model and stricter success gate.
+    exam_seed = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const question = await db.saveExamQuestion({
+            id: "future-obligation-exam-question",
+            prompt: "Explain how active transport moves substances across a membrane.",
+            totalMarks: 4,
+            context: {
+              subjectId,
+              qualification: "A-level",
+              topicIds: ["cell-membranes"]
+            }
+          });
+          const now = Date.now();
+          let session = lifecycle.createLearningSession({
+            id: "browser-future-exam-obligation-source",
+            planId: "browser-future-exam-obligation-source-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "exam-question:" + question.id,
+                activity: "exam-question",
+                kind: "exam-question",
+                estimatedDurationMs: 120_000,
+                priorityScore: 0.9
+              }]
+            },
+            context: { subjectId, subjectKey: "Biology" },
+            now
+          });
+          session = lifecycle.startLearningSession(session, { now: now + 1 });
+          session = lifecycle.stopLearningSession(session, {
+            reason: "exam-obligation-source-stopped",
+            now: now + 2
+          });
+          await db.saveLearningSession(session);
+          return {
+            questionId: question.id,
+            questionVersion: question.contentVersion,
+            sourceSessionId: session.id,
+            obligation: session.futureObligations[0]
+          };
+        }""",
+        seeded["subjectId"]
+    )
+    assert exam_seed["obligation"]["itemId"] == (
+        "exam-question:future-obligation-exam-question"
+    ), exam_seed
+
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await page.wait_for_function(
+        """async (sourceSessionId) => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions.some((session) =>
+            session.id !== sourceSessionId &&
+            session.context?.planning?.futureObligationSummary?.unresolved
+              ?.some((item) => item.itemId === "exam-question:future-obligation-exam-question")
+          );
+        }""",
+        arg=exam_seed["sourceSessionId"],
+        timeout=30_000
+    )
+    exam_requeued = await page.evaluate(
+        """async (sourceSessionId) => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          const planned = sessions.filter((session) =>
+            session.id !== sourceSessionId &&
+            session.context?.planning?.futureObligationSummary?.unresolved
+              ?.some((item) => item.itemId === "exam-question:future-obligation-exam-question")
+          );
+          return {
+            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0,
+            candidatePresent: planned.some((session) =>
+              (session.items || []).some((item) =>
+                item.id === "exam-question:future-obligation-exam-question"
+              )
+            )
+          };
+        }""",
+        exam_seed["sourceSessionId"]
+    )
+    assert exam_requeued["unresolvedCount"] == 1, exam_requeued
+    assert exam_requeued["candidatePresent"], exam_requeued
+
+    async def record_exam_attempt(attempt_id, occurred_at, awarded, confidence):
+        saved = await page.evaluate(
+            """async ({ questionId, questionVersion, attemptId, occurredAt, awarded, confidence }) => {
+              const db = await import("/src/db.js");
+              const evidenceModel = await import("/src/tools/examQuestionEvidence.js");
+              const evidence = evidenceModel.createExamQuestionAttemptEvidence({
+                attemptId,
+                occurredAt,
+                sessionId: "browser-" + attemptId + "-session",
+                questionId,
+                questionVersion,
+                mode: "topic-practice",
+                exposure: "previously-seen",
+                confidence,
+                awardedMarks: awarded,
+                availableMarks: 4,
+                markingStatus: "self-marked",
+                markingSource: "learner",
+                context: { subjectId: "BIOLOGY_PLACEHOLDER" }
+              });
+              await db.persistExamQuestionAttempt(evidence);
+              return { id: evidence.id, occurredAt: evidence.occurredAt };
+            }""",
+            {
+                "questionId": exam_seed["questionId"],
+                "questionVersion": exam_seed["questionVersion"],
+                "attemptId": attempt_id,
+                "occurredAt": occurred_at,
+                "awarded": awarded,
+                "confidence": confidence
+            }
+        )
+        assert saved["id"] == attempt_id, saved
+        await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+        await page.locator("#schedulerReplanBuild").click()
+        await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+        return await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const revisions = await db.getAllSchedulerPlanRevisions();
+              const latest = revisions.slice().sort((left, right) =>
+                Number(right.createdAt || 0) - Number(left.createdAt || 0)
+              )[0];
+              const today = latest?.dayPlans?.find((day) =>
+                day.dateKey === latest.todayDateKey
+              ) || latest?.dayPlans?.[0] || {};
+              const summary = today.futureObligationSummary || {};
+              return {
+                unresolved: (summary.unresolved || []).some((item) =>
+                  item.itemId === "exam-question:future-obligation-exam-question"
+                ),
+                futureCandidate: (today.futureObligationItemIds || [])
+                  .includes("exam-question:future-obligation-exam-question"),
+                satisfiedCount: summary.satisfiedCount || 0
+              };
+            }"""
+        )
+
+    # A perfect mark with insufficient confidence is not enough to retire it.
+    lowConfidence = await record_exam_attempt(
+        "browser-exam-obligation-low-confidence",
+        exam_seed["obligation"]["createdAt"] + 5_000,
+        4,
+        0.69
+    )
+    assert lowConfidence["unresolved"] and lowConfidence["futureCandidate"], lowConfidence
+
+    # Nor is a partial mark, even when the learner reports high confidence.
+    partial = await record_exam_attempt(
+        "browser-exam-obligation-partial",
+        exam_seed["obligation"]["createdAt"] + 10_000,
+        3,
+        0.95
+    )
+    assert partial["unresolved"] and partial["futureCandidate"], partial
+
+    # Only later full-mark, high-confidence evidence retires the obligation.
+    exam_retired = await record_exam_attempt(
+        "browser-exam-obligation-success",
+        exam_seed["obligation"]["createdAt"] + 15_000,
+        4,
+        0.95
+    )
+    assert not exam_retired["unresolved"], exam_retired
+    assert not exam_retired["futureCandidate"], exam_retired
+    print("PASS: exam-question obligations re-enter and retire only after later full-mark, high-confidence evidence")
+
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
