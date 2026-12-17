@@ -3134,7 +3134,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             prerequisiteEligibility: sessionPlan.prerequisiteEligibility
               ? JSON.parse(JSON.stringify(sessionPlan.prerequisiteEligibility))
               : null,
-            targetPriority: sessionPlan.targetPriority ?
+            targetPriority: sessionPlan.targetPriority ? {
               policyVersion: sessionPlan.targetPriority.policyVersion,
               executionMode: sessionPlan.targetPriority.executionMode,
               affectsSessionOrdering: sessionPlan.targetPriority.affectsSessionOrdering,
