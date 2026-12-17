@@ -25,11 +25,12 @@ import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePo
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 import { normalizeTaskImportance } from "./tools/tasksModel.js";
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
+import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 24;
+export const DB_VERSION = 25;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -308,7 +309,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","learningTargets","learningTargetLinks"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -322,6 +323,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
   "upsert-learning-session", "bulk-upsert-learning-session",
+  "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
   "sync-conflict-resolved"
@@ -691,6 +693,12 @@ export function initDB(nameOverride = null) {
         sessionStore.createIndex("status", "status", { unique: false });
         sessionStore.createIndex("updatedAt", "updatedAt", { unique: false });
         sessionStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("schedulerPlanRevisions")) {
+        const revisionStore = db.createObjectStore("schedulerPlanRevisions", { keyPath: "id" });
+        revisionStore.createIndex("seriesRevision", ["seriesKey", "revisionNumber"], { unique: true });
+        revisionStore.createIndex("subjectCreatedAt", ["subjectId", "createdAt"], { unique: false });
+        revisionStore.createIndex("createdAt", "createdAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("learningTargets")) {
         const targetStore = db.createObjectStore("learningTargets", { keyPath: "id" });
@@ -6079,6 +6087,208 @@ export function clearLearningSessions() {
     };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error("Learning-session clear was aborted."));
+  });
+}
+
+
+/** Normalize a plan revision through the same pure contract used by Scheduler. */
+function normalizeStoredSchedulerPlanRevision(input) {
+  return createSchedulerPlanRevisionManifest({
+    id: input?.id,
+    revisionNumber: input?.revisionNumber,
+    seriesKey: input?.seriesKey,
+    subjectId: input?.subjectId,
+    subjectKey: input?.subjectKey,
+    createdAt: input?.createdAt,
+    todayDateKey: input?.todayDateKey,
+    horizonEndDateKey: input?.horizonEndDateKey,
+    timeZone: input?.timeZone,
+    planningPolicyVersion: input?.planningPolicyVersion,
+    availabilityPolicyVersion: input?.availabilityPolicyVersion,
+    activityMode: input?.activityMode,
+    examMode: input?.examMode,
+    status: input?.status,
+    daySummaries: input?.daySummaries || [],
+    dayPlans: input?.dayPlans || [],
+    sessions: input?.sessions || [],
+    deferred: input?.deferred || [],
+    unestimated: input?.unestimated || [],
+    policyVersions: input?.policyVersions || {}
+  });
+}
+
+/** Return canonical plan revisions, newest first. */
+export function getAllSchedulerPlanRevisions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) return resolve([]);
+    const tx = db.transaction("schedulerPlanRevisions", "readonly");
+    const request = tx.objectStore("schedulerPlanRevisions").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) =>
+        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Read one immutable revision from the current account-owned workspace. */
+export function getSchedulerPlanRevision(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) return resolve(null);
+    const tx = db.transaction("schedulerPlanRevisions", "readonly");
+    const request = tx.objectStore("schedulerPlanRevisions").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Atomically allocate the next revision number for a series and append its
+ * immutable snapshot. Readwrite transactions on this store serialize across
+ * tabs sharing the same IndexedDB workspace; the unique compound index is a
+ * second line of defence against duplicate local revision numbers.
+ *
+ * The builder must be synchronous because IndexedDB transactions cannot be
+ * kept alive across arbitrary asynchronous work.
+ */
+export function saveSchedulerPlanRevision(seriesKey, buildRecord) {
+  const series = String(seriesKey || "").trim();
+  if (!series) return Promise.reject(new TypeError("A Scheduler revision series key is required."));
+  if (typeof buildRecord !== "function") {
+    return Promise.reject(new TypeError("A synchronous Scheduler revision builder is required."));
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) {
+      return reject(new Error("Scheduler plan revision storage is unavailable."));
+    }
+    const tx = mutationTransaction("schedulerPlanRevisions");
+    const store = tx.objectStore("schedulerPlanRevisions");
+    const range = IDBKeyRange.bound([series, 0], [series, Number.MAX_SAFE_INTEGER]);
+    const read = store.index("seriesRevision").getAll(range);
+    let record = null;
+    let failure = null;
+    read.onsuccess = () => {
+      try {
+        const previousMaximum = (read.result || []).reduce(
+          (maximum, row) => Math.max(maximum, Number(row.revisionNumber) || 0),
+          0
+        );
+        const nextRevisionNumber = previousMaximum + 1;
+        record = normalizeStoredSchedulerPlanRevision(buildRecord(nextRevisionNumber));
+        if (record.seriesKey !== series || record.revisionNumber !== nextRevisionNumber) {
+          throw new Error("The Scheduler revision builder must preserve its series and allocated revision number.");
+        }
+        store.add(record);
+        queueSyncUpsert(tx, "schedulerPlanRevisions", record);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to allocate a Scheduler plan revision number.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "upsert-scheduler-plan-revision",
+        store: "schedulerPlanRevisions",
+        ids: [record.id]
+      });
+      resolve(record);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Scheduler plan revision save was aborted."));
+  });
+}
+
+/** Explicit full-backup replacement; an existing revision ID cannot be rewritten. */
+export function replaceSchedulerPlanRevisions(revisions = []) {
+  let rows;
+  try {
+    if (!Array.isArray(revisions)) throw new TypeError("Scheduler plan revisions must be an array.");
+    rows = revisions.map(normalizeStoredSchedulerPlanRevision);
+    const ids = new Set();
+    const seriesNumbers = new Set();
+    for (const row of rows) {
+      if (ids.has(row.id)) throw new RangeError("Scheduler plan revision backup contains a duplicate ID.");
+      ids.add(row.id);
+      const key = JSON.stringify([row.seriesKey, row.revisionNumber]);
+      if (seriesNumbers.has(key)) {
+        throw new RangeError("Scheduler plan revision backup contains a duplicate series revision number.");
+      }
+      seriesNumbers.add(key);
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) {
+      return reject(new Error("Scheduler plan revision backup storage is unavailable."));
+    }
+    const tx = mutationTransaction("schedulerPlanRevisions");
+    const store = tx.objectStore("schedulerPlanRevisions");
+    const read = store.getAll();
+    let failure = null;
+    read.onsuccess = () => {
+      const existing = new Map((read.result || []).map((item) => [item.id, item]));
+      const next = new Map(rows.map((item) => [item.id, item]));
+      for (const [id, previous] of existing) {
+        const replacement = next.get(id);
+        if (replacement && JSON.stringify(previous) !== JSON.stringify(replacement)) {
+          failure = new Error("An existing Scheduler plan revision is immutable and cannot be rewritten.");
+          try { tx.abort(); } catch {}
+          return;
+        }
+        if (!replacement) {
+          store.delete(id);
+          queueSyncDelete(tx, "schedulerPlanRevisions", id);
+        }
+      }
+      for (const [id, replacement] of next) {
+        if (existing.has(id)) continue;
+        store.add(replacement);
+        queueSyncUpsert(tx, "schedulerPlanRevisions", replacement);
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to inspect existing Scheduler plan revisions.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "bulk-upsert-scheduler-plan-revision",
+        store: "schedulerPlanRevisions",
+        ids: rows.map((item) => item.id)
+      });
+      resolve(rows.length);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Scheduler plan revision replacement was aborted."));
+  });
+}
+
+export function clearSchedulerPlanRevisions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("schedulerPlanRevisions")) return resolve(0);
+    const tx = mutationTransaction("schedulerPlanRevisions");
+    const store = tx.objectStore("schedulerPlanRevisions");
+    queueSyncClear(tx, "schedulerPlanRevisions", store);
+    store.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "schedulerPlanRevisions" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Scheduler plan revision clear was aborted."));
   });
 }
 
