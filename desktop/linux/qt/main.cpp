@@ -5,6 +5,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QDesktopServices>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -587,7 +588,10 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(QStringLiteral("smoke-test"))) {
         QObject::connect(
             window.mainPage(), &QWebEnginePage::loadFinished, &app,
-            [&app](bool ok) {
+            [&app, page = window.mainPage(), expectedUrl = server.homeUrl()](bool ok) {
+                if (page->url() != expectedUrl) {
+                    return;
+                }
                 if (!ok) {
                     qCritical("NeuroNet frontend failed to load in smoke-test mode.");
                     app.exit(5);
