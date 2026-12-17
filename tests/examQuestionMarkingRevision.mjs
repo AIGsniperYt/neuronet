@@ -68,6 +68,7 @@ export function run() {
       revisionId: "revision-invalid",
       questionId: "question-1",
       correctsAttemptId: "attempt-1",
+      revisionNumber: 1,
       awardedMarks: 1,
       availableMarks: 2,
       markingStatus: "teacher-marked",
