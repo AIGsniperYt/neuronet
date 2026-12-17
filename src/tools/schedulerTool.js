@@ -871,22 +871,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
   }
 
+  function latestSavedRevisionForSubject(subject) {
+    return (state.planRevisions || [])
+      .filter((revision) =>
+        String(revision?.subjectId || "") === String(subject?.id || "") &&
+        revision?.sourceWatermarks
+      )
+      .sort((left, right) =>
+        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
+        String(left.id || "").localeCompare(String(right.id || ""))
+      )[0] || null;
+  }
+
   async function detectSavedPlanSourceChanges() {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) {
       state.pendingSourceChangeEvents = [];
       return;
     }
-    const activityMode = el.activities?.value || "mixed";
-    const examMode = el.examMode?.value || "mixed";
-    const seriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
-    const latest = (state.planRevisions || [])
-      .filter((revision) => revision?.seriesKey === seriesKey)
-      .sort((left, right) =>
-        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
-        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
-        String(left.id || "").localeCompare(String(right.id || ""))
-      )[0];
+    const latest = latestSavedRevisionForSubject(subject);
     if (!latest?.sourceWatermarks) {
       state.pendingSourceChangeEvents = [];
       return;
@@ -922,16 +926,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) return;
-    const activityMode = el.activities?.value || "mixed";
-    const examMode = el.examMode?.value || "mixed";
-    const seriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
-    const latest = (state.planRevisions || [])
-      .filter((revision) => revision?.seriesKey === seriesKey && revision.sourceWatermarks)
-      .sort((left, right) =>
-        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
-        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
-        String(left.id || "").localeCompare(String(right.id || ""))
-      )[0];
+    const latest = latestSavedRevisionForSubject(subject);
     if (!latest?.sourceWatermarks) return;
 
     const current = buildSchedulerSourceWatermarkSnapshot(subject);
