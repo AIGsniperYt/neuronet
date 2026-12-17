@@ -6128,6 +6128,7 @@ function normalizeStoredSchedulerPlanRevision(input) {
     deferred: input?.deferred || [],
     unestimated: input?.unestimated || [],
     revisionReservations: input?.revisionReservations ?? null,
+    replanTriggers: input?.replanTriggers || [],
     policyVersions: input?.policyVersions || {}
   });
 }
