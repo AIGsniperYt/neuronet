@@ -754,6 +754,25 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
               recentGrades: ["didnt_know"]
             }
           });
+          // This item is deliberately not due and must not leak into the
+          // one-item activity opened from the Scheduler.
+          await db.addNode({
+            id: "scheduler-biology-unplanned-analysis",
+            type: "analysis",
+            title: "Unscheduled future analysis",
+            analysis: "This is outside the prepared Scheduler item.",
+            subject: biology.key,
+            subjectId: biology.id,
+            priority: 1,
+            meta: {
+              nextReview: Date.now() + 365 * 86400000,
+              U: 0.1,
+              S: 8,
+              D: 2,
+              reviewCount: 8,
+              recentGrades: ["easy"]
+            }
+          });
           const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
           for (const [index, responseTimeMs, answerReviewDwellMs, grade] of [
             [1, 5000, 2000, "easy"],
@@ -902,6 +921,11 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.locator("#flashcard").click()
     await page.locator("#gradeEasyBtn").wait_for(state="visible", timeout=10_000)
     await page.locator("#gradeEasyBtn").click()
+    # A Scheduler-launched activity is a single bounded item, not the entire
+    # subject queue. The unrelated future analysis must not appear next.
+    await page.wait_for_timeout(400)
+    activity_text = await page.locator("#flashcard").inner_text()
+    assert "Unscheduled future analysis" not in activity_text, activity_text
     await page.wait_for_function(
         """async ({ targetId, sessionId }) => {
           const db = await import("/src/db.js");
