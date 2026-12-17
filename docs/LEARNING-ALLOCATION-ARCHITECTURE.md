@@ -1,7 +1,7 @@
 # Learning allocation, temporal evidence and exam practice
 
-**Status:** Frontend draft PR #24 now contains date-specific future-day candidate/workload recomputation, clock-time placement and append-only plan revision snapshots, alongside the exam-first learning workflow, Scheduler v1, shared target/action priority, daily workload regulation, evidence-gated Todo timing/effort and the existing learner-evidence foundations. Verified application/test head `34f7f53445abccdeab5168da1acf1387c8f94066`: frontend workflow #49986608220 passed **1,299 assertions, 0 failures**, IndexedDB **84/84**, and all three authenticated browser flows; Qt workflow #49986608213 passed Ubuntu 24.04 and 26.04 package builds. Scheduler horizon tests passed 15/15, revision-manifest adversarial tests 16/16, session placement 16/16, workload scenarios 17/17 and reactivation obligations 16/16. Agent PRs #36–#39 and #40 were integrated manually as test-only changes rather than merging stale branches; all are closed through integration on PR #24. PR #24 remains unmerged; `main` unchanged; no deployment or live cloud round-trip claimed.
-**Date:** 2026-12-15
+**Status:** Frontend draft PR #24 now contains date-specific future-day candidate/workload recomputation, confirmed clock-time placement, and a first-class append-only Scheduler plan-revision store. The new `schedulerPlanRevisions` account-owned IndexedDB collection removes the old LearningSession-anchor limitation, supports empty/deferred-only plans, participates in backup/export/restore and the generic sync outbox, and allocates revision numbers atomically within one local workspace. Schema version is 16 and IndexedDB version is 25. Companion backend draft PR #10 now allowlists the same sixth feature collection, taking the paired draft sync contract to 17 eligible collections (11 existing + 6 additions). Backend workflow #49989600098 passed on its current PR head. Frontend workflow #49989739669 and Qt workflow #49989739549 were in progress at the time of this update; no green result is claimed for frontend head `f195554147c582c7b28c3ec5b49a52df62e717f5` until those exact-head jobs complete. The release boundary remains unchanged: PR #24 and PR #10 are drafts, `main` is untouched, and no live cloud round-trip or deployment is claimed.
+**Date:** 2026-12-17
 
 ## 0. How developer documentation should explain NeuroNet
 
@@ -901,7 +901,7 @@ The six delivered agent packets were reviewed and their test-only work manually 
 
 The agent branches were behind the active implementation, so test files were reviewed and integrated manually rather than merging stale histories. On application/test head `34f7f53445abccdeab5168da1acf1387c8f94066`, frontend workflow #49986608220 passed **1,299 assertions / 0 failures**, IndexedDB **84/84**, all three authenticated browser flows, daily-workload matrix **17/17**, reactivation obligations **16/16**, session placement **16/16**, horizon planning **15/15** and adversarial manifest tests **16/16**. Qt workflow #49986608213 passed Ubuntu 24.04 and 26.04 package builds. PRs #36–#40 and their relevant issues are closed as completed through integration on PR #24; none of the stale agent branches was merged.
 
-## 11.9 Date-specific horizon planning and immutable revision snapshots — 17 December 2026
+## 11.9 Date-specific horizon planning and standalone revision persistence — 17 December 2026
 
 ### Date-specific day planning
 
@@ -916,18 +916,47 @@ The agent branches were behind the active implementation, so test files were rev
 
 Each day plan retains its selected/excluded item IDs, source-adapter summary, candidate counts, workload envelope, availability summary and placement result. The UI shows each future date's selected workload, essential floor, session placement count and unestimated work. This replaces the earlier provisional rule that merely carried today's chosen session list into later dates.
 
-### Revision manifest
+### First-class revision record
 
-`createSchedulerPlanRevisionManifest()` builds a detached schema-versioned snapshot. It validates unique session IDs and indexes, unique item assignment, stable item IDs, valid local dates inside the horizon, valid timezone and metadata, whole-session slot duration, availability-window containment, and non-overlapping same-day slots. Deferred entries keep their local date, item IDs and reason. Deep-copied day/source/workload/availability summaries prevent later mutation of the caller's input from changing the snapshot.
+`createSchedulerPlanRevisionManifest()` builds a detached, schema-versioned snapshot. It validates unique session IDs and indexes, unique item assignment, stable item IDs, valid local dates inside the horizon, valid timezone and required metadata, positive safe-integer policy versions (availability version may be null), whole-session slot duration, confirmed-window containment and non-overlapping same-day slots. Deferred and unestimated entries are mutually exclusive with session-assigned items and with each other; repeated unestimated IDs are rejected. Nested day/source/workload/availability and slot metadata are copied into a detached snapshot.
 
-When at least one LearningSession is saved, Scheduler stores the full manifest on the first session of the revision and a compact stable reference on sibling sessions. The existing append-only LearningSession context protection and sync-outbox path preserve the snapshot without a new sync collection. The UI surfaces a short list of prior revisions and the current revision number.
+The manifest is now stored in the dedicated account-owned IndexedDB collection `schedulerPlanRevisions`, not embedded as the full record in a LearningSession. This means the Scheduler can retain a revision even when no session is created, including empty, deferred-only and unestimated-only plans. Saved LearningSessions retain only a compact reference to the revision ID, series, number and anchor-session context where one exists. The Scheduler loads recent revisions from the store and updates its in-memory history immediately after a new revision is appended.
 
-**Known persistence boundary:** the Scheduler only attaches a manifest when it has a saved LearningSession to act as the anchor. A plan containing no saved session (for example, deferred-only or unestimated-only work) is not yet retained as a durable revision. This must be solved without creating fake empty LearningSessions; an explicit plan-revision persistence owner/store and its export/sync/restore contract remain open.
+### Storage, append-only behaviour and sequence allocation
 
-**Known replanning boundary:** generating a new Scheduler plan creates a new revision when a session is saved, but learning outcomes, missed/failed work, availability edits and deadlines do not yet trigger automatic replanning. The planner also needs a cross-revision rule for active/completed session reservations and safe revision-number allocation under concurrent plan generation.
+The store is created by IndexedDB DB_VERSION 25; the portable dataset contract is SCHEMA_VERSION 16. The unique compound index `[seriesKey, revisionNumber]` enforces one local revision number per planning series. `saveSchedulerPlanRevision()` opens a read/write transaction, reads the current series maximum and inserts the built snapshot within that same transaction. This serialises concurrent tabs and runs sharing the same local IndexedDB workspace. It is not a globally coordinated sequence allocator across separate devices; simultaneous cross-device revisions still need an explicit conflict policy.
 
-### Adversarial validation
+Existing revision IDs are immutable. Ordinary plan generation appends a new ID; it does not rewrite an older revision. Explicit backup replacement can restore new records and remove records omitted from the replacement, but rejects attempts to rewrite an existing ID or to introduce duplicate series/revision pairs. Clear operations produce sync tombstones.
 
-`tests/schedulerPlanRevisionManifest.test.mjs` adds 16 checks for empty snapshots, unknown/blocked/no-time day states, deferred/unestimated preservation, duplicate session/item identity, invalid/inverted/out-of-range dates, slot duration and interval validation, metadata, stable item IDs and snapshot detachment. The overlap case now asserts the exact cross-session overlap error using a valid confirmed availability window; the test does not accept unrelated validation errors as a pass.
+### Backup and cloud sync
 
-**Exact application/test verification:** frontend workflow #49986608220 passed **1,299 assertions, zero failures**, including horizon planning 15/15, manifest adversarial tests 16/16, placement 16/16, workload scenarios 17/17, reactivation obligations 16/16, IndexedDB 84/84 and all three browser acceptance flows. Qt workflow #49986608213 passed both Ubuntu package targets. PR #24 remains open/draft; no merge, release or live cloud round-trip is claimed.
+The new collection participates in:
+- dataset export and import/restore;
+- account-specific local database isolation;
+- the generic IndexedDB sync outbox, remote pull application and replacement snapshot machinery; and
+- the paired backend Worker allowlist in draft PR #10.
+
+The paired feature branches now describe 17 cloud-eligible collections: the 11 currently deployed collections plus `examQuestions`, `examQuestionAttempts`, `learningSessions`, `schedulerPlanRevisions`, `learningTargets` and `learningTargetLinks`. Backend PR #10's allowlist/upsert/replacement tests pass. This is a draft contract only; the deployed `main` service still accepts 11 collections until both PRs are reviewed, merged and deployed together. No live round-trip is claimed.
+
+### Adversarial validation and agent integration
+
+The revision-storage IndexedDB suite covers:
+- persistence of an empty/deferred-only revision without a LearningSession;
+- eight concurrent local writes receiving unique sequence numbers;
+- account-workspace isolation and sync outbox upsert creation;
+- rejection of mutation to an existing immutable revision ID;
+- rejection of duplicate series/revision numbers in a backup; and
+- explicit backup replacement/restore semantics.
+
+The revision-manifest suite now covers 22 adversarial cases, including required strings, invalid creation metadata, policy-version bounds, nested slot and day-plan snapshot detachment, and cross-category scheduled/deferred/unestimated identity collisions. The horizon planner suite adds callback-boundary checks for unknown/duplicate session indexes, placed-plus-deferred conflicts, unknown/repeated deferral indexes, malformed/wrong-date placements and caller-input mutation. These tests run through the main policy runner and the `node --test tests/*.test.mjs` IndexedDB workflow.
+
+Agent PR #43 (manifest defensive boundaries) and PR #44 (horizon callback boundaries) were reviewed and manually integrated onto the live feature branch. Their PRs and issues #41/#42 were closed as completed through integration elsewhere, not declined; neither stale branch was merged. PR #40 was handled the same way earlier. Only frontend draft PR #24 and companion backend draft PR #10 remain open.
+
+### Remaining boundaries
+
+- Cross-revision reservation still needs to protect active/completed work from earlier revisions and explain what is moved, retained or deferred when a new revision is generated.
+- Revision-number allocation is atomic within one local IndexedDB workspace. Separate devices can still create conflicting sequence numbers before sync; a conflict/merge policy is not yet implemented.
+- Replanning remains user-initiated. Learning outcomes, missed/failed/stopped work, availability/fixed-event edits, trusted deadlines and learner overrides do not yet trigger automatic replanning.
+- Trusted assessment-date sources and typed/directed prerequisite semantics remain open; date-only Todo deadlines and untimed commitments must not become invented clock blocks.
+
+**Verification checkpoint:** application/test code head `f195554147c582c7b28c3ec5b49a52df62e717f5`. Backend workflow #49989600098 passed on backend PR #10 head `4c7bbb558c8465372a179be86cbeef02ea3bf57f`. Frontend workflow #49989739669 and Qt workflow #49989739549 were still running at this checkpoint; update this status with the exact-head conclusions after completion. PR #24 and PR #10 remain drafts; `main` remains unchanged; no deployment or live cloud round-trip is claimed.
