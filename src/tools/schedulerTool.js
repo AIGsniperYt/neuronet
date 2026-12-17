@@ -772,10 +772,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const subjectTargetIds = new Set(subjectTargets.map((target) => String(target.id)));
     const subjectSessionsById = new Set(subjectSessions.map((session) => String(session.id)));
     const deckIds = new Set(scoped(state.decks).map((deck) => String(deck.id)));
-    const profile = state.learnerProfile || null;
     const availability = state.schedulerAvailability || defaultSchedulerAvailability();
-    const profileWatermark = profile ? [{
-      id: String(profile.id || "active-learner-profile"),
+    // Availability is a Scheduler-owned projection, not the existence or ID
+    // of the shared learner-profile record. Memory may create that record on
+    // the first review; representing the implicit defaults consistently keeps
+    // that unrelated profile creation from making a saved plan stale.
+    const profileWatermark = [{
+      id: "active-learner-profile",
       schedulerAvailability: {
         timeZone: availability.timeZone,
         policyVersion: availability.policyVersion ?? null,
@@ -798,7 +801,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           disambiguation: event.disambiguation
         }))
       }
-    }] : [];
+    }];
 
     const questionAttempts = (state.questionAttempts || []).filter((attempt) => {
       const contextSubject = String(attempt?.context?.subjectId || "").trim();
