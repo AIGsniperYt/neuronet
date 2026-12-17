@@ -4267,7 +4267,7 @@ export function resolveSyncConflict(collection, recordId, choice) {
     };
 
     tx.oncomplete = () => {
-      emitDBChange({ type: "sync-conflict-resolved", ids: [String(recordId)] });
+      emitDBChange({ type: "sync-conflict-resolved", store: collection, ids: [String(recordId)], remote: choice === "remote" });
       resolve();
     };
     tx.onerror = () => reject(tx.error);
