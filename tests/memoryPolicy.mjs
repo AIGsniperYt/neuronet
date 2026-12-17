@@ -216,6 +216,9 @@ export async function run() {
   const card = (U) => ({ memoryState: { U } });
   check("missing memory state is never reinserted", shouldReinsertReviewedCard({}, "didnt_know", { mode: "global_srs" }), false);
   check("manual heap never reinserts, even after failure", shouldReinsertReviewedCard(card(1), "didnt_know", { mode: "manual_heap" }), false);
+  check("Scheduler-scoped items never reinsert; Scheduler owns bounded repair", shouldReinsertReviewedCard(
+    card(1), "didnt_know", { mode: "global_srs", schedulerScopedItem: true }
+  ), false);
   check("failed retrieval is reinserted in adaptive routes", shouldReinsertReviewedCard(card(0.9), "didnt_know", { mode: "rapid_sweep" }), true);
   check("rapid sweep does not reinsert easy low-uncertainty cards", shouldReinsertReviewedCard(card(0.65), "easy", { mode: "rapid_sweep" }), false);
   check("rapid sweep reinserts easy high-uncertainty cards", shouldReinsertReviewedCard(card(0.651), "easy", { mode: "rapid_sweep" }), true);
