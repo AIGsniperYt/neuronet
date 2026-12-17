@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -46,7 +46,7 @@ on:
       - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management]
     paths:
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
@@ -123,6 +123,7 @@ jobs:
           node --input-type=module --check < src/tools/learningTargetPrerequisitePolicy.js
           node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
           node --input-type=module --check < tests/learningTargetPrerequisitePolicy.mjs
+          node --input-type=module --check < tests/learningTargetPrerequisiteEligibility.mjs
           node --check tests/learning-target-prerequisite-storage.test.mjs
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
