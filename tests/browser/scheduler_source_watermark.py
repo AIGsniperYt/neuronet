@@ -451,9 +451,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           const tomorrowDate = new Date(Date.UTC(
             todayParts.year, todayParts.month - 1, todayParts.day + 1, 12
           ));
-          const dateKey = new Intl.DateTimeFormat("en-CA", {
-            timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit"
-          }).format(tomorrowDate);
+          const dateKey = tomorrowDate.toISOString().slice(0, 10);
           const weekday = ({
             Sun: 0, Mon: 1, Tue: 2, Wed: 3,
             Thu: 4, Fri: 5, Sat: 6
