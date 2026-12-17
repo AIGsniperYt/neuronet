@@ -1217,7 +1217,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
   }
 
-  function readCriterionEditor() {
+  function readCriterionEditor({ includeEmpty = false } = {}) {
     if (!el.criteria) return [];
     return [...el.criteria.querySelectorAll("[data-criterion-row]")].map((row) => {
       const input = (selector) => row.querySelector(selector)?.value || "";
@@ -1232,7 +1232,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         groupType: input("[data-criterion-group-type]") || "independent",
         ruleText: input("[data-criterion-rule]").trim()
       };
-    }).filter((criterion) => criterion.text);
+    }).filter((criterion) => includeEmpty || criterion.text);
   }
 
   function renderCriterionEditor(criteria = [], parts = []) {
@@ -1471,7 +1471,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       if (rows.length) rows[rows.length - 1].querySelector("[data-part-prompt]")?.focus();
     }
     if (event.target.closest("[data-add-criterion]")) {
-      const current = readCriterionEditor();
+      const current = readCriterionEditor({ includeEmpty: true });
       current.push({ id: crypto.randomUUID(), groupType: "independent" });
       renderCriterionEditor(current, readPartEditor());
       const rows = el.criteria.querySelectorAll("[data-criterion-row]");
