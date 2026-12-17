@@ -653,6 +653,7 @@ export function createSchedulerPlanRevisionManifest({
     deferred: normalizedDeferred,
     unestimated: normalizedUnestimated,
     revisionReservations: normalizedRevisionReservations,
-    replanTriggers: normalizedReplanTriggers
+    replanTriggers: normalizedReplanTriggers,
+    sourceWatermarks: normalizedSourceWatermarks
   };
 }
