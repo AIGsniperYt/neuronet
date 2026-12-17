@@ -356,7 +356,9 @@ export function buildExamQuestionCandidates({
       ? durationNumber
       : null;
     const reasonText = reasons.map((reason) => reason.label).join("; ");
+    const coverageTopicIds = [...questionIdsForScope(question).topicIds].sort();
     candidates.push({
+      coverageTopicIds,
       id: "exam-question:" + id,
       kind: "exam-question",
       futureObligation: isFutureObligation,
@@ -380,6 +382,7 @@ export function buildExamQuestionCandidates({
           paperIds: [...selectedScope.paperIds]
         },
         questionVersion,
+        coverageTopicIds,
         attemptCount: questionAttempts.length,
         currentVersionAttemptCount: signals.currentVersionAttempts.length,
         recentScoreRatio: signals.recentScoreRatio,
