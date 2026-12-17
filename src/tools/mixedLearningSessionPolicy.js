@@ -1195,7 +1195,7 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 5,
+    policyVersion: 6,
     priorityResolution: {
       version: 2,
       method: targetPriority ? "shared-target-action-priority" : "within-activity-percentile-fallback",
