@@ -58,8 +58,14 @@ function sanitizeMetadata(value, key = "", depth = 0) {
   return undefined;
 }
 
+function safePolicyCode(value) {
+  const code = String(value ?? "").trim();
+  return /^[a-z0-9][a-z0-9._:-]{0,95}$/i.test(code) ? code : null;
+}
+
 function projectSession(session) {
   const items = Array.isArray(session?.items) ? session.items : [];
+  const obligations = Array.isArray(session?.futureObligations) ? session.futureObligations : [];
   return {
     id: String(session?.id || ""),
     status: String(session?.status || ""),
@@ -72,28 +78,120 @@ function projectSession(session) {
     repairCursor: Number(session?.repairCursor) || 0,
     repairQueue: (Array.isArray(session?.repairQueue) ? session.repairQueue : [])
       .map((id) => String(id || "")).filter(Boolean),
-    futureObligations: (Array.isArray(session?.futureObligations) ? session.futureObligations : [])
-      .map((item) => ({
-        id: String(item?.id || item?.itemId || ""),
-        source: String(item?.source || item?.activity || ""),
-        status: String(item?.status || "")
-      })),
-    items: items.map((item) => ({
+    futureObligations: obligations.map((item) => ({
+      itemId: String(item?.itemId || item?.id || ""),
+      activity: String(item?.activity || item?.source || ""),
+      reasonCode: safePolicyCode(item?.reason),
+      targetId: String(item?.learningTargetId || ""),
+      triggerId: String(item?.reactivationTriggerId || ""),
+      obligationId: String(item?.reactivationObligationId || ""),
+      dimension: safePolicyCode(item?.dimension),
+      source: safePolicyCode(item?.source)
+    })).sort((left, right) =>
+      left.itemId.localeCompare(right.itemId) ||
+      left.obligationId.localeCompare(right.obligationId) ||
+      String(left.reasonCode || "").localeCompare(String(right.reasonCode || ""))
+    ),
+    items: items.map((item) => {
+      const attempts = item?.repairAttempts;
+      const repairAttemptCount = Number.isSafeInteger(attempts) && attempts >= 0
+        ? attempts
+        : Array.isArray(attempts) ? attempts.length : 0;
+      return {
+        id: String(item?.id || ""),
+        activity: String(item?.activity || ""),
+        firstPassAt: Number(item?.firstPass?.occurredAt) || null,
+        firstPassOutcome: item?.firstPass?.outcome == null
+          ? null
+          : String(item.firstPass.outcome),
+        firstPassConfidence: item?.firstPass?.confidence == null
+          ? null
+          : Number(item.firstPass.confidence),
+        firstPassUncertainty: item?.firstPass?.uncertainty == null
+          ? null
+          : Number(item.firstPass.uncertainty),
+        firstPassNeedsRepair: item?.firstPass?.needsRepair === true,
+        repairStatus: String(item?.repairStatus || ""),
+        repairReasonCodes: (Array.isArray(item?.repairReasons) ? item.repairReasons : [])
+          .map(safePolicyCode).filter(Boolean).sort(),
+        repairAttemptCount,
+        repairResolvedAt: Number(item?.repairResolvedAt) || null
+      };
+    })
+  };
+}
+
+function projectTask(record) {
+  const checklist = Array.isArray(record?.checklist) ? record.checklist : [];
+  const done = record?.done === true;
+  return {
+    id: String(record?.id || ""),
+    done,
+    // Completed tasks still contribute confirmed effort samples to other open
+    // tasks, but their old deadline and importance no longer affect selection.
+    ...(done ? {} : {
+      dueDate: String(record?.dueDate || ""),
+      importance: normalizeTaskImportanceForWatermark(record?.importance),
+      subjectId: String(record?.subjectId || ""),
+      subject: String(record?.subject || "")
+    }),
+    checklist: checklist.map((item) => ({
       id: String(item?.id || ""),
-      activity: String(item?.activity || ""),
-      firstPassAt: Number(item?.firstPass?.occurredAt) || null,
-      firstPassOutcome: item?.firstPass?.outcome == null
-        ? null
-        : String(item.firstPass.outcome),
-      firstPassConfidence: item?.firstPass?.confidence == null
-        ? null
-        : Number(item.firstPass.confidence),
-      firstPassNeedsRepair: item?.firstPass?.needsRepair === true,
-      repairAttemptCount: Array.isArray(item?.repairAttempts)
-        ? item.repairAttempts.length
-        : 0,
-      repairResolvedAt: Number(item?.repairResolvedAt) || null
-    }))
+      done: item?.done === true,
+      effortGroupKey: String(item?.effortGroupKey || ""),
+      workIntervals: (Array.isArray(item?.workIntervals) ? item.workIntervals : [])
+        .map((interval) => ({
+          status: String(interval?.status || ""),
+          confirmedDurationMs: Number(interval?.confirmedDurationMs) || null
+        }))
+    })).sort((left, right) => left.id.localeCompare(right.id)),
+    suggestionResponses: done ? [] :
+      (Array.isArray(record?.schedulerSuggestionEvents) ? record.schedulerSuggestionEvents : [])
+        .map((event) => ({
+          type: safePolicyCode(event?.type),
+          localDate: String(event?.localDate || ""),
+          at: Number(event?.at) || 0
+        }))
+        .sort((left, right) =>
+          left.at - right.at || String(left.type || "").localeCompare(String(right.type || ""))
+        )
+  };
+}
+
+function normalizeTaskImportanceForWatermark(value) {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+  }
+  if (typeof value !== "string" || !/^[1-5]$/.test(value.trim())) return null;
+  return Number(value.trim());
+}
+
+function projectCommitment(record) {
+  const recurrence = record?.recurrence || {};
+  const completions = record?.completions && typeof record.completions === "object"
+    ? record.completions
+    : {};
+  const occurrenceStates = Object.keys(completions).sort().map((dateKey) => {
+    const entry = completions[dateKey] || {};
+    return {
+      dateKey,
+      state: entry.skipped === true ? "skipped" :
+        Number(entry.completedAt) > 0 ? "done" : "due"
+    };
+  });
+  return {
+    id: String(record?.id || ""),
+    archived: Boolean(record?.archivedAt),
+    subjectId: String(record?.subjectId || ""),
+    subject: String(record?.subject || ""),
+    recurrence: {
+      frequency: String(recurrence.frequency || ""),
+      weekdays: [...new Set((Array.isArray(recurrence.weekdays) ? recurrence.weekdays : [])
+        .map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b),
+      startDate: String(recurrence.startDate || ""),
+      endDate: String(recurrence.endDate || "")
+    },
+    occurrenceStates
   };
 }
 
@@ -144,6 +242,8 @@ function projectLearnerProfile(record) {
 function markerFor(store, record) {
   if (store === "learningSessions") return projectSession(record);
   if (store === "learnerProfiles") return projectLearnerProfile(record);
+  if (store === "tasks") return projectTask(record);
+  if (store === "commitments") return projectCommitment(record);
   return sanitizeMetadata(record);
 }
 
