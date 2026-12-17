@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -33,6 +33,7 @@ on:
       - "src/tools/learningTargetEvidence.js"
       - "src/tools/learningTargetPriorityPolicy.js"
       - "src/tools/learningTargetLifecyclePolicy.js"
+      - "src/tools/learningTargetPrerequisitePolicy.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
@@ -45,7 +46,7 @@ on:
       - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence]
     paths:
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
