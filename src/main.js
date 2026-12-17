@@ -328,6 +328,7 @@ const tools = {
       saveSchedulerPlanRevision,
       getAllLearningTargets,
       getAllPracticeTargetLinks,
+      getAllLearningTargetPrerequisites,
       getLearningSession,
       saveLearningSession,
       getLearnerProfile,
