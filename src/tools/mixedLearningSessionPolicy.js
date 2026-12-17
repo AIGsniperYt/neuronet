@@ -1227,10 +1227,11 @@ export function buildMixedLearningSessionPlan({
       memory: selectedMemoryCandidates.length,
       examQuestions: examCandidates.length,
       scheduled: candidates.length,
-      unestimated: memory.unestimated.length + exam.unestimated.length +
-        todoEssentialWorkload.candidateCount + commitmentWorkload.dueTodayCount,
+      unestimated: classifiedUnestimatedCandidates.length,
       todoEssentialSignals: todoEssentialWorkload.candidateCount,
-      todoEssentialUnestimated: todoEssentialWorkload.candidateCount,
+      todoEssentialUnestimated: classifiedUnestimatedCandidates.filter((item) =>
+        item.activity === "todo-task" && item.essential === true
+      ).length,
       commitmentOccurrencesDueToday: commitmentWorkload.dueTodayCount,
       commitmentOccurrencesCompletedToday: commitmentWorkload.completedTodayCount,
       commitmentOccurrencesSkippedToday: commitmentWorkload.skippedTodayCount,
