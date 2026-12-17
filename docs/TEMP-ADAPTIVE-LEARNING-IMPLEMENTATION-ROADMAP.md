@@ -1217,7 +1217,7 @@ The release boundary is unchanged: frontend PR #24 remains open/draft, backend P
 
 ## 2026-12-17 — standalone Scheduler plan revisions and adversarial integrity
 
-**Application/test code head:** `f195554147c582c7b28c3ec5b49a52df62e717f5` on `test/memory-policy-regression-baseline`, frontend draft PR #24. Frontend workflow #49989739669 and Qt workflow #49989739549 were still running at this checkpoint; do not claim a green frontend exact-head result until those runs complete. Backend PR #10 workflow #49989600098 passed on `4c7bbb558c8465372a179be86cbeef02ea3bf57f`.
+**Application/test code head:** `c3707620d4bc69b481130188c23a3cd315fff30c` on `test/memory-policy-regression-baseline`, frontend draft PR #24. Frontend workflow #49989739669 and Qt workflow #49989739549 were still running at this checkpoint; do not claim a green frontend exact-head result until those runs complete. Backend PR #10 workflow #49989600098 passed on `4c7bbb558c8465372a179be86cbeef02ea3bf57f`; Qt workflow #49989739549 passed Ubuntu 24.04 and 26.04. The previous frontend run passed the zero-dependency policy runner (1,318 assertions, zero failures), but browser acceptance exposed the now-fixed unplaced-session/deferred-summary case. The corrected frontend run #49990488880 was running on the updated PR when this roadmap checkpoint was written; do not mark browser CI green until it completes.
 
 ### Date-specific future-day planning
 
