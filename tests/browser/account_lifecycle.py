@@ -815,7 +815,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     )
     plan_text = await page.locator("#schedulerPlanList").inner_text()
     assert "Due Memory review" in plan_text, plan_text
-    assert "Relative priority" in plan_text, plan_text
+    assert "Shared priority" in plan_text or "Cross-activity rank" in plan_text, plan_text
     plan_summary = await page.locator("#schedulerPlanSummary").inner_text()
     assert "capacity anchored to 4 observed days" in plan_summary, plan_summary
     assert "Discretionary" in plan_text or "Essential" in plan_text, plan_text
