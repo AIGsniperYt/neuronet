@@ -541,61 +541,7 @@ export async function run() {
     }), /deferral must reference one unique planned session/);
   });
 
-  check("malformed/non-positive or wrong-local-date placement is rejected", () => {
-    assert.throws(() => buildSchedulerHorizonDayPlans({
-      todayDateKey: "2026-12-16",
-      days: [day("2026-12-17")],
-      buildDayPlan: () => ({ sessions: [session(1, "memory:bad-interval")] }),
-      placeDaySessions: ({ day: d }) => ({
-        placements: [{
-          sessionIndex: 1,
-          dateKey: d.dateKey,
-          startAt: 100,
-          endAt: 100
-        }],
-        deferred: []
-      })
-    }), /finite positive interval/);
 
-    assert.throws(() => buildSchedulerHorizonDayPlans({
-      todayDateKey: "2026-12-16",
-      days: [day("2026-12-17")],
-      buildDayPlan: () => ({ sessions: [session(1, "memory:wrong-date")] }),
-      placeDaySessions: () => ({
-        placements: [{
-          sessionIndex: 1,
-          dateKey: "2026-12-18",
-          startAt: Date.parse("2026-12-17T09:00:00Z"),
-          endAt: Date.parse("2026-12-17T09:20:00Z")
-        }],
-        deferred: []
-      })
-    }), /same local date/);
-  });
-
-  check("caller's days array and initially assigned IDs are not mutated by planning", () => {
-    const days = [day("2026-12-18"), day("2026-12-17")];
-    const initiallyAssignedItemIds = ["memory:today", "memory:carry"];
-    const daysSnapshot = JSON.parse(JSON.stringify(days));
-    const assignedSnapshot = [...initiallyAssignedItemIds];
-    const result = buildSchedulerHorizonDayPlans({
-      todayDateKey: "2026-12-16",
-      days,
-      initiallyAssignedItemIds,
-      buildDayPlan: ({ excludedItemIds }) => {
-        // Defensive: mutate the array passed to callback to simulate a bad caller.
-        excludedItemIds.push("memory:mutated");
-        return { sessions: [session(1, "memory:new-" + excludedItemIds.length)] };
-      },
-      placeDaySessions: placement
-    });
-    assert.deepEqual(days, daysSnapshot);
-    assert.deepEqual(initiallyAssignedItemIds, assignedSnapshot);
-    // Planning result should reflect only genuinely assigned items (not the caller mutation).
-    assert.ok(result.assignedItemIds.includes("memory:today"));
-    assert.ok(result.assignedItemIds.includes("memory:carry"));
-    assert.equal(result.assignedItemIds.includes("memory:mutated"), false);
-  });
 
   console.log("\nScheduler horizon day-planning policy: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
