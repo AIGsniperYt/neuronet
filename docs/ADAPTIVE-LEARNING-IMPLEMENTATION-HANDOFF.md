@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — cross-revision reservation and multi-device sequence-conflict preservation integrated; latest exact-head CI passed
+**Last updated:** 17 December 2026 — event-driven replan prompts and immutable trigger provenance implemented; exact-head CI/browser validation pending
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,19 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — cross-revision reservation and multi-device conflict preservation
+## Latest checkpoint — event-driven replanning and append-only trigger provenance (in progress)
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test code head:** `3edf618d3899f88ebfde18487b936886979f34b6` on `test/memory-policy-regression-baseline`; frontend draft PR #24. Exact-head frontend workflow [#49994773338](https://github.com/AIGsniperYt/neuronet/actions/runs/49994773338) and Qt workflow [#49994773345](https://github.com/AIGsniperYt/neuronet/actions/runs/49994773345) were queued when this handoff was updated. Do not claim this slice passes until the frontend policy/storage/browser gates complete.
+- **Trigger classifier:** new `src/tools/schedulerReplanTriggerPolicy.js` maps learning-session lifecycle changes, Memory learning evidence/content, exam-question attempts/content, Todo/checklist/deadline edits, recurring commitments, learner availability/profile edits, subject organisation, learning targets/links, Memory cards/decks/heaps/tags, quotes and cues into source-specific, human-readable reasons. It recognises established typed events that omit `detail.store` (for example `upsert-task`) and ignores unscoped legacy refresh events rather than falsely marking every view stale. Generic Memory node writes now include `store: "nodes"` in their DB-change events.
+- **Learner-facing behaviour:** while Scheduler is open, a relevant source change produces a visible stale-plan notice and an explicit **Build updated plan** action. It never silently alters an already-presented plan. Before rebuilding, Scheduler reloads canonical records and creates a new append-only revision. The new manifest stores the exact trigger source/type/reason/record IDs/time and policy version. Existing revision IDs and snapshots remain unchanged.
+- **Self-trigger guard:** the first persistence event for each newly generated session is consumed once, so a plan's own initial session inserts do not immediately mark that plan stale. Later session lifecycle changes remain actionable.
+- **Tests added:** `tests/schedulerReplanTriggerPolicy.mjs` covers source classification, old typed events without store metadata, remote changes, unknown/unscoped changes and one-time suppression of initial plan-session inserts. Manifest and IndexedDB storage tests validate detached trigger provenance and persistence. `tests/browser/scheduler_replanning.py` seeds a saved plan, changes a Todo, checks the stale notice, rebuilds explicitly, then checks the previous revision still exists and the new revision contains the Todo trigger. The workflow now runs this browser test.
+- **Known boundary (do not mark the full checklist item complete yet):** event notifications are observed while the Scheduler view is mounted. A learner may complete/mark/change work in another tool while Scheduler is not mounted; durable stale detection on the next Scheduler opening still needs source watermarks or an equivalent comparison against the saved revision. That is the next slice after this event-driven layer passes exact-head CI.
+- **Release boundary:** frontend PR #24 and backend PR #10 remain open/draft/unmerged. `main` is unchanged. No deployment or live cloud round-trip is claimed.
+
+## Previous checkpoint — cross-revision reservation and multi-device conflict preservation
 
 **Checkpoint date:** 17 December 2026.
 
