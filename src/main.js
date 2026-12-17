@@ -237,6 +237,7 @@ const tools = {
       setSubjectLevel,
       getAllExamQuestions,
       getAllExamQuestionAttempts,
+      getAllExamQuestionMarkingRevisions,
       escapeHtml,
       activityToast
     }, context)
