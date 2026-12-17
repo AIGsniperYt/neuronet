@@ -418,11 +418,14 @@ export function createSchedulerPlanRevisionManifest({
     };
   });
 
+  const placedItemIds = new Set(normalizedSessions
+    .filter((entry) => entry.slot)
+    .flatMap((entry) => entry.itemIds));
   const deferredItemIds = new Set();
   for (const entry of normalizedDeferred) {
     for (const itemId of entry.itemIds) {
-      if (seenItemIds.has(itemId)) {
-        throw new RangeError("A revision cannot mark an assigned session item as deferred: " + itemId);
+      if (placedItemIds.has(itemId)) {
+        throw new RangeError("A revision item cannot be deferred when assigned to a placed session: " + itemId);
       }
       deferredItemIds.add(itemId);
     }
@@ -432,8 +435,11 @@ export function createSchedulerPlanRevisionManifest({
   for (const entry of normalizedUnestimated) {
     const itemId = String(entry?.id ?? entry?.sourceId ?? "").trim();
     if (!itemId) continue;
-    if (seenItemIds.has(itemId) || deferredItemIds.has(itemId)) {
-      throw new RangeError("A revision cannot mark an assigned or deferred item as unestimated: " + itemId);
+    if (seenItemIds.has(itemId)) {
+      throw new RangeError("A revision item assigned to a session cannot also be marked unestimated: " + itemId);
+    }
+    if (deferredItemIds.has(itemId)) {
+      throw new RangeError("A revision item cannot be both deferred and unestimated: " + itemId);
     }
     if (unestimatedItemIds.has(itemId)) {
       throw new RangeError("A revision cannot repeat an unestimated item ID: " + itemId);
