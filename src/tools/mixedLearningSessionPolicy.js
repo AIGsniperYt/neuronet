@@ -624,7 +624,14 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
             : "No current due signal is recorded for this item."
         }
       ];
-      priorityScore = factors.reduce((sum, item) => sum + item.contribution, 0);
+      const explicitSignalScore = factors.reduce((sum, item) => sum + item.contribution, 0);
+      // Keep the harmonized activity-native rank as the fallback when no
+      // explicit learner/obligation/due signal applies. The shared resolver
+      // remains active for unmapped candidates without flattening ordinary
+      // Memory and exam candidates to an artificial zero score.
+      priorityScore = explicitSignalScore > 0
+        ? explicitSignalScore
+        : finiteScore(candidate.priorityScore);
     }
 
     const targetIds = [...new Set(matches.map((item) => item.targetId))].sort();
