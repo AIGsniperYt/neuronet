@@ -152,6 +152,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     addTask,
     getAllCommitments,
     getTimerHistory,
+    subscribeTimer,
     getAllExamQuestions,
     getAllExamQuestionAttempts,
     getAllLearningEvidence,
@@ -241,14 +242,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     currentSessionId: null,
     latestPlan: null,
     pendingReplanTriggers: [],
-    remoteSourceRefreshPending: false,
-    refreshingRemoteSources: false,
+    sourceRefreshPending: false,
+    refreshingSourceState: false,
     expectedInitialSessionSaveIds: new Set(),
     replanTriggerSequence: 0,
     buildingPlan: false,
     disposed: false
   };
   let statusClearTimer = null;
+  let unsubscribeTimer = null;
 
   const escapeHtml = (value) => String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -397,31 +399,39 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.replanBuild) el.replanBuild.disabled = state.buildingPlan || !visible;
   }
 
-  async function refreshReplanAfterRemoteSync() {
+  async function refreshReplanAfterExternalSourceRefresh() {
     if (state.disposed) return;
-    state.remoteSourceRefreshPending = true;
-    if (state.buildingPlan || state.refreshingRemoteSources) return;
+    state.sourceRefreshPending = true;
+    if (state.buildingPlan || state.refreshingSourceState) return;
 
-    state.refreshingRemoteSources = true;
+    state.refreshingSourceState = true;
     try {
-      while (state.remoteSourceRefreshPending && !state.disposed && !state.buildingPlan) {
-        state.remoteSourceRefreshPending = false;
+      while (state.sourceRefreshPending && !state.disposed && !state.buildingPlan) {
+        state.sourceRefreshPending = false;
         await loadData();
       }
     } catch (error) {
       setStatus("Scheduler could not refresh source evidence after cloud sync: " + error.message, true);
     } finally {
-      state.refreshingRemoteSources = false;
-      if (state.remoteSourceRefreshPending && !state.buildingPlan && !state.disposed) {
-        void refreshReplanAfterRemoteSync();
+      state.refreshingSourceState = false;
+      if (state.sourceRefreshPending && !state.buildingPlan && !state.disposed) {
+        void refreshReplanAfterExternalSourceRefresh();
       }
     }
+  }
+
+  function handleSchedulerTimerChange(_timerState, event = {}) {
+    if (state.disposed) return;
+    // Timer ticks and preference changes are not learning-time evidence.
+    // Stop/finish/clear and cross-tab sync can change the history snapshot.
+    if (!["finish", "change", "sync"].includes(String(event?.type || ""))) return;
+    void refreshReplanAfterExternalSourceRefresh();
   }
 
   function handleSchedulerDBChange(event) {
     if (state.disposed) return;
     if (isSchedulerRemoteSourceRefresh(event?.detail)) {
-      void refreshReplanAfterRemoteSync();
+      void refreshReplanAfterExternalSourceRefresh();
       return;
     }
     let trigger;
@@ -465,7 +475,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.expectedInitialSessionSaveIds.clear();
       if (el.build) el.build.disabled = previousBuildButtonDisabled;
       renderReplanNotice();
-      if (state.remoteSourceRefreshPending) await refreshReplanAfterRemoteSync();
+      if (state.sourceRefreshPending) await refreshReplanAfterExternalSourceRefresh();
     }
   }
 
@@ -3456,9 +3466,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     setStatus(error.message || "Could not load Scheduler.", true);
   }
 
+  if (typeof subscribeTimer === "function") {
+    unsubscribeTimer = subscribeTimer(handleSchedulerTimerChange);
+  }
+
   window.__neuronetSchedulerCleanup = () => {
     state.disposed = true;
     document.removeEventListener("db-change", handleSchedulerDBChange);
+    if (typeof unsubscribeTimer === "function") {
+      unsubscribeTimer();
+      unsubscribeTimer = null;
+    }
     if (statusClearTimer) clearTimeout(statusClearTimer);
   };
 }
