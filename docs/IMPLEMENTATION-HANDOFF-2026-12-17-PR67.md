@@ -5,8 +5,8 @@
 - Repository: `AIGsniperYt/neuronet`
 - Active branch: `feature/typed-prerequisite-persistence`
 - Active PR: [#67 — persist typed target prerequisites](https://github.com/AIGsniperYt/neuronet/pull/67)
-- Current branch head after documentation updates: `374a3e519cddfa8f8737e889c5559cc60dc32295`.
-- Exact application/test code head validated by CI: `59e2ab093136e899b884522271ec9d2e86c3efe5` (the later commit changed only this handoff document).
+- Current PR head at this handoff snapshot: `e6cde41d557d38d71d578a0cd031b5fe9bdb76cd`.
+- Exact application/test code head validated by full CI: `a0167cc8e6f2a9fb853f0d3aaecc924828982e36` (the subsequent commit changed only documentation).
 - Base: PR #57 branch `feature/typed-learning-prerequisites-current` at `a8b4c9282192d1c3ebe46b6a296710b08ace63ed`
 - PR #67 is draft. No PR has been merged and no deployment has been made.
 
@@ -30,12 +30,12 @@ Owner-run on this branch before the five assertion corrections:
 - `node tests/run.mjs`: 1,383 assertions passed, 0 failed.
 - `node --test tests/*.test.mjs`: initially failed because five existing storage tests still asserted DB version 26 after the migration to 27. The five assertions have been updated.
 
-GitHub Actions run for exact head `59e2ab093136e899b884522271ec9d2e86c3efe5`:
+GitHub Actions run for exact application/test head `a0167cc8e6f2a9fb853f0d3aaecc924828982e36`:
 - Syntax check: passed.
 - Zero-dependency harness: passed.
 - Full IndexedDB suite: passed.
 - Browser acceptance: all six configured browser journeys passed.
-- Run: https://github.com/AIGsniperYt/neuronet/actions/runs/50142198136
+- Run: https://github.com/AIGsniperYt/neuronet/actions/runs/50143204956
 
 ## Cross-repository cloud-sync contract
 
