@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — Scheduler replanning now detects local, off-screen and remote-sync source changes; exact-head browser/frontend and Qt CI passed
+**Last updated:** 17 December 2026 — Scheduler replanning now covers local, off-screen, remote-sync and Timer-history changes with no-churn profile handling; exact-head CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,20 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — remote-sync-aware Scheduler replanning
+## Latest checkpoint — Scheduler trigger reconciliation, Timer history and availability no-churn
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test head:** `7f12555b9107bef588626b2e4ed4dbd3460363b3` on `test/memory-policy-regression-baseline`; frontend draft PR #24 remains open/draft/unmerged.
+- **Timer-history observation:** Scheduler subscribes to the timer store passed from `src/main.js`. It observes finish/change/cross-tab sync notifications, compares the current normalized history with the snapshot loaded by Scheduler, and reloads source state only when history actually changed. Ordinary ticks, timer starts, labels and preference-only changes do not trigger full source refresh. The subscription is removed on Scheduler cleanup.
+- **Learner-profile no-churn:** the profile watermark now fingerprints only the Scheduler-relevant availability contract: IANA time zone, weekly windows and confirmed fixed events including local times and DST disambiguation. Profile timestamps and unrelated learner preferences are excluded. A profile database event causes a watermark comparison; it does not blindly stale the plan.
+- **Build reconciliation:** after an explicit rebuild commits a new immutable revision, Scheduler reloads canonical sources and reconciles queued trigger categories against the newest saved revision's source watermarks. Triggers whose source is now represented by the newly saved revision are cleared; a different source change that arrived during the build remains queued. This prevents a duplicate/late notification from leaving the just-rebuilt plan stale.
+- **Browser acceptance:** `tests/browser/scheduler_source_watermark.py` now covers local off-screen Todo changes; remote Todo application through `applyRemoteSyncChanges()` while Scheduler is open; cross-tab Timer history update; unrelated profile preference changes that must not prompt; and a real weekly availability-window change that must prompt, append a new revision, preserve the earlier watermark and clear the notice once the new source snapshot is saved.
+- **Test-fixture correction:** an earlier version of the availability browser test created a Monday-only window while CI was running on Thursday. The Scheduler correctly refused to plan because no declared availability remained that day. The fixture now declares a full-day window on the current Europe/London weekday. This was a test-fixture defect, not a relaxation of the Scheduler's fail-closed availability rule.
+- **Exact-head verification:** frontend workflow [#50001097701](https://github.com/AIGsniperYt/neuronet/actions/runs/50001097701) passed at head `7f12555b9107bef588626b2e4ed4dbd3460363b3`: **1,356 assertions, 0 failures**; IndexedDB recovery/storage **94/94**; horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan trigger **13/13**; source watermark **8/8**; all six authenticated browser scripts passed. Qt workflow [#50001097680](https://github.com/AIGsniperYt/neuronet/actions/runs/50001097680) passed Debian package builds on Ubuntu 24.04 and 26.04.
+- **Release boundary / outstanding owner decision:** frontend PR #24 and backend PR #10 remain open/draft/unmerged. The previously recorded test-only commit on `main` (`4fdaccb0d757ee211da763cb3e33dea3d310c6a9`) remains untouched pending owner approval. Its Pages workflow #49997486127 ran from that push and deployed an artifact; its log said “No showcase changes,” the showcase branch was unchanged, and the accidental commit contained only the test file. No revert has been performed.
+
+## Previous checkpoint — remote-sync-aware Scheduler replanning
 
 **Checkpoint date:** 17 December 2026.
 
