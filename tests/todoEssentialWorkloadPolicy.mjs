@@ -151,7 +151,7 @@ export async function run() {
       sessionTargetMs: 15 * minute,
       now
     });
-    assert.equal(result.policyVersion, 6);
+    assert.equal(result.policyVersion, 7);
     assert.equal(result.todoEssentialWorkload.candidateCount, 2);
     assert.equal(result.candidateCounts.todoEssentialSignals, 2);
     assert.equal(result.candidateCounts.essential, 2);
