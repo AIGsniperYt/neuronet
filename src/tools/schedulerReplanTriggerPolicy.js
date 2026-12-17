@@ -9,6 +9,7 @@ const STORE_REASONS = Object.freeze({
   learningTargets: "A learning target changed.",
   learningTargetLinks: "A learning-target association changed.",
   learnerProfiles: "Availability or learner settings changed.",
+  subjects: "Subject organisation or identity changed.",
   tasks: "A Todo task, checklist or deadline changed.",
   commitments: "A recurring commitment changed.",
   cards: "Memory card content or review state changed.",
