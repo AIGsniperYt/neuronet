@@ -213,7 +213,8 @@ export async function run() {
         deferredItemIds: ["memory:card-b"],
         unestimatedItemIds: ["todo:task-a"],
         workload: { selectedTargetMs: 30 * minute },
-        availability: { declared: true, hardAvailableMs: 60 * minute }
+        availability: { declared: true, hardAvailableMs: 60 * minute,
+          freeIntervals: [{ startAt: 1000, endAt: 1000 + 60 * minute }] }
       }],
       sessions: [{
         sessionId: "session-a",
@@ -259,11 +260,32 @@ export async function run() {
     }), /positive safe integer/);
   });
 
+  check("plan revision manifest requires session slots to fit confirmed free intervals", () => {
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      id: "revision-slot-window", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
+      createdAt: 100, todayDateKey: "2026-12-16", horizonEndDateKey: "2026-12-22",
+      timeZone: "Europe/London",
+      dayPlans: [{
+        dateKey: "2026-12-17",
+        availability: { declared: true, resolutionBlocked: false,
+          freeIntervals: [{ startAt: 1000, endAt: 1000 + 20 * minute }] }
+      }],
+      sessions: [{ sessionId: "session-outside-window", sessionIndex: 1, dateKey: "2026-12-17",
+        itemIds: ["memory:outside"], estimatedStudyMs: 20 * minute,
+        slot: { startAt: 1000 + 30 * minute, endAt: 1000 + 50 * minute } }]
+    }), /confirmed availability window/);
+  });
+
   check("plan revision manifest rejects duplicate indexes, overlapping slots and invalid deferred dates", () => {
     const base = {
       id: "revision-invariants", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
       createdAt: 100, todayDateKey: "2026-12-16", horizonEndDateKey: "2026-12-22",
       timeZone: "Europe/London",
+      dayPlans: [{
+        dateKey: "2026-12-17",
+        availability: { declared: true, resolutionBlocked: false,
+          freeIntervals: [{ startAt: 1000, endAt: 1000 + 60 * minute }] }
+      }],
       sessions: [
         { sessionId: "session-a", sessionIndex: 1, dateKey: "2026-12-17",
           itemIds: ["memory:a"], estimatedStudyMs: 20 * minute,
