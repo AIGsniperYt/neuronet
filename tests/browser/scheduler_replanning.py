@@ -513,7 +513,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
             sourceSessionIds: planned[0]?.context?.planning?.futureObligationSummary?.unresolved
               ?.find((item) => item.itemId === "memory:future-obligation-card")?.sourceSessionIds || [],
             scheduledTargetCount: planned.reduce((count, session) => count +
-              (session.items || []).filter((item) => item.id === "future-obligation-card").length, 0)
+              (session.items || []).filter((item) => item.id === "memory:future-obligation-card").length, 0)
           };
         }""",
         obligation_seed["sourceSessionId"]
