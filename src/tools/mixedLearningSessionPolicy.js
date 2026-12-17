@@ -550,6 +550,10 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
   }
 
   const actionMatchesByCandidateId = new Map();
+  const unmappedDecisionById = new Map(
+    (targetPriority.unmappedCandidateDecisions || [])
+      .map((decision) => [decision.candidateId, decision])
+  );
   for (const decision of targetPriority.decisions) {
     const actions = [
       decision.recommendedAction,
@@ -591,51 +595,18 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       : [];
 
     if (!bestMatch) {
-      const selected = candidate.userSelected === true ||
-        candidate.decisionInputs?.learnerSelected === true;
-      const future = candidate.futureObligation === true;
-      const due = candidateDueAtOrBefore(candidate, now);
-      factors = [
-        {
-          name: "userSelected",
-          value: selected,
-          weight: Number(weights.userSelected) || 0,
-          contribution: selected ? (Number(weights.userSelected) || 0) : 0,
-          reason: selected
-            ? "The learner explicitly selected this practice item."
-            : "No explicit learner selection is recorded for this item."
-        },
-        {
-          name: "futureObligation",
-          value: future,
-          weight: Number(weights.futureObligation) || 0,
-          contribution: future ? (Number(weights.futureObligation) || 0) : 0,
-          reason: future
-            ? "This item is unfinished work carried forward from an earlier session."
-            : "No unfinished-session obligation is recorded for this item."
-        },
-        {
-          name: "due",
-          value: due,
-          weight: Number(weights.due) || 0,
-          contribution: due ? (Number(weights.due) || 0) : 0,
-          reason: due
-            ? "This item is due now."
-            : "No current due signal is recorded for this item."
-        }
-      ];
-      const explicitSignalScore = factors.reduce((sum, item) => sum + item.contribution, 0);
-      // Keep the harmonized activity-native rank as the fallback when no
-      // explicit learner/obligation/due signal applies. The shared resolver
-      // remains active for unmapped candidates without flattening ordinary
-      // Memory and exam candidates to an artificial zero score.
+      const unmappedDecision = unmappedDecisionById.get(candidate.id);
+      factors = (unmappedDecision?.factors || []).map((item) => ({ ...item }));
+      const explicitSignalScore = unmappedDecision?.priorityScore ?? 0;
+      // The resolver owns selected, due and carried-forward/reactivation
+      // signals. Preserve the source policy's native rank only as a fallback
+      // when those shared signals genuinely tie at zero.
       priorityScore = explicitSignalScore > 0
         ? explicitSignalScore
         : Number(targetPriority.targetCount) === 0
           ? finiteScore(candidate.priorityScore)
           : 0;
     }
-
     const targetIds = [...new Set(matches.map((item) => item.targetId))].sort();
     const baselinePriorityScore = finiteScore(candidate.priorityScore);
     const fit = bestMatch?.action.fit ?? null;
