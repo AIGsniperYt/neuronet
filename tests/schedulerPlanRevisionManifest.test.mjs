@@ -364,7 +364,7 @@ export async function run() {
     assert.throws(() => createSchedulerPlanRevisionManifest({
       ...placedBase,
       deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-a"], reason: "not-placed" }]
-    }), /assigned to a placed session/);
+    }), /assigned session item as deferred/);
     assert.throws(() => createSchedulerPlanRevisionManifest({
       ...placedBase,
       unestimated: [{ id: "memory:card-a", activity: "memory" }]
