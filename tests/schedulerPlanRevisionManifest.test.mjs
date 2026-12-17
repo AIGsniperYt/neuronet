@@ -385,6 +385,66 @@ export async function run() {
   });
 
 
+
+  check("revision reservation snapshots are validated, persisted and deeply detached", () => {
+    const seriesKey = base().seriesKey;
+    const revisionReservations = {
+      policyVersion: 1,
+      seriesKey,
+      todayDateKey: "2026-12-16",
+      horizonEndDateKey: "2026-12-22",
+      evaluatedAt: 1234,
+      reservedSessionCount: 1,
+      reservedItemCount: 2,
+      reservations: [{
+        sessionId: "reserved-session-a",
+        revisionId: "revision-prior",
+        revisionNumber: 3,
+        status: "active",
+        dateKey: "2026-12-15",
+        itemIds: ["memory:reserved-a", "exam-question:reserved-b"],
+        reason: "active-session"
+      }],
+      reservedItemIds: ["memory:reserved-a", "exam-question:reserved-b"],
+      conflicts: []
+    };
+    const manifest = createSchedulerPlanRevisionManifest(base({ revisionReservations }));
+    revisionReservations.reservations[0].itemIds.push("memory:injected");
+    revisionReservations.reservedItemIds.push("memory:injected");
+    revisionReservations.conflicts.push({ itemId: "memory:reserved-a", sessionIds: ["x", "y"] });
+    assert.deepEqual(manifest.revisionReservations.reservations[0].itemIds, [
+      "exam-question:reserved-b", "memory:reserved-a"
+    ]);
+    assert.deepEqual(manifest.revisionReservations.reservedItemIds, [
+      "exam-question:reserved-b", "memory:reserved-a"
+    ]);
+    assert.deepEqual(manifest.revisionReservations.conflicts, []);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      revisionReservations: { ...revisionReservations, seriesKey: "other-series" }
+    })), /current Scheduler series/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      revisionReservations: {
+        ...revisionReservations,
+        seriesKey,
+        todayDateKey: "2026-12-15"
+      }
+    })), /match the current plan horizon/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      revisionReservations: {
+        ...revisionReservations,
+        seriesKey,
+        reservedItemIds: ["memory:missing"]
+      }
+    })), /exactly match the reserved session items/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      revisionReservations: {
+        ...revisionReservations,
+        seriesKey,
+        reservations: [{ ...revisionReservations.reservations[0], status: "stopped" }]
+      }
+    })), /unsupported session status/);
+  });
+
   console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);
   return { passed, failed };
 }
