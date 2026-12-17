@@ -2249,6 +2249,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           revision.seriesKey === revisionSeriesKey
             ? Math.max(maximum, Number(revision.revisionNumber) || 0)
             : maximum, 0) + 1);
+    if (revisionManifest) {
+      state.planRevisions = [
+        revisionManifest,
+        ...(state.planRevisions || []).filter((revision) => revision.id !== revisionManifest.id)
+      ];
+    }
     plan.planRevision = revisionManifest ? {
       id: revisionManifest.id,
       seriesKey: revisionManifest.seriesKey,
