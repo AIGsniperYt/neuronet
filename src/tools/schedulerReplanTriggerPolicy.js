@@ -44,17 +44,9 @@ export function classifySchedulerReplanTrigger(detail, { now = Date.now() } = {}
     throw new TypeError("Scheduler replan trigger time must be finite and non-negative.");
   }
 
-  if (detail == null) {
-    return {
-      policyVersion: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
-      store: "external",
-      type: "database-refresh",
-      reason: "The database was refreshed outside this Scheduler view.",
-      recordIds: [],
-      remote: true,
-      occurredAt
-    };
-  }
+  // Legacy unscoped refresh events do not identify a source mutation.
+  // Ignore them rather than making every dashboard/tool refresh stale a plan.
+  if (detail == null) return null;
   if (typeof detail !== "object" || Array.isArray(detail)) {
     throw new TypeError("Scheduler replan trigger detail must be an object or null.");
   }
