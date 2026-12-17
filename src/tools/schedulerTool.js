@@ -11,6 +11,7 @@ import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
+import { classifySchedulerReplanTrigger } from "./schedulerReplanTriggerPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import {
@@ -198,6 +199,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     refresh: $("schedulerRefresh"),
     export: $("schedulerExport"),
     status: $("schedulerStatus"),
+    replanNotice: $("schedulerReplanNotice"),
+    replanReasons: $("schedulerReplanReasons"),
+    replanBuild: $("schedulerReplanBuild"),
     planPanel: $("schedulerPlanPanel"),
     planSummary: $("schedulerPlanSummary"),
     planList: $("schedulerPlanList"),
@@ -229,6 +233,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     selectedSubjectId: String(context.subjectId || ""),
     currentSessionId: null,
     latestPlan: null,
+    pendingReplanTriggers: [],
+    expectedInitialSessionSaveIds: new Set(),
+    replanTriggerSequence: 0,
+    buildingPlan: false,
     disposed: false
   };
   let statusClearTimer = null;
@@ -360,6 +368,90 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ? { ...current, weeklyWindows: current.weeklyWindows.filter((item) => item.id !== recordId) }
       : { ...current, fixedEvents: current.fixedEvents.filter((item) => item.id !== recordId) };
     await persistSchedulerAvailability(next, "Scheduler time constraint removed.");
+  }
+
+  function renderReplanNotice() {
+    const reasons = [...new Set((state.pendingReplanTriggers || [])
+      .map((trigger) => String(trigger.reason || "").trim())
+      .filter(Boolean))];
+    const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
+    const hasSavedPlan = Boolean(state.latestPlan?.subjectId === subjectId) ||
+      (state.planRevisions || []).some((revision) => revision.subjectId === subjectId);
+    const visible = Boolean(hasSavedPlan && reasons.length);
+    if (el.replanNotice) el.replanNotice.hidden = !visible;
+    if (el.replanReasons) {
+      el.replanReasons.textContent = visible
+        ? reasons.slice(0, 4).join(" ") +
+          (reasons.length > 4 ? " +" + (reasons.length - 4) + " more change(s)." : "")
+        : "";
+    }
+    if (el.replanBuild) el.replanBuild.disabled = state.buildingPlan || !visible;
+  }
+
+  function handleSchedulerDBChange(event) {
+    if (state.disposed) return;
+    let trigger;
+    try {
+      trigger = classifySchedulerReplanTrigger(event?.detail ?? null);
+    } catch (error) {
+      setStatus("Scheduler could not classify a database change for replanning: " + error.message, true);
+      return;
+    }
+    if (!trigger) return;
+
+    // The first write of each newly generated session belongs to the revision
+    // currently being built. It must not immediately stale that same revision.
+    if (trigger.store === "learningSessions" &&
+        trigger.type === "upsert-learning-session" &&
+        trigger.recordIds.length &&
+        trigger.recordIds.every((id) => state.expectedInitialSessionSaveIds.has(id))) {
+      trigger.recordIds.forEach((id) => state.expectedInitialSessionSaveIds.delete(id));
+      return;
+    }
+
+    const duplicate = (state.pendingReplanTriggers || []).some((item) =>
+      item.store === trigger.store &&
+      item.type === trigger.type &&
+      JSON.stringify(item.recordIds) === JSON.stringify(trigger.recordIds)
+    );
+    if (duplicate) return;
+
+    state.pendingReplanTriggers.push({
+      ...trigger,
+      id: "scheduler-replan-" + (++state.replanTriggerSequence)
+    });
+    if (state.pendingReplanTriggers.length > 40) {
+      state.pendingReplanTriggers.splice(0, state.pendingReplanTriggers.length - 40);
+    }
+    renderReplanNotice();
+  }
+
+  async function runPlanBuild() {
+    const previousBuildButtonDisabled = Boolean(el.build?.disabled);
+    state.buildingPlan = true;
+    if (el.build) el.build.disabled = true;
+    renderReplanNotice();
+    const isReplan = state.pendingReplanTriggers.length > 0;
+    setStatus(isReplan
+      ? "Refreshing source evidence and preparing a new immutable plan revision…"
+      : "Refreshing source evidence and preparing today's learning plan…");
+    try {
+      // Reload canonical records first: a plan requested after new evidence,
+      // changed deadlines or availability must use the latest persisted data.
+      await loadData();
+      const consumedTriggers = state.pendingReplanTriggers.slice();
+      await buildPlan({ replanTriggers: consumedTriggers });
+      const consumedIds = new Set(consumedTriggers.map((trigger) => trigger.id));
+      state.pendingReplanTriggers = state.pendingReplanTriggers.filter((trigger) =>
+        !consumedIds.has(trigger.id)
+      );
+      renderReplanNotice();
+    } finally {
+      state.buildingPlan = false;
+      state.expectedInitialSessionSaveIds.clear();
+      if (el.build) el.build.disabled = previousBuildButtonDisabled;
+      renderReplanNotice();
+    }
   }
 
   function setStatus(message, isError = false) {
@@ -1746,7 +1838,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .map(([, sample]) => sample);
   }
 
-  async function buildPlan() {
+  async function buildPlan({ replanTriggers = [] } = {}) {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) throw new Error("Choose a subject before preparing sessions.");
     state.selectedSubjectId = subject.id;
@@ -2218,6 +2310,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           status: plan.sessionPlacement.status,
           daySummaries: plan.horizonDayPlans,
           revisionReservations,
+          replanTriggers,
           dayPlans: [
             {
               dateKey: todayKey,
@@ -2345,6 +2438,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       revisionSeriesKey
     );
     const manifestAnchorSessionId = sessionSaveEntries[0]?.sessionId || null;
+    state.expectedInitialSessionSaveIds = new Set(sessionSaveEntries.map((entry) => String(entry.sessionId)));
     const saved = [];
     for (const saveEntry of sessionSaveEntries) {
       const {
@@ -2685,6 +2779,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
 
     state.latestPlan = { ...plan, planId, planRevision: plan.planRevision, savedSessions: saved };
+    renderReplanNotice();
     state.sessions = await getAllLearningSessions();
     state.planRevisions = typeof getAllSchedulerPlanRevisions === "function"
       ? await getAllSchedulerPlanRevisions()
@@ -3034,6 +3129,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", () => {
     state.selectedSubjectId = el.subject.value;
+    renderReplanNotice();
   });
   el.availabilitySaveTimeZone?.addEventListener("click", async () => {
     try {
@@ -3062,13 +3158,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   });
   el.build?.addEventListener("click", async () => {
     try {
-      el.build.disabled = true;
-      setStatus("Preparing today's learning plan…");
-      await buildPlan();
+      await runPlanBuild();
     } catch (error) {
       setStatus(error.message || "Could not prepare the learning plan.", true);
-    } finally {
-      if (el.build) el.build.disabled = false;
+    }
+  });
+  el.replanBuild?.addEventListener("click", async () => {
+    try {
+      await runPlanBuild();
+    } catch (error) {
+      setStatus(error.message || "Could not prepare an updated plan.", true);
     }
   });
   el.refresh?.addEventListener("click", async () => {
@@ -3090,6 +3189,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   });
 
+  document.addEventListener("db-change", handleSchedulerDBChange);
+
   try {
     await loadData();
     if (context.sessionId) {
@@ -3104,6 +3205,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   window.__neuronetSchedulerCleanup = () => {
     state.disposed = true;
+    document.removeEventListener("db-change", handleSchedulerDBChange);
     if (statusClearTimer) clearTimeout(statusClearTimer);
   };
 }
