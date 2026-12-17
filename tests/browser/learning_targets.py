@@ -418,6 +418,62 @@ async def test_learning_target_mapping_edits_and_lifecycle(browser, base_url):
             state="visible", timeout=15_000
         )
 
+    # Explicit prerequisite management is learner-confirmed, subject-local and cycle-safe.
+    await page.locator('.lt-target-row:has-text("Membrane Transport")').click()
+    await page.wait_for_function(
+        "() => document.querySelector('#ltSelectedTitle')?.textContent === 'Membrane Transport'",
+        timeout=15_000
+    )
+    await page.locator("#ltPrerequisiteTarget").select_option(label="Osmosis")
+    await page.locator("#ltPrerequisiteDimension").select_option("retrieval")
+    await page.locator("#ltPrerequisitePhase").select_option("consolidation")
+    await page.locator("#ltPrerequisiteEnforcement").select_option("gate")
+    await page.locator("#ltPrerequisiteConfirm").check()
+    await page.locator("#ltPrerequisiteForm button[type='submit']").click()
+    await page.wait_for_function(
+        """() => {
+          const text = document.querySelector("#ltPrerequisiteList")?.innerText || "";
+          return text.includes("Requires Osmosis") && text.includes("Gate");
+        }""",
+        timeout=15_000
+    )
+    prerequisite_state = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllLearningTargetPrerequisites();
+        }"""
+    )
+    assert len(prerequisite_state) == 1, prerequisite_state
+    assert prerequisite_state[0]["prerequisiteTargetId"] != prerequisite_state[0]["dependentTargetId"], prerequisite_state
+    assert prerequisite_state[0]["dimension"] == "retrieval", prerequisite_state
+    assert prerequisite_state[0]["minimumPhase"] == "consolidation", prerequisite_state
+    assert prerequisite_state[0]["enforcement"] == "gate", prerequisite_state
+    assert prerequisite_state[0]["learnerConfirmed"] is True, prerequisite_state
+
+    # The reverse edge would form a cycle and must be rejected by the storage boundary.
+    await page.locator('.lt-target-row:has-text("Osmosis")').click()
+    await page.wait_for_function(
+        "() => document.querySelector('#ltSelectedTitle')?.textContent === 'Osmosis'",
+        timeout=15_000
+    )
+    await page.locator("#ltPrerequisiteTarget").select_option(label="Membrane Transport")
+    await page.locator("#ltPrerequisiteDimension").select_option("retrieval")
+    await page.locator("#ltPrerequisitePhase").select_option("consolidation")
+    await page.locator("#ltPrerequisiteEnforcement").select_option("gate")
+    await page.locator("#ltPrerequisiteConfirm").check()
+    await page.locator("#ltPrerequisiteForm button[type='submit']").click()
+    await page.wait_for_function(
+        "() => (document.querySelector('#ltStatus')?.innerText || '').toLowerCase().includes('cycle')",
+        timeout=15_000
+    )
+    after_cycle_attempt = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return db.getAllLearningTargetPrerequisites();
+        }"""
+    )
+    assert len(after_cycle_attempt) == 1, after_cycle_attempt
+
     await page.locator('.lt-target-row:has-text("Osmosis")').click()
     await page.wait_for_function(
         "() => document.querySelector('#ltSelectedTitle')?.textContent === 'Osmosis'",

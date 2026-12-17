@@ -162,6 +162,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     saveSchedulerPlanRevision,
     getAllLearningTargets,
     getAllPracticeTargetLinks,
+    getAllLearningTargetPrerequisites,
     saveLearningSession,
     getLearnerProfile,
     saveLearnerProfile,
@@ -237,6 +238,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     memoryEvidence: [],
     learningTargets: [],
     learningTargetLinks: [],
+    learningTargetPrerequisites: [],
     sessions: [],
     planRevisions: [],
     retentionCalibrationStates: new Map(),
@@ -638,6 +640,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const [
       subjects, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
       questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
+      learningTargetPrerequisites,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
@@ -658,6 +661,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       typeof getAllSchedulerPlanRevisions === "function" ? getAllSchedulerPlanRevisions() : Promise.resolve([]),
       getAllLearningTargets(),
       getAllPracticeTargetLinks(),
+      typeof getAllLearningTargetPrerequisites === "function"
+        ? getAllLearningTargetPrerequisites()
+        : Promise.resolve([]),
       typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
     ]);
     state.subjects = subjects || [];
@@ -676,6 +682,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.memoryEvidence = memoryEvidence || [];
     state.learningTargets = learningTargets || [];
     state.learningTargetLinks = learningTargetLinks || [];
+    state.learningTargetPrerequisites = learningTargetPrerequisites || [];
     state.sessions = sessions || [];
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
@@ -1277,6 +1284,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ] : []),
       ...(plan.replanTriggers?.length ? [
         "new revision requested after: " + [...new Set(plan.replanTriggers.map((trigger) => trigger.reason))].join(" ")
+      ] : []),
+      ...(plan.prerequisiteEligibility?.excludedCandidateCount ? [
+        plan.prerequisiteEligibility.excludedCandidateCount +
+        " candidate(s) held back by confirmed learning prerequisites"
       ] : []),
       plan.candidateCounts.scheduledItems + " items scheduled",
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
@@ -1992,7 +2003,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const createdAt = Math.max(0, Number(obligation.createdAt) || 0);
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
-        if (attempt.target?.id !== targetId || Number(attempt.occurredAt || 0) <= createdAt) return false;
+        if (String(attempt.target?.id || "") !== String(targetId) ||
+            Number(attempt.occurredAt || 0) <= createdAt) return false;
         const outcome = attempt.outcome || {};
         const awarded = Number(outcome.awardedMarks);
         const available = Number(outcome.availableMarks);
@@ -2003,12 +2015,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             ? awarded / available
             : null;
         const confidence = Number(outcome.confidence ?? attempt.confidence);
-        return ratio !== null && ratio >= 1 &&
+        return ratio !== null && ratio >= 1 && ratio <= 1 &&
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
     return state.memoryEvidence.some((attempt) =>
-      attempt.target?.id === targetId &&
+      String(attempt.target?.id || "") === String(targetId) &&
       Number(attempt.occurredAt || 0) > createdAt &&
       attempt.outcome?.grade === "easy"
     );
@@ -2039,8 +2051,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     );
     const includeExam = activityMode !== "memory-only";
     const obligationsById = new Map();
+    const satisfiedObligationKeys = new Set();
     let satisfiedCount = 0;
     let outOfScopeCount = 0;
+    const countSatisfiedObligation = (obligation, itemId) => {
+      const key = obligation.reactivationTriggerId
+        ? "reactivation:" + String(
+            obligation.reactivationObligationId || obligation.reactivationTriggerId
+          ) + ":" + itemId
+        : "item:" + itemId;
+      if (satisfiedObligationKeys.has(key)) return;
+      satisfiedObligationKeys.add(key);
+      satisfiedCount += 1;
+    };
 
     for (const session of state.sessions) {
       for (const obligation of session.futureObligations || []) {
@@ -2056,11 +2079,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
         if (obligation.reactivationTriggerId) {
           if (!activeReactivationTriggerIds.has(String(obligation.reactivationTriggerId))) {
-            satisfiedCount += 1;
+            countSatisfiedObligation(obligation, itemId);
             continue;
           }
         } else if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
-          satisfiedCount += 1;
+          countSatisfiedObligation(obligation, itemId);
           continue;
         }
 
@@ -2443,6 +2466,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         : [],
       learningTargets: state.learningTargets,
       learningTargetLinks: state.learningTargetLinks,
+      learningTargetPrerequisites: state.learningTargetPrerequisites,
       questions: eligibleQuestions,
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? examScope : {},
@@ -2569,6 +2593,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           allMemoryAnalyses: dayMemoryAnalyses,
           learningTargets: state.learningTargets,
           learningTargetLinks: state.learningTargetLinks,
+          learningTargetPrerequisites: state.learningTargetPrerequisites,
           questions: dayQuestions,
           attempts: includeExam ? state.questionAttempts : [],
           examScope: includeExam ? examScope : {},
@@ -2784,6 +2809,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               sourceAdapterSummary,
               candidateCounts: { ...plan.candidateCounts },
               selectedItemIds: plan.sessions.flatMap((session) => session.items.map((item) => String(item.id))),
+              futureObligationSummary: {
+                unresolved: futureWork.unresolved.map((item) => ({ ...item })),
+                satisfiedCount: futureWork.satisfiedCount,
+                outOfScopeCount: futureWork.outOfScopeCount
+              },
+              futureObligationItemIds: plan.sessions.flatMap((session) =>
+                session.items.filter((item) => item.futureObligation === true).map((item) => String(item.id))),
               excludedItemIds: [...revisionReservations.reservedItemIds],
               revisionReservationSummary: {
                 policyVersion: revisionReservations.policyVersion,
@@ -2819,6 +2851,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(dayPlan.candidateCounts || {}) },
               selectedItemIds: (dayPlan.sessions || []).flatMap((session) =>
                 session.items.map((item) => String(item.id))),
+              futureObligationSummary: {
+                unresolved: (dayPlan.futureWork?.unresolved || []).map((item) => ({ ...item })),
+                satisfiedCount: dayPlan.futureWork?.satisfiedCount ?? 0,
+                outOfScopeCount: dayPlan.futureWork?.outOfScopeCount ?? 0
+              },
+              futureObligationItemIds: (dayPlan.sessions || []).flatMap((session) =>
+                session.items.filter((item) => item.futureObligation === true).map((item) => String(item.id))),
               excludedItemIds: [...(dayPlan.horizonExcludedItemIds || [])],
               deferredItemIds: (dayPlan.deferred || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
@@ -3005,6 +3044,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(sessionPlan.candidateCounts || {}) },
               essentialDemandMs: sessionPlan.workloadEnvelope?.essentialDemandMs ?? 0,
               essentialFloorMs: sessionPlan.workloadEnvelope?.essentialFloorMs ?? 0,
+              essentialCandidateIds: [...(sessionPlan.workloadEnvelope?.essentialCandidateIds || [])],
+              unestimatedEssentialIds: [...(sessionPlan.workloadEnvelope?.unestimatedEssentialIds || [])],
               unmetEssentialMs: sessionPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
               recommendedTargetMs: sessionPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
               optionalStretchTargetMs: sessionPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
@@ -3118,6 +3159,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: sessionPlan.policyVersion,
             priorityResolution: { ...sessionPlan.priorityResolution },
+            prerequisiteEligibility: sessionPlan.prerequisiteEligibility
+              ? JSON.parse(JSON.stringify(sessionPlan.prerequisiteEligibility))
+              : null,
             targetPriority: sessionPlan.targetPriority ? {
               policyVersion: sessionPlan.targetPriority.policyVersion,
               executionMode: sessionPlan.targetPriority.executionMode,

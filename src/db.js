@@ -26,11 +26,12 @@ import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistMo
 import { normalizeTaskImportance } from "./tools/tasksModel.js";
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
+import { createLearningTargetPrerequisite, indexLearningTargetPrerequisites } from "./tools/learningTargetPrerequisitePolicy.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 26;
+export const DB_VERSION = 27;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -309,7 +310,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks","learningTargetPrerequisites"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -326,6 +327,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
+  "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",
   "sync-conflict-resolved"
 ]);
 
@@ -728,6 +730,14 @@ export function initDB(nameOverride = null) {
         linkStore.createIndex("relationship", "relationship", { unique: false });
         linkStore.createIndex("dimension", "dimension", { unique: false });
         linkStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningTargetPrerequisites")) {
+        const prerequisiteStore = db.createObjectStore("learningTargetPrerequisites", { keyPath: "id" });
+        prerequisiteStore.createIndex("subjectId", "subjectId", { unique: false });
+        prerequisiteStore.createIndex("prerequisiteTargetId", "prerequisiteTargetId", { unique: false });
+        prerequisiteStore.createIndex("dependentTargetId", "dependentTargetId", { unique: false });
+        prerequisiteStore.createIndex("status", "status", { unique: false });
+        prerequisiteStore.createIndex("updatedAt", "updatedAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
@@ -6337,6 +6347,14 @@ function normalizeStoredLearningTarget(input, { now = Date.now() } = {}) {
   return createLearningTargetRecord(input, { now });
 }
 
+function normalizeStoredLearningTargetPrerequisite(input, { now = Date.now() } = {}) {
+  const edge = createLearningTargetPrerequisite(input, { now });
+  if (input?.id != null && String(input.id) !== edge.id) {
+    throw new TypeError("A learning-target prerequisite ID must match its stable relationship identity.");
+  }
+  return edge;
+}
+
 function normalizeStoredPracticeTargetLink(input, { now = Date.now() } = {}) {
   const link = createPracticeTargetLink(input, { now });
   if (input?.id != null && String(input.id) !== link.id) {
@@ -6409,6 +6427,221 @@ export function getLearningTarget(id) {
     request.onerror = () => reject(request.error);
     tx.onerror = () => reject(tx.error);
   });
+}
+
+export function getAllLearningTargetPrerequisites() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve([]);
+    const tx = db.transaction("learningTargetPrerequisites", "readonly");
+    const request = tx.objectStore("learningTargetPrerequisites").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) =>
+        String(left.subjectId).localeCompare(String(right.subjectId)) ||
+        String(left.dependentTargetId).localeCompare(String(right.dependentTargetId)) ||
+        String(left.id).localeCompare(String(right.id))
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getLearningTargetPrerequisitesForTarget(targetId) {
+  const id = String(targetId || "").trim();
+  if (!id) return [];
+  const rows = await getAllLearningTargetPrerequisites();
+  return rows.filter((edge) =>
+    edge.prerequisiteTargetId === id || edge.dependentTargetId === id
+  );
+}
+
+/** Save a learner-confirmed edge only after validating the complete subject DAG. */
+export function saveLearningTargetPrerequisite(input = {}) {
+  const now = Date.now();
+  let candidate;
+  try { candidate = normalizeStoredLearningTargetPrerequisite(input, { now }); }
+  catch (error) { return Promise.reject(error); }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetPrerequisites")) {
+      return reject(new Error("Learning-target prerequisite storage is unavailable."));
+    }
+    const tx = mutationTransaction(["learningTargets", "learningTargetPrerequisites"]);
+    const targetsStore = tx.objectStore("learningTargets");
+    const prerequisitesStore = tx.objectStore("learningTargetPrerequisites");
+    const targetsRequest = targetsStore.getAll();
+    const prerequisitesRequest = prerequisitesStore.getAll();
+    let targetsReady = false;
+    let prerequisitesReady = false;
+    let previous = null;
+    let saved = null;
+    let changed = false;
+    let failure = null;
+
+    const commitWhenReady = () => {
+      if (!targetsReady || !prerequisitesReady || failure) return;
+      try {
+        const targetRows = targetsRequest.result || [];
+        previous = (prerequisitesRequest.result || []).find((edge) => edge.id === candidate.id) || null;
+        saved = normalizeStoredLearningTargetPrerequisite({
+          ...candidate,
+          createdAt: previous?.createdAt ?? candidate.createdAt,
+          updatedAt: now
+        }, { now });
+        const nextEdges = (prerequisitesRequest.result || [])
+          .filter((edge) => edge.id !== saved.id);
+        indexLearningTargetPrerequisites(targetRows, [...nextEdges, saved]);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
+          JSON.stringify({ ...saved, updatedAt: null })) {
+        saved = previous;
+        return;
+      }
+      prerequisitesStore.put(saved);
+      queueSyncUpsert(tx, "learningTargetPrerequisites", saved);
+      changed = true;
+    };
+
+    targetsRequest.onsuccess = () => { targetsReady = true; commitWhenReady(); };
+    prerequisitesRequest.onsuccess = () => { prerequisitesReady = true; commitWhenReady(); };
+    targetsRequest.onerror = prerequisitesRequest.onerror = () => {
+      failure = targetsRequest.error || prerequisitesRequest.error ||
+        new Error("Unable to validate learning-target prerequisite endpoints.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (changed) emitDBChange({
+        type: "upsert-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [saved.id]
+      });
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error ||
+      new Error("Learning-target prerequisite save was aborted."));
+  });
+}
+
+/** Remove an edge explicitly; archive is preferable when preserving learner history. */
+export function deleteLearningTargetPrerequisite(id) {
+  const edgeId = String(id || "").trim();
+  if (!edgeId) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve(false);
+    const tx = mutationTransaction("learningTargetPrerequisites");
+    const store = tx.objectStore("learningTargetPrerequisites");
+    const request = store.get(edgeId);
+    let removed = false;
+    request.onsuccess = () => {
+      if (!request.result) return;
+      store.delete(edgeId);
+      queueSyncDelete(tx, "learningTargetPrerequisites", edgeId);
+      removed = true;
+    };
+    request.onerror = () => { try { tx.abort(); } catch {} };
+    tx.oncomplete = () => {
+      if (removed) emitDBChange({
+        type: "delete-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [edgeId]
+      });
+      resolve(removed);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Learning-target prerequisite deletion was aborted."));
+  });
+}
+
+/** Atomically replace the prerequisite collection after validating all endpoints and DAG constraints. */
+export function replaceLearningTargetPrerequisiteData(prerequisites = []) {
+  let rows;
+  try {
+    rows = uniqueRecordsById(
+      prerequisites,
+      (record) => normalizeStoredLearningTargetPrerequisite(record, { now: record?.createdAt ?? 0 }),
+      "learning-target prerequisite"
+    );
+  } catch (error) { return Promise.reject(error); }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("learningTargets") ||
+        !db.objectStoreNames.contains("learningTargetPrerequisites")) {
+      return reject(new Error("Learning-target prerequisite backup storage is unavailable."));
+    }
+    const tx = mutationTransaction(["learningTargets", "learningTargetPrerequisites"]);
+    const targetsRequest = tx.objectStore("learningTargets").getAll();
+    const store = tx.objectStore("learningTargetPrerequisites");
+    const existingRequest = store.getAll();
+    let targetsReady = false;
+    let existingReady = false;
+    let failure = null;
+    const changedIds = [];
+    const deletedIds = [];
+
+    const reconcile = () => {
+      if (!targetsReady || !existingReady || failure) return;
+      try { indexLearningTargetPrerequisites(targetsRequest.result || [], rows); }
+      catch (error) { failure = error; try { tx.abort(); } catch {} return; }
+      const existing = new Map((existingRequest.result || []).map((row) => [row.id, row]));
+      const next = new Map(rows.map((row) => [row.id, row]));
+      for (const [id] of existing) {
+        if (next.has(id)) continue;
+        store.delete(id);
+        queueSyncDelete(tx, "learningTargetPrerequisites", id);
+        deletedIds.push(id);
+      }
+      for (const [id, row] of next) {
+        if (existing.has(id) && JSON.stringify(existing.get(id)) === JSON.stringify(row)) continue;
+        store.put(row);
+        queueSyncUpsert(tx, "learningTargetPrerequisites", row);
+        changedIds.push(id);
+      }
+    };
+    targetsRequest.onsuccess = () => { targetsReady = true; reconcile(); };
+    existingRequest.onsuccess = () => { existingReady = true; reconcile(); };
+    targetsRequest.onerror = existingRequest.onerror = () => {
+      failure = targetsRequest.error || existingRequest.error ||
+        new Error("Unable to inspect prerequisite backup endpoints.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (changedIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [...new Set(changedIds)]
+      });
+      if (deletedIds.length) emitDBChange({
+        type: "delete-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [...new Set(deletedIds)]
+      });
+      resolve({
+        prerequisiteCount: rows.length,
+        changedPrerequisiteCount: new Set(changedIds).size,
+        deletedPrerequisiteCount: new Set(deletedIds).size
+      });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error ||
+      new Error("Learning-target prerequisite backup replacement was aborted."));
+  });
+}
+
+/** Archive an edge without deleting its confirmation/provenance history. */
+export async function archiveLearningTargetPrerequisite(id) {
+  const edgeId = String(id || "").trim();
+  if (!edgeId) return null;
+  const existing = (await getAllLearningTargetPrerequisites()).find((edge) => edge.id === edgeId);
+  if (!existing) return null;
+  return saveLearningTargetPrerequisite({ ...existing, status: "archived" });
 }
 
 export function getAllPracticeTargetLinks() {
@@ -6707,19 +6940,31 @@ export function deleteLearningTarget(id) {
   if (!targetId) return Promise.resolve(false);
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks")) return resolve(false);
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+        !db.objectStoreNames.contains("learningTargetLinks") ||
+        !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve(false);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]);
     const targets = tx.objectStore("learningTargets");
     const links = tx.objectStore("learningTargetLinks");
+    const prerequisites = tx.objectStore("learningTargetPrerequisites");
     const targetRequest = targets.get(targetId);
     const linkRequest = links.index("targetId").getAll(targetId);
+    const prerequisiteRequest = prerequisites.getAll();
     let targetReady = false;
     let linksReady = false;
+    let prerequisitesReady = false;
     let exists = false;
     let failure = null;
 
     const removeWhenReady = () => {
-      if (!targetReady || !linksReady || failure || !exists) return;
+      if (!targetReady || !linksReady || !prerequisitesReady || failure || !exists) return;
+      const dependentEdges = (prerequisiteRequest.result || []).filter((edge) =>
+        edge.prerequisiteTargetId === targetId || edge.dependentTargetId === targetId
+      );
+      if (dependentEdges.length) {
+        failure = new Error("Cannot delete a learning target while prerequisite relationships reference it. Remove those relationships first to preserve graph integrity.");
+        try { tx.abort(); } catch {}
+        return;
+      }
       targets.delete(targetId);
       queueSyncDelete(tx, "learningTargets", targetId);
       for (const link of linkRequest.result || []) {
@@ -6732,12 +6977,11 @@ export function deleteLearningTarget(id) {
       targetReady = true;
       removeWhenReady();
     };
-    linkRequest.onsuccess = () => {
-      linksReady = true;
-      removeWhenReady();
-    };
-    targetRequest.onerror = linkRequest.onerror = () => {
-      failure = targetRequest.error || linkRequest.error || new Error("Unable to inspect learning-target records.");
+    linkRequest.onsuccess = () => { linksReady = true; removeWhenReady(); };
+    prerequisiteRequest.onsuccess = () => { prerequisitesReady = true; removeWhenReady(); };
+    targetRequest.onerror = linkRequest.onerror = prerequisiteRequest.onerror = () => {
+      failure = targetRequest.error || linkRequest.error || prerequisiteRequest.error ||
+        new Error("Unable to inspect learning-target records.");
       try { tx.abort(); } catch {}
     };
     tx.oncomplete = () => {
@@ -6763,9 +7007,10 @@ export function deleteLearningTarget(id) {
  * against targets, but historical links to now-deleted practice records are
  * retained as references rather than silently discarded.
  */
-export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
+export function replaceLearningTargetData({ targets = [], links = [], prerequisites = null } = {}) {
   let targetRows;
   let linkRows;
+  let prerequisiteRows = null;
   try {
     targetRows = uniqueRecordsById(
       targets,
@@ -6778,32 +7023,53 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
       "learning-target link"
     );
     indexLearningTargets(targetRows, linkRows);
+    if (prerequisites !== null) {
+      prerequisiteRows = uniqueRecordsById(
+        prerequisites,
+        (record) => normalizeStoredLearningTargetPrerequisite(record, { now: record?.createdAt ?? 0 }),
+        "learning-target prerequisite"
+      );
+      indexLearningTargetPrerequisites(targetRows, prerequisiteRows);
+    }
   } catch (error) {
     return Promise.reject(error);
   }
 
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks")) {
+        !db.objectStoreNames.contains("learningTargetLinks") ||
+        !db.objectStoreNames.contains("learningTargetPrerequisites")) {
       return reject(new Error("Learning-target backup storage is unavailable."));
     }
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]);
     const targetStore = tx.objectStore("learningTargets");
     const linkStore = tx.objectStore("learningTargetLinks");
+    const prerequisiteStore = tx.objectStore("learningTargetPrerequisites");
     const targetRead = targetStore.getAll();
     const linkRead = linkStore.getAll();
+    const prerequisiteRead = prerequisiteStore.getAll();
     let targetsReady = false;
     let linksReady = false;
+    let prerequisitesReady = false;
     let failure = null;
     const changedTargetIds = [];
     const changedLinkIds = [];
+    const changedPrerequisiteIds = [];
+    const deletedPrerequisiteIds = [];
 
     const reconcile = () => {
-      if (!targetsReady || !linksReady || failure) return;
+      if (!targetsReady || !linksReady || !prerequisitesReady || failure) return;
       const existingTargets = new Map((targetRead.result || []).map((row) => [row.id, row]));
       const existingLinks = new Map((linkRead.result || []).map((row) => [row.id, row]));
+      const nextPrerequisiteRows = prerequisiteRows === null
+        ? (prerequisiteRead.result || [])
+        : prerequisiteRows;
+      try { indexLearningTargetPrerequisites(targetRows, nextPrerequisiteRows); }
+      catch (error) { failure = error; try { tx.abort(); } catch {} return; }
       const nextTargets = new Map(targetRows.map((row) => [row.id, row]));
       const nextLinks = new Map(linkRows.map((row) => [row.id, row]));
+      const existingPrerequisites = new Map((prerequisiteRead.result || []).map((row) => [row.id, row]));
+      const nextPrerequisites = new Map(nextPrerequisiteRows.map((row) => [row.id, row]));
 
       for (const [id] of existingLinks) {
         if (nextLinks.has(id)) continue;
@@ -6817,6 +7083,20 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
         linkStore.put(row);
         queueSyncUpsert(tx, "learningTargetLinks", row);
         changedLinkIds.push(id);
+      }
+      if (prerequisiteRows !== null) {
+        for (const [id] of existingPrerequisites) {
+          if (nextPrerequisites.has(id)) continue;
+          prerequisiteStore.delete(id);
+          queueSyncDelete(tx, "learningTargetPrerequisites", id);
+          deletedPrerequisiteIds.push(id);
+        }
+        for (const [id, row] of nextPrerequisites) {
+          if (existingPrerequisites.has(id) && JSON.stringify(existingPrerequisites.get(id)) === JSON.stringify(row)) continue;
+          prerequisiteStore.put(row);
+          queueSyncUpsert(tx, "learningTargetPrerequisites", row);
+          changedPrerequisiteIds.push(id);
+        }
       }
       for (const [id] of existingTargets) {
         if (nextTargets.has(id)) continue;
@@ -6835,8 +7115,13 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
 
     targetRead.onsuccess = () => { targetsReady = true; reconcile(); };
     linkRead.onsuccess = () => { linksReady = true; reconcile(); };
+    prerequisiteRead.onsuccess = () => { prerequisitesReady = true; reconcile(); };
     targetRead.onerror = () => {
       failure = targetRead.error || new Error("Unable to inspect existing learning targets.");
+      try { tx.abort(); } catch {}
+    };
+    prerequisiteRead.onerror = () => {
+      failure = prerequisiteRead.error || new Error("Unable to inspect existing learning-target prerequisites.");
       try { tx.abort(); } catch {}
     };
     linkRead.onerror = () => {
@@ -6855,9 +7140,20 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
         store: "learningTargetLinks",
         ids: [...new Set(changedLinkIds)]
       });
+      if (changedPrerequisiteIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [...new Set(changedPrerequisiteIds)]
+      });
+      if (deletedPrerequisiteIds.length) emitDBChange({
+        type: "delete-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [...new Set(deletedPrerequisiteIds)]
+      });
       resolve({
         targetCount: targetRows.length,
         linkCount: linkRows.length,
+        prerequisiteCount: prerequisiteRows === null ? (prerequisiteRead.result || []).length : prerequisiteRows.length,
         changedTargetCount: new Set(changedTargetIds).size,
         changedLinkCount: new Set(changedLinkIds).size
       });
@@ -6870,17 +7166,22 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
 export function clearLearningTargetData() {
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks")) return resolve(0);
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks"]);
+        !db.objectStoreNames.contains("learningTargetLinks") ||
+        !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve(0);
+    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]);
     const targets = tx.objectStore("learningTargets");
     const links = tx.objectStore("learningTargetLinks");
+    const prerequisites = tx.objectStore("learningTargetPrerequisites");
     queueSyncClear(tx, "learningTargets", targets);
     queueSyncClear(tx, "learningTargetLinks", links);
+    queueSyncClear(tx, "learningTargetPrerequisites", prerequisites);
     targets.clear();
     links.clear();
+    prerequisites.clear();
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "learningTargets" });
       emitDBChange({ type: "clear", store: "learningTargetLinks" });
+      emitDBChange({ type: "clear", store: "learningTargetPrerequisites" });
       resolve(true);
     };
     tx.onerror = () => reject(tx.error);

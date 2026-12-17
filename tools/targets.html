@@ -66,6 +66,14 @@
     .lt-reactivation ul { margin:7px 0; padding-left:18px; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
     .lt-reactivation small { color:var(--text-muted); font-size:var(--text-xs); }
 
+    .lt-prerequisite-list { display:grid; gap:7px; }
+    .lt-prerequisite-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:9px 10px; border:1px solid var(--glass-border); border-radius:9px; }
+    .lt-prerequisite-copy { display:grid; gap:4px; min-width:0; }
+    .lt-prerequisite-copy strong { overflow-wrap:anywhere; font-size:var(--text-sm); }
+    .lt-prerequisite-copy small { color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .lt-prerequisite-form { display:grid; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--glass-border); }
+    .lt-confirm-row { display:flex; align-items:flex-start; gap:8px; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .lt-confirm-row input { margin-top:2px; }
     .lt-links-list { display:grid; gap:7px; }
     .lt-link-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 10px; border:1px solid var(--glass-border); border-radius:9px; }
     .lt-link-copy { display:grid; gap:4px; min-width:0; }
@@ -212,6 +220,52 @@
           <div class="lt-actions">
             <button type="submit" class="lt-btn primary">Confirm practice link</button>
           </div>
+        </form>
+      </section>
+
+      <section class="lt-panel">
+        <h2>Prerequisite relationships</h2>
+        <p class="lt-note">Record an explicit learning dependency. Advisory relationships inform the learner; gates prevent dependent targets entering eligible Scheduler work until the required evidence-backed phase is demonstrated. Unknown evidence does not count as completion.</p>
+        <div id="ltPrerequisiteList" class="lt-prerequisite-list"><div class="lt-empty">Select a target to inspect its prerequisites.</div></div>
+        <form id="ltPrerequisiteForm" class="lt-prerequisite-form">
+          <div class="lt-form-grid">
+            <div class="lt-field span-2">
+              <label for="ltPrerequisiteTarget">This target depends on</label>
+              <select id="ltPrerequisiteTarget" required><option value="">Choose a prerequisite target</option></select>
+            </div>
+            <div class="lt-field">
+              <label for="ltPrerequisiteDimension">Evidence dimension</label>
+              <select id="ltPrerequisiteDimension" required>
+                <option value="">Choose a dimension</option>
+                <option value="understanding">Understanding</option>
+                <option value="retrieval">Independent retrieval</option>
+                <option value="application">Application</option>
+                <option value="analysis-evaluation">Analysis and evaluation</option>
+                <option value="transfer">Transfer</option>
+                <option value="retention">Retention</option>
+                <option value="fluency">Fluency</option>
+              </select>
+            </div>
+            <div class="lt-field">
+              <label for="ltPrerequisitePhase">Minimum demonstrated phase</label>
+              <select id="ltPrerequisitePhase" required>
+                <option value="consolidation">Consolidation</option>
+                <option value="maintenance">Maintenance</option>
+              </select>
+            </div>
+            <div class="lt-field span-2">
+              <label for="ltPrerequisiteEnforcement">How should this relationship behave?</label>
+              <select id="ltPrerequisiteEnforcement">
+                <option value="advisory">Advisory — show the dependency, but don't block scheduling</option>
+                <option value="gate">Gate — block this target until the requirement is met</option>
+              </select>
+            </div>
+          </div>
+          <label class="lt-confirm-row">
+            <input id="ltPrerequisiteConfirm" type="checkbox" required>
+            <span>I confirm that this is a genuine prerequisite relationship, not merely a related topic. I understand that a gate can make this target ineligible until the required evidence exists.</span>
+          </label>
+          <div class="lt-actions"><button type="submit" class="lt-btn primary">Confirm prerequisite</button></div>
         </form>
       </section>
 

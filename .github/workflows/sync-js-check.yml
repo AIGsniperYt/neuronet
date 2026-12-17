@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates, test/session-outcome-feedback-acceptance, test/future-obligation-requeue-retirement, test/future-obligation-priority-workload]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -33,6 +33,7 @@ on:
       - "src/tools/learningTargetEvidence.js"
       - "src/tools/learningTargetPriorityPolicy.js"
       - "src/tools/learningTargetLifecyclePolicy.js"
+      - "src/tools/learningTargetPrerequisitePolicy.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
@@ -45,7 +46,7 @@ on:
       - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, test/future-obligation-requeue-retirement]
     paths:
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
@@ -119,7 +120,11 @@ jobs:
           node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
           node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
           node --input-type=module --check < src/tools/learningTargetLifecyclePolicy.js
+          node --input-type=module --check < src/tools/learningTargetPrerequisitePolicy.js
           node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
+          node --input-type=module --check < tests/learningTargetPrerequisitePolicy.mjs
+          node --input-type=module --check < tests/learningTargetPrerequisiteEligibility.mjs
+          node --check tests/learning-target-prerequisite-storage.test.mjs
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js

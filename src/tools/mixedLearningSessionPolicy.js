@@ -10,6 +10,8 @@ import { estimateCardsMs } from "./sessionEta.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
 import { orderLearningCandidatesForCoverageBreadth } from "./learningCoverageBreadthPolicy.js";
 import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
+import { indexLearningTargets, getLinksForPracticeItem } from "./learningTargetModel.js";
+import { indexLearningTargetPrerequisites, evaluateLearningTargetPrerequisites } from "./learningTargetPrerequisitePolicy.js";
 import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import { buildLearningTargetReactivationObligations } from "./learningTargetObligationPolicy.js";
 import { resolveDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.js";
@@ -351,6 +353,77 @@ function targetPracticeCandidate(candidate, activity, now) {
   };
 }
 
+export function applyLearningTargetPrerequisiteGates({
+  candidates,
+  activity,
+  targets,
+  links,
+  prerequisites,
+  lifecycleProfiles,
+  now
+}) {
+  if (!Array.isArray(prerequisites) || prerequisites.length === 0 || !targets.length) {
+    return { candidates: candidates.slice(), exclusions: [], readiness: null };
+  }
+
+  const practiceGraph = indexLearningTargets(targets, links);
+  const prerequisiteGraph = indexLearningTargetPrerequisites(targets, prerequisites);
+  const readiness = evaluateLearningTargetPrerequisites({
+    graph: prerequisiteGraph,
+    lifecycleProfiles: new Map((lifecycleProfiles || []).map((profile) => [
+      profile.targetId,
+      profile
+    ]))
+  });
+  const readinessByTargetId = new Map(readiness.results.map((result) => [
+    result.targetId,
+    result
+  ]));
+  const eligible = [];
+  const exclusions = [];
+
+  for (const candidate of candidates) {
+    const practice = targetPracticeCandidate(candidate, activity, now);
+    if (!practice?.practiceItem) {
+      eligible.push(candidate);
+      continue;
+    }
+    const targetIds = [...new Set(getLinksForPracticeItem(
+      practiceGraph,
+      practice.practiceItem
+    ).map((link) => link.targetId))].sort();
+    const blocked = targetIds.map((targetId) => readinessByTargetId.get(targetId))
+      .filter((result) => result?.eligible === false);
+
+    // A shared practice item is still useful when at least one of its explicit
+    // target associations is eligible. Gate enforcement is target-scoped.
+    if (targetIds.length && blocked.length === targetIds.length) {
+      exclusions.push({
+        candidateId: candidate.id,
+        activity,
+        targetIds,
+        blockers: blocked.flatMap((result) => result.prerequisites
+          .filter((item) => item.blocksEligibility)
+          .map((item) => ({
+            prerequisiteId: item.id,
+            prerequisiteTargetId: item.prerequisiteTargetId,
+            dependentTargetId: item.dependentTargetId,
+            dimension: item.dimension,
+            requiredPhase: item.requiredPhase,
+            observedPhase: item.observedPhase,
+            status: item.status,
+            reason: item.reason
+          }))),
+        reason: "Every linked learning target is blocked by an unmet confirmed prerequisite gate."
+      });
+    } else {
+      eligible.push(candidate);
+    }
+  }
+
+  return { candidates: eligible, exclusions, readiness };
+}
+
 function buildTargetPriorityDecision({
   targets,
   links,
@@ -364,7 +437,9 @@ function buildTargetPriorityDecision({
   weights,
   thresholds
 }) {
-  if (!targets.length) return null;
+  // The shared resolver also owns unmapped-candidate signals (selected,
+  // carried-forward and due work). Do not bypass it merely because the learner
+  // has not created explicit Learning Targets yet.
   const practiceCandidates = [
     ...memoryCandidates.map((candidate) => targetPracticeCandidate(candidate, "memory", now)),
     ...examCandidates.map((candidate) => targetPracticeCandidate(candidate, "exam-question", now))
@@ -475,6 +550,10 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
   }
 
   const actionMatchesByCandidateId = new Map();
+  const unmappedDecisionById = new Map(
+    (targetPriority.unmappedCandidateDecisions || [])
+      .map((decision) => [decision.candidateId, decision])
+  );
   for (const decision of targetPriority.decisions) {
     const actions = [
       decision.recommendedAction,
@@ -516,42 +595,18 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       : [];
 
     if (!bestMatch) {
-      const selected = candidate.userSelected === true ||
-        candidate.decisionInputs?.learnerSelected === true;
-      const future = candidate.futureObligation === true;
-      const due = candidateDueAtOrBefore(candidate, now);
-      factors = [
-        {
-          name: "userSelected",
-          value: selected,
-          weight: Number(weights.userSelected) || 0,
-          contribution: selected ? (Number(weights.userSelected) || 0) : 0,
-          reason: selected
-            ? "The learner explicitly selected this practice item."
-            : "No explicit learner selection is recorded for this item."
-        },
-        {
-          name: "futureObligation",
-          value: future,
-          weight: Number(weights.futureObligation) || 0,
-          contribution: future ? (Number(weights.futureObligation) || 0) : 0,
-          reason: future
-            ? "This item is unfinished work carried forward from an earlier session."
-            : "No unfinished-session obligation is recorded for this item."
-        },
-        {
-          name: "due",
-          value: due,
-          weight: Number(weights.due) || 0,
-          contribution: due ? (Number(weights.due) || 0) : 0,
-          reason: due
-            ? "This item is due now."
-            : "No current due signal is recorded for this item."
-        }
-      ];
-      priorityScore = factors.reduce((sum, item) => sum + item.contribution, 0);
+      const unmappedDecision = unmappedDecisionById.get(candidate.id);
+      factors = (unmappedDecision?.factors || []).map((item) => ({ ...item }));
+      const explicitSignalScore = unmappedDecision?.priorityScore ?? 0;
+      // The resolver owns selected, due and carried-forward/reactivation
+      // signals. Preserve the source policy's native rank only as a fallback
+      // when those shared signals genuinely tie at zero.
+      priorityScore = explicitSignalScore > 0
+        ? explicitSignalScore
+        : Number(targetPriority.targetCount) === 0
+          ? finiteScore(candidate.priorityScore)
+          : 0;
     }
-
     const targetIds = [...new Set(matches.map((item) => item.targetId))].sort();
     const baselinePriorityScore = finiteScore(candidate.priorityScore);
     const fit = bestMatch?.action.fit ?? null;
@@ -890,6 +945,7 @@ export function buildMixedLearningSessionPlan({
   futureObligationBonus = 0.18,
   learningTargets = [],
   learningTargetLinks = [],
+  learningTargetPrerequisites = [],
   learningTargetEvidenceProjection = null,
   learningTargetPriorityWeights,
   learningTargetPriorityThresholds,
@@ -997,6 +1053,38 @@ export function buildMixedLearningSessionPlan({
     reactivationObligationPolicy.obligations,
     "exam-question"
   );
+
+  const memoryGateResult = applyLearningTargetPrerequisiteGates({
+    candidates: memory.scheduled,
+    activity: "memory",
+    targets: learningTargets,
+    links: learningTargetLinks,
+    prerequisites: learningTargetPrerequisites,
+    lifecycleProfiles: activeLifecycleProfiles,
+    now
+  });
+  memory = { ...memory, scheduled: memoryGateResult.candidates };
+  const examGateResult = applyLearningTargetPrerequisiteGates({
+    candidates: examCandidates,
+    activity: "exam-question",
+    targets: learningTargets,
+    links: learningTargetLinks,
+    prerequisites: learningTargetPrerequisites,
+    lifecycleProfiles: activeLifecycleProfiles,
+    now
+  });
+  examCandidates = examGateResult.candidates;
+  const prerequisiteEligibility = {
+    policyVersion: examGateResult.readiness?.policyVersion ??
+      memoryGateResult.readiness?.policyVersion ?? null,
+    evaluatedTargetCount: examGateResult.readiness?.targetCount ??
+      memoryGateResult.readiness?.targetCount ?? 0,
+    gatedTargetCount: examGateResult.readiness?.gatedTargetCount ??
+      memoryGateResult.readiness?.gatedTargetCount ?? 0,
+    exclusions: [...memoryGateResult.exclusions, ...examGateResult.exclusions],
+    excludedCandidateCount: memoryGateResult.exclusions.length + examGateResult.exclusions.length,
+    affectsCandidateEligibility: true
+  };
   const exam = classifyExamCandidates(examCandidates);
 
   const capacityBudget = resolveDailyStudyBudget({
@@ -1089,7 +1177,7 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 5,
+    policyVersion: 6,
     priorityResolution: {
       version: 2,
       method: targetPriority ? "shared-target-action-priority" : "within-activity-percentile-fallback",
@@ -1120,6 +1208,7 @@ export function buildMixedLearningSessionPlan({
     },
     targetPriority,
     targetLifecycleShadow,
+    prerequisiteEligibility,
     reactivationObligationPolicy,
     essentialWorkPolicy: essentialClassification.policy,
     todoEssentialWorkload,
