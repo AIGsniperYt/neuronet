@@ -287,6 +287,7 @@ export async function initMemoryTool(deps, context = {}) {
   let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn;
   let quickAddTagChips, deckCardTagChips;
   let quickAddBulkInput, quickAddBulkStatus, quickAddBulkImportBtn, quickAddBulkConfidence, quickAddLaunchBtn, quickAddHeaderBtn;
+  let returnToSchedulerBtn;
   // Temporary card peek
   let cardPeekModal, closeCardPeekBtn, cardPeekOverlay, cardPeekSubject, cardPeekFront, cardPeekBack, cardPeekBackSection;
   // Middle UI elements
@@ -469,6 +470,10 @@ export async function initMemoryTool(deps, context = {}) {
     quickAddBulkConfidence = document.getElementById("quickAddBulkConfidence");
     quickAddLaunchBtn = document.getElementById("quickAddLaunchBtn");
     quickAddHeaderBtn = document.getElementById("quickAddHeaderBtn");
+    returnToSchedulerBtn = document.getElementById("returnToSchedulerBtn");
+    if (returnToSchedulerBtn) {
+      returnToSchedulerBtn.hidden = !contextSessionId;
+    }
     // Temporary card peek
     cardPeekModal = document.getElementById("cardPeekModal");
     cardPeekOverlay = document.getElementById("cardPeekOverlay");
@@ -1156,6 +1161,13 @@ export async function initMemoryTool(deps, context = {}) {
     }
     if (quickAddHeaderBtn) {
       quickAddHeaderBtn.addEventListener("click", () => openQuickAdd());
+    }
+    if (returnToSchedulerBtn && contextSessionId) {
+      returnToSchedulerBtn.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: { tool: "scheduler", subject: contextSubject }
+        }));
+      });
     }
     if (closeQuickAddBtn) {
       closeQuickAddBtn.addEventListener("click", closeQuickAdd);
