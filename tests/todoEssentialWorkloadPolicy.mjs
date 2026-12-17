@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { projectTodoEssentialWorkCandidates } from "../src/tools/todoEssentialWorkloadPolicy.js";
+import { classifyEssentialWorkCandidate } from "../src/tools/essentialWorkPolicy.js";
 import { buildMixedLearningSessionPlan } from "../src/tools/mixedLearningSessionPolicy.js";
 
 const minute = 60_000;
@@ -58,6 +59,65 @@ export async function run() {
     ]);
     assert.equal(result.candidateCount, 0);
     assert.deepEqual(result.candidates, []);
+  });
+
+  check("learner overrides promote undated low-importance tasks and protect discretionary choices", () => {
+    const result = projectTodoEssentialWorkCandidates([
+      task("manual-essential", {
+        importance: 1,
+        dueDate: "",
+        dueState: "unscheduled",
+        essentialOverride: "essential"
+      }),
+      task("manual-discretionary", {
+        importance: 5,
+        dueDate: "2026-12-16",
+        dueState: "today",
+        essentialOverride: "discretionary"
+      })
+    ]);
+    assert.equal(result.policyVersion, 2);
+    assert.equal(result.candidateCount, 2);
+    const byId = new Map(result.candidates.map((item) => [item.sourceId, item]));
+    assert.equal(byId.get("manual-essential").essentialOverride, "essential");
+    assert.equal(byId.get("manual-discretionary").essentialOverride, "discretionary");
+    const essential = classifyEssentialWorkCandidate(byId.get("manual-essential"), { now });
+    const discretionary = classifyEssentialWorkCandidate(byId.get("manual-discretionary"), { now });
+    assert.equal(essential.classification, "essential");
+    assert.equal(essential.source, "learner-override");
+    assert.equal(discretionary.classification, "discretionary");
+    assert.equal(discretionary.source, "learner-override");
+  });
+
+  check("learner essential override enters the unestimated floor without creating a timed session", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [],
+      questions: [],
+      todoTasks: [
+        task("manual-essential", {
+          importance: 1,
+          dueDate: "",
+          dueState: "unscheduled",
+          essentialOverride: "essential"
+        }),
+        task("manual-discretionary", {
+          importance: 5,
+          dueDate: "2026-12-16",
+          dueState: "today",
+          essentialOverride: "discretionary"
+        })
+      ],
+      selfReportedAvailableMs: 60 * minute,
+      sessionTargetMs: 15 * minute,
+      now
+    });
+    assert.equal(result.todoEssentialWorkload.candidateCount, 2);
+    assert.equal(result.candidateCounts.essential, 1);
+    assert.equal(result.candidateCounts.discretionary, 1);
+    assert.deepEqual(result.workloadEnvelope.unestimatedEssentialIds, [
+      "todo-task:manual-essential"
+    ]);
+    assert.equal(result.sessions.length, 0);
   });
 
   check("invalid calendar dates and unknown importance do not become essential", () => {
