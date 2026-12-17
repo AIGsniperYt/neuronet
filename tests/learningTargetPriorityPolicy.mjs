@@ -576,6 +576,37 @@ export async function run() {
     assert.equal(result.decisions[0].recommendedAction.fit, "continue-unresolved-work");
   });
 
+  check("unmapped candidates receive shared selected, due and obligation decisions without targets", () => {
+    const result = resolveLearningTargetPriorities({
+      targets: [],
+      links: [],
+      practiceCandidates: [
+        candidate("carried", { kind: "memory-card", id: "carried-card" }, {
+          userSelected: true,
+          futureObligation: true,
+          dueAt: now - 100
+        }),
+        candidate("reactivation", { kind: "memory-card", id: "reactivation-card" }, {
+          reactivationObligations: [{ id: "reactivation-trigger", dimension: "retrieval" }]
+        }),
+        candidate("ordinary", { kind: "exam-question", id: "ordinary-question", contentVersion: 1 })
+      ],
+      now
+    });
+    assert.equal(result.targetCount, 0);
+    assert.equal(result.unmappedCandidateCount, 3);
+    const carried = result.unmappedCandidateDecisions.find((item) => item.candidateId === "carried");
+    assert.equal(carried.priorityScore, 280);
+    assert.deepEqual(carried.factors.filter((item) => item.value).map((item) => item.name),
+      ["userSelected", "futureObligation", "due"]);
+    const reactivation = result.unmappedCandidateDecisions.find((item) => item.candidateId === "reactivation");
+    assert.equal(reactivation.priorityScore, DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS.futureObligation);
+    assert.deepEqual(reactivation.factors.filter((item) => item.value).map((item) => item.name),
+      ["futureObligation"]);
+    const ordinary = result.unmappedCandidateDecisions.find((item) => item.candidateId === "ordinary");
+    assert.equal(ordinary.priorityScore, 0);
+  });
+
   check("archived targets are excluded from actionable decisions and counted transparently", () => {
     const archived = target("biology:archived", { status: "archived" });
     const link = examLink(archived.id, "archived-question");
