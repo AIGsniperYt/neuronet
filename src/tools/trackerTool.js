@@ -2340,15 +2340,19 @@ async function loadSubjectCatalogues() {
   function formatAnalyticsAttempt(attempt) {
     if (!attempt) return "—";
     const date = formatAnalyticsDate(attempt);
+    const correction = attempt.corrected
+      ? " · corrected #" + attempt.correctionRevisionNumber +
+        (attempt.originalAwardedMarks !== null && attempt.originalAvailableMarks !== null
+          ? " (was " + attempt.originalAwardedMarks + "/" + attempt.originalAvailableMarks + ")"
+          : "")
+      : "";
     if (attempt.scoreRatio !== null) {
       return String(attempt.awardedMarks) + "/" + String(attempt.availableMarks) +
-        " (" + Math.round(attempt.scoreRatio * 100) + "%) · " + date +
-        (attempt.corrected ? " · corrected #" + attempt.correctionRevisionNumber : "");
+        " (" + Math.round(attempt.scoreRatio * 100) + "%) · " + date + correction;
     }
     if (attempt.awardedMarks !== null && attempt.availableMarks !== null) {
       return String(attempt.awardedMarks) + "/" + String(attempt.availableMarks) +
-        " · no percentage · " + date +
-        (attempt.corrected ? " · corrected #" + attempt.correctionRevisionNumber : "");
+        " · no percentage · " + date + correction;
     }
     return "Unmarked · " + date;
   }
