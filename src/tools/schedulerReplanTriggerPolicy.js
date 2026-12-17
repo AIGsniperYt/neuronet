@@ -51,7 +51,8 @@ const SUPPORTED_CHANGE_TYPES = new Set([
   "upsert-deck", "bulk-upsert-deck", "delete-deck",
   "upsert-heap", "bulk-upsert-heap", "delete-heap",
   "upsert-tag", "delete-tag",
-  "upsert-journal", "bulk-upsert-journal", "delete-journal"
+  "upsert-journal", "bulk-upsert-journal", "delete-journal",
+  "sync-conflict-resolved"
 ]);
 
 /**
@@ -69,6 +70,20 @@ export function consumeExpectedSchedulerSessionSave(trigger, expectedSessionIds)
   if (!trigger.recordIds.every((id) => expectedSessionIds.has(String(id)))) return false;
   trigger.recordIds.forEach((id) => expectedSessionIds.delete(String(id)));
   return true;
+}
+
+/**
+ * Remote sync notifications are aggregate refresh signals. Reload canonical
+ * stores and compare watermarks rather than treating their count as a source
+ * change (the payload may contain only Scheduler revision records).
+ */
+export function isSchedulerRemoteSourceRefresh(detail) {
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) return false;
+  const type = String(detail.type || "").trim();
+  return detail.remote === true &&
+    ["sync-pull-applied", "sync-snapshot-applied"].includes(type) &&
+    Number.isSafeInteger(Number(detail.count)) &&
+    Number(detail.count) > 0;
 }
 
 export function classifySchedulerReplanTrigger(detail, { now = Date.now() } = {}) {
@@ -89,6 +104,9 @@ export function classifySchedulerReplanTrigger(detail, { now = Date.now() } = {}
   // (e.g. upsert-task) and omit detail.store. Resolve those explicitly.
   const store = String(detail.store || STORE_BY_CHANGE_TYPE[type] || "").trim();
   if (!store || store === "schedulerPlanRevisions") return null;
+  // Choosing the remote side of a record conflict changes canonical local
+  // evidence; choosing the local side merely queues that same local copy.
+  if (type === "sync-conflict-resolved" && detail.remote !== true) return null;
   if (type && !SUPPORTED_CHANGE_TYPES.has(type) &&
       !(store === "learningSessions" && type === "upsert-learning-session")) {
     return null;
