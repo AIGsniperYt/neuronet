@@ -259,6 +259,32 @@ export async function run() {
     }), /positive safe integer/);
   });
 
+  check("plan revision manifest rejects duplicate indexes, overlapping slots and invalid deferred dates", () => {
+    const base = {
+      id: "revision-invariants", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
+      createdAt: 100, todayDateKey: "2026-12-16", horizonEndDateKey: "2026-12-22",
+      timeZone: "Europe/London",
+      sessions: [
+        { sessionId: "session-a", sessionIndex: 1, dateKey: "2026-12-17",
+          itemIds: ["memory:a"], estimatedStudyMs: 20 * minute,
+          slot: { startAt: 1000, endAt: 1000 + 20 * minute } },
+        { sessionId: "session-b", sessionIndex: 2, dateKey: "2026-12-17",
+          itemIds: ["memory:b"], estimatedStudyMs: 20 * minute,
+          slot: { startAt: 1000 + 10 * minute, endAt: 1000 + 30 * minute } }
+      ]
+    };
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base,
+      sessions: [base.sessions[0], { ...base.sessions[1], sessionIndex: 1 }]
+    }), /duplicate session index/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base), /overlapping session slots/);
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base,
+      sessions: [base.sessions[0]],
+      deferred: [{ dateKey: "2026-12-23", itemIds: ["memory:c"], reason: "not-fit" }]
+    }), /inside the declared horizon/);
+  });
+
   check("plan revision manifest rejects duplicate or out-of-horizon day snapshots", () => {
     const base = {
       id: "revision-days", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
