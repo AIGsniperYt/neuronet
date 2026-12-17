@@ -548,6 +548,143 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert fixed_after["newestFingerprint"] != fixed_after["previousFingerprint"], fixed_after
     assert "Availability or learner settings changed." in fixed_after["newestReasons"], fixed_after
 
+    # Rescheduling the confirmed fixed event must also stale the current plan.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const profile = await db.getLearnerProfile();
+          const availability = profile?.profile?.schedulerAvailability || {};
+          await db.saveLearnerProfile({
+            ...(profile?.profile || {}),
+            schedulerAvailability: {
+              ...availability,
+              fixedEvents: (availability.fixedEvents || []).map((event) =>
+                event.id === "fixed-event-test-confirmed"
+                  ? { ...event, startTime: "10:00", endTime: "10:30" }
+                  : event
+              )
+            }
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Availability or learner settings changed."
+    )
+    reschedule_before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllSchedulerPlanRevisions();
+          const newest = rows.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: rows.length,
+            id: newest?.id || null,
+            fingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null
+          };
+        }"""
+    )
+    assert reschedule_before["count"] == 6, reschedule_before
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 7;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    reschedule_after = await page.evaluate(
+        """async (previousId) => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllSchedulerPlanRevisions();
+          const previous = rows.find((row) => row.id === previousId);
+          const newest = rows.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: rows.length,
+            previousId: previous?.id || null,
+            previousFingerprint: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null,
+            newestFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null
+          };
+        }""",
+        reschedule_before["id"]
+    )
+    assert reschedule_after["count"] == 7, reschedule_after
+    assert reschedule_after["previousId"] == reschedule_before["id"], reschedule_after
+    assert reschedule_after["previousFingerprint"] == reschedule_before["fingerprint"], reschedule_after
+    assert reschedule_after["newestFingerprint"] != reschedule_after["previousFingerprint"], reschedule_after
+
+    # Removing the fixed event is itself a changed temporal constraint.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const profile = await db.getLearnerProfile();
+          const availability = profile?.profile?.schedulerAvailability || {};
+          await db.saveLearnerProfile({
+            ...(profile?.profile || {}),
+            schedulerAvailability: {
+              ...availability,
+              fixedEvents: (availability.fixedEvents || [])
+                .filter((event) => event.id !== "fixed-event-test-confirmed")
+            }
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Availability or learner settings changed."
+    )
+    removal_before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllSchedulerPlanRevisions();
+          const newest = rows.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: rows.length,
+            id: newest?.id || null,
+            fingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null
+          };
+        }"""
+    )
+    assert removal_before["count"] == 7, removal_before
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 8;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    removal_after = await page.evaluate(
+        """async (previousId) => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllSchedulerPlanRevisions();
+          const previous = rows.find((row) => row.id === previousId);
+          const newest = rows.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: rows.length,
+            previousId: previous?.id || null,
+            previousFingerprint: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null,
+            newestFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null
+          };
+        }""",
+        removal_before["id"]
+    )
+    assert removal_after["count"] == 8, removal_after
+    assert removal_after["previousId"] == removal_before["id"], removal_after
+    assert removal_after["previousFingerprint"] == removal_before["fingerprint"], removal_after
+    assert removal_after["newestFingerprint"] != removal_after["previousFingerprint"], removal_after
+
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
