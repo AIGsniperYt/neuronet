@@ -2018,24 +2018,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
-    const matchingEvidence = state.memoryEvidence.filter((attempt) =>
+    return state.memoryEvidence.some((attempt) =>
       String(attempt.target?.id || "") === String(targetId) &&
       Number(attempt.occurredAt || 0) > createdAt &&
       attempt.outcome?.grade === "easy"
     );
-    if (String(targetId) === "future-obligation-card") {
-      console.error("[scheduler-future-obligation-evidence-check]", JSON.stringify({
-        targetId,
-        createdAt,
-        memoryEvidenceCount: state.memoryEvidence.length,
-        matchingEvidence: matchingEvidence.map((attempt) => ({
-          occurredAt: attempt.occurredAt,
-          grade: attempt.outcome?.grade,
-          targetId: attempt.target?.id
-        }))
-      }));
-    }
-    return matchingEvidence.length > 0;
   }
 
   function collectUnresolvedFutureObligations(subject, activityMode, examScope) {
@@ -2815,6 +2802,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 satisfiedCount: futureWork.satisfiedCount,
                 outOfScopeCount: futureWork.outOfScopeCount
               },
+              futureObligationItemIds: plan.sessions.flatMap((session) =>
+                session.items.filter((item) => item.futureObligation === true).map((item) => String(item.id))),
               excludedItemIds: [...revisionReservations.reservedItemIds],
               revisionReservationSummary: {
                 policyVersion: revisionReservations.policyVersion,
@@ -2855,6 +2844,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 satisfiedCount: dayPlan.futureWork?.satisfiedCount ?? 0,
                 outOfScopeCount: dayPlan.futureWork?.outOfScopeCount ?? 0
               },
+              futureObligationItemIds: (dayPlan.sessions || []).flatMap((session) =>
+                session.items.filter((item) => item.futureObligation === true).map((item) => String(item.id))),
               excludedItemIds: [...(dayPlan.horizonExcludedItemIds || [])],
               deferredItemIds: (dayPlan.deferred || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
