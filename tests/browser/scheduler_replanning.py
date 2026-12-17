@@ -73,7 +73,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     browser_errors = []
     page.on("pageerror", lambda error: browser_errors.append("[pageerror]" + str(error)))
     page.on("console", lambda msg: browser_errors.append("[console]" + msg.text)
-            if msg.type in ("error", "assert") or "[scheduler-future-obligation-evidence-check]" in msg.text else None)
+            if msg.type in ("error", "assert") else None)
 
     await seed_account(page, base_url, account_id, TOKEN_A)
     await page.goto(base_url + "/")
@@ -498,6 +498,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
           const evidenceModel = await import("/src/learningEvidence.js");
           const profilePolicy = await import("/src/tools/learnerProfilePolicy.js");
           const card = await db.getCard("future-obligation-card");
+          const priorRevisions = await db.getAllSchedulerPlanRevisions();
           const occurredAt = Date.now() + 5_000;
           const profile = profilePolicy.createDefaultUserLearningProfile(occurredAt);
           const evidence = evidenceModel.createMemoryAttemptEvidence({
@@ -523,7 +524,14 @@ async def test_scheduler_replan_prompt(browser, base_url):
             evidence,
             learnerProfile: profile
           });
-          return { evidenceId: evidence.id, occurredAt };
+          return {
+            evidenceId: evidence.id,
+            occurredAt,
+            priorRevisions: priorRevisions.map((revision) => ({
+              id: revision.id,
+              snapshot: JSON.stringify(revision)
+            }))
+          };
         }""",
         seeded["subjectId"]
     )
@@ -547,46 +555,48 @@ async def test_scheduler_replan_prompt(browser, base_url):
         timeout=30_000
     )
     retired = await page.evaluate(
-        """async (sourceSessionId) => {
+        """async ({ sourceSessionId, priorRevisions }) => {
           const db = await import("/src/db.js");
           const sessions = await db.getAllLearningSessions();
           const source = await db.getLearningSession(sourceSessionId);
-          const evidence = await db.getAllLearningEvidence();
-          const matchingEvidence = evidence.filter((item) =>
-            item.target?.id === "future-obligation-card"
-          );
-          const planned = sessions.filter((session) =>
-            session.id !== sourceSessionId && session.items?.length
-          );
-          const latest = planned.slice().sort((left, right) =>
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.slice().sort((left, right) =>
             Number(right.createdAt || 0) - Number(left.createdAt || 0)
           )[0];
-          const summary = latest?.context?.planning?.futureObligationSummary || {};
+          const todayPlan = latest?.dayPlans?.find((day) =>
+            day.dateKey === latest.todayDateKey
+          ) || latest?.dayPlans?.[0] || {};
+          const summary = todayPlan.futureObligationSummary || {};
+          const oldRevisionsUnchanged = priorRevisions.every((prior) => {
+            const current = revisions.find((revision) => revision.id === prior.id);
+            return current && JSON.stringify(current) === prior.snapshot;
+          });
           return {
             satisfiedCount: summary.satisfiedCount || 0,
             unresolvedContainsItem: (summary.unresolved || []).some((item) =>
               item.itemId === "memory:future-obligation-card"
             ),
-            candidateStillPresent: (latest?.items || []).some((item) =>
-              item.id === "memory:future-obligation-card" && item.futureObligation === true
+            futureCandidateStillPresent: (todayPlan.futureObligationItemIds || [])
+              .includes("memory:future-obligation-card"),
+            oldRevisionsUnchanged,
+            sourceObligationPreserved: (source?.futureObligations || []).some((item) =>
+              item.itemId === "memory:future-obligation-card"
             ),
-            sourceObligations: source?.futureObligations || [],
-            matchingEvidence: matchingEvidence.map((item) => ({
-              occurredAt: item.occurredAt,
-              grade: item.outcome?.grade,
-              target: item.target,
-              context: item.context
-            }))
+            latestRevisionId: latest?.id || null,
+            unresolvedCount: (summary.unresolved || []).length
           };
         }""",
-        obligation_seed["sourceSessionId"]
+        {
+          "sourceSessionId": obligation_seed["sourceSessionId"],
+          "priorRevisions": evidence_saved["priorRevisions"]
+        }
     )
-    for diagnostic in browser_errors:
-        if "[scheduler-future-obligation-evidence-check]" in diagnostic:
-            print(diagnostic)
+    assert retired["latestRevisionId"], retired
     assert retired["satisfiedCount"] >= 1, retired
     assert not retired["unresolvedContainsItem"], retired
-    assert not retired["candidateStillPresent"], retired
+    assert not retired["futureCandidateStillPresent"], retired
+    assert retired["oldRevisionsUnchanged"], retired
+    assert retired["sourceObligationPreserved"], retired
     print("PASS: future obligations re-enter the next plan and retire after later successful evidence")
 
     severe = [error for error in browser_errors
