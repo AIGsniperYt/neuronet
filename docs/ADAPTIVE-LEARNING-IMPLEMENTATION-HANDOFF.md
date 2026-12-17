@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — date-specific rolling plans and append-only revision snapshots integrated; exact-head CI passed
+**Last updated:** 17 December 2026 — cross-revision reservation and multi-device sequence-conflict preservation integrated; latest exact-head CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,24 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — standalone Scheduler revision persistence and integrity
+## Latest checkpoint — cross-revision reservation and multi-device conflict preservation
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test code head:** `fe50b0e0108f7e8bdcaf1ec1e8bfc9b701203ccf` on `test/memory-policy-regression-baseline` (frontend draft PR #24). Documentation commits may advance the PR head independently.
+- **Storage versions:** `SCHEMA_VERSION = 16`; IndexedDB `DB_VERSION = 26`. Version 26 upgrades existing version-25 databases by replacing the unique `[seriesKey, revisionNumber]` index with a non-unique index.
+- **Cross-revision reservations:** before planning, Scheduler reloads persisted LearningSessions and reserves every still-ready session, active/paused session, and completed session scheduled inside the current horizon for the exact subject/activity series. These items are excluded from fresh Memory/Exam candidate selection across today and future days. A ready session remains reserved even after its proposed slot passes because it is still startable in saved-session history. Stopped sessions release their reservation so the existing finite future-obligation path can reintroduce unfinished work. Reservations and their policy version are retained in the immutable revision manifest; Scheduler explains why earlier work was preserved.
+- **Existing duplicate commitments:** if the same item was already committed in multiple earlier sessions, the planner keeps all prior records, excludes the item from new work, and displays the conflicting session IDs in the reservation snapshot rather than silently choosing one.
+- **Cross-device revision sequence conflicts:** revision IDs remain authoritative. Two offline devices may create the same per-series sequence number; version 26 now permits both immutable records to sync/restore locally. The Scheduler detects duplicate sequence numbers and displays the affected revision IDs. It does not rewrite or renumber a plan already shown. Within one IndexedDB workspace, revision creation still allocates the next known number atomically in one read/write transaction; after syncing a duplicate number, the next local revision advances beyond the maximum known number.
+- **Persistence and backup:** reservation provenance is normalized and detached with the manifest, stored in `schedulerPlanRevisions`, and included in existing backup/export/import and sync-outbox flows. The collection remains account-workspace isolated.
+- **Verification:** frontend workflow [#49993200815](https://github.com/AIGsniperYt/neuronet/actions/runs/49993200815) passed **1,328 assertions, 0 failures**, the complete IndexedDB recovery/cross-tab test command (**92 tests passed**), the authenticated account lifecycle, Learning Targets and Todo checklist browser acceptance stages. The revision reservation policy suite passed **9/9**; manifest adversarial suite **23/23**; tests explicitly cover duplicate sequence preservation and v25→v26 index migration. Qt workflow [#49993200810](https://github.com/AIGsniperYt/neuronet/actions/runs/49993200810) passed package builds and validation on Ubuntu 24.04 and 26.04.
+- **Release boundary:** frontend PR #24 and backend PR #10 remain open/draft/unmerged. `main` is unchanged. No deployment or live cross-device cloud round-trip is claimed.
+
+### Remaining Scheduler boundary
+
+Event/constraint-triggered replanning is still outstanding. Session completion/failure/repair/stop, missed work, availability/fixed-event changes, trusted deadline changes and learner overrides do not yet request an updated revision automatically. The next implementation slice should capture meaningful triggers, preserve the old revision, and surface a reasoned rebuild action without silently changing a plan already presented.
+
+## Previous checkpoint — standalone Scheduler revision persistence and integrity
 
 **Checkpoint date:** 17 December 2026.
 
