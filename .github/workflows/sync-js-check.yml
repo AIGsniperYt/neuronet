@@ -175,3 +175,5 @@ jobs:
         run: python tests/browser/tasks_checklist.py
       - name: Exercise Scheduler evidence-triggered replanning in a real browser
         run: python tests/browser/scheduler_replanning.py
+      - name: Exercise durable Scheduler source watermarks in a real browser
+        run: python tests/browser/scheduler_source_watermark.py
