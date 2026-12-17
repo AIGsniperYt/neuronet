@@ -1121,7 +1121,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
   }
 
-  function readCriterionEditor() {
+  function readCriterionEditor({ includeEmpty = false } = {}) {
     if (!el.criteria) return [];
     return [...el.criteria.querySelectorAll("[data-criterion-row]")].map((row) => {
       const input = (selector) => row.querySelector(selector)?.value || "";
@@ -1136,7 +1136,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         groupType: input("[data-criterion-group-type]") || "independent",
         ruleText: input("[data-criterion-rule]").trim()
       };
-    }).filter((criterion) => criterion.text);
+    }).filter((criterion) => includeEmpty || criterion.text);
   }
 
   function renderCriterionEditor(criteria = [], parts = []) {
@@ -1368,12 +1368,12 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const current = readPartEditor();
       current.push({ id: crypto.randomUUID() });
       renderPartEditor(current);
-      renderCriterionEditor(readCriterionEditor(), current);
+      renderCriterionEditor(readCriterionEditor({ includeEmpty: true }), current);
       const rows = el.parts.querySelectorAll("[data-part-row]");
       if (rows.length) rows[rows.length - 1].querySelector("[data-part-prompt]")?.focus();
     }
     if (event.target.closest("[data-add-criterion]")) {
-      const current = readCriterionEditor();
+      const current = readCriterionEditor({ includeEmpty: true });
       current.push({ id: crypto.randomUUID(), groupType: "independent" });
       renderCriterionEditor(current, readPartEditor());
       const rows = el.criteria.querySelectorAll("[data-criterion-row]");
@@ -1385,7 +1385,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     if (remove) {
       const row = remove.closest("[data-part-row]");
       row?.remove();
-      renderCriterionEditor(readCriterionEditor(), readPartEditor());
+      renderCriterionEditor(readCriterionEditor({ includeEmpty: true }), readPartEditor());
     }
   });
   try {

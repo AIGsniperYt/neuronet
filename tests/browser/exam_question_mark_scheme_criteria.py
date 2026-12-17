@@ -85,7 +85,7 @@ async def main():
             await criteria.nth(1).locator("[data-criterion-group-type]").select_option("alternative")
             await criteria.nth(1).locator("[data-criterion-group-id]").fill("energy-source")
 
-            await page.locator("#eqEditorForm button[type=submit]").first.dispatch_event("click")
+            await page.locator("#eqEditorForm").evaluate("(form) => form.requestSubmit()")
             await page.wait_for_function("() => document.querySelector('#eqAttemptForm') !== null")
 
             await page.locator("#eqMarkingStatus").select_option("self-marked")
