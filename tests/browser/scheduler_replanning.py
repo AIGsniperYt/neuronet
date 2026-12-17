@@ -433,9 +433,35 @@ async def test_scheduler_replan_prompt(browser, base_url):
             now: now + 3
           });
           await db.saveLearningSession(session);
+
+          // A second source session creates the same obligation. Planning must
+          // retain both provenance links but schedule the target only once.
+          let duplicate = lifecycle.createLearningSession({
+            id: "browser-future-obligation-duplicate",
+            planId: "browser-future-obligation-duplicate-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "memory:" + card.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.8
+              }]
+            },
+            context: { subjectId, subjectKey: "Biology" },
+            now: now + 10
+          });
+          duplicate = lifecycle.startLearningSession(duplicate, { now: now + 11 });
+          duplicate = lifecycle.stopLearningSession(duplicate, {
+            reason: "duplicate-source-test",
+            now: now + 12
+          });
+          await db.saveLearningSession(duplicate);
           return {
             cardId: card.id,
             sourceSessionId: session.id,
+            duplicateSourceSessionId: duplicate.id,
             obligation: session.futureObligations[0]
           };
         }""",
@@ -483,7 +509,11 @@ async def test_scheduler_replan_prompt(browser, base_url):
               unestimated: session.context?.planning?.unestimated || [],
               deferred: session.context?.planning?.deferred || []
             })),
-            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0
+            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0,
+            sourceSessionIds: planned[0]?.context?.planning?.futureObligationSummary?.unresolved
+              ?.find((item) => item.itemId === "memory:future-obligation-card")?.sourceSessionIds || [],
+            scheduledTargetCount: planned.reduce((count, session) => count +
+              (session.items || []).filter((item) => item.id === "future-obligation-card").length, 0)
           };
         }""",
         obligation_seed["sourceSessionId"]
@@ -491,6 +521,11 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert requeued["plannedSessionCount"] > 0, requeued
     assert requeued["candidatePresent"], requeued
     assert requeued["unresolvedCount"] == 1, requeued
+    assert set(requeued["sourceSessionIds"]) == {
+        obligation_seed["sourceSessionId"],
+        obligation_seed["duplicateSourceSessionId"]
+    }, requeued
+    assert requeued["scheduledTargetCount"] == 1, requeued
 
     evidence_saved = await page.evaluate(
         """async (subjectId) => {
