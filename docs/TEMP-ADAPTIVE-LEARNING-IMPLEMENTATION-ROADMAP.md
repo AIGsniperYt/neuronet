@@ -1214,3 +1214,37 @@ This stage does not place Todo tasks or recurring commitments, reserve recovery 
 The prior code head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend workflow #1053 (1,237 assertions, zero failures) and Qt workflow #830 (Ubuntu 24.04 and 26.04 package builds). Intermediate exact-head runs exposed a UI string typo and test-fixture expectations; these were corrected. The final integrated application/test head `f28fdd8b2fd8e612f224b1be10866ca010690c4a` passed frontend workflow #49931587271 with 1,268 assertions and zero failures, IndexedDB 82/82, and all three browser acceptance flows; Qt workflow #49931587227 passed Ubuntu 24.04 and 26.04. This includes the empty-session/no-cap case. The four agent test packets passed on this head and their source PRs/issues were closed as completed via integration on PR #24.
 
 The release boundary is unchanged: frontend PR #24 remains open/draft, backend PR #10 remains separate/draft, main is untouched, and there is no deployment or live cloud round-trip.
+
+## 2026-12-17 — date-specific rolling plans and immutable revision snapshots
+
+**Verified application/test head:** `34f7f53445abccdeab5168da1acf1387c8f94066` on `test/memory-policy-regression-baseline` (frontend draft PR #24).
+
+### Date-specific future-day planning
+
+`buildSchedulerHorizonDayPlans()` now invokes the established mixed-learning planner independently for each later declared date. Each date receives its own local date, hard available minutes, date-filtered source snapshot and the learner's existing evidence/history. It reuses the shared target/action resolver, Memory and Exam selectors, essential/recommended/stretch workload envelope and micro-session allocator. It does not create a second future-only priority system.
+
+Item IDs assigned earlier in the same horizon are excluded from later dates. Items are reserved only when a complete session obtains a valid clock slot; an unplaceable session remains eligible for a later date. Unknown, blocked and zero-permitted-time days are preserved explicitly rather than treated as a confirmed empty calendar.
+
+### Revision manifest and execution history
+
+Scheduler creates a detached, versioned manifest containing per-date candidate counts, source summaries, selected/excluded/deferred/unestimated item IDs, workload bands and targets, availability/free-interval snapshots, each saved session's ID/date/items/duration/slot/deferral, date summaries and policy versions. The first saved LearningSession stores the full manifest in its append-only planning context; sibling sessions retain a compact reference. The existing LearningSession store/outbox is reused, and the Scheduler displays recent revision history.
+
+Manifest validation covers duplicate session IDs/indexes, repeated item assignments, stable IDs, date/horizon validity, timezone and metadata, positive/full-duration slots, confirmed-window containment, slot/deferral exclusivity, non-overlapping same-day slots and snapshot detachment.
+
+### Reviewed agent packet #40
+
+PR #40 supplied a test-only 16-case adversarial manifest suite. Its branch was based on an older manifest builder where overlapping slots were accepted. The current active branch already rejects cross-session overlap; the integrated test now includes a valid confirmed availability snapshot and expects the exact overlap error. The test file was manually integrated and registered in `tests/run.mjs` / frontend CI. PR #40 was not merged. The prior #36–#39 packets remain completed through integration, not stale-branch merges.
+
+### Exact-head verification
+
+- Frontend workflow #49986608220: **1,299 assertions passed, 0 failed**.
+- IndexedDB recovery/cross-tab and sync tests: **84/84**.
+- Browser acceptance: account/Scheduler, Learning Targets and Tasks checklist timing all passed.
+- Focused policy suites: horizon planning **15/15**, adversarial manifest **16/16**, session placement **16/16**, daily workload scenario matrix **17/17**, reactivation obligations **16/16**.
+- Qt workflow #49986608213: Ubuntu 24.04 and 26.04 package builds passed.
+
+### Remaining rolling-planner work
+
+The manifest is anchored to a saved LearningSession. A plan that creates no LearningSession (deferred-only/unestimated-only/empty) is not yet durably recorded; do not make a fake empty session to solve this. Define a proper plan-revision persistence owner with backup/export, restore, account isolation and sync semantics. Also outstanding: automatic evidence/availability/deadline-triggered replanning, cross-revision reservation of active/completed sessions, concurrency-safe revision numbering, trusted assessment-date contracts and typed/directed prerequisites.
+
+**Next implementation order:** durable no-session revision storage and cross-revision reservation/atomicity first; event-driven replanning second. Keep older revision snapshots immutable and preserve active/completed work.
