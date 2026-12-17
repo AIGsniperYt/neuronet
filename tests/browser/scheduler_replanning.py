@@ -477,6 +477,12 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 item.id === "memory:future-obligation-card"
               )
             ),
+            plannedItems: planned.map((session) => ({
+              ids: (session.planSession?.items || []).map((item) => item.id),
+              futureFlags: (session.planSession?.items || []).map((item) => item.futureObligation === true),
+              unestimated: session.context?.planning?.unestimated || [],
+              deferred: session.context?.planning?.deferred || []
+            })),
             unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0
           };
         }""",
