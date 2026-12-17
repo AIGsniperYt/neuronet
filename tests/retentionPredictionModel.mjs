@@ -5,6 +5,7 @@ import {
   fitExponentialRecallModel,
   predictMemoryRecallProbability
 } from "../src/tools/retentionPredictionModel.js";
+import { runRetentionPredictionBenchmark } from "./retentionPredictionBenchmark.mjs";
 
 let passed = 0;
 let failed = 0;
@@ -299,6 +300,10 @@ export async function run() {
     assert.equal(result.available, false);
     assert.equal(result.reason, "insufficient-pooled-recall-and-failure-evidence");
   });
+
+  const benchmark = runRetentionPredictionBenchmark();
+  passed += benchmark.passed;
+  failed += benchmark.failed;
 
   console.log("\nRetention prediction model tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
