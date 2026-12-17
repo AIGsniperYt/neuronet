@@ -6499,7 +6499,8 @@ export function saveLearningTargetPrerequisite(input = {}) {
         try { tx.abort(); } catch {}
         return;
       }
-      if (previous && JSON.stringify(previous) === JSON.stringify(saved)) {
+      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
+          JSON.stringify({ ...saved, updatedAt: null })) {
         saved = previous;
         return;
       }
