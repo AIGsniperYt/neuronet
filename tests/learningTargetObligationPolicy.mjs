@@ -253,6 +253,12 @@ export async function run() {
     assert.equal(aRows[0].itemId, "exam-question:q-shared");
     assert.equal(bRows[0].itemId, "exam-question:q-shared");
     assert.notEqual(aRows[0].id, bRows[0].id);
+    assert.equal(aRows[0].dimension, null, "multi-dimension obligation must not misrepresent one dimension as the only one");
+    assert.deepEqual(aRows[0].dimensions, ["analysis-evaluation", "application"]);
+    assert.equal(aRows[0].linkIds.length, 2);
+    assert.deepEqual(aRows[0].linkIds, aRows[0].linkIds.slice().sort());
+    assert.deepEqual(bRows[0].dimensions, ["application"]);
+    assert.equal(bRows[0].linkIds.length, 1);
   });
 
   check("mixed Memory and Exam evidence creates only source-/dimension-matched obligations (no cross-source diagnosis)", () => {
