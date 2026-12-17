@@ -15,6 +15,9 @@
     .scheduler-btn.subtle { color:var(--text-muted); }
     .scheduler-btn:disabled { opacity:.45; cursor:not-allowed; }
     .scheduler-status { min-height:20px; color:var(--accent); font-size:var(--text-sm); }
+    .scheduler-replan-notice { border:1px solid var(--accent); border-radius:12px; padding:13px 15px; background:rgba(var(--accent-rgb),.045); display:grid; gap:8px; }
+    .scheduler-replan-notice[hidden] { display:none; }
+    .scheduler-replan-notice p { margin:0; color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
     .scheduler-note { margin:8px 0 0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
     .scheduler-summary { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
     .scheduler-stat { border:1px solid var(--glass-border); border-radius:9px; padding:7px 10px; color:var(--text-muted); font-size:var(--text-xs); }
@@ -194,6 +197,12 @@
   </section>
 
   <div id="schedulerStatus" class="scheduler-status" role="status" aria-live="polite"></div>
+  <section id="schedulerReplanNotice" class="scheduler-replan-notice" role="status" aria-live="polite" hidden>
+    <strong>Your saved plan may be out of date.</strong>
+    <p id="schedulerReplanReasons"></p>
+    <p>Your existing plan and saved sessions have not been changed. Refresh the source evidence and create a new immutable revision when you are ready.</p>
+    <div class="scheduler-actions"><button type="button" class="scheduler-btn primary" id="schedulerReplanBuild">Build updated plan</button></div>
+  </section>
   <section class="scheduler-panel" id="schedulerPlanPanel" hidden>
     <h2>Prepared micro-sessions</h2>
     <div id="schedulerPlanSummary" class="scheduler-summary"></div>
