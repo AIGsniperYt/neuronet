@@ -210,7 +210,16 @@ export function evaluateLearningTargetPrerequisites({
       const prerequisites = edges.map((edge) => {
         const profile = profiles.get(edge.prerequisiteTargetId) || null;
         const dimension = profile?.dimensionProfiles?.[edge.dimension] || null;
-        const phase = dimension && Object.hasOwn(PHASE_RANK, dimension.phase)
+        // The lifecycle policy reports "acquisition" both when there is
+        // genuinely no evidence and when evidence exists but has not yet
+        // demonstrated independent success. Only the latter is not-yet-met.
+        // Unmarked/unknown attempts also remain unknown because they do not
+        // appear in latestComparableOutcomesBySource.
+        const hasComparableEvidence = Object.values(
+          dimension?.latestComparableOutcomesBySource || {}
+        ).some((outcome) => outcome?.evidenceId);
+        const phase = hasComparableEvidence && dimension &&
+          Object.hasOwn(PHASE_RANK, dimension.phase)
           ? dimension.phase
           : null;
         const met = phase !== null && PHASE_RANK[phase] >= PHASE_RANK[edge.minimumPhase];
