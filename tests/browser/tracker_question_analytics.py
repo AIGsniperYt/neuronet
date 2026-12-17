@@ -87,7 +87,22 @@ async def main():
                   context: { subjectId: "biology", topicIds: ["membranes"] }
                 })
               ];
-              await db.replaceExamQuestionData({ questions, attempts });
+              const markingRevisions = [
+                evidence.createExamQuestionMarkingRevisionEvidence({
+                  revisionId: "tracker-a1-revision-1",
+                  occurredAt: 5000,
+                  questionId: "tracker-q1",
+                  correctsAttemptId: "tracker-a1",
+                  questionVersion: 1,
+                  revisionNumber: 1,
+                  awardedMarks: 4,
+                  availableMarks: 4,
+                  markingStatus: "self-marked",
+                  markingSource: "official-mark-scheme",
+                  correctionReason: "Rechecked the official mark scheme."
+                })
+              ];
+              await db.replaceExamQuestionData({ questions, attempts, markingRevisions });
 
               const { initTrackerTool } = await import("/src/tools/trackerTool.js");
               const container = document.getElementById("toolContainer");
@@ -101,6 +116,7 @@ async def main():
                 setSubjectLevel: db.setSubjectLevel,
                 getAllExamQuestions: db.getAllExamQuestions,
                 getAllExamQuestionAttempts: db.getAllExamQuestionAttempts,
+                getAllExamQuestionMarkingRevisions: db.getAllExamQuestionMarkingRevisions,
                 escapeHtml: value => String(value ?? "").replace(/[&<>"']/g, character =>
                   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]),
                 activityToast: () => {}
@@ -120,10 +136,13 @@ async def main():
 
             assert "2 / 3 (67%)" in overview, overview
             assert "4" in overview, overview
-            assert "5/8" in overview, overview
+            assert "Corrected attempts" in overview, overview
+            assert "1" in overview, overview
+            assert "7/8" in overview, overview
             assert "biology" in subjects, subjects
             assert "membranes" in topics, topics
-            assert "Q1" in questions and "2/4" in questions and "3/4" in questions, questions
+            assert "Q1" in questions and "4/4" in questions and "3/4" in questions, questions
+            assert "corrected #1" in questions, questions
             assert "Unmarked" in questions, questions
             assert "Archived question" not in questions, questions
             assert not errors, errors
