@@ -684,6 +684,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.learningTargetLinks = learningTargetLinks || [];
     state.learningTargetPrerequisites = learningTargetPrerequisites || [];
     state.sessions = sessions || [];
+    if (context.sessionId && state.sessions.some((session) =>
+      String(session.id) === String(context.sessionId))) {
+      state.currentSessionId = String(context.sessionId);
+    }
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
     try {
