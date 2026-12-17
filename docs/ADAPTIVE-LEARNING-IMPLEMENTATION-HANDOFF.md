@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — fixed-event add/reschedule/removal and live session outcomes have real-browser stale-plan coverage; exact-head CI passed
+**Last updated:** 17 December 2026 — stopped sessions and atomic Memory evidence writes now trigger distinct Scheduler replans; exact-head CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,18 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — fixed-event add, reschedule and removal all trigger immutable replanning
+## Latest checkpoint — stopped sessions and Memory evidence produce distinct stale-plan reasons
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test head:** `28306362ae4fb67aa8cea302c1094bc67fd10277` on `test/memory-policy-regression-baseline`; frontend PR #24 remains open/draft/unmerged.
+- **Production event-contract correction:** `persistMemoryAttempt()` atomically writes a target projection, immutable `learningEvidence` record and learner profile. Its completion handler previously emitted only the target card/quote/analysis change, so Scheduler could see “Memory card content or review state changed” but not the separate learning-evidence signal. It now emits both source-scoped notifications after the same transaction commits: the target store event and `upsert-learning-evidence` on `learningEvidence`. Idempotent duplicate attempts remain no-ops. Exam-question attempt persistence already emits its own attempt-store event.
+- **Live stop/evidence browser acceptance:** `tests/browser/account_lifecycle.py` now stops a real active Scheduler LearningSession, asserts the reasoned LearningSession-change prompt, and rebuilds explicitly so the unresolved future obligation re-enters the next plan. It then records successful Memory evidence, asserts the separate **“New Memory learning evidence was recorded.”** reason, rebuilds explicitly again, and verifies the obligation retires after evidence. This proves that both lifecycle and learning evidence reach the visible replan UI.
+- **Fixed-event coverage remains:** `tests/browser/scheduler_source_watermark.py` verifies confirmed fixed-event add, reschedule and removal, each with an explicit immutable rebuild and preserved prior snapshot.
+- **Exact-head verification:** frontend workflow [#50003586896](https://github.com/AIGsniperYt/neuronet/actions/runs/50003586896) passed at head `28306362ae4fb67aa8cea302c1094bc67fd10277`: **1,356 assertions, 0 failures**; IndexedDB **94/94**; horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan trigger **13/13**; source watermark **8/8**; all six authenticated browser scripts passed, including stop → obligation reintroduction → Memory evidence → retirement. Qt workflow [#50003586958](https://github.com/AIGsniperYt/neuronet/actions/runs/50003586958) passed Debian packages on Ubuntu 24.04 and 26.04.
+- **Remaining:** failed/repair/missed session outcomes, trusted deadline changes, obligation creation/retirement outside the tested stop/evidence path, and learner overrides still need broader reasoned replan acceptance. Keep earlier plans immutable.
+
+## Previous checkpoint — fixed-event add, reschedule and removal all trigger immutable replanning
 
 **Checkpoint date:** 17 December 2026.
 
