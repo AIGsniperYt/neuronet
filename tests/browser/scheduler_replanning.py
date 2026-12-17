@@ -541,6 +541,13 @@ async def test_scheduler_replan_prompt(browser, base_url):
             plannedItems: planned.map((session) => ({
               ids: (session.items || []).map((item) => item.id),
               futureFlags: (session.items || []).map((item) => item.futureObligation === true),
+              futurePriorityFactors: (session.items || []).map((item) => ({
+                id: item.id,
+                factor: (item.decisionInputs?.learningTargetPriority?.factors || [])
+                  .find((factor) => factor.name === "futureObligation") || null
+              })),
+              workloadEssentialCandidateIds: session.context?.planning?.workloadEnvelope
+                ?.essentialCandidateIds || [],
               unestimated: session.context?.planning?.unestimated || [],
               deferred: session.context?.planning?.deferred || []
             })),
@@ -566,6 +573,14 @@ async def test_scheduler_replan_prompt(browser, base_url):
     )
     assert requeued["plannedSessionCount"] > 0, requeued
     assert requeued["candidatePresent"], requeued
+    for session in requeued["plannedItems"]:
+        for item_id, future_flag in zip(session["ids"], session["futureFlags"]):
+            if item_id == "memory:future-obligation-card":
+                assert future_flag, requeued
+        for trace in session["futurePriorityFactors"]:
+            if trace["id"] == "memory:future-obligation-card":
+                assert trace["factor"] is not None and trace["factor"]["value"] is True, requeued
+        assert "memory:future-obligation-card" in session["workloadEssentialCandidateIds"], requeued
     assert requeued["unresolvedCount"] == 2, requeued
     assert set(requeued["sourceSessionIds"]) == {
         obligation_seed["sourceSessionId"],
