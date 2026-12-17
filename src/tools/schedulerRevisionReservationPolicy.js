@@ -151,3 +151,46 @@ export function collectSchedulerRevisionReservations({
     conflicts
   };
 }
+
+
+/**
+ * Identify immutable plan snapshots that arrived from separate devices with
+ * the same per-series sequence number. The ID remains authoritative; this is
+ * a visible concurrency conflict, not a reason to drop or rewrite a plan.
+ */
+export function findSchedulerRevisionSequenceConflicts(revisions = [], seriesKey) {
+  if (!Array.isArray(revisions)) {
+    throw new TypeError("Scheduler plan revisions must be an array.");
+  }
+  const series = String(seriesKey || "").trim();
+  if (!series) throw new TypeError("Scheduler revision series key is required.");
+
+  const byNumber = new Map();
+  for (const revision of revisions) {
+    if (String(revision?.seriesKey || "") !== series) continue;
+    const revisionNumber = Number(revision?.revisionNumber);
+    const id = String(revision?.id || "").trim();
+    if (!id || !Number.isSafeInteger(revisionNumber) || revisionNumber < 1) continue;
+    const rows = byNumber.get(revisionNumber) || [];
+    rows.push({
+      id,
+      createdAt: Number.isFinite(Number(revision.createdAt))
+        ? Number(revision.createdAt)
+        : null
+    });
+    byNumber.set(revisionNumber, rows);
+  }
+
+  return [...byNumber.entries()]
+    .filter(([, rows]) => new Set(rows.map((row) => row.id)).size > 1)
+    .map(([revisionNumber, rows]) => ({
+      revisionNumber,
+      revisions: rows
+        .sort((left, right) =>
+          Number(left.createdAt ?? 0) - Number(right.createdAt ?? 0) ||
+          left.id.localeCompare(right.id)
+        ),
+      revisionIds: [...new Set(rows.map((row) => row.id))].sort()
+    }))
+    .sort((left, right) => left.revisionNumber - right.revisionNumber);
+}
