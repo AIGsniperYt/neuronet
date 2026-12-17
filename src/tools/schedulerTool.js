@@ -3044,6 +3044,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(sessionPlan.candidateCounts || {}) },
               essentialDemandMs: sessionPlan.workloadEnvelope?.essentialDemandMs ?? 0,
               essentialFloorMs: sessionPlan.workloadEnvelope?.essentialFloorMs ?? 0,
+              essentialCandidateIds: [...(sessionPlan.workloadEnvelope?.essentialCandidateIds || [])],
+              unestimatedEssentialIds: [...(sessionPlan.workloadEnvelope?.unestimatedEssentialIds || [])],
               unmetEssentialMs: sessionPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
               recommendedTargetMs: sessionPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
               optionalStretchTargetMs: sessionPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
