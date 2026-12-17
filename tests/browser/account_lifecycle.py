@@ -624,7 +624,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_attempt["outcome"]["availableMarks"] == 3, exam_attempt
     assert exam_attempt["outcome"]["confidence"] == 1, exam_attempt
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#eqReturnScheduler").click()
     await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
