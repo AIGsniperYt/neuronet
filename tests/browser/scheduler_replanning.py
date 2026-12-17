@@ -546,7 +546,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 factor: (item.decisionInputs?.learningTargetPriority?.factors || [])
                   .find((factor) => factor.name === "futureObligation") || null
               })),
-              workloadEssentialCandidateIds: session.context?.planning?.workloadEnvelope
+              workloadEssentialCandidateIds: session.context?.planning?.horizonDayPlanning
                 ?.essentialCandidateIds || [],
               unestimated: session.context?.planning?.unestimated || [],
               deferred: session.context?.planning?.deferred || []
