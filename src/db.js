@@ -7006,9 +7006,10 @@ export function deleteLearningTarget(id) {
  * against targets, but historical links to now-deleted practice records are
  * retained as references rather than silently discarded.
  */
-export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
+export function replaceLearningTargetData({ targets = [], links = [], prerequisites = null } = {}) {
   let targetRows;
   let linkRows;
+  let prerequisiteRows = null;
   try {
     targetRows = uniqueRecordsById(
       targets,
@@ -7021,6 +7022,14 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
       "learning-target link"
     );
     indexLearningTargets(targetRows, linkRows);
+    if (prerequisites !== null) {
+      prerequisiteRows = uniqueRecordsById(
+        prerequisites,
+        (record) => normalizeStoredLearningTargetPrerequisite(record, { now: record?.createdAt ?? 0 }),
+        "learning-target prerequisite"
+      );
+      indexLearningTargetPrerequisites(targetRows, prerequisiteRows);
+    }
   } catch (error) {
     return Promise.reject(error);
   }
@@ -7044,15 +7053,22 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
     let failure = null;
     const changedTargetIds = [];
     const changedLinkIds = [];
+    const changedPrerequisiteIds = [];
+    const deletedPrerequisiteIds = [];
 
     const reconcile = () => {
       if (!targetsReady || !linksReady || !prerequisitesReady || failure) return;
       const existingTargets = new Map((targetRead.result || []).map((row) => [row.id, row]));
       const existingLinks = new Map((linkRead.result || []).map((row) => [row.id, row]));
-      try { indexLearningTargetPrerequisites(targetRows, prerequisiteRead.result || []); }
+      const nextPrerequisiteRows = prerequisiteRows === null
+        ? (prerequisiteRead.result || [])
+        : prerequisiteRows;
+      try { indexLearningTargetPrerequisites(targetRows, nextPrerequisiteRows); }
       catch (error) { failure = error; try { tx.abort(); } catch {} return; }
       const nextTargets = new Map(targetRows.map((row) => [row.id, row]));
       const nextLinks = new Map(linkRows.map((row) => [row.id, row]));
+      const existingPrerequisites = new Map((prerequisiteRead.result || []).map((row) => [row.id, row]));
+      const nextPrerequisites = new Map(nextPrerequisiteRows.map((row) => [row.id, row]));
 
       for (const [id] of existingLinks) {
         if (nextLinks.has(id)) continue;
@@ -7066,6 +7082,20 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
         linkStore.put(row);
         queueSyncUpsert(tx, "learningTargetLinks", row);
         changedLinkIds.push(id);
+      }
+      if (prerequisiteRows !== null) {
+        for (const [id] of existingPrerequisites) {
+          if (nextPrerequisites.has(id)) continue;
+          prerequisiteStore.delete(id);
+          queueSyncDelete(tx, "learningTargetPrerequisites", id);
+          deletedPrerequisiteIds.push(id);
+        }
+        for (const [id, row] of nextPrerequisites) {
+          if (existingPrerequisites.has(id) && JSON.stringify(existingPrerequisites.get(id)) === JSON.stringify(row)) continue;
+          prerequisiteStore.put(row);
+          queueSyncUpsert(tx, "learningTargetPrerequisites", row);
+          changedPrerequisiteIds.push(id);
+        }
       }
       for (const [id] of existingTargets) {
         if (nextTargets.has(id)) continue;
@@ -7109,9 +7139,20 @@ export function replaceLearningTargetData({ targets = [], links = [] } = {}) {
         store: "learningTargetLinks",
         ids: [...new Set(changedLinkIds)]
       });
+      if (changedPrerequisiteIds.length) emitDBChange({
+        type: "bulk-upsert-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [...new Set(changedPrerequisiteIds)]
+      });
+      if (deletedPrerequisiteIds.length) emitDBChange({
+        type: "delete-learning-target-prerequisite",
+        store: "learningTargetPrerequisites",
+        ids: [...new Set(deletedPrerequisiteIds)]
+      });
       resolve({
         targetCount: targetRows.length,
         linkCount: linkRows.length,
+        prerequisiteCount: prerequisiteRows === null ? (prerequisiteRead.result || []).length : prerequisiteRows.length,
         changedTargetCount: new Set(changedTargetIds).size,
         changedLinkCount: new Set(changedLinkIds).size
       });
