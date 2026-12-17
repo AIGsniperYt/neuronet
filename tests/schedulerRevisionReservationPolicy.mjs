@@ -74,13 +74,13 @@ export async function run() {
       "exam-question:future", "memory:completed", "memory:today"
     ]);
     assert.deepEqual(result.reservations.map((row) => row.reason), [
-      "ready-session-in-horizon",
-      "ready-session-in-horizon",
+      "ready-session",
+      "ready-session",
       "completed-session-in-horizon"
     ]);
   });
 
-  check("stopped, missed and out-of-horizon ready/completed sessions release their items", () => {
+  check("stopped sessions release obligations but every still-ready session remains reserved", () => {
     const result = collectSchedulerRevisionReservations({
       seriesKey, todayDateKey, horizonEndDateKey, now,
       sessions: [
@@ -101,8 +101,11 @@ export async function run() {
         session("completed-past", "completed", "2026-12-16", ["memory:completed-past"])
       ]
     });
-    assert.deepEqual(result.reservedItemIds, []);
-    assert.equal(result.reservedSessionCount, 0);
+    assert.deepEqual(result.reservedItemIds, ["memory:later", "memory:missed"]);
+    assert.equal(result.reservedSessionCount, 2);
+    assert.deepEqual(result.reservations.map((row) => row.reason), [
+      "ready-session", "ready-session"
+    ]);
   });
 
   check("only the exact subject/activity series is reserved, including legacy sessions with explicit context", () => {
