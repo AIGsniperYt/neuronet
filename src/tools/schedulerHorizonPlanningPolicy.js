@@ -1,4 +1,6 @@
 // Date-specific rolling Scheduler plans over explicit learner availability.
+import { SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION } from "./schedulerReplanTriggerPolicy.js";
+
 export const SCHEDULER_HORIZON_PLANNING_POLICY_VERSION = 1;
 
 function dateKey(value) {
@@ -262,6 +264,7 @@ export function createSchedulerPlanRevisionManifest({
   deferred = [],
   unestimated = [],
   revisionReservations = null,
+  replanTriggers = [],
   policyVersions = {}
 } = {}) {
   const required = (value, field) => {
@@ -529,6 +532,36 @@ export function createSchedulerPlanRevisionManifest({
       conflicts: normalizedConflicts
     };
   })();
+  if (!Array.isArray(replanTriggers)) {
+    throw new TypeError("Revision replan triggers must be an array.");
+  }
+  const normalizedReplanTriggers = replanTriggers.map((entry) => {
+    const policyVersion = Number(entry?.policyVersion ?? SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION);
+    if (!Number.isSafeInteger(policyVersion) || policyVersion < 1) {
+      throw new TypeError("Replan trigger policy version must be a positive safe integer.");
+    }
+    const occurredAt = Number(entry?.occurredAt);
+    if (!Number.isFinite(occurredAt) || occurredAt < 0) {
+      throw new TypeError("Replan trigger time must be finite and non-negative.");
+    }
+    const store = required(entry?.store, "Replan trigger source");
+    const type = required(entry?.type, "Replan trigger type");
+    const reason = required(entry?.reason, "Replan trigger reason");
+    const recordIds = (Array.isArray(entry.recordIds) ? entry.recordIds : [])
+      .map((value) => String(value ?? "").trim()).filter(Boolean);
+    if (new Set(recordIds).size !== recordIds.length) {
+      throw new RangeError("A replan trigger cannot repeat a source record ID.");
+    }
+    return {
+      policyVersion,
+      store,
+      type,
+      reason,
+      recordIds: recordIds.sort(),
+      remote: entry.remote === true,
+      occurredAt
+    };
+  });
   const normalizedUnestimated = JSON.parse(JSON.stringify(unestimated));
   const unestimatedItemIds = new Set();
   for (const entry of normalizedUnestimated) {
@@ -568,6 +601,7 @@ export function createSchedulerPlanRevisionManifest({
     sessions: normalizedSessions,
     deferred: normalizedDeferred,
     unestimated: normalizedUnestimated,
-    revisionReservations: normalizedRevisionReservations
+    revisionReservations: normalizedRevisionReservations,
+    replanTriggers: normalizedReplanTriggers
   };
 }
