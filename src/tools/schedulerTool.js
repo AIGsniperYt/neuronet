@@ -2166,7 +2166,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               availability: {
                 declared: availabilitySnapshot.today.availabilityDeclared,
                 hardAvailableMs: availabilitySnapshot.today.hardAvailableMs,
-                resolutionBlocked: availabilitySnapshot.today.availabilityResolutionBlocked
+                resolutionBlocked: availabilitySnapshot.today.availabilityResolutionBlocked,
+                freeIntervals: (availabilitySnapshot.today.freeIntervals || []).map((interval) => ({
+                  startAt: interval.startAt,
+                  endAt: interval.endAt,
+                  windowSourceIds: [...(interval.windowSourceIds || [])]
+                }))
               }
             },
             ...horizonPlan.dayPlans.map(({ day, dayPlan, placement }) => ({
@@ -2191,7 +2196,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               availability: {
                 declared: day.availabilityDeclared,
                 hardAvailableMs: day.hardAvailableMs,
-                resolutionBlocked: day.availabilityResolutionBlocked
+                resolutionBlocked: day.availabilityResolutionBlocked,
+                freeIntervals: (day.freeIntervals || []).map((interval) => ({
+                  startAt: interval.startAt,
+                  endAt: interval.endAt,
+                  windowSourceIds: [...(interval.windowSourceIds || [])]
+                }))
               },
               placementStatus: placement.status
             }))
