@@ -301,7 +301,15 @@ export function createSchedulerPlanRevisionManifest({
       throw new TypeError("Every revision session requires a positive index.");
     }
     const date = dateKey(entry.dateKey);
-    const itemIds = [...new Set((Array.isArray(entry.itemIds) ? entry.itemIds : [])
+    if (date < fromDate || date > toDate) {
+      throw new RangeError("A revision session date must be inside the declared horizon.");
+    }
+    const rawItemIds = (Array.isArray(entry.itemIds) ? entry.itemIds : [])
+      .map((value) => String(value ?? "").trim()).filter(Boolean);
+    if (new Set(rawItemIds).size !== rawItemIds.length) {
+      throw new RangeError("A revision session cannot repeat an item ID.");
+    }
+    const itemIds = [...new Set(rawItemIds
       .map((value) => String(value ?? "").trim()).filter(Boolean))];
     if (!itemIds.length) throw new TypeError("Every revision session requires stable item IDs.");
     for (const itemId of itemIds) {
