@@ -1123,7 +1123,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
     assert queued_item["decisionInputs"]["originalReason"] == "first-pass-not-completed", queued_item
 
     await page.evaluate(
-        """async ({ targetId, sessionId, obligationAt }) => {
+        """async ({ targetId, sessionId, obligationAt, subjectId }) => {
           const db = await import("/src/db.js");
           const card = await db.getCard(targetId);
           const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
@@ -1141,7 +1141,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
             memoryAfter: card.meta,
             profileBefore: {},
             profileAfter: {},
-            context: { subjectId: "biology" }
+            context: { subjectId }
           });
           await db.persistMemoryAttempt({
             targetKind: "card",
@@ -1153,7 +1153,8 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         {
             "targetId": "future-obligation-card",
             "sessionId": "later-success-session",
-            "obligationAt": obligation_at
+            "obligationAt": obligation_at,
+            "subjectId": subject["id"]
         }
     )
 
