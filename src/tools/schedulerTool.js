@@ -2494,6 +2494,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     sessionSaveEntries.forEach((entry) => { entry.sessionId = crypto.randomUUID(); });
     plan.subjectId = subject.id;
     plan.subjectKey = subject.key;
+    const sourceWatermarks = buildSchedulerSourceWatermarkSnapshot(subject, {
+      plannedSessionEntries: sessionSaveEntries,
+      capturedAt: now
+    });
     const buildRevisionManifest = (planRevisionNumber) => createSchedulerPlanRevisionManifest({
           id: planId,
           revisionNumber: planRevisionNumber,
@@ -2512,7 +2516,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           daySummaries: plan.horizonDayPlans,
           revisionReservations,
           replanTriggers,
-          policyVersions: { schedulerReplanTrigger: 1 },
+          sourceWatermarks,
+          policyVersions: { schedulerReplanTrigger: 1, schedulerSourceWatermark: 1 },
           dayPlans: [
             {
               dateKey: todayKey,
