@@ -410,21 +410,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // currently being built. It must not immediately stale that same revision.
     if (consumeExpectedSchedulerSessionSave(trigger, state.expectedInitialSessionSaveIds)) return;
 
-    const duplicate = (state.pendingReplanTriggers || []).some((item) =>
-      item.store === trigger.store &&
-      item.type === trigger.type &&
-      JSON.stringify(item.recordIds) === JSON.stringify(trigger.recordIds)
-    );
-    if (duplicate) return;
-
-    state.pendingReplanTriggers.push({
-      ...trigger,
-      id: "scheduler-replan-" + (++state.replanTriggerSequence)
-    });
-    if (state.pendingReplanTriggers.length > 40) {
-      state.pendingReplanTriggers.splice(0, state.pendingReplanTriggers.length - 40);
-    }
-    renderReplanNotice();
+    queueSchedulerReplanTrigger(trigger);
   }
 
   async function runPlanBuild() {
@@ -650,7 +636,211 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     renderSavedSessions();
     renderRunner();
+    try {
+      await detectSavedPlanSourceChanges();
+    } catch (error) {
+      setStatus("Scheduler could not compare saved source watermarks: " + error.message, true);
+    }
     renderReplanNotice();
+  }
+
+
+  function sourceBelongsToSubject(record, subject) {
+    if (!record || typeof record !== "object") return true;
+    const subjectIds = [
+      record.subjectId,
+      record.context?.subjectId,
+      record.target?.subjectId,
+      record.owner?.subjectId
+    ].map((value) => String(value || "").trim()).filter(Boolean);
+    if (subjectIds.length) return subjectIds.includes(String(subject.id));
+    const subjectKeys = [
+      record.subjectKey,
+      record.context?.subjectKey,
+      record.subject,
+      record.context?.subject,
+      record.deck,
+      record.subjectName
+    ].map((value) => String(value || "").trim().toLocaleLowerCase()).filter(Boolean);
+    if (subjectKeys.length) {
+      const allowed = new Set([
+        String(subject.key || "").trim().toLocaleLowerCase(),
+        String(subject.name || "").trim().toLocaleLowerCase()
+      ].filter(Boolean));
+      return subjectKeys.some((key) => allowed.has(key));
+    }
+    // Some sources are workspace-global by design. Keep them in the
+    // fingerprint so changes to a global obligation or setting are not missed.
+    return true;
+  }
+
+  function buildSchedulerSourceWatermarkSnapshot(subject, {
+    plannedSessionEntries = [],
+    capturedAt = Date.now()
+  } = {}) {
+    const scoped = (rows) => (Array.isArray(rows) ? rows : [])
+      .filter((record) => sourceBelongsToSubject(record, subject));
+    const subjectSessions = (state.sessions || []).filter((session) =>
+      String(session?.context?.subjectId || "") === String(subject.id) ||
+      String(session?.context?.subjectKey || "") === String(subject.key) ||
+      String((session?.context?.planning?.horizonPlanRevisionRef ||
+        session?.context?.planning?.horizonPlanRevision)?.seriesKey || "")
+        .startsWith("scheduler:" + subject.id + ":")
+    );
+    const syntheticSessions = plannedSessionEntries.map((entry) => ({
+      id: String(entry.sessionId || ""),
+      status: "ready",
+      phase: "first-pass",
+      createdAt: capturedAt,
+      updatedAt: capturedAt,
+      startedAt: null,
+      completedAt: null,
+      currentItemId: null,
+      repairCursor: 0,
+      repairQueue: [],
+      futureObligations: [],
+      items: (entry.planSession?.items || []).map((item) => ({
+        id: String(item.id || ""),
+        activity: String(item.activity || "memory"),
+        firstPass: null,
+        repairAttempts: [],
+        repairResolvedAt: null
+      }))
+    })).filter((session) => session.id && session.items.length);
+    const subjectQuestions = scoped(state.questions);
+    const subjectQuestionIds = new Set(subjectQuestions.map((question) => String(question.id)));
+    const subjectTargets = scoped(state.learningTargets);
+    const subjectTargetIds = new Set(subjectTargets.map((target) => String(target.id)));
+    const subjectSessionsById = new Set(subjectSessions.map((session) => String(session.id)));
+    const deckIds = new Set(scoped(state.decks).map((deck) => String(deck.id)));
+    const profile = state.learnerProfile || null;
+    const availability = state.schedulerAvailability || defaultSchedulerAvailability();
+    const profileWatermark = profile ? [{
+      id: String(profile.id || "active-learner-profile"),
+      updatedAt: Number(profile.updatedAt) || 0,
+      schedulerAvailability: {
+        timeZone: availability.timeZone,
+        weeklyWindows: (availability.weeklyWindows || []).map((window) => ({
+          id: window.id,
+          day: window.day,
+          weekday: window.weekday,
+          start: window.start,
+          end: window.end,
+          startTime: window.startTime,
+          endTime: window.endTime,
+          enabled: window.enabled
+        })),
+        fixedEvents: (availability.fixedEvents || []).map((event) => ({
+          id: event.id,
+          date: event.date,
+          dateKey: event.dateKey,
+          start: event.start,
+          end: event.end,
+          startTime: event.startTime,
+          endTime: event.endTime,
+          timeZone: event.timeZone,
+          confirmed: event.confirmed,
+          status: event.status
+        }))
+      }
+    }] : [];
+
+    const questionAttempts = (state.questionAttempts || []).filter((attempt) => {
+      const contextSubject = String(attempt?.context?.subjectId || "").trim();
+      if (contextSubject) return contextSubject === String(subject.id);
+      return subjectQuestionIds.has(String(attempt?.target?.id || ""));
+    });
+    const learningEvidence = (state.memoryEvidence || []).filter((evidence) => {
+      const contextSubject = String(evidence?.subjectId || evidence?.context?.subjectId || "").trim();
+      if (contextSubject) return contextSubject === String(subject.id);
+      if (evidence?.sessionId) return subjectSessionsById.has(String(evidence.sessionId));
+      return sourceBelongsToSubject(evidence, subject);
+    });
+    const links = (state.learningTargetLinks || []).filter((link) =>
+      subjectTargetIds.has(String(link?.targetId || "")) ||
+      sourceBelongsToSubject(link, subject)
+    );
+    const timerHistory = Array.isArray(state.timerHistory)
+      ? state.timerHistory
+      : state.timerHistory ? [state.timerHistory] : [];
+
+    return createSchedulerSourceWatermarks({
+      subjectId: subject.id,
+      capturedAt,
+      sources: {
+        learningSessions: [...subjectSessions, ...syntheticSessions],
+        learningEvidence,
+        examQuestionAttempts: questionAttempts,
+        examQuestions: subjectQuestions,
+        learningTargets: subjectTargets,
+        learningTargetLinks: links,
+        learnerProfiles: profileWatermark,
+        subjects: [subject],
+        decks: scoped(state.decks),
+        heaps: scoped(state.heaps),
+        tags: scoped(state.tags),
+        tasks: scoped(state.tasks),
+        commitments: scoped(state.commitments),
+        cards: (state.cards || []).filter((card) =>
+          sourceBelongsToSubject(card, subject) ||
+          deckIds.has(String(card?.deckId || ""))
+        ),
+        nodes: scoped(state.nodes),
+        quotes: scoped(state.quotes),
+        cues: scoped(state.cues),
+        timerHistory
+      }
+    });
+  }
+
+  function queueSchedulerReplanTrigger(trigger) {
+    if (!trigger || state.disposed) return;
+    const existing = (state.pendingReplanTriggers || []).find((item) =>
+      item.store === trigger.store && item.reason === trigger.reason
+    );
+    if (existing) {
+      existing.recordIds = [...new Set([
+        ...(existing.recordIds || []),
+        ...(trigger.recordIds || [])
+      ])].sort();
+      existing.remote = existing.remote && trigger.remote === true;
+    } else {
+      state.pendingReplanTriggers.push({
+        ...trigger,
+        id: "scheduler-replan-" + (++state.replanTriggerSequence)
+      });
+    }
+    if (state.pendingReplanTriggers.length > 40) {
+      state.pendingReplanTriggers.splice(0, state.pendingReplanTriggers.length - 40);
+    }
+    renderReplanNotice();
+  }
+
+  async function detectSavedPlanSourceChanges() {
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    if (!subject) return;
+    const activityMode = el.activities?.value || "mixed";
+    const examMode = el.examMode?.value || "mixed";
+    const seriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
+    const latest = (state.planRevisions || [])
+      .filter((revision) => revision?.seriesKey === seriesKey && revision.sourceWatermarks)
+      .sort((left, right) =>
+        Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+        Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0) ||
+        String(left.id || "").localeCompare(String(right.id || ""))
+      )[0];
+    if (!latest?.sourceWatermarks) return;
+
+    const current = buildSchedulerSourceWatermarkSnapshot(subject);
+    const changed = compareSchedulerSourceWatermarks(latest.sourceWatermarks, current);
+    for (const entry of changed) {
+      const trigger = classifySchedulerReplanTrigger({
+        store: entry.store,
+        type: "upsert",
+        ids: []
+      });
+      if (trigger) queueSchedulerReplanTrigger(trigger);
+    }
   }
 
   function sessionFor(id) {
