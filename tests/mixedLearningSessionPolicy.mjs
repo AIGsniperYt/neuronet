@@ -352,7 +352,7 @@ export async function run() {
     ));
     assert.ok(Number.isFinite(decision.recommendedAction.sourcePriorityScore));
     assert.ok(decision.recommendedAction.sourceSelectionReason);
-    assert.ok(result.targetPriority.note.includes("now controls mixed-session ordering"));
+    assert.ok(result.targetPriority.note.includes("diminishing-returns coverage pass"));
     assert.equal(decision.alternatives[0].activity, "memory");
     assert.ok(decision.factors.every((factor) => factor.reason && Number.isFinite(factor.contribution)));
 
