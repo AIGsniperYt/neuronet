@@ -126,6 +126,7 @@ jobs:
           python -m py_compile tests/browser/learning_targets.py
           python -m py_compile tests/browser/tasks_checklist.py
           python -m py_compile tests/browser/scheduler_revision_history.py
+          python -m py_compile tests/browser/scheduler_obligation_source_changes.py
           node --input-type=module --check < src/tools/memoryPolicy.js
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
@@ -193,3 +194,5 @@ jobs:
         run: python tests/browser/scheduler_replanning.py
       - name: Exercise durable Scheduler source watermarks in a real browser
         run: python tests/browser/scheduler_source_watermark.py
+      - name: Exercise Todo and commitment lifecycle replanning in a real browser
+        run: python tests/browser/scheduler_obligation_source_changes.py
