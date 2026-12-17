@@ -453,6 +453,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     if (!trigger) return;
 
+    // Learner-profile records contain many non-Scheduler preferences. Reload
+    // and compare the availability-only watermark instead of prompting for
+    // every profile timestamp/update.
+    if (trigger.store === "learnerProfiles") {
+      void refreshReplanAfterExternalSourceRefresh();
+      return;
+    }
+
     // The first write of each newly generated session belongs to the revision
     // currently being built. It must not immediately stale that same revision.
     if (consumeExpectedSchedulerSessionSave(trigger, state.expectedInitialSessionSaveIds)) return;
