@@ -233,3 +233,129 @@ export function buildSchedulerHorizonDayPlans({
     nextSessionIndex
   };
 }
+
+/**
+ * Create a compact immutable revision record for the complete planning run.
+ * The scheduler stores this once on the first session in the revision; all
+ * sibling sessions store the same revision reference. Session context is
+ * already append-only and synced, avoiding a new cloud collection/schema.
+ */
+export function createSchedulerPlanRevisionManifest({
+  id,
+  revisionNumber,
+  seriesKey,
+  subjectId,
+  subjectKey,
+  createdAt,
+  todayDateKey,
+  horizonEndDateKey,
+  timeZone,
+  planningPolicyVersion = SCHEDULER_HORIZON_PLANNING_POLICY_VERSION,
+  availabilityPolicyVersion = null,
+  activityMode = "both",
+  examMode = "mixed",
+  status = "planned",
+  daySummaries = [],
+  sessions = [],
+  deferred = [],
+  unestimated = [],
+  policyVersions = {}
+} = {}) {
+  const required = (value, field) => {
+    const text = String(value ?? "").trim();
+    if (!text) throw new TypeError(field + " is required.");
+    return text;
+  };
+  const recordId = required(id, "Revision ID");
+  const series = required(seriesKey, "Revision series key");
+  const subject = required(subjectId, "Subject ID");
+  const subjectName = required(subjectKey, "Subject key");
+  const timezone = required(timeZone, "IANA time zone");
+  const fromDate = dateKey(todayDateKey);
+  const toDate = dateKey(horizonEndDateKey);
+  if (toDate < fromDate) throw new RangeError("Revision horizon end cannot precede its start.");
+  if (!Number.isSafeInteger(revisionNumber) || revisionNumber < 1) {
+    throw new TypeError("Revision number must be a positive safe integer.");
+  }
+  if (!Number.isFinite(Number(createdAt)) || Number(createdAt) < 0) {
+    throw new TypeError("Revision creation time must be finite and non-negative.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: timezone }).format(new Date(0));
+  } catch {
+    throw new TypeError("Revision time zone must be a recognised IANA time zone.");
+  }
+  if (!Array.isArray(daySummaries) || !Array.isArray(sessions) ||
+      !Array.isArray(deferred) || !Array.isArray(unestimated)) {
+    throw new TypeError("Revision day plans, sessions and deferred lists must be arrays.");
+  }
+
+  const seenSessionIds = new Set();
+  const seenItemIds = new Set();
+  const normalizedSessions = sessions.map((entry) => {
+    const sessionId = required(entry?.sessionId, "Revision session ID");
+    if (seenSessionIds.has(sessionId)) throw new RangeError("Revision contains a duplicate session ID.");
+    seenSessionIds.add(sessionId);
+    const sessionIndex = Number(entry.sessionIndex);
+    if (!Number.isSafeInteger(sessionIndex) || sessionIndex < 1) {
+      throw new TypeError("Every revision session requires a positive index.");
+    }
+    const date = dateKey(entry.dateKey);
+    const itemIds = [...new Set((Array.isArray(entry.itemIds) ? entry.itemIds : [])
+      .map((value) => String(value ?? "").trim()).filter(Boolean))];
+    if (!itemIds.length) throw new TypeError("Every revision session requires stable item IDs.");
+    for (const itemId of itemIds) {
+      if (seenItemIds.has(itemId)) {
+        throw new RangeError("A revision cannot assign the same item to multiple sessions: " + itemId);
+      }
+      seenItemIds.add(itemId);
+    }
+    const estimatedStudyMs = Number(entry.estimatedStudyMs);
+    if (!Number.isFinite(estimatedStudyMs) || estimatedStudyMs <= 0) {
+      throw new TypeError("Every revision session requires a positive estimated duration.");
+    }
+    const slot = entry.slot == null ? null : {
+      startAt: Number(entry.slot.startAt),
+      endAt: Number(entry.slot.endAt),
+      windowSourceIds: [...new Set((entry.slot.windowSourceIds || []).map(String))]
+    };
+    if (slot && (!Number.isFinite(slot.startAt) || !Number.isFinite(slot.endAt) ||
+        slot.endAt <= slot.startAt || slot.endAt - slot.startAt !== estimatedStudyMs)) {
+      throw new RangeError("Revision slot must match the whole estimated session duration.");
+    }
+    return {
+      sessionId,
+      sessionIndex,
+      dateKey: date,
+      itemIds,
+      estimatedStudyMs,
+      slot,
+      deferral: entry.deferral ? {
+        reason: required(entry.deferral.reason, "Session deferral reason")
+      } : null
+    };
+  });
+
+  return {
+    schemaVersion: 1,
+    id: recordId,
+    seriesKey: series,
+    revisionNumber,
+    subjectId: subject,
+    subjectKey: subjectName,
+    createdAt: Number(createdAt),
+    todayDateKey: fromDate,
+    horizonEndDateKey: toDate,
+    timeZone: timezone,
+    planningPolicyVersion: Number(planningPolicyVersion),
+    availabilityPolicyVersion: availabilityPolicyVersion == null ? null : Number(availabilityPolicyVersion),
+    activityMode: required(activityMode, "Activity mode"),
+    examMode: required(examMode, "Exam mode"),
+    status: required(status, "Revision status"),
+    policyVersions: { ...policyVersions },
+    daySummaries: JSON.parse(JSON.stringify(daySummaries)),
+    sessions: normalizedSessions,
+    deferred: JSON.parse(JSON.stringify(deferred)),
+    unestimated: JSON.parse(JSON.stringify(unestimated))
+  };
+}
