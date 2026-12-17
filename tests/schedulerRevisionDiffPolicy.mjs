@@ -48,7 +48,7 @@ export async function run() {
     });
   });
 
-  check("unchanged placed and unestimated items are retained by stable identity", () => {
+  check("unchanged placed items are retained while unestimated work stays explicit", () => {
     const before = revision({
       sessions: [session("session-a", ["memory:card-a", "exam-question:q1"])],
       unestimated: [{ id: "memory:node-a", activity: "memory", reason: "duration unknown" }]
@@ -59,9 +59,12 @@ export async function run() {
       unestimated: [{ id: "memory:node-a", activity: "memory", reason: "duration unknown" }]
     });
     const diff = diffSchedulerPlanRevisions(before, after);
-    assert.equal(diff.counts.retained, 3);
+    assert.equal(diff.counts.retained, 2);
+    assert.equal(diff.counts.unestimated, 1);
     assert.equal(diff.changes.length, 3);
-    assert.ok(diff.changes.every((entry) => entry.action === "retained"));
+    assert.ok(diff.changes.filter((entry) => entry.itemId !== "memory:node-a")
+      .every((entry) => entry.action === "retained"));
+    assert.equal(diff.changes.find((entry) => entry.itemId === "memory:node-a").action, "unestimated");
   });
 
   check("date, session or clock-slot changes are reported as moved", () => {
