@@ -206,6 +206,15 @@ export async function run() {
       activityMode: "both",
       examMode: "mixed",
       daySummaries: [{ dateKey: "2026-12-17", status: "all-placed", selectedWorkloadTargetMs: 30 * minute }],
+      dayPlans: [{
+        dateKey: "2026-12-17",
+        candidateCounts: { memory: 2, exam: 1 },
+        selectedItemIds: ["memory:card-a", "exam-question:q-a"],
+        deferredItemIds: ["memory:card-b"],
+        unestimatedItemIds: ["todo:task-a"],
+        workload: { selectedTargetMs: 30 * minute },
+        availability: { declared: true, hardAvailableMs: 60 * minute }
+      }],
       sessions: [{
         sessionId: "session-a",
         sessionIndex: 3,
@@ -226,6 +235,9 @@ export async function run() {
     assert.deepEqual(manifest.policyVersions, { mixedLearningSession: 1, schedulerHorizonPlanning: 1 });
     assert.equal("questionText" in manifest.sessions[0], false);
     assert.deepEqual(manifest.deferred[0].itemIds, ["memory:card-b"]);
+    assert.equal(manifest.dayPlans[0].candidateCounts.exam, 1);
+    assert.deepEqual(manifest.dayPlans[0].selectedItemIds, ["memory:card-a", "exam-question:q-a"]);
+    assert.equal(manifest.dayPlans[0].availability.hardAvailableMs, 60 * minute);
   });
 
   check("plan revision manifests reject duplicate session/item IDs and inconsistent slots", () => {
@@ -245,6 +257,23 @@ export async function run() {
     assert.throws(() => createSchedulerPlanRevisionManifest({
       ...base, revisionNumber: 0
     }), /positive safe integer/);
+  });
+
+  check("plan revision manifest rejects duplicate or out-of-horizon day snapshots", () => {
+    const base = {
+      id: "revision-days", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
+      createdAt: 100, todayDateKey: "2026-12-16", horizonEndDateKey: "2026-12-22",
+      timeZone: "Europe/London",
+      dayPlans: [{ dateKey: "2026-12-17", selectedItemIds: ["memory:a"] }]
+    };
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base,
+      dayPlans: [...base.dayPlans, ...base.dayPlans]
+    }), /repeat a day-plan date/);
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base,
+      dayPlans: [{ dateKey: "2026-12-23" }]
+    }), /inside the declared horizon/);
   });
 
   check("plan revision manifest rejects dates outside its declared horizon", () => {
