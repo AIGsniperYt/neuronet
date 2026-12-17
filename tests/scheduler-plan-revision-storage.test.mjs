@@ -83,6 +83,37 @@ test("empty and deferred-only revisions persist without a LearningSession anchor
   assert.deepEqual(await db.getAllSchedulerPlanRevisions(), [saved]);
 });
 
+
+test("revision reservation provenance survives IndexedDB append and reload", async () => {
+  const base = revision(1);
+  const revisionReservations = {
+    policyVersion: 1,
+    seriesKey: base.seriesKey,
+    todayDateKey: base.todayDateKey,
+    horizonEndDateKey: base.horizonEndDateKey,
+    evaluatedAt: 1700000000000,
+    reservedSessionCount: 1,
+    reservedItemCount: 1,
+    reservations: [{
+      sessionId: "prior-session",
+      revisionId: "prior-revision",
+      revisionNumber: 2,
+      status: "paused",
+      dateKey: "2026-12-16",
+      itemIds: ["memory:reserved-card"],
+      reason: "paused-session"
+    }],
+    reservedItemIds: ["memory:reserved-card"],
+    conflicts: []
+  };
+  const saved = await db.saveSchedulerPlanRevision(base.seriesKey, (next) =>
+    revision(next, { revisionReservations })
+  );
+  assert.deepEqual(saved.revisionReservations, revisionReservations);
+  assert.deepEqual((await db.getSchedulerPlanRevision(saved.id)).revisionReservations,
+    revisionReservations);
+});
+
 test("revision numbering is allocated atomically for concurrent writes in one workspace", async () => {
   const seriesKey = "scheduler:biology:both:mixed";
   const saved = await Promise.all(Array.from({ length: 8 }, (_, index) =>
