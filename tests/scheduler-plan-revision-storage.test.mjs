@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { createSchedulerPlanRevisionManifest } from "../src/tools/schedulerHorizonPlanningPolicy.js";
+import { createSchedulerSourceWatermarks } from "../src/tools/schedulerSourceWatermarkPolicy.js";
 
 const events = [];
 globalThis.window = {
@@ -131,6 +132,23 @@ test("replan trigger provenance survives immutable revision persistence and relo
   );
   assert.deepEqual(saved.replanTriggers, replanTriggers);
   assert.deepEqual((await db.getSchedulerPlanRevision(saved.id)).replanTriggers, replanTriggers);
+});
+
+test("source watermarks survive immutable revision persistence and reload", async () => {
+  const base = revision(1);
+  const sourceWatermarks = createSchedulerSourceWatermarks({
+    subjectId: base.subjectId,
+    capturedAt: 1700000000000,
+    sources: {
+      tasks: [{ id: "task-source", dueDate: "2026-12-18", updatedAt: 100 }]
+    }
+  });
+  const saved = await db.saveSchedulerPlanRevision(base.seriesKey, (next) =>
+    revision(next, { sourceWatermarks })
+  );
+  assert.deepEqual(saved.sourceWatermarks, sourceWatermarks);
+  assert.deepEqual((await db.getSchedulerPlanRevision(saved.id)).sourceWatermarks,
+    sourceWatermarks);
 });
 
 test("revision numbering is allocated atomically for concurrent writes in one workspace", async () => {
