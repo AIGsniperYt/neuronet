@@ -914,6 +914,15 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert completed["items"][0]["firstPass"]["outcome"] == "correct", completed
     assert completed["status"] == "active", completed
     assert any(item["firstPass"] is None for item in completed["items"]), completed
+
+    # A real first-pass outcome changes the persisted LearningSession while
+    # Scheduler is open. It must make the current immutable plan stale and
+    # explain the source change before the learner chooses whether to rebuild.
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=10_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A learning session changed or produced a new outcome."
+    )
+
     retention_event = next(
         event for event in completed["events"]
         if event["type"] == "first-pass-outcome-recorded" and
