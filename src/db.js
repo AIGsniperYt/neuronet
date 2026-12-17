@@ -9,6 +9,9 @@ import {
 } from "./tools/examQuestionModel.js";
 import {
   createExamQuestionAttemptEvidence,
+  createExamQuestionMarkingRevisionEvidence,
+  EXAM_QUESTION_EVIDENCE_MODEL,
+  EXAM_QUESTION_MARKING_REVISION_MODEL,
   examQuestionEvidenceEqual
 } from "./tools/examQuestionEvidence.js";
 import {
@@ -5352,6 +5355,7 @@ function normalizeStoredExamQuestionAttempt(record) {
     awardedMarks: record.outcome?.awardedMarks,
     availableMarks: record.outcome?.availableMarks,
     parts: record.parts,
+    criterionOutcomes: record.criterionOutcomes,
     markingStatus: record.outcome?.markingStatus,
     markingSource: record.outcome?.markingSource,
     responseText: record.responseText,
@@ -5359,6 +5363,90 @@ function normalizeStoredExamQuestionAttempt(record) {
     context: record.context,
     provenance: record.provenance
   });
+}
+
+function normalizeStoredExamQuestionMarkingRevision(record) {
+  if (!record || record.modelVersion !== EXAM_QUESTION_MARKING_REVISION_MODEL ||
+      record.target?.kind !== "exam-question" || !record.target?.id) {
+    throw new TypeError("A marking revision must reference an exam-question record.");
+  }
+  return createExamQuestionMarkingRevisionEvidence({
+    revisionId: record.id,
+    occurredAt: record.occurredAt,
+    questionId: record.target.id,
+    correctsAttemptId: record.correctsAttemptId,
+    questionVersion: record.questionVersion,
+    revisionNumber: record.revisionNumber,
+    supersedesRevisionId: record.supersedesRevisionId,
+    awardedMarks: record.outcome?.awardedMarks,
+    availableMarks: record.outcome?.availableMarks,
+    markingStatus: record.outcome?.markingStatus,
+    markingSource: record.outcome?.markingSource,
+    correctionReason: record.correctionReason
+  });
+}
+
+function validateExamQuestionMarkingRevision(question, attempt, revision) {
+  if (!attempt || attempt.modelVersion !== EXAM_QUESTION_EVIDENCE_MODEL ||
+      attempt.id !== revision.correctsAttemptId || attempt.target?.id !== revision.target.id) {
+    throw new Error("A marking revision must reference an existing attempt for the same question.");
+  }
+  if (Number(attempt.questionVersion) !== Number(revision.questionVersion)) {
+    throw new Error("A marking revision must use the original attempt's question content version.");
+  }
+  const version = getExamQuestionContentVersion(question, attempt.questionVersion);
+  if (!version) {
+    throw new Error("A marking revision references a missing question content version.");
+  }
+  const expectedAvailable = attempt.outcome?.availableMarks ?? version.totalMarks;
+  if (expectedAvailable != null && Number(revision.outcome.availableMarks) !== Number(expectedAvailable)) {
+    throw new Error("A marking revision must preserve the attempt's available-mark denominator.");
+  }
+}
+
+function validateExamQuestionMarkingRevisionChain(attempt, revisions) {
+  const ordered = [...revisions].sort((left, right) =>
+    Number(left.revisionNumber) - Number(right.revisionNumber) ||
+    Number(left.occurredAt) - Number(right.occurredAt) ||
+    String(left.id).localeCompare(String(right.id))
+  );
+  let previous = null;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const revision = ordered[index];
+    if (revision.correctsAttemptId !== attempt.id) {
+      throw new Error("A marking revision chain contains an event for a different attempt.");
+    }
+    if (revision.revisionNumber !== index + 1) {
+      throw new Error("Marking revision numbers must be contiguous and start at one.");
+    }
+    if ((revision.supersedesRevisionId || null) !== (previous?.id || null)) {
+      throw new Error("Each marking revision must supersede the immediately previous revision.");
+    }
+    if (revision.occurredAt < Number(attempt.occurredAt) ||
+        (previous && revision.occurredAt <= Number(previous.occurredAt))) {
+      throw new Error("Marking revisions must be chronological after the original attempt.");
+    }
+    previous = revision;
+  }
+  return ordered;
+}
+
+function validateExamQuestionCriterionOutcomes(question, attempt) {
+  const version = getExamQuestionContentVersion(question, attempt.questionVersion);
+  if (!version) {
+    throw new Error("Attempt " + attempt.id + " references a missing question content version.");
+  }
+  const definitions = new Map((version.markSchemeCriteria || []).map((criterion) => [criterion.id, criterion]));
+  for (const outcome of attempt.criterionOutcomes || []) {
+    const criterion = definitions.get(outcome.criterionId);
+    if (!criterion) {
+      throw new Error("Attempt " + attempt.id + " references a criterion missing from question version " + attempt.questionVersion + ".");
+    }
+    if (outcome.availableMarks !== null &&
+        (criterion.marks === null || Number(outcome.availableMarks) !== Number(criterion.marks))) {
+      throw new Error("Criterion outcome marks must match the criterion's available marks in its question version.");
+    }
+  }
 }
 
 function uniqueRecordsById(records, createRecord, label) {
@@ -5489,7 +5577,7 @@ export function getAllExamQuestionAttempts() {
     const tx = db.transaction("examQuestionAttempts", "readonly");
     const request = tx.objectStore("examQuestionAttempts").getAll();
     request.onsuccess = () => {
-      const rows = request.result || [];
+      const rows = (request.result || []).filter((row) => row.modelVersion === EXAM_QUESTION_EVIDENCE_MODEL);
       rows.sort((left, right) => Number(left.occurredAt || 0) - Number(right.occurredAt || 0));
       resolve(rows);
     };
@@ -5504,13 +5592,38 @@ export function getExamQuestionAttemptsForQuestion(questionId) {
     const tx = db.transaction("examQuestionAttempts", "readonly");
     const request = tx.objectStore("examQuestionAttempts").index("questionId").getAll(String(questionId || ""));
     request.onsuccess = () => {
-      const rows = request.result || [];
+      const rows = (request.result || []).filter((row) => row.modelVersion === EXAM_QUESTION_EVIDENCE_MODEL);
       rows.sort((left, right) => Number(left.occurredAt || 0) - Number(right.occurredAt || 0));
       resolve(rows);
     };
     request.onerror = () => reject(request.error);
     tx.onerror = () => reject(tx.error);
   });
+}
+
+export function getAllExamQuestionMarkingRevisions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestionAttempts")) return resolve([]);
+    const tx = db.transaction("examQuestionAttempts", "readonly");
+    const request = tx.objectStore("examQuestionAttempts").getAll();
+    request.onsuccess = () => {
+      const rows = (request.result || []).filter((row) => row.modelVersion === EXAM_QUESTION_MARKING_REVISION_MODEL);
+      rows.sort((left, right) =>
+        Number(left.occurredAt || 0) - Number(right.occurredAt || 0) ||
+        Number(left.revisionNumber || 0) - Number(right.revisionNumber || 0)
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getExamQuestionMarkingRevisionsForAttempt(attemptId) {
+  const revisions = await getAllExamQuestionMarkingRevisions();
+  return revisions
+    .filter((revision) => revision.correctsAttemptId === String(attemptId || ""))
+    .sort((left, right) => Number(left.revisionNumber) - Number(right.revisionNumber));
 }
 
 /**
@@ -5572,6 +5685,13 @@ export function persistExamQuestionAttempt(attemptEvidence) {
         try { tx.abort(); } catch {}
         return;
       }
+      try {
+        validateExamQuestionCriterionOutcomes(question, evidence);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
 
       attemptStore.add(evidence);
       queueSyncUpsert(tx, "examQuestionAttempts", evidence);
@@ -5596,7 +5716,7 @@ export function persistExamQuestionAttempt(attemptEvidence) {
       try { tx.abort(); } catch {}
     };
     priorAttemptsRequest.onsuccess = () => {
-      priorAttempts = priorAttemptsRequest.result || [];
+      priorAttempts = (priorAttemptsRequest.result || []).filter((row) => row.modelVersion === EXAM_QUESTION_EVIDENCE_MODEL);
       priorAttemptsReady = true;
       commitWhenReady();
     };
@@ -5621,13 +5741,149 @@ export function persistExamQuestionAttempt(attemptEvidence) {
 }
 
 /**
+ * Append one immutable marking correction. The original attempt is never
+ * edited; revisions form a validated, chronological chain in the same synced
+ * event collection.
+ */
+export function persistExamQuestionMarkingRevision(revisionInput) {
+  let revision;
+  try {
+    revision = normalizeStoredExamQuestionMarkingRevision(revisionInput);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("examQuestions") ||
+        !db.objectStoreNames.contains("examQuestionAttempts")) {
+      return reject(new Error("Exam-question marking revision storage is unavailable."));
+    }
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const questionStore = tx.objectStore("examQuestions");
+    const eventStore = tx.objectStore("examQuestionAttempts");
+    const questionRequest = questionStore.get(revision.target.id);
+    const attemptRequest = eventStore.get(revision.correctsAttemptId);
+    const existingRequest = eventStore.get(revision.id);
+    const revisionsRequest = eventStore.index("questionId").getAll(revision.target.id);
+    let questionReady = false;
+    let attemptReady = false;
+    let existingReady = false;
+    let revisionsReady = false;
+    let question = null;
+    let attempt = null;
+    let existing = null;
+    let priorRevisions = [];
+    let duplicate = false;
+    let failure = null;
+
+    const commitWhenReady = () => {
+      if (!questionReady || !attemptReady || !existingReady || !revisionsReady || failure) return;
+      if (!question) {
+        failure = new Error("The exam question must exist before correcting its marking.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (existing) {
+        if (!examQuestionEvidenceEqual(existing, revision)) {
+          failure = new Error("This marking revision ID already exists with different evidence; no event was overwritten.");
+          try { tx.abort(); } catch {}
+          return;
+        }
+        duplicate = true;
+        return;
+      }
+      if (!attempt || attempt.modelVersion !== EXAM_QUESTION_EVIDENCE_MODEL) {
+        failure = new Error("A marking revision must reference an existing immutable attempt.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      try {
+        validateExamQuestionMarkingRevision(question, attempt, revision);
+        priorRevisions = validateExamQuestionMarkingRevisionChain(
+          attempt,
+          priorRevisions.filter((row) =>
+            row.modelVersion === EXAM_QUESTION_MARKING_REVISION_MODEL &&
+            row.correctsAttemptId === attempt.id
+          )
+        );
+        const previous = priorRevisions[priorRevisions.length - 1] || null;
+        if (revision.revisionNumber !== priorRevisions.length + 1 ||
+            (revision.supersedesRevisionId || null) !== (previous?.id || null)) {
+          throw new Error("This marking revision is stale. Refresh the attempt's correction history and try again.");
+        }
+        if (revision.occurredAt < Number(attempt.occurredAt) ||
+            (previous && revision.occurredAt <= Number(previous.occurredAt))) {
+          throw new Error("A marking revision must be later than the attempt and previous correction.");
+        }
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      eventStore.add(revision);
+      queueSyncUpsert(tx, "examQuestionAttempts", revision);
+    };
+
+    questionRequest.onsuccess = () => {
+      question = questionRequest.result || null;
+      questionReady = true;
+      commitWhenReady();
+    };
+    questionRequest.onerror = () => {
+      failure = questionRequest.error || new Error("Unable to load the exam question.");
+      try { tx.abort(); } catch {}
+    };
+    attemptRequest.onsuccess = () => {
+      attempt = attemptRequest.result || null;
+      attemptReady = true;
+      commitWhenReady();
+    };
+    attemptRequest.onerror = () => {
+      failure = attemptRequest.error || new Error("Unable to load the original attempt.");
+      try { tx.abort(); } catch {}
+    };
+    existingRequest.onsuccess = () => {
+      existing = existingRequest.result || null;
+      existingReady = true;
+      commitWhenReady();
+    };
+    existingRequest.onerror = () => {
+      failure = existingRequest.error || new Error("Unable to check for a duplicate marking revision.");
+      try { tx.abort(); } catch {}
+    };
+    revisionsRequest.onsuccess = () => {
+      priorRevisions = revisionsRequest.result || [];
+      revisionsReady = true;
+      commitWhenReady();
+    };
+    revisionsRequest.onerror = () => {
+      failure = revisionsRequest.error || new Error("Unable to load marking revision history.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({
+        type: "upsert-exam-question-attempt",
+        store: "examQuestionAttempts",
+        id: revision.id,
+        record: revision,
+        duplicate
+      });
+      resolve({ revision, duplicate });
+    };
+    tx.onerror = () => reject(failure || tx.error || new Error("Marking revision transaction failed."));
+    tx.onabort = () => reject(failure || tx.error || new Error("Marking revision was aborted."));
+  });
+}
+
+/**
  * Explicit full-backup replacement for the two related collections. Questions
  * are editable, but an existing attempt ID remains immutable. Attempts must
  * point to an included question and matching contentVersion.
  */
-export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) {
+export function replaceExamQuestionData({ questions = [], attempts = [], markingRevisions = [] } = {}) {
   let questionRows;
   let attemptRows;
+  let revisionRows;
   try {
     questionRows = uniqueRecordsById(
       questions,
@@ -5639,13 +5895,34 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
       normalizeStoredExamQuestionAttempt,
       "exam-question attempt"
     );
+    revisionRows = uniqueRecordsById(
+      markingRevisions,
+      normalizeStoredExamQuestionMarkingRevision,
+      "exam-question marking revision"
+    );
     const questionById = new Map(questionRows.map((record) => [record.id, record]));
+    const attemptById = new Map(attemptRows.map((record) => [record.id, record]));
     for (const attempt of attemptRows) {
       const question = questionById.get(attempt.target.id);
       if (!question) throw new Error("Attempt " + attempt.id + " references a question missing from the imported question bank.");
       if (!getExamQuestionContentVersion(question, attempt.questionVersion)) {
         throw new Error("Attempt " + attempt.id + " references a question content version missing from its record.");
       }
+      validateExamQuestionCriterionOutcomes(question, attempt);
+    }
+    const revisionsByAttempt = new Map();
+    for (const revision of revisionRows) {
+      const question = questionById.get(revision.target.id);
+      const attempt = attemptById.get(revision.correctsAttemptId);
+      if (!question) throw new Error("Marking revision " + revision.id + " references a question missing from the imported question bank.");
+      if (!attempt) throw new Error("Marking revision " + revision.id + " references an attempt missing from the imported attempt history.");
+      validateExamQuestionMarkingRevision(question, attempt, revision);
+      const rows = revisionsByAttempt.get(attempt.id) || [];
+      rows.push(revision);
+      revisionsByAttempt.set(attempt.id, rows);
+    }
+    for (const [attemptId, revisions] of revisionsByAttempt) {
+      validateExamQuestionMarkingRevisionChain(attemptById.get(attemptId), revisions);
     }
   } catch (error) {
     return Promise.reject(error);
@@ -5658,26 +5935,27 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
     }
     const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
     const questionStore = tx.objectStore("examQuestions");
-    const attemptStore = tx.objectStore("examQuestionAttempts");
+    const eventStore = tx.objectStore("examQuestionAttempts");
     const questionRead = questionStore.getAll();
-    const attemptRead = attemptStore.getAll();
+    const eventRead = eventStore.getAll();
     let questionReadDone = false;
-    let attemptReadDone = false;
+    let eventReadDone = false;
     let failure = null;
     const changedQuestionIds = [];
-    const changedAttemptIds = [];
+    const changedEventIds = [];
+    const nextEvents = [...attemptRows, ...revisionRows];
 
     const reconcile = () => {
-      if (!questionReadDone || !attemptReadDone || failure) return;
+      if (!questionReadDone || !eventReadDone || failure) return;
       const existingQuestions = new Map((questionRead.result || []).map((row) => [String(row.id), row]));
-      const existingAttempts = new Map((attemptRead.result || []).map((row) => [String(row.id), row]));
+      const existingEvents = new Map((eventRead.result || []).map((row) => [String(row.id), row]));
       const nextQuestions = new Map(questionRows.map((row) => [row.id, row]));
-      const nextAttempts = new Map(attemptRows.map((row) => [row.id, row]));
+      const nextEventMap = new Map(nextEvents.map((row) => [row.id, row]));
 
-      for (const [id, previous] of existingAttempts) {
-        const next = nextAttempts.get(id);
+      for (const [id, previous] of existingEvents) {
+        const next = nextEventMap.get(id);
         if (next && !examQuestionEvidenceEqual(previous, next)) {
-          failure = new Error("Imported data conflicts with immutable exam-question attempt: " + id);
+          failure = new Error("Imported data conflicts with immutable exam-question event: " + id);
           try { tx.abort(); } catch {}
           return;
         }
@@ -5697,17 +5975,17 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
         changedQuestionIds.push(id);
       }
 
-      for (const [id] of existingAttempts) {
-        if (nextAttempts.has(id)) continue;
-        attemptStore.delete(id);
+      for (const [id] of existingEvents) {
+        if (nextEventMap.has(id)) continue;
+        eventStore.delete(id);
         queueSyncDelete(tx, "examQuestionAttempts", id);
-        changedAttemptIds.push(id);
+        changedEventIds.push(id);
       }
-      for (const [id, record] of nextAttempts) {
-        if (existingAttempts.has(id)) continue;
-        attemptStore.add(record);
+      for (const [id, record] of nextEventMap) {
+        if (existingEvents.has(id)) continue;
+        eventStore.add(record);
         queueSyncUpsert(tx, "examQuestionAttempts", record);
-        changedAttemptIds.push(id);
+        changedEventIds.push(id);
       }
     };
 
@@ -5719,12 +5997,12 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
       failure = questionRead.error || new Error("Unable to inspect the existing question bank.");
       try { tx.abort(); } catch {}
     };
-    attemptRead.onsuccess = () => {
-      attemptReadDone = true;
+    eventRead.onsuccess = () => {
+      eventReadDone = true;
       reconcile();
     };
-    attemptRead.onerror = () => {
-      failure = attemptRead.error || new Error("Unable to inspect existing question attempts.");
+    eventRead.onerror = () => {
+      failure = eventRead.error || new Error("Unable to inspect existing exam-question events.");
       try { tx.abort(); } catch {}
     };
 
@@ -5736,18 +6014,20 @@ export function replaceExamQuestionData({ questions = [], attempts = [] } = {}) 
           ids: [...new Set(changedQuestionIds)]
         });
       }
-      if (changedAttemptIds.length) {
+      if (changedEventIds.length) {
         emitDBChange({
           type: "bulk-upsert-exam-question-attempt",
           store: "examQuestionAttempts",
-          ids: [...new Set(changedAttemptIds)]
+          ids: [...new Set(changedEventIds)]
         });
       }
       resolve({
         questionCount: questionRows.length,
         attemptCount: attemptRows.length,
+        markingRevisionCount: revisionRows.length,
         changedQuestionCount: new Set(changedQuestionIds).size,
-        changedAttemptCount: new Set(changedAttemptIds).size
+        changedAttemptCount: new Set(changedEventIds).size,
+        changedAttemptEventCount: new Set(changedEventIds).size
       });
     };
     tx.onerror = () => reject(failure || tx.error);
