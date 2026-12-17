@@ -8,11 +8,40 @@ function compareAttempts(left, right) {
   return left.occurredAt - right.occurredAt || left.id.localeCompare(right.id);
 }
 
-function attemptProjection(attempt) {
+function latestRevisionForAttempt(attempt, revisions) {
+  const attemptId = String(attempt?.id || "").trim();
+  const questionId = attempt?.target?.kind === "exam-question"
+    ? String(attempt.target.id || "").trim()
+    : "";
+  const questionVersion = Number(attempt?.questionVersion);
+  if (!attemptId || !questionId || !Number.isSafeInteger(questionVersion)) return null;
+
+  const matching = revisions.filter((revision) =>
+    String(revision?.correctsAttemptId || "") === attemptId &&
+    revision?.target?.kind === "exam-question" &&
+    String(revision.target.id || "") === questionId &&
+    Number(revision.questionVersion) === questionVersion &&
+    Number.isSafeInteger(Number(revision.revisionNumber)) &&
+    Number(revision.revisionNumber) > 0
+  );
+  matching.sort((left, right) =>
+    Number(left.revisionNumber) - Number(right.revisionNumber) ||
+    Number(left.occurredAt || 0) - Number(right.occurredAt || 0) ||
+    String(left.id || "").localeCompare(String(right.id || ""))
+  );
+  return matching[matching.length - 1] || null;
+}
+
+function attemptProjection(attempt, revision = null, revisionCount = 0) {
   const occurredAt = validNonNegative(attempt?.occurredAt);
-  const awarded = validNonNegative(attempt?.outcome?.awardedMarks);
-  const available = validNonNegative(attempt?.outcome?.availableMarks);
+  const originalAwarded = validNonNegative(attempt?.outcome?.awardedMarks);
+  const originalAvailable = validNonNegative(attempt?.outcome?.availableMarks);
+  const effectiveOutcome = revision?.outcome || attempt?.outcome || {};
+  const awarded = validNonNegative(effectiveOutcome.awardedMarks);
+  const available = validNonNegative(effectiveOutcome.availableMarks);
   const hasMarks = awarded !== null && available !== null && awarded <= available;
+  const hasOriginalMarks = originalAwarded !== null && originalAvailable !== null &&
+    originalAwarded <= originalAvailable;
   const answeringTimeMs = validNonNegative(attempt?.timing?.answeringTimeMs);
   return {
     id: String(attempt?.id || ""),
@@ -23,7 +52,15 @@ function attemptProjection(attempt) {
     awardedMarks: hasMarks ? awarded : null,
     availableMarks: hasMarks ? available : null,
     scoreRatio: hasMarks && available > 0 ? awarded / available : null,
-    answeringTimeMs
+    originalAwardedMarks: hasOriginalMarks ? originalAwarded : null,
+    originalAvailableMarks: hasOriginalMarks ? originalAvailable : null,
+    answeringTimeMs,
+    corrected: Boolean(revision),
+    correctionRevisionNumber: revision ? Number(revision.revisionNumber) : null,
+    correctionRevisionCount: revisionCount,
+    correctionReason: revision ? String(revision.correctionReason || "") : "",
+    markingStatus: effectiveOutcome.markingStatus || "unmarked",
+    markingSource: effectiveOutcome.markingSource || "unknown"
   };
 }
 
@@ -46,7 +83,7 @@ function sumMarks(attempts) {
 }
 
 function summarizeQuestion(question, attempts) {
-  const ordered = attempts.map(attemptProjection)
+  const ordered = attempts
     .filter((attempt) => attempt.id && attempt.occurredAt !== null)
     .sort(compareAttempts);
   const first = ordered[0] || null;
@@ -67,12 +104,15 @@ function summarizeQuestion(question, attempts) {
   const marked = ordered.filter((attempt) =>
     attempt.awardedMarks !== null && attempt.availableMarks !== null
   );
+  const corrected = ordered.filter((attempt) => attempt.corrected);
   return {
     questionId: String(question.id),
     subjectId: String(question.context?.subjectId || ""),
     topicIds: [...new Set((Array.isArray(question.context?.topicIds) ? question.context.topicIds : [])
       .map(String).map((value) => value.trim()).filter(Boolean))],
     attemptCount: ordered.length,
+    correctedAttemptCount: corrected.length,
+    correctionRevisionCount: corrected.reduce((sum, attempt) => sum + attempt.correctionRevisionCount, 0),
     first,
     latest,
     best,
@@ -81,14 +121,15 @@ function summarizeQuestion(question, attempts) {
     totalAnsweringTimeMs: timed.reduce((sum, attempt) => sum + attempt.answeringTimeMs, 0),
     meanAnsweringTimeMs: timed.length
       ? timed.reduce((sum, attempt) => sum + attempt.answeringTimeMs, 0) / timed.length
-      : null
+      : null,
+    _attempts: ordered
   };
 }
 
 function summarizeGroup(key, questionRows) {
   const attemptCount = questionRows.reduce((sum, row) => sum + row.attemptCount, 0);
   const attemptedQuestionCount = questionRows.filter((row) => row.attemptCount > 0).length;
-  const allAttempts = questionRows.flatMap((row) => row._attempts).map(attemptProjection);
+  const allAttempts = questionRows.flatMap((row) => row._attempts);
   const marks = sumMarks(allAttempts);
   const timedAttempts = allAttempts.filter((attempt) => attempt.answeringTimeMs !== null);
   return {
@@ -97,6 +138,8 @@ function summarizeGroup(key, questionRows) {
     attemptedQuestionCount,
     coverageRatio: questionRows.length ? attemptedQuestionCount / questionRows.length : null,
     attemptCount,
+    correctedAttemptCount: allAttempts.filter((attempt) => attempt.corrected).length,
+    correctionRevisionCount: allAttempts.reduce((sum, attempt) => sum + attempt.correctionRevisionCount, 0),
     marks,
     timedAttemptCount: timedAttempts.length,
     meanAnsweringTimeMs: timedAttempts.length
@@ -106,18 +149,18 @@ function summarizeGroup(key, questionRows) {
 }
 
 /**
- * Read-only Tracker projection over canonical exam-question and attempt records.
- * Inputs are expected to come from the active workspace's account-scoped DB APIs.
- * Archived questions are intentionally excluded from active coverage and their
- * historical attempts are not counted in active subject/topic aggregates.
+ * Read-only Tracker projection over canonical exam-question, attempt and marking-revision records.
+ * A correction changes the effective mark for its original attempt; it never becomes
+ * another attempt and never changes the immutable source attempt.
  */
 export function buildExamQuestionTrackerAnalytics({
   questions = [],
   attempts = [],
+  markingRevisions = [],
   subjectId = null
 } = {}) {
-  if (!Array.isArray(questions) || !Array.isArray(attempts)) {
-    throw new TypeError("questions and attempts must be arrays.");
+  if (!Array.isArray(questions) || !Array.isArray(attempts) || !Array.isArray(markingRevisions)) {
+    throw new TypeError("questions, attempts and markingRevisions must be arrays.");
   }
   const activeQuestions = questions.filter((question) =>
     question && String(question.id || "").trim() && question.status !== "archived" &&
@@ -126,6 +169,18 @@ export function buildExamQuestionTrackerAnalytics({
   const activeIds = new Set(activeQuestions.map((question) => String(question.id)));
   const attemptsByQuestion = new Map(activeQuestions.map((question) => [String(question.id), []]));
   const seenAttemptIds = new Set();
+  const revisionsByAttempt = new Map();
+
+  for (const revision of markingRevisions) {
+    const attemptId = String(revision?.correctsAttemptId || "").trim();
+    const questionId = revision?.target?.kind === "exam-question"
+      ? String(revision.target.id || "").trim()
+      : "";
+    if (!attemptId || !activeIds.has(questionId)) continue;
+    const list = revisionsByAttempt.get(attemptId) || [];
+    list.push(revision);
+    revisionsByAttempt.set(attemptId, list);
+  }
 
   for (const attempt of attempts) {
     const id = String(attempt?.id || "").trim();
@@ -134,23 +189,25 @@ export function buildExamQuestionTrackerAnalytics({
       : "";
     if (!id || !activeIds.has(questionId) || seenAttemptIds.has(id)) continue;
     seenAttemptIds.add(id);
-    attemptsByQuestion.get(questionId).push(attempt);
+    const revisions = revisionsByAttempt.get(id) || [];
+    const revision = latestRevisionForAttempt(attempt, revisions);
+    attemptsByQuestion.get(questionId).push(
+      attemptProjection(attempt, revision, revisions.length)
+    );
   }
 
-  const questionRows = activeQuestions.map((question) => {
-    const row = summarizeQuestion(question, attemptsByQuestion.get(String(question.id)) || []);
-    return {
-      ...row,
-      title: String(question.context?.questionNumber
-        ? "Q" + question.context.questionNumber
-        : String(question.prompt || "").trim().split("\n")[0].slice(0, 90) || "Untitled question")
-    };
-  }).sort((left, right) => left.title.localeCompare(right.title) || left.questionId.localeCompare(right.questionId));
-
-  const internalRows = questionRows.map((row) => ({
+  const internalRows = activeQuestions.map((question) => summarizeQuestion(
+    question,
+    attemptsByQuestion.get(String(question.id)) || []
+  ));
+  const questionRows = internalRows.map(({ _attempts, ...row }) => ({
     ...row,
-    _attempts: attemptsByQuestion.get(row.questionId) || []
-  }));
+    title: String(activeQuestions.find((question) => String(question.id) === row.questionId)?.context?.questionNumber
+      ? "Q" + activeQuestions.find((question) => String(question.id) === row.questionId).context.questionNumber
+      : String(activeQuestions.find((question) => String(question.id) === row.questionId)?.prompt || "")
+        .trim().split("\n")[0].slice(0, 90) || "Untitled question")
+  })).sort((left, right) => left.title.localeCompare(right.title) || left.questionId.localeCompare(right.questionId));
+
   const subjectGroups = new Map();
   for (const row of internalRows) {
     const key = row.subjectId || "unassigned";
@@ -179,6 +236,8 @@ export function buildExamQuestionTrackerAnalytics({
     attemptedQuestionCount: overall.attemptedQuestionCount,
     coverageRatio: overall.coverageRatio,
     attemptCount: overall.attemptCount,
+    correctedAttemptCount: overall.correctedAttemptCount,
+    correctionRevisionCount: overall.correctionRevisionCount,
     marks: overall.marks,
     timedAttemptCount: overall.timedAttemptCount,
     meanAnsweringTimeMs: overall.meanAnsweringTimeMs,
