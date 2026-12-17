@@ -273,6 +273,15 @@ export function createSchedulerPlanRevisionManifest({
   const subject = required(subjectId, "Subject ID");
   const subjectName = required(subjectKey, "Subject key");
   const timezone = required(timeZone, "IANA time zone");
+  const planningVersion = Number(planningPolicyVersion);
+  if (!Number.isSafeInteger(planningVersion) || planningVersion < 1) {
+    throw new TypeError("Planning policy version must be a positive safe integer.");
+  }
+  const availabilityVersion = availabilityPolicyVersion == null ? null : Number(availabilityPolicyVersion);
+  if (availabilityVersion != null &&
+      (!Number.isSafeInteger(availabilityVersion) || availabilityVersion < 1)) {
+    throw new TypeError("Availability policy version must be a positive safe integer or null.");
+  }
   const fromDate = dateKey(todayDateKey);
   const toDate = dateKey(horizonEndDateKey);
   if (toDate < fromDate) throw new RangeError("Revision horizon end cannot precede its start.");
@@ -409,6 +418,29 @@ export function createSchedulerPlanRevisionManifest({
     };
   });
 
+  const deferredItemIds = new Set();
+  for (const entry of normalizedDeferred) {
+    for (const itemId of entry.itemIds) {
+      if (seenItemIds.has(itemId)) {
+        throw new RangeError("A revision cannot mark an assigned session item as deferred: " + itemId);
+      }
+      deferredItemIds.add(itemId);
+    }
+  }
+  const normalizedUnestimated = JSON.parse(JSON.stringify(unestimated));
+  const unestimatedItemIds = new Set();
+  for (const entry of normalizedUnestimated) {
+    const itemId = String(entry?.id ?? entry?.sourceId ?? "").trim();
+    if (!itemId) continue;
+    if (seenItemIds.has(itemId) || deferredItemIds.has(itemId)) {
+      throw new RangeError("A revision cannot mark an assigned or deferred item as unestimated: " + itemId);
+    }
+    if (unestimatedItemIds.has(itemId)) {
+      throw new RangeError("A revision cannot repeat an unestimated item ID: " + itemId);
+    }
+    unestimatedItemIds.add(itemId);
+  }
+
   return {
     schemaVersion: 1,
     id: recordId,
@@ -420,8 +452,8 @@ export function createSchedulerPlanRevisionManifest({
     todayDateKey: fromDate,
     horizonEndDateKey: toDate,
     timeZone: timezone,
-    planningPolicyVersion: Number(planningPolicyVersion),
-    availabilityPolicyVersion: availabilityPolicyVersion == null ? null : Number(availabilityPolicyVersion),
+    planningPolicyVersion: planningVersion,
+    availabilityPolicyVersion: availabilityVersion,
     activityMode: required(activityMode, "Activity mode"),
     examMode: required(examMode, "Exam mode"),
     status: required(status, "Revision status"),
@@ -430,6 +462,6 @@ export function createSchedulerPlanRevisionManifest({
     dayPlans: normalizedDayPlans,
     sessions: normalizedSessions,
     deferred: normalizedDeferred,
-    unestimated: JSON.parse(JSON.stringify(unestimated))
+    unestimated: normalizedUnestimated
   };
 }
