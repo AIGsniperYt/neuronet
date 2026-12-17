@@ -316,11 +316,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     # This journey verifies persisted session execution, not the learner's
     # availability preferences. Give the synthetic account explicit windows
     # so the rolling-horizon planner is deterministic on every CI weekday.
-    await page.evaluate(
+    availability_saved = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
           const profile = await db.getLearnerProfile();
-          await db.saveLearnerProfile({
+          const saved = await db.saveLearnerProfile({
             ...(profile?.profile || {}),
             schedulerAvailability: {
               timeZone: "UTC",
@@ -333,13 +333,29 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
               fixedEvents: []
             }
           });
+          return {
+            database: db.getCurrentDBName(),
+            windows: saved.profile?.schedulerAvailability?.weeklyWindows?.length || 0
+          };
         }"""
     )
+    assert availability_saved["windows"] == 7, availability_saved
     # The Scheduler snapshots availability during tool initialisation.
     # Reload so the test exercises the same persisted profile a returning
     # learner would see, rather than mutating storage behind a live UI.
     await page.reload()
     await assert_ready(page, account_id)
+    availability_reloaded = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const profile = await db.getLearnerProfile();
+          return {
+            database: db.getCurrentDBName(),
+            windows: profile?.profile?.schedulerAvailability?.weeklyWindows?.length || 0
+          };
+        }"""
+    )
+    assert availability_reloaded["windows"] == 7, availability_reloaded
 
     subject = await page.evaluate(
         """async () => {
