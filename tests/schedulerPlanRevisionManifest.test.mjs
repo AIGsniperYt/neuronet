@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createSchedulerSourceWatermarks } from "../src/tools/schedulerSourceWatermarkPolicy.js";
+import { createSchedulerSourceWatermarks, SCHEDULER_SOURCE_WATERMARK_STORES } from "../src/tools/schedulerSourceWatermarkPolicy.js";
 import { createSchedulerPlanRevisionManifest } from "../src/tools/schedulerHorizonPlanningPolicy.js";
 
 const minute = 60_000;
@@ -495,7 +495,8 @@ export async function run() {
     sourceWatermarks.sources[0].fingerprint = "0000000000000000";
     assert.notEqual(manifest.sourceWatermarks.sources[0].fingerprint, "0000000000000000");
     assert.equal(manifest.sourceWatermarks.subjectId, "subject-biology");
-    assert.equal(manifest.sourceWatermarks.sources.length, 13);
+    assert.equal(manifest.sourceWatermarks.sources.length, SCHEDULER_SOURCE_WATERMARK_STORES.length);
+    assert.equal(manifest.sourceWatermarks.sources.length, 18);
     assert.equal(JSON.stringify(manifest.sourceWatermarks).includes("Private title"), false);
     assert.throws(() => createSchedulerPlanRevisionManifest(base({
       sourceWatermarks: { ...sourceWatermarks, subjectId: "other-subject" }
