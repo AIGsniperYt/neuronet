@@ -33,6 +33,9 @@ function compareRows(left, right) {
   return right.adjustedPriorityScore - left.adjustedPriorityScore ||
     right.basePriorityScore - left.basePriorityScore ||
     left.fitRank - right.fitRank ||
+    right.baselinePriorityScore - left.baselinePriorityScore ||
+    (Number(left.candidate.dueAt) || Number.MAX_SAFE_INTEGER) -
+      (Number(right.candidate.dueAt) || Number.MAX_SAFE_INTEGER) ||
     right.userSelected - left.userSelected ||
     right.futureObligation - left.futureObligation ||
     right.due - left.due ||
@@ -63,6 +66,8 @@ export function orderLearningCandidatesForCoverageBreadth(entries = []) {
       candidateId,
       candidate,
       basePriorityScore,
+      baselinePriorityScore: Number.isFinite(Number(entry.baselinePriorityScore))
+        ? Number(entry.baselinePriorityScore) : 0,
       fitRank: Number.isFinite(Number(entry.fitRank)) ? Number(entry.fitRank) : Number.MAX_SAFE_INTEGER,
       userSelected: candidate.userSelected === true || candidate.decisionInputs?.learnerSelected === true ? 1 : 0,
       futureObligation: candidate.futureObligation === true ? 1 : 0,
