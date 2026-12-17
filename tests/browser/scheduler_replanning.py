@@ -509,7 +509,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
               unestimated: session.context?.planning?.unestimated || [],
               deferred: session.context?.planning?.deferred || []
             })),
-            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0,
+            unresolvedCount: (today.futureObligationSummary?.unresolved || []).length,
             sourceSessionIds: planned[0]?.context?.planning?.futureObligationSummary?.unresolved
               ?.find((item) => item.itemId === "memory:future-obligation-card")?.sourceSessionIds || [],
             scheduledTargetCount: planned.reduce((count, session) => count +
@@ -733,13 +733,15 @@ async def test_scheduler_replan_prompt(browser, base_url):
             revisionId: latest?.id || null,
             revisionSummary: today.futureObligationSummary || null,
             revisionFutureIds: today.futureObligationItemIds || [],
-            revisionSelectedIds: today.selectedItemIds || []
+            revisionSelectedIds: today.selectedItemIds || [],
+            unestimatedItemIds: today.unestimatedItemIds || []
           };
         }""",
         exam_seed["sourceSessionId"]
     )
     assert exam_requeued["unresolvedCount"] == 1, exam_requeued
-    assert exam_requeued["candidatePresent"], exam_requeued
+    assert "exam-question:future-obligation-exam-question" in exam_requeued["unestimatedItemIds"], exam_requeued
+    assert not exam_requeued["candidatePresent"], exam_requeued
 
     async def record_exam_attempt(attempt_id, occurred_at, awarded, confidence):
         saved = await page.evaluate(
@@ -754,6 +756,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 questionVersion,
                 mode: "topic-practice",
                 exposure: "previously-seen",
+                answeringTimeMs: 120_000,
                 confidence,
                 awardedMarks: awarded,
                 availableMarks: 4,
@@ -800,10 +803,20 @@ async def test_scheduler_replan_prompt(browser, base_url):
             }"""
         )
 
+    # A later unsuccessful timed attempt supplies a real duration sample.
+    # The obligation should now enter a timed session, but remain unresolved.
+    failedTimed = await record_exam_attempt(
+        "browser-exam-obligation-failed-timed",
+        exam_seed["obligation"]["createdAt"] + 5_000,
+        1,
+        0.2
+    )
+    assert failedTimed["unresolved"] and failedTimed["futureCandidate"], failedTimed
+
     # A perfect mark with insufficient confidence is not enough to retire it.
     lowConfidence = await record_exam_attempt(
         "browser-exam-obligation-low-confidence",
-        exam_seed["obligation"]["createdAt"] + 5_000,
+        exam_seed["obligation"]["createdAt"] + 10_000,
         4,
         0.69
     )
@@ -812,7 +825,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     # Nor is a partial mark, even when the learner reports high confidence.
     partial = await record_exam_attempt(
         "browser-exam-obligation-partial",
-        exam_seed["obligation"]["createdAt"] + 10_000,
+        exam_seed["obligation"]["createdAt"] + 15_000,
         3,
         0.95
     )
@@ -821,7 +834,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     # Only later full-mark, high-confidence evidence retires the obligation.
     exam_retired = await record_exam_attempt(
         "browser-exam-obligation-success",
-        exam_seed["obligation"]["createdAt"] + 15_000,
+        exam_seed["obligation"]["createdAt"] + 20_000,
         4,
         0.95
     )
