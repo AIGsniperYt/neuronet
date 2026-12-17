@@ -39,6 +39,43 @@ export async function run() {
     assert.equal(JSON.stringify(first).includes("Private task title"), false);
   });
 
+  check("learner-profile watermark ignores unrelated profile timestamps but tracks actual availability", () => {
+    const snapshot = (updatedAt, startTime = "16:00", extraSetting = "light") =>
+      createSchedulerSourceWatermarks({
+        subjectId: "biology",
+        sources: {
+          learnerProfiles: [{
+            id: "active-profile",
+            updatedAt,
+            extraSetting,
+            schedulerAvailability: {
+              timeZone: "Europe/London",
+              policyVersion: 1,
+              updatedAt,
+              weeklyWindows: [{
+                id: "weekday-study",
+                weekday: 1,
+                startTime,
+                endTime: "18:00",
+                confirmed: true,
+                disambiguation: null
+              }],
+              fixedEvents: []
+            }
+          }]
+        }
+      });
+
+    const first = snapshot(100, "16:00", "light");
+    const unrelatedEdit = snapshot(200, "16:00", "dark");
+    assert.deepEqual(compareSchedulerSourceWatermarks(first, unrelatedEdit), []);
+
+    const changedAvailability = snapshot(300, "17:00", "dark");
+    assert.deepEqual(compareSchedulerSourceWatermarks(first, changedAvailability), [
+      { store: "learnerProfiles", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
   check("metadata edits, additions, removals and deadline changes are detected by source", () => {
     const previous = createSchedulerSourceWatermarks({
       subjectId: "biology",
