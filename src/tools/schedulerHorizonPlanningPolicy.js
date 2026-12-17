@@ -418,14 +418,11 @@ export function createSchedulerPlanRevisionManifest({
     };
   });
 
-  const placedItemIds = new Set(normalizedSessions
-    .filter((entry) => entry.slot)
-    .flatMap((entry) => entry.itemIds));
   const deferredItemIds = new Set();
   for (const entry of normalizedDeferred) {
     for (const itemId of entry.itemIds) {
-      if (placedItemIds.has(itemId)) {
-        throw new RangeError("A revision item cannot be deferred when assigned to a placed session: " + itemId);
+      if (seenItemIds.has(itemId)) {
+        throw new RangeError("A revision cannot mark an assigned session item as deferred: " + itemId);
       }
       deferredItemIds.add(itemId);
     }
