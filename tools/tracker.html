@@ -77,6 +77,16 @@
 
     #trackerPaperGroups { display: flex; flex-direction: column; gap: 22px; }
 
+    .tracker-question-stats { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--glass-border); }
+    .tracker-question-stats .tracker-page-head h3 { margin: 0 0 4px; color: var(--accent); font-size: 1.08rem; }
+    .tracker-question-analytics-group { margin-top: 18px; }
+    .tracker-question-analytics-group h4 { margin: 0 0 8px; color: var(--text-main); }
+    .tracker-question-table-wrap { overflow-x: auto; }
+    .tracker-question-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm, 0.87rem); }
+    .tracker-question-table th, .tracker-question-table td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--glass-border); white-space: nowrap; }
+    .tracker-question-table th { color: var(--text-muted); font-weight: 600; }
+
+
     .tracker-subject-group h3 {
       margin: 0 0 10px; font-size: var(--text-md, 1.03rem); font-weight: 600; color: var(--accent);
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -556,6 +566,7 @@
         <p>Best, average &amp; latest per subject.</p>
       </div>
       <div id="trackerStatsGrid" class="tracker-stats-grid"></div>
+      <section id="trackerQuestionStats" class="tracker-question-stats" aria-live="polite"></section>
     </div>
   </div>
 

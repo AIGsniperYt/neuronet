@@ -1,4 +1,5 @@
 import { transformRows } from "./trackerImport.js";
+import { buildExamQuestionTrackerAnalytics } from "./examQuestionTrackerAnalytics.js";
 import { dialog } from "./dialog.js";
 // Frontier #18: the tracker speaks to ONE surface for everything examination
 // related — the exam-data facade. It no longer imports gradeBoundaries.js and
@@ -20,7 +21,7 @@ import {
 } from "../subjectModel.js";
 
 export function initTrackerTool(deps, context = {}) {
-  const { getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel, escapeHtml, activityToast } = deps;
+  const { getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel, escapeHtml, activityToast, getAllExamQuestions, getAllExamQuestionAttempts } = deps;
   // ---- DOM refs ----
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -41,6 +42,7 @@ export function initTrackerTool(deps, context = {}) {
     paperGroups: $("trackerPaperGroups"),
 
     statsGrid: $("trackerStatsGrid"),
+    questionStats: $("trackerQuestionStats"),
 
     modal: $("trackerModal"),
     modalOverlay: $("trackerModalOverlay"),
@@ -78,6 +80,8 @@ export function initTrackerTool(deps, context = {}) {
 
   // ---- state ----
   let papers = [];
+  let examQuestions = [];
+  let examQuestionAttempts = [];
   let subjectRecords = [];
   const subjectIdFor = (key) => subjectRecords.find((record) => subjectKeyMatches(record.key, key))?.id || "";
   const recordFor = (subject) => subjectRecords.find((record) => subjectKeyMatches(record.key, subject)) || null;
@@ -249,6 +253,8 @@ export function initTrackerTool(deps, context = {}) {
     await addNode(record);
     await loadPapers();
     await loadSubjects();
+    examQuestions = typeof getAllExamQuestions === "function" ? (await getAllExamQuestions()) || [] : [];
+    examQuestionAttempts = typeof getAllExamQuestionAttempts === "function" ? (await getAllExamQuestionAttempts()) || [] : [];
     scheduleWarm();
   }
 
@@ -2241,7 +2247,66 @@ async function loadSubjectCatalogues() {
       .reduce((best, a) => (best === null || pct(a.score, a.max) > pct(best.score, best.max) ? a : best), null);
   }
 
+  function renderQuestionAnalytics() {
+    const host = el.questionStats;
+    if (!host) return;
+    const analytics = buildExamQuestionTrackerAnalytics({
+      questions: examQuestions,
+      attempts: examQuestionAttempts
+    });
+    if (!analytics.questionCount) {
+      host.innerHTML = '<div class="tracker-stat-card"><h4>Exam-question practice</h4><div class="stat-sub">No active question records yet. Add questions in Exam Questions to begin tracking unique coverage and attempts.</div></div>';
+      return;
+    }
+    const percent = (value) => value == null ? "—" : Math.round(value * 100) + "%";
+    const marks = (awarded, available) => awarded == null || available == null
+      ? "Unknown"
+      : awarded + " / " + available;
+    const subjectName = (id) => subjectRecords.find((record) => record.id === id)?.name || id || "Unassigned";
+    const cards = [
+      ["Unique questions attempted", analytics.attemptedQuestionCount + " / " + analytics.questionCount],
+      ["Unique-question coverage", percent(analytics.uniqueQuestionCoverage)],
+      ["Recorded attempts", String(analytics.attemptCount)],
+      ["Marks across marked attempts", marks(analytics.awardedMarksTotal, analytics.availableMarksTotal)]
+    ];
+    const cardHtml = cards.map(([label, value]) =>
+      '<div class="tracker-stat-card"><h4>' + escapeHtml(label) + '</h4><div class="stat">' + escapeHtml(value) + '</div></div>'
+    ).join("");
+    const groupRows = (title, groups, labelFor) => {
+      if (!groups.length) return "";
+      return '<div class="tracker-question-analytics-group"><h4>' + escapeHtml(title) + '</h4>' +
+        groups.map((group) =>
+          '<div class="tracker-trend"><b>' + escapeHtml(labelFor(group.id)) + '</b> · ' +
+          group.attemptedQuestionCount + ' / ' + group.questionCount + ' unique questions (' +
+          escapeHtml(percent(group.uniqueQuestionCoverage)) + ') · ' + group.attemptCount +
+          ' attempts · marks ' + escapeHtml(marks(group.awardedMarksTotal, group.availableMarksTotal)) +
+          '</div>'
+        ).join("") + '</div>';
+    };
+    const rows = analytics.questions.map((row) => {
+      const question = row.question;
+      const title = String(question.context?.questionNumber || question.id);
+      const prompt = String(question.prompt || "").trim().split("\n")[0].slice(0, 80);
+      const label = [subjectName(question.context?.subjectId), title, prompt].filter(Boolean).join(" · ");
+      const scoreLabel = (score) => score ? marks(score.awarded, score.available) + " (" + percent(score.ratio) + ")" : "Unknown";
+      return '<tr><td>' + escapeHtml(label) + '</td><td>' + row.attemptCount +
+        '</td><td>' + escapeHtml(scoreLabel(row.firstScore)) +
+        '</td><td>' + escapeHtml(scoreLabel(row.latestScore)) +
+        '</td><td>' + escapeHtml(scoreLabel(row.bestScore)) +
+        '</td><td>' + escapeHtml(marks(row.awardedMarksTotal, row.availableMarksTotal)) + '</td></tr>';
+    }).join("");
+    host.innerHTML =
+      '<div class="tracker-page-head"><h3>Exam-question analytics</h3>' +
+      '<p>Unique coverage counts each question once. Marks totals count recorded marked attempts separately; unmarked or unknown marks are not treated as zero.</p></div>' +
+      '<div class="tracker-stats-grid">' + cardHtml + '</div>' +
+      groupRows("By subject", analytics.subjects, subjectName) +
+      groupRows("By topic", analytics.topics, (id) => id) +
+      '<div class="tracker-question-analytics-group"><h4>Question history</h4><div class="tracker-question-table-wrap"><table class="tracker-question-table"><thead><tr><th>Question</th><th>Attempts</th><th>First</th><th>Latest</th><th>Best</th><th>Marks across attempts</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div></div>';
+  }
+
   function renderStats() {
+    renderQuestionAnalytics();
     const bySubject = {};
     for (const p of papers) {
       (bySubject[p.subject || "Unassigned"] = bySubject[p.subject || "Unassigned"] || []).push(p);
@@ -2623,6 +2688,9 @@ async function loadSubjectCatalogues() {
     await loadSubjects();
     await ensureQualifications();
     renderPapers();
+    // Populate the hidden analytics view as well. A quick tab switch during
+    // async startup must not leave Progress showing the pre-load empty state.
+    renderStats();
     // Start catalogue discovery and boundary warming independently. Linked
     // sittings already carry their canonical courseId, so they must not wait
     // for a slow/unreachable board catalogue before their boundaries fetch.
