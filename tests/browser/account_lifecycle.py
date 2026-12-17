@@ -915,6 +915,39 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert completed["status"] == "active", completed
     assert any(item["firstPass"] is None for item in completed["items"]), completed
 
+    watermark_debug = await page.evaluate(
+        """async ({ subjectId, sessionId }) => {
+          const db = await import("/src/db.js");
+          const { createSchedulerSourceWatermarks } =
+            await import("/src/tools/schedulerSourceWatermarkPolicy.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const session = await db.getLearningSession(sessionId);
+          const revisionId = session?.context?.planning?.horizonPlanRevisionRef?.id;
+          const revision = revisions.find((row) => row.id === revisionId);
+          const sessions = (await db.getAllLearningSessions()).filter((row) =>
+            row.context?.subjectId === subjectId
+          );
+          const current = createSchedulerSourceWatermarks({
+            subjectId,
+            sources: { learningSessions: sessions }
+          });
+          return {
+            revisionId,
+            revisionCount: revisions.length,
+            revisionFingerprint: revision?.sourceWatermarks?.sources
+              ?.find((row) => row.store === "learningSessions")?.fingerprint || null,
+            currentFingerprint: current.sources.find((row) =>
+              row.store === "learningSessions")?.fingerprint || null,
+            sessionCount: sessions.length,
+            sessionStatus: session?.status,
+            firstPass: session?.items?.find((row) => row.firstPass)?.firstPass || null
+          };
+        }""",
+        {"subjectId": subject["id"], "sessionId": active["id"]}
+    )
+    print("DEBUG scheduler first-pass watermark:", watermark_debug)
+    assert watermark_debug["revisionFingerprint"] != watermark_debug["currentFingerprint"], watermark_debug
+
     # A real first-pass outcome changes the persisted LearningSession while
     # Scheduler is open. It must make the current immutable plan stale and
     # explain the source change before the learner chooses whether to rebuild.
