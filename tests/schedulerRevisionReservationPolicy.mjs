@@ -108,6 +108,8 @@ export async function run() {
   check("only the exact subject/activity series is reserved, including legacy sessions with explicit context", () => {
     const otherSeries = session("other-mode", "ready", "2026-12-18", ["memory:other"]);
     otherSeries.context.planning.activityMode = "exam-only";
+    otherSeries.context.planning.horizonPlanRevisionRef.seriesKey =
+      "scheduler:subject-biology:exam-only:mixed";
     const otherSubject = session("other-subject", "active", "2026-12-18", ["memory:other-subject"]);
     otherSubject.context.subjectId = "subject-chemistry";
     otherSubject.context.planning.horizonPlanRevisionRef.seriesKey =
