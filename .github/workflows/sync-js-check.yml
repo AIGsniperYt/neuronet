@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, integration/learning-loop-stack, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates, test/session-outcome-feedback-acceptance, test/future-obligation-requeue-retirement, test/future-obligation-priority-workload]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates, test/session-outcome-feedback-acceptance, test/future-obligation-requeue-retirement, test/future-obligation-priority-workload]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -49,7 +49,7 @@ on:
       - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, test/future-obligation-requeue-retirement]
+    branches: [main, feature/qt-desktop-host, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, test/future-obligation-requeue-retirement]
     paths:
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
