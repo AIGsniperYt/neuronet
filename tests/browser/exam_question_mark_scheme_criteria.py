@@ -120,6 +120,7 @@ async def main():
                 "() => document.querySelector('#eqDetail')?.textContent.includes('Identifies ATP hydrolysis and phosphate release.')"
             )
 
+            await page.locator("#eqDetail details.eq-marking-correction summary").first.click()
             correction = page.locator("#eqDetail [data-marking-correction-form]").first
             await correction.locator('[name="awardedMarks"]').fill("1.5")
             await correction.locator('[name="availableMarks"]').fill("2")
@@ -129,6 +130,7 @@ async def main():
             await correction.evaluate("(form) => form.requestSubmit()")
             await page.wait_for_function("() => document.querySelector('#eqDetail')?.textContent.includes('revision #1')")
 
+            await page.locator("#eqDetail details.eq-marking-correction summary").first.click()
             correction = page.locator("#eqDetail [data-marking-correction-form]").first
             await correction.locator('[name="awardedMarks"]').fill("2")
             await correction.locator('[name="availableMarks"]').fill("2")
