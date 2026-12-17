@@ -256,6 +256,7 @@ export function createSchedulerPlanRevisionManifest({
   examMode = "mixed",
   status = "planned",
   daySummaries = [],
+  dayPlans = [],
   sessions = [],
   deferred = [],
   unestimated = [],
@@ -285,10 +286,23 @@ export function createSchedulerPlanRevisionManifest({
   } catch {
     throw new TypeError("Revision time zone must be a recognised IANA time zone.");
   }
-  if (!Array.isArray(daySummaries) || !Array.isArray(sessions) ||
+  if (!Array.isArray(daySummaries) || !Array.isArray(dayPlans) || !Array.isArray(sessions) ||
       !Array.isArray(deferred) || !Array.isArray(unestimated)) {
     throw new TypeError("Revision day plans, sessions and deferred lists must be arrays.");
   }
+
+  const seenDayPlanDates = new Set();
+  const normalizedDayPlans = dayPlans.map((entry) => {
+    const plannedDate = dateKey(entry?.dateKey);
+    if (plannedDate < fromDate || plannedDate > toDate) {
+      throw new RangeError("A day-plan snapshot must be inside the declared horizon.");
+    }
+    if (seenDayPlanDates.has(plannedDate)) {
+      throw new RangeError("A plan revision cannot repeat a day-plan date.");
+    }
+    seenDayPlanDates.add(plannedDate);
+    return JSON.parse(JSON.stringify({ ...entry, dateKey: plannedDate }));
+  });
 
   const seenSessionIds = new Set();
   const seenItemIds = new Set();
@@ -362,6 +376,7 @@ export function createSchedulerPlanRevisionManifest({
     status: required(status, "Revision status"),
     policyVersions: { ...policyVersions },
     daySummaries: JSON.parse(JSON.stringify(daySummaries)),
+    dayPlans: normalizedDayPlans,
     sessions: normalizedSessions,
     deferred: JSON.parse(JSON.stringify(deferred)),
     unestimated: JSON.parse(JSON.stringify(unestimated))
