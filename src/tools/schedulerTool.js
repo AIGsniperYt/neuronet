@@ -11,7 +11,7 @@ import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
-import { classifySchedulerReplanTrigger } from "./schedulerReplanTriggerPolicy.js";
+import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave } from "./schedulerReplanTriggerPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import {
@@ -401,13 +401,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     // The first write of each newly generated session belongs to the revision
     // currently being built. It must not immediately stale that same revision.
-    if (trigger.store === "learningSessions" &&
-        trigger.type === "upsert-learning-session" &&
-        trigger.recordIds.length &&
-        trigger.recordIds.every((id) => state.expectedInitialSessionSaveIds.has(id))) {
-      trigger.recordIds.forEach((id) => state.expectedInitialSessionSaveIds.delete(id));
-      return;
-    }
+    if (consumeExpectedSchedulerSessionSave(trigger, state.expectedInitialSessionSaveIds)) return;
 
     const duplicate = (state.pendingReplanTriggers || []).some((item) =>
       item.store === trigger.store &&
@@ -643,6 +637,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     renderSavedSessions();
     renderRunner();
+    renderReplanNotice();
   }
 
   function sessionFor(id) {
@@ -816,6 +811,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ...(plan.revisionSequenceConflicts?.length ? [
         "warning: " + plan.revisionSequenceConflicts.length +
         " concurrent revision-number conflict(s) from another device; all immutable plans preserved"
+      ] : []),
+      ...(plan.replanTriggers?.length ? [
+        "new revision requested after: " + [...new Set(plan.replanTriggers.map((trigger) => trigger.reason))].join(" ")
       ] : []),
       plan.candidateCounts.scheduledItems + " items scheduled",
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
@@ -2311,6 +2309,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           daySummaries: plan.horizonDayPlans,
           revisionReservations,
           replanTriggers,
+          policyVersions: { schedulerReplanTrigger: 1 },
           dayPlans: [
             {
               dateKey: todayKey,
@@ -2433,6 +2432,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       createdAt: revisionManifest.createdAt
     } : null;
     plan.revisionReservations = revisionManifest?.revisionReservations || revisionReservations;
+    plan.replanTriggers = revisionManifest?.replanTriggers || replanTriggers;
     plan.revisionSequenceConflicts = findSchedulerRevisionSequenceConflicts(
       state.planRevisions,
       revisionSeriesKey
