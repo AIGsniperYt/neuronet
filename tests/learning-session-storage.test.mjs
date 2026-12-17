@@ -393,3 +393,42 @@ test("learning sessions remain isolated between independent local workspaces", a
   await db.initDB("neuronet-learning-session-storage-tests");
   assert.deepEqual(await db.getLearningSession(saved.id), saved);
 });
+
+test("an interrupted session/outbox transaction rolls back the whole snapshot", async () => {
+  const original = session();
+  await db.saveLearningSession(original);
+  const outboxBefore = await db.getSyncOutbox(100);
+  const next = {
+    ...original,
+    updatedAt: 200,
+    currentItemId: "exam-question:question-1",
+    events: [...original.events, {
+      type: "first-pass-outcome-recorded",
+      at: 200,
+      itemId: "exam-question:question-1",
+      outcome: "partial"
+    }]
+  };
+
+  const originalPut = IDBObjectStore.prototype.put;
+  let interrupted = false;
+  IDBObjectStore.prototype.put = function (value, ...args) {
+    const request = originalPut.call(this, value, ...args);
+    if (!interrupted && this.name === "syncOutbox" &&
+        value?.collection === "learningSessions" && value?.recordId === original.id) {
+      interrupted = true;
+      this.transaction.abort();
+    }
+    return request;
+  };
+
+  try {
+    await assert.rejects(db.saveLearningSession(next), /aborted|abort|transaction/i);
+  } finally {
+    IDBObjectStore.prototype.put = originalPut;
+  }
+
+  assert.equal(interrupted, true, "the test must interrupt the actual session sync write");
+  assert.deepEqual(await db.getLearningSession(original.id), original);
+  assert.deepEqual(await db.getSyncOutbox(100), outboxBefore);
+});
