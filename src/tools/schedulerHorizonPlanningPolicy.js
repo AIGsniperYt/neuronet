@@ -602,7 +602,10 @@ export function createSchedulerPlanRevisionManifest({
         throw new TypeError("Source-watermark fingerprint must be a 16-character lowercase hexadecimal digest.");
       }
       return { store, recordCount, fingerprint };
-    }).sort((left, right) => left.store.localeCompare(right.store));
+    }).sort((left, right) =>
+      SCHEDULER_SOURCE_WATERMARK_STORES.indexOf(left.store) -
+      SCHEDULER_SOURCE_WATERMARK_STORES.indexOf(right.store)
+    );
     if (sources.length !== SCHEDULER_SOURCE_WATERMARK_STORES.length) {
       throw new RangeError("Revision source watermarks must include every supported source store.");
     }
