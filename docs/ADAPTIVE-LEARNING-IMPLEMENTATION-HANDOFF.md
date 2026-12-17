@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — Scheduler replanning now covers local, off-screen, remote-sync and Timer-history changes with no-churn profile handling; exact-head CI passed
+**Last updated:** 17 December 2026 — live session outcomes now trigger reasoned Scheduler replanning; exact-head frontend/browser and Qt CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,16 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — Scheduler trigger reconciliation, Timer history and availability no-churn
+## Latest checkpoint — real LearningSession outcomes trigger Scheduler replanning
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test head:** `84d1a1d5c5de063b9153dabfefc785314c92a0b2` on `test/memory-policy-regression-baseline`; frontend PR #24 remains open/draft/unmerged.
+- **Live session outcome coverage:** `tests/browser/account_lifecycle.py` now completes an actual Scheduler-led Memory micro-session first-pass outcome while Scheduler is mounted, then asserts the stale-plan notice appears with the reason **“A learning session changed or produced a new outcome.”** This verifies that later LearningSession lifecycle writes are not mistaken for the one-time initial session inserts that belong to the plan.
+- **Exact-head verification:** frontend workflow [#50001843471](https://github.com/AIGsniperYt/neuronet/actions/runs/50001843471) passed at head `84d1a1d5c5de063b9153dabfefc785314c92a0b2`: **1,356 assertions, 0 failures**; IndexedDB recovery/storage **94/94**; horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan trigger **13/13**; source watermark **8/8**; all six authenticated browser scripts passed, including live first-pass outcome → stale-plan prompt. Qt workflow [#50001843419](https://github.com/AIGsniperYt/neuronet/actions/runs/50001843419) passed Debian package builds on Ubuntu 24.04 and 26.04.
+- **Remaining boundary:** continue real-browser acceptance for stopped/missed/failed sessions, fixed-event changes, trusted deadlines and creation/retirement of future obligations. Keep the immutable revision contract and explicit learner rebuild action.
+
+## Previous checkpoint — Scheduler trigger reconciliation, Timer history and availability no-churn
 
 **Checkpoint date:** 17 December 2026.
 
