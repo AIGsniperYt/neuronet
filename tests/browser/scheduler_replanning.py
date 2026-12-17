@@ -73,7 +73,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     browser_errors = []
     page.on("pageerror", lambda error: browser_errors.append("[pageerror]" + str(error)))
     page.on("console", lambda msg: browser_errors.append("[console]" + msg.text)
-            if msg.type in ("error", "assert") else None)
+            if msg.type in ("error", "assert") or "[scheduler-future-obligation-evidence-check]" in msg.text else None)
 
     await seed_account(page, base_url, account_id, TOKEN_A)
     await page.goto(base_url + "/")
@@ -585,6 +585,10 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert not retired["unresolvedContainsItem"], retired
     assert not retired["candidateStillPresent"], retired
     print("PASS: future obligations re-enter the next plan and retire after later successful evidence")
+
+    for diagnostic in browser_errors:
+        if "[scheduler-future-obligation-evidence-check]" in diagnostic:
+            print(diagnostic)
 
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
