@@ -162,6 +162,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     saveSchedulerPlanRevision,
     getAllLearningTargets,
     getAllPracticeTargetLinks,
+    getAllLearningTargetPrerequisites,
     saveLearningSession,
     getLearnerProfile,
     saveLearnerProfile,
@@ -237,6 +238,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     memoryEvidence: [],
     learningTargets: [],
     learningTargetLinks: [],
+    learningTargetPrerequisites: [],
     sessions: [],
     planRevisions: [],
     retentionCalibrationStates: new Map(),
@@ -638,6 +640,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const [
       subjects, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
       questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
+      learningTargetPrerequisites,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
@@ -658,6 +661,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       typeof getAllSchedulerPlanRevisions === "function" ? getAllSchedulerPlanRevisions() : Promise.resolve([]),
       getAllLearningTargets(),
       getAllPracticeTargetLinks(),
+      typeof getAllLearningTargetPrerequisites === "function"
+        ? getAllLearningTargetPrerequisites()
+        : Promise.resolve([]),
       typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
     ]);
     state.subjects = subjects || [];
@@ -676,6 +682,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.memoryEvidence = memoryEvidence || [];
     state.learningTargets = learningTargets || [];
     state.learningTargetLinks = learningTargetLinks || [];
+    state.learningTargetPrerequisites = learningTargetPrerequisites || [];
     state.sessions = sessions || [];
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
@@ -2443,6 +2450,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         : [],
       learningTargets: state.learningTargets,
       learningTargetLinks: state.learningTargetLinks,
+      learningTargetPrerequisites: state.learningTargetPrerequisites,
       questions: eligibleQuestions,
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? examScope : {},
