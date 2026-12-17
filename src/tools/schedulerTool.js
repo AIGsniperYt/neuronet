@@ -12,6 +12,7 @@ import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitme
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
 import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave } from "./schedulerReplanTriggerPolicy.js";
+import { createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import {
@@ -142,6 +143,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getDueAnalysisNodesForSubject,
     getAllCards,
     getAllNodes,
+    getAllDecks,
+    getAllHeaps,
+    getAllTags,
     getAllQuotes,
     getAllCues,
     getAllTasks,
@@ -214,6 +218,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     subjects: [],
     cards: [],
     nodes: [],
+    decks: [],
+    heaps: [],
+    tags: [],
     quotes: [],
     cues: [],
     tasks: [],
@@ -575,13 +582,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   async function loadData() {
     const [
-      subjects, cards, nodes, quotes, cues, tasks, commitments, timerHistory,
+      subjects, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
       questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
       getAllCards(),
       getAllNodes(),
+      typeof getAllDecks === "function" ? getAllDecks() : Promise.resolve([]),
+      typeof getAllHeaps === "function" ? getAllHeaps() : Promise.resolve([]),
+      typeof getAllTags === "function" ? getAllTags() : Promise.resolve([]),
       typeof getAllQuotes === "function" ? getAllQuotes() : Promise.resolve([]),
       typeof getAllCues === "function" ? getAllCues() : Promise.resolve([]),
       typeof getAllTasks === "function" ? getAllTasks() : Promise.resolve([]),
@@ -599,6 +609,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.subjects = subjects || [];
     state.cards = cards || [];
     state.nodes = nodes || [];
+    state.decks = decks || [];
+    state.heaps = heaps || [];
+    state.tags = tags || [];
     state.quotes = quotes || [];
     state.cues = cues || [];
     state.tasks = tasks || [];
