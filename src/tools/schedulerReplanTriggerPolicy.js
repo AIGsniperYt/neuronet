@@ -13,10 +13,25 @@ const STORE_REASONS = Object.freeze({
   tasks: "A Todo task, checklist or deadline changed.",
   commitments: "A recurring commitment changed.",
   cards: "Memory card content or review state changed.",
+  decks: "Memory deck organisation changed.",
+  heaps: "Memory study-heap organisation changed.",
+  tags: "Study tags or topic classification changed."
   nodes: "Memory analysis content or review state changed.",
   quotes: "A saved quote changed.",
   cues: "A saved cue changed.",
   timerHistory: "Observed learning-time history changed."
+});
+
+const STORE_BY_CHANGE_TYPE = Object.freeze({
+  "upsert-quote": "quotes", "bulk-upsert-quote": "quotes", "delete-quote": "quotes",
+  "upsert-cue": "cues", "bulk-upsert-cue": "cues", "delete-cue": "cues",
+  "upsert-card": "cards", "bulk-upsert-card": "cards", "delete-card": "cards",
+  "upsert-deck": "decks", "bulk-upsert-deck": "decks", "delete-deck": "decks",
+  "upsert-heap": "heaps", "bulk-upsert-heap": "heaps", "delete-heap": "heaps",
+  "upsert-tag": "tags", "delete-tag": "tags",
+  "upsert-task": "tasks", "bulk-upsert-task": "tasks", "delete-task": "tasks",
+  "upsert-commitment": "commitments", "bulk-upsert-commitment": "commitments", "delete-commitment": "commitments",
+  "upsert-journal": "journals", "bulk-upsert-journal": "journals", "delete-journal": "journals"
 });
 
 const SUPPORTED_CHANGE_TYPES = new Set([
@@ -32,7 +47,11 @@ const SUPPORTED_CHANGE_TYPES = new Set([
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
   "upsert-card", "bulk-upsert-card", "delete-card",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
-  "upsert-cue", "bulk-upsert-cue", "delete-cue"
+  "upsert-cue", "bulk-upsert-cue", "delete-cue",
+  "upsert-deck", "bulk-upsert-deck", "delete-deck",
+  "upsert-heap", "bulk-upsert-heap", "delete-heap",
+  "upsert-tag", "delete-tag",
+  "upsert-journal", "bulk-upsert-journal", "delete-journal"
 ]);
 
 /**
@@ -65,8 +84,10 @@ export function classifySchedulerReplanTrigger(detail, { now = Date.now() } = {}
     throw new TypeError("Scheduler replan trigger detail must be an object or null.");
   }
 
-  const store = String(detail.store || "").trim();
   const type = String(detail.type || "").trim();
+  // Several established DB APIs encode their collection in the event type
+  // (e.g. upsert-task) and omit detail.store. Resolve those explicitly.
+  const store = String(detail.store || STORE_BY_CHANGE_TYPE[type] || "").trim();
   if (!store || store === "schedulerPlanRevisions") return null;
   if (type && !SUPPORTED_CHANGE_TYPES.has(type) &&
       !(store === "learningSessions" && type === "upsert-learning-session")) {
