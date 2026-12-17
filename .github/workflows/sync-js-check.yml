@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates]
+    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates, test/session-outcome-feedback-acceptance]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
