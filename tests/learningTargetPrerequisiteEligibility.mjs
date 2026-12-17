@@ -127,5 +127,5 @@ export async function run() {
   });
 
   console.log("learningTargetPrerequisiteEligibility: " + passed + " passed, " + failed + " failed");
-  if (failed) throw new Error("Learning-target prerequisite eligibility tests failed.");
+  return { passed, failed };
 }
