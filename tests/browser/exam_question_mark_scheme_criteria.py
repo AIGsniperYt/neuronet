@@ -25,6 +25,8 @@ def start_server():
 async def main():
     server, base_url = start_server()
     errors = []
+    request_failures = []
+    console_errors = []
 
     async def local_only(route):
         if route.request.url.startswith(base_url):
@@ -36,6 +38,8 @@ async def main():
         browser = await playwright.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = await browser.new_page()
         page.on("pageerror", lambda error: errors.append({"message": str(error), "stack": error.stack}))
+        page.on("requestfailed", lambda request: request_failures.append({"url": request.url, "failure": request.failure}))
+        page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
         await page.route("**/*", local_only)
         try:
             await page.goto(base_url + "/index.html", wait_until="domcontentloaded")
@@ -152,6 +156,8 @@ async def main():
             assert "Identifies ATP hydrolysis." in result["historyText"], result["historyText"]
             assert "Identifies ATP hydrolysis and phosphate release." in result["detailText"], result["detailText"]
             print("PAGE ERRORS:", errors)
+            print("REQUEST FAILURES:", request_failures)
+            print("CONSOLE ERRORS:", console_errors)
             assert not errors, errors
             print("exam_question_mark_scheme_criteria.py: PASS")
         finally:
