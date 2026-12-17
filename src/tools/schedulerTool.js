@@ -1285,6 +1285,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ...(plan.replanTriggers?.length ? [
         "new revision requested after: " + [...new Set(plan.replanTriggers.map((trigger) => trigger.reason))].join(" ")
       ] : []),
+      ...(plan.prerequisiteEligibility?.excludedCandidateCount ? [
+        plan.prerequisiteEligibility.excludedCandidateCount +
+        " candidate(s) held back by confirmed learning prerequisites"
+      ] : []),
       plan.candidateCounts.scheduledItems + " items scheduled",
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
@@ -2577,6 +2581,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           allMemoryAnalyses: dayMemoryAnalyses,
           learningTargets: state.learningTargets,
           learningTargetLinks: state.learningTargetLinks,
+          learningTargetPrerequisites: state.learningTargetPrerequisites,
           questions: dayQuestions,
           attempts: includeExam ? state.questionAttempts : [],
           examScope: includeExam ? examScope : {},
