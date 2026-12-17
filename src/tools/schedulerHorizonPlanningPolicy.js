@@ -261,6 +261,7 @@ export function createSchedulerPlanRevisionManifest({
   sessions = [],
   deferred = [],
   unestimated = [],
+  revisionReservations = null,
   policyVersions = {}
 } = {}) {
   const required = (value, field) => {
@@ -433,6 +434,101 @@ export function createSchedulerPlanRevisionManifest({
       deferredItemIds.add(itemId);
     }
   }
+  const normalizedRevisionReservations = revisionReservations == null ? null : (() => {
+    if (!revisionReservations || typeof revisionReservations !== "object" ||
+        Array.isArray(revisionReservations)) {
+      throw new TypeError("Revision reservations must be an object or null.");
+    }
+    const reservationPolicyVersion = Number(revisionReservations.policyVersion);
+    if (!Number.isSafeInteger(reservationPolicyVersion) || reservationPolicyVersion < 1) {
+      throw new TypeError("Revision reservation policy version must be a positive safe integer.");
+    }
+    if (String(revisionReservations.seriesKey || "") !== series) {
+      throw new RangeError("Revision reservations must belong to the current Scheduler series.");
+    }
+    if (dateKey(revisionReservations.todayDateKey) !== fromDate ||
+        dateKey(revisionReservations.horizonEndDateKey) !== toDate) {
+      throw new RangeError("Revision reservation dates must match the current plan horizon.");
+    }
+    const evaluatedAt = Number(revisionReservations.evaluatedAt);
+    if (!Number.isFinite(evaluatedAt) || evaluatedAt < 0) {
+      throw new TypeError("Revision reservation evaluation time must be finite and non-negative.");
+    }
+    if (!Array.isArray(revisionReservations.reservations) ||
+        !Array.isArray(revisionReservations.reservedItemIds) ||
+        !Array.isArray(revisionReservations.conflicts)) {
+      throw new TypeError("Revision reservation sessions, item IDs and conflicts must be arrays.");
+    }
+    const reservationIds = new Set();
+    const itemIds = new Set();
+    const normalizedReservations = revisionReservations.reservations.map((entry) => {
+      const sessionId = required(entry?.sessionId, "Reserved session ID");
+      if (reservationIds.has(sessionId)) {
+        throw new RangeError("Revision reservations cannot repeat a session ID.");
+      }
+      reservationIds.add(sessionId);
+      const statusValue = required(entry?.status, "Reserved session status");
+      if (!["ready", "active", "paused", "completed"].includes(statusValue)) {
+        throw new RangeError("Revision reservation has an unsupported session status.");
+      }
+      const reservationDate = entry.dateKey == null ? null : dateKey(entry.dateKey);
+      const sourceItemIds = (Array.isArray(entry.itemIds) ? entry.itemIds : [])
+        .map((value) => String(value ?? "").trim()).filter(Boolean);
+      if (!sourceItemIds.length || new Set(sourceItemIds).size !== sourceItemIds.length) {
+        throw new TypeError("Every revision reservation requires unique stable item IDs.");
+      }
+      sourceItemIds.forEach((itemId) => itemIds.add(itemId));
+      const revisionNumberValue = entry.revisionNumber == null ? null : Number(entry.revisionNumber);
+      if (revisionNumberValue != null &&
+          (!Number.isSafeInteger(revisionNumberValue) || revisionNumberValue < 1)) {
+        throw new TypeError("A reserved source revision number must be a positive safe integer or null.");
+      }
+      return {
+        sessionId,
+        revisionId: entry.revisionId == null ? null : String(entry.revisionId),
+        revisionNumber: revisionNumberValue,
+        status: statusValue,
+        dateKey: reservationDate,
+        itemIds: sourceItemIds.sort(),
+        reason: required(entry.reason, "Revision reservation reason")
+      };
+    });
+    const reservedItemIds = revisionReservations.reservedItemIds
+      .map((value) => String(value ?? "").trim()).filter(Boolean);
+    if (new Set(reservedItemIds).size !== reservedItemIds.length ||
+        reservedItemIds.length !== itemIds.size ||
+        reservedItemIds.some((itemId) => !itemIds.has(itemId))) {
+      throw new RangeError("Revision reserved item IDs must exactly match the reserved session items.");
+    }
+    const normalizedConflicts = revisionReservations.conflicts.map((entry) => {
+      const itemId = required(entry?.itemId, "Reservation conflict item ID");
+      const sessionIds = (Array.isArray(entry.sessionIds) ? entry.sessionIds : [])
+        .map((value) => String(value ?? "").trim()).filter(Boolean);
+      if (!itemIds.has(itemId) || sessionIds.length < 2 ||
+          sessionIds.some((sessionId) => !reservationIds.has(sessionId))) {
+        throw new RangeError("A reservation conflict must identify one reserved item and at least two reserved sessions.");
+      }
+      return { itemId, sessionIds: [...new Set(sessionIds)].sort() };
+    });
+    const reservedSessionCount = Number(revisionReservations.reservedSessionCount);
+    const reservedItemCount = Number(revisionReservations.reservedItemCount);
+    if (reservedSessionCount !== normalizedReservations.length ||
+        reservedItemCount !== reservedItemIds.length) {
+      throw new RangeError("Revision reservation counts must match their saved records.");
+    }
+    return {
+      policyVersion: reservationPolicyVersion,
+      seriesKey: series,
+      todayDateKey: fromDate,
+      horizonEndDateKey: toDate,
+      evaluatedAt,
+      reservedSessionCount,
+      reservedItemCount,
+      reservations: normalizedReservations,
+      reservedItemIds: [...reservedItemIds].sort(),
+      conflicts: normalizedConflicts
+    };
+  })();
   const normalizedUnestimated = JSON.parse(JSON.stringify(unestimated));
   const unestimatedItemIds = new Set();
   for (const entry of normalizedUnestimated) {
@@ -471,6 +567,7 @@ export function createSchedulerPlanRevisionManifest({
     dayPlans: normalizedDayPlans,
     sessions: normalizedSessions,
     deferred: normalizedDeferred,
-    unestimated: normalizedUnestimated
+    unestimated: normalizedUnestimated,
+    revisionReservations: normalizedRevisionReservations
   };
 }
