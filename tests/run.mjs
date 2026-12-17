@@ -22,6 +22,7 @@ import { run as runLearningTargetEvidence } from "./learningTargetEvidence.mjs";
 import { run as runLearningTargetPriorityPolicy } from "./learningTargetPriorityPolicy.mjs";
 import { run as runLearningTargetPrioritySimulation } from "./learningTargetPrioritySimulation.mjs";
 import { run as runLearningTargetLifecyclePolicy } from "./learningTargetLifecyclePolicy.mjs";
+import { run as runLearningTargetPrerequisitePolicy } from "./learningTargetPrerequisitePolicy.mjs";
 import { run as runLearningTargetObligationPolicy } from "./learningTargetObligationPolicy.mjs";
 import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.mjs";
 import { run as runDailyWorkloadScenarioMatrix } from "./dailyWorkloadScenarioMatrix.mjs";
@@ -95,6 +96,7 @@ async function main() {
     { name: "learningTargetPriorityPolicy", fn: runLearningTargetPriorityPolicy },
     { name: "learningTargetPrioritySimulation", fn: runLearningTargetPrioritySimulation },
     { name: "learningTargetLifecyclePolicy", fn: runLearningTargetLifecyclePolicy },
+    { name: "learningTargetPrerequisitePolicy", fn: runLearningTargetPrerequisitePolicy },
     { name: "learningTargetObligationPolicy", fn: runLearningTargetObligationPolicy },
     { name: "dailyWorkloadEnvelope", fn: runDailyWorkloadEnvelope },
     { name: "dailyWorkloadScenarioMatrix", fn: runDailyWorkloadScenarioMatrix },
