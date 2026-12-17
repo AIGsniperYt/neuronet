@@ -685,6 +685,74 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert removal_after["previousFingerprint"] == removal_before["fingerprint"], removal_after
     assert removal_after["newestFingerprint"] != removal_after["previousFingerprint"], removal_after
 
+    # Editing an existing trusted Todo due date is a material scheduling
+    # constraint change even when the task count and identity remain stable.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the off-screen Todo task to exist.");
+          await db.addTask({
+            ...task,
+            dueDate: new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10)
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    deadline_before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllSchedulerPlanRevisions();
+          const newest = rows.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: rows.length,
+            id: newest?.id || null,
+            fingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.fingerprint ?? null
+          };
+        }"""
+    )
+    assert deadline_before["count"] == 8, deadline_before
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 9;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    deadline_after = await page.evaluate(
+        """async (previousId) => {
+          const db = await import("/src/db.js");
+          const rows = await db.getAllSchedulerPlanRevisions();
+          const previous = rows.find((row) => row.id === previousId);
+          const newest = rows.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: rows.length,
+            previousId: previous?.id || null,
+            previousFingerprint: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.fingerprint ?? null,
+            newestFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.fingerprint ?? null,
+            newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        deadline_before["id"]
+    )
+    assert deadline_after["count"] == 9, deadline_after
+    assert deadline_after["previousId"] == deadline_before["id"], deadline_after
+    assert deadline_after["previousFingerprint"] == deadline_before["fingerprint"], deadline_after
+    assert deadline_after["newestFingerprint"] != deadline_after["previousFingerprint"], deadline_after
+    assert "A Todo task, checklist or deadline changed." in deadline_after["newestReasons"], deadline_after
+
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
