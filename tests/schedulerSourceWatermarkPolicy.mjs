@@ -76,6 +76,47 @@ export async function run() {
     ]);
   });
 
+  check("learner-profile fingerprints ignore unrelated preferences and timestamps", () => {
+    const create = ({ updatedAt, preference, startTime = "16:00" }) =>
+      createSchedulerSourceWatermarks({
+        subjectId: "biology",
+        sources: {
+          learnerProfiles: [{
+            id: "active-profile",
+            updatedAt,
+            preference,
+            schedulerAvailability: {
+              timeZone: "Europe/London",
+              updatedAt,
+              policyVersion: 1,
+              weeklyWindows: [{
+                id: "weekday-study",
+                weekday: 1,
+                startTime,
+                endTime: "18:00",
+                confirmed: true,
+                disambiguation: null
+              }],
+              fixedEvents: []
+            }
+          }]
+        }
+      });
+
+    const initial = create({ updatedAt: 100, preference: "compact" });
+    const unrelated = create({ updatedAt: 200, preference: "comfortable" });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, unrelated), []);
+
+    const changedAvailability = create({
+      updatedAt: 300,
+      preference: "comfortable",
+      startTime: "17:00"
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, changedAvailability), [
+      { store: "learnerProfiles", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
   check("metadata edits, additions, removals and deadline changes are detected by source", () => {
     const previous = createSchedulerSourceWatermarks({
       subjectId: "biology",
