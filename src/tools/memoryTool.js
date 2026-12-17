@@ -1,3 +1,4 @@
+import { scopeMemoryQueueToSchedulerItem } from "./memoryQueueScopePolicy.js";
 import { dialog } from "./dialog.js";
 import { createEditor, format as formatMarkdown, formatSafe } from "../vendor/md-format/mdeditor.js";
 import {
@@ -2872,11 +2873,10 @@ export async function initMemoryTool(deps, context = {}) {
     // A Scheduler context must fail closed. If its exact target is missing,
     // never widen the activity into the learner's full subject queue.
     const schedulerScopedItem = Boolean(contextSessionId);
-    const allCards = schedulerScopedItem
-      ? (focusCardId
-          ? suppliedCards.filter((card) => String(card.record?.id || card.id) === String(focusCardId))
-          : [])
-      : suppliedCards;
+    const allCards = scopeMemoryQueueToSchedulerItem(suppliedCards, {
+      sessionId: contextSessionId,
+      targetId: focusCardId
+    });
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
     state.session.systemState = buildLearningSystemState(allCards, state.userProfile);
