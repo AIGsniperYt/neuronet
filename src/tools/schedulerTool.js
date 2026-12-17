@@ -150,6 +150,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getAllExamQuestionAttempts,
     getAllLearningEvidence,
     getAllLearningSessions,
+    getAllSchedulerPlanRevisions,
+    saveSchedulerPlanRevision,
     getAllLearningTargets,
     getAllPracticeTargetLinks,
     saveLearningSession,
@@ -218,6 +220,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     learningTargets: [],
     learningTargetLinks: [],
     sessions: [],
+    planRevisions: [],
     retentionCalibrationStates: new Map(),
     retentionCalibrationDiagnostics: null,
     learnerProfile: null,
@@ -486,7 +489,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   async function loadData() {
     const [
       subjects, cards, nodes, quotes, cues, tasks, commitments, timerHistory,
-      questions, questionAttempts, memoryEvidence, sessions, learningTargets, learningTargetLinks,
+      questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
@@ -501,6 +504,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       getAllExamQuestionAttempts(),
       getAllLearningEvidence(),
       getAllLearningSessions(),
+      typeof getAllSchedulerPlanRevisions === "function" ? getAllSchedulerPlanRevisions() : Promise.resolve([]),
       getAllLearningTargets(),
       getAllPracticeTargetLinks(),
       typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
@@ -519,6 +523,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.learningTargets = learningTargets || [];
     state.learningTargetLinks = learningTargetLinks || [];
     state.sessions = sessions || [];
+    state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
     try {
       const storedAvailability = learnerProfile?.profile?.schedulerAvailability;
@@ -880,8 +885,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<div class="scheduler-note">Each date uses its own candidate selection and workload envelope. The current plan is a snapshot; later learning outcomes or availability changes require a new plan run.</div></article>'
       );
     }
-    const revisionHistory = [...new Map((state.sessions || [])
-      .map((session) => session.context?.planning?.horizonPlanRevision)
+    const revisionHistory = [...new Map([
+      ...(state.planRevisions || []),
+      // Read embedded manifests from older sessions until legacy records are
+      // naturally superseded by new first-class revision snapshots.
+      ...(state.sessions || []).map((session) => session.context?.planning?.horizonPlanRevision)
+    ]
       .filter((revision) => revision && revision.subjectId === plan.subjectId)
       .map((revision) => [revision.id, revision])).values()]
       .sort((left, right) => Number(right.createdAt) - Number(left.createdAt))
@@ -2115,13 +2124,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const revisionSeriesKey = [
       "scheduler", subject.id, activityMode, examMode
     ].join(":");
-    const priorRevisionNumber = (state.sessions || []).reduce((maximum, session) => {
-      const previousManifest = session.context?.planning?.horizonPlanRevision;
-      return previousManifest?.seriesKey === revisionSeriesKey
-        ? Math.max(maximum, Number(previousManifest.revisionNumber) || 0)
-        : maximum;
-    }, 0);
-    const planRevisionNumber = priorRevisionNumber + 1;
     sessionSaveEntries.forEach((entry) => { entry.sessionId = crypto.randomUUID(); });
     const horizonEndDateKey = availabilitySnapshot.days.reduce(
       (latest, day) => day.dateKey > latest ? day.dateKey : latest,
@@ -2129,8 +2131,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     );
     plan.subjectId = subject.id;
     plan.subjectKey = subject.key;
-    const revisionManifest = sessionSaveEntries.length
-      ? createSchedulerPlanRevisionManifest({
+    const buildRevisionManifest = (planRevisionNumber) => createSchedulerPlanRevisionManifest({
           id: planId,
           revisionNumber: planRevisionNumber,
           seriesKey: revisionSeriesKey,
@@ -2241,8 +2242,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             schedulerHorizonPlanning: horizonPlan.policyVersion,
             dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null
           }
-        })
-      : null;
+        });
+    const revisionManifest = typeof saveSchedulerPlanRevision === "function"
+      ? await saveSchedulerPlanRevision(revisionSeriesKey, buildRevisionManifest)
+      : buildRevisionManifest((state.planRevisions || []).reduce((maximum, revision) =>
+          revision.seriesKey === revisionSeriesKey
+            ? Math.max(maximum, Number(revision.revisionNumber) || 0)
+            : maximum, 0) + 1);
     plan.planRevision = revisionManifest ? {
       id: revisionManifest.id,
       seriesKey: revisionManifest.seriesKey,
@@ -2281,9 +2287,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               revisionNumber: revisionManifest.revisionNumber,
               anchorSessionId: manifestAnchorSessionId
             } : null,
-            ...(revisionManifest && saveEntry.sessionId === manifestAnchorSessionId
-              ? { horizonPlanRevision: revisionManifest }
-              : {}),
             sessionPlacement: {
               policyVersion: sessionPlan.sessionPlacement.policyVersion,
               status: sessionSlot ? "placed" : sessionDeferral ? "deferred" : "availability-unknown",
@@ -2591,8 +2594,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       saved.push(await saveLearningSession(session));
     }
 
-    state.latestPlan = { ...plan, planId, savedSessions: saved };
+    state.latestPlan = { ...plan, planId, planRevision: plan.planRevision, savedSessions: saved };
     state.sessions = await getAllLearningSessions();
+    state.planRevisions = typeof getAllSchedulerPlanRevisions === "function"
+      ? await getAllSchedulerPlanRevisions()
+      : [...(state.planRevisions || []), revisionManifest];
     renderPlan(plan, saved);
     renderSavedSessions();
     if (futureWork.unresolved.length) {
