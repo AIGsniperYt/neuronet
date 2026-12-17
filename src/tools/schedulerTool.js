@@ -411,7 +411,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         await loadData();
       }
     } catch (error) {
-      setStatus("Scheduler could not refresh source evidence after cloud sync: " + error.message, true);
+      setStatus("Scheduler could not refresh source evidence after an external update: " + error.message, true);
     } finally {
       state.refreshingSourceState = false;
       if (state.sourceRefreshPending && !state.buildingPlan && !state.disposed) {
@@ -423,8 +423,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function handleSchedulerTimerChange(_timerState, event = {}) {
     if (state.disposed) return;
     // Timer ticks and preference changes are not learning-time evidence.
-    // Stop/finish/clear and cross-tab sync can change the history snapshot.
+    // Generic change events are common, so compare the tiny normalized history
+    // snapshot before reloading the complete source set.
     if (!["finish", "change", "sync"].includes(String(event?.type || ""))) return;
+    try {
+      const currentHistory = typeof getTimerHistory === "function"
+        ? getTimerHistory()
+        : null;
+      if (JSON.stringify(currentHistory) === JSON.stringify(state.timerHistory)) return;
+    } catch (error) {
+      setStatus("Scheduler could not inspect updated timer history: " + error.message, true);
+      return;
+    }
     void refreshReplanAfterExternalSourceRefresh();
   }
 
