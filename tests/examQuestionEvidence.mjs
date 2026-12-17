@@ -25,6 +25,10 @@ export async function run() {
     confidence: 0.6,
     awardedMarks: 7,
     availableMarks: 10,
+    criterionOutcomes: [
+      { criterionId: "criterion-a", status: "achieved" },
+      { criterionId: "criterion-b", status: "partial", awardedMarks: 1, availableMarks: 2, reason: "One step missing." }
+    ],
     parts: [
       { partId: "a", awardedMarks: 3, availableMarks: 4, skillIds: ["recall"] },
       { partId: "b", awardedMarks: 4, availableMarks: 6, lostMarkReasons: ["application"] }
@@ -55,6 +59,9 @@ export async function run() {
     assert.equal(event.timing.markingDwellMs, 38000);
     assert.equal(event.timing.plannedDurationMs, 600000);
     assert.equal(event.parts.length, 2);
+    assert.equal(event.criterionOutcomes.length, 2);
+    assert.equal(event.criterionOutcomes[1].awardedMarks, 1);
+    assert.equal(event.criterionOutcomes[1].reason, "One step missing.");
     assert.equal(event.context.specificationRefs.length, 2);
     assert.equal(event.outcome.confidence, 0.6);
     assert.equal(event.outcome.markingSource, "learner");
@@ -80,6 +87,25 @@ export async function run() {
     assert.equal(event.outcome.availableMarks, null);
     assert.equal(event.outcome.scoreRatio, null);
     assert.equal(event.outcome.confidence, 0.8);
+  });
+
+  check("criterion outcomes preserve unknown status and reject invalid or duplicate evidence", () => {
+    const unknown = createExamQuestionAttemptEvidence({
+      attemptId: "criterion-unknown", sessionId: "session-criterion", questionId: "q-criterion",
+      criterionOutcomes: [{ criterionId: "c1", status: "uncertain" }]
+    });
+    assert.equal(unknown.criterionOutcomes[0].awardedMarks, null);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      attemptId: "criterion-bad", sessionId: "session-criterion", questionId: "q-criterion",
+      criterionOutcomes: [{ criterionId: "c1", status: "partial" }]
+    }), /Partial criterion outcomes require/);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      attemptId: "criterion-duplicate", sessionId: "session-criterion", questionId: "q-criterion",
+      criterionOutcomes: [
+        { criterionId: "c1", status: "achieved" },
+        { criterionId: "c1", status: "missed" }
+      ]
+    }), /Criterion outcome IDs must be unique/);
   });
 
   check("evidence is deterministic and comparable", () => {
