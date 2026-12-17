@@ -2848,7 +2848,15 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   function enqueueLearningCards(cards, nowMs, focusCardId = null) {
-    const allCards = Array.isArray(cards) ? cards : [];
+    const suppliedCards = Array.isArray(cards) ? cards : [];
+    // A Scheduler launch represents exactly one planned activity. The
+    // focus ID is not merely a first-card preference in this mode: unrelated
+    // cards must not leak into the Scheduler's finite session or be graded
+    // under its session ID.
+    const schedulerScopedItem = Boolean(contextSessionId && focusCardId);
+    const allCards = schedulerScopedItem
+      ? suppliedCards.filter((card) => String(card.record?.id || card.id) === String(focusCardId))
+      : suppliedCards;
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
     state.session.systemState = buildLearningSystemState(allCards, state.userProfile);
@@ -2857,6 +2865,13 @@ export async function initMemoryTool(deps, context = {}) {
       sessionHistory: state.flashcards,
       systemState: state.session.systemState
     }, state.userProfile);
+    if (schedulerScopedItem) {
+      state.session.learningRoute = {
+        ...state.session.learningRoute,
+        schedulerScopedItem: true,
+        schedulerSessionId: String(contextSessionId)
+      };
+    }
     state.session.learningMode = state.session.learningRoute.mode;
 
     // Update router debug info
