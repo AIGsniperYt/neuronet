@@ -108,8 +108,42 @@ function fnv1a64(text) {
   return hash.toString(16).padStart(16, "0");
 }
 
+function projectLearnerProfile(record) {
+  const availability = record?.schedulerAvailability || {};
+  return {
+    id: String(record?.id || ""),
+    schedulerAvailability: {
+      timeZone: String(availability.timeZone || ""),
+      policyVersion: availability.policyVersion ?? null,
+      weeklyWindows: (Array.isArray(availability.weeklyWindows) ? availability.weeklyWindows : [])
+        .map((window) => ({
+          id: String(window?.id || ""),
+          weekday: Number(window?.weekday),
+          startTime: String(window?.startTime || ""),
+          endTime: String(window?.endTime || ""),
+          confirmed: window?.confirmed === true,
+          disambiguation: window?.disambiguation ?? null
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id)),
+      fixedEvents: (Array.isArray(availability.fixedEvents) ? availability.fixedEvents : [])
+        .map((event) => ({
+          id: String(event?.id || ""),
+          dateKey: String(event?.dateKey || ""),
+          startTime: String(event?.startTime || ""),
+          endTime: String(event?.endTime || ""),
+          timeZone: String(event?.timeZone || ""),
+          confirmed: event?.confirmed === true,
+          source: String(event?.source || ""),
+          disambiguation: event?.disambiguation ?? null
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id))
+    }
+  };
+}
+
 function markerFor(store, record) {
   if (store === "learningSessions") return projectSession(record);
+  if (store === "learnerProfiles") return projectLearnerProfile(record);
   return sanitizeMetadata(record);
 }
 
