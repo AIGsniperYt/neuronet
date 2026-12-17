@@ -141,7 +141,7 @@ async def main():
             assert "7/8" in overview, overview
             assert "biology" in subjects, subjects
             assert "membranes" in topics, topics
-            assert "Q1" in questions and "4/4" in questions and "3/4" in questions, questions
+            assert "Q1" in questions and "4/4" in questions and "was 2/4" in questions, questions
             assert "corrected #1" in questions, questions
             assert "Unmarked" in questions, questions
             assert "Archived question" not in questions, questions
