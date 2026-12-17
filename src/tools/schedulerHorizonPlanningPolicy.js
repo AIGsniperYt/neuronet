@@ -305,7 +305,9 @@ export function createSchedulerPlanRevisionManifest({
   });
 
   const seenSessionIds = new Set();
+  const seenSessionIndexes = new Set();
   const seenItemIds = new Set();
+  const slotsByDate = new Map();
   const normalizedSessions = sessions.map((entry) => {
     const sessionId = required(entry?.sessionId, "Revision session ID");
     if (seenSessionIds.has(sessionId)) throw new RangeError("Revision contains a duplicate session ID.");
@@ -314,6 +316,10 @@ export function createSchedulerPlanRevisionManifest({
     if (!Number.isSafeInteger(sessionIndex) || sessionIndex < 1) {
       throw new TypeError("Every revision session requires a positive index.");
     }
+    if (seenSessionIndexes.has(sessionIndex)) {
+      throw new RangeError("Revision contains a duplicate session index.");
+    }
+    seenSessionIndexes.add(sessionIndex);
     const date = dateKey(entry.dateKey);
     if (date < fromDate || date > toDate) {
       throw new RangeError("A revision session date must be inside the declared horizon.");
@@ -345,6 +351,14 @@ export function createSchedulerPlanRevisionManifest({
         slot.endAt <= slot.startAt || slot.endAt - slot.startAt !== estimatedStudyMs)) {
       throw new RangeError("Revision slot must match the whole estimated session duration.");
     }
+    if (slot && entry.deferral) {
+      throw new RangeError("A revision session cannot be both placed and deferred.");
+    }
+    if (slot) {
+      const dateSlots = slotsByDate.get(date) || [];
+      dateSlots.push(slot);
+      slotsByDate.set(date, dateSlots);
+    }
     return {
       sessionId,
       sessionIndex,
@@ -355,6 +369,30 @@ export function createSchedulerPlanRevisionManifest({
       deferral: entry.deferral ? {
         reason: required(entry.deferral.reason, "Session deferral reason")
       } : null
+    };
+  });
+
+  for (const [date, slots] of slotsByDate) {
+    slots.sort((left, right) => left.startAt - right.startAt);
+    for (let index = 1; index < slots.length; index += 1) {
+      if (slots[index].startAt < slots[index - 1].endAt) {
+        throw new RangeError("Revision contains overlapping session slots on " + date + ".");
+      }
+    }
+  }
+  const normalizedDeferred = deferred.map((entry) => {
+    const date = dateKey(entry?.dateKey);
+    if (date < fromDate || date > toDate) {
+      throw new RangeError("A deferred item date must be inside the declared horizon.");
+    }
+    const itemIds = [...new Set((Array.isArray(entry?.itemIds) ? entry.itemIds : [])
+      .map((value) => String(value ?? "").trim()).filter(Boolean))];
+    if (!itemIds.length) throw new TypeError("Every deferred entry requires stable item IDs.");
+    return {
+      ...JSON.parse(JSON.stringify(entry)),
+      dateKey: date,
+      itemIds,
+      reason: required(entry.reason, "Deferred item reason")
     };
   });
 
@@ -378,7 +416,7 @@ export function createSchedulerPlanRevisionManifest({
     daySummaries: JSON.parse(JSON.stringify(daySummaries)),
     dayPlans: normalizedDayPlans,
     sessions: normalizedSessions,
-    deferred: JSON.parse(JSON.stringify(deferred)),
+    deferred: normalizedDeferred,
     unestimated: JSON.parse(JSON.stringify(unestimated))
   };
 }
