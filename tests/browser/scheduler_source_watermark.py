@@ -433,6 +433,123 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert availability_after["newestFingerprint"] != availability_after["previousFingerprint"], availability_after
     assert "Availability or learner settings changed." in availability_after["newestReasons"], availability_after
 
+    # Add a learner-entered, confirmed fixed event tomorrow inside a permitted
+    # weekly window. This must change the Scheduler watermark and trigger an
+    # explicit rebuild while preserving the previous immutable revision.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const profile = await db.getLearnerProfile();
+          const zone = "Europe/London";
+          const todayParts = Object.fromEntries(
+            new Intl.DateTimeFormat("en-GB", {
+              timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit"
+            }).formatToParts(new Date())
+              .filter((part) => part.type !== "literal")
+              .map((part) => [part.type, Number(part.value)])
+          );
+          const tomorrowDate = new Date(Date.UTC(
+            todayParts.year, todayParts.month - 1, todayParts.day + 1, 12
+          ));
+          const dateKey = new Intl.DateTimeFormat("en-CA", {
+            timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit"
+          }).format(tomorrowDate);
+          const weekday = ({
+            Sun: 0, Mon: 1, Tue: 2, Wed: 3,
+            Thu: 4, Fri: 5, Sat: 6
+          })[new Intl.DateTimeFormat("en-GB", {
+            timeZone: zone, weekday: "short"
+          }).format(tomorrowDate)];
+          const current = profile?.profile?.schedulerAvailability || {
+            timeZone: zone, weeklyWindows: [], fixedEvents: []
+          };
+          await db.saveLearnerProfile({
+            ...(profile?.profile || {}),
+            schedulerAvailability: {
+              ...current,
+              timeZone: zone,
+              weeklyWindows: [
+                ...(current.weeklyWindows || []),
+                {
+                  id: "fixed-event-test-tomorrow-window",
+                  weekday,
+                  startTime: "08:00",
+                  endTime: "18:00",
+                  disambiguation: null
+                }
+              ],
+              fixedEvents: [
+                ...(current.fixedEvents || []),
+                {
+                  id: "fixed-event-test-confirmed",
+                  title: "Confirmed appointment",
+                  dateKey,
+                  startTime: "09:00",
+                  endTime: "09:30",
+                  timeZone: zone,
+                  source: "learner-entered",
+                  confirmed: true,
+                  disambiguation: null
+                }
+              ]
+            }
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Availability or learner settings changed."
+    )
+    fixed_before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const newest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: revisions.length,
+            id: newest?.id || null,
+            fingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null
+          };
+        }"""
+    )
+    assert fixed_before["count"] == 5, fixed_before
+
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 6;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    fixed_after = await page.evaluate(
+        """async (previousId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const previous = revisions.find((row) => row.id === previousId);
+          const newest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          return {
+            count: revisions.length,
+            previousId: previous?.id || null,
+            previousFingerprint: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null,
+            newestFingerprint: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "learnerProfiles")?.fingerprint ?? null,
+            newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        fixed_before["id"]
+    )
+    assert fixed_after["count"] == 6, fixed_after
+    assert fixed_after["previousId"] == fixed_before["id"], fixed_after
+    assert fixed_after["previousFingerprint"] == fixed_before["fingerprint"], fixed_after
+    assert fixed_after["newestFingerprint"] != fixed_after["previousFingerprint"], fixed_after
+    assert "Availability or learner settings changed." in fixed_after["newestReasons"], fixed_after
+
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
