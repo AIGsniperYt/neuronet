@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { buildSchedulerHorizonDayPlans } from "../src/tools/schedulerHorizonPlanningPolicy.js";
+import {
+  buildSchedulerHorizonDayPlans,
+  createSchedulerPlanRevisionManifest
+} from "../src/tools/schedulerHorizonPlanningPolicy.js";
 
 const minute = 60_000;
 const day = (dateKey, overrides = {}) => ({
@@ -184,6 +187,74 @@ export async function run() {
       buildDayPlan: () => ({ sessions: [session(1, "")] }),
       placeDaySessions: placement
     }), /stable item IDs/);
+  });
+
+
+  check("plan revision manifests retain stable session references, day workloads and policy provenance", () => {
+    const manifest = createSchedulerPlanRevisionManifest({
+      id: "revision-2",
+      revisionNumber: 2,
+      seriesKey: "subject-biology:2026-12-16",
+      subjectId: "subject-biology",
+      subjectKey: "biology",
+      createdAt: 1234,
+      todayDateKey: "2026-12-16",
+      horizonEndDateKey: "2026-12-22",
+      timeZone: "Europe/London",
+      planningPolicyVersion: 1,
+      availabilityPolicyVersion: 1,
+      activityMode: "both",
+      examMode: "mixed",
+      daySummaries: [{ dateKey: "2026-12-17", status: "all-placed", selectedWorkloadTargetMs: 30 * minute }],
+      sessions: [{
+        sessionId: "session-a",
+        sessionIndex: 3,
+        dateKey: "2026-12-17",
+        itemIds: ["memory:card-a", "exam-question:q-a"],
+        estimatedStudyMs: 20 * minute,
+        slot: { startAt: 1000, endAt: 1000 + 20 * minute, windowSourceIds: ["window-a"] },
+        deferral: null
+      }],
+      deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-b"], reason: "no-contiguous-window-long-enough" }],
+      unestimated: [{ id: "todo:task-a", activity: "todo-task" }],
+      policyVersions: { mixedLearningSession: 1, schedulerHorizonPlanning: 1 }
+    });
+    assert.equal(manifest.schemaVersion, 1);
+    assert.equal(manifest.revisionNumber, 2);
+    assert.equal(manifest.sessions[0].dateKey, "2026-12-17");
+    assert.equal(manifest.sessions[0].slot.endAt - manifest.sessions[0].slot.startAt, 20 * minute);
+    assert.deepEqual(manifest.policyVersions, { mixedLearningSession: 1, schedulerHorizonPlanning: 1 });
+    assert.equal("questionText" in manifest.sessions[0], false);
+    assert.deepEqual(manifest.deferred[0].itemIds, ["memory:card-b"]);
+  });
+
+  check("plan revision manifests reject duplicate session/item IDs and inconsistent slots", () => {
+    const base = {
+      id: "revision-invalid", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
+      createdAt: 100, todayDateKey: "2026-12-16", horizonEndDateKey: "2026-12-22",
+      timeZone: "Europe/London",
+      sessions: [{ sessionId: "session-a", sessionIndex: 1, dateKey: "2026-12-17",
+        itemIds: ["memory:card-a"], estimatedStudyMs: 20 * minute }]
+    };
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base, sessions: [base.sessions[0], { ...base.sessions[0], sessionId: "session-b", sessionIndex: 2 }]
+    }), /same item/);
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base, sessions: [{ ...base.sessions[0], slot: { startAt: 100, endAt: 100 + 10 * minute } }]
+    }), /whole estimated session duration/);
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      ...base, revisionNumber: 0
+    }), /positive safe integer/);
+  });
+
+  check("plan revision manifest rejects dates outside its declared horizon", () => {
+    assert.throws(() => createSchedulerPlanRevisionManifest({
+      id: "revision-outside", revisionNumber: 1, seriesKey: "s", subjectId: "b", subjectKey: "biology",
+      createdAt: 100, todayDateKey: "2026-12-16", horizonEndDateKey: "2026-12-22",
+      timeZone: "Europe/London",
+      sessions: [{ sessionId: "session-outside", sessionIndex: 1, dateKey: "2026-12-23",
+        itemIds: ["memory:card-a"], estimatedStudyMs: 20 * minute }]
+    }), /outside the declared horizon/);
   });
 
   console.log("\nScheduler horizon day-planning policy: " + passed + " passed, " + failed + " failed.");
