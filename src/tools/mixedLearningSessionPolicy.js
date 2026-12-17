@@ -631,7 +631,9 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
       // Memory and exam candidates to an artificial zero score.
       priorityScore = explicitSignalScore > 0
         ? explicitSignalScore
-        : finiteScore(candidate.priorityScore);
+        : Number(targetPriority.targetCount) === 0
+          ? finiteScore(candidate.priorityScore)
+          : 0;
     }
 
     const targetIds = [...new Set(matches.map((item) => item.targetId))].sort();
