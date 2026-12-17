@@ -139,6 +139,93 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert after["currentTaskCount"] == 1, after
     assert "A Todo task, checklist or deadline changed." in after["triggerReasons"], after
 
+    # A remote pull while Scheduler remains open emits only an aggregate sync
+    # notification. Scheduler must reload canonical stores and compare the
+    # saved watermarks rather than ignoring the event or guessing from count.
+    await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const now = Date.now();
+          const record = {
+            id: "created-through-remote-sync",
+            type: "task",
+            title: "Remote biology deadline",
+            notes: "",
+            subject: "Biology",
+            subjectId,
+            importance: 3,
+            dueDate: new Date(now + 2 * 86400000).toISOString().slice(0, 10),
+            done: false,
+            completedAt: null,
+            source: "local",
+            createdAt: now,
+            updatedAt: now,
+            checklist: undefined
+          };
+          await db.applyRemoteSyncChanges([{
+            collection: "tasks",
+            recordId: record.id,
+            type: "upsert",
+            payload: record,
+            version: 1,
+            revision: 201
+          }], 201, 201);
+        }""",
+        subject["id"]
+    )
+
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    remote_before = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const previous = revisions.find((row) => row.id === revisionId);
+          return {
+            count: revisions.length,
+            previousId: previous?.id || null,
+            previousTaskCount: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.recordCount ?? null
+          };
+        }""",
+        initial["id"]
+    )
+    assert remote_before == {
+        "count": 2,
+        "previousId": initial["id"],
+        "previousTaskCount": 0
+    }, remote_before
+
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30000)
+    remote_after = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const previous = revisions.find((row) => row.id === revisionId);
+          const newest = revisions.find((row) => row.id !== revisionId &&
+            row.revisionNumber === Math.max(...revisions.map((entry) => entry.revisionNumber)));
+          return {
+            count: revisions.length,
+            previousId: previous?.id || null,
+            previousTaskCount: previous?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.recordCount ?? null,
+            newestTaskCount: newest?.sourceWatermarks?.sources
+              ?.find((item) => item.store === "tasks")?.recordCount ?? null,
+            newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        initial["id"]
+    )
+    assert remote_after["count"] == 3, remote_after
+    assert remote_after["previousId"] == initial["id"], remote_after
+    assert remote_after["previousTaskCount"] == 0, remote_after
+    assert remote_after["newestTaskCount"] == 2, remote_after
+    assert "A Todo task, checklist or deadline changed." in remote_after["newestReasons"], remote_after
+
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
