@@ -373,7 +373,24 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
 
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
-    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30000)
+    try:
+        await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    except AssertionError as error:
+        diagnostic = await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const revisions = await db.getAllSchedulerPlanRevisions();
+              const newest = revisions.reduce((best, row) =>
+                !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+              return {
+                visibleReasons: document.querySelector("#schedulerReplanReasons")?.textContent || "",
+                revisionCount: revisions.length,
+                newestRevision: newest?.revisionNumber ?? null,
+                latestWatermarks: newest?.sourceWatermarks?.sources || []
+              };
+            }"""
+        )
+        raise AssertionError("Replan notice remained visible after availability rebuild: " + str(diagnostic)) from error
     availability_after = await page.evaluate(
         """async (revisionId) => {
           const db = await import("/src/db.js");
