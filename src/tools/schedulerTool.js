@@ -10,6 +10,7 @@ import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
 import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
+import { collectSchedulerRevisionReservations } from "./schedulerRevisionReservationPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
 import {
@@ -712,6 +713,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.planPanel.hidden = false;
     const parts = [
       ...(plan.planRevision ? ["plan revision #" + plan.planRevision.revisionNumber + " saved · append-only snapshot"] : []),
+      ...(plan.revisionReservations?.reservedItemCount ? [
+        plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
+        plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
+      ] : []),
+      ...(plan.revisionReservations?.conflicts?.length ? [
+        "warning: " + plan.revisionReservations.conflicts.length +
+        " item(s) were already committed in multiple earlier sessions"
+      ] : []),
       plan.candidateCounts.scheduledItems + " items scheduled",
       (plan.essentialWorkPolicy?.counts?.essential || 0) + " essential · " +
         (plan.essentialWorkPolicy?.counts?.discretionary || 0) + " discretionary",
@@ -788,6 +797,24 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     const byIndex = new Map(savedSessions.map((session) => [session.planSessionIndex, session]));
     const blocks = [];
+    if (plan.revisionReservations?.reservations?.length) {
+      const reservationRows = plan.revisionReservations.reservations.map((reservation) => {
+        const dateLabel = reservation.dateKey || "date not recorded";
+        const revisionLabel = reservation.revisionNumber == null
+          ? "earlier session"
+          : "revision #" + reservation.revisionNumber;
+        return '<div class="scheduler-session-item"><strong>' +
+          escapeHtml(revisionLabel + " · " + reservation.status.replace(/-/g, " ")) +
+          '</strong><span>' + escapeHtml(dateLabel + " · " + reservation.itemIds.length +
+            " item(s) · " + reservation.reason.replace(/-/g, " ")) + '</span></div>';
+      }).join("");
+      blocks.push(
+        '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Work preserved from earlier revisions</strong>' +
+        '<span class="scheduler-chip">No duplicate scheduling</span></div>' +
+        reservationRows +
+        '<div class="scheduler-note">Ready work in this horizon, active or paused sessions, and completed work scheduled in this horizon are not silently replaced by a new plan. Stopped sessions release their items to the existing future-obligation flow; missed ready sessions can be reconsidered.</div></article>'
+      );
+    }
     const envelope = plan.workloadEnvelope;
     const availabilitySnapshot = plan.availabilitySnapshot;
     if (availabilitySnapshot?.availabilityDeclared ||
@@ -1717,6 +1744,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const includeMemory = activityMode !== "exam-only";
     const includeExam = activityMode !== "memory-only";
     const examMode = el.examMode?.value || "mixed";
+    const revisionSeriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
     const examScope = {
       subjectId: subject.id,
       topicIds: list(el.topicIds?.value),
@@ -1760,6 +1788,27 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       startDateKey: todayKey,
       horizonDays: COMMITMENT_LOOKAHEAD_DAYS
     });
+    const horizonEndDateKey = availabilitySnapshot.days.reduce(
+      (latest, day) => day.dateKey > latest ? day.dateKey : latest,
+      todayKey
+    );
+    // Refresh persisted sessions immediately before planning. Another Scheduler
+    // tab may have started, paused, completed or stopped work since this view loaded.
+    state.sessions = typeof getAllLearningSessions === "function"
+      ? await getAllLearningSessions()
+      : (state.sessions || []);
+    const revisionReservations = collectSchedulerRevisionReservations({
+      sessions: state.sessions,
+      seriesKey: revisionSeriesKey,
+      todayDateKey: todayKey,
+      horizonEndDateKey,
+      now
+    });
+    const reservedItemIds = new Set(revisionReservations.reservedItemIds);
+    const isReservedItem = (prefix, value) => {
+      const raw = String(value || "").trim();
+      return raw ? reservedItemIds.has(raw.startsWith(prefix) ? raw : prefix + raw) : false;
+    };
     const reportedAvailableMs = availableMinutes * 60000;
     const effectiveAvailableMs = availabilitySnapshot.availabilityDeclared
       ? Math.min(reportedAvailableMs, availabilitySnapshot.today.hardAvailableMs)
@@ -1789,6 +1838,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     });
     const sourceAdapterSummary = summarizeSchedulerSourceSnapshot(sourceSnapshot);
     const futureWork = collectUnresolvedFutureObligations(subject, activityMode, examScope);
+    const eligibleCards = (cards || []).filter((record) => !isReservedItem("memory:", record.id));
+    const eligibleAnalyses = (analyses || []).filter((record) => !isReservedItem("memory:", record.id));
+    const eligibleQuestions = includeExam
+      ? state.questions.filter((question) => !isReservedItem("exam-question:", question.id))
+      : [];
+    const eligibleFutureMemoryCandidates = (futureWork.memoryCandidates || []).filter((item) =>
+      !isReservedItem("memory:", item?.itemId || item?.id || item?.targetId)
+    );
+    const eligibleFutureExamQuestionIds = (futureWork.examQuestionIds || []).filter((id) =>
+      !isReservedItem("exam-question:", id)
+    );
     const durationEstimates = includeExam ? questionDurationEstimates(subject.id) : {};
     const memoryDurationEstimates = includeMemory
       ? estimateMemoryActivityDurations(state.memoryEvidence)
@@ -1796,8 +1856,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const historicalDailySamples = collectHistoricalDailySamples();
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
-      memoryCards: cards || [],
-      memoryAnalyses: analyses || [],
+      memoryCards: eligibleCards,
+      memoryAnalyses: eligibleAnalyses,
       memoryUserProfile: profile?.profile || {},
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
@@ -1805,21 +1865,23 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       todoTasks: sourceSnapshot.todo.tasks || [],
       commitmentOccurrences: sourceSnapshot.commitments.occurrences || [],
       todayKey,
-      additionalMemoryCandidates: futureWork.memoryCandidates,
+      additionalMemoryCandidates: eligibleFutureMemoryCandidates,
       allMemoryCards: includeMemory
-        ? state.cards.filter((record) => String(record.deck || "") === subject.key)
+        ? state.cards.filter((record) => String(record.deck || "") === subject.key &&
+            !isReservedItem("memory:", record.id))
         : [],
       allMemoryAnalyses: includeMemory
         ? state.nodes.filter((record) => record.type === "analysis" &&
-            (record.subjectId === subject.id || String(record.subject || "") === subject.key))
+            (record.subjectId === subject.id || String(record.subject || "") === subject.key) &&
+            !isReservedItem("memory:", record.id))
         : [],
       learningTargets: state.learningTargets,
       learningTargetLinks: state.learningTargetLinks,
-      questions: includeExam ? state.questions : [],
+      questions: eligibleQuestions,
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? examScope : {},
       examMode,
-      futureObligationQuestionIds: futureWork.examQuestionIds,
+      futureObligationQuestionIds: eligibleFutureExamQuestionIds,
       durationEstimateByQuestionId: durationEstimates,
       selfReportedAvailableMs: effectiveAvailableMs,
       historicalDailySamples,
@@ -1853,17 +1915,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     );
 
     const subjectMemoryCards = includeMemory
-      ? state.cards.filter((record) => String(record.deck || "") === subject.key)
+      ? state.cards.filter((record) => String(record.deck || "") === subject.key &&
+          !isReservedItem("memory:", record.id))
       : [];
     const subjectMemoryAnalyses = includeMemory
       ? state.nodes.filter((record) => record.type === "analysis" &&
-          (record.subjectId === subject.id || String(record.subject || "") === subject.key))
+          (record.subjectId === subject.id || String(record.subject || "") === subject.key) &&
+          !isReservedItem("memory:", record.id))
       : [];
 
     const horizonPlan = buildSchedulerHorizonDayPlans({
       days: availabilitySnapshot.days,
       todayDateKey: todayKey,
-      initiallyAssignedItemIds: todayAssignedItemIds,
+      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds],
       startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1,
       buildDayPlan: ({ day, excludedItemIds }) => {
         const excluded = new Set(excludedItemIds);
@@ -1874,14 +1938,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           !excluded.has("memory:" + String(record.id))
         );
         const dayQuestions = includeExam
-          ? state.questions.filter((question) => !excluded.has("exam-question:" + String(question.id)))
+          ? eligibleQuestions.filter((question) => !excluded.has("exam-question:" + String(question.id)))
           : [];
-        const dayMemoryObligations = futureWork.memoryCandidates.filter((item) => {
+        const dayMemoryObligations = eligibleFutureMemoryCandidates.filter((item) => {
           const rawId = String(item?.itemId || item?.id || item?.targetId || "");
           const itemId = rawId.startsWith("memory:") ? rawId : "memory:" + rawId;
           return rawId && !excluded.has(itemId);
         });
-        const dayExamObligations = futureWork.examQuestionIds.filter((id) => {
+        const dayExamObligations = eligibleFutureExamQuestionIds.filter((id) => {
           const rawId = String(id || "");
           const itemId = rawId.startsWith("exam-question:")
             ? rawId
@@ -2121,14 +2185,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     });
 
     const planId = crypto.randomUUID();
-    const revisionSeriesKey = [
-      "scheduler", subject.id, activityMode, examMode
-    ].join(":");
     sessionSaveEntries.forEach((entry) => { entry.sessionId = crypto.randomUUID(); });
-    const horizonEndDateKey = availabilitySnapshot.days.reduce(
-      (latest, day) => day.dateKey > latest ? day.dateKey : latest,
-      todayKey
-    );
     plan.subjectId = subject.id;
     plan.subjectKey = subject.key;
     const buildRevisionManifest = (planRevisionNumber) => createSchedulerPlanRevisionManifest({
@@ -2147,13 +2204,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           examMode,
           status: plan.sessionPlacement.status,
           daySummaries: plan.horizonDayPlans,
+          revisionReservations,
           dayPlans: [
             {
               dateKey: todayKey,
               sourceAdapterSummary,
               candidateCounts: { ...plan.candidateCounts },
               selectedItemIds: plan.sessions.flatMap((session) => session.items.map((item) => String(item.id))),
-              excludedItemIds: [],
+              excludedItemIds: [...revisionReservations.reservedItemIds],
+              revisionReservationSummary: {
+                policyVersion: revisionReservations.policyVersion,
+                reservedSessionCount: revisionReservations.reservedSessionCount,
+                reservedItemCount: revisionReservations.reservedItemCount,
+                conflictCount: revisionReservations.conflicts.length
+              },
               deferredItemIds: plan.deferred.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: plan.unestimated.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               workload: {
