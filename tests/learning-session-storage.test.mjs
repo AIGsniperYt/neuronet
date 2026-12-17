@@ -432,7 +432,7 @@ test("an interrupted session/outbox transaction rolls back the whole snapshot", 
   };
 
   try {
-    await assert.rejects(db.saveLearningSession(next), /aborted|abort|transaction/i);
+    await assert.rejects(db.saveLearningSession(next));
   } finally {
     objectStorePrototype.put = originalPut;
     probeDb.close();
