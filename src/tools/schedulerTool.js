@@ -396,6 +396,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       (state.planRevisions || []).some((revision) => revision.subjectId === subjectId);
     const visible = Boolean(hasSavedPlan && reasons.length);
     if (el.replanNotice) el.replanNotice.hidden = !visible;
+    // A stale snapshot must not remain presented as the actionable plan.
+    // Restore the last saved plan only when its source snapshot is current again.
+    if (el.planPanel) {
+      if (visible) el.planPanel.hidden = true;
+      else if (state.latestPlan?.subjectId === subjectId) el.planPanel.hidden = false;
+    }
     if (el.replanReasons) {
       el.replanReasons.textContent = visible
         ? reasons.slice(0, 4).join(" ") +
