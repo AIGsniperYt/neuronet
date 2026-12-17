@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — confirmed fixed-event and session-outcome changes now trigger reasoned Scheduler replanning; exact-head CI passed
+**Last updated:** 17 December 2026 — fixed-event add/reschedule/removal and live session outcomes have real-browser stale-plan coverage; exact-head CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,17 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — confirmed fixed-event changes trigger immutable replanning
+## Latest checkpoint — fixed-event add, reschedule and removal all trigger immutable replanning
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test head:** `7d81fdf0a021f85ced8fc99074bed6ae4e26882f` on `test/memory-policy-regression-baseline`; frontend PR #24 remains open/draft/unmerged.
+- **Confirmed fixed-event browser coverage:** the Scheduler source-watermark acceptance now adds a learner-entered, confirmed fixed event tomorrow inside an explicitly permitted weekly window, then separately reschedules it and removes it. Each mutation while Scheduler is open must show the availability-change reason; each explicit rebuild must append exactly one new immutable revision, leave the prior revision/fingerprint unchanged, and clear the stale notice. The scenario therefore checks add → reschedule → remove, not just creation.
+- **End-to-end session outcome coverage remains:** the account lifecycle browser script records a real first-pass outcome on an active LearningSession while Scheduler is mounted and asserts the matching stale-plan reason.
+- **Exact-head verification:** frontend workflow [#50002862811](https://github.com/AIGsniperYt/neuronet/actions/runs/50002862811) passed at head `7d81fdf0a021f85ced8fc99074bed6ae4e26882f`: **1,356 assertions, 0 failures**; IndexedDB **94/94**; horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan trigger **13/13**; source watermark **8/8**; all six authenticated browser scripts passed. Qt workflow [#50002862792](https://github.com/AIGsniperYt/neuronet/actions/runs/50002862792) passed Debian packages on Ubuntu 24.04 and 26.04.
+- **Remaining:** stopped/missed/repaired session outcomes, trusted deadline changes, obligation creation/retirement and learner overrides still need explicit stale-prompt browser coverage. Existing future-obligation lifecycle acceptance proves re-entry/retirement in planning but does not replace dedicated replan-notice coverage. Keep the append-only revision contract.
+
+## Previous checkpoint — confirmed fixed-event changes trigger immutable replanning
 
 **Checkpoint date:** 17 December 2026.
 
