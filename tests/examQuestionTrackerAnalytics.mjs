@@ -113,6 +113,52 @@ check("empty inputs return explicit zero coverage without inventing marks or tim
   assert.equal(empty.meanAnsweringTimeMs, null);
 });
 
+check("latest append-only correction supplies effective marks without creating another attempt", () => {
+  const original = {
+    id: "corrected-attempt",
+    questionVersion: 1,
+    occurredAt: 100,
+    target: { kind: "exam-question", id: "q1" },
+    outcome: { awardedMarks: 1, availableMarks: 4, markingStatus: "self-marked", markingSource: "learner" },
+    timing: { answeringTimeMs: 45000 }
+  };
+  const revision = (id, revisionNumber, awardedMarks, occurredAt) => ({
+    id,
+    correctsAttemptId: original.id,
+    target: { kind: "exam-question", id: "q1" },
+    questionVersion: 1,
+    revisionNumber,
+    occurredAt,
+    correctionReason: "Rechecked the official mark scheme.",
+    outcome: {
+      awardedMarks,
+      availableMarks: 4,
+      markingStatus: "self-marked",
+      markingSource: "official-mark-scheme"
+    }
+  });
+  const corrected = buildExamQuestionTrackerAnalytics({
+    questions: [questions[0]],
+    attempts: [original],
+    markingRevisions: [
+      revision("correction-1", 1, 2, 200),
+      revision("correction-2", 2, 4, 300),
+      { ...revision("wrong-question", 3, 0, 400), target: { kind: "exam-question", id: "q2" } },
+      { ...revision("wrong-version", 4, 0, 500), questionVersion: 2 }
+    ]
+  });
+  const row = corrected.questions[0];
+  assert.equal(corrected.attemptCount, 1);
+  assert.equal(corrected.correctedAttemptCount, 1);
+  assert.equal(corrected.correctionRevisionCount, 2);
+  assert.deepEqual(corrected.marks, { awarded: 4, available: 4, markedAttemptCount: 1, scoreRatio: 1 });
+  assert.equal(row.first.id, "corrected-attempt");
+  assert.equal(row.latest.awardedMarks, 4);
+  assert.equal(row.latest.originalAwardedMarks, 1);
+  assert.equal(row.latest.correctionRevisionNumber, 2);
+  assert.equal(row.latest.correctionReason, "Rechecked the official mark scheme.");
+  assert.equal(original.outcome.awardedMarks, 1, "the original attempt must remain immutable");
+});
 console.log("\nExam question Tracker analytics tests: " + passed + " passed, " + failed + " failed.");
 return { passed, failed };
 }
