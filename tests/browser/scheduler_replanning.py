@@ -550,6 +550,11 @@ async def test_scheduler_replan_prompt(browser, base_url):
         """async (sourceSessionId) => {
           const db = await import("/src/db.js");
           const sessions = await db.getAllLearningSessions();
+          const source = await db.getLearningSession(sourceSessionId);
+          const evidence = await db.getAllLearningEvidence();
+          const matchingEvidence = evidence.filter((item) =>
+            item.target?.id === "future-obligation-card"
+          );
           const planned = sessions.filter((session) =>
             session.id !== sourceSessionId && session.items?.length
           );
@@ -564,7 +569,14 @@ async def test_scheduler_replan_prompt(browser, base_url):
             ),
             candidateStillPresent: (latest?.items || []).some((item) =>
               item.id === "memory:future-obligation-card" && item.futureObligation === true
-            )
+            ),
+            sourceObligations: source?.futureObligations || [],
+            matchingEvidence: matchingEvidence.map((item) => ({
+              occurredAt: item.occurredAt,
+              grade: item.outcome?.grade,
+              target: item.target,
+              context: item.context
+            }))
           };
         }""",
         obligation_seed["sourceSessionId"]
