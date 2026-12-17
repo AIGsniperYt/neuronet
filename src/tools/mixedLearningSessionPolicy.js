@@ -622,13 +622,18 @@ function orderCandidatesByTargetPriority(candidates, targetPriority, { now = Dat
     };
     return {
       ...candidate,
-      priorityScore: entry.priorityScore,
-      targetPriorityScore: entry.priorityScore,
+      priorityScore: entry.adjustedPriorityScore,
+      targetPriorityScore: entry.adjustedPriorityScore,
       decisionOrder: index,
       decisionInputs,
-      selectionReason: [candidate.selectionReason, entry.explanation]
-        .filter(Boolean)
-        .join(" · ")
+      selectionReason: [
+        candidate.selectionReason,
+        entry.explanation,
+        entry.coverageBreadth.factor < 1
+          ? "Coverage breadth reduced repeated discretionary priority in an already-covered group by a factor of " +
+            entry.coverageBreadth.factor.toFixed(3) + "."
+          : null
+      ].filter(Boolean).join(" · ")
     };
   });
 
