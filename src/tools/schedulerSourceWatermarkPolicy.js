@@ -1,6 +1,8 @@
+import { normalizeEssentialOverride } from "./tasksModel.js";
+
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 1;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 2;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
@@ -136,7 +138,8 @@ function projectTask(record) {
     ...(done ? {} : {
       createdAt: Number(record?.createdAt) || 0,
       dueDate: String(record?.dueDate || ""),
-      importance: normalizeTaskImportanceForWatermark(record?.importance)
+      importance: normalizeTaskImportanceForWatermark(record?.importance),
+      essentialOverride: normalizeEssentialOverride(record?.essentialOverride)
     }),
     checklist: checklist.map((item) => ({
       id: String(item?.id || ""),
