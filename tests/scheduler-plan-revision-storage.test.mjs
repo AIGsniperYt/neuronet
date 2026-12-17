@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
+import { createSchedulerPlanRevisionManifest } from "../src/tools/schedulerHorizonPlanningPolicy.js";
 
 const events = [];
 globalThis.window = {
@@ -155,5 +156,5 @@ test("explicit backup replacement removes omitted revisions and restores new sna
   });
   assert.equal(await db.replaceSchedulerPlanRevisions([replacement]), 1);
   assert.equal(await db.getSchedulerPlanRevision(first.id), null);
-  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), [replacement]);
+  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), [createSchedulerPlanRevisionManifest(replacement)]);
 });
