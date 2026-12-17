@@ -263,6 +263,89 @@ export async function run() {
     })), /stable item IDs/);
   });
 
+  check("empty required strings are rejected (series/subject/time zone/mode/status)", () => {
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ seriesKey: "   " })), /Revision series key is required/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ subjectId: "" })), /Subject ID is required/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ subjectKey: "" })), /Subject key is required/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ timeZone: " " })), /IANA time zone/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ activityMode: "" })), /Activity mode is required/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ examMode: "" })), /Exam mode is required/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ status: "" })), /Revision status is required/);
+  });
+
+  check("invalid creation metadata boundaries are rejected (NaN/Infinity/negative createdAt, non-integer revisionNumber)", () => {
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ createdAt: Number.NaN })), /finite and non-negative/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ createdAt: Number.POSITIVE_INFINITY })), /finite and non-negative/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ createdAt: -0.1 })), /finite and non-negative/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ revisionNumber: -1 })), /positive safe integer/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({ revisionNumber: Number.MAX_SAFE_INTEGER + 1 })), /positive safe integer/);
+  });
+
+  check("invalid policy version numbers are preserved as NaN/null only per contract (numeric coercion is explicit)", () => {
+    // The builder coerces planningPolicyVersion via Number() and availabilityPolicyVersion via Number() when non-null.
+    // Adversarial inputs should not silently become meaningful versions.
+    const nanPlanning = createSchedulerPlanRevisionManifest(base({ planningPolicyVersion: "not-a-number" }));
+    assert.equal(Number.isNaN(nanPlanning.planningPolicyVersion), true);
+
+    const nanAvailability = createSchedulerPlanRevisionManifest(base({ availabilityPolicyVersion: "bad" }));
+    assert.equal(Number.isNaN(nanAvailability.availabilityPolicyVersion), true);
+
+    const nullAvailability = createSchedulerPlanRevisionManifest(base({ availabilityPolicyVersion: null }));
+    assert.equal(nullAvailability.availabilityPolicyVersion, null);
+  });
+
+  check("nested slot/windowSourceIds snapshot is detached from caller mutation after construction", () => {
+    const slot = { startAt: Date.parse("2026-12-17T09:00:00Z"), endAt: Date.parse("2026-12-17T09:20:00Z"), windowSourceIds: ["window-a"] };
+    const sessions = [session({ slot })];
+    const manifest = createSchedulerPlanRevisionManifest(base({ sessions }));
+
+    // Mutate original nested objects after construction.
+    slot.windowSourceIds.push("window-injected");
+    slot.startAt = 1;
+    sessions[0].slot.windowSourceIds.push("window-injected-2");
+    sessions[0].itemIds.push("memory:injected");
+
+    assert.deepEqual(manifest.sessions[0].slot.windowSourceIds, ["window-a"]);
+    assert.equal(manifest.sessions[0].slot.startAt, Date.parse("2026-12-17T09:00:00Z"));
+    assert.deepEqual(manifest.sessions[0].itemIds, ["memory:card-a"]);
+  });
+
+  check("nested dayPlan availability/provenance snapshots are detached from caller mutation after construction", () => {
+    const dayPlans = [{
+      dateKey: "2026-12-17",
+      selectedItemIds: ["memory:a"],
+      availability: { declared: true, hardAvailableMs: 3600000, freeIntervals: [{ startAt: 1, endAt: 2 }] },
+      workload: { selectedTargetMs: 1200000, reasons: ["original"] },
+      provenance: { source: "planner", nested: { keep: true } }
+    }];
+    const manifest = createSchedulerPlanRevisionManifest(base({ dayPlans }));
+
+    dayPlans[0].availability.declared = false;
+    dayPlans[0].availability.freeIntervals[0].startAt = 999;
+    dayPlans[0].workload.reasons.push("mutated");
+    dayPlans[0].provenance.nested.keep = false;
+
+    assert.equal(manifest.dayPlans[0].availability.declared, true);
+    assert.equal(manifest.dayPlans[0].availability.freeIntervals[0].startAt, 1);
+    assert.deepEqual(manifest.dayPlans[0].workload.reasons, ["original"]);
+    assert.equal(manifest.dayPlans[0].provenance.nested.keep, true);
+  });
+
+  check("scheduled assignments cannot also be deferred or unestimated", () => {
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      sessions: [session({ itemIds: ["memory:card-a"] })],
+      deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-a"], reason: "no-contiguous-window-long-enough" }]
+    })), /cannot be deferred when assigned to a placed session/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      sessions: [session({ itemIds: ["memory:card-a"] })],
+      unestimated: [{ id: "memory:card-a", activity: "memory" }]
+    })), /cannot also be marked unestimated/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-b"], reason: "no-contiguous-window-long-enough" }],
+      unestimated: [{ id: "memory:card-b", activity: "memory" }]
+    })), /cannot be both deferred and unestimated/);
+  });
+
   console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);
   return { passed, failed };
 }
