@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createSchedulerSourceWatermarks } from "../src/tools/schedulerSourceWatermarkPolicy.js";
 import { createSchedulerPlanRevisionManifest } from "../src/tools/schedulerHorizonPlanningPolicy.js";
 
 const minute = 60_000;
@@ -479,6 +480,46 @@ export async function run() {
     assert.throws(() => createSchedulerPlanRevisionManifest(base({
       replanTriggers: {}
     })), /must be an array/);
+  });
+
+
+  check("source watermark snapshots are validated, detached and persisted as redacted metadata", () => {
+    const sourceWatermarks = createSchedulerSourceWatermarks({
+      subjectId: "subject-biology",
+      capturedAt: 1700000000000,
+      sources: {
+        tasks: [{ id: "task-a", dueDate: "2026-12-18", updatedAt: 20, title: "Private title" }]
+      }
+    });
+    const manifest = createSchedulerPlanRevisionManifest(base({ sourceWatermarks }));
+    sourceWatermarks.sources[0].fingerprint = "0000000000000000";
+    assert.notEqual(manifest.sourceWatermarks.sources[0].fingerprint, "0000000000000000");
+    assert.equal(manifest.sourceWatermarks.subjectId, "subject-biology");
+    assert.equal(manifest.sourceWatermarks.sources.length, 13);
+    assert.equal(JSON.stringify(manifest.sourceWatermarks).includes("Private title"), false);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      sourceWatermarks: { ...sourceWatermarks, subjectId: "other-subject" }
+    })), /revision subject/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      sourceWatermarks: { ...sourceWatermarks, policyVersion: 9 }
+    })), /policy version is unsupported/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      sourceWatermarks: {
+        ...sourceWatermarks,
+        sources: [
+          ...sourceWatermarks.sources.slice(1),
+          sourceWatermarks.sources[1]
+        ]
+      }
+    })), /cannot repeat a store/);
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      sourceWatermarks: {
+        ...sourceWatermarks,
+        sources: sourceWatermarks.sources.map((row, index) =>
+          index === 0 ? { ...row, fingerprint: "INVALID" } : row
+        )
+      }
+    })), /16-character lowercase hexadecimal/);
   });
 
   console.log(`\nScheduler plan revision manifest (adversarial): ${passed} passed, ${failed} failed.`);
