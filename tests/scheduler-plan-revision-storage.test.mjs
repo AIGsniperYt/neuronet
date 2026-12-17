@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "fake-indexeddb/auto";
+
+const events = [];
+globalThis.window = {
+  DEMO_MODE: true,
+  APP_VERSION: "scheduler-plan-revision-storage-tests",
+  localStorage: {
+    getItem() { return null; },
+    setItem() {},
+    removeItem() {}
+  }
+};
+globalThis.CustomEvent = class {
+  constructor(type, options = {}) {
+    this.type = type;
+    this.detail = options.detail;
+  }
+};
+globalThis.document = {
+  dispatchEvent(event) { events.push(event); }
+};
+
+const db = await import("../src/db.js");
+assert.equal(db.DB_VERSION, 25);
+
+function revision(revisionNumber, overrides = {}) {
+  return {
+    id: "revision-" + revisionNumber,
+    seriesKey: "scheduler:biology:both:mixed",
+    revisionNumber,
+    subjectId: "subject-biology",
+    subjectKey: "biology",
+    createdAt: revisionNumber * 1000,
+    todayDateKey: "2026-12-17",
+    horizonEndDateKey: "2026-12-23",
+    timeZone: "Europe/London",
+    planningPolicyVersion: 1,
+    availabilityPolicyVersion: 1,
+    activityMode: "both",
+    examMode: "mixed",
+    status: "no-sessions",
+    daySummaries: [{ dateKey: "2026-12-18", status: "no-sessions", plannedSessionCount: 0 }],
+    dayPlans: [],
+    sessions: [],
+    deferred: [],
+    unestimated: [],
+    policyVersions: { schedulerHorizonPlanning: 1 },
+    ...overrides
+  };
+}
+
+test.before(async () => {
+  await db.initDB("neuronet-scheduler-plan-revision-storage-tests");
+  await db.clearSchedulerPlanRevisions();
+});
+
+test.beforeEach(async () => {
+  await db.clearSchedulerPlanRevisions();
+});
+
+test.after(() => {
+  db.closeDB();
+});
+
+test("empty and deferred-only revisions persist without a LearningSession anchor", async () => {
+  const saved = await db.saveSchedulerPlanRevision(
+    revision(1).seriesKey,
+    (next) => revision(next, {
+      deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:unplaced"], reason: "no-contiguous-window-long-enough" }],
+      unestimated: [{ id: "todo:unknown", activity: "todo-task", reason: "duration-not-estimated" }]
+    })
+  );
+
+  assert.equal(saved.revisionNumber, 1);
+  assert.deepEqual(saved.sessions, []);
+  assert.equal(saved.deferred[0].itemIds[0], "memory:unplaced");
+  assert.equal(saved.unestimated[0].id, "todo:unknown");
+  assert.deepEqual(await db.getSchedulerPlanRevision(saved.id), saved);
+  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), [saved]);
+});
+
+test("revision numbering is allocated atomically for concurrent writes in one workspace", async () => {
+  const seriesKey = "scheduler:biology:both:mixed";
+  const saved = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+    db.saveSchedulerPlanRevision(seriesKey, (next) => revision(next, {
+      id: "parallel-" + index,
+      createdAt: 10_000 + index
+    }))
+  ));
+
+  assert.deepEqual(saved.map((item) => item.revisionNumber).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8]);
+  const records = await db.getAllSchedulerPlanRevisions();
+  assert.equal(records.length, 8);
+  assert.equal(new Set(records.map((item) => item.revisionNumber)).size, 8);
+});
+
+test("revision records are account-workspace isolated and produce a sync upsert", async () => {
+  const saved = await db.saveSchedulerPlanRevision(
+    "scheduler:biology:both:mixed",
+    (next) => revision(next)
+  );
+  const outbox = await db.getSyncOutbox(100);
+  assert.ok(outbox.some((row) =>
+    row.collection === "schedulerPlanRevisions" &&
+    row.recordId === saved.id &&
+    row.type === "upsert"
+  ));
+  assert.ok(events.some((event) =>
+    event.detail?.type === "upsert-scheduler-plan-revision" &&
+    event.detail?.ids?.includes(saved.id)
+  ));
+
+  db.closeDB();
+  await db.initDB("neuronet-scheduler-plan-revision-storage-account-b");
+  assert.equal(await db.getSchedulerPlanRevision(saved.id), null);
+  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), []);
+
+  db.closeDB();
+  await db.initDB("neuronet-scheduler-plan-revision-storage-tests");
+  assert.deepEqual(await db.getSchedulerPlanRevision(saved.id), saved);
+});
+
+test("existing immutable revision IDs cannot be rewritten by backup replacement", async () => {
+  const saved = await db.saveSchedulerPlanRevision(
+    "scheduler:biology:both:mixed",
+    (next) => revision(next)
+  );
+  await assert.rejects(db.replaceSchedulerPlanRevisions([
+    { ...saved, status: "silently-rewritten" }
+  ]), /immutable/);
+  assert.deepEqual(await db.getSchedulerPlanRevision(saved.id), saved);
+});
+
+test("backup replacement rejects duplicate series revision numbers", async () => {
+  await assert.rejects(db.replaceSchedulerPlanRevisions([
+    revision(1, { id: "duplicate-a" }),
+    revision(1, { id: "duplicate-b" })
+  ]), /duplicate series revision number/);
+  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), []);
+});
+
+test("explicit backup replacement removes omitted revisions and restores new snapshots", async () => {
+  const first = await db.saveSchedulerPlanRevision(
+    "scheduler:biology:both:mixed",
+    (next) => revision(next)
+  );
+  const replacement = revision(1, {
+    id: "restored-revision",
+    seriesKey: "scheduler:chemistry:both:mixed",
+    subjectId: "subject-chemistry",
+    subjectKey: "chemistry"
+  });
+  assert.equal(await db.replaceSchedulerPlanRevisions([replacement]), 1);
+  assert.equal(await db.getSchedulerPlanRevision(first.id), null);
+  assert.deepEqual(await db.getAllSchedulerPlanRevisions(), [replacement]);
+});
