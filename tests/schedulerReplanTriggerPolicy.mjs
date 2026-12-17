@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {
   SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
-  classifySchedulerReplanTrigger
+  classifySchedulerReplanTrigger,
+  consumeExpectedSchedulerSessionSave
 } from "../src/tools/schedulerReplanTriggerPolicy.js";
 
 let passed = 0;
@@ -80,6 +81,38 @@ export async function run() {
     assert.throws(() => classifySchedulerReplanTrigger([], { now: 100 }), /must be an object/);
     assert.throws(() => classifySchedulerReplanTrigger({}, { now: NaN }), /finite and non-negative/);
     assert.equal(classifySchedulerReplanTrigger({}, { now: 100 }), null);
+  });
+
+
+  check("new plan session inserts are ignored once but later lifecycle updates remain actionable", () => {
+    const expected = new Set(["new-session-a", "new-session-b"]);
+    const first = classifySchedulerReplanTrigger({
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      ids: ["new-session-a"]
+    }, { now: 700 });
+    assert.equal(consumeExpectedSchedulerSessionSave(first, expected), true);
+    assert.deepEqual([...expected], ["new-session-b"]);
+    assert.equal(consumeExpectedSchedulerSessionSave(first, expected), false);
+
+    const laterUpdate = classifySchedulerReplanTrigger({
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      ids: ["new-session-a"]
+    }, { now: 800 });
+    assert.equal(consumeExpectedSchedulerSessionSave(laterUpdate, expected), false);
+  });
+
+  check("mixed or untracked session writes are never suppressed", () => {
+    const expected = new Set(["new-session-a"]);
+    const mixed = {
+      store: "learningSessions",
+      type: "upsert-learning-session",
+      recordIds: ["new-session-a", "old-session"]
+    };
+    assert.equal(consumeExpectedSchedulerSessionSave(mixed, expected), false);
+    assert.deepEqual([...expected], ["new-session-a"]);
+    assert.throws(() => consumeExpectedSchedulerSessionSave(mixed, []), /must be a Set/);
   });
 
   console.log("\\nScheduler replan trigger policy: " + passed + " passed, " + failed + " failed.");
