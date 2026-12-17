@@ -38,6 +38,19 @@ const SUPPORTED_CHANGE_TYPES = new Set([
  * Return a reasoned, source-scoped replan trigger or null for irrelevant writes.
  * Scheduler plan revisions themselves never make the current plan stale.
  */
+export function consumeExpectedSchedulerSessionSave(trigger, expectedSessionIds) {
+  if (!(expectedSessionIds instanceof Set)) {
+    throw new TypeError("Expected Scheduler session IDs must be a Set.");
+  }
+  if (trigger?.store !== "learningSessions" ||
+      trigger?.type !== "upsert-learning-session" ||
+      !Array.isArray(trigger.recordIds) ||
+      trigger.recordIds.length === 0) return false;
+  if (!trigger.recordIds.every((id) => expectedSessionIds.has(String(id)))) return false;
+  trigger.recordIds.forEach((id) => expectedSessionIds.delete(String(id)));
+  return true;
+}
+
 export function classifySchedulerReplanTrigger(detail, { now = Date.now() } = {}) {
   const occurredAt = Number(now);
   if (!Number.isFinite(occurredAt) || occurredAt < 0) {
