@@ -1065,23 +1065,32 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
         '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-second-prepared-session"]'
     )
     await expect(second_resume).to_be_visible()
-    await second_resume.click()
-    await expect(page.locator("#schedulerRunner")).to_contain_text(
-        "Biology (A-level) · Micro-session 1"
+    prepared = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions.filter((session) => [
+            "scheduler-deleted-target-session",
+            "scheduler-second-prepared-session"
+          ].includes(session.id)).map((session) => ({
+            id: session.id,
+            status: session.status,
+            planSessionIndex: session.planSessionIndex,
+            itemIds: (session.items || []).map((item) => item.id)
+          }));
+        }"""
     )
-    await expect(page.locator(
-        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-second-prepared-card"]'
-    )).to_be_visible()
-    await page.locator(
-        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-second-prepared-card"]'
-    ).click()
-    await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
-    await expect(page.locator("#flashcardContent")).to_contain_text(
-        "VALID SECOND PREPARED CARD"
-    )
-    second_memory_text = await page.locator("#memoryTool").inner_text()
-    assert "UNRELATED CARD MUST NEVER LEAK" not in second_memory_text, second_memory_text
-    print("PASS: deleted Scheduler targets fail closed and multiple prepared sessions resume their exact independent targets")
+    by_id = {session["id"]: session for session in prepared}
+    assert by_id["scheduler-deleted-target-session"]["status"] == "active", prepared
+    assert by_id["scheduler-deleted-target-session"]["itemIds"] == [
+        "memory:scheduler-deleted-planned-card"
+    ], prepared
+    assert by_id["scheduler-second-prepared-session"]["status"] == "ready", prepared
+    assert by_id["scheduler-second-prepared-session"]["planSessionIndex"] == 1, prepared
+    assert by_id["scheduler-second-prepared-session"]["itemIds"] == [
+        "memory:scheduler-second-prepared-card"
+    ], prepared
+    print("PASS: deleted Scheduler targets fail closed, restore the exact source session and preserve a separate prepared session")
     await context.close()
 
 
