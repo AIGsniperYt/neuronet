@@ -304,6 +304,7 @@ export function createSchedulerPlanRevisionManifest({
     return JSON.parse(JSON.stringify({ ...entry, dateKey: plannedDate }));
   });
 
+  const dayPlanByDate = new Map(normalizedDayPlans.map((entry) => [entry.dateKey, entry]));
   const seenSessionIds = new Set();
   const seenSessionIndexes = new Set();
   const seenItemIds = new Set();
@@ -355,6 +356,17 @@ export function createSchedulerPlanRevisionManifest({
       throw new RangeError("A revision session cannot be both placed and deferred.");
     }
     if (slot) {
+      const dayPlan = dayPlanByDate.get(date);
+      const availability = dayPlan?.availability;
+      if (!availability?.declared || availability.resolutionBlocked) {
+        throw new RangeError("A revision slot requires declared, unblocked availability for its date.");
+      }
+      const fitsWindow = (availability.freeIntervals || []).some((interval) =>
+        slot.startAt >= Number(interval.startAt) && slot.endAt <= Number(interval.endAt)
+      );
+      if (!fitsWindow) {
+        throw new RangeError("A revision slot must fit inside one confirmed availability window.");
+      }
       const dateSlots = slotsByDate.get(date) || [];
       dateSlots.push(slot);
       slotsByDate.set(date, dateSlots);
