@@ -940,7 +940,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) return;
-    const latest = latestSavedRevisionForSubject(subject);
+    const latest = latestSavedRevisionForSubject(subject, { requireSourceWatermarks: true });
     if (!latest?.sourceWatermarks) return;
 
     const current = buildSchedulerSourceWatermarkSnapshot(subject);
