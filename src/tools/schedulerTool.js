@@ -761,6 +761,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         activity: String(item.activity || "memory"),
         firstPass: null,
         repairAttempts: [],
+        repairStatus: "not-assessed",
+        repairReasons: [],
         repairResolvedAt: null
       }))
     })).filter((session) => session.id && session.items.length);
