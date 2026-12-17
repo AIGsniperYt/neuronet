@@ -148,6 +148,114 @@ async def test_scheduler_replan_prompt(browser, base_url):
     await context.close()
 
 
+
+async def test_scheduler_prerequisite_gates(browser, base_url):
+    account_id = "browser-e2e-scheduler-prerequisite-gates"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "scheduler-prerequisites@example.test",
+            "name": "Scheduler Prerequisite Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          const cardMeta = {
+            nextReview: 0, U: 0.7, S: 0.5, D: 2,
+            reviewCount: 0, recentGrades: []
+          };
+          await db.addCard({
+            id: "prerequisite-blocked-card",
+            front: "BLOCKED GATE CANDIDATE",
+            back: "This should not be scheduled for the gated target.",
+            deck: subject.key,
+            tags: [],
+            meta: { ...cardMeta }
+          });
+          await db.addCard({
+            id: "prerequisite-shared-card",
+            front: "SHARED ELIGIBLE CANDIDATE",
+            back: "This remains useful through its other eligible target.",
+            deck: subject.key,
+            tags: [],
+            meta: { ...cardMeta }
+          });
+
+          const targets = [
+            { id: "prerequisite-foundation", subjectId: subject.id, kind: "concept", title: "Foundation", status: "active" },
+            { id: "prerequisite-blocked", subjectId: subject.id, kind: "concept", title: "Gated target", status: "active" },
+            { id: "prerequisite-eligible", subjectId: subject.id, kind: "concept", title: "Eligible target", status: "active" }
+          ];
+          for (const target of targets) await db.saveLearningTarget(target);
+          await db.savePracticeTargetLink({
+            targetId: "prerequisite-blocked",
+            practiceItem: { kind: "memory-card", id: "prerequisite-blocked-card" },
+            relationship: "practises",
+            dimension: "retrieval",
+            provenance: { kind: "manual" }
+          });
+          await db.savePracticeTargetLink({
+            targetId: "prerequisite-blocked",
+            practiceItem: { kind: "memory-card", id: "prerequisite-shared-card" },
+            relationship: "practises",
+            dimension: "retrieval",
+            provenance: { kind: "manual" }
+          });
+          await db.savePracticeTargetLink({
+            targetId: "prerequisite-eligible",
+            practiceItem: { kind: "memory-card", id: "prerequisite-shared-card" },
+            relationship: "practises",
+            dimension: "retrieval",
+            provenance: { kind: "manual" }
+          });
+          await db.saveLearningTargetPrerequisite({
+            subjectId: subject.id,
+            prerequisiteTargetId: "prerequisite-foundation",
+            dependentTargetId: "prerequisite-blocked",
+            dimension: "retrieval",
+            minimumPhase: "consolidation",
+            enforcement: "gate",
+            learnerConfirmed: true,
+            status: "active",
+            provenance: { kind: "manual" }
+          });
+          return { subjectId: subject.id };
+        }"""
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await expect(page.locator("#schedulerTool")).to_be_visible()
+    await page.locator("#schedulerSubject").select_option("Biology")
+    await page.locator("#schedulerActivities").select_option("memory-only")
+    await page.locator("#schedulerAvailable").fill("30")
+    await page.locator("#schedulerTarget").fill("15")
+    await page.locator("#schedulerBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await expect(page.locator("#schedulerPlanSummary")).to_contain_text(
+        "1 candidate(s) held back by confirmed learning prerequisites"
+    )
+    plan_text = await page.locator("#schedulerPlanList").inner_text()
+    assert "SHARED ELIGIBLE CANDIDATE" in plan_text, plan_text
+    assert "BLOCKED GATE CANDIDATE" not in plan_text, plan_text
+
+    severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
+    assert severe == [], f"Browser errors: {severe[:5]}"
+    print("PASS: Scheduler enforces confirmed prerequisite gates while preserving shared-target practice")
+    await context.close()
+
 async def main():
     server, base_url = start_static_server()
     try:
@@ -155,6 +263,7 @@ async def main():
             browser = await playwright.chromium.launch(headless=True)
             try:
                 await test_scheduler_replan_prompt(browser, base_url)
+                await test_scheduler_prerequisite_gates(browser, base_url)
                 print("scheduler_replanning.py: PASS")
             finally:
                 await browser.close()
