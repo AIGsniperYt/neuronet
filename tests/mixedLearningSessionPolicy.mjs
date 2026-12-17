@@ -1119,7 +1119,7 @@ export async function run() {
       now: new Date(2026, 11, 16, 12, 0, 0).getTime()
     });
 
-    assert.equal(result.policyVersion, 5);
+    assert.equal(result.policyVersion, 6);
     assert.equal(result.commitmentWorkload.dueTodayCount, 1);
     assert.equal(result.commitmentWorkload.completedTodayCount, 1);
     assert.equal(result.commitmentWorkload.skippedTodayCount, 1);
