@@ -371,11 +371,20 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
     assert availability_before["count"] == 4, availability_before
 
-    await page.locator("#schedulerReplanBuild").click()
-    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
+    replan_button = page.locator("#schedulerReplanBuild")
+    assert await replan_button.is_enabled(), "Availability replan button was disabled before explicit rebuild."
+    await replan_button.click()
     try:
+        await page.wait_for_function(
+            """async () => {
+              const db = await import("/src/db.js");
+              return (await db.getAllSchedulerPlanRevisions()).length === 5;
+            }""",
+            timeout=30000
+        )
+        await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
         await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
-    except AssertionError as error:
+    except (AssertionError, Exception) as error:
         diagnostic = await page.evaluate(
             """async () => {
               const db = await import("/src/db.js");
@@ -384,13 +393,15 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
                 !best || row.revisionNumber > best.revisionNumber ? row : best, null);
               return {
                 visibleReasons: document.querySelector("#schedulerReplanReasons")?.textContent || "",
+                statusText: document.querySelector("#schedulerStatus")?.textContent || "",
+                buttonDisabled: document.querySelector("#schedulerReplanBuild")?.disabled ?? null,
                 revisionCount: revisions.length,
                 newestRevision: newest?.revisionNumber ?? null,
                 latestWatermarks: newest?.sourceWatermarks?.sources || []
               };
             }"""
         )
-        raise AssertionError("Replan notice remained visible after availability rebuild: " + str(diagnostic)) from error
+        raise AssertionError("Availability rebuild did not settle: " + str(diagnostic)) from error
     availability_after = await page.evaluate(
         """async (revisionId) => {
           const db = await import("/src/db.js");
