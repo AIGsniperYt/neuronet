@@ -141,6 +141,58 @@ test("saving progress appends events and cannot rewrite existing history", async
   await assert.rejects(db.saveLearningSession(silentMutation), /must append an audit event/);
 });
 
+test("a saved horizon plan revision is synced and remains immutable with its session context", async () => {
+  const revision = {
+    schemaVersion: 1,
+    id: "revision-biology-1",
+    seriesKey: "scheduler:biology:both:mixed",
+    revisionNumber: 1,
+    subjectId: "biology",
+    subjectKey: "biology",
+    createdAt: 100,
+    todayDateKey: "2026-12-16",
+    horizonEndDateKey: "2026-12-22",
+    timeZone: "Europe/London",
+    sessions: [{ sessionId: "session-biology-1", sessionIndex: 1, dateKey: "2026-12-17",
+      itemIds: ["exam-question:question-1"], estimatedStudyMs: 180000, slot: null, deferral: null }],
+    daySummaries: [{ dateKey: "2026-12-17", status: "all-placed", placedSessionCount: 1 }]
+  };
+  const original = session({
+    context: {
+      subjectId: "biology",
+      planning: {
+        horizonPlanRevisionRef: {
+          id: revision.id,
+          seriesKey: revision.seriesKey,
+          revisionNumber: revision.revisionNumber,
+          anchorSessionId: "session-biology-1"
+        },
+        horizonPlanRevision: revision
+      }
+    }
+  });
+  const saved = await db.saveLearningSession(original);
+  assert.deepEqual(saved.context.planning.horizonPlanRevision, revision);
+  assert.ok((await db.getSyncOutbox(100)).some((row) =>
+    row.collection === "learningSessions" && row.recordId === saved.id && row.type === "upsert"
+  ));
+
+  const rewritten = {
+    ...saved,
+    updatedAt: 200,
+    events: [...saved.events, { type: "test-audit-update", at: 200 }],
+    context: {
+      ...saved.context,
+      planning: {
+        ...saved.context.planning,
+        horizonPlanRevision: { ...revision, revisionNumber: 99 }
+      }
+    }
+  };
+  await assert.rejects(db.saveLearningSession(rewritten), /planning field cannot be rewritten: context/);
+  assert.deepEqual(await db.getLearningSession(saved.id), saved);
+});
+
 test("saved planning context and numerical decision traces cannot be rewritten", async () => {
   const original = session({
     context: {
