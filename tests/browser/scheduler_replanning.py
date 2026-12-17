@@ -711,13 +711,29 @@ async def test_scheduler_replan_prompt(browser, base_url):
             session.context?.planning?.futureObligationSummary?.unresolved
               ?.some((item) => item.itemId === "exam-question:future-obligation-exam-question")
           );
+          const question = await db.getExamQuestion("future-obligation-exam-question");
+          const source = await db.getLearningSession(sourceSessionId);
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.slice().sort((left, right) =>
+            Number(right.createdAt || 0) - Number(left.createdAt || 0)
+          )[0];
+          const today = latest?.dayPlans?.find((day) =>
+            day.dateKey === latest.todayDateKey
+          ) || latest?.dayPlans?.[0] || {};
           return {
             unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0,
             candidatePresent: planned.some((session) =>
               (session.items || []).some((item) =>
                 item.id === "exam-question:future-obligation-exam-question"
               )
-            )
+            ),
+            questionContext: question?.context || null,
+            sourceSubjectId: source?.context?.subjectId || null,
+            sourceObligations: source?.futureObligations || [],
+            revisionId: latest?.id || null,
+            revisionSummary: today.futureObligationSummary || null,
+            revisionFutureIds: today.futureObligationItemIds || [],
+            revisionSelectedIds: today.selectedItemIds || []
           };
         }""",
         exam_seed["sourceSessionId"]
