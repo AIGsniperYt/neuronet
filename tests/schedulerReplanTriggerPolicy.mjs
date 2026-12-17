@@ -49,6 +49,33 @@ export async function run() {
     }
   });
 
+  check("legacy typed database events infer their collection when store is omitted", () => {
+    const task = classifySchedulerReplanTrigger({
+      type: "upsert-task",
+      ids: ["task-a"]
+    }, { now: 350 });
+    assert.equal(task.store, "tasks");
+    assert.equal(task.reason, "A Todo task, checklist or deadline changed.");
+
+    const memoryCard = classifySchedulerReplanTrigger({
+      type: "upsert-card",
+      ids: ["card-a"]
+    }, { now: 351 });
+    assert.equal(memoryCard.store, "cards");
+
+    const quote = classifySchedulerReplanTrigger({
+      type: "delete-quote",
+      ids: ["quote-a"]
+    }, { now: 352 });
+    assert.equal(quote.store, "quotes");
+
+    const genericUnknown = classifySchedulerReplanTrigger({
+      type: "upsert",
+      ids: ["unknown-a"]
+    }, { now: 353 });
+    assert.equal(genericUnknown, null);
+  });
+
   check("remote sync changes are distinguished and record IDs are normalized", () => {
     const trigger = classifySchedulerReplanTrigger({
       store: "tasks",
