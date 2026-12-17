@@ -45,6 +45,7 @@ The readiness projection consumes the existing dimension-specific Learning Targe
 - `getAllLearningTargetPrerequisites`, `getLearningTargetPrerequisitesForTarget`, `saveLearningTargetPrerequisite`, `archiveLearningTargetPrerequisite`, and `deleteLearningTargetPrerequisite` expose the persistence contract.
 - `replaceLearningTargetPrerequisiteData` validates a complete replacement before committing. `replaceLearningTargetData` can accept a `prerequisites` array to replace targets, practice links and prerequisite edges together; omit it to preserve the existing prerequisite collection, or pass `[]` to clear it.
 - Target deletion is rejected while any prerequisite edge (including archived history) still references the target. Remove the edge explicitly before deleting its endpoint; this prevents dangling historical references.
+- JSON backup export now includes the prerequisite collection, and JSON restore passes it into the same validated atomic target/link/prerequisite replacement path. Older backups without this field are treated as an empty prerequisite list during import.
 - Storage tests cover account isolation, outbox writes, graph validation, archival/deletion, backup replacement and clear behaviour.
 
 The policy still does not affect live scheduling. Advisory/gate readiness must be connected to Scheduler candidates only after the persisted graph and learner-confirmation workflow are surfaced and tested end-to-end.
