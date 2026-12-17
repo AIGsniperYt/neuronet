@@ -2018,11 +2018,24 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
-    return state.memoryEvidence.some((attempt) =>
-      attempt.target?.id === targetId &&
+    const matchingEvidence = state.memoryEvidence.filter((attempt) =>
+      String(attempt.target?.id || "") === String(targetId) &&
       Number(attempt.occurredAt || 0) > createdAt &&
       attempt.outcome?.grade === "easy"
     );
+    if (String(targetId) === "future-obligation-card") {
+      console.info("[scheduler-future-obligation-evidence-check]", JSON.stringify({
+        targetId,
+        createdAt,
+        memoryEvidenceCount: state.memoryEvidence.length,
+        matchingEvidence: matchingEvidence.map((attempt) => ({
+          occurredAt: attempt.occurredAt,
+          grade: attempt.outcome?.grade,
+          targetId: attempt.target?.id
+        }))
+      }));
+    }
+    return matchingEvidence.length > 0;
   }
 
   function collectUnresolvedFutureObligations(subject, activityMode, examScope) {
