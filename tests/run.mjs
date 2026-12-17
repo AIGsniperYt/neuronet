@@ -45,6 +45,7 @@ import { run as runSchedulerHorizonScenarioMatrix } from "./schedulerHorizonScen
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
+import { run as runMemoryQueueScopePolicy } from "./memoryQueueScopePolicy.mjs";
 import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
 import { run as runSessionProgressPolicy } from "./sessionProgressPolicy.mjs";
 import { run as runLearningEvidence } from "./learningEvidence.mjs";
@@ -122,6 +123,7 @@ async function main() {
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
+    { name: "memoryQueueScopePolicy", fn: runMemoryQueueScopePolicy },
     { name: "learnerProfilePolicy", fn: runLearnerProfilePolicy },
     { name: "sessionProgressPolicy", fn: runSessionProgressPolicy },
     { name: "learningEvidence", fn: runLearningEvidence },
