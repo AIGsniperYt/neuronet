@@ -1165,7 +1165,11 @@ export async function initMemoryTool(deps, context = {}) {
     if (returnToSchedulerBtn && contextSessionId) {
       returnToSchedulerBtn.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
-          detail: { tool: "scheduler", subject: contextSubject }
+          detail: {
+            tool: "scheduler",
+            subject: contextSubject,
+            sessionId: contextSessionId
+          }
         }));
       });
     }
