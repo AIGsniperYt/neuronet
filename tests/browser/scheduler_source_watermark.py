@@ -341,9 +341,15 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
               timeZone: "Europe/London",
               weeklyWindows: [{
                 id: "availability-window-added",
-                weekday: 1,
-                startTime: "16:00",
-                endTime: "18:00",
+                weekday: ({
+                  Sun: 0, Mon: 1, Tue: 2, Wed: 3,
+                  Thu: 4, Fri: 5, Sat: 6
+                })[new Intl.DateTimeFormat("en-GB", {
+                  timeZone: "Europe/London",
+                  weekday: "short"
+                }).format(new Date())],
+                startTime: "00:00",
+                endTime: "23:59",
                 disambiguation: null
               }],
               fixedEvents: []
