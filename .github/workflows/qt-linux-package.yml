@@ -3,7 +3,7 @@ name: Qt Linux desktop package
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/qt-desktop-host, feat/linux-desktop-installer]
+    branches: [main, feature/qt-desktop-host, feat/linux-desktop-installer, integration/learning-loop-stack]
     paths:
       - "desktop/linux/qt/**"
       - ".github/workflows/qt-linux-package.yml"
