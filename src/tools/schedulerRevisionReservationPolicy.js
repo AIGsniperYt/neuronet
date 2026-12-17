@@ -49,11 +49,11 @@ function stableItemIds(session) {
 /**
  * Find earlier sessions that still own a place in the learner's near-term plan.
  *
- * Ready sessions in the active horizon, active/paused sessions wherever they
- * were originally planned, and completed sessions scheduled in the current
- * horizon are preserved. Stopped sessions deliberately release their items:
- * their finite future obligations are projected back into subsequent plans.
- * Missed ready sessions are released so they can be reconsidered.
+ * Ready sessions remain reserved until actually started/stopped; their suggested
+ * slot may have passed, but they remain startable in saved-session history.
+ * Active/paused sessions are preserved wherever originally planned, and completed
+ * sessions are preserved in the current horizon. Stopped sessions release their
+ * items because their finite future obligations are projected into later plans.
  */
 export function collectSchedulerRevisionReservations({
   sessions = [],
@@ -90,11 +90,8 @@ export function collectSchedulerRevisionReservations({
       reason = "active-session";
     } else if (status === "paused") {
       reason = "paused-session";
-    } else if (status === "ready" && inHorizon) {
-      const slotEnd = Number(planning.sessionPlacement?.slot?.endAt);
-      const missed = dateKey === today && Number.isFinite(slotEnd) &&
-        slotEnd > 0 && slotEnd <= evaluatedAt;
-      if (!missed) reason = "ready-session-in-horizon";
+    } else if (status === "ready") {
+      reason = "ready-session";
     } else if (status === "completed" && inHorizon) {
       reason = "completed-session-in-horizon";
     }
