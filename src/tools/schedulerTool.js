@@ -3131,7 +3131,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: sessionPlan.policyVersion,
             priorityResolution: { ...sessionPlan.priorityResolution },
-            targetPriority: sessionPlan.targetPriority ? {
+            prerequisiteEligibility: sessionPlan.prerequisiteEligibility
+              ? JSON.parse(JSON.stringify(sessionPlan.prerequisiteEligibility))
+              : null,
+            targetPriority: sessionPlan.targetPriority ?
               policyVersion: sessionPlan.targetPriority.policyVersion,
               executionMode: sessionPlan.targetPriority.executionMode,
               affectsSessionOrdering: sessionPlan.targetPriority.affectsSessionOrdering,
