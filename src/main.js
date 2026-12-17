@@ -316,6 +316,7 @@ const tools = {
       addTask,
       getAllCommitments,
       getTimerHistory: () => timerStore.getHistory(),
+      subscribeTimer: (listener) => timerStore.subscribe(listener),
       getAllExamQuestions,
       getAllExamQuestionAttempts,
       getAllLearningEvidence,
