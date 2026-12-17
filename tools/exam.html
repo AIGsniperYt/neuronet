@@ -139,6 +139,23 @@
     .eq-content-block h3, .eq-section-heading h3, .eq-editor-heading h2 { margin: 0; font-size: 1.05rem; font-weight: 650; }
     .eq-question-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; margin-top: 9px; }
     .eq-parts { display: grid; gap: 12px; margin-top: 14px; }
+    .eq-criterion-editor { border: 1px solid var(--glass-border); border-radius: 12px; padding: 12px; margin: 10px 0; display: grid; gap: 10px; }
+    .eq-marking-correction { margin-top: 8px; }
+    .eq-marking-correction form { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--glass-border); border-radius: 10px; }
+    .eq-marking-correction form > p { color: var(--text-muted); font-size: var(--text-sm); margin: 0; }
+    .eq-attempt-response > p { color: var(--text-muted); font-size: var(--text-sm); }
+    .eq-structured-criteria { margin: 14px 0; padding: 14px; border: 1px solid var(--glass-border); border-radius: 12px; }
+    .eq-structured-criteria h3, .eq-attempt-criteria h4 { margin: 0 0 8px; }
+    .eq-structured-criteria > p, .eq-attempt-criteria > p { color: var(--text-muted); font-size: var(--text-sm); }
+    .eq-criterion-view { padding: 8px 0; border-top: 1px solid var(--glass-border); display: flex; flex-wrap: wrap; gap: 8px 12px; }
+    .eq-criterion-view p { flex-basis: 100%; margin: 0; color: var(--text-muted); }
+    .eq-criterion-view span, .eq-criterion-attempt span, .eq-criterion-attempt small { color: var(--text-muted); font-size: var(--text-xs); }
+    .eq-attempt-criteria { display: grid; gap: 10px; }
+    .eq-criterion-attempt { display: grid; grid-template-columns: minmax(180px,1fr) minmax(130px,180px) minmax(110px,140px) minmax(140px,1fr); gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--glass-border); border-radius: 10px; }
+    .eq-criterion-attempt > div:first-child { display: grid; gap: 4px; }
+    .eq-criterion-attempt small { grid-column: 1 / -1; }
+    .eq-criterion-attempt input, .eq-criterion-attempt select { min-width: 0; width: 100%; }
+    @media (max-width: 720px) { .eq-criterion-attempt { grid-template-columns: 1fr 1fr; } .eq-criterion-attempt > div:first-child { grid-column: 1 / -1; } }
     .eq-part { padding: 12px 14px; border-left: 2px solid rgba(var(--accent-rgb), .45); background: rgba(var(--overlay-rgb), .035); border-radius: 0 10px 10px 0; }
     .eq-part-heading { color: var(--accent); font-size: var(--text-sm); font-weight: 650; }
     .eq-mark-scheme { margin: 4px 0 18px; border: 1px solid var(--glass-border); border-radius: 11px; background: rgba(var(--overlay-rgb), .025); }
@@ -210,7 +227,6 @@
     </div>
     <div class="eq-header-actions">
       <span id="eqCount" aria-live="polite">Loading…</span>
-      <button type="button" id="eqReturnScheduler" class="eq-btn subtle" hidden>Back to Scheduler</button>
       <button type="button" id="eqAddQuestion" class="eq-btn primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add question</button>
     </div>
   </header>
@@ -318,6 +334,12 @@
           <section class="eq-editor-group">
             <div class="eq-editor-heading"><h3>Question parts</h3><button type="button" class="eq-btn" data-add-part><i class="fa-solid fa-plus" aria-hidden="true"></i> Add part</button></div>
             <div id="eqParts"><p class="eq-helper">No parts added. A single-question format works just as well.</p></div>
+          </section>
+
+          <section class="eq-editor-group">
+            <div class="eq-editor-heading"><h3>Optional structured criteria</h3><button type="button" class="eq-btn" data-add-criterion><i class="fa-solid fa-plus" aria-hidden="true"></i> Add criterion</button></div>
+            <p class="eq-helper">Keep the original mark scheme above. Add a checklist only when it faithfully represents the scheme. Use marks, part links, group IDs and rule notes for multi-mark, alternative, conditional or holistic criteria. Overall marks remain a human-entered judgement.</p>
+            <div id="eqCriteria"><p class="eq-helper">No structured criteria. The original mark scheme can be used on its own.</p></div>
           </section>
 
           <section class="eq-editor-group">
