@@ -3568,9 +3568,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("neuronet-open-tool", (e) => {
-    const { tool, nodeId, cardId, heapId, view, subject } = e.detail || {};
+    const { tool, nodeId, cardId, heapId, view, subject, sessionId } = e.detail || {};
     if (tool) {
-      loadTool(tool, { nodeId, cardId, heapId, view, subject });
+      loadTool(tool, { nodeId, cardId, heapId, view, subject, sessionId });
     }
   });
 
