@@ -1,5 +1,6 @@
 // Date-specific rolling Scheduler plans over explicit learner availability.
 import { SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION } from "./schedulerReplanTriggerPolicy.js";
+import { SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, SCHEDULER_SOURCE_WATERMARK_STORES } from "./schedulerSourceWatermarkPolicy.js";
 
 export const SCHEDULER_HORIZON_PLANNING_POLICY_VERSION = 1;
 
@@ -265,6 +266,7 @@ export function createSchedulerPlanRevisionManifest({
   unestimated = [],
   revisionReservations = null,
   replanTriggers = [],
+  sourceWatermarks = null,
   policyVersions = {}
 } = {}) {
   const required = (value, field) => {
@@ -562,6 +564,55 @@ export function createSchedulerPlanRevisionManifest({
       occurredAt
     };
   });
+  const normalizedSourceWatermarks = sourceWatermarks == null ? null : (() => {
+    if (!sourceWatermarks || typeof sourceWatermarks !== "object" ||
+        Array.isArray(sourceWatermarks)) {
+      throw new TypeError("Revision source watermarks must be an object or null.");
+    }
+    const policyVersion = Number(sourceWatermarks.policyVersion);
+    if (policyVersion !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
+      throw new RangeError("Revision source-watermark policy version is unsupported.");
+    }
+    if (required(sourceWatermarks.subjectId, "Source-watermark subject ID") !== subject) {
+      throw new RangeError("Revision source watermarks must belong to the revision subject.");
+    }
+    const capturedAt = Number(sourceWatermarks.capturedAt);
+    if (!Number.isFinite(capturedAt) || capturedAt < 0) {
+      throw new TypeError("Source-watermark capture time must be finite and non-negative.");
+    }
+    if (!Array.isArray(sourceWatermarks.sources)) {
+      throw new TypeError("Revision source watermarks require a sources array.");
+    }
+    const seenStores = new Set();
+    const sources = sourceWatermarks.sources.map((entry) => {
+      const store = required(entry?.store, "Source-watermark store");
+      if (!SCHEDULER_SOURCE_WATERMARK_STORES.includes(store)) {
+        throw new RangeError("Revision source watermark store is unsupported: " + store);
+      }
+      if (seenStores.has(store)) {
+        throw new RangeError("Revision source watermarks cannot repeat a store.");
+      }
+      seenStores.add(store);
+      const recordCount = Number(entry.recordCount);
+      if (!Number.isSafeInteger(recordCount) || recordCount < 0) {
+        throw new TypeError("Source-watermark record count must be a non-negative safe integer.");
+      }
+      const fingerprint = required(entry.fingerprint, "Source-watermark fingerprint");
+      if (!/^[0-9a-f]{16}$/.test(fingerprint)) {
+        throw new TypeError("Source-watermark fingerprint must be a 16-character lowercase hexadecimal digest.");
+      }
+      return { store, recordCount, fingerprint };
+    }).sort((left, right) => left.store.localeCompare(right.store));
+    if (sources.length !== SCHEDULER_SOURCE_WATERMARK_STORES.length) {
+      throw new RangeError("Revision source watermarks must include every supported source store.");
+    }
+    return {
+      policyVersion,
+      subjectId: subject,
+      capturedAt,
+      sources
+    };
+  })();
   const normalizedUnestimated = JSON.parse(JSON.stringify(unestimated));
   const unestimatedItemIds = new Set();
   for (const entry of normalizedUnestimated) {
