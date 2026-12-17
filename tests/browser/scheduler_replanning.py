@@ -386,6 +386,188 @@ async def test_scheduler_replan_prompt(browser, base_url):
     )
     print("PASS: failed, partial, repaired and missed LearningSession outcomes trigger immutable replanning")
 
+    # A real persisted future obligation must return as a candidate in the
+    # next Scheduler plan, then retire only after later successful canonical
+    # memory evidence for that same item.
+    obligation_seed = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const card = await db.addCard({
+            id: "future-obligation-card",
+            front: "What is osmosis?",
+            back: "Net movement of water across a partially permeable membrane.",
+            deck: "Biology",
+            meta: { nextReview: 0, reviewCount: 0 }
+          });
+          const now = Date.now();
+          let session = lifecycle.createLearningSession({
+            id: "browser-future-obligation-source",
+            planId: "browser-future-obligation-source-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "memory:" + card.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.8
+              }]
+            },
+            context: { subjectId, subjectKey: "Biology" },
+            now
+          });
+          session = lifecycle.startLearningSession(session, { now: now + 1 });
+          session = lifecycle.recordFirstPassOutcome(session, {
+            itemId: "memory:" + card.id,
+            outcome: "incorrect",
+            confidence: 0.1,
+            uncertainty: 0.9,
+            now: now + 2,
+            random: () => 0
+          });
+          session = lifecycle.recordRepairOutcome(session, {
+            itemId: session.repairQueue[session.repairCursor],
+            succeeded: false,
+            reason: "Still unresolved after the repair attempt.",
+            now: now + 3
+          });
+          await db.saveLearningSession(session);
+          return {
+            cardId: card.id,
+            sourceSessionId: session.id,
+            obligation: session.futureObligations[0]
+          };
+        }""",
+        seeded["subjectId"]
+    )
+    assert obligation_seed["obligation"]["itemId"] == "memory:future-obligation-card", obligation_seed
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A learning session changed or produced a new outcome."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await page.wait_for_function(
+        """async (sourceSessionId) => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions.some((session) =>
+            session.id !== sourceSessionId &&
+            session.context?.planning?.futureObligationSummary?.unresolved
+              ?.some((item) => item.itemId === "memory:future-obligation-card")
+          );
+        }""",
+        arg=obligation_seed["sourceSessionId"],
+        timeout=30_000
+    )
+    requeued = await page.evaluate(
+        """async (sourceSessionId) => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          const planned = sessions.filter((session) =>
+            session.id !== sourceSessionId &&
+            session.context?.planning?.futureObligationSummary?.unresolved
+              ?.some((item) => item.itemId === "memory:future-obligation-card")
+          );
+          return {
+            plannedSessionCount: planned.length,
+            candidatePresent: planned.some((session) =>
+              (session.planSession?.items || []).some((item) =>
+                item.id === "memory:future-obligation-card"
+              )
+            ),
+            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0
+          };
+        }""",
+        obligation_seed["sourceSessionId"]
+    )
+    assert requeued["plannedSessionCount"] > 0, requeued
+    assert requeued["candidatePresent"], requeued
+    assert requeued["unresolvedCount"] == 1, requeued
+
+    evidence_saved = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const evidenceModel = await import("/src/learningEvidence.js");
+          const profilePolicy = await import("/src/tools/learnerProfilePolicy.js");
+          const card = await db.getCard("future-obligation-card");
+          const occurredAt = Date.now() + 5_000;
+          const profile = profilePolicy.createDefaultUserLearningProfile(occurredAt);
+          const evidence = evidenceModel.createMemoryAttemptEvidence({
+            attemptId: "browser-future-obligation-success",
+            occurredAt,
+            sessionId: "browser-future-obligation-success-session",
+            targetKind: "card",
+            targetId: card.id,
+            actionType: "retrieval",
+            grade: "easy",
+            observedResponseTimeMs: 4_000,
+            responseTimeMsUsedForSrs: 4_000,
+            answerReviewDwellMs: 0,
+            memoryBefore: {},
+            memoryAfter: {},
+            profileBefore: profile,
+            profileAfter: profile,
+            context: { subjectId, deckId: card.deckId || "", studyMode: "review", routeMode: "normal" }
+          });
+          await db.persistMemoryAttempt({
+            targetKind: "card",
+            targetRecord: card,
+            evidence,
+            learnerProfile: profile
+          });
+          return { evidenceId: evidence.id, occurredAt };
+        }""",
+        seeded["subjectId"]
+    )
+    assert evidence_saved["evidenceId"], evidence_saved
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Learning evidence changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await page.wait_for_function(
+        """async (sourceSessionId) => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions.some((session) =>
+            session.id !== sourceSessionId &&
+            Number(session.context?.planning?.futureObligationSummary?.satisfiedCount || 0) > 0
+          );
+        }""",
+        arg=obligation_seed["sourceSessionId"],
+        timeout=30_000
+    )
+    retired = await page.evaluate(
+        """async (sourceSessionId) => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          const planned = sessions.filter((session) =>
+            session.id !== sourceSessionId && session.planSession?.items?.length
+          );
+          const latest = planned.slice().sort((left, right) =>
+            Number(right.createdAt || 0) - Number(left.createdAt || 0)
+          )[0];
+          const summary = latest?.context?.planning?.futureObligationSummary || {};
+          return {
+            satisfiedCount: summary.satisfiedCount || 0,
+            unresolvedContainsItem: (summary.unresolved || []).some((item) =>
+              item.itemId === "memory:future-obligation-card"
+            ),
+            candidateStillPresent: (latest?.planSession?.items || []).some((item) =>
+              item.id === "memory:future-obligation-card" && item.futureObligation === true
+            )
+          };
+        }""",
+        obligation_seed["sourceSessionId"]
+    )
+    assert retired["satisfiedCount"] >= 1, retired
+    assert not retired["unresolvedContainsItem"], retired
+    assert not retired["candidateStillPresent"], retired
+    print("PASS: future obligations re-enter the next plan and retire after later successful evidence")
+
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
