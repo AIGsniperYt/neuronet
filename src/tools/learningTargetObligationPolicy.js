@@ -123,7 +123,11 @@ export function buildLearningTargetReactivationObligations({
         return allowedKeys.has(exact) || wholeQuestionFallback;
       });
 
-      const seenItems = new Set();
+      // One canonical practice item is one obligation per target/trigger,
+      // even when the learner explicitly mapped it to several dimensions.
+      // Preserve every applicable link/dimension rather than letting the first
+      // link encountered silently define the whole obligation.
+      const linksByItemKey = new Map();
       for (const link of matchingLinks) {
         const practiceItem = { ...link.practiceItem };
         const activity = activityForPracticeItem(practiceItem);
@@ -140,9 +144,22 @@ export function buildLearningTargetReactivationObligations({
           practiceItem.id;
         const itemKey = [itemId, practiceItem.partId || "",
           practiceItem.contentVersion == null ? "" : String(practiceItem.contentVersion)].join("|");
-        if (seenItems.has(itemKey)) continue;
-        seenItems.add(itemKey);
+        const group = linksByItemKey.get(itemKey) || {
+          practiceItem,
+          activity,
+          itemId,
+          links: []
+        };
+        group.links.push(link);
+        linksByItemKey.set(itemKey, group);
+      }
 
+      for (const group of linksByItemKey.values()) {
+        const { practiceItem, activity, itemId } = group;
+        const linkIds = [...new Set(group.links.map((link) => String(link.id)))].sort();
+        const dimensions = [...new Set(group.links
+          .map((link) => stableText(link.dimension))
+          .filter(Boolean))].sort();
         const id = obligationId(target.id, triggerId, practiceItem);
         const evidenceReferences = [];
         if (trigger.evidenceReference) {
@@ -165,12 +182,13 @@ export function buildLearningTargetReactivationObligations({
           subjectId: target.subjectId,
           triggerId,
           triggerType: stableText(trigger.type) || "reactivation",
-          dimension: trigger.dimension ?? link.dimension ?? null,
+          dimension: trigger.dimension ?? (dimensions.length === 1 ? dimensions[0] : null),
+          dimensions,
           source: trigger.source ?? (activity === "memory" ? "memory" : "exam-question"),
           itemId,
           activity,
           practiceItem,
-          linkIds: [link.id],
+          linkIds,
           reason: stableText(trigger.reason) || "A mapped learning target has an active reason for reassessment.",
           evidenceReferences,
           createdAt: Number.isFinite(Number(trigger.occurredAt))
