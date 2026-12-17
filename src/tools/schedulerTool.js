@@ -765,10 +765,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const availability = state.schedulerAvailability || defaultSchedulerAvailability();
     const profileWatermark = profile ? [{
       id: String(profile.id || "active-learner-profile"),
-      updatedAt: Number(profile.updatedAt) || 0,
       schedulerAvailability: {
         timeZone: availability.timeZone,
-        updatedAt: availability.updatedAt ?? null,
         policyVersion: availability.policyVersion ?? null,
         weeklyWindows: (availability.weeklyWindows || []).map((window) => ({
           id: window.id,
