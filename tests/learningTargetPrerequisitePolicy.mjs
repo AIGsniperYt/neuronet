@@ -67,7 +67,7 @@ export async function run() {
   check("advisory prerequisites explain readiness but never block eligibility", () => {
     const result = evaluateLearningTargetPrerequisites({
       graph: graph([edge("a", "b", { enforcement: "advisory" })]),
-      lifecycleProfiles: new Map([["a", { dimensionProfiles: { retrieval: { phase: "acquisition" } } }]])
+      lifecycleProfiles: new Map([["a", { dimensionProfiles: { retrieval: { phase: "acquisition", latestComparableOutcomesBySource: { memory: { evidenceId: "memory-evidence-a", classification: "not-success", occurredAt: 100 } } } } }]])
     });
     const dependent = result.results.find((row) => row.targetId === "b");
     assert.equal(dependent.eligible, true);
@@ -143,8 +143,8 @@ export async function run() {
         edge("b", "c", { minimumPhase: "consolidation" })
       ]),
       lifecycleProfiles: new Map([
-        ["a", { dimensionProfiles: { retrieval: { phase: "consolidation" } } }],
-        ["b", { dimensionProfiles: { retrieval: { phase: "maintenance" } } }]
+        ["a", { dimensionProfiles: { retrieval: { phase: "consolidation", latestComparableOutcomesBySource: { memory: { evidenceId: "memory-evidence-a", classification: "success", occurredAt: 100 } } } } }],
+        ["b", { dimensionProfiles: { retrieval: { phase: "maintenance", latestComparableOutcomesBySource: { memory: { evidenceId: "memory-evidence-b", classification: "success", occurredAt: 200 } } } } }]
       ])
     });
     const dependent = result.results.find((row) => row.targetId === "c");
