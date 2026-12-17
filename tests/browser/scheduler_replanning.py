@@ -169,7 +169,7 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     await page.goto(base_url + "/")
     await assert_ready(page, account_id)
 
-    await page.evaluate(
+    seeded = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
           const subject = await db.addSubject({ name: "Biology", level: "A-level" });
@@ -238,7 +238,7 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
 
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await expect(page.locator("#schedulerTool")).to_be_visible()
-    await page.locator("#schedulerSubject").select_option("Biology")
+    await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("memory-only")
     await page.locator("#schedulerAvailable").fill("30")
     await page.locator("#schedulerTarget").fill("15")
