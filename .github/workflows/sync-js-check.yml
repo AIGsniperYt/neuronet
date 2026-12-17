@@ -34,6 +34,7 @@ on:
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
       - "tests/browser/learning_targets.py"
+      - "tests/browser/scheduler_revision_history.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -73,6 +74,7 @@ on:
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
       - "tests/browser/learning_targets.py"
+      - "tests/browser/scheduler_revision_history.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -115,6 +117,7 @@ jobs:
           node --input-type=module --check < src/tools/learningTargetsTool.js
           python -m py_compile tests/browser/learning_targets.py
           python -m py_compile tests/browser/tasks_checklist.py
+          python -m py_compile tests/browser/scheduler_revision_history.py
           node --input-type=module --check < src/tools/memoryPolicy.js
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
@@ -171,3 +174,5 @@ jobs:
         run: python tests/browser/learning_targets.py
       - name: Exercise Todo checklist timing in a real browser
         run: python tests/browser/tasks_checklist.py
+      - name: Exercise Scheduler revision history in a real browser
+        run: python tests/browser/scheduler_revision_history.py
