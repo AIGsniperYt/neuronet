@@ -971,6 +971,13 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
             meta: { nextReview: 0, reviewCount: 0 }
           });
           const now = Date.now();
+          const valid = await db.addCard({
+            id: "scheduler-second-prepared-card",
+            front: "VALID SECOND PREPARED CARD",
+            back: "This is the exact target of the second prepared session.",
+            deck: subject.key,
+            meta: { nextReview: 0, reviewCount: 0 }
+          });
           const session = lifecycle.createLearningSession({
             id: "scheduler-deleted-target-session",
             planId: "scheduler-deleted-target-plan",
@@ -987,9 +994,32 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
             context: { subjectId: subject.id, subjectKey: subject.key },
             now
           });
+          const secondSession = lifecycle.createLearningSession({
+            id: "scheduler-second-prepared-session",
+            planId: "scheduler-deleted-target-plan",
+            planSession: {
+              index: 1,
+              items: [{
+                id: "memory:" + valid.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.7
+              }]
+            },
+            context: { subjectId: subject.id, subjectKey: subject.key },
+            now: now + 1
+          });
           await db.saveLearningSession(session);
+          await db.saveLearningSession(secondSession);
           await db.deleteCard(planned.id);
-          return { subjectId: subject.id, subjectKey: subject.key, sessionId: session.id };
+          return {
+            subjectId: subject.id,
+            subjectKey: subject.key,
+            sessionId: session.id,
+            secondSessionId: secondSession.id,
+            secondCardId: valid.id
+          };
         }"""
     )
 
@@ -1030,7 +1060,28 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
     await expect(page.locator(
         '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-card"]'
     )).to_be_visible()
-    print("PASS: deleted Scheduler Memory targets fail closed, explain the stale reference and return to the exact session")
+
+    second_resume = page.locator(
+        '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-second-prepared-session"]'
+    )
+    await expect(second_resume).to_be_visible()
+    await second_resume.click()
+    await expect(page.locator("#schedulerRunner")).to_contain_text(
+        "Biology · Micro-session 1"
+    )
+    await expect(page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-second-prepared-card"]'
+    )).to_be_visible()
+    await page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-second-prepared-card"]'
+    ).click()
+    await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#flashcardContent")).to_contain_text(
+        "VALID SECOND PREPARED CARD"
+    )
+    second_memory_text = await page.locator("#memoryTool").inner_text()
+    assert "UNRELATED CARD MUST NEVER LEAK" not in second_memory_text, second_memory_text
+    print("PASS: deleted Scheduler targets fail closed and multiple prepared sessions resume their exact independent targets")
     await context.close()
 
 
