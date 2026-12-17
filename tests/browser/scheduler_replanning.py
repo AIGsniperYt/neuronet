@@ -458,11 +458,46 @@ async def test_scheduler_replan_prompt(browser, base_url):
             now: now + 12
           });
           await db.saveLearningSession(duplicate);
+
+          // A second distinct target must remain an independent obligation in
+          // the same plan rather than being collapsed with the duplicate above.
+          const secondCard = await db.addCard({
+            id: "future-obligation-second-card",
+            front: "What is active transport?",
+            back: "Movement against a concentration gradient using energy.",
+            deck: "Biology",
+            meta: { nextReview: 0, reviewCount: 0 }
+          });
+          let second = lifecycle.createLearningSession({
+            id: "browser-future-obligation-second-source",
+            planId: "browser-future-obligation-second-source-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "memory:" + secondCard.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.8
+              }]
+            },
+            context: { subjectId, subjectKey: "Biology" },
+            now: now + 20
+          });
+          second = lifecycle.startLearningSession(second, { now: now + 21 });
+          second = lifecycle.stopLearningSession(second, {
+            reason: "second-target-source-test",
+            now: now + 22
+          });
+          await db.saveLearningSession(second);
           return {
             cardId: card.id,
             sourceSessionId: session.id,
             duplicateSourceSessionId: duplicate.id,
-            obligation: session.futureObligations[0]
+            secondCardId: secondCard.id,
+            secondSourceSessionId: second.id,
+            obligation: session.futureObligations[0],
+            secondObligation: second.futureObligations[0]
           };
         }""",
         seeded["subjectId"]
@@ -513,19 +548,35 @@ async def test_scheduler_replan_prompt(browser, base_url):
             sourceSessionIds: planned[0]?.context?.planning?.futureObligationSummary?.unresolved
               ?.find((item) => item.itemId === "memory:future-obligation-card")?.sourceSessionIds || [],
             scheduledTargetCount: planned.reduce((count, session) => count +
-              (session.items || []).filter((item) => item.id === "memory:future-obligation-card").length, 0)
+              (session.items || []).filter((item) => item.id === "memory:future-obligation-card").length, 0),
+            secondCandidatePresent: planned.some((session) =>
+              (session.items || []).some((item) =>
+                item.id === "memory:future-obligation-second-card"
+              )
+            ),
+            secondScheduledTargetCount: planned.reduce((count, session) => count +
+              (session.items || []).filter((item) =>
+                item.id === "memory:future-obligation-second-card"
+              ).length, 0),
+            secondSourceSessionIds: planned[0]?.context?.planning?.futureObligationSummary?.unresolved
+              ?.find((item) => item.itemId === "memory:future-obligation-second-card")?.sourceSessionIds || []
           };
         }""",
         obligation_seed["sourceSessionId"]
     )
     assert requeued["plannedSessionCount"] > 0, requeued
     assert requeued["candidatePresent"], requeued
-    assert requeued["unresolvedCount"] == 1, requeued
+    assert requeued["unresolvedCount"] == 2, requeued
     assert set(requeued["sourceSessionIds"]) == {
         obligation_seed["sourceSessionId"],
         obligation_seed["duplicateSourceSessionId"]
     }, requeued
     assert requeued["scheduledTargetCount"] == 1, requeued
+    assert requeued["secondCandidatePresent"], requeued
+    assert requeued["secondScheduledTargetCount"] == 1, requeued
+    assert requeued["secondSourceSessionIds"] == [
+        obligation_seed["secondSourceSessionId"]
+    ], requeued
 
     evidence_saved = await page.evaluate(
         """async (subjectId) => {
@@ -617,6 +668,15 @@ async def test_scheduler_replan_prompt(browser, base_url):
             sourceObligationPreserved: (source?.futureObligations || []).some((item) =>
               item.itemId === "memory:future-obligation-card"
             ),
+            secondObligationStillUnresolved: (summary.unresolved || []).some((item) =>
+              item.itemId === "memory:future-obligation-second-card"
+            ),
+            secondObligationStillReserved: sessions.some((session) =>
+              ["ready", "active", "paused"].includes(session.status) &&
+              (session.items || []).some((item) =>
+                item.id === "memory:future-obligation-second-card"
+              )
+            ),
             latestRevisionId: latest?.id || null,
             unresolvedCount: (summary.unresolved || []).length
           };
@@ -632,6 +692,9 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert not retired["futureCandidateStillPresent"], retired
     assert retired["oldRevisionsUnchanged"], retired
     assert retired["sourceObligationPreserved"], retired
+    assert retired["unresolvedCount"] == 1, retired
+    assert retired["secondObligationStillUnresolved"], retired
+    assert retired["secondObligationStillReserved"], retired
     print("PASS: future obligations re-enter the next plan and retire after later successful evidence")
 
     # Exam-question obligations follow the same re-entry/retirement contract,
@@ -739,7 +802,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         }""",
         exam_seed["sourceSessionId"]
     )
-    assert exam_requeued["unresolvedCount"] == 1, exam_requeued
+    assert exam_requeued["unresolvedCount"] == 2, exam_requeued
     assert "exam-question:future-obligation-exam-question" in exam_requeued["unestimatedItemIds"], exam_requeued
     assert not exam_requeued["candidatePresent"], exam_requeued
 
