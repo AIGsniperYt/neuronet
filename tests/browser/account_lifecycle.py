@@ -664,6 +664,164 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert linked_exam["outcome"]["confidence"] == 1, linked_exam
     assert linked_exam["parts"][0]["awardedMarks"] == 2, linked_exam
     assert "responseText" not in linked_exam and "reviewNotes" not in linked_exam, linked_exam
+
+    # Now execute one genuinely mixed Scheduler plan: one due Memory item and
+    # one unseen exam question must be planned and completed through the same
+    # finite-session controller, even if allocation places them in separate
+    # prepared sessions.
+    mixed_question = await page.evaluate(
+        """async (originalQuestionId) => {
+          const db = await import("/src/db.js");
+          const original = (await db.getAllExamQuestions()).find(
+            (record) => record.id === originalQuestionId
+          );
+          if (!original) throw new Error("Original exam question disappeared.");
+          return db.saveExamQuestion({
+            id: "mixed-scheduler-exam-question",
+            prompt: "State how ATP hydrolysis supports active transport.",
+            markScheme: "ATP hydrolysis releases energy for the transport protein.",
+            totalMarks: 2,
+            captureExposure: "unseen",
+            context: { ...original.context, questionNumber: "5" },
+            provenance: original.provenance
+          });
+        }""",
+        arg=question_id
+    )
+    await page.locator("#schedulerSubject").wait_for(state="visible", timeout=10_000)
+    await page.locator("#schedulerActivities").select_option("mixed")
+    await page.locator("#schedulerExamMode").select_option("coverage")
+    await page.locator("#schedulerTopicIds").fill("membranes")
+    await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
+    await page.locator("#schedulerAvailable").fill("25")
+    await page.locator("#schedulerTarget").fill("10")
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        timeout=15_000
+    )
+    mixed_sessions = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions.filter((record) => record.status === "ready")
+            .sort((left, right) => Number(left.createdAt) - Number(right.createdAt));
+        }"""
+    )
+    assert mixed_sessions, mixed_sessions
+    mixed_activities = {
+        item["activity"]
+        for session in mixed_sessions
+        for item in session["items"]
+    }
+    assert "memory" in mixed_activities, mixed_sessions
+    assert "exam-question" in mixed_activities, mixed_sessions
+    assert any(
+        item["targetId"] == "mixed-preview-biology-card"
+        for session in mixed_sessions for item in session["items"]
+    ), mixed_sessions
+    assert any(
+        item["targetId"] == mixed_question["id"]
+        for session in mixed_sessions for item in session["items"]
+    ), mixed_sessions
+
+    for planned_session in mixed_sessions:
+        session_id = planned_session["id"]
+        resume_selector = (
+            '#schedulerSavedSessions [data-action="resume"][data-session-id="'
+            + session_id + '"]'
+        )
+        await page.locator(resume_selector).click()
+        await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
+
+        while True:
+            current = await page.evaluate(
+                """async (id) => {
+                  const db = await import("/src/db.js");
+                  const session = await db.getLearningSession(id);
+                  return {
+                    status: session?.status,
+                    firstPassCount: (session?.items || []).filter((item) => item.firstPass).length,
+                    item: session?.items.find((item) => !item.firstPass) || null
+                  };
+                }""",
+                arg=session_id
+            )
+            if current["status"] != "active" or current["item"] is None:
+                break
+
+            item = current["item"]
+            await page.locator('#schedulerRunner [data-action="open-activity"]').click()
+            if item["activity"] == "memory":
+                await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
+                await page.locator("#flashcard").click()
+                await page.locator("#gradeEasyBtn").wait_for(state="visible", timeout=10_000)
+                await page.locator("#gradeEasyBtn").click()
+                await page.locator("#returnToSchedulerBtn").click()
+            else:
+                await page.locator("#eqAttemptForm").wait_for(state="visible", timeout=15_000)
+                await page.locator('#eqAttemptForm textarea[name="responseText"]').fill(
+                    "ATP hydrolysis releases energy used by the transport protein."
+                )
+                await page.locator("#eqAwardedMarks").fill("2")
+                await page.locator("#eqAvailableMarks").fill("2")
+                await page.locator("#eqConfidence").select_option("0.75")
+                await page.locator('#eqAttemptForm button[type="submit"]').click()
+                await page.get_by_text("2 / 2 marks · 100%").wait_for(
+                    state="visible", timeout=15_000
+                )
+                await page.locator("#eqReturnScheduler").click()
+
+            await page.locator(
+                '#schedulerRunner [data-action="record-first-pass"]'
+            ).wait_for(state="visible", timeout=15_000)
+            await page.locator(
+                '#schedulerRunner [data-action="record-first-pass"]'
+            ).click()
+            await page.wait_for_function(
+                """async ({ id, previousCount }) => {
+                  const db = await import("/src/db.js");
+                  const session = await db.getLearningSession(id);
+                  const count = (session?.items || []).filter((item) => item.firstPass).length;
+                  return count > previousCount || session?.status === "completed";
+                }""",
+                arg={"id": session_id, "previousCount": current["firstPassCount"]},
+                timeout=15_000
+            )
+
+        completed_session = await page.evaluate(
+            """async (id) => {
+              const db = await import("/src/db.js");
+              return db.getLearningSession(id);
+            }""",
+            arg=session_id
+        )
+        assert completed_session["status"] == "completed", completed_session
+        assert all(
+            item["firstPass"]["outcome"] == "correct"
+            for item in completed_session["items"]
+        ), completed_session
+
+    mixed_evidence = await page.evaluate(
+        """async (sessionIds) => {
+          const db = await import("/src/db.js");
+          const memory = await db.getAllLearningEvidence();
+          const exam = await db.getAllExamQuestionAttempts();
+          return {
+            memory: memory.filter((row) =>
+              sessionIds.includes(row.sessionId) &&
+              row.target?.id === "mixed-preview-biology-card"
+            ),
+            exam: exam.filter((row) =>
+              sessionIds.includes(row.sessionId) &&
+              row.target?.id === "mixed-scheduler-exam-question"
+            )
+          };
+        }""",
+        arg=[session["id"] for session in mixed_sessions]
+    )
+    assert len(mixed_evidence["memory"]) == 1, mixed_evidence
+    assert len(mixed_evidence["exam"]) == 1, mixed_evidence
     assert not browser_errors, browser_errors
     print("PASS: exam attempts retain marks and confidence and complete Scheduler sessions end-to-end")
     print("PASS: audit export includes marks, parts and confidence but omits written responses")
