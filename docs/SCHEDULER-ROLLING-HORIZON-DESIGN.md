@@ -376,7 +376,7 @@ The store is account-workspace isolated and participates in the generic sync out
 
 Scheduler now persists the revision before saving per-session records, keeps only compact revision references in LearningSession contexts, and loads history from the standalone store. After saving, the currently displayed revision history updates immediately. The UI can therefore show revisions with no session rows.
 
-The manifest validator now enforces required metadata, positive safe-integer policy versions (nullable availability version), stable unique session/item identities, no intersection between session-assigned/deferred/unestimated item states, unique unestimated IDs, valid horizon dates, valid clock slots contained within one confirmed free interval, and no overlapping same-day slots. Snapshot detachment covers nested slot provenance and nested day-plan availability/workload/provenance.
+The manifest validator now enforces required metadata, positive safe-integer policy versions (nullable availability version), stable unique session/item identities, no placed-session/deferred-item collision, no session-assigned/unestimated-item collision, no deferred/unestimated-item collision (while retaining the valid unplaced-session + deferred-summary representation), unique unestimated IDs, valid horizon dates, valid clock slots contained within one confirmed free interval, and no overlapping same-day slots. Snapshot detachment covers nested slot provenance and nested day-plan availability/workload/provenance.
 
 Verification and integration:
 - The dedicated storage suite covers no-session persistence, eight concurrent same-workspace writes, workspace isolation, outbox creation, immutable IDs and backup replacement.
