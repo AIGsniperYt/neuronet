@@ -11,7 +11,7 @@ import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
-import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave } from "./schedulerReplanTriggerPolicy.js";
+import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave, isSchedulerRemoteSourceRefresh } from "./schedulerReplanTriggerPolicy.js";
 import { createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
@@ -241,6 +241,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     currentSessionId: null,
     latestPlan: null,
     pendingReplanTriggers: [],
+    remoteSourceRefreshPending: false,
+    refreshingRemoteSources: false,
     expectedInitialSessionSaveIds: new Set(),
     replanTriggerSequence: 0,
     buildingPlan: false,
@@ -395,8 +397,33 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.replanBuild) el.replanBuild.disabled = state.buildingPlan || !visible;
   }
 
+  async function refreshReplanAfterRemoteSync() {
+    if (state.disposed) return;
+    state.remoteSourceRefreshPending = true;
+    if (state.buildingPlan || state.refreshingRemoteSources) return;
+
+    state.refreshingRemoteSources = true;
+    try {
+      while (state.remoteSourceRefreshPending && !state.disposed && !state.buildingPlan) {
+        state.remoteSourceRefreshPending = false;
+        await loadData();
+      }
+    } catch (error) {
+      setStatus("Scheduler could not refresh source evidence after cloud sync: " + error.message, true);
+    } finally {
+      state.refreshingRemoteSources = false;
+      if (state.remoteSourceRefreshPending && !state.buildingPlan && !state.disposed) {
+        void refreshReplanAfterRemoteSync();
+      }
+    }
+  }
+
   function handleSchedulerDBChange(event) {
     if (state.disposed) return;
+    if (isSchedulerRemoteSourceRefresh(event?.detail)) {
+      void refreshReplanAfterRemoteSync();
+      return;
+    }
     let trigger;
     try {
       trigger = classifySchedulerReplanTrigger(event?.detail ?? null);
@@ -438,6 +465,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.expectedInitialSessionSaveIds.clear();
       if (el.build) el.build.disabled = previousBuildButtonDisabled;
       renderReplanNotice();
+      if (state.remoteSourceRefreshPending) await refreshReplanAfterRemoteSync();
     }
   }
 
