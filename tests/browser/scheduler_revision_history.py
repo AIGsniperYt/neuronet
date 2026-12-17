@@ -171,7 +171,7 @@ async def test_scheduler_revision_history(browser, base_url):
     assert json.dumps(by_id[previous["id"]], sort_keys=True) == previous_json_before
 
     # trigger another build to create a new revision
-    await build_plan(page, subject_id=seeded["studySubjectId"], activities="memory-only", available="30", target="30")
+    await build_plan(page, subject_id=seeded["subjectId"], activities="memory-only", available="30", target="30")
     after_third = await get_revisions(page)
     by_id3 = {r["id"]: r for r in after_third["revisions"]}
     assert previous["id"] in by_id3
