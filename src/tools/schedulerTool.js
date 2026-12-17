@@ -1344,7 +1344,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (plan.candidateCounts.unestimated) parts.push(plan.candidateCounts.unestimated + " without an estimate");
     if (plan.candidateCounts.todoEssentialSignals) {
       parts.push(plan.candidateCounts.todoEssentialSignals +
-        " urgent high-importance Todo obligation(s) shown as unestimated essentials; not timed");
+        " Todo task signal(s) assessed against the essential floor; " +
+        plan.candidateCounts.todoEssentialUnestimated +
+        " remain essential but unestimated, and none are timed");
     }
     if (plan.candidateCounts.commitmentOccurrencesDueToday) {
       parts.push(plan.candidateCounts.commitmentOccurrencesDueToday +
