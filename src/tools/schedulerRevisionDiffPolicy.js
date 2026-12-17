@@ -100,11 +100,13 @@ function samePlacement(previous, current) {
 }
 
 function classifyChange(previous, current) {
-  if (!previous) return "added";
   if (!current) return "removed";
-  if (samePlacement(previous, current)) return "retained";
+  // Deferred/unestimated are meaningful outcomes even when an item first
+  // appears in the revision; they are not ordinary additions.
   if (current.status === "deferred") return "deferred";
   if (current.status === "unestimated") return "unestimated";
+  if (!previous) return "added";
+  if (samePlacement(previous, current)) return "retained";
   if (["deferred", "unestimated"].includes(previous.status)) return "reintroduced";
   return "moved";
 }
