@@ -34,6 +34,7 @@ import { run as runSchedulerAvailabilityPolicy } from "./schedulerAvailabilityPo
 import { run as runSchedulerSessionPlacementPolicy } from "./schedulerSessionPlacementPolicy.mjs";
 import { run as runSchedulerHorizonPlanningPolicy } from "./schedulerHorizonPlanningPolicy.mjs";
 import { run as runSchedulerPlanRevisionManifest } from "./schedulerPlanRevisionManifest.test.mjs";
+import { run as runSchedulerRevisionReservationPolicy } from "./schedulerRevisionReservationPolicy.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -103,6 +104,7 @@ async function main() {
     { name: "schedulerSessionPlacementPolicy", fn: runSchedulerSessionPlacementPolicy },
     { name: "schedulerHorizonPlanningPolicy", fn: runSchedulerHorizonPlanningPolicy },
     { name: "schedulerPlanRevisionManifest", fn: runSchedulerPlanRevisionManifest },
+    { name: "schedulerRevisionReservationPolicy", fn: runSchedulerRevisionReservationPolicy },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
