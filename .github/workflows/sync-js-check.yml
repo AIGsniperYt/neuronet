@@ -10,6 +10,7 @@ on:
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
+      - "src/tools/schedulerTool.js"
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
