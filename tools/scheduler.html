@@ -206,6 +206,15 @@
   <section class="scheduler-panel" id="schedulerPlanPanel" hidden>
     <h2>Prepared micro-sessions</h2>
     <div id="schedulerPlanSummary" class="scheduler-summary"></div>
+    <section id="schedulerRevisionDiff" class="scheduler-revision-diff" hidden>
+      <h3>Changes since the previous plan</h3>
+      <p id="schedulerRevisionDiffSummary" class="scheduler-note"></p>
+      <p id="schedulerRevisionDiffScope" class="scheduler-note" hidden></p>
+      <details>
+        <summary>Review item-by-item changes</summary>
+        <div id="schedulerRevisionDiffItems" class="scheduler-session-list"></div>
+      </details>
+    </section>
     <div id="schedulerPlanList" class="scheduler-session-list"></div>
   </section>
 
