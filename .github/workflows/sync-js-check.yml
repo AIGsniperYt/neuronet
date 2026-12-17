@@ -135,6 +135,7 @@ jobs:
           node --input-type=module --check < tests/schedulerSessionPlacementPolicy.mjs
           node --input-type=module --check < src/tools/schedulerHorizonPlanningPolicy.js
           node --input-type=module --check < src/tools/schedulerRevisionReservationPolicy.js
+          node --input-type=module --check < src/tools/schedulerReplanTriggerPolicy.js
           node --input-type=module --check < tests/schedulerHorizonPlanningPolicy.mjs
           node --input-type=module --check < tests/schedulerPlanRevisionManifest.test.mjs
           node --input-type=module --check < src/tools/schedulerTodoFinishPolicy.js
