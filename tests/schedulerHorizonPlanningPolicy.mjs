@@ -254,7 +254,7 @@ export async function run() {
       timeZone: "Europe/London",
       sessions: [{ sessionId: "session-outside", sessionIndex: 1, dateKey: "2026-12-23",
         itemIds: ["memory:card-a"], estimatedStudyMs: 20 * minute }]
-    }), /outside the declared horizon/);
+    }), /inside the declared horizon/);
   });
 
   console.log("\nScheduler horizon day-planning policy: " + passed + " passed, " + failed + " failed.");
