@@ -313,50 +313,6 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await seed_account(page, base_url, account_id, TOKEN_A)
     await page.goto(base_url + "/")
     await assert_ready(page, account_id)
-    # This journey verifies persisted session execution, not the learner's
-    # availability preferences. Give the synthetic account explicit windows
-    # so the rolling-horizon planner is deterministic on every CI weekday.
-    availability_saved = await page.evaluate(
-        """async () => {
-          const db = await import("/src/db.js");
-          const profile = await db.getLearnerProfile();
-          const saved = await db.saveLearnerProfile({
-            ...(profile?.profile || {}),
-            schedulerAvailability: {
-              timeZone: "UTC",
-              weeklyWindows: Array.from({ length: 7 }, (_, weekday) => ({
-                id: "browser-e2e-window-" + weekday,
-                weekday,
-                startTime: "00:00",
-                endTime: "23:59"
-              })),
-              fixedEvents: []
-            }
-          });
-          return {
-            database: db.getCurrentDBName(),
-            windows: saved.profile?.schedulerAvailability?.weeklyWindows?.length || 0
-          };
-        }"""
-    )
-    assert availability_saved["windows"] == 7, availability_saved
-    # The Scheduler snapshots availability during tool initialisation.
-    # Reload so the test exercises the same persisted profile a returning
-    # learner would see, rather than mutating storage behind a live UI.
-    await page.reload()
-    await assert_ready(page, account_id)
-    availability_reloaded = await page.evaluate(
-        """async () => {
-          const db = await import("/src/db.js");
-          const profile = await db.getLearnerProfile();
-          return {
-            database: db.getCurrentDBName(),
-            windows: profile?.profile?.schedulerAvailability?.weeklyWindows?.length || 0
-          };
-        }"""
-    )
-    assert availability_reloaded["windows"] == 7, availability_reloaded
-
     subject = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
@@ -819,9 +775,32 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
               learnerProfile: {}
             });
           }
-          return { id: biology.id, key: biology.key, analysisId: analysis.id };
+          const profile = await db.getLearnerProfile();
+          const savedProfile = await db.saveLearnerProfile({
+            ...(profile?.profile || {}),
+            schedulerAvailability: {
+              timeZone: "UTC",
+              weeklyWindows: Array.from({ length: 7 }, (_, weekday) => ({
+                id: "browser-e2e-window-" + weekday,
+                weekday,
+                startTime: "00:00",
+                endTime: "23:59"
+              })),
+              fixedEvents: []
+            }
+          });
+          return {
+            id: biology.id,
+            key: biology.key,
+            analysisId: analysis.id,
+            availabilityWindows: savedProfile.profile?.schedulerAvailability?.weeklyWindows?.length || 0
+          };
         }"""
     )
+    assert subject["availabilityWindows"] == 7, subject
+    # Reinitialise the Scheduler from the persisted learner profile.
+    await page.reload()
+    await assert_ready(page, account_id)
 
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
