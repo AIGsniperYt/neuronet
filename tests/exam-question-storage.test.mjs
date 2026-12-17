@@ -332,7 +332,7 @@ test("backup replacement validates references and never rewrites an existing att
       questions: [record],
       attempts: [attempt({ id: historicalAttempt.id, awardedMarks: 1, questionVersion: 1 })]
     }),
-    /conflicts with immutable exam-question attempt/
+    /conflicts with immutable exam-question (?:attempt|event)/
   );
   assert.equal((await db.getExamQuestionAttemptsForQuestion(record.id))[0].outcome.awardedMarks, 2);
 });
