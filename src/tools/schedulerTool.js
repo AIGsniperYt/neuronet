@@ -812,7 +812,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<article class="scheduler-session-card"><div class="scheduler-session-head"><strong>Work preserved from earlier revisions</strong>' +
         '<span class="scheduler-chip">No duplicate scheduling</span></div>' +
         reservationRows +
-        '<div class="scheduler-note">Ready work in this horizon, active or paused sessions, and completed work scheduled in this horizon are not silently replaced by a new plan. Stopped sessions release their items to the existing future-obligation flow. A ready session remains reserved even after its suggested slot passes, until the learner starts or stops it.</div></article>'
+        '<div class="scheduler-note">Ready work in this horizon, active or paused sessions, and completed work scheduled in this horizon are not silently replaced by a new plan. Stopped sessions release their items to the existing future-obligation flow. A ready session remains reserved even after its suggested slot passes. It stays available in saved sessions until stopped; completion preserves its history, and it can become eligible again after leaving the current horizon.</div></article>'
       );
     }
     const envelope = plan.workloadEnvelope;
