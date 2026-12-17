@@ -27,6 +27,7 @@ assert.equal(db.DB_VERSION, 25);
 
 function revision(revisionNumber, overrides = {}) {
   return {
+    schemaVersion: 1,
     id: "revision-" + revisionNumber,
     seriesKey: "scheduler:biology:both:mixed",
     revisionNumber,
