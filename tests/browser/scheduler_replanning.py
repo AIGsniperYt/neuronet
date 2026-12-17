@@ -14,6 +14,49 @@ from account_lifecycle import (
 )
 
 
+async def assert_replan_rebuilds_immutably(page, expected_reason):
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(expected_reason)
+    await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
+
+    before = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          return {
+            ids: revisions.map((item) => item.id),
+            snapshots: Object.fromEntries(revisions.map((item) => [item.id, JSON.stringify(item)])),
+            count: revisions.length
+          };
+        }"""
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30_000)
+    after = await page.evaluate(
+        """async (before) => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.slice().sort((left, right) =>
+            Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+            Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
+          )[0];
+          return {
+            count: revisions.length,
+            oldRevisionsUnchanged: before.ids.every((id) => {
+              const current = revisions.find((item) => item.id === id);
+              return current && JSON.stringify(current) === before.snapshots[id];
+            }),
+            triggerReasons: (latest?.replanTriggers || []).map((item) => item.reason)
+          };
+        }""",
+        before
+    )
+    assert after["count"] == before["count"] + 1, after
+    assert after["oldRevisionsUnchanged"], after
+    assert expected_reason in after["triggerReasons"], after
+
+
 async def test_scheduler_replan_prompt(browser, base_url):
     account_id = "browser-e2e-scheduler-replan"
     backend = BackendMock({
@@ -139,6 +182,209 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert rebuilt["count"] == 2, rebuilt
     assert rebuilt["previousId"] == seeded["revisionId"], rebuilt
     assert "A Todo task, checklist or deadline changed." in rebuilt["currentTriggerReasons"], rebuilt
+
+    # LearningSession outcome changes are canonical Scheduler sources. Exercise
+    # first-pass failure, repair failure/success, and a stopped missed session
+    # through the real lifecycle and IndexedDB persistence APIs.
+    session_seed = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const now = Date.now();
+          let session = lifecycle.createLearningSession({
+            id: "browser-replan-outcome-session",
+            planId: "browser-replan-outcome-plan",
+            planSession: {
+              index: 0,
+              items: [
+                {
+                  id: "memory:replan-card-a",
+                  activity: "memory",
+                  kind: "flashcard",
+                  estimatedDurationMs: 60_000,
+                  priorityScore: 0.8
+                },
+                {
+                  id: "memory:replan-card-b",
+                  activity: "memory",
+                  kind: "flashcard",
+                  estimatedDurationMs: 60_000,
+                  priorityScore: 0.7
+                }
+              ]
+            },
+            context: { subjectId, subjectKey: "Biology" },
+            now
+          });
+          session = lifecycle.startLearningSession(session, { now: now + 1 });
+          session = lifecycle.recordFirstPassOutcome(session, {
+            itemId: "memory:replan-card-a",
+            outcome: "incorrect",
+            confidence: 0.2,
+            uncertainty: 0.8,
+            now: now + 2,
+            random: () => 0
+          });
+          await db.saveLearningSession(session);
+          return {
+            id: session.id,
+            status: session.status,
+            phase: session.phase,
+            firstPassOutcome: session.items[0].firstPass?.outcome
+          };
+        }""",
+        seeded["subjectId"]
+    )
+    assert session_seed["status"] == "active", session_seed
+    assert session_seed["phase"] == "first-pass", session_seed
+    assert session_seed["firstPassOutcome"] == "incorrect", session_seed
+    await assert_replan_rebuilds_immutably(
+        page,
+        "A learning session changed or produced a new outcome."
+    )
+
+    second_pass = await page.evaluate(
+        """async (sessionId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const session = await db.getLearningSession(sessionId);
+          const next = lifecycle.recordFirstPassOutcome(session, {
+            itemId: "memory:replan-card-b",
+            outcome: "partial",
+            confidence: 0.45,
+            uncertainty: 0.55,
+            needsRepair: true,
+            reason: "Learner requested a targeted follow-up.",
+            now: Date.now() + 1,
+            random: () => 0
+          });
+          await db.saveLearningSession(next);
+          return {
+            status: next.status,
+            phase: next.phase,
+            repairQueue: next.repairQueue.slice()
+          };
+        }""",
+        session_seed["id"]
+    )
+    assert second_pass["status"] == "active", second_pass
+    assert second_pass["phase"] == "repair-sweep", second_pass
+    assert len(second_pass["repairQueue"]) == 2, second_pass
+    await assert_replan_rebuilds_immutably(
+        page,
+        "A learning session changed or produced a new outcome."
+    )
+
+    failed_repair = await page.evaluate(
+        """async (sessionId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const session = await db.getLearningSession(sessionId);
+          const itemId = session.repairQueue[session.repairCursor];
+          const next = lifecycle.recordRepairOutcome(session, {
+            itemId,
+            succeeded: false,
+            reason: "The learner judged this repair still unresolved.",
+            now: Date.now() + 1
+          });
+          await db.saveLearningSession(next);
+          return {
+            status: next.status,
+            repairCursor: next.repairCursor,
+            futureObligations: next.futureObligations.map((item) => ({
+              itemId: item.itemId,
+              reason: item.reason
+            }))
+          };
+        }""",
+        session_seed["id"]
+    )
+    assert failed_repair["status"] == "active", failed_repair
+    assert failed_repair["repairCursor"] == 1, failed_repair
+    assert len(failed_repair["futureObligations"]) == 1, failed_repair
+    assert failed_repair["futureObligations"][0]["reason"] == "in-session-repair-limit-reached", failed_repair
+    await assert_replan_rebuilds_immutably(
+        page,
+        "A learning session changed or produced a new outcome."
+    )
+
+    successful_repair = await page.evaluate(
+        """async (sessionId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const session = await db.getLearningSession(sessionId);
+          const itemId = session.repairQueue[session.repairCursor];
+          const next = lifecycle.recordRepairOutcome(session, {
+            itemId,
+            succeeded: true,
+            reason: "The learner judged this repair resolved for now.",
+            now: Date.now() + 1
+          });
+          await db.saveLearningSession(next);
+          return {
+            status: next.status,
+            phase: next.phase,
+            futureObligations: next.futureObligations.map((item) => ({
+              itemId: item.itemId,
+              reason: item.reason
+            }))
+          };
+        }""",
+        session_seed["id"]
+    )
+    assert successful_repair["status"] == "completed", successful_repair
+    assert successful_repair["phase"] == "completed", successful_repair
+    assert len(successful_repair["futureObligations"]) == 1, successful_repair
+    await assert_replan_rebuilds_immutably(
+        page,
+        "A learning session changed or produced a new outcome."
+    )
+
+    missed_session = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const now = Date.now();
+          let session = lifecycle.createLearningSession({
+            id: "browser-replan-missed-session",
+            planId: "browser-replan-missed-plan",
+            planSession: {
+              index: 1,
+              items: [{
+                id: "memory:missed-session-card",
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.5
+              }]
+            },
+            context: { subjectId, subjectKey: "Biology" },
+            now
+          });
+          session = lifecycle.startLearningSession(session, { now: now + 1 });
+          session = lifecycle.stopLearningSession(session, {
+            reason: "learner-stopped",
+            now: now + 2
+          });
+          await db.saveLearningSession(session);
+          return {
+            status: session.status,
+            futureObligations: session.futureObligations.map((item) => ({
+              itemId: item.itemId,
+              reason: item.reason
+            }))
+          };
+        }""",
+        seeded["subjectId"]
+    )
+    assert missed_session["status"] == "stopped", missed_session
+    assert len(missed_session["futureObligations"]) == 1, missed_session
+    assert missed_session["futureObligations"][0]["reason"] == "first-pass-not-completed", missed_session
+    await assert_replan_rebuilds_immutably(
+        page,
+        "A learning session changed or produced a new outcome."
+    )
+    print("PASS: failed, partial, repaired and missed LearningSession outcomes trigger immutable replanning")
 
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
