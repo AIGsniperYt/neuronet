@@ -38,6 +38,7 @@ import { run as runSchedulerRevisionReservationPolicy } from "./schedulerRevisio
 import { run as runSchedulerReplanTriggerPolicy } from "./schedulerReplanTriggerPolicy.mjs";
 import { run as runSchedulerSourceWatermarkPolicy } from "./schedulerSourceWatermarkPolicy.mjs";
 import { run as runSchedulerSourceWatermarkMateriality } from "./schedulerSourceWatermarkMateriality.mjs";
+import { run as runSchedulerRevisionDiffPolicy } from "./schedulerRevisionDiffPolicy.mjs";
 import { run as runSchedulerHorizonScenarioMatrix } from "./schedulerHorizonScenarioMatrix.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
@@ -112,6 +113,7 @@ async function main() {
     { name: "schedulerReplanTriggerPolicy", fn: runSchedulerReplanTriggerPolicy },
     { name: "schedulerSourceWatermarkPolicy", fn: runSchedulerSourceWatermarkPolicy },
     { name: "schedulerSourceWatermarkMateriality", fn: runSchedulerSourceWatermarkMateriality },
+    { name: "schedulerRevisionDiffPolicy", fn: runSchedulerRevisionDiffPolicy },
     { name: "schedulerHorizonScenarioMatrix", fn: runSchedulerHorizonScenarioMatrix },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
