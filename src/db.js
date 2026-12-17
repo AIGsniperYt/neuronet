@@ -6016,6 +6016,7 @@ export function replaceExamQuestionData({ questions = [], attempts = [], marking
         attemptCount: attemptRows.length,
         markingRevisionCount: revisionRows.length,
         changedQuestionCount: new Set(changedQuestionIds).size,
+        changedAttemptCount: new Set(changedEventIds).size,
         changedAttemptEventCount: new Set(changedEventIds).size
       });
     };

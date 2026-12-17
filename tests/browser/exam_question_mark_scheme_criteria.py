@@ -58,9 +58,11 @@ async def main():
               await initExamQuestionTool({
                 getAllExamQuestions: db.getAllExamQuestions,
                 getAllExamQuestionAttempts: db.getAllExamQuestionAttempts,
+                getAllExamQuestionMarkingRevisions: db.getAllExamQuestionMarkingRevisions,
                 saveExamQuestion: db.saveExamQuestion,
                 archiveExamQuestion: db.archiveExamQuestion,
                 persistExamQuestionAttempt: db.persistExamQuestionAttempt,
+                persistExamQuestionMarkingRevision: db.persistExamQuestionMarkingRevision,
                 getSubjects: db.getSubjects,
                 getDueCardsForDeck: async () => [],
                 getDueAnalysisNodesForSubject: async () => [],
