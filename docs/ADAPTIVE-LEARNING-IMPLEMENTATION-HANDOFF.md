@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — stopped sessions and atomic Memory evidence writes now trigger distinct Scheduler replans; exact-head CI passed
+**Last updated:** 17 December 2026 — stopped sessions, Memory evidence, fixed-event mutations and trusted Todo deadline edits now have live replan acceptance
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,17 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — stopped sessions and Memory evidence produce distinct stale-plan reasons
+## Latest checkpoint — trusted Todo deadline edits trigger immutable replanning
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test head:** `a3a62284ad960ef68036b7c0705bd38a72996e92` on `test/memory-policy-regression-baseline`; the current branch/PR head `9f8830634b148f36922cb254bd16bfab720459c2` adds only the test README documentation for this slice. Frontend PR #24 remains open/draft/unmerged.
+- **Trusted deadline browser acceptance:** `tests/browser/scheduler_source_watermark.py` edits the due date of an existing canonical Todo while Scheduler is open. The task's ID and count remain stable; the due-date metadata fingerprint changes; Scheduler shows **“A Todo task, checklist or deadline changed.”**; and only an explicit rebuild appends a new revision. The prior immutable revision and its task fingerprint remain unchanged.
+- **Adjacent source acceptance now covered in the same browser flow:** Todo creation while Scheduler is closed; remote Todo sync while open; Timer cross-tab history; unrelated learner-profile preferences ignored; weekly availability window changes; confirmed fixed-event add/reschedule/removal; and the trusted due-date edit above. The account-lifecycle script separately verifies a real session stop and successful Memory evidence each trigger their own reasoned prompt/rebuild.
+- **Exact-head verification:** frontend workflow [#50004149857](https://github.com/AIGsniperYt/neuronet/actions/runs/50004149857) passed at application/test head `a3a62284ad960ef68036b7c0705bd38a72996e92`: **1,356 assertions, 0 failures**; IndexedDB **94/94**; horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan trigger **13/13**; source watermark **8/8**; all six authenticated browser scripts passed. Qt workflow [#50004149959](https://github.com/AIGsniperYt/neuronet/actions/runs/50004149959) passed Debian package builds on Ubuntu 24.04 and 26.04.
+- **Remaining:** trusted deadline clearing/retirement, future obligation creation and missed/failed/repaired session outcomes still need dedicated real-browser reason assertions. Keep the append-only revision contract and learner-confirmed rebuild action.
+
+## Previous checkpoint — stopped sessions and Memory evidence produce distinct stale-plan reasons
 
 **Checkpoint date:** 17 December 2026.
 
