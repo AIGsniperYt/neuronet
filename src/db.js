@@ -5188,10 +5188,16 @@ export function persistMemoryAttempt({ targetKind, targetRecord, evidence, learn
           : collection === "quotes"
             ? "upsert-quote"
             : "upsert";
-        // One notification represents the atomic attempt transaction. The
-        // target store identifies a sync-relevant mutation; profile/evidence
-        // outbox rows were written in the same transaction.
+        // The transaction commits multiple canonical source records. Emit
+        // one scoped notification for the target projection and one for the
+        // immutable evidence record so Scheduler and other subscribers can
+        // distinguish review-state changes from new learning evidence.
         emitDBChange({ type, store: collection, ids: [targetRecord.id] });
+        emitDBChange({
+          type: "upsert-learning-evidence",
+          store: "learningEvidence",
+          ids: [evidence.id]
+        });
       }
       resolve({ duplicate, targetRecord, profileRecord, evidence });
     };
