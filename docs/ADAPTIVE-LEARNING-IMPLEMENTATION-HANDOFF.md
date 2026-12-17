@@ -453,3 +453,11 @@ Implemented and integrated a conservative essential-work classifier before the d
 This original requirement has since progressed into the Tasks implementation described in the previous checkpoint: canonical parent-owned checklist children; automatic child-attributed interval capture after explicit Start; pause/resume as separate intervals; raw elapsed duration separated from learner-confirmed/adjusted duration; interruption/reload recovery; append-only transition events; and a robust estimator that abstains on sparse, mismatched or inconsistent evidence. The Tasks surface also provides restrained, date-urgency-ordered small-finish suggestions when all remaining children have reliable estimates.
 
 Remaining gaps are not the original flat-task design: direct storage/reopen/outbox and real-browser checklist acceptance are implemented and verified; automatic idle/focus diagnosis is not implemented and must not be approximated with keystroke/screen surveillance; anomaly prompting remains learner-confirmation-first; and Task-to-Scheduler placement/importance integration remains future work. The aggregate Timer adapter is still not a source of task attribution.
+
+
+## 17 December 2026 — multi-dimension obligation integrity
+
+- Fixed a real information-loss case in `learningTargetObligationPolicy.js`: one canonical practice item linked to the same target in multiple dimensions still creates one executable obligation, but now retains every sorted dimension and every corresponding link ID. The singular dimension is not falsely set to whichever link happened to be visited first; it remains unknown when the mapping is genuinely multi-dimensional unless the trigger explicitly identifies one dimension.
+- Added regression assertions for a shared exam question linked to two targets and two dimensions on one target. Each target retains its own obligation; the multi-dimensional target has one obligation with both dimensions and both link IDs.
+- This advances the ledger's overlapping-dimension lifecycle requirement. It does not claim isolated part execution or alter canonical evidence.
+- Validation is pending on the updated integration head; do not mark the ledger complete until focused, full and browser checks pass.
