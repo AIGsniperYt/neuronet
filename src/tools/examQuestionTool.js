@@ -22,6 +22,21 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   if (!root) return;
 
   const $ = (id) => root.querySelector("#" + id);
+  const returnToScheduler = $("eqReturnScheduler");
+  if (returnToScheduler) {
+    returnToScheduler.hidden = !context.sessionId;
+    if (context.sessionId) {
+      returnToScheduler.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: {
+            tool: "scheduler",
+            subject: context.subject,
+            sessionId: context.sessionId
+          }
+        }));
+      });
+    }
+  }
   const el = {
     count: $("eqCount"),
     search: $("eqSearch"),
