@@ -1025,7 +1025,7 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
     await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerRunner")).to_be_visible()
     await expect(page.locator("#schedulerRunner")).to_contain_text(
-        "scheduler-deleted-target-session"
+        "Biology · Micro-session 0"
     )
     await expect(page.locator(
         '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-card"]'
