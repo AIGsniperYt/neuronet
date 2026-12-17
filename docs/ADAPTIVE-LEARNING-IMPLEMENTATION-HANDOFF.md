@@ -1,6 +1,6 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — live session outcomes now trigger reasoned Scheduler replanning; exact-head frontend/browser and Qt CI passed
+**Last updated:** 17 December 2026 — confirmed fixed-event and session-outcome changes now trigger reasoned Scheduler replanning; exact-head CI passed
 **Repository:** `AIGsniperYt/neuronet`  
 **Working branch:** `test/memory-policy-regression-baseline`  
 **Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
@@ -10,7 +10,17 @@
 
 This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
 
-## Latest checkpoint — real LearningSession outcomes trigger Scheduler replanning
+## Latest checkpoint — confirmed fixed-event changes trigger immutable replanning
+
+**Checkpoint date:** 17 December 2026.
+
+- **Application/test head:** `b92ab4895a7d70eb03e2eacb3a73c183ab4215d5` on `test/memory-policy-regression-baseline`; frontend PR #24 remains open/draft/unmerged.
+- **Fixed-event browser acceptance:** `tests/browser/scheduler_source_watermark.py` now adds a real learner-entered, confirmed fixed event for tomorrow inside a declared permitted weekly window. While Scheduler remains open, the learner-profile source watermark changes, the explicit rebuild notice appears, and the learner can append a new immutable revision. The test verifies the earlier revision and fingerprint remain unchanged, the new revision records the availability-change reason, and the stale notice clears after the rebuild.
+- **Earlier replanning coverage remains:** mounted LearningSession first-pass outcomes; local off-screen and remote-synced Todo changes; cross-tab Timer history updates; profile preference no-churn; and recurring availability-window edits all pass in the same browser scenario set.
+- **Exact-head verification:** frontend workflow [#50002394214](https://github.com/AIGsniperYt/neuronet/actions/runs/50002394214) passed at head `b92ab4895a7d70eb03e2eacb3a73c183ab4215d5`: **1,356 assertions, 0 failures**; IndexedDB recovery/storage **94/94**; horizon matrix **5/5**; manifest adversarial **25/25**; revision reservation **9/9**; replan trigger **13/13**; source watermark **8/8**; all six authenticated browser scripts passed. Qt workflow [#50002394282](https://github.com/AIGsniperYt/neuronet/actions/runs/50002394282) passed Debian package builds on Ubuntu 24.04 and 26.04.
+- **Remaining:** add comparable live browser coverage for fixed-event edits/removals, stopped/missed/repaired sessions, trusted deadlines and obligation creation/retirement. Keep source watermarks redacted, replan triggers reasoned and prior revisions append-only.
+
+## Previous checkpoint — real LearningSession outcomes trigger Scheduler replanning
 
 **Checkpoint date:** 17 December 2026.
 
