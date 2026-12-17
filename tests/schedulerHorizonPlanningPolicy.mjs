@@ -54,6 +54,8 @@ export async function run() {
     assert.deepEqual(result.entries.map((x) => [x.session.index, x.session.scheduledDateKey, x.session.items[0].id]), [
       [4, "2026-12-17", "memory:a"], [5, "2026-12-18", "memory:b"]
     ]);
+    assert.deepEqual(result.dayPlans[0].dayPlan.horizonExcludedItemIds, ["memory:today"]);
+    assert.ok(result.dayPlans[1].dayPlan.horizonExcludedItemIds.includes("memory:a"));
   });
 
   check("unknown, blocked and zero-availability dates are not passed to a planner", () => {
