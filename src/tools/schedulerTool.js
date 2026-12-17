@@ -2325,6 +2325,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       revisionNumber: revisionManifest.revisionNumber,
       createdAt: revisionManifest.createdAt
     } : null;
+    plan.revisionReservations = revisionManifest?.revisionReservations || revisionReservations;
     const manifestAnchorSessionId = sessionSaveEntries[0]?.sessionId || null;
     const saved = [];
     for (const saveEntry of sessionSaveEntries) {
