@@ -26,7 +26,17 @@ The report prints:
 
 ## Results
 
-Pending the first CI run on this benchmark commit. The test emits exact deterministic values in the workflow log; copy those values here after validation.
+First CI run passed on 17 December 2026 (workflow run [#50128269608](https://github.com/AIGsniperYt/neuronet/actions/runs/50128269608)).
+
+| Measure | Experimental model | Fixed 3-day half-life | Empirical pooled |
+|---|---:|---:|---:|
+| Brier score (lower) | 0.2372 | 0.2350 | **0.2075** |
+| Mean absolute error (lower) | 0.4374 | 0.4284 | **0.4114** |
+| Calibration-in-the-large gap (lower) | 0.0547 | 0.0577 | **0.0153** |
+
+The fixture produced 72 rolling-origin forecasts. The model returned forecasts for 69 (95.8% coverage); all three approaches were scored on the same 69 paired rows. The benchmark's seven assertions passed, alongside the existing retention prediction, calibration-history and session-adapter suites.
+
+**Interpretation:** on this synthetic fixture, the experimental model did not beat either simple baseline. The empirical baseline performed best on all three reported measures. This is a useful warning against assuming that a more sophisticated survival fit is automatically better. It is not evidence that the empirical baseline is better for real learners: the fixture is small, synthetic and deliberately structured, and the 1 / 0.5 / 0 outcome mapping is provisional.
 
 ## Scope and limitations
 
