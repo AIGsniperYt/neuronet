@@ -452,6 +452,7 @@ export function resolveLearningTargetPriorities({
     : new Map();
   const candidatesByTarget = new Map([...graph.targetsById.keys()].map((id) => [id, []]));
   let unmappedCandidateCount = 0;
+  const unmappedCandidateIds = new Set();
 
   for (const candidate of candidates) {
     const matchedLinks = getLinksForCandidate(graph, candidate);
@@ -470,7 +471,6 @@ export function resolveLearningTargetPriorities({
   }
 
   const decisions = [];
-  const unmappedCandidateIds = new Set();
   const inactiveTargetCount = [...graph.targetsById.values()]
     .filter((target) => target.status !== "active").length;
 
