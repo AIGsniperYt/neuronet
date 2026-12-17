@@ -721,7 +721,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
             day.dateKey === latest.todayDateKey
           ) || latest?.dayPlans?.[0] || {};
           return {
-            unresolvedCount: planned[0]?.context?.planning?.futureObligationSummary?.unresolved?.length ?? 0,
+            unresolvedCount: (today.futureObligationSummary?.unresolved || []).length,
             candidatePresent: planned.some((session) =>
               (session.items || []).some((item) =>
                 item.id === "exam-question:future-obligation-exam-question"
