@@ -101,12 +101,16 @@ function samePlacement(previous, current) {
 
 function classifyChange(previous, current) {
   if (!current) return "removed";
-  // Deferred/unestimated are meaningful outcomes even when an item first
-  // appears in the revision; they are not ordinary additions.
+  // First-time deferrals/unestimated work have their own outcome categories,
+  // while unchanged records in those categories remain retained.
+  if (!previous) {
+    if (current.status === "deferred") return "deferred";
+    if (current.status === "unestimated") return "unestimated";
+    return "added";
+  }
+  if (samePlacement(previous, current)) return "retained";
   if (current.status === "deferred") return "deferred";
   if (current.status === "unestimated") return "unestimated";
-  if (!previous) return "added";
-  if (samePlacement(previous, current)) return "retained";
   if (["deferred", "unestimated"].includes(previous.status)) return "reintroduced";
   return "moved";
 }
