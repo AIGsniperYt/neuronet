@@ -669,6 +669,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     # one unseen exam question must be planned and completed through the same
     # finite-session controller, even if allocation places them in separate
     # prepared sessions.
+    await page.locator('.tool-btn[data-tool="exam"]').click()
+    await page.locator("#eqCount").wait_for(state="visible", timeout=15_000)
     mixed_question = await page.evaluate(
         """async (originalQuestionId) => {
           const db = await import("/src/db.js");
@@ -688,7 +690,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         }""",
         arg=question_id
     )
-    await page.locator("#schedulerSubject").wait_for(state="visible", timeout=10_000)
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerActivities").select_option("mixed")
     await page.locator("#schedulerExamMode").select_option("coverage")
     await page.locator("#schedulerTopicIds").fill("membranes")
