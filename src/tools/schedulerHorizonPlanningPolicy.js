@@ -418,10 +418,16 @@ export function createSchedulerPlanRevisionManifest({
     };
   });
 
+  const placedItemIds = new Set(normalizedSessions
+    .filter((entry) => entry.slot)
+    .flatMap((entry) => entry.itemIds));
   const deferredItemIds = new Set();
   for (const entry of normalizedDeferred) {
     for (const itemId of entry.itemIds) {
-      if (seenItemIds.has(itemId)) {
+      // An unplaced session can legitimately be represented both as a
+      // deferred session record and in the plan-wide deferred-work summary.
+      // A placed session cannot simultaneously be deferred.
+      if (placedItemIds.has(itemId)) {
         throw new RangeError("A revision cannot mark an assigned session item as deferred: " + itemId);
       }
       deferredItemIds.add(itemId);
