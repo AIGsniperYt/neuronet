@@ -2869,10 +2869,17 @@ export async function initMemoryTool(deps, context = {}) {
     // focus ID is not merely a first-card preference in this mode: unrelated
     // cards must not leak into the Scheduler's finite session or be graded
     // under its session ID.
-    const schedulerScopedItem = Boolean(contextSessionId && focusCardId);
+    // A Scheduler context must fail closed. If its exact target is missing,
+    // never widen the activity into the learner's full subject queue.
+    const schedulerScopedItem = Boolean(contextSessionId);
     const allCards = schedulerScopedItem
-      ? suppliedCards.filter((card) => String(card.record?.id || card.id) === String(focusCardId))
+      ? (focusCardId
+          ? suppliedCards.filter((card) => String(card.record?.id || card.id) === String(focusCardId))
+          : [])
       : suppliedCards;
+    if (schedulerScopedItem && !focusCardId) {
+      setStatus("The Scheduler activity has no target. Return to Scheduler and refresh the session.", true);
+    }
     window.__neuronetMemoryQueueDebug = {
       schedulerSessionId: contextSessionId || null,
       focusCardId: focusCardId || null,
