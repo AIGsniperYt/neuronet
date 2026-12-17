@@ -23,7 +23,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 24);
+assert.equal(db.DB_VERSION, 25);
 
 function session(overrides = {}) {
   return {
