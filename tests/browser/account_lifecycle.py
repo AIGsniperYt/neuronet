@@ -692,6 +692,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     )
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("mixed")
     await page.locator("#schedulerExamMode").select_option("coverage")
     await page.locator("#schedulerTopicIds").fill("membranes")
