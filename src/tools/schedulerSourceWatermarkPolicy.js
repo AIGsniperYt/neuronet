@@ -24,6 +24,9 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
 ]);
 
 const CONTENT_KEYS = new Set([
+  // Mutation timestamps alone do not change Scheduler decisions. The dedicated
+  // source projections below retain timestamps only where recency is a real input.
+  "updatedAt",
   "text", "content", "body", "title", "name", "prompt", "front", "back",
   "answer", "answerText", "question", "questionText", "stem",
   "markScheme", "markSchemeText", "notes", "description", "explanation",
@@ -71,7 +74,6 @@ function projectSession(session) {
     status: String(session?.status || ""),
     phase: String(session?.phase || ""),
     createdAt: Number(session?.createdAt) || 0,
-    updatedAt: Number(session?.updatedAt) || 0,
     startedAt: Number(session?.startedAt) || null,
     completedAt: Number(session?.completedAt) || null,
     currentItemId: session?.currentItemId == null ? null : String(session.currentItemId),
@@ -127,13 +129,14 @@ function projectTask(record) {
   return {
     id: String(record?.id || ""),
     done,
+    subjectId: String(record?.subjectId || ""),
+    subject: String(record?.subject || ""),
     // Completed tasks still contribute confirmed effort samples to other open
     // tasks, but their old deadline and importance no longer affect selection.
     ...(done ? {} : {
+      createdAt: Number(record?.createdAt) || 0,
       dueDate: String(record?.dueDate || ""),
-      importance: normalizeTaskImportanceForWatermark(record?.importance),
-      subjectId: String(record?.subjectId || ""),
-      subject: String(record?.subject || "")
+      importance: normalizeTaskImportanceForWatermark(record?.importance)
     }),
     checklist: checklist.map((item) => ({
       id: String(item?.id || ""),
@@ -150,11 +153,11 @@ function projectTask(record) {
         .map((event) => ({
           type: safePolicyCode(event?.type),
           localDate: String(event?.localDate || ""),
-          at: Number(event?.at) || 0
+          at: Number(event?.at) || 0,
+          deferredUntil: String(event?.deferredUntil || ""),
+          completedChildIds: (Array.isArray(event?.completedChildIds) ? event.completedChildIds : [])
+            .map((id) => String(id || "")).filter(Boolean).sort()
         }))
-        .sort((left, right) =>
-          left.at - right.at || String(left.type || "").localeCompare(String(right.type || ""))
-        )
   };
 }
 
