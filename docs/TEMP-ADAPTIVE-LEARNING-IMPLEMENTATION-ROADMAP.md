@@ -36,7 +36,7 @@ The shared target/action resolver controls mixed-session candidate order on this
 2. **Rolling-horizon Scheduler:** Step A source adapters and Step B native timezone-aware availability/fixed-event contracts are implemented. Step C now independently rebuilds future-day Memory/Exam candidates and daily workload envelopes using the existing shared priority/selection policies, excludes earlier horizon assignments, places complete sessions into confirmed free windows and persists detached revision manifests on saved LearningSessions. The manifest records per-date source/candidate/workload/availability/slot/deferral/policy provenance and is append-only. Still open: durable revisions for plans with no saved LearningSession anchor, cross-revision reservation/atomicity, automatic evidence/constraint-triggered replanning, trusted assessment dates and typed prerequisites. Todo/Commitments remain date-level unless they supply authored time/duration; Timer and Mindmap remain advisory.
 3. **Exam practice and shared targets:** canonical questions, attempts, marks/confidence and Learning Targets mappings are implemented. The shared target/action resolver now controls mixed-session order on the draft feature branch, with explicit candidate-level factor scoping and deterministic best-match handling for multi-target items. Its weights are provisional; broader coverage/priority simulations, longer histories, custom assessment manifests, external/full-paper attempts and isolated question-part repair remain.
 4. **Retention validation:** an experimental predictor/calibration loop is integrated but does not change live SRS; baseline/alternative-model comparison and longitudinal validation remain.
-5. **Cloud integration and release:** frontend PR #24 and backend PR #10 carry the paired sixteen-collection contract; both remain drafts and live cross-device acceptance is outstanding.
+5. **Cloud integration and release:** frontend PR #24 and backend PR #10 carry the paired seventeen-collection contract; both remain drafts and live cross-device acceptance is outstanding.
 
 **Overall objective:** turn the original sophisticated, deterministic, explainable learning-system theory into a coherent, working and empirically evaluated NeuroNet algorithm. The five workstreams are the route to that objective, not separate product destinations. Keep runtime decisions deterministic and inspectable, tune meaningful parameters through bounded simulations and evidence, and reserve structural model changes for deliberate, versioned design work.
 **Foundation chapter disposition:** the exam-evidence + Scheduler v1 foundation, shared targets, first lifecycle-obligation bridge and Step A read-only cross-tool source snapshot are verified. The preliminary daily envelope now has essential-first packing for explicitly labelled essential and carried-forward work. Full essential classification, complete workload inputs/uncertainty, diminishing-return and recovery simulation, the full rolling planner, validated unified priority, validated retention, benchmark/evaluation workbench and full vision remain unfinished.
@@ -701,8 +701,8 @@ This is a central original algorithmic objective; it must not be displaced indef
 - [x] Establish the product requirement: one shared learning objective across practice formats; exam questions are the default format, while Memory prompts provide supporting practice.
 - [x] Define stable learning-target records, canonical practice references, explicit many-to-many links, part/version-aware question references, native evidence adapters and deterministic lookup.
 - [x] Add read-only mapping candidates from explicit exam question/part topic and skill IDs, plus Memory subject/deck/tag/graph context. All remain unconfirmed; no target is auto-created and no association is inferred.
-- [x] Persist confirmed targets and practice links in account-owned IndexedDB stores; add indexes, CRUD, reference validation, atomic target/link deletion, backup replacement, JSON export/import, workspace isolation and sync outbox operations. Database schema is DB_VERSION 24 / export SCHEMA_VERSION 15.
-- [x] Add paired Worker allowlist support for `learningTargets` and `learningTargetLinks` in backend draft PR #10, taking the intended coordinated release to sixteen collections; live cloud acceptance remains outstanding.
+- [x] Persist confirmed targets and practice links in account-owned IndexedDB stores; add indexes, CRUD, reference validation, atomic target/link deletion, backup replacement, JSON export/import, workspace isolation and sync outbox operations. Database schema is DB_VERSION 24 / export SCHEMA_VERSION 16.
+- [x] Add paired Worker allowlist support for `learningTargets` and `learningTargetLinks` in backend draft PR #10, taking the intended coordinated release to seventeen collections; live cloud acceptance remains outstanding.
 - [x] Build the user-facing Learning Targets tool to create/archive targets and explicitly link canonical Memory items or whole exam questions/question parts; metadata remains a clue, not an automatic association.
 - [x] Build an on-demand, read-only target evidence projection with dimension-specific observations and native Memory/exam semantics; question-level and part-level marks remain separate, confidence/timing/provenance are retained, and null dimensions remain unassigned.
 - [x] Connect the source-native target evidence projection to the versioned target/action resolver; initially run it in diagnostic mode and save factor explanations, evidence signals, recommended action and alternatives. The diagnostic-only mode was superseded by the operational ordering slice described below.
@@ -1215,36 +1215,51 @@ The prior code head `303fa9ccfd5fca16a695ed5fff8e653b02244c96` passed frontend w
 
 The release boundary is unchanged: frontend PR #24 remains open/draft, backend PR #10 remains separate/draft, main is untouched, and there is no deployment or live cloud round-trip.
 
-## 2026-12-17 — date-specific rolling plans and immutable revision snapshots
+## 2026-12-17 — standalone Scheduler plan revisions and adversarial integrity
 
-**Verified application/test head:** `34f7f53445abccdeab5168da1acf1387c8f94066` on `test/memory-policy-regression-baseline` (frontend draft PR #24).
+**Application/test code head:** `f195554147c582c7b28c3ec5b49a52df62e717f5` on `test/memory-policy-regression-baseline`, frontend draft PR #24. Frontend workflow #49989739669 and Qt workflow #49989739549 were still running at this checkpoint; do not claim a green frontend exact-head result until those runs complete. Backend PR #10 workflow #49989600098 passed on `4c7bbb558c8465372a179be86cbeef02ea3bf57f`.
 
 ### Date-specific future-day planning
 
-`buildSchedulerHorizonDayPlans()` now invokes the established mixed-learning planner independently for each later declared date. Each date receives its own local date, hard available minutes, date-filtered source snapshot and the learner's existing evidence/history. It reuses the shared target/action resolver, Memory and Exam selectors, essential/recommended/stretch workload envelope and micro-session allocator. It does not create a second future-only priority system.
+`buildSchedulerHorizonDayPlans()` calls the established mixed-learning planner independently for each later declared date. Every day receives its own local date, explicit hard availability, date-filtered source snapshot and existing learner evidence/history. It reuses the shared target/action priority resolver, Memory and Exam selectors, essential/recommended/stretch envelope and micro-session allocator. Earlier assigned item IDs are excluded; items are reserved only after a valid placement. Unknown/blocked/no-time dates remain explicit, and unplaceable work can remain eligible on a later date.
 
-Item IDs assigned earlier in the same horizon are excluded from later dates. Items are reserved only when a complete session obtains a valid clock slot; an unplaceable session remains eligible for a later date. Unknown, blocked and zero-permitted-time days are preserved explicitly rather than treated as a confirmed empty calendar.
+### Standalone plan revision store
 
-### Revision manifest and execution history
+The old LearningSession-anchor limitation is resolved. The first-class `schedulerPlanRevisions` IndexedDB store owns whole-plan snapshots, including empty, deferred-only and unestimated-only plans. Schema version is 16 and IndexedDB version is 25.
 
-Scheduler creates a detached, versioned manifest containing per-date candidate counts, source summaries, selected/excluded/deferred/unestimated item IDs, workload bands and targets, availability/free-interval snapshots, each saved session's ID/date/items/duration/slot/deferral, date summaries and policy versions. The first saved LearningSession stores the full manifest in its append-only planning context; sibling sessions retain a compact reference. The existing LearningSession store/outbox is reused, and the Scheduler displays recent revision history.
+The store is account-workspace isolated and provides list/get/append plus explicit backup replacement/clear paths. Existing revision IDs cannot be rewritten. Backup replacement rejects duplicate IDs or duplicate series/revision-number pairs and queues tombstones/upserts for removed/restored records. Dataset export/import includes the store.
 
-Manifest validation covers duplicate session IDs/indexes, repeated item assignments, stable IDs, date/horizon validity, timezone and metadata, positive/full-duration slots, confirmed-window containment, slot/deferral exclusivity, non-overlapping same-day slots and snapshot detachment.
+`saveSchedulerPlanRevision(seriesKey, builder)` allocates the next sequence number and appends the snapshot in one read/write transaction. A unique `[seriesKey, revisionNumber]` index adds another guard. This is atomic across tabs/runs sharing one local IndexedDB workspace; it does not solve simultaneous revision creation on separate devices before sync.
 
-### Reviewed agent packet #40
+The store is in the frontend generic sync outbox and remote pull/replacement machinery. Backend draft PR #10 has the matching Worker allowlist entry and generic upsert/replacement tests. The paired draft contract is 17 collections (11 currently deployed + 6 feature-branch additions); the live `main` service still has 11 until both PRs are approved, merged and deployed.
 
-PR #40 supplied a test-only 16-case adversarial manifest suite. Its branch was based on an older manifest builder where overlapping slots were accepted. The current active branch already rejects cross-session overlap; the integrated test now includes a valid confirmed availability snapshot and expects the exact overlap error. The test file was manually integrated and registered in `tests/run.mjs` / frontend CI. PR #40 was not merged. The prior #36–#39 packets remain completed through integration, not stale-branch merges.
+Scheduler persists the full manifest in the standalone store and keeps only compact references in LearningSession context. Revision history is read from the dedicated store and updates immediately after a save, whether or not sessions were created.
 
-### Exact-head verification
+### Manifest integrity and agent tests
 
-- Frontend workflow #49986608220: **1,299 assertions passed, 0 failed**.
-- IndexedDB recovery/cross-tab and sync tests: **84/84**.
-- Browser acceptance: account/Scheduler, Learning Targets and Tasks checklist timing all passed.
-- Focused policy suites: horizon planning **15/15**, adversarial manifest **16/16**, session placement **16/16**, daily workload scenario matrix **17/17**, reactivation obligations **16/16**.
-- Qt workflow #49986608213: Ubuntu 24.04 and 26.04 package builds passed.
+The manifest builder now checks required strings and metadata, positive safe-integer policy versions (nullable availability version), unique session/item identity, in-horizon dates, full estimated slot duration, one confirmed free interval, same-day non-overlap and disjoint scheduled/deferred/unestimated item dispositions. Nested slot provenance and day-plan availability/workload/provenance snapshots are detached from caller mutation.
+
+The revision-manifest adversarial suite has 22 checks. The horizon callback suite has 25 checks. The standalone IndexedDB revision-storage suite covers:
+- empty/deferred-only persistence with no LearningSession;
+- eight concurrent same-workspace writes receiving distinct revision numbers;
+- account-workspace isolation and sync outbox upsert;
+- immutable revision IDs and duplicate series/revision rejection; and
+- explicit backup replacement/restore.
+
+The frontend workflow's `node --test tests/*.test.mjs` step includes this storage suite. The custom `tests/run.mjs` runner continues to cover pure policies and the integrated Scheduler scenarios.
+
+Agent PR #43 (issue #42) and PR #44 (issue #41) were reviewed and integrated manually on the latest feature branch; their PRs/issues were closed as completed through integration elsewhere, not declined. PR #40 was handled the same way. None of these stale agent branches was merged.
+
+### PR and release hygiene
+
+Only frontend draft PR #24 and companion backend draft PR #10 remain open. Agent PRs #40, #43 and #44 and the earlier #36–#39 packets are closed as completed through integration. Three no-longer-needed agent branches are candidates for owner-approved deletion: `agent/revision-manifest-adversarial-tests`, `agent/issue-41-horizon-callback-boundaries` and `agent/issue-42-revision-manifest-boundaries`. Do not delete those branches without owner approval. Historical feature/version branches should be reviewed individually; names alone are not evidence that they are safe to remove.
 
 ### Remaining rolling-planner work
 
-The manifest is anchored to a saved LearningSession. A plan that creates no LearningSession (deferred-only/unestimated-only/empty) is not yet durably recorded; do not make a fake empty session to solve this. Define a proper plan-revision persistence owner with backup/export, restore, account isolation and sync semantics. Also outstanding: automatic evidence/availability/deadline-triggered replanning, cross-revision reservation of active/completed sessions, concurrency-safe revision numbering, trusted assessment-date contracts and typed/directed prerequisites.
+1. Add cross-revision reservation so new plans preserve active/completed work from earlier revisions and explain material moves/removals.
+2. Define conflict handling for revisions created simultaneously on separate devices; local IndexedDB numbering is atomic only within one workspace.
+3. Add event-triggered replanning for meaningful learning outcomes, failed/repaired/stopped/missed work, availability/fixed-event changes, trusted deadlines and learner overrides.
+4. Add trusted assessment-date contracts and typed/directed prerequisite semantics.
+5. Expand horizon/browser validation across DST, overnight/weekend windows, competing deadlines, missed sessions, changing capacity and revision stability.
 
-**Next implementation order:** durable no-session revision storage and cross-revision reservation/atomicity first; event-driven replanning second. Keep older revision snapshots immutable and preserve active/completed work.
+The release boundary is unchanged: frontend PR #24 and backend PR #10 remain open/draft/unmerged, `main` is untouched, and no deployment or live cloud round-trip is claimed.
