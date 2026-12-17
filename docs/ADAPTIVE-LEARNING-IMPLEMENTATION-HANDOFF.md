@@ -461,3 +461,11 @@ Remaining gaps are not the original flat-task design: direct storage/reopen/outb
 - Added regression assertions for a shared exam question linked to two targets and two dimensions on one target. Each target retains its own obligation; the multi-dimensional target has one obligation with both dimensions and both link IDs.
 - This advances the ledger's overlapping-dimension lifecycle requirement. It does not claim isolated part execution or alter canonical evidence.
 - Validation is pending on the updated integration head; do not mark the ledger complete until focused, full and browser checks pass.
+
+
+## 17 December 2026 — coverage-breadth ranking slice (validation pending)
+
+- Added a standalone deterministic diminishing-returns policy for already-prioritised practice candidates. It balances discretionary work across explicit question-topic groups, falling back to explicit learning-target groups; it does not infer groups from tags or titles.
+- Essential, learner-selected and carried-forward work is protected. A multi-topic candidate counts towards each explicit group it covers. Base and adjusted scores plus factor/group provenance are retained in the Scheduler candidate decision trace.
+- Added focused policy tests and an integrated mixed-session scenario intended to demonstrate that a large topic's second candidate yields to a first candidate from another topic when base priorities are comparable.
+- The factor is provisional. Full zero-dependency and browser/Qt workflows are still running/fixing; do not mark this slice complete until the exact integration head passes and the simulation results are reviewed.
