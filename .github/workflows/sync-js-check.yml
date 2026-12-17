@@ -26,6 +26,7 @@ on:
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/schedulerSourceWatermarkPolicy.js"
       - "src/tools/learningTargetModel.js"
       - "src/tools/learningTargetEvidence.js"
       - "src/tools/learningTargetPriorityPolicy.js"
@@ -138,6 +139,7 @@ jobs:
           node --input-type=module --check < src/tools/schedulerRevisionReservationPolicy.js
           node --input-type=module --check < src/tools/schedulerReplanTriggerPolicy.js
           node --input-type=module --check < src/tools/schedulerSourceWatermarkPolicy.js
+          node --input-type=module --check < tests/schedulerSourceWatermarkMateriality.mjs
           node --input-type=module --check < tests/schedulerHorizonPlanningPolicy.mjs
           node --input-type=module --check < tests/schedulerPlanRevisionManifest.test.mjs
           node --input-type=module --check < src/tools/schedulerTodoFinishPolicy.js
