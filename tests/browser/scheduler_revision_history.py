@@ -84,24 +84,15 @@ async def test_scheduler_revision_history(browser, base_url):
     seeded = await page.evaluate(
         """async () => {
           const db = await import('/src/db.js');
-          const emptySubject = await db.addSubject({ name: 'Empty Subject', level: 'A-level' });
-          const studySubject = await db.addSubject({ name: 'Biology', level: 'A-level' });
-          await db.addCard({
-            id: 'rev-card-1',
-            front: 'What is osmosis?',
-            back: 'Net movement of water across a partially permeable membrane.',
-            deck: studySubject.key,
-            tags: ['osmosis'],
-            meta: { nextReview: 0, U: 0.2, S: 0.2, D: 1.5, reviewCount: 1, recentGrades: ['again'] }
-          });
-          return { emptySubjectId: emptySubject.id, studySubjectId: studySubject.id };
+          const subject = await db.addSubject({ name: 'Biology', level: 'A-level' });
+          return { subjectId: subject.id, subjectKey: subject.key };
         }"""
     )
 
     await open_scheduler(page)
 
     # 1) Empty/no-session build creates standalone immutable revision (no fabricated LearningSession anchor).
-    await build_plan(page, subject_id=seeded["emptySubjectId"], activities="memory-only", available="20", target="20")
+    await build_plan(page, subject_id=seeded["subjectId"], activities="memory-only", available="20", target="20")
     snap1 = await get_revisions(page)
     assert snap1["missing"] is False, "scheduler revision store API missing"
     revisions = snap1["revisions"]
@@ -112,9 +103,26 @@ async def test_scheduler_revision_history(browser, base_url):
     # No LearningSession should be fabricated as an anchor for an empty/no-session revision.
     assert sessions_after_empty == [], sessions_after_empty
 
+    # Add the canonical practice item only after the empty revision is saved.
+    # Both revisions now belong to the same planning series/subject.
+    await page.evaluate(
+        """async (deck) => {
+          const db = await import('/src/db.js');
+          await db.addCard({
+            id: 'rev-card-1',
+            front: 'What is osmosis?',
+            back: 'Net movement of water across a partially permeable membrane.',
+            deck,
+            tags: ['osmosis'],
+            meta: { nextReview: 0, U: 0.2, S: 0.2, D: 1.5, reviewCount: 1, recentGrades: ['again'] }
+          });
+        }""",
+        seeded["subjectKey"],
+    )
+
     # 2) A plan with at least one session creates a revision whose session IDs correspond exactly
     # to saved LearningSession records and whose session contexts reference the same revision ID/number.
-    status = await build_plan(page, subject_id=seeded["studySubjectId"], activities="memory-only", available="30", target="30")
+    status = await build_plan(page, subject_id=seeded["subjectId"], activities="memory-only", available="30", target="30")
     snap2 = await get_revisions(page)
     revisions2 = snap2["revisions"]
     assert len(revisions2) >= 2, f"expected second revision after study build, got {revisions2}\nstatus={status}"
