@@ -335,6 +335,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
           });
         }"""
     )
+    # The Scheduler snapshots availability during tool initialisation.
+    # Reload so the test exercises the same persisted profile a returning
+    # learner would see, rather than mutating storage behind a live UI.
+    await page.reload()
+    await assert_ready(page, account_id)
 
     subject = await page.evaluate(
         """async () => {
