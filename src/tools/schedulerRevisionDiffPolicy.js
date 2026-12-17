@@ -176,11 +176,13 @@ export function diffSchedulerPlanRevisions(previousRevision, currentRevision) {
     hasPreviousRevision: true,
     previousRevision: {
       id: text(previous.id),
-      revisionNumber: Number(previous.revisionNumber) || null
+      revisionNumber: Number(previous.revisionNumber) || null,
+      timeZone: text(previous.timeZone) || "UTC"
     },
     currentRevision: {
       id: text(current.id),
-      revisionNumber: Number(current.revisionNumber) || null
+      revisionNumber: Number(current.revisionNumber) || null,
+      timeZone: text(current.timeZone) || "UTC"
     },
     scopeChanges: compareRevisionScope(previous, current),
     counts,
