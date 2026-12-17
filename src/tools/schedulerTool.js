@@ -1143,7 +1143,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const sections = order.map((action) => {
       const rows = changes.filter((entry) => entry.action === action);
       if (!rows.length) return "";
-      const visibleRows = rows.slice(0, 12).map((entry) => {
+      const visibleCount = Math.min(rows.length, 12);
+      const visibleRows = rows.slice(0, visibleCount).map((entry) => {
         const label = escapeHtml(revisionDiffItemLabel(entry.itemId));
         let detail = "";
         if (action === "moved") {
@@ -1161,8 +1162,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         return '<div class="scheduler-note"><strong>' + label + '</strong>' +
           (detail ? " · " + escapeHtml(detail) : "") + "</div>";
       }).join("");
-      const remainder = rows.length > visibleRows.length
-        ? '<div class="scheduler-note">' + (rows.length - visibleRows.length) +
+      const remainder = rows.length > visibleCount
+        ? '<div class="scheduler-note">' + (rows.length - visibleCount) +
           " more item(s)</div>"
         : "";
       return '<section class="scheduler-revision-diff-group"><strong>' +
