@@ -343,15 +343,15 @@ export async function run() {
     assert.equal(manifest.dayPlans[0].provenance.nested.keep, true);
   });
 
-  check("scheduled, deferred and unestimated item assignments cannot overlap", () => {
+  check("placed, deferred and unestimated item dispositions are consistent", () => {
     const startAt = Date.parse("2026-12-17T09:00:00Z");
     const endAt = Date.parse("2026-12-17T09:20:00Z");
-    const scheduled = [session({
+    const placed = [session({
       slot: { startAt, endAt, windowSourceIds: ["window-a"] },
       itemIds: ["memory:card-a"]
     })];
     const placedBase = base({
-      sessions: scheduled,
+      sessions: placed,
       dayPlans: [{
         dateKey: "2026-12-17",
         availability: {
@@ -373,6 +373,15 @@ export async function run() {
       deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-b"], reason: "not-placed" }],
       unestimated: [{ id: "memory:card-b", activity: "memory" }]
     })), /cannot be both deferred and unestimated/);
+
+    // A not-yet-placed session is intentionally retained with its deferral
+    // details and also represented in the plan-wide deferred-work summary.
+    const deferredSession = createSchedulerPlanRevisionManifest(base({
+      sessions: [session({ slot: null, deferral: { reason: "no-contiguous-window-long-enough" } })],
+      deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-a"], reason: "no-contiguous-window-long-enough" }]
+    }));
+    assert.equal(deferredSession.sessions[0].slot, null);
+    assert.equal(deferredSession.deferred[0].itemIds[0], "memory:card-a");
   });
 
 
