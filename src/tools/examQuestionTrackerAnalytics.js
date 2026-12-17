@@ -8,28 +8,29 @@ function compareAttempts(left, right) {
   return left.occurredAt - right.occurredAt || left.id.localeCompare(right.id);
 }
 
-function latestRevisionForAttempt(attempt, revisions) {
+function revisionsForAttempt(attempt, revisions) {
   const attemptId = String(attempt?.id || "").trim();
   const questionId = attempt?.target?.kind === "exam-question"
     ? String(attempt.target.id || "").trim()
     : "";
   const questionVersion = Number(attempt?.questionVersion);
-  if (!attemptId || !questionId || !Number.isSafeInteger(questionVersion)) return null;
+  if (!attemptId || !questionId || !Number.isSafeInteger(questionVersion)) return [];
 
-  const matching = revisions.filter((revision) =>
+  return revisions.filter((revision) =>
     String(revision?.correctsAttemptId || "") === attemptId &&
     revision?.target?.kind === "exam-question" &&
     String(revision.target.id || "") === questionId &&
     Number(revision.questionVersion) === questionVersion &&
     Number.isSafeInteger(Number(revision.revisionNumber)) &&
-    Number(revision.revisionNumber) > 0
-  );
-  matching.sort((left, right) =>
+    Number(revision.revisionNumber) > 0 &&
+    validNonNegative(revision?.outcome?.awardedMarks) !== null &&
+    validNonNegative(revision?.outcome?.availableMarks) > 0 &&
+    validNonNegative(revision?.outcome?.awardedMarks) <= validNonNegative(revision?.outcome?.availableMarks)
+  ).sort((left, right) =>
     Number(left.revisionNumber) - Number(right.revisionNumber) ||
     Number(left.occurredAt || 0) - Number(right.occurredAt || 0) ||
     String(left.id || "").localeCompare(String(right.id || ""))
   );
-  return matching[matching.length - 1] || null;
 }
 
 function attemptProjection(attempt, revision = null, revisionCount = 0) {
@@ -189,8 +190,8 @@ export function buildExamQuestionTrackerAnalytics({
       : "";
     if (!id || !activeIds.has(questionId) || seenAttemptIds.has(id)) continue;
     seenAttemptIds.add(id);
-    const revisions = revisionsByAttempt.get(id) || [];
-    const revision = latestRevisionForAttempt(attempt, revisions);
+    const revisions = revisionsForAttempt(attempt, revisionsByAttempt.get(id) || []);
+    const revision = revisions[revisions.length - 1] || null;
     attemptsByQuestion.get(questionId).push(
       attemptProjection(attempt, revision, revisions.length)
     );
