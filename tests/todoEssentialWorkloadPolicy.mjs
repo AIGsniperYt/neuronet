@@ -36,7 +36,7 @@ export async function run() {
       task("today"),
       task("late", { dueDate: "2026-12-14", dueState: "overdue", importance: "4" })
     ]);
-    assert.equal(result.policyVersion, 1);
+    assert.equal(result.policyVersion, 2);
     assert.equal(result.sourceTaskCount, 2);
     assert.equal(result.candidateCount, 2);
     assert.deepEqual(result.candidates.map((item) => item.sourceId), ["late", "today"]);
