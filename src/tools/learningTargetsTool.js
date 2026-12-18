@@ -683,7 +683,7 @@ export async function initLearningTargetsTool(deps = {}) {
     try {
       await deletePracticeTargetLink(button.dataset.removeLink);
       await reload();
-      setStatus("Practice link removed. Canonical content and attempt history were left untouched.");
+      setStatus("Link removed; the original practice item and its history remain in the shared workspace.");
     } catch (error) {
       setStatus(error?.message || "Unable to remove the practice link.", true);
     }
