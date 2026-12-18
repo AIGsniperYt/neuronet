@@ -66,6 +66,13 @@ export const LOST_MARK_REASON_CODES = Object.freeze({
   T: "Imprecise terminology"
 });
 const LOST_MARK_REASON_CODE_SET = new Set(Object.keys(LOST_MARK_REASON_CODES));
+function normalizeLostMarkReasonCodes(value, field) {
+  if (!Array.isArray(value)) return [];
+  const codes = value.map(String).map((code) => code.trim()).filter(Boolean);
+  const invalid = codes.find((code) => !LOST_MARK_REASON_CODE_SET.has(code));
+  if (invalid) throw new TypeError(field + " contains unsupported reason code: " + invalid);
+  return [...new Set(codes)];
+}
 
 function normalizeCriterionOutcome(outcome, index) {
   if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
@@ -114,9 +121,7 @@ function normalizePart(part, index) {
     lostMarkReasons: Array.isArray(part.lostMarkReasons)
       ? [...new Set(part.lostMarkReasons.map(String).map(s => s.trim()).filter(Boolean))]
       : [],
-    lostMarkReasonCodes: Array.isArray(part.lostMarkReasonCodes)
-      ? [...new Set(part.lostMarkReasonCodes.map(String).map(s => s.trim()).filter(code => LOST_MARK_REASON_CODE_SET.has(code)))]
-      : [],
+    lostMarkReasonCodes: normalizeLostMarkReasonCodes(part.lostMarkReasonCodes, "parts[" + index + "].lostMarkReasonCodes"),
     lostMarkReasonNote: boundedText(part.lostMarkReasonNote, "parts[" + index + "].lostMarkReasonNote", 1000)
   };
 }
@@ -204,6 +209,8 @@ export function createExamQuestionAttemptEvidence({
   availableMarks = null,
   parts = [],
   criterionOutcomes = [],
+  lostMarkReasonCodes = [],
+  lostMarkReasonNote = "",
   markingStatus = "unmarked",
   markingSource = "unknown",
   responseText = "",
@@ -275,6 +282,8 @@ export function createExamQuestionAttemptEvidence({
     },
     parts: normalizedParts,
     criterionOutcomes: normalizedCriterionOutcomes,
+    lostMarkReasonCodes: normalizeLostMarkReasonCodes(lostMarkReasonCodes, "lostMarkReasonCodes"),
+    lostMarkReasonNote: boundedText(lostMarkReasonNote, "lostMarkReasonNote", 1000),
     responseText: boundedText(responseText, "responseText", 16000),
     reviewNotes: boundedText(reviewNotes, "reviewNotes", 4000),
     context: {
