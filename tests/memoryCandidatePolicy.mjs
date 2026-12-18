@@ -5,6 +5,7 @@ import {
   createRetentionCalibrationState,
   createRetentionPrediction
 } from "../src/tools/retentionCalibrationPolicy.js";
+import { rebuildRetentionCalibrationStates } from "../src/tools/retentionCalibrationHistory.js";
 
 let passed = 0;
 let failed = 0;
@@ -134,6 +135,7 @@ export async function run() {
     const subjectId = "biology";
     const evidence = retentionHistory(target.id);
     let calibrationState = createRetentionCalibrationState({ target });
+    const calibrationEvents = [];
     let previousPrediction = createRetentionPrediction({
       id: "calibration-integration-pending-0",
       target,
@@ -178,10 +180,23 @@ export async function run() {
       );
       assert.ok(transition.retentionEvaluation.predictionError < 0,
         "a failed retrieval must show that recall was overestimated");
+      calibrationEvents.push({
+        type: "first-pass-outcome-recorded",
+        at: occurredAt,
+        retentionEvaluation: transition.retentionEvaluation,
+        retentionCalibrationOptions: transition.retentionCalibrationOptions,
+        retentionCalibrationUpdate: transition.retentionCalibrationUpdate
+      });
       calibrationState = transition.calibrationState;
       previousPrediction = transition.retentionPrediction;
     }
 
+    const replay = rebuildRetentionCalibrationStates([{ id: "calibration-integration-session", events: calibrationEvents }]);
+    const schedulerCalibrationState = replay.states.get("card:" + target.id);
+    assert.equal(replay.diagnostics.replayedEvaluations, 3);
+    assert.equal(replay.diagnostics.snapshotMismatches.length, 0);
+    assert.equal(schedulerCalibrationState.intervalMultiplier, calibrationState.intervalMultiplier);
+    assert.equal(schedulerCalibrationState.effectiveObservationCount, calibrationState.effectiveObservationCount);
     assert.equal(calibrationState.effectiveObservationCount, 3);
     assert.ok(calibrationState.intervalMultiplier < 1,
       "repeated overestimated recall should shorten the forecast interval");
@@ -202,12 +217,12 @@ export async function run() {
       now,
       evidence,
       retentionRiskWeight: 15,
-      retentionCalibrationStates: new Map([["card:" + target.id, calibrationState]])
+      retentionCalibrationStates: new Map([["card:" + target.id, schedulerCalibrationState]])
     }).candidates[0];
 
     assert.equal(calibrated.decisionInputs.retentionForecast.available, true);
     assert.equal(calibrated.decisionInputs.retentionForecast.intervalMultiplier,
-      calibrationState.intervalMultiplier);
+      schedulerCalibrationState.intervalMultiplier);
     assert.ok(calibrated.decisionInputs.retentionForecast.predictedRecallProbability <
       baseline.decisionInputs.retentionForecast.predictedRecallProbability);
     assert.ok(calibrated.decisionInputs.retentionRiskContribution >
