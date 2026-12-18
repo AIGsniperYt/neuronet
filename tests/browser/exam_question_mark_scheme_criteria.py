@@ -143,6 +143,16 @@ async def main():
             await correction.evaluate("(form) => form.requestSubmit()")
             await page.wait_for_function("() => document.querySelector('#eqDetail')?.textContent.includes('revision #2')")
 
+            await page.locator("#eqAddQuestion").click()
+            await page.locator("#eqPrompt").fill("Explain the effect of increasing temperature.")
+            await page.locator("#eqTotalMarks").fill("3")
+            await page.locator("#eqEditorForm").evaluate("(form) => form.requestSubmit()")
+            await page.wait_for_function("() => document.querySelector('#eqAttemptForm [data-question-reason-code]') !== null")
+            await page.locator('label.eq-lost-reason-pill:has(input[data-question-reason-code][value="Q"])').click()
+            await page.locator('[data-question-reason-note]').fill("Misread the command word.")
+            await page.locator("#eqAttemptForm").evaluate("(form) => form.requestSubmit()")
+            await page.wait_for_function("() => document.querySelector('#eqAttemptHistory')?.textContent.includes('Attempt history')")
+
             result = await page.evaluate("""async () => {
               const db = await import("/src/db.js");
               const evidence = await import("/src/tools/examQuestionEvidence.js");
@@ -151,6 +161,7 @@ async def main():
               const markingRevisions = await db.getAllExamQuestionMarkingRevisions();
               const question = questions[0];
               const attempt = attempts[0];
+              const wholeQuestionAttempt = attempts.find(row => row.target?.id !== question.id);
               let invalidCriterionRejected = false;
               try {
                 const invalid = evidence.createExamQuestionAttemptEvidence({
@@ -206,6 +217,7 @@ async def main():
               return {
                 question,
                 attempt,
+                wholeQuestionAttempt,
                 markingRevisions,
                 attemptCountAfterInvalidWrite: (await db.getAllExamQuestionAttempts()).length,
                 revisionCountAfterBackup: (await db.getAllExamQuestionMarkingRevisions()).length,
@@ -226,7 +238,10 @@ async def main():
             assert result["attempt"]["criterionOutcomes"][0]["awardedMarks"] == 0.5, result["attempt"]
             assert result["attempt"]["criterionOutcomes"][1]["status"] == "uncertain", result
             assert result["attempt"]["parts"][0]["lostMarkReasonCodes"] == ["K", "M"], result
-            assert result["attempt"]["parts"][0]["lostMarkReasonNote"] == "Forgot the unit conversion.", result["attempt"]
+            assert result["attempt"]["parts"][0]["lostMarkReasonNote"] == "Forgot the unit conversion.", result
+            assert result["wholeQuestionAttempt"]["parts"] == [], result
+            assert result["wholeQuestionAttempt"]["lostMarkReasonCodes"] == ["Q"], result
+            assert result["wholeQuestionAttempt"]["lostMarkReasonNote"] == "Misread the command word.", result["attempt"]
             assert result["attemptCountAfterInvalidWrite"] == 1, result
             assert result["invalidCriterionRejected"], result
             assert len(result["markingRevisions"]) == 2, result
