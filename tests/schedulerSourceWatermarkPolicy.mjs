@@ -39,6 +39,31 @@ export async function run() {
     assert.equal(JSON.stringify(first).includes("Private task title"), false);
   });
 
+  check("learner-set target importance changes the Scheduler source watermark without capturing private content", () => {
+    const watermark = (importance, title = "Private target title") =>
+      createSchedulerSourceWatermarks({
+        subjectId: "biology",
+        sources: {
+          learningTargets: [{
+            id: "biology:osmosis",
+            subjectId: "biology",
+            title,
+            description: "Private target description",
+            importance
+          }]
+        }
+      });
+    const low = watermark("low");
+    const privateEdit = watermark("low", "Different private title");
+    const high = watermark("high");
+    assert.deepEqual(compareSchedulerSourceWatermarks(low, privateEdit), []);
+    assert.deepEqual(compareSchedulerSourceWatermarks(low, high), [
+      { store: "learningTargets", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+    assert.equal(JSON.stringify(low).includes("Private target"), false);
+    assert.equal(JSON.stringify(low).includes("importance"), false);
+  });
+
   check("assessment watermarks track dates, status and explicit target mappings while redacting title and notes", () => {
     const assessment = {
       id: "assessment-1",
