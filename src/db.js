@@ -7818,9 +7818,10 @@ function normalizeStoredAssessment(input, { now = Date.now() } = {}) {
   return createAssessmentRecord(input, { now });
 }
 
-function validateAssessmentAssociations(records, subjects, targets) {
+function validateAssessmentAssociations(records, subjects, targets, topics = []) {
   const subjectById = new Map((subjects || []).map((row) => [String(row.id), row]));
   const targetById = new Map((targets || []).map((row) => [String(row.id), row]));
+  const topicById = new Map((topics || []).map((row) => [String(row.id), row]));
   for (const record of records) {
     if (!subjectById.has(record.subjectId)) {
       throw new Error("Assessment " + record.id + " references a subject that does not exist.");
@@ -7828,7 +7829,13 @@ function validateAssessmentAssociations(records, subjects, targets) {
     for (const targetId of record.targetIds) {
       const target = targetById.get(targetId);
       if (!target || String(target.subjectId) !== record.subjectId) {
-        throw new Error("Assessment " + record.id + " must reference existing learning targets in the same subject.");
+        throw new Error("Assessment " + record.id + " must reference existing legacy learning targets in the same subject.");
+      }
+    }
+    for (const topicId of record.topicIds || []) {
+      const topic = topicById.get(topicId);
+      if (!topic || String(topic.subjectId) !== record.subjectId || topic.status === "archived") {
+        throw new Error("Assessment " + record.id + " must reference active Topics in the same subject.");
       }
     }
   }
@@ -7865,7 +7872,7 @@ export function getAssessment(id) {
   });
 }
 
-/** Save a confirmed assessment and validate all subject/target endpoints atomically. */
+/** Save a confirmed assessment and validate subject, Topic and legacy target endpoints atomically. */
 export function saveAssessment(input = {}) {
   const now = Date.now();
   let candidate;
@@ -7875,26 +7882,33 @@ export function saveAssessment(input = {}) {
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("assessments") ||
         !db.objectStoreNames.contains("subjects") ||
+        !db.objectStoreNames.contains("topics") ||
         !db.objectStoreNames.contains("learningTargets")) {
       return reject(new Error("Assessment calendar storage is unavailable."));
     }
-    const tx = mutationTransaction(["assessments", "subjects", "learningTargets"]);
+    const tx = mutationTransaction(["assessments", "subjects", "topics", "learningTargets"]);
     const store = tx.objectStore("assessments");
     const existingRequest = store.get(candidate.id);
     const subjectRequest = tx.objectStore("subjects").get(candidate.subjectId);
     const targetRequests = candidate.targetIds.map((id) => tx.objectStore("learningTargets").get(id));
+    const topicRequests = (candidate.topicIds || []).map((id) => tx.objectStore("topics").get(id));
     let existingReady = false;
     let subjectReady = false;
-    let targetsReady = false;
+    let targetsReady = targetRequests.length === 0;
+    let topicsReady = topicRequests.length === 0;
     let previous = null;
     let saved = null;
     let failure = null;
+
     const finish = () => {
-      if (!existingReady || !subjectReady || !targetsReady || failure) return;
+      if (!existingReady || !subjectReady || !targetsReady || !topicsReady || failure) return;
       try {
-        validateAssessmentAssociations([candidate],
+        validateAssessmentAssociations(
+          [candidate],
           subjectRequest.result ? [subjectRequest.result] : [],
-          targetRequests.map((request) => request.result).filter(Boolean));
+          targetRequests.map((request) => request.result).filter(Boolean),
+          topicRequests.map((request) => request.result).filter(Boolean)
+        );
         saved = normalizeStoredAssessment({
           ...candidate,
           createdAt: previous?.createdAt ?? candidate.createdAt,
@@ -7913,20 +7927,44 @@ export function saveAssessment(input = {}) {
       store.put(saved);
       queueSyncUpsert(tx, "assessments", saved);
     };
-    existingRequest.onsuccess = () => { previous = existingRequest.result || null; existingReady = true; finish(); };
-    subjectRequest.onsuccess = () => { subjectReady = true; finish(); };
-    targetRequests.forEach((request) => { request.onsuccess = () => {
-      if (targetRequests.every((item) => item.ready)) return;
-      request.ready = true;
-      if (targetRequests.every((item) => item.ready)) { targetsReady = true; finish(); }
-    }; });
-    if (!targetRequests.length) { targetsReady = true; finish(); }
-    for (const request of [existingRequest, subjectRequest, ...targetRequests]) {
+
+    existingRequest.onsuccess = () => {
+      previous = existingRequest.result || null;
+      existingReady = true;
+      finish();
+    };
+    subjectRequest.onsuccess = () => {
+      subjectReady = true;
+      finish();
+    };
+    targetRequests.forEach((request) => {
+      request.onsuccess = () => {
+        request.ready = true;
+        if (targetRequests.every((item) => item.ready)) {
+          targetsReady = true;
+          finish();
+        }
+      };
+    });
+    topicRequests.forEach((request) => {
+      request.onsuccess = () => {
+        request.ready = true;
+        if (topicRequests.every((item) => item.ready)) {
+          topicsReady = true;
+          finish();
+        }
+      };
+    });
+
+    for (const request of [existingRequest, subjectRequest, ...targetRequests, ...topicRequests]) {
       request.onerror = () => {
-        failure = request.error || new Error("Unable to validate assessment calendar records.");
+        failure = request.error || new Error("Unable to validate assessment calendar associations.");
         try { tx.abort(); } catch {}
       };
     }
+    // Empty association lists are ready immediately; finish after handlers are attached.
+    finish();
+
     tx.oncomplete = () => {
       if (saved && (!previous || saved !== previous)) {
         emitDBChange({ type: "upsert-assessment", store: "assessments", ids: [saved.id] });
