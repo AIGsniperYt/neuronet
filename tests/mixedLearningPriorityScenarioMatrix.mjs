@@ -174,6 +174,7 @@ export async function run() {
       learningTargetLinks: links
     });
 
+    // Version 3 adds the explicit learner-set target-importance contribution.
     assert.equal(result.targetPriority.policyVersion, 3);
     assert.equal(result.targetPriority.executionMode, "operational");
     assert.equal(result.targetPriority.affectsSessionOrdering, true);
