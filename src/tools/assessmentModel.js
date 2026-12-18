@@ -42,6 +42,12 @@ function normalizeTargetIds(value) {
   return [...new Set(value.map((id) => requiredText(id, "Assessment target ID", 256)))].sort();
 }
 
+function normalizeTopicIds(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value)) throw new TypeError("Assessment topicIds must be an array.");
+  return [...new Set(value.map((id) => requiredText(id, "Assessment topic ID", 256)))].sort();
+}
+
 function normalizeProvenance(input, id, now) {
   const value = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   const sourceType = String(value.sourceType || "learner-confirmed").trim();
@@ -109,6 +115,8 @@ export function createAssessmentRecord(input = {}, { now = Date.now() } = {}) {
     title,
     assessmentDate,
     status,
+    topicIds: normalizeTopicIds(input.topicIds),
+    // Retain legacy associations for imported records; new UI uses Topic IDs.
     targetIds: normalizeTargetIds(input.targetIds),
     notes,
     provenance: normalizeProvenance(input.provenance, id, timestamp),
