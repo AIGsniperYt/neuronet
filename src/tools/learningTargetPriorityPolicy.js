@@ -18,6 +18,7 @@ export const DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS = Object.freeze({
   repairSignal: 30,
   uncertainty: 18,
   applicationCoverageGap: 45,
+  importance: 20,
   assessmentUrgency: 80
 });
 
@@ -528,11 +529,31 @@ export function resolveLearningTargetPriorities({
           action.linkedDimensions.includes(signals.confidence.dimension))
       );
 
+    const importance = target.importance ?? null;
+    const importanceContribution = importance === "high"
+      ? weights.importance
+      : importance === "normal"
+        ? weights.importance * 0.5
+        : 0;
+    const importanceFactor = {
+      name: "importance",
+      value: importance,
+      weight: weights.importance,
+      contribution: importanceContribution,
+      reason: importance === "high"
+        ? "The learner explicitly marked this target as highly important."
+        : importance === "normal"
+          ? "The learner marked this target as normally important."
+          : importance === "low"
+            ? "The learner marked this target as lower priority; no importance bonus is applied."
+            : "No learner-set importance is recorded; importance remains unknown."
+    };
     const factors = [
       factor("userSelected", userSelected, weights.userSelected,
         userSelected ? "The learner explicitly selected this target's practice." : "No explicit learner selection is recorded."),
       factor("futureObligation", futureObligation, weights.futureObligation,
         futureObligation ? "An unfinished practice action from an earlier session is linked to this target." : "No unfinished linked obligation is recorded."),
+      importanceFactor,
       factor("due", due, weights.due,
         due ? "At least one linked practice action is due now." : "No linked practice action is currently due."),
       factor("repairSignal", signals.repairSignal && repairActionAvailable, weights.repairSignal,
