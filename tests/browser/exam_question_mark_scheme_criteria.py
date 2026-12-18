@@ -150,6 +150,7 @@ async def main():
             await page.wait_for_function("() => document.querySelector('#eqAttemptForm [data-question-reason-code]') !== null")
             await page.locator('label.eq-lost-reason-pill:has(input[data-question-reason-code][value="Q"])').click()
             await page.locator('[data-question-reason-note]').fill("Misread the command word.")
+            await page.locator("#eqMarkingStatus").select_option("unmarked")
             await page.locator("#eqAttemptForm").evaluate("(form) => form.requestSubmit()")
             await page.wait_for_function("() => document.querySelector('#eqAttemptHistory')?.textContent.includes('Unmarked')")
 
