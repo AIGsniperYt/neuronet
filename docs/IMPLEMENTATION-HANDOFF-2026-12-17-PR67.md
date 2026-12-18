@@ -1,62 +1,66 @@
-# NeuroNet implementation handoff — 17 December 2026
+# NeuroNet implementation handoff — 18 December 2026
 
-## Current worktree / PR
+## Current integration candidate
 
 - Repository: `AIGsniperYt/neuronet`
-- Active branch: `feature/typed-prerequisite-persistence`
-- Active PR: [#67 — persist typed target prerequisites](https://github.com/AIGsniperYt/neuronet/pull/67)
-- Current PR head at this handoff snapshot: `e6cde41d557d38d71d578a0cd031b5fe9bdb76cd`.
-- Exact application/test code head validated by full CI: `a0167cc8e6f2a9fb853f0d3aaecc924828982e36` (the subsequent commit changed only documentation).
-- Base: PR #57 branch `feature/typed-learning-prerequisites-current` at `a8b4c9282192d1c3ebe46b6a296710b08ace63ed`
-- PR #67 is draft. No PR has been merged and no deployment has been made.
+- Integrated branch: `integration/learning-loop-stack`
+- Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
+- Exact verified head: `0d653814e0a15b0fd752fc8e1760a6bcd4532a29`
+- PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
+- PR #24 remains the separate draft release vehicle targeting `main`. Backend PR #10 remains separate. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
+- PR #76 currently contains 62 changed files (5,999 additions / 204 deletions). The integration candidate combines the learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work into one testable branch.
 
-## Delivered in this slice
+## Integrated behaviour now covered
 
-- Added IndexedDB store `learningTargetPrerequisites`, database version 27.
-- Added account-local read/save/archive/delete operations.
-- Writes validate canonical target endpoints, same-subject membership, explicit learner confirmation and active-graph acyclicity inside the write transaction.
-- Added sync collection/outbox handling and database change events.
-- Added atomic collection replacement and optional prerequisite replacement in target backup replacement.
-- Prevents target deletion while any prerequisite edge, including archived history, references it.
-- Added `tests/learning-target-prerequisite-storage.test.mjs`.
-- Updated the five stale DB-version expectations discovered by the full IndexedDB test run.
-- Updated the CI workflow to execute on this feature branch and include prerequisite syntax checks.
+### Shared learning model and practice
+- Learning Targets explicitly connect canonical Memory cards and Exam Questions to one or more targets and dimensions. Links remain explicit; tags and generic Mindmap relationships do not silently become target mappings.
+- Evidence remains source-native: Memory grades, question marks/parts, confidence, timing and session outcomes are not converted into one another.
+- Typed prerequisite relationships distinguish confirmed gates from advisory relationships. Confirmed prerequisites gate only the intended candidates; advisory relationships and shared practice remain available. Unknown evidence stays unknown rather than becoming failure.
+- Exam-question attempts retain version-pinned content, marks, part marks and confidence. Structured mark-scheme criteria and append-only overall-mark corrections preserve attempt history; Tracker analytics use the latest valid correction without rewriting the original result.
 
-## Validation evidence
+### Scheduler planning, execution and replanning
+- The shared priority/session path can mix Memory retrieval and Exam Question practice, preserve the originating session across tool navigation, record source-native outcomes and feed them into later decisions.
+- Future dates recompute candidate/workload decisions independently. Whole sessions are placed only inside one confirmed availability interval; unknown availability is not guessed and unplaceable work remains explicitly deferred.
+- Whole-plan revisions are immutable, account-owned snapshots, including empty and deferred-only plans. Local numbering is transactional within one IndexedDB workspace; cross-device sequence collisions preserve distinct immutable IDs rather than overwriting.
+- Cross-revision reservation preserves active/completed work and handles stopped obligations as defined by the lifecycle policy.
+- Failed, partial, repaired, completed and missed sessions create reasoned future obligations. Duplicate obligations for one target are consolidated while retaining their provenance; qualifying later evidence retires the relevant obligation.
+- Meaningful source changes produce a visible stale-plan notice. The learner explicitly rebuilds; the previous revision remains unchanged. Coverage includes Memory/session outcomes, local and remote Todo changes, deadline changes/clearing, availability and fixed events, Timer history, and source changes made while Scheduler is closed.
+- A materiality regression now proves that unrelated learner-profile preference/timestamp edits do not stale a plan, both when Scheduler is reopened and while it is mounted. Actual availability changes still trigger replanning.
 
-Owner-run on this branch before the five assertion corrections:
-- `node --input-type=module --check < src/db.js`: passed.
-- Targeted storage suites: 15 tests passed, 0 failed.
-- `node tests/run.mjs`: 1,383 assertions passed, 0 failed.
-- `node --test tests/*.test.mjs`: initially failed because five existing storage tests still asserted DB version 26 after the migration to 27. The five assertions have been updated.
+### Native desktop
+- The Qt package smoke test opens the actual Scheduler UI inside Qt WebEngine rather than stopping after homepage load.
+- Smoke-test runs use Qt test-mode storage, isolated from the developer's real learner profile. The workflow asserts the Scheduler-opened result.
 
-GitHub Actions run for exact application/test head `a0167cc8e6f2a9fb853f0d3aaecc924828982e36`:
-- Syntax check: passed.
-- Zero-dependency harness: passed.
-- Full IndexedDB suite: passed.
-- Browser acceptance: all six configured browser journeys passed.
-- Run: https://github.com/AIGsniperYt/neuronet/actions/runs/50143204956
+## Exact-head verification — `0d653814`
 
-## Cross-repository cloud-sync contract
+- Frontend workflow [#50237909400](https://github.com/AIGsniperYt/neuronet/actions/runs/50237909400): **1,425 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
+- The Scheduler policy runner includes: horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 9/9, source-watermark materiality 7/7, revision diff 9/9, plus the broader learning-allocation and retention suites.
+- Browser acceptance explicitly passed the mixed Memory/Exam workflow, target mapping lifecycle, failed/partial/repaired/missed session replanning, future-obligation re-entry and retirement, prerequisite gates, Todo essential-floor overrides, deadline clearing, meaningful source changes while Scheduler was closed, account isolation and interrupted restore recovery.
+- Qt desktop build [#50237909383](https://github.com/AIGsniperYt/neuronet/actions/runs/50237909383): passed.
+- Qt Debian package [#50237909354](https://github.com/AIGsniperYt/neuronet/actions/runs/50237909354): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
 
-The frontend's `learningTargetPrerequisites` outbox collection is now included in backend draft PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10): Worker allowlist, operation/replacement tests and release docs. Backend CI passed at `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`. The coordinated cloud contract is 18 collections: 11 currently deployed plus 6 from frontend PR #24 and this prerequisite collection from #67. These additions are not deployed; PRs #24, #67 and backend #10 must be reviewed and released together.
+These checks establish implementation and regression behaviour, not that the learning-science weights are optimal or that the system has demonstrated real-world learning gains.
 
-## Important scope boundary
+## Release and repository boundary
 
-PR #67 does not yet expose prerequisite editing to learners and does not apply prerequisite gates to live Scheduler candidates. PR #57 supplies the pure model/readiness policy. The next substantive slice should connect a clear learner confirmation/editing flow to persisted edges, then integrate advisory/gate readiness into actual Scheduler candidate selection with end-to-end browser acceptance. Advisory edges must remain non-blocking; unknown evidence must not be treated as failure.
+- PR #76 is a draft integration candidate, not a release.
+- PR #24 still targets `main`; backend PR #10 remains the paired backend draft. The draft sync contract must be reviewed as a pair before any deployment. No deployed collection-contract expansion or live cross-device sync is claimed.
+- Open PRs at this checkpoint: #76, #75, #74, #73, #72, #69, #68, #67, #66, #64, #63, #62, #61, #57, #52, #51 and #24. Their overlap/stack relationships still need deliberate reconciliation; do not merge or close them by inference.
+- Open issues and historical branches have not been fully triaged. Do not delete branches speculatively.
+- Delivery ledger remains issue [#27](https://github.com/AIGsniperYt/neuronet/issues/27). Its fixed 536-item denominator is unchanged.
 
-## Repository hygiene status
+## Next work — ordered by dependency
 
-- Open PR queue still needs reconciliation: #24, #51, #52, #57, #61, #62, #63, #64, #66 and #67 are open at this checkpoint.
-- Open issue queue still contains older product requirements and parallel-agent work items; it has not been fully triaged.
-- Numerous historical/agent branches remain. They have not been deleted; the operating agreement requires owner approval before branch deletion.
-- The delivery ledger remains issue #27. A dated status comment was added; the 536-item denominator was not changed.
-- No parallel agent was launched from this session. Existing parallel work should be reconciled before assigning more.
+1. **Real local first-use acceptance:** install the Ubuntu 26.04 package on the owner's machine, sign in or use an isolated test account, create a subject/target, map Memory and Exam practice, build a Scheduler plan, complete a mixed session, inspect Tracker/history, restart the app and verify persistence. This is not replaced by the CI smoke test.
+2. **Seven-day workload/horizon scenarios:** validate weekends, overnight/DST boundaries, irregular availability, changing sustainable capacity, competing deadlines, missed sessions and recovery. Measure feasibility, workload overload/underload, unestimated work and unnecessary plan churn. Keep results multidimensional; do not collapse them into an opaque score.
+3. **Policy evaluation:** compare current priority decisions with simple due-date/obligation and breadth/coverage baselines; add reproducible bounded ablations only where they answer a concrete question. Passing tests are not evidence of optimal weights.
+4. **PR and issue reconciliation:** inspect open PR diffs/review threads against #76 and the fixed ledger; identify genuinely unique work versus already integrated duplicates. Do not close source PRs until exact inclusion and review status are confirmed.
+5. **Paired cloud release gates:** owner-approved review/merge of frontend and backend, Worker deployment, live round-trip for every added collection, second-device observation, two-account isolation, offline recovery, conflict/account-switch tests, backup/restore and rollback evidence. None is complete yet.
 
-## Immediate next actions
+## Non-negotiable behaviour
 
-1. Confirm the exact-head GitHub Actions browser acceptance result.
-2. Review and reconcile the open PR queue, including duplicate/obsolete work and review threads.
-3. Triage stale issues and identify which are completed elsewhere versus genuinely open requirements.
-4. Obtain owner approval for deleting confirmed obsolete branches; do not delete branches speculatively.
-5. Continue the prerequisite learner workflow and Scheduler integration; do not start another disconnected policy-only slice.
+- Preserve canonical source records and source-native evidence.
+- Unknown values remain unknown; never turn missing marks/confidence/availability into invented values.
+- Saved revisions are immutable; a learner explicitly chooses to rebuild.
+- Keep explanations tied to actual decision factors and retain inspectable provenance.
+- No merge, deployment, main-branch change, data migration or branch deletion without explicit owner approval.
