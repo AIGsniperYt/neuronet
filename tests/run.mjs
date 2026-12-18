@@ -17,6 +17,7 @@ import { run as runCommitments } from "./commitments.mjs";
 import { run as runPlan } from "./plan.mjs";
 import { run as runSessionEta } from "./sessionEta.mjs";
 import { run as runSchema } from "./schema.mjs";
+import { run as runAssessmentModel } from "./assessmentModel.mjs";
 import { run as runStudyItem } from "./studyItem.mjs";
 import { run as runLearningTargetModel } from "./learningTargetModel.mjs";
 import { run as runLearningTargetEvidence } from "./learningTargetEvidence.mjs";
@@ -98,6 +99,7 @@ async function main() {
     { name: "plan", fn: runPlan },
     { name: "sessionEta", fn: runSessionEta },
     { name: "schema", fn: runSchema },
+    { name: "assessmentModel", fn: runAssessmentModel },
     { name: "studyItem", fn: runStudyItem },
     { name: "learningTargetModel", fn: runLearningTargetModel },
     { name: "learningTargetEvidence", fn: runLearningTargetEvidence },
