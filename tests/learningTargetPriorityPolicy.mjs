@@ -67,6 +67,38 @@ export async function run() {
   const examQuestionLink = examLink(osmosis.id, "osmosis-question");
   const blankProjection = project([osmosis], [cardLink, examQuestionLink]);
 
+  check("learner-set importance contributes transparently without inventing missing importance", () => {
+    const targets = [
+      target("importance-high", { importance: "high" }),
+      target("importance-normal", { importance: "normal" }),
+      target("importance-low", { importance: "low" }),
+      target("importance-unknown")
+    ];
+    const links = targets.map((item, index) => memoryLink(item.id, "importance-card-" + index));
+    const candidates = targets.map((item, index) =>
+      candidate("importance-candidate-" + index, {
+        kind: "memory-card", id: "importance-card-" + index
+      })
+    );
+    const result = resolveLearningTargetPriorities({
+      targets,
+      links,
+      practiceCandidates: candidates,
+      now
+    });
+    const decisions = new Map(result.decisions.map((item) => [item.targetId, item]));
+    const contribution = (id) => decisions.get(id).factors.find((item) => item.name === "importance");
+    assert.equal(contribution("importance-high").contribution, 20);
+    assert.equal(contribution("importance-normal").contribution, 10);
+    assert.equal(contribution("importance-low").contribution, 0);
+    assert.equal(contribution("importance-unknown").contribution, 0);
+    assert.equal(contribution("importance-unknown").value, null);
+    assert.match(contribution("importance-unknown").reason, /remains unknown/);
+    assert.deepEqual(result.decisions.map((item) => item.targetId), [
+      "importance-high", "importance-normal", "importance-low", "importance-unknown"
+    ]);
+  });
+
   check("exam-first application coverage gap becomes an actionable target recommendation", () => {
     const decision = resolveLearningTargetPriorities({
       targets: [osmosis],
