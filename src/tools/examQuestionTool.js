@@ -1191,8 +1191,9 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
-      const questionLostMarkReasonCodes = [...state.questionLostMarkReasonCodes];
-      const questionLostMarkReasonNote = String(state.questionLostMarkReasonNote || "").trim();
+      const questionLostMarkReasonCodes = [...el.detail.querySelectorAll("[data-question-reason-code]:checked")]
+        .map((checkbox) => checkbox.value);
+      const questionLostMarkReasonNote = String(el.detail.querySelector("[data-question-reason-note]")?.value || "").trim();
 
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
