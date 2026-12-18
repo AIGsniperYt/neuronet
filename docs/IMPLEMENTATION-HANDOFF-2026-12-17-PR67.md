@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest verified application/test head: `bd272d8906840cbfa9c4682fc4adb7c54ba5b0d4` (the subsequent handoff/PR-description updates are documentation-only).
+- Latest verified application/test head: `3b99fd04d698aba2f289a8577a5ce66e2a069645` (the subsequent handoff/PR-description updates are documentation-only).
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - Frontend PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24) remains the separate draft release vehicle targeting `main`. Paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) is in the separate `AIGsniperYt/neuronet-backend` repository, open/draft at head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; backend workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed the collection-contract tests, while the deployed Render API smoke step was skipped. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
@@ -29,6 +29,7 @@
 - A materiality regression proves unrelated learner-profile preference/timestamp edits do not stale a plan, whether Scheduler is reopened or remains mounted. Actual availability changes still trigger replanning.
 - A seven-day mixed-learning scenario now exercises the real mixed planner across irregular Saturday–Friday availability. It checks date-specific available capacity, short/zero windows, whole-session placement and unique item assignment.
 - A second seven-day case proves future-dated Memory reviews enter only on their due local date, then remain excluded after assignment on earlier days. It exercises the real Memory candidate projection inside the mixed planner rather than a hand-authored candidate list.
+- A third seven-day case puts three due Memory reviews against a ten-minute daily window. It verifies that only the work that actually fits is scheduled, and the remaining due review is reconsidered on the next available day rather than lost or duplicated.
 - The complete source-watermark evidence matrix now checks every material first-pass field, privacy-preserving free-text exclusion, repair progression/resolution, future-obligation identity and retirement, and stopped-versus-completed terminal state. The suite is 13/13; the additional four cases were recovered from PR #51 after a file-level comparison showed they were missing from the integration branch.
 
 ### Native desktop
@@ -37,12 +38,12 @@
 
 ## Exact-head verification — `83569b77`
 
-- Frontend workflow [#50240161720](https://github.com/AIGsniperYt/neuronet/actions/runs/50240161720): **1,438 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
-- Scheduler horizon scenario matrix: **7/7**. The new seventh-day mixed-planner case passed against the real `buildMixedLearningSessionPlan` plus horizon placement policies.
+- Frontend workflow [#50240924683](https://github.com/AIGsniperYt/neuronet/actions/runs/50240924683): **1,439 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
+- Scheduler horizon scenario matrix: **8/8**. The new seventh-day mixed-planner case passed against the real `buildMixedLearningSessionPlan` plus horizon placement policies.
 - Scheduler policy suites include horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 13/13, source-watermark materiality 7/7 and revision diff 9/9.
 - Browser acceptance passed for the mixed Memory/Exam workflow, target mapping lifecycle, failed/partial/repaired/missed session replanning, future-obligation re-entry and retirement, prerequisite gates, Todo essential-floor overrides, deadline clearing, Todo/commitment lifecycle, meaningful source changes while Scheduler was closed, account isolation and interrupted restore recovery.
-- Qt desktop build [#50240169136](https://github.com/AIGsniperYt/neuronet/actions/runs/50240169136): passed.
-- Qt Debian package [#50240169149](https://github.com/AIGsniperYt/neuronet/actions/runs/50240169149): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
+- Qt desktop build [#50240929230](https://github.com/AIGsniperYt/neuronet/actions/runs/50240929230): passed.
+- Qt Debian package [#50240929199](https://github.com/AIGsniperYt/neuronet/actions/runs/50240929199): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
 
 ### Retention predictor benchmark — synthetic, not learner evidence
 
