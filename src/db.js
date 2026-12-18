@@ -28,7 +28,7 @@ import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePo
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tasksModel.js";
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
-import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
+import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";\nimport { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
 import { createLearningTargetPrerequisite, indexLearningTargetPrerequisites } from "./tools/learningTargetPrerequisitePolicy.js";
 import { createAssessmentRecord } from "./tools/assessmentModel.js";
 
@@ -6687,6 +6687,153 @@ function validatePracticeItemSource(reference, sourceRecord) {
     }
   }
   return true;
+}
+
+export async function getAllTopics() {
+  const rows = await readAll("topics");
+  return rows.sort((a, b) =>
+    String(a.subjectId).localeCompare(String(b.subjectId)) ||
+    Number(a.order || 0) - Number(b.order || 0) ||
+    String(a.title).localeCompare(String(b.title)) ||
+    String(a.id).localeCompare(String(b.id))
+  );
+}
+
+export async function getTopicsForSubject(subjectId, { includeArchived = false } = {}) {
+  const id = String(subjectId || "");
+  return (await getAllTopics()).filter((topic) =>
+    topic.subjectId === id && (includeArchived || topic.status !== "archived")
+  );
+}
+
+export async function saveTopic(input = {}) {
+  const subjectId = String(input.subjectId || "").trim();
+  const subject = await getSubject(subjectId);
+  if (!subject) throw new Error("Choose an existing subject for this topic.");
+  const existing = await getAllTopics();
+  const candidate = normalizeTopic({
+    ...input,
+    subjectId,
+    order: input.order ?? existing.filter((topic) => topic.subjectId === subjectId).length
+  });
+  const duplicate = existing.find((topic) =>
+    topic.id !== candidate.id &&
+    topic.subjectId === subjectId &&
+    topic.title.toLocaleLowerCase() === candidate.title.toLocaleLowerCase()
+  );
+  if (duplicate) throw new Error("A topic with this name already exists in the subject.");
+  const previous = existing.find((topic) => topic.id === candidate.id);
+  const saved = { ...candidate, createdAt: previous?.createdAt ?? candidate.createdAt, updatedAt: Date.now() };
+  await writeRows("topics", [saved]);
+  return saved;
+}
+
+export async function archiveTopic(topicId) {
+  const topic = (await getAllTopics()).find((row) => row.id === String(topicId || ""));
+  if (!topic) return null;
+  return saveTopic({ ...topic, status: "archived" });
+}
+
+export async function getAllTopicRevisionEvents() {
+  const rows = await readAll("topicRevisionEvents");
+  return rows.sort((a, b) =>
+    Number(a.occurredAt) - Number(b.occurredAt) ||
+    String(a.id).localeCompare(String(b.id))
+  );
+}
+
+export async function recordTopicRevision(topicId, details = {}) {
+  const id = String(topicId || "").trim();
+  if (!id) throw new Error("Choose a topic before recording revision.");
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("topics") ||
+        !db.objectStoreNames.contains("topicRevisionEvents")) {
+      return reject(new Error("Topic revision storage is unavailable."));
+    }
+    const tx = mutationTransaction(["topics", "topicRevisionEvents"]);
+    const topicRequest = tx.objectStore("topics").get(id);
+    let event = null;
+    let failure = null;
+    topicRequest.onsuccess = () => {
+      const topic = topicRequest.result;
+      if (!topic || topic.status === "archived") {
+        failure = new Error("This topic is unavailable or archived.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      try {
+        event = createTopicRevisionEvent({
+          topicId: topic.id,
+          subjectId: topic.subjectId,
+          occurredAt: details.occurredAt,
+          note: details.note
+        });
+        tx.objectStore("topicRevisionEvents").add(event);
+        queueSyncUpsert(tx, "topicRevisionEvents", event);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+      }
+    };
+    topicRequest.onerror = () => {
+      failure = topicRequest.error || new Error("Unable to load the selected topic.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-topic-revision-event", store: "topicRevisionEvents", ids: [event.id] });
+      resolve(event);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Topic revision could not be recorded."));
+  });
+}
+
+export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}) {
+  const normalizedTopics = [];
+  const ids = new Set();
+  for (const input of topics) {
+    const topic = normalizeTopic(input, { now: Number(input?.createdAt) || 0 });
+    if (ids.has(topic.id)) throw new Error("Topic backup contains duplicate IDs.");
+    ids.add(topic.id);
+    normalizedTopics.push(topic);
+  }
+  const subjectIds = new Set((await getAllSubjects()).map((subject) => subject.id));
+  for (const topic of normalizedTopics) {
+    if (!subjectIds.has(topic.subjectId)) throw new Error("Topic " + topic.id + " references a missing subject.");
+  }
+  const events = [];
+  const eventIds = new Set();
+  for (const input of revisionEvents) {
+    const event = createTopicRevisionEvent(input, { now: Number(input?.createdAt) || 0 });
+    if (eventIds.has(event.id)) throw new Error("Topic revision backup contains duplicate event IDs.");
+    if (!ids.has(event.topicId)) throw new Error("Topic revision " + event.id + " references a missing topic.");
+    const topic = normalizedTopics.find((row) => row.id === event.topicId);
+    if (topic.subjectId !== event.subjectId) throw new Error("Topic revision subject does not match its topic.");
+    eventIds.add(event.id);
+    events.push(event);
+  }
+  await clearTopicData();
+  await writeRows("topics", normalizedTopics);
+  await writeRows("topicRevisionEvents", events);
+  return { topics: normalizedTopics.length, revisionEvents: events.length };
+}
+
+export async function clearTopicData() {
+  for (const storeName of ["topicRevisionEvents", "topics"]) {
+    await new Promise((resolve, reject) => {
+      if (!db || !db.objectStoreNames.contains(storeName)) return resolve();
+      const tx = mutationTransaction(storeName);
+      const store = tx.objectStore(storeName);
+      queueSyncClear(tx, storeName, store);
+      store.clear();
+      tx.oncomplete = () => {
+        emitDBChange({ type: "clear", store: storeName });
+        resolve();
+      };
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
 }
 
 export function getAllLearningTargets() {
