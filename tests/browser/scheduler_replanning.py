@@ -1004,8 +1004,30 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     await page.locator("#schedulerTarget").fill("10")
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
-    await expect(page.locator("#schedulerSavedSessions [data-action='resume']").first).to_be_visible()
-    await page.locator("#schedulerSavedSessions [data-action='resume']").first.click()
+    resume_buttons = page.locator("#schedulerSavedSessions [data-action='resume']")
+    if await resume_buttons.count() == 0:
+        diagnostic = await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const questions = await db.getAllExamQuestions();
+              const revisions = await db.getAllSchedulerPlanRevisions();
+              const sessions = await db.getAllLearningSessions();
+              const latest = revisions.slice().sort((a, b) =>
+                Number(b.createdAt || 0) - Number(a.createdAt || 0)
+              )[0];
+              return {
+                questions: questions.map((q) => ({
+                  id: q.id, status: q.status, subjectId: q.context?.subjectId,
+                  captureExposure: q.captureExposure, totalMarks: q.totalMarks
+                })),
+                sessions: sessions.map((s) => ({ id: s.id, status: s.status, items: s.items })),
+                candidateCounts: latest?.candidateCounts || null,
+                dayPlans: latest?.dayPlans || null
+              };
+            }"""
+        )
+        raise AssertionError("Scheduler built no resumable Exam session: " + str(diagnostic))
+    await resume_buttons.first.click()
     await expect(page.locator("#schedulerRunner")).to_be_visible()
     await expect(page.locator("#schedulerRunner [data-action='open-activity']")).to_be_visible()
     await page.locator("#schedulerRunner [data-action='open-activity']").click()
