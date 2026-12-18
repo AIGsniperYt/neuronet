@@ -7834,8 +7834,8 @@ function validateAssessmentAssociations(records, subjects, targets, topics = [])
     }
     for (const topicId of record.topicIds || []) {
       const topic = topicById.get(topicId);
-      if (!topic || String(topic.subjectId) !== record.subjectId || topic.status === "archived") {
-        throw new Error("Assessment " + record.id + " must reference active Topics in the same subject.");
+      if (!topic || String(topic.subjectId) !== record.subjectId) {
+        throw new Error("Assessment " + record.id + " must reference existing Topics in the same subject.");
       }
     }
   }
