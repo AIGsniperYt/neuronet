@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest verified application/test head: `3b99fd04d698aba2f289a8577a5ce66e2a069645` (the subsequent handoff/PR-description updates are documentation-only).
+- Latest verified application/test head: `f284e8a35558436aaead2c3c5b3e1d4a6a6bb300`.
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - Frontend PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24) remains the separate draft release vehicle targeting `main`. Paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) is in the separate `AIGsniperYt/neuronet-backend` repository, open/draft at head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; backend workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed the collection-contract tests, while the deployed Render API smoke step was skipped. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
@@ -58,6 +58,17 @@ The chronological benchmark is now registered in the full test harness and passe
 
 On this deliberately synthetic fixture, the empirical pooled baseline beats the experimental model on all three measures. This is a useful warning against assuming that the more sophisticated predictor is better. It is not evidence that the baseline is superior for real learners; the fixture and the 1/0.5/0 scoring convention are synthetic and provisional. No live SRS, due dates or Scheduler decisions were changed by this benchmark.
 
+## Exact-head verification — `f284e8a3` (18 December 2026)
+
+- Frontend/browser workflow [#50243767074](https://github.com/AIGsniperYt/neuronet/actions/runs/50243767074): **1,441 assertions passed, 0 failed**; IndexedDB recovery/cross-tab suite passed; every configured real-browser journey passed, including account lifecycle, structured marking, Tracker analytics, Learning Targets, Todo checklist timing, Scheduler revision history, evidence-triggered replanning, Todo/commitment lifecycle replanning and durable source-watermark changes.
+- Essential-work classifier policy v2: **19/19** pure-policy checks passed. Assessment dates are now rejected unless accompanied by an explicit confirmation/provenance object (`confirmed: true`, source type `official` or `learner-confirmed`, and a non-empty stable source ID); only valid date-only `YYYY-MM-DD` values are accepted. The evidence object is retained in the decision result.
+- A stale browser assertion still expected policy v1 after the deliberate version increment. The exact-head workflow exposed it; the assertion was corrected to v2 and the complete frontend/browser workflow then passed.
+- Qt desktop build [#50243767084](https://github.com/AIGsniperYt/neuronet/actions/runs/50243767084): passed.
+- Qt Debian package [#50243767064](https://github.com/AIGsniperYt/neuronet/actions/runs/50243767064): Ubuntu 24.04 and 26.04 package builds, installs and native Scheduler-navigation smoke tests passed.
+
+### Assessment-date boundary
+
+The new assessment-date gate is a defensive consumer contract, not a completed assessment calendar. There is still no canonical assessment record, learner-facing assessment-date editor, official timetable importer, target-to-assessment mapping, upcoming-assessment priority curve or assessment-change replanning journey. A producer must verify official sources itself before emitting `sourceType: "official"`; the classifier validates the declared provenance shape, not the external source's authenticity. No assessment date is inferred from Todo due dates, fixed events or exam-question metadata.
 ## Release and repository boundary
 
 - PR #76 is a draft integration candidate, not a release.
