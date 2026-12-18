@@ -1641,13 +1641,14 @@ async function importDemoData() {
 }
 
 async function deleteAllData() {
-  const [nodes, quotes, cues, cards] = await Promise.all([
+  const [nodes, quotes, cues, cards, assessments] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
-    getAllCards()
+    getAllCards(),
+    getAllAssessments()
   ]);
-  const isDemo = await isOnDemoData(nodes, quotes, cues, cards);
+  const isDemo = await isOnDemoData(nodes, quotes, cues, cards, assessments);
 
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
@@ -1664,7 +1665,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task, assessment-calendar entry and journal entry from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1705,7 +1706,7 @@ async function deleteAllData() {
   toast("All data deleted. Your database is now empty.");
 }
 
-async function isOnDemoData(nodes, quotes, cues, cards = []) {
+async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = []) {
   const dataset = await loadDemoDataset();
   if (!dataset) return false;
   if (
@@ -1718,7 +1719,8 @@ async function isOnDemoData(nodes, quotes, cues, cards = []) {
   const demoCards = dataset.cards || [];
   const expectedIds = new Set(demoCards.map((card) => card.id).filter(Boolean));
   return cards.length === expectedIds.size
-    && cards.every((card) => expectedIds.has(card.id));
+    && cards.every((card) => expectedIds.has(card.id))
+    && (assessments || []).length === 0;
 }
 
 async function wipeDatabase() {
