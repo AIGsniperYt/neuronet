@@ -44,6 +44,10 @@ async def main():
 
               const questions = [
                 { id: "tracker-q1", prompt: "Explain active transport", totalMarks: 4,
+                  markSchemeCriteria: [
+                    { id: "mechanism", text: "Identifies the transport protein", marks: 1, category: "knowledge" },
+                    { id: "energy", text: "Explains ATP use", marks: 1, category: "application" }
+                  ],
                   context: { subjectId: "biology", topicIds: ["membranes", "transport"], questionNumber: "1" },
                   status: "active", createdAt: 1000, updatedAt: 1000 },
                 { id: "tracker-q2", prompt: "Describe osmosis", totalMarks: 4,
@@ -61,7 +65,12 @@ async def main():
                   attemptId: "tracker-a1", occurredAt: 2000, sessionId: "session-1",
                   questionId: "tracker-q1", awardedMarks: 2, availableMarks: 4,
                   markingStatus: "self-marked", markingSource: "learner",
-                  answeringTimeMs: 60000, context: { subjectId: "biology", topicIds: ["membranes", "transport"] }
+                  answeringTimeMs: 60000,
+                  criterionOutcomes: [
+                    { criterionId: "mechanism", status: "achieved", awardedMarks: 1, availableMarks: 1 },
+                    { criterionId: "energy", status: "missed" }
+                  ],
+                  context: { subjectId: "biology", topicIds: ["membranes", "transport"] }
                 }),
                 evidence.createExamQuestionAttemptEvidence({
                   attemptId: "tracker-a2", occurredAt: 3000, sessionId: "session-2",
@@ -133,6 +142,7 @@ async def main():
             subjects = await page.locator("#trackerQuestionSubjects").inner_text()
             topics = await page.locator("#trackerQuestionTopics").inner_text()
             questions = await page.locator("#trackerQuestionRows").inner_text()
+            criteria = await page.locator("#trackerQuestionCriteria").inner_text()
 
             assert "2 / 3 (67%)" in overview, overview
             assert "4" in overview, overview
@@ -145,6 +155,9 @@ async def main():
             assert "corrected #1" in questions, questions
             assert "Unmarked" in questions, questions
             assert "Archived question" not in questions, questions
+            assert "Identifies the transport protein" in criteria, criteria
+            assert "Explains ATP use" in criteria, criteria
+            assert "Achieved" in criteria and "Missed" in criteria, criteria
             assert not errors, errors
 
             print("tracker_question_analytics.py: PASS")
