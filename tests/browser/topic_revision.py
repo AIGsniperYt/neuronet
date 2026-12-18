@@ -59,11 +59,12 @@ async def test_topic_revision_workflow(browser, base_url):
 
     await page.locator('#schedulerTopicList [data-action="record-topic-revision"]').click()
     await page.wait_for_function(
-        """async () => {
+        """async (topicId) => {
           const db = await import("/src/db.js");
           const events = await db.getAllTopicRevisionEvents();
-          return events.length === 1 && events[0].topicId === "Membrane transport";
-        }""".replace('"Membrane transport"', JSON.stringify(topic["id"])),
+          return events.length === 1 && events[0].topicId === topicId;
+        }""",
+        topic["id"],
         timeout=15_000
     )
     history = await page.evaluate(
@@ -89,13 +90,16 @@ async def test_topic_revision_workflow(browser, base_url):
 
 async def main():
     async with async_playwright() as playwright:
-        server = await start_static_server()
-        browser = await playwright.chromium.launch(headless=True)
+        server, base_url = start_static_server()
         try:
-            await test_topic_revision_workflow(browser, server.base_url)
+            browser = await playwright.chromium.launch(headless=True)
+            try:
+                await test_topic_revision_workflow(browser, base_url)
+            finally:
+                await browser.close()
         finally:
-            await browser.close()
-            server.stop()
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":
