@@ -28,10 +28,10 @@ function normalizeProfile(input = {}) {
 }
 
 /**
- * Return the strongest explicit upcoming-assessment signal for one target.
- * No association is inferred from subject membership: targetIds must contain
- * the exact target ID. Completed, cancelled, past, unconfirmed and out-of-
- * window assessments contribute zero.
+ * Return the strongest explicit upcoming-assessment signal for one Topic or
+ * legacy learning target. No association is inferred from subject membership:
+ * the corresponding topicIds/targetIds must contain the exact ID. Completed,
+ * cancelled, past, unconfirmed and out-of-window assessments contribute zero.
  */
 export function calculateAssessmentPrioritySignal({
   assessments = [],
