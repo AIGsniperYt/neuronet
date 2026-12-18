@@ -2737,6 +2737,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           learningTargets: state.learningTargets,
           learningTargetLinks: state.learningTargetLinks,
           learningTargetPrerequisites: state.learningTargetPrerequisites,
+          assessmentRecords: state.assessments,
           questions: dayQuestions,
           attempts: includeExam ? state.questionAttempts : [],
           examScope: includeExam ? examScope : {},
