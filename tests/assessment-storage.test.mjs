@@ -72,6 +72,9 @@ test("assessments persist with explicit target mapping and queue sync upserts", 
   const outbox = await db.getSyncOutbox(100);
   assert.ok(outbox.some((row) => row.collection === "assessments" && row.recordId === saved.id && row.type === "upsert"));
   assert.ok(events.some((event) => event.detail?.type === "upsert-assessment" && event.detail?.ids?.includes(saved.id)));
+  assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-assessment", store: "assessments" }), true);
+  const replacementBundle = await db.getLocalSyncReplacementBundle();
+  assert.deepEqual(replacementBundle.records.assessments, [saved]);
 });
 
 test("assessment updates preserve identity and timestamps while allowing lifecycle changes", async () => {
