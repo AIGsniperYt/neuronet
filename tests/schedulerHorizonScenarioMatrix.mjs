@@ -434,7 +434,8 @@ export async function run() {
     const byDate = new Map(result.dayPlans.map(({ day, dayPlan }) => [day.dateKey, dayPlan]));
     assert.ok((byDate.get("2026-12-19")?.reportedAvailableMs || 0) > 0);
     assert.equal(byDate.get("2026-12-20")?.reportedAvailableMs, 10 * minute);
-    assert.equal(byDate.get("2026-12-24")?.reportedAvailableMs, 0);
+    assert.equal(snapshot.days.find((day) => day.dateKey === "2026-12-24")?.hardAvailableMs, 0);
+    assert.equal(result.daySummaries.find((day) => day.dateKey === "2026-12-24")?.status, "no-permitted-time");
     assert.ok((byDate.get("2026-12-22")?.reportedAvailableMs || 0) >
       (byDate.get("2026-12-19")?.reportedAvailableMs || 0));
 
