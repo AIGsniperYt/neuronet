@@ -105,6 +105,8 @@ jobs:
             neuronet-desktop --smoke-test > "$RUNNER_TEMP/neuronet-smoke.log" 2>&1
           grep -q 'NeuroNet frontend loaded successfully in smoke-test mode' \
             "$RUNNER_TEMP/neuronet-smoke.log"
+          grep -q 'NeuroNet Scheduler opened successfully in native smoke-test mode' \
+            "$RUNNER_TEMP/neuronet-smoke.log"
 
       - name: Upload installable package for testing
         uses: actions/upload-artifact@v4
