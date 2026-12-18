@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import { buildMemoryReviewCandidates } from "../src/tools/memoryCandidatePolicy.js";
+import { processMemoryRetentionAttempt } from "../src/tools/retentionSessionAdapter.js";
+import {
+  createRetentionCalibrationState,
+  createRetentionPrediction
+} from "../src/tools/retentionCalibrationPolicy.js";
 
 let passed = 0;
 let failed = 0;
@@ -122,6 +127,87 @@ export async function run() {
       lengthened.decisionInputs.retentionForecast.predictedRecallProbability);
     assert.ok(shortened.priorityScore > lengthened.priorityScore);
     assert.ok(shortened.selectionReason.includes("Retention forecast predicts"));
+  });
+
+  check("a recorded retrieval outcome calibrates the next Scheduler-facing Memory priority", () => {
+    const target = { kind: "card", id: "calibration-integration-card" };
+    const subjectId = "biology";
+    const evidence = retentionHistory(target.id);
+    let calibrationState = createRetentionCalibrationState({ target });
+    let previousPrediction = createRetentionPrediction({
+      id: "calibration-integration-pending-0",
+      target,
+      predictedRecallProbability: 0.9,
+      predictedAt: 11 * day,
+      scheduledFor: 12 * day,
+      modelVersion: "memory-exponential-survival-v1",
+      context: { subjectId },
+      assumptions: { contextSubjectId: subjectId, contextActionType: "retrieval" }
+    });
+
+    for (let index = 0; index < 3; index += 1) {
+      const occurredAt = (12 + index) * day;
+      const attempt = {
+        id: "calibration-integration-attempt-" + index,
+        sessionId: "calibration-integration-session-" + index,
+        occurredAt,
+        target,
+        action: { type: "retrieval" },
+        outcome: { grade: "didnt_know" },
+        memoryAfter: { nextReview: occurredAt + day },
+        context: { subjectId, studyMode: "retrieval" }
+      };
+      evidence.push(attempt);
+      const transition = processMemoryRetentionAttempt({
+        item: {
+          id: "memory:" + target.id,
+          targetId: target.id,
+          activity: "memory",
+          kind: "flashcard"
+        },
+        evidence: attempt,
+        memoryEvidence: evidence,
+        previousPrediction,
+        calibrationState
+      });
+      assert.equal(transition.retentionEvaluation?.comparable, true);
+      assert.equal(transition.retentionEvaluation?.predictionError, -0.9);
+      calibrationState = transition.calibrationState;
+      previousPrediction = transition.retentionPrediction;
+    }
+
+    assert.equal(calibrationState.effectiveObservationCount, 3);
+    assert.ok(calibrationState.intervalMultiplier < 1,
+      "repeated overestimated recall should shorten the forecast interval");
+
+    const now = 16 * day;
+    const cards = [{
+      id: target.id,
+      meta: { nextReview: now - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+    }];
+    const baseline = buildMemoryReviewCandidates({
+      cards,
+      now,
+      evidence,
+      retentionRiskWeight: 15
+    }).candidates[0];
+    const calibrated = buildMemoryReviewCandidates({
+      cards,
+      now,
+      evidence,
+      retentionRiskWeight: 15,
+      retentionCalibrationStates: new Map([["card:" + target.id, calibrationState]])
+    }).candidates[0];
+
+    assert.equal(calibrated.decisionInputs.retentionForecast.available, true);
+    assert.equal(calibrated.decisionInputs.retentionForecast.intervalMultiplier,
+      calibrationState.intervalMultiplier);
+    assert.ok(calibrated.decisionInputs.retentionForecast.predictedRecallProbability <
+      baseline.decisionInputs.retentionForecast.predictedRecallProbability);
+    assert.ok(calibrated.decisionInputs.retentionRiskContribution >
+      baseline.decisionInputs.retentionRiskContribution);
+    assert.ok(calibrated.priorityScore > baseline.priorityScore);
+    assert.equal(calibrated.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
   });
 
   check("unavailable retention forecasts leave native Memory priority unchanged", () => {
