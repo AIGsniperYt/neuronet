@@ -31,7 +31,14 @@ export async function run() {
   check("revision event preserves occurrence time", event.occurredAt === 100);
   check("revision event does not claim mastery", !("outcome" in event) && !("mastery" in event));
   throws("revision event requires topic identity", () => createTopicRevisionEvent({ subjectId: "biology" }), /identify its topic/);
-  const summary = buildTopicRevisionSummary([topic], [event]);
-  check("revision summary links latest event to topic", summary[0].lastRevisedAt === 100 && summary[0].revisionCount === 1);
+  const sameDayEvent = createTopicRevisionEvent({
+    id: "event-2", topicId: topic.id, subjectId: topic.subjectId, occurredAt: 200
+  }, { now: 210 });
+  const nextDayEvent = createTopicRevisionEvent({
+    id: "event-3", topicId: topic.id, subjectId: topic.subjectId, occurredAt: 86400100
+  }, { now: 86400200 });
+  const summary = buildTopicRevisionSummary([topic], [event, sameDayEvent, nextDayEvent]);
+  check("revision summary links latest event to topic", summary[0].lastRevisedAt === 86400100 && summary[0].revisionCount === 3);
+  check("revision summary distinguishes sessions from distinct study days", summary[0].revisionDays === 2);
   return { passed, failed };
 }
