@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest branch head: `83569b77afa8c9d7914175a475aa3117afb68eae`
+- Latest verified application/test head: `83569b77afa8c9d7914175a475aa3117afb68eae` (the subsequent handoff/PR-description updates are documentation-only).
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - PR #24 remains the separate draft release vehicle targeting `main`. Backend PR #10 remains separate. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
