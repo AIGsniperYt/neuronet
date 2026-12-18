@@ -1335,7 +1335,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         parts.push(
           "source context: " + sourceSummary.todo.openTaskCount + " Todo tasks · " +
           sourceSummary.todo.essentialWorkloadCandidateCount +
-          " high-importance due/overdue Todo obligation(s) in the essential check (duration unknown, not timed) · " +
+          " Todo task signal(s) assessed under the essential-work rules or a learner override (duration unknown, not timed) · " +
           sourceSummary.commitments.dueTodayUnestimatedCount + " due commitment(s) today · " +
         sourceSummary.commitments.upcomingCount + " upcoming commitment occurrence(s) in " +
         COMMITMENT_LOOKAHEAD_DAYS + " days · " +
