@@ -52,12 +52,18 @@ export function buildTopicRevisionSummary(topics = [], events = []) {
     if (!previous || Number(event.occurredAt) > Number(previous.occurredAt)) byTopic.set(event.topicId, event);
   }
   return (topics || []).map((topic) => {
+    const topicEvents = (events || []).filter((event) => event?.topicId === topic.id);
     const latest = byTopic.get(topic.id) || null;
+    const revisionDays = new Set(topicEvents.map((event) => {
+      const date = new Date(Number(event.occurredAt));
+      return [date.getFullYear(), date.getMonth(), date.getDate()].join("-");
+    })).size;
     return {
       topicId: topic.id,
       subjectId: topic.subjectId,
       lastRevisedAt: latest ? Number(latest.occurredAt) : null,
-      revisionCount: (events || []).filter((event) => event?.topicId === topic.id).length,
+      revisionCount: topicEvents.length,
+      revisionDays,
       lastRevisionSource: latest?.provenance || null
     };
   });
