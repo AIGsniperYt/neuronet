@@ -5,10 +5,10 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Exact verified head: `0d653814e0a15b0fd752fc8e1760a6bcd4532a29`
+- Latest branch head: `83569b77afa8c9d7914175a475aa3117afb68eae`
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - PR #24 remains the separate draft release vehicle targeting `main`. Backend PR #10 remains separate. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
-- PR #76 currently contains 62 changed files (5,999 additions / 204 deletions). The integration candidate combines the learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work into one testable branch.
+- PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
 
 ## Integrated behaviour now covered
 
@@ -25,35 +25,49 @@
 - Cross-revision reservation preserves active/completed work and handles stopped obligations as defined by the lifecycle policy.
 - Failed, partial, repaired, completed and missed sessions create reasoned future obligations. Duplicate obligations for one target are consolidated while retaining their provenance; qualifying later evidence retires the relevant obligation.
 - Meaningful source changes produce a visible stale-plan notice. The learner explicitly rebuilds; the previous revision remains unchanged. Coverage includes Memory/session outcomes, local and remote Todo changes, deadline changes/clearing, availability and fixed events, Timer history, and source changes made while Scheduler is closed.
-- A materiality regression now proves that unrelated learner-profile preference/timestamp edits do not stale a plan, both when Scheduler is reopened and while it is mounted. Actual availability changes still trigger replanning.
+- Todo/commitment lifecycle acceptance now covers deadline retirement and task completion, off-subject and completed-task metadata no-ops, recurring commitment add/complete/skip/undo, and the rule that recurring commitments remain date-level obligations rather than invented clock-time hard blocks.
+- A materiality regression proves unrelated learner-profile preference/timestamp edits do not stale a plan, whether Scheduler is reopened or remains mounted. Actual availability changes still trigger replanning.
+- A seven-day mixed-learning scenario now exercises the real mixed planner across irregular Saturday–Friday availability. It checks date-specific available capacity, short/zero windows, whole-session placement and unique item assignment.
 
 ### Native desktop
 - The Qt package smoke test opens the actual Scheduler UI inside Qt WebEngine rather than stopping after homepage load.
 - Smoke-test runs use Qt test-mode storage, isolated from the developer's real learner profile. The workflow asserts the Scheduler-opened result.
 
-## Exact-head verification — `0d653814`
+## Exact-head verification — `83569b77`
 
-- Frontend workflow [#50237909400](https://github.com/AIGsniperYt/neuronet/actions/runs/50237909400): **1,425 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
-- The Scheduler policy runner includes: horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 9/9, source-watermark materiality 7/7, revision diff 9/9, plus the broader learning-allocation and retention suites.
-- Browser acceptance explicitly passed the mixed Memory/Exam workflow, target mapping lifecycle, failed/partial/repaired/missed session replanning, future-obligation re-entry and retirement, prerequisite gates, Todo essential-floor overrides, deadline clearing, meaningful source changes while Scheduler was closed, account isolation and interrupted restore recovery.
-- Qt desktop build [#50237909383](https://github.com/AIGsniperYt/neuronet/actions/runs/50237909383): passed.
-- Qt Debian package [#50237909354](https://github.com/AIGsniperYt/neuronet/actions/runs/50237909354): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
+- Frontend workflow [#50239111778](https://github.com/AIGsniperYt/neuronet/actions/runs/50239111778): **1,433 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
+- Scheduler horizon scenario matrix: **6/6**. The new seventh-day mixed-planner case passed against the real `buildMixedLearningSessionPlan` plus horizon placement policies.
+- Scheduler policy suites include horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 9/9, source-watermark materiality 7/7 and revision diff 9/9.
+- Browser acceptance passed for the mixed Memory/Exam workflow, target mapping lifecycle, failed/partial/repaired/missed session replanning, future-obligation re-entry and retirement, prerequisite gates, Todo essential-floor overrides, deadline clearing, Todo/commitment lifecycle, meaningful source changes while Scheduler was closed, account isolation and interrupted restore recovery.
+- Qt desktop build [#50239119460](https://github.com/AIGsniperYt/neuronet/actions/runs/50239119460): passed.
+- Qt Debian package [#50239119487](https://github.com/AIGsniperYt/neuronet/actions/runs/50239119487): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
 
-These checks establish implementation and regression behaviour, not that the learning-science weights are optimal or that the system has demonstrated real-world learning gains.
+### Retention predictor benchmark — synthetic, not learner evidence
+
+The chronological benchmark is now registered in the full test harness and passed its seven checks. It performs 72 rolling-origin synthetic forecasts; the experimental model produced 69 available forecasts (95.8% coverage), scored on 69 paired rows against both a fixed three-day half-life and a same-context empirical pooled baseline.
+
+| Measure (lower is better) | Experimental model | Fixed 3-day | Empirical pooled |
+|---|---:|---:|---:|
+| Brier score | 0.2372 | 0.2350 | **0.2075** |
+| Mean absolute error | 0.4374 | 0.4284 | **0.4114** |
+| Calibration gap | 0.0547 | 0.0577 | **0.0153** |
+
+On this deliberately synthetic fixture, the empirical pooled baseline beats the experimental model on all three measures. This is a useful warning against assuming that the more sophisticated predictor is better. It is not evidence that the baseline is superior for real learners; the fixture and the 1/0.5/0 scoring convention are synthetic and provisional. No live SRS, due dates or Scheduler decisions were changed by this benchmark.
 
 ## Release and repository boundary
 
 - PR #76 is a draft integration candidate, not a release.
 - PR #24 still targets `main`; backend PR #10 remains the paired backend draft. The draft sync contract must be reviewed as a pair before any deployment. No deployed collection-contract expansion or live cross-device sync is claimed.
 - Open PRs at this checkpoint: #76, #75, #74, #73, #72, #69, #68, #67, #66, #64, #63, #62, #61, #57, #52, #51 and #24. Their overlap/stack relationships still need deliberate reconciliation; do not merge or close them by inference.
+- The acceptance work from #52 and benchmark work from #62 have been incorporated into #76 and verified there, but their source PRs remain open pending final diff/review reconciliation.
 - Open issues and historical branches have not been fully triaged. Do not delete branches speculatively.
 - Delivery ledger remains issue [#27](https://github.com/AIGsniperYt/neuronet/issues/27). Its fixed 536-item denominator is unchanged.
 
 ## Next work — ordered by dependency
 
 1. **Real local first-use acceptance:** install the Ubuntu 26.04 package on the owner's machine, sign in or use an isolated test account, create a subject/target, map Memory and Exam practice, build a Scheduler plan, complete a mixed session, inspect Tracker/history, restart the app and verify persistence. This is not replaced by the CI smoke test.
-2. **Seven-day workload/horizon scenarios:** validate weekends, overnight/DST boundaries, irregular availability, changing sustainable capacity, competing deadlines, missed sessions and recovery. Measure feasibility, workload overload/underload, unestimated work and unnecessary plan churn. Keep results multidimensional; do not collapse them into an opaque score.
-3. **Policy evaluation:** compare current priority decisions with simple due-date/obligation and breadth/coverage baselines; add reproducible bounded ablations only where they answer a concrete question. Passing tests are not evidence of optimal weights.
+2. **Broader seven-day populations:** add realistic competing deadline and learner-capacity trajectories, missed sessions and recovery, irregular availability and horizon stability. The new matrix case verifies date-specific capacity/placement; it does not by itself validate educational outcomes.
+3. **Policy evaluation:** compare current priority decisions with simple due-date/obligation and breadth/coverage baselines; retain reproducible bounded ablations. Investigate why the synthetic empirical retention baseline outperforms the current model before considering any live policy change.
 4. **PR and issue reconciliation:** inspect open PR diffs/review threads against #76 and the fixed ledger; identify genuinely unique work versus already integrated duplicates. Do not close source PRs until exact inclusion and review status are confirmed.
 5. **Paired cloud release gates:** owner-approved review/merge of frontend and backend, Worker deployment, live round-trip for every added collection, second-device observation, two-account isolation, offline recovery, conflict/account-switch tests, backup/restore and rollback evidence. None is complete yet.
 
