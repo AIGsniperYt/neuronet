@@ -1587,8 +1587,8 @@ async function importPayload(payload) {
     links: learningTargetLinks,
     prerequisites: learningTargetPrerequisites
   });
-  await replaceAssessmentData({ assessments });
   await ensureSubjectIdentity();
+  await replaceAssessmentData({ assessments });
   await ensureDeckMembership();
   // Rebuild the derived tag index from the final imported records. This also
   // removes stale tags from the DB the import replaced.
