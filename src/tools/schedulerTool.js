@@ -3707,6 +3707,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       setStatus(error.message || "Could not add the fixed event.", true);
     }
   });
+  el.readiness?.addEventListener("change", () => {
+    const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
+    if (!subjectId || state.latestPlan?.subjectId !== subjectId) return;
+    queueSchedulerReplanTrigger({
+      store: "scheduler-input",
+      reason: "Today's reported study readiness changed.",
+      recordIds: ["daily-readiness"],
+      remote: false
+    });
+  });
   el.build?.addEventListener("click", async () => {
     try {
       await runPlanBuild();
