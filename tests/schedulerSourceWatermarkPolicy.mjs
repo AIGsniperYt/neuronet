@@ -39,6 +39,35 @@ export async function run() {
     assert.equal(JSON.stringify(first).includes("Private task title"), false);
   });
 
+  check("assessment watermarks track dates, status and explicit target mappings while redacting title and notes", () => {
+    const assessment = {
+      id: "assessment-1",
+      subjectId: "biology",
+      title: "Private assessment title",
+      assessmentDate: "2027-01-20",
+      status: "active",
+      targetIds: ["biology:osmosis"],
+      notes: "Private assessment notes",
+      provenance: { sourceType: "learner-confirmed", confirmed: true }
+    };
+    const watermark = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology", sources: { assessments: [record] }
+    });
+    const original = watermark(assessment);
+    const privateEdit = watermark({ ...assessment, title: "Different private title", notes: "Different private notes" });
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, privateEdit), []);
+    assert.equal(JSON.stringify(original).includes("Private assessment"), false);
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
+      ...assessment, assessmentDate: "2027-01-21"
+    })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
+      ...assessment, targetIds: []
+    })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
+      ...assessment, status: "completed"
+    })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
+  });
+
   check("learner-profile watermark ignores unrelated profile timestamps but tracks actual availability", () => {
     const snapshot = (updatedAt, startTime = "16:00", extraSetting = "light") =>
       createSchedulerSourceWatermarks({
