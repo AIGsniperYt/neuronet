@@ -81,6 +81,32 @@ test("backup replacement rejects dangling events and preserves prior data on val
   assert.equal((await db.getAllTopics())[0].title, "Cellular respiration");
 });
 
+test("subject merges move topic ownership without rewriting revision provenance", async () => {
+  const source = (await db.getAllSubjects())[0];
+  const target = await db.addSubject({ name: "Chemistry", level: "A-level" });
+  const topic = await db.saveTopic({ id: "merge-topic", subjectId: source.id, title: "Atomic structure" });
+  const event = await db.recordTopicRevision(topic.id, { occurredAt: 500 });
+  await db.mergeSubjects(source.id, target.id);
+  const moved = (await db.getAllTopics()).find((row) => row.id === topic.id);
+  assert.equal(moved.subjectId, target.id);
+  assert.equal((await db.getAllTopicRevisionEvents())[0].subjectId, source.id);
+  const restored = await db.replaceTopicData({ topics: [moved], revisionEvents: [event] });
+  assert.deepEqual(restored, { topics: 1, revisionEvents: 1 });
+  assert.equal((await db.getAllTopicRevisionEvents())[0].topicId, topic.id);
+});
+
+test("deleting a subject removes its topics and their revision history", async () => {
+  const subject = await db.addSubject({ name: "Physics", level: "A-level" });
+  const topic = await db.saveTopic({ id: "delete-subject-topic", subjectId: subject.id, title: "Waves" });
+  const event = await db.recordTopicRevision(topic.id);
+  await db.deleteSubject(subject.id);
+  assert.equal((await db.getAllTopics()).some((row) => row.id === topic.id), false);
+  assert.equal((await db.getAllTopicRevisionEvents()).some((row) => row.id === event.id), false);
+  const outbox = await db.getSyncOutbox(200);
+  assert.ok(outbox.some((row) => row.collection === "topics" && row.recordId === topic.id && row.type === "delete"));
+  assert.ok(outbox.some((row) => row.collection === "topicRevisionEvents" && row.recordId === event.id && row.type === "delete"));
+});
+
 test("topic records and revision history remain isolated between local workspaces", async () => {
   const subject = (await db.getAllSubjects())[0];
   const topic = await db.saveTopic({ id: "account-topic", subjectId: subject.id, title: "Genetics" });
