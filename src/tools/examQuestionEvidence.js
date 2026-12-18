@@ -56,6 +56,16 @@ function normalizeMarks(awarded, available, field = "marks") {
 const CRITERION_OUTCOME_STATES = new Set([
   "achieved", "missed", "partial", "uncertain", "not-applicable"
 ]);
+export const LOST_MARK_REASON_CODES = Object.freeze({
+  K: "Knowledge gap",
+  C: "Misunderstood concept",
+  M: "Calculation, units or conversions",
+  A: "Could not apply knowledge",
+  P: "Practical / data interpretation",
+  Q: "Misread the question",
+  T: "Imprecise terminology"
+});
+const LOST_MARK_REASON_CODE_SET = new Set(Object.keys(LOST_MARK_REASON_CODES));
 
 function normalizeCriterionOutcome(outcome, index) {
   if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
@@ -99,9 +109,15 @@ function normalizePart(part, index) {
     awardedMarks: marks.awarded,
     availableMarks: marks.available,
     skillIds: Array.isArray(part.skillIds) ? [...new Set(part.skillIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
+    // Legacy free-text reason values remain readable; new structured codes and
+    // optional explanatory notes are stored separately.
     lostMarkReasons: Array.isArray(part.lostMarkReasons)
       ? [...new Set(part.lostMarkReasons.map(String).map(s => s.trim()).filter(Boolean))]
-      : []
+      : [],
+    lostMarkReasonCodes: Array.isArray(part.lostMarkReasonCodes)
+      ? [...new Set(part.lostMarkReasonCodes.map(String).map(s => s.trim()).filter(code => LOST_MARK_REASON_CODE_SET.has(code)))]
+      : [],
+    lostMarkReasonNote: boundedText(part.lostMarkReasonNote, "parts[" + index + "].lostMarkReasonNote", 1000)
   };
 }
 
