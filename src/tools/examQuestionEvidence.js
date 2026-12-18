@@ -209,8 +209,6 @@ export function createExamQuestionAttemptEvidence({
   availableMarks = null,
   parts = [],
   criterionOutcomes = [],
-  lostMarkReasonCodes = [],
-  lostMarkReasonNote = "",
   markingStatus = "unmarked",
   markingSource = "unknown",
   responseText = "",
@@ -282,8 +280,6 @@ export function createExamQuestionAttemptEvidence({
     },
     parts: normalizedParts,
     criterionOutcomes: normalizedCriterionOutcomes,
-    lostMarkReasonCodes: normalizeLostMarkReasonCodes(lostMarkReasonCodes, "lostMarkReasonCodes"),
-    lostMarkReasonNote: boundedText(lostMarkReasonNote, "lostMarkReasonNote", 1000),
     responseText: boundedText(responseText, "responseText", 16000),
     reviewNotes: boundedText(reviewNotes, "reviewNotes", 4000),
     context: {
