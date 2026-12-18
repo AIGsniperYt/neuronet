@@ -47,7 +47,14 @@ async def assert_replan_rebuilds_immutably(page, expected_reason):
               const current = revisions.find((item) => item.id === id);
               return current && JSON.stringify(current) === before.snapshots[id];
             }),
-            triggerReasons: (latest?.replanTriggers || []).map((item) => item.reason)
+            triggerReasons: (latest?.replanTriggers || []).map((item) => item.reason),
+            revisions: revisions.map((item) => ({
+              id: item.id,
+              revisionNumber: item.revisionNumber,
+              createdAt: item.createdAt,
+              seriesKey: item.seriesKey,
+              triggers: (item.replanTriggers || []).map((trigger) => trigger.reason)
+            }))
           };
         }""",
         before
