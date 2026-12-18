@@ -182,7 +182,6 @@ function buildKnownSurvivalSimulation({
 
   for (let targetIndex = 0; targetIndex < targetCount; targetIndex += 1) {
     const targetId = subjectId + "-target-" + targetIndex;
-    const halfLifeDays = halfLifeForTarget(targetIndex);
     const shape = Number(shapeForTarget(targetIndex));
     if (!Number.isFinite(shape) || shape <= 0) throw new RangeError("Weibull shape must be positive.");
     const halfLifeMs = halfLifeDays * DAY_MS;
@@ -200,6 +199,12 @@ function buildKnownSurvivalSimulation({
     for (let attemptIndex = 0; attemptIndex < attemptsPerTarget; attemptIndex += 1) {
       const gapDays = reviewGapsDays[Math.floor(random() * reviewGapsDays.length)];
       const occurredAt = lastAttemptAt + Math.round(gapDays * DAY_MS);
+      const halfLifeDays = Number(halfLifeForTarget(targetIndex, attemptIndex));
+      if (!Number.isFinite(halfLifeDays) || halfLifeDays <= 0) {
+        throw new RangeError("Half-life must be positive.");
+      }
+      const halfLifeMs = halfLifeDays * DAY_MS;
+      const scaleMs = halfLifeMs / Math.pow(Math.LN2, 1 / shape);
       const elapsedMs = occurredAt - lastConfidentAt;
       const trueRecallProbability = Math.exp(-Math.pow(elapsedMs / scaleMs, shape));
       const draw = random();
@@ -281,6 +286,7 @@ function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = n
       raw: rawProbability,
       calibrated: calibratedProbability,
       intervalMultiplier: state.intervalMultiplier,
+      trueHalfLifeDays: event.trueHalfLifeDays,
       elapsedMs
     });
     const prediction = {
@@ -618,6 +624,17 @@ export function runRetentionPredictionBenchmark() {
     "fixed",
     { missingOutcomeEvery: 5, noisyOutcomeEvery: 7 }
   );
+  const changingRetentionFixture = buildKnownSurvivalSimulation({
+    subjectId: "known-changing-retention",
+    halfLifeForTarget: (index, attemptIndex) =>
+      attemptIndex < 7 ? [4, 8][index % 2] : [1, 2][index % 2],
+    seed: 20261223
+  });
+  const changingRetentionCalibration = evaluateOnlineCalibration(
+    changingRetentionFixture,
+    "known-changing-retention",
+    "fixed"
+  );
   const cleanPartialCalibration = evaluateOnlineCalibration(
     partialOutcomeFixture,
     "known-exponential-partial-outcomes",
@@ -725,6 +742,21 @@ export function runRetentionPredictionBenchmark() {
     "; mean final interval multiplier " +
     [cleanPartialCalibration.meanIntervalMultiplier,
       noisyMissingCalibration.meanIntervalMultiplier].map(formatMetric).join("/"));
+  const earlyChangingRows = changingRetentionCalibration.rows.filter((row) =>
+    row.trueHalfLifeDays >= 4
+  );
+  const lateChangingRows = changingRetentionCalibration.rows.filter((row) =>
+    row.trueHalfLifeDays <= 2
+  );
+  console.log("[BENCHMARK] changing retention (4/8-day to 1/2-day half-lives): " +
+    changingRetentionCalibration.rows.length + " scored; early/late calibrated Brier " +
+    [summarize(earlyChangingRows, "calibrated").brier,
+      summarize(lateChangingRows, "calibrated").brier].map(formatMetric).join("/") +
+    "; early/late MAE " +
+    [summarize(earlyChangingRows, "calibrated").meanAbsoluteError,
+      summarize(lateChangingRows, "calibrated").meanAbsoluteError].map(formatMetric).join("/") +
+    "; final mean interval multiplier " +
+    formatMetric(changingRetentionCalibration.meanIntervalMultiplier));
 
   check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
     assert.equal(leakageChecks, fixture.forecastEvents.length);
@@ -814,6 +846,21 @@ export function runRetentionPredictionBenchmark() {
     assert.ok(Number.isFinite(noisyMissingCalibration.calibratedMetrics.brier));
     assert.ok(Number.isFinite(noisyMissingCalibration.calibratedMetrics.meanAbsoluteError));
     assert.ok(noisyMissingCalibration.rows.some((row) => row.reportedGrade !== undefined));
+  });
+  check("item-local calibration remains bounded when the simulated learner's retention rate changes", () => {
+    const earlyRows = changingRetentionCalibration.rows.filter((row) =>
+      row.trueHalfLifeDays >= 4
+    );
+    const lateRows = changingRetentionCalibration.rows.filter((row) =>
+      row.trueHalfLifeDays <= 2
+    );
+    assert.ok(earlyRows.length >= 60);
+    assert.ok(lateRows.length >= 60);
+    assert.ok(changingRetentionCalibration.meanIntervalMultiplier >= 0.5 &&
+      changingRetentionCalibration.meanIntervalMultiplier <= 2);
+    assert.ok(earlyRows.every((row) => row.trueHalfLifeDays >= 4));
+    assert.ok(lateRows.every((row) => row.trueHalfLifeDays <= 2));
+    assert.ok(Number.isFinite(summarize(lateRows, "calibrated").brier));
   });
 
   check("empirical baseline is built only from the chronological prefix", () => {
