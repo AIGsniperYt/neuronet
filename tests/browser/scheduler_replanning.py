@@ -114,15 +114,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
     # carries the full current source-watermark baseline used by production.
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
-    readiness_snapshot = await page.evaluate(
-        """async () => {
-          const db = await import("/src/db.js");
-          const sessions = await db.getAllLearningSessions();
-          if (!sessions.length) return null;
-          return sessions[0]?.context?.planning?.workloadEnvelope?.readiness || null;
-        }"""
-    )
-    assert readiness_snapshot == "low", readiness_snapshot
+    await expect(page.locator("#schedulerPlanPanel")).to_contain_text("Reported readiness today: low")
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
