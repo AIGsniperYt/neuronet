@@ -74,10 +74,6 @@ function attemptProjection(attempt, revision = null, revisionCount = 0) {
           availableMarks: validNonNegative(item.availableMarks)
         })).filter((item) => item.criterionId)
       : [],
-    lostMarkReasonCodes: Array.isArray(attempt?.lostMarkReasonCodes)
-      ? [...new Set(attempt.lostMarkReasonCodes.map(String).filter((code) => Object.hasOwn(LOST_MARK_REASON_CODES, code)))]
-      : [],
-    lostMarkReasonNote: String(attempt?.lostMarkReasonNote || ""),
     partOutcomes: Array.isArray(attempt?.parts)
       ? attempt.parts.filter((item) => item && typeof item === "object").map((item) => ({
           partId: String(item.partId || ""),
@@ -177,10 +173,7 @@ function summarizeCriterionDiagnostics(question, attempts) {
 function summarizeLostMarkReasons(attempts) {
   const counts = new Map();
   for (const attempt of attempts) {
-    const codeSelections = [
-      ...(attempt.lostMarkReasonCodes || []),
-      ...(attempt.partOutcomes || []).flatMap((part) => part.lostMarkReasonCodes || [])
-    ];
+    const codeSelections = (attempt.partOutcomes || []).flatMap((part) => part.lostMarkReasonCodes || []);
     for (const code of codeSelections) {
       const current = counts.get(code) || { code, label: LOST_MARK_REASON_CODES[code], occurrences: 0, attemptIds: new Set() };
       current.occurrences += 1;
