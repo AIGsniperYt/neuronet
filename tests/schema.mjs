@@ -19,10 +19,10 @@ const throws = (name, fn) => {
 };
 
 export async function run() {
-  eq("schema version is 16", SCHEMA_VERSION, 16);
+  eq("schema version is 17", SCHEMA_VERSION, 17);
 
-  const minimal = assertCurrentDataset({ schemaVersion: 16 });
-  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions", "learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].every((key) => Array.isArray(minimal[key])));
+  const minimal = assertCurrentDataset({ schemaVersion: 17 });
+  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions", "learningTargets", "learningTargetLinks", "learningTargetPrerequisites", "assessments"].every((key) => Array.isArray(minimal[key])));
   eq("commitments defaults to empty", minimal.commitments, []);
   eq("journals defaults to empty", minimal.journals, []);
   eq("learnerProfiles defaults to empty", minimal.learnerProfiles, []);
@@ -37,7 +37,7 @@ export async function run() {
   eq("learningTargetPrerequisites default to empty", minimal.learningTargetPrerequisites, []);
 
   const withCommitments = assertCurrentDataset({
-    schemaVersion: 16,
+    schemaVersion: 17,
     commitments: [{ id: "c1", type: "commitment", title: "Biology recall" }]
   });
   eq("commitments are preserved", withCommitments.commitments.length, 1);
@@ -68,8 +68,10 @@ export async function run() {
   eq("learning targets are preserved", withSharedTargets.learningTargets.length, 1);
   eq("learning-target links are preserved", withSharedTargets.learningTargetLinks.length, 1);
   eq("learning-target prerequisites are preserved", withSharedTargets.learningTargetPrerequisites.length, 1);
-  const withSchedulerRevisions = assertCurrentDataset({ schemaVersion: 16, schedulerPlanRevisions: [{ id: "revision-1", revisionNumber: 1 }] });
+  const withSchedulerRevisions = assertCurrentDataset({ schemaVersion: 17, schedulerPlanRevisions: [{ id: "revision-1", revisionNumber: 1 }] });
   eq("Scheduler plan revisions are preserved", withSchedulerRevisions.schedulerPlanRevisions.length, 1);
+  const withAssessments = assertCurrentDataset({ schemaVersion: 17, assessments: [{ id: "assessment-1", assessmentDate: "2027-01-20" }] });
+  eq("assessments are preserved", withAssessments.assessments.length, 1);
 
   throws("old schema 12 export is rejected", () => assertCurrentDataset({ schemaVersion: 13 }));
   throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
@@ -81,7 +83,8 @@ export async function run() {
   throws("non-array learningSessions are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningSessions: {} }));
   throws("non-array learningTargets are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargets: {} }));
   throws("non-array learningTargetLinks are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargetLinks: {} }));
-  throws("non-array learningTargetPrerequisites are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargetPrerequisites: {} }));
+  throws("non-array learningTargetPrerequisites are rejected", () => assertCurrentDataset({ schemaVersion: 17, learningTargetPrerequisites: {} }));
+  throws("non-array assessments are rejected", () => assertCurrentDataset({ schemaVersion: 17, assessments: {} }));
   throws("non-array schedulerPlanRevisions are rejected", () => assertCurrentDataset({ schemaVersion: 16, schedulerPlanRevisions: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
 
