@@ -8,7 +8,7 @@
  * promotes an item.
  */
 
-export const ESSENTIAL_WORK_POLICY_VERSION = 1;
+export const ESSENTIAL_WORK_POLICY_VERSION = 2;
 export const HIGH_IMPORTANCE_MINIMUM = 4;
 
 function localDateKey(date) {
@@ -241,6 +241,7 @@ export function classifyEssentialWorkCandidate(candidate, { now = Date.now() } =
     deadlineState: deadline.state,
     deadlineSource: deadline.source,
     deadlineValue: deadline.value == null ? null : String(deadline.value),
+    deadlineEvidence: deadline.evidence || null,
     memoryReviewDueState: reviewDue.state,
     learnerOverride
   };
