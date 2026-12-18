@@ -9,7 +9,7 @@ import {
   DEFAULT_ASSESSMENT_PRIORITY_PROFILE
 } from "./assessmentPriorityPolicy.js";
 
-export const LEARNING_TARGET_PRIORITY_POLICY_VERSION = 2;
+export const LEARNING_TARGET_PRIORITY_POLICY_VERSION = 3;
 
 export const DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS = Object.freeze({
   userSelected: 100,

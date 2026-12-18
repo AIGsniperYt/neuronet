@@ -525,7 +525,7 @@ It does not decide when the item should be studied. The Scheduler still controls
 - Active learning targets and their confirmed practice links.
 - The current Memory candidates and exam-question candidates selected for the Scheduler's scope.
 - The on-demand evidence profile for each target.
-- Current due dates, explicit learner selections and unfinished work carried forward from earlier sessions.
+- Current due dates, confirmed assessment records explicitly mapped to the target, learner-set target importance, explicit learner selections and unfinished work carried forward from earlier sessions.
 - A fixed policy version, configurable weights and two provisional thresholds.
 
 A candidate with no confirmed target link is counted as unmapped by this policy. It is not deleted or excluded from the existing Scheduler; it simply has no target-level decision yet.
@@ -541,6 +541,7 @@ A candidate with no confirmed target link is counted as unmapped by this policy.
 | A linked item is due | A due practice opportunity | Proof of forgetting by itself |
 | A linked item is marked as unfinished work from an earlier session | Work that should be carried forward | A new learner weakness |
 | A candidate is explicitly selected by the learner | A learner preference that raises the target's priority | A guarantee that this candidate must always be the next item |
+| The learner assigns target importance | An optional planning preference, kept separate from evidence and deadlines | A mastery judgement, correctness signal or automatically inferred importance |
 
 The 0.75 mark-ratio and 0.60 confidence cut-offs are **provisional engineering settings**, not research-established boundaries. The comparison is strict: a score ratio of exactly 0.75 is not below 0.75, and confidence of exactly 0.60 is not below 0.60. Missing marks and missing confidence remain unknown.
 
@@ -548,7 +549,7 @@ The policy checks the latest available exam result separately for each target di
 
 **How the target priority score is calculated**
 
-Each factor contributes its weight when its condition is true; otherwise it contributes zero. The displayed target score is the sum of those contributions.
+Each factor exposes its own value, weight, contribution and reason. Boolean factors contribute their weight when their condition is true; importance contributes 0, half-weight or full-weight; assessment urgency contributes the bounded value calculated by its separate policy. The displayed target score is the sum of those contributions.
 
 | Factor | Default weight | Adds its weight when… |
 |---|---:|---|
@@ -558,8 +559,10 @@ Each factor contributes its weight when its condition is true; otherwise it cont
 | Repair opportunity | 30 | A relevant source-native repair signal and a matching practice action are both available |
 | Low confidence | 18 | Low confidence was recorded and a linked exam question for that same dimension is available to verify it |
 | Application coverage gap | 45 | No exam attempt is linked to application, and an application-linked exam question is available |
+| Learner-set importance | 20 | The learner marks the target as normal (10 points) or high (20 points); low and unset add no points |
+| Assessment urgency | 80 maximum | A confirmed, active assessment is explicitly mapped to this target and falls within the configured preparation window |
 
-These numbers are weights in a decision score. They are not marks, percentages, minutes or estimates of mastery. The software can prove that it applies the values consistently; it cannot prove that the chosen values lead to better learning. They must be compared with simpler policies and adjusted only when results justify it.
+Importance is optional and learner-controlled. Existing targets with no importance value remain unknown and receive no importance contribution. The scale is deliberately coarse: low adds 0, normal adds half the weight, high adds the full weight. Changing importance does not change evidence, lifecycle phase, due dates or assessment records. Assessment urgency is not a free-form importance setting: it is calculated only from confirmed assessment records explicitly linked to the target.\n\nThese numbers are weights in a decision score. They are not marks, percentages, minutes or estimates of mastery. The software can prove that it applies the values consistently; it cannot prove that the chosen values lead to better learning. They must be compared with simpler policies and adjusted only when results justify it.
 
 **How the practice action is chosen**
 
@@ -582,7 +585,7 @@ The seven dimensions—understanding, retrieval, application, analysis/evaluatio
 
 The resolver also reads the lifecycle assessment for the target. It uses the stage for the **particular dimension linked to the candidate**, not a blanket target-wide stage. A Memory action can build or strengthen retrieval evidence; an exam action can do the same for its own linked exam dimension. A target may therefore be in acquisition overall because application is still new, while its Memory retrieval action is already in maintenance.
 
-These stage-based action labels are used only after unfinished work, matched reactivation, specific repair, confidence checking, application coverage and due status have been considered. They do not add another number to the target priority score. The score remains the sum of the six explicit factors in the table above; lifecycle affects which action fits, not how many points the target receives.
+These stage-based action labels are used only after unfinished work, matched reactivation, specific repair, confidence checking, application coverage and due status have been considered. They do not add another number to the target priority score. The score is the sum of the eight explicit factors above; lifecycle affects which action fits, not how many points the target receives.
 
 A source- and dimension-specific reactivation signal promotes only a candidate from the matching source and dimension. For example, a failed Memory retrieval can promote the linked Memory retrieval item without automatically promoting an unrelated exam question. The action record keeps the reactivation reason and the underlying lifecycle stage so the decision can be inspected.
 

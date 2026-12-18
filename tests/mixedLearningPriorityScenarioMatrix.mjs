@@ -174,7 +174,7 @@ export async function run() {
       learningTargetLinks: links
     });
 
-    assert.equal(result.targetPriority.policyVersion, 2);
+    assert.equal(result.targetPriority.policyVersion, 3);
     assert.equal(result.targetPriority.executionMode, "operational");
     assert.equal(result.targetPriority.affectsSessionOrdering, true);
 
