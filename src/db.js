@@ -28,7 +28,8 @@ import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePo
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tasksModel.js";
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
-import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";\nimport { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
+import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
+import { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
 import { createLearningTargetPrerequisite, indexLearningTargetPrerequisites } from "./tools/learningTargetPrerequisitePolicy.js";
 import { createAssessmentRecord } from "./tools/assessmentModel.js";
 
@@ -331,7 +332,8 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
-  "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",\n  "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event",
+  "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",
+  "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event",
   "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
   "sync-conflict-resolved"
 ]);
@@ -721,7 +723,21 @@ export function initDB(nameOverride = null) {
       if (!revisionStore.indexNames.contains("createdAt")) {
         revisionStore.createIndex("createdAt", "createdAt", { unique: false });
       }
-      if (!db.objectStoreNames.contains("topics")) {\n        const topicStore = db.createObjectStore("topics", { keyPath: "id" });\n        topicStore.createIndex("subjectId", "subjectId", { unique: false });\n        topicStore.createIndex("status", "status", { unique: false });\n        topicStore.createIndex("subjectStatus", ["subjectId", "status"], { unique: false });\n        topicStore.createIndex("updatedAt", "updatedAt", { unique: false });\n      }\n      if (!db.objectStoreNames.contains("topicRevisionEvents")) {\n        const eventStore = db.createObjectStore("topicRevisionEvents", { keyPath: "id" });\n        eventStore.createIndex("topicId", "topicId", { unique: false });\n        eventStore.createIndex("subjectId", "subjectId", { unique: false });\n        eventStore.createIndex("occurredAt", "occurredAt", { unique: false });\n        eventStore.createIndex("topicOccurredAt", ["topicId", "occurredAt"], { unique: false });\n      }\n      if (!db.objectStoreNames.contains("learningTargets")) {
+      if (!db.objectStoreNames.contains("topics")) {
+        const topicStore = db.createObjectStore("topics", { keyPath: "id" });
+        topicStore.createIndex("subjectId", "subjectId", { unique: false });
+        topicStore.createIndex("status", "status", { unique: false });
+        topicStore.createIndex("subjectStatus", ["subjectId", "status"], { unique: false });
+        topicStore.createIndex("updatedAt", "updatedAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("topicRevisionEvents")) {
+        const eventStore = db.createObjectStore("topicRevisionEvents", { keyPath: "id" });
+        eventStore.createIndex("topicId", "topicId", { unique: false });
+        eventStore.createIndex("subjectId", "subjectId", { unique: false });
+        eventStore.createIndex("occurredAt", "occurredAt", { unique: false });
+        eventStore.createIndex("topicOccurredAt", ["topicId", "occurredAt"], { unique: false });
+      }
+      if (!db.objectStoreNames.contains("learningTargets")) {
         const targetStore = db.createObjectStore("learningTargets", { keyPath: "id" });
         targetStore.createIndex("subjectId", "subjectId", { unique: false });
         targetStore.createIndex("kind", "kind", { unique: false });
