@@ -110,8 +110,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     mixedPlan: null,
     mixedMemoryRecords: [],
     questionTimingDetails: {},
-    questionLostMarkReasonCodes: [],
-    questionLostMarkReasonNote: "",
     disposed: false
   };
   let statusTimer = null;
@@ -692,8 +690,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   function renderDetail() {
     const question = currentQuestion();
     if (!el.detail) return;
-    state.questionLostMarkReasonCodes = [];
-    state.questionLostMarkReasonNote = "";
     if (!question) {
       el.detail.innerHTML = '<div class="eq-empty-detail"><i class="fa-solid fa-file-circle-question" aria-hidden="true"></i><h2>Select a question</h2><p>Choose a saved exam question or add a new one.</p></div>';
       return;
@@ -845,10 +841,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               '<input type="text" data-attempt-reason-note="' + esc(part.id) + '" placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail for ' + esc(part.label || "part " + (index + 1)) + '">' +
             '</div>'
           ).join("") + "</div>" : ""}
-          ${!parts.length ? '<div class="eq-attempt-parts"><h4>Why marks were lost</h4><p>Select the reason(s) that best explain marks lost across this question. Add detail only where useful.</p><div class="eq-lost-reason-pills">' +
-            [['K','Knowledge gap'],['C','Misunderstood concept'],['M','Calculation, units or conversions'],['A','Could not apply knowledge'],['P','Practical / data interpretation'],['Q','Misread the question'],['T','Imprecise terminology']].map(([code,label]) =>
-              '<label class="eq-lost-reason-pill"><input type="checkbox" name="questionLostMarkReasonCodes" data-question-reason-code value="' + code + '"><span><strong>' + code + '</strong> ' + label + '</span></label>'
-            ).join("") + '</div><input type="text" name="questionLostMarkReasonNote" data-question-reason-note placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail"></div>' : "" }
           ${criteria.length ? '<div class="eq-attempt-criteria"><h4>Optional criterion evidence</h4><p>Leave criteria unrecorded when unsure. These notes do not replace the overall marks awarded.</p>' +
             criteria.map((criterion) => {
               const part = parts.find((item) => item.id === criterion.partId);
@@ -1046,20 +1038,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         if (suggestedSource && el.markingSource) el.markingSource.value = suggestedSource;
       }
     });
-    el.attemptForm?.addEventListener("change", (event) => {
-      if (event.target.matches("[data-question-reason-code]")) {
-        state.questionLostMarkReasonCodes = [...el.attemptForm.querySelectorAll("[data-question-reason-code]:checked")]
-          .map((checkbox) => checkbox.value);
-      }
-      if (event.target.matches("[data-question-reason-note]")) {
-        state.questionLostMarkReasonNote = String(event.target.value || "").trim();
-      }
-    });
-    el.attemptForm?.addEventListener("input", (event) => {
-      if (event.target.matches("[data-question-reason-note]")) {
-        state.questionLostMarkReasonNote = String(event.target.value || "").trim();
-      }
-    });
     el.attemptForm?.addEventListener("submit", saveAttempt);
     el.detail.querySelectorAll("[data-marking-correction-form]").forEach((form) => {
       form.addEventListener("submit", saveMarkingCorrection);
@@ -1191,10 +1169,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
-      const questionLostMarkReasonCodes = [...el.detail.querySelectorAll("[data-question-reason-code]:checked")]
-        .map((checkbox) => checkbox.value);
-      const questionLostMarkReasonNote = String(el.detail.querySelector("[data-question-reason-note]")?.value || "").trim();
-
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
         occurredAt: Date.now(),
@@ -1211,8 +1185,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         availableMarks: hasMarks ? Number(availableRaw) : null,
         parts: partRows,
         criterionOutcomes,
-        lostMarkReasonCodes: questionLostMarkReasonCodes,
-        lostMarkReasonNote: questionLostMarkReasonNote,
         responseText: form.get("responseText"),
         reviewNotes: form.get("reviewNotes"),
         markingStatus: hasMarks ? markedStatus : "unmarked",
