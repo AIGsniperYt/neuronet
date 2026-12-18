@@ -455,6 +455,91 @@ export async function run() {
       "a day without a declared window must not receive guessed work");
   });
 
+  check("future Memory reviews enter only on their due local date and are not duplicated across the horizon", () => {
+    const snapshot = buildSchedulerAvailabilitySnapshot({
+      availability: {
+        timeZone: "Europe/London",
+        weeklyWindows: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          id: "daily-" + weekday,
+          weekday,
+          startTime: "09:00",
+          endTime: "10:00"
+        })),
+        fixedEvents: []
+      },
+      startDateKey: "2026-12-19",
+      horizonDays: 7
+    });
+    const cards = [
+      {
+        id: "future-review-sun",
+        deck: "Biology",
+        priority: 4,
+        meta: { nextReview: Date.parse("2026-12-20T12:00:00Z"), reviewCount: 2, U: 0.6, recentGrades: ["easy"] }
+      },
+      {
+        id: "future-review-tue",
+        deck: "Biology",
+        priority: 3,
+        meta: { nextReview: Date.parse("2026-12-22T12:00:00Z"), reviewCount: 1, U: 0.7, recentGrades: ["kinda"] }
+      },
+      {
+        id: "future-review-thu",
+        deck: "Biology",
+        priority: 5,
+        meta: { nextReview: Date.parse("2026-12-24T12:00:00Z"), reviewCount: 3, U: 0.5, recentGrades: ["easy"] }
+      }
+    ];
+    const durationEstimateByItemId = Object.fromEntries(cards.map((card) => [card.id, 5 * minute]));
+    const result = buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-18",
+      days: snapshot.days,
+      buildDayPlan: ({ day, excludedItemIds }) => {
+        const dayCards = cards.filter((card) => !excludedItemIds.includes("memory:" + card.id));
+        return buildMixedLearningSessionPlan({
+          memoryCards: dayCards,
+          allMemoryCards: dayCards,
+          memoryDurationEstimateByItemId: durationEstimateByItemId,
+          selfReportedAvailableMs: day.hardAvailableMs,
+          sessionTargetMs: 25 * minute,
+          maxContinuousStudyMs: 25 * minute,
+          includeOptionalStretch: false,
+          todayKey: day.dateKey,
+          now: Date.parse(day.dateKey + "T23:59:59Z")
+        });
+      },
+      placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
+        sessions,
+        availabilityDay: day,
+        timeZone: snapshot.timeZone
+      })
+    });
+
+    const byDate = new Map(result.dayPlans.map(({ day, dayPlan }) => [
+      day.dateKey,
+      dayPlan.candidateCounts.memory
+    ]));
+    assert.deepEqual(
+      [...byDate.entries()],
+      [
+        ["2026-12-19", 0],
+        ["2026-12-20", 1],
+        ["2026-12-21", 0],
+        ["2026-12-22", 1],
+        ["2026-12-23", 0],
+        ["2026-12-24", 1],
+        ["2026-12-25", 0]
+      ]
+    );
+    assert.deepEqual(result.assignedItemIds, [
+      "memory:future-review-sun",
+      "memory:future-review-thu",
+      "memory:future-review-tue"
+    ]);
+    assert.equal(result.entries.length, 3);
+    assertGlobalInvariants(result, snapshot);
+  });
+
   console.log(`\nScheduler horizon scenario matrix: ${passed} passed, ${failed} failed.`);
   return { passed, failed };
 }
