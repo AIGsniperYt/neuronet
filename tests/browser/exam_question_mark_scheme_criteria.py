@@ -103,6 +103,9 @@ async def main():
             await page.locator("#eqMarkingStatus").select_option("self-marked")
             await page.locator("#eqMarkingSource").select_option("learner")
             await page.locator("#eqAwardedMarks").fill("1")
+            await page.locator(f'#eqAttemptForm [data-attempt-reason-code="{part_id}"][value="K"]').check()
+            await page.locator(f'#eqAttemptForm [data-attempt-reason-code="{part_id}"][value="M"]').check()
+            await page.locator(f'#eqAttemptForm [data-attempt-reason-note="{part_id}"]').fill("Forgot the unit conversion.")
             await page.locator("#eqAvailableMarks").fill("2")
             await page.locator("#eqAttemptForm [data-criterion-status]").nth(0).select_option("partial")
             await page.locator("#eqAttemptForm [data-criterion-awarded]").nth(0).fill("0.5")
@@ -221,7 +224,9 @@ async def main():
             assert result["attempt"]["questionVersion"] == 1, result["attempt"]
             assert result["attempt"]["criterionOutcomes"][0]["status"] == "partial", result["attempt"]
             assert result["attempt"]["criterionOutcomes"][0]["awardedMarks"] == 0.5, result["attempt"]
-            assert result["attempt"]["criterionOutcomes"][1]["status"] == "uncertain", result["attempt"]
+            assert result["attempt"]["criterionOutcomes"][1]["status"] == "uncertain", result
+            assert result["attempt"]["parts"][0]["lostMarkReasonCodes"] == ["K", "M"], result
+            assert result["attempt"]["parts"][0]["lostMarkReasonNote"] == "Forgot the unit conversion.", result["attempt"]
             assert result["attemptCountAfterInvalidWrite"] == 1, result
             assert result["invalidCriterionRejected"], result
             assert len(result["markingRevisions"]) == 2, result
