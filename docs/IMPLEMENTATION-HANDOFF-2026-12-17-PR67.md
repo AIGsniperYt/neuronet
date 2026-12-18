@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest verified application/test head: `95a700914e998df6c7cd1585968b72f7dd0d0dca`.
+- Latest verified application/test head: `e364ca64bc89f5ed82012cfc44c6b0f672d82e5a`.
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - Frontend PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24) remains the separate draft release vehicle targeting `main`. Paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) is in the separate `AIGsniperYt/neuronet-backend` repository, open/draft at head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; backend workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed the collection-contract tests, while the deployed Render API smoke step was skipped. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
@@ -107,3 +107,15 @@ The new assessment-date gate is a defensive consumer contract, not a completed a
 - PR #61's underlying watermark-baseline behaviour was already present in the integrated Scheduler; this pass closed the missing browser-regression coverage. PR #64 and #73 outcome-to-plan acceptance additions and PR #74 future-obligation/Scheduler acceptance additions are represented in the integrated files. PR #75's shared priority policy and pure test file remain byte-identical; its mixed-planner integration has since evolved.
 - The inspected source PRs have no unresolved inline review threads. They remain open pending the full queue reconciliation and owner-approved closure; no source PR was merged or closed.
 - PR #76 remains draft/unmerged. Frontend PR #24 and backend PR #10 remain draft. No deployment, main-branch change, data migration or live cross-device sync is claimed.
+
+
+## Exact-head verification — `e364ca64` (18 December 2026)
+
+- Integrated application/test head: `e364ca64bc89f5ed82012cfc44c6b0f672d82e5a`.
+- Frontend/browser workflow [#50246294151](https://github.com/AIGsniperYt/neuronet/actions/runs/50246294151): **1,446 assertions passed, 0 failed**; IndexedDB recovery/cross-tab tests and every configured browser acceptance journey passed.
+- A backup-contract audit found that `src/main.js` already exported/imported both `examQuestionMarkingRevisions` and `learningTargetPrerequisites`, but `src/schema.js` did not list them among the arrays it validates/defaults. Added both to the schema collection contract and tests for defaulting, preservation and non-array rejection. `SCHEMA_VERSION` remains 16 because these fields were already emitted by schema-16 exports; this corrects validation coverage without changing the serialized shape.
+- Qt desktop build [#50246294293](https://github.com/AIGsniperYt/neuronet/actions/runs/50246294293): passed.
+- Qt Debian package [#50246294148](https://github.com/AIGsniperYt/neuronet/actions/runs/50246294148): Ubuntu 24.04 and 26.04 package builds, installs and native Scheduler-navigation smoke tests passed.
+- Cross-repository verification: backend PR #10's actual Worker allowlist and replacement/upsert tests already include all seven new collections, including `learningTargetPrerequisites`. Its PR description and runbook had stale five/six-collection counts; these are corrected on backend PR #10's docs branch (head `4ce7122a48a487411ffde13fe6fca56ed2cd0896`). The intended paired contract is **18 collections** (11 deployed + 7 additions), not 16 or 17.
+- The backend Worker code's existing validation workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed on code head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; the subsequent backend changes were documentation-only. The deployed Render API smoke step was skipped. No live Worker round-trip or cross-device sync is claimed.
+- PR #76 remains draft/unmerged; frontend PR #24 and backend PR #10 remain draft. No merge, deployment, main-branch change or data migration has been performed.
