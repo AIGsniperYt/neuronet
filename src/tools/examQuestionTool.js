@@ -1098,6 +1098,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
 
   async function saveAttempt(event) {
     event.preventDefault();
+    const attemptForm = event.currentTarget;
     const question = currentQuestion();
     if (!question) return;
     try {
@@ -1172,9 +1173,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
-      const questionLostMarkReasonCodes = [...el.attemptForm.querySelectorAll("[data-question-reason-code]:checked")]
+      const questionLostMarkReasonCodes = [...attemptForm.querySelectorAll("[data-question-reason-code]")]
+        .filter((checkbox) => checkbox.checked)
         .map((checkbox) => checkbox.value);
-      const questionLostMarkReasonNote = String(el.attemptForm.querySelector("[data-question-reason-note]")?.value || "").trim();
+      const questionLostMarkReasonNote = String(attemptForm.querySelector("[data-question-reason-note]")?.value || "").trim();
 
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
