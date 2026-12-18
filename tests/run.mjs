@@ -66,6 +66,7 @@ import { run as runSchedulerSourceAdapter } from "./schedulerSourceAdapter.mjs";
 import { run as runLearningAllocationSimulation } from "./learningAllocationSimulation.mjs";
 import { run as runRetentionCalibrationPolicy } from "./retentionCalibrationPolicy.mjs";
 import { run as runRetentionPredictionModel } from "./retentionPredictionModel.mjs";
+import { runRetentionPredictionBenchmark } from "./retentionPredictionBenchmark.mjs";
 import { run as runRetentionCalibrationHistory } from "./retentionCalibrationHistory.mjs";
 import { run as runRetentionSessionAdapter } from "./retentionSessionAdapter.mjs";
 import { run as runTags } from "./tags.mjs";
@@ -146,6 +147,7 @@ async function main() {
     { name: "learningAllocationSimulation", fn: runLearningAllocationSimulation },
     { name: "retentionCalibrationPolicy", fn: runRetentionCalibrationPolicy },
     { name: "retentionPredictionModel", fn: runRetentionPredictionModel },
+    { name: "retentionPredictionBenchmark", fn: runRetentionPredictionBenchmark },
     { name: "retentionCalibrationHistory", fn: runRetentionCalibrationHistory },
     { name: "retentionSessionAdapter", fn: runRetentionSessionAdapter },
     { name: "tags", fn: runTags },
