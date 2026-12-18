@@ -9,6 +9,9 @@
     .scheduler-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .scheduler-field { display:grid; gap:6px; color:var(--text-muted); font-size:var(--text-sm); }
     .scheduler-field input,.scheduler-field select { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--text-main); background:var(--field-surface); font-size:16px; }
+    .scheduler-field textarea { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--text-main); background:var(--field-surface); font:inherit; font-size:16px; resize:vertical; }
+    .scheduler-field select[multiple] { min-height:108px; }
+    .scheduler-assessment-meta { color:var(--text-muted); font-size:var(--text-xs); margin-top:5px; line-height:1.45; }
     .scheduler-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
     .scheduler-btn { border:1px solid var(--glass-border); border-radius:9px; padding:9px 13px; color:var(--text-main); background:rgba(var(--overlay-rgb),.05); cursor:pointer; font:inherit; }
     .scheduler-btn.primary { background:var(--accent); color:var(--panel-bg); border-color:transparent; font-weight:650; }
@@ -225,6 +228,33 @@
       </details>
     </section>
     <div id="schedulerPlanList" class="scheduler-session-list"></div>
+  </section>
+
+  <section class="scheduler-panel" id="schedulerAssessmentPanel">
+    <h2>Assessment calendar</h2>
+    <p class="scheduler-note">Record confirmed assessment dates here. Only assessments explicitly mapped to learning targets influence their priority in Scheduler; subject membership alone never assumes coverage. Official timetable importing is not yet available.</p>
+    <div class="scheduler-grid">
+      <label class="scheduler-field">Assessment title
+        <input id="schedulerAssessmentTitle" type="text" maxlength="160" placeholder="e.g. Biology topic assessment">
+      </label>
+      <label class="scheduler-field">Confirmed assessment date
+        <input id="schedulerAssessmentDate" type="date">
+      </label>
+      <label class="scheduler-field">Assessed learning targets
+        <select id="schedulerAssessmentTargets" multiple size="4" aria-describedby="schedulerAssessmentTargetHelp"></select>
+        <small id="schedulerAssessmentTargetHelp">Select only targets that are explicitly assessed. Leave empty if the scope is not yet known.</small>
+      </label>
+      <label class="scheduler-field">Notes (optional)
+        <textarea id="schedulerAssessmentNotes" rows="3" maxlength="4000" placeholder="Private notes about the assessment scope or format"></textarea>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerAssessmentSave">Save assessment</button>
+      <button type="button" class="scheduler-btn subtle" id="schedulerAssessmentCancelEdit" hidden>Cancel editing</button>
+    </div>
+    <div id="schedulerAssessmentList" class="scheduler-session-list" aria-live="polite">
+      <div class="scheduler-empty">Choose a subject to view its assessment calendar.</div>
+    </div>
   </section>
 
   <section class="scheduler-panel">
