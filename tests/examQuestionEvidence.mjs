@@ -74,6 +74,26 @@ export async function run() {
     assert.deepEqual(event.parts[1].lostMarkReasons, ["application"]);
   });
 
+  check("whole-question lost-mark codes are validated and remain separate from part-level diagnosis", () => {
+    const event = createExamQuestionAttemptEvidence({
+      attemptId: "whole-reason", sessionId: "session-whole", questionId: "whole-question",
+      lostMarkReasonCodes: ["Q", "T", "Q"],
+      lostMarkReasonNote: "I missed the command word.",
+      markingStatus: "unmarked"
+    });
+    assert.deepEqual(event.lostMarkReasonCodes, ["Q", "T"]);
+    assert.equal(event.lostMarkReasonNote, "I missed the command word.");
+    assert.deepEqual(event.parts, []);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      attemptId: "whole-reason-invalid", sessionId: "session-whole", questionId: "whole-question",
+      lostMarkReasonCodes: ["Z"]
+    }), /unsupported reason code/);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      attemptId: "part-reason-invalid", sessionId: "session-whole", questionId: "whole-question",
+      parts: [{ partId: "a", lostMarkReasonCodes: ["Z"] }]
+    }), /unsupported reason code/);
+  });
+
   check("unknown prior exposure and unmarked attempts remain representable", () => {
     const event = createExamQuestionAttemptEvidence({
       attemptId: "attempt-2", sessionId: "session-1", questionId: "q2",
