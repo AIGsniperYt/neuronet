@@ -125,11 +125,24 @@ async def test_learning_target_mapping(browser, base_url):
     await page.locator("#ltCreateDescription").fill(
         "Understand and apply water movement across partially permeable membranes."
     )
+    await page.locator("#ltCreateImportance").select_option("high")
     await page.locator("#ltCreateForm button[type='submit']").click()
     await page.locator('.lt-target-row:has-text("Osmosis")').wait_for(
         state="visible", timeout=15_000
     )
     assert await page.locator("#ltSelectedTitle").inner_text() == "Osmosis"
+    assert await page.locator("#ltSelectedImportance").input_value() == "high"
+    await page.locator("#ltSelectedImportance").select_option("low")
+    await page.locator("#ltSaveImportance").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const targets = await db.getAllLearningTargets();
+          const target = targets.find((row) => row.title === "Osmosis");
+          return target?.importance === "low";
+        }""",
+        timeout=15_000
+    )
     assert "No practice items are linked" in await page.locator("#ltLinksList").inner_text()
 
     await page.locator("#ltSourceKind").select_option("exam-question")
@@ -810,6 +823,7 @@ async def test_learning_target_mapping_edits_and_lifecycle(browser, base_url):
     assert state["card"] == card_before, state
     assert not browser_errors, browser_errors
 
+    print("PASS: learner-set target importance persists and can be changed independently of evidence and mappings")
     print("PASS: one target maps to Memory and exam practice, and one practice item maps to multiple targets and dimensions")
     print("PASS: removing and re-adding a mapping updates the current projection without deleting canonical content or attempts")
     print("PASS: archived targets are excluded as new mapping destinations in both the UI and IndexedDB write boundary")
