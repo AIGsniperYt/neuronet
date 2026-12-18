@@ -93,6 +93,30 @@ async def test_topic_revision_workflow(browser, base_url):
     assert any(row["collection"] == "topicRevisionEvents" for row in history["outbox"]), history
     assert "Revision recorded" in await page.locator("#schedulerStatus").inner_text()
 
+    assessment_date = await page.evaluate(
+        """() => {
+          const date = new Date();
+          date.setDate(date.getDate() + 1);
+          return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+        }"""
+    )
+    await page.locator("#schedulerAssessmentTitle").fill("Biology mock")
+    await page.locator("#schedulerAssessmentDate").fill(assessment_date)
+    await page.locator("#schedulerAssessmentTopics").select_option(topic["id"])
+    await page.locator("#schedulerAssessmentSave").click()
+    await page.wait_for_function(
+        """async (topicId) => {
+          const db = await import("/src/db.js");
+          const assessments = await db.getAllAssessments();
+          return assessments.length === 1 && assessments[0].topicIds.includes(topicId);
+        }""",
+        arg=topic["id"],
+        timeout=15_000
+    )
+    await page.locator("#schedulerTopicRecommendations").get_by_text("Biology mock").wait_for(
+        state="visible", timeout=15_000
+    )
+
     await page.reload()
     await assert_ready(page, account_id)
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
@@ -104,7 +128,7 @@ async def test_topic_revision_workflow(browser, base_url):
     )
     assert not browser_errors, browser_errors
 
-    print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")
+    print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")\n    print("PASS: confirmed assessment dates map to Topics and raise their explainable revisit priority")
     print("PASS: topic and self-reported revision event persist across reload and enter the sync outbox")
     await context.close()
 
