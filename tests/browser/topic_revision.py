@@ -57,6 +57,17 @@ async def test_topic_revision_workflow(browser, base_url):
     )
     assert topic and topic["subjectId"] == subject_id and topic["weakness"] is True, topic
 
+    await page.locator('#schedulerTopicList [data-action="topic-priority-up"]').click()
+    await page.locator('#schedulerTopicList [data-action="toggle-topic-weakness"]').click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const row = (await db.getAllTopics()).find((item) => item.title === "Membrane transport");
+          return row?.priority === 5 && row?.weakness === false;
+        }""",
+        timeout=15_000
+    )
+
     await page.locator('#schedulerTopicList [data-action="record-topic-revision"]').click()
     await page.wait_for_function(
         """async (topicId) => {
