@@ -334,6 +334,8 @@ const tools = {
       getAllLearningTargets,
       getAllPracticeTargetLinks,
       getAllLearningTargetPrerequisites,
+      getAllAssessments,
+      saveAssessment,
       getLearningSession,
       saveLearningSession,
       getLearnerProfile,
