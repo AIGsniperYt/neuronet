@@ -753,6 +753,103 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert deadline_after["newestFingerprint"] != deadline_after["previousFingerprint"], deadline_after
     assert "A Todo task, checklist or deadline changed." in deadline_after["newestReasons"], deadline_after
 
+    # Promote the same canonical task to a high-importance due-today obligation,
+    # then clear its deadline. The essential floor must respond to both changes.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the off-screen Todo task to exist.");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          await db.addTask({
+            ...task,
+            importance: 5,
+            dueDate: latest.todayDateKey
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 10;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    due_today = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          return {
+            revisionId: latest.id,
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            taskDueDate: (await db.getAllTasks()).find(
+              (row) => row.id === "created-while-scheduler-closed"
+            )?.dueDate || ""
+          };
+        }"""
+    )
+    assert due_today["essentialUnestimated"] == 1, due_today
+    assert due_today["taskDueDate"], due_today
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the due-today Todo task to exist.");
+          await db.addTask({ ...task, dueDate: "" });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 11;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    cleared = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          return {
+            revisionId: latest.id,
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            taskDueDate: task?.dueDate || "",
+            triggerReasons: (latest.replanTriggers || []).map((item) => item.reason)
+          };
+        }"""
+    )
+    assert cleared["essentialUnestimated"] == 0, cleared
+    assert cleared["taskDueDate"] == "", cleared
+    assert "A Todo task, checklist or deadline changed." in cleared["triggerReasons"], cleared
+    print("PASS: a due-today essential Todo obligation enters the floor and is removed when its deadline is cleared")
+
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
