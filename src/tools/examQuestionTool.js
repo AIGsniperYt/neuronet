@@ -843,8 +843,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           ).join("") + "</div>" : ""}
           ${!parts.length ? '<div class="eq-attempt-parts"><h4>Why marks were lost</h4><p>Select the reason(s) that best explain marks lost across this question. Add detail only where useful.</p><div class="eq-lost-reason-pills">' +
             [['K','Knowledge gap'],['C','Misunderstood concept'],['M','Calculation, units or conversions'],['A','Could not apply knowledge'],['P','Practical / data interpretation'],['Q','Misread the question'],['T','Imprecise terminology']].map(([code,label]) =>
-              '<label class="eq-lost-reason-pill"><input type="checkbox" data-question-reason-code value="' + code + '"><span><strong>' + code + '</strong> ' + label + '</span></label>'
-            ).join("") + '</div><input type="text" data-question-reason-note placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail"></div>' : "" }
+              '<label class="eq-lost-reason-pill"><input type="checkbox" name="questionLostMarkReasonCodes" data-question-reason-code value="' + code + '"><span><strong>' + code + '</strong> ' + label + '</span></label>'
+            ).join("") + '</div><input type="text" name="questionLostMarkReasonNote" data-question-reason-note placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail"></div>' : "" }
           ${criteria.length ? '<div class="eq-attempt-criteria"><h4>Optional criterion evidence</h4><p>Leave criteria unrecorded when unsure. These notes do not replace the overall marks awarded.</p>' +
             criteria.map((criterion) => {
               const part = parts.find((item) => item.id === criterion.partId);
@@ -1102,7 +1102,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     const question = currentQuestion();
     if (!question) return;
     try {
-      const form = new FormData(el.attemptForm);
+      const form = new FormData(attemptForm);
       let answeringTimeMs = state.answeringTimeMs;
       if (state.answerStartedAt != null) answeringTimeMs = Math.max(0, Date.now() - state.answerStartedAt);
       let markingDwellMs = state.markingDwellMs;
@@ -1173,10 +1173,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
-      const questionLostMarkReasonCodes = [...attemptForm.querySelectorAll("[data-question-reason-code]")]
-        .filter((checkbox) => checkbox.checked)
-        .map((checkbox) => checkbox.value);
-      const questionLostMarkReasonNote = String(attemptForm.querySelector("[data-question-reason-note]")?.value || "").trim();
+      const questionLostMarkReasonCodes = form.getAll("questionLostMarkReasonCodes").map(String);
+      const questionLostMarkReasonNote = String(form.get("questionLostMarkReasonNote") || "").trim();
 
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
