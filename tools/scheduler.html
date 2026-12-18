@@ -63,6 +63,15 @@
       .scheduler-header { display:block; }
       .scheduler-grid,.scheduler-evidence,.scheduler-workload-bands { grid-template-columns:1fr; }
     }
+    .scheduler-topic-row,.scheduler-topic-recommendation{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,rgba(127,127,127,.2))}
+    .scheduler-topic-row:last-child,.scheduler-topic-recommendation:last-child{border-bottom:0}
+    .scheduler-topic-row small,.scheduler-topic-recommendation small{display:block;color:var(--muted,#8b98a5);margin-top:4px}
+    .scheduler-topic-row .scheduler-actions{margin:0;flex-wrap:wrap}
+    .scheduler-topic-recommendations{display:grid;gap:0}
+    .scheduler-topic-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,2fr) auto;gap:10px;align-items:end;margin:12px 0}
+    .scheduler-topic-form label{display:grid;gap:6px}
+    .scheduler-topic-form input,.scheduler-topic-form select{width:100%;min-width:0}
+    @media(max-width:700px){.scheduler-topic-form{grid-template-columns:1fr}}
   </style>
 
   <header class="scheduler-header">
@@ -71,6 +80,30 @@
       <p>Turn learning priorities into manageable sessions across your available time. Memory and exam questions keep their own evidence; Scheduler coordinates the work.</p>
     </div>
   </header>
+
+  <section class="scheduler-panel" id="schedulerTopicsPanel">
+    <h2>Subjects and topics</h2>
+    <p class="scheduler-note">Keep a simple record of what you study, even when revision happens outside NeuroNet. A revision entry records that you studied; it does not claim mastery.</p>
+    <div class="scheduler-topic-form">
+      <label>Subject
+        <select id="schedulerTopicSubject"><option value="">Choose a subject</option></select>
+      </label>
+      <label>New topic
+        <input id="schedulerTopicTitle" type="text" maxlength="160" placeholder="e.g. Membrane transport">
+      </label>
+      <div>
+        <label><span> </span><input id="schedulerTopicWeakness" type="checkbox"> Weak area</label>
+        <button type="button" class="scheduler-btn primary" id="schedulerTopicAdd">Add topic</button>
+      </div>
+    </div>
+    <div id="schedulerTopicList" class="scheduler-session-list">
+      <div class="scheduler-empty">Choose a subject to view its topics.</div>
+    </div>
+    <h3>Suggested topics to revisit</h3>
+    <div id="schedulerTopicRecommendations" class="scheduler-topic-recommendations">
+      <div class="scheduler-empty">Add topics to start building a rolling revision history.</div>
+    </div>
+  </section>
 
   <section class="scheduler-panel">
     <h2>Prepare a learning plan across your available days</h2>
