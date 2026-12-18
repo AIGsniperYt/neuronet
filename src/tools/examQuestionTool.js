@@ -829,12 +829,17 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               <small>How sure did you feel when you finished answering? Record it before checking the mark scheme where possible; leave it unrecorded rather than guess.</small>
             </label>
           </div>
-          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks</h4>' + parts.map((part, index) =>
-            '<label class="eq-part-mark-row">' +
+          \${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks and lost-mark diagnosis</h4><p>Select the reason(s) that best explain marks lost. Add a short note only when the preset codes need clarification.</p>' + parts.map((part, index) =>
+            '<div class="eq-part-mark-row">' +
               '<span>' + esc(part.label || "Part " + (index + 1)) + (part.marks == null ? "" : " / " + esc(part.marks)) + '</span>' +
               '<input type="number" step="0.5" min="0" max="' + (part.marks == null ? "" : esc(part.marks)) + '" data-attempt-part="' + esc(part.id) + '" placeholder="Awarded" ' + (part.marks == null ? "disabled" : "") + '>' +
-              '<input type="text" data-attempt-reason="' + esc(part.id) + '" placeholder="What was missing? (optional)" aria-label="Lost-mark reason for ' + esc(part.label || "part " + (index + 1)) + '">' +
-            '</label>'
+              '<div class="eq-lost-reason-pills">' +
+                [['K','Knowledge gap'],['C','Misunderstood concept'],['M','Calculation, units or conversions'],['A','Could not apply knowledge'],['P','Practical / data interpretation'],['Q','Misread the question'],['T','Imprecise terminology']].map(([code,label]) =>
+                  '<label class="eq-lost-reason-pill"><input type="checkbox" data-attempt-reason-code="' + esc(part.id) + '" value="' + code + '"><span><strong>' + code + '</strong> ' + label + '</span></label>'
+                ).join("") +
+              '</div>' +
+              '<input type="text" data-attempt-reason-note="' + esc(part.id) + '" placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail for ' + esc(part.label || "part " + (index + 1)) + '">' +
+            '</div>'
           ).join("") + "</div>" : ""}
           ${criteria.length ? '<div class="eq-attempt-criteria"><h4>Optional criterion evidence</h4><p>Leave criteria unrecorded when unsure. These notes do not replace the overall marks awarded.</p>' +
             criteria.map((criterion) => {
@@ -1146,17 +1151,20 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       const partRows = [];
       el.attemptForm.querySelectorAll("[data-attempt-part]").forEach((input) => {
         const value = String(input.value || "").trim();
-        const reasonInput = el.attemptForm.querySelector('[data-attempt-reason="' + CSS.escape(input.dataset.attemptPart) + '"]');
-        const lostMarkReasons = list(reasonInput?.value);
-        if (!value && !lostMarkReasons.length) return;
-        const part = (question.parts || []).find((item) => item.id === input.dataset.attemptPart);
+        const partId = input.dataset.attemptPart;
+        const lostMarkReasonCodes = [...el.attemptForm.querySelectorAll('[data-attempt-reason-code="' + CSS.escape(partId) + '"]:checked')]
+          .map((checkbox) => checkbox.value);
+        const reasonNote = String(el.attemptForm.querySelector('[data-attempt-reason-note="' + CSS.escape(partId) + '"]')?.value || "").trim();
+        if (!value && !lostMarkReasonCodes.length && !reasonNote) return;
+        const part = (question.parts || []).find((item) => item.id === partId);
         if (!part) return;
         partRows.push({
           partId: part.id,
           awardedMarks: value ? Number(value) : null,
           availableMarks: part.marks,
           skillIds: part.skillIds || [],
-          lostMarkReasons
+          lostMarkReasonCodes,
+          lostMarkReasonNote: reasonNote
         });
       });
 
