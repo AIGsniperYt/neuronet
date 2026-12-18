@@ -151,7 +151,7 @@ async def main():
             await page.locator('label.eq-lost-reason-pill:has(input[data-question-reason-code][value="Q"])').click()
             await page.locator('[data-question-reason-note]').fill("Misread the command word.")
             await page.locator("#eqAttemptForm").evaluate("(form) => form.requestSubmit()")
-            await page.wait_for_function("() => document.querySelector('#eqAttemptHistory')?.textContent.includes('Attempt history')")
+            await page.wait_for_function("() => document.querySelector('#eqAttemptHistory')?.textContent.includes('Unmarked')")
 
             result = await page.evaluate("""async () => {
               const db = await import("/src/db.js");
