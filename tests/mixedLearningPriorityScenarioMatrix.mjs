@@ -210,6 +210,52 @@ export async function run() {
     assert.deepEqual(scheduledIds.slice(0, expected.length), expected.map((row) => row[0]));
   });
 
+  check("learner-set target importance reaches the actual mixed-session ordering", () => {
+    const targets = [
+      createLearningTargetRecord({
+        id: "biology:importance-high", subjectId: "biology", kind: "concept",
+        title: "High importance", importance: "high"
+      }, { now: 1 }),
+      createLearningTargetRecord({
+        id: "biology:importance-normal", subjectId: "biology", kind: "concept",
+        title: "Normal importance", importance: "normal"
+      }, { now: 1 }),
+      createLearningTargetRecord({
+        id: "biology:importance-low", subjectId: "biology", kind: "concept",
+        title: "Low importance", importance: "low"
+      }, { now: 1 }),
+      createLearningTargetRecord({
+        id: "biology:importance-unknown", subjectId: "biology", kind: "concept",
+        title: "Unknown importance"
+      }, { now: 1 })
+    ];
+    const links = targets.map((item, index) =>
+      memoryLink(item.id, "importance-plan-card-" + index)
+    );
+    const memoryCandidates = targets.map((item, index) => ({
+      id: "importance-plan-card-" + index,
+      kind: "flashcard",
+      estimatedDurationMs: minute,
+      priorityScore: index + 1
+    }));
+    const result = makePlan({
+      memoryCandidates,
+      learningTargets: targets,
+      learningTargetLinks: links
+    });
+    const rows = result.targetPriority.candidateOrdering;
+    assert.deepEqual(rows.map((row) => [row.candidateId, row.priorityScore]), [
+      ["memory:importance-plan-card-0", 20],
+      ["memory:importance-plan-card-1", 10],
+      ["memory:importance-plan-card-2", 0],
+      ["memory:importance-plan-card-3", 0]
+    ]);
+    const plannedIds = result.sessions.flatMap((session) =>
+      session.items.map((item) => item.id)
+    );
+    assert.deepEqual(plannedIds, rows.map((row) => row.candidateId));
+  });
+
   check("same-candidate comparison records when shared evidence reverses the activity-native baseline", () => {
     const shared = target("biology:matrix-baseline-divergence", "Membrane transport retrieval");
     const links = [
