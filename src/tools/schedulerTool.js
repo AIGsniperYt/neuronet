@@ -188,6 +188,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     paperId: $("schedulerPaperId"),
     available: $("schedulerAvailable"),
     target: $("schedulerTarget"),
+    readiness: $("schedulerReadiness"),
     breakAfter: $("schedulerBreakAfter"),
     breakLength: $("schedulerBreakLength"),
     includeStretch: $("schedulerIncludeStretch"),
@@ -2484,6 +2485,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       durationEstimateByQuestionId: durationEstimates,
       selfReportedAvailableMs: effectiveAvailableMs,
       historicalDailySamples,
+      dailyWorkloadReadiness: ["low", "normal", "good"].includes(String(el.readiness?.value || ""))
+        ? String(el.readiness.value)
+        : "unknown",
       includeOptionalStretch,
       sessionTargetMs: effectiveSessionTargetMs,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
@@ -3153,6 +3157,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             },
             budgetSnapshot: { ...sessionPlan.budget },
             workloadSelection: {
+              readiness: sessionDateKey === todayKey
+                ? (["low", "normal", "good"].includes(String(el.readiness?.value || "")) ? String(el.readiness.value) : "unknown")
+                : "unknown",
               requestedOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
               selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
               selectedTargetMs: sessionPlan.selectedWorkloadTargetMs,
