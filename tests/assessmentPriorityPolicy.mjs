@@ -36,6 +36,17 @@ function signal(assessments, overrides = {}) {
   });
 }
 
+function topicSignal(assessments, overrides = {}) {
+  return calculateAssessmentPrioritySignal({
+    assessments,
+    subjectId: "biology",
+    topicId: "topic-membranes",
+    todayDateKey,
+    profile: { maximumContribution: 8 },
+    ...overrides
+  });
+}
+
 export async function run() {
   check("explicitly linked upcoming assessment produces a transparent signal", () => {
     const result = signal([record("mock", "2027-01-01")]);
@@ -68,6 +79,19 @@ export async function run() {
     assert.equal(result.urgency, 0);
     assert.equal(result.contribution, 0);
     assert.equal(result.selectedAssessment, null);
+  });
+
+  check("explicit Topic associations produce a bounded assessment urgency signal", () => {
+    const linked = record("topic-mock", "2026-12-25", {
+      targetIds: [],
+      topicIds: ["topic-membranes"]
+    });
+    const result = topicSignal([linked]);
+    assert.equal(result.topicId, "topic-membranes");
+    assert.equal(result.targetId, null);
+    assert.equal(result.urgency, 0.75);
+    assert.equal(result.contribution, 6);
+    assert.equal(topicSignal([linked], { topicId: "topic-transport" }).contribution, 0);
   });
 
   check("subject mismatch, completed, cancelled, past and unconfirmed assessments contribute zero", () => {
