@@ -310,7 +310,7 @@ const tools = {
     name: "Scheduler",
     file: "scheduler.html",
     init: (context) => initSchedulerTool({
-      getSubjects,
+      getSubjects,\n      getAllTopics,\n      saveTopic,\n      archiveTopic,\n      getAllTopicRevisionEvents,\n      recordTopicRevision,
       getDueCardsForDeck,
       getDueAnalysisNodesForSubject,
       getAllCards,
