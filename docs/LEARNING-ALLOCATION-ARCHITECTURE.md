@@ -551,7 +551,7 @@ The policy checks the latest available exam result separately for each target di
 
 Each factor exposes its own value, weight, contribution and reason. Boolean factors contribute their weight when their condition is true; importance contributes 0, half-weight or full-weight; assessment urgency contributes the bounded value calculated by its separate policy. The displayed target score is the sum of those contributions.
 
-| Factor | Default weight | Adds its weight when… |
+| Factor | Default weight | Contribution rule |
 |---|---:|---|
 | Learner selected | 100 | At least one linked candidate was explicitly selected |
 | Unfinished work | 125 | A linked practice item is still owed from an earlier session |
