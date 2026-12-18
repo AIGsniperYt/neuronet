@@ -4,8 +4,12 @@ import {
   getLinksForPracticeItem,
   indexLearningTargets
 } from "./learningTargetModel.js";
+import {
+  calculateAssessmentPrioritySignal,
+  DEFAULT_ASSESSMENT_PRIORITY_PROFILE
+} from "./assessmentPriorityPolicy.js";
 
-export const LEARNING_TARGET_PRIORITY_POLICY_VERSION = 1;
+export const LEARNING_TARGET_PRIORITY_POLICY_VERSION = 2;
 
 export const DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS = Object.freeze({
   userSelected: 100,
@@ -13,7 +17,8 @@ export const DEFAULT_LEARNING_TARGET_PRIORITY_WEIGHTS = Object.freeze({
   due: 55,
   repairSignal: 30,
   uncertainty: 18,
-  applicationCoverageGap: 45
+  applicationCoverageGap: 45,
+  assessmentUrgency: 80
 });
 
 export const DEFAULT_LEARNING_TARGET_PRIORITY_THRESHOLDS = Object.freeze({
@@ -425,18 +430,31 @@ export function resolveLearningTargetPriorities({
   evidenceProjection = null,
   lifecycleProfilesByTargetId = null,
   practiceCandidates = [],
+  assessments = [],
+  todayDateKey = null,
+  assessmentProfile: assessmentProfileOverrides = {},
   now = Date.now(),
   weights: weightOverrides = {},
   thresholds: thresholdOverrides = {}
 } = {}) {
-  if (!Array.isArray(targets) || !Array.isArray(links) || !Array.isArray(practiceCandidates)) {
-    throw new TypeError("Targets, links and practiceCandidates must be arrays.");
+  if (!Array.isArray(targets) || !Array.isArray(links) ||
+      !Array.isArray(practiceCandidates) || !Array.isArray(assessments)) {
+    throw new TypeError("Targets, links, practiceCandidates and assessments must be arrays.");
   }
   const currentTime = safeTimestamp(now);
   if (currentTime === null) throw new TypeError("now must be a finite non-negative timestamp.");
 
   const weights = normalizeWeights(weightOverrides);
   const thresholds = normalizeThresholds(thresholdOverrides);
+  const assessmentProfile = {
+    ...DEFAULT_ASSESSMENT_PRIORITY_PROFILE,
+    ...assessmentProfileOverrides,
+    maximumContribution: weights.assessmentUrgency
+  };
+  const resolvedTodayDateKey = todayDateKey || new Date(currentTime).toISOString().slice(0, 10);
+  if (assessments.length && !todayDateKey) {
+    throw new TypeError("todayDateKey is required when assessment records are supplied.");
+  }
   const graph = indexLearningTargets(targets, links);
   const candidates = practiceCandidates.map((candidate) => normalizePracticeCandidate(candidate));
   const candidateIds = new Set();
@@ -482,6 +500,13 @@ export function resolveLearningTargetPriorities({
       ? lifecycleProfilesByTargetId.get(target.id) || null
       : null;
     const signals = deriveTargetSignals(profile, thresholds);
+    const assessmentSignal = calculateAssessmentPrioritySignal({
+      assessments,
+      subjectId: target.subjectId,
+      targetId: target.id,
+      todayDateKey: resolvedTodayDateKey,
+      profile: assessmentProfile
+    });
     const actions = buildTargetActions(target, options, signals, currentTime, lifecycleProfile);
     const userSelected = actions.some((action) => action.userSelected);
     const futureObligation = actions.some((action) => action.futureObligation);
@@ -525,7 +550,14 @@ export function resolveLearningTargetPriorities({
       factor("applicationCoverageGap", applicationCoverageGap, weights.applicationCoverageGap,
         applicationCoverageGap
           ? "An explicitly application-linked exam question is available, but this target has no recorded application evidence."
-          : "No explicitly application-linked practice action is available, or application evidence already exists.")
+          : "No explicitly application-linked practice action is available, or application evidence already exists."),
+      {
+        name: "assessmentUrgency",
+        value: assessmentSignal.urgency,
+        weight: weights.assessmentUrgency,
+        contribution: assessmentSignal.contribution,
+        reason: assessmentSignal.reason
+      }
     ];
     const priorityScore = factors.reduce((sum, item) => sum + item.contribution, 0);
     const primaryAction = actions[0] || null;
@@ -536,7 +568,8 @@ export function resolveLearningTargetPriorities({
       title: target.title,
       priorityScore,
       factors,
-      evidenceSignals: signals,
+      evidenceSignals: { ...signals, assessment: assessmentSignal },
+      assessmentSignal,
       lifecycle: lifecycleProfile ? {
         phase: lifecycleProfile.phase,
         phaseReason: lifecycleProfile.phaseReason,
@@ -600,6 +633,7 @@ export function resolveLearningTargetPriorities({
     scoreMeaning: "decision priority only; not mastery or competence",
     weights,
     thresholds,
+    assessmentProfile,
     targetCount: decisions.length,
     actionableTargetCount: decisions.filter((item) => item.recommendedAction).length,
     unmappedCandidateCount,
