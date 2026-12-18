@@ -31,7 +31,7 @@ export async function run() {
     ],
     parts: [
       { partId: "a", awardedMarks: 3, availableMarks: 4, skillIds: ["recall"] },
-      { partId: "b", awardedMarks: 4, availableMarks: 6, lostMarkReasons: ["application"] }
+      { partId: "b", awardedMarks: 4, availableMarks: 6, lostMarkReasons: ["application"], lostMarkReasonCodes: ["K", "M", "K", "invalid"], lostMarkReasonNote: "Forgot to convert units." }
     ],
     markingStatus: "self-marked",
     markingSource: "learner",
@@ -65,6 +65,13 @@ export async function run() {
     assert.equal(event.context.specificationRefs.length, 2);
     assert.equal(event.outcome.confidence, 0.6);
     assert.equal(event.outcome.markingSource, "learner");
+  });
+
+  check("lost-mark diagnosis stores validated preset codes separately from explanatory notes", () => {
+    const event = createExamQuestionAttemptEvidence(valid);
+    assert.deepEqual(event.parts[1].lostMarkReasonCodes, ["K", "M"]);
+    assert.equal(event.parts[1].lostMarkReasonNote, "Forgot to convert units.");
+    assert.deepEqual(event.parts[1].lostMarkReasons, ["application"]);
   });
 
   check("unknown prior exposure and unmarked attempts remain representable", () => {
