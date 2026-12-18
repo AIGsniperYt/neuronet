@@ -214,7 +214,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     readiness: $("schedulerReadiness"),
     assessmentTitle: $("schedulerAssessmentTitle"),
     assessmentDate: $("schedulerAssessmentDate"),
-    assessmentTargets: $("schedulerAssessmentTargets"),
+    assessmentTopics: $("schedulerAssessmentTargets"),
     assessmentNotes: $("schedulerAssessmentNotes"),
     assessmentSave: $("schedulerAssessmentSave"),
     assessmentCancelEdit: $("schedulerAssessmentCancelEdit"),
@@ -721,23 +721,23 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!el.assessmentList) return;
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     const editing = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
-    const selectedTargetIds = new Set(editing
-      ? editing.targetIds
-      : [...(el.assessmentTargets?.selectedOptions || [])].map((option) => option.value));
-    const targets = subject
-      ? state.learningTargets.filter((target) =>
-          String(target.subjectId) === String(subject.id)
+    const selectedTopicIds = new Set(editing
+      ? (editing.topicIds || [])
+      : [...(el.assessmentTopics?.selectedOptions || [])].map((option) => option.value));
+    const topics = subject
+      ? state.topics.filter((topic) =>
+          String(topic.subjectId) === String(subject.id) && topic.status !== "archived"
         ).sort((left, right) => String(left.title).localeCompare(String(right.title)))
       : [];
-    if (el.assessmentTargets) {
-      el.assessmentTargets.innerHTML = targets.length
-        ? targets.map((target) =>
-            '<option value="' + escapeHtml(target.id) + '"' +
-            (selectedTargetIds.has(String(target.id)) ? " selected" : "") + ">" +
-            escapeHtml(target.title || target.id) + "</option>"
+    if (el.assessmentTopics) {
+      el.assessmentTopics.innerHTML = topics.length
+        ? topics.map((topic) =>
+            '<option value="' + escapeHtml(topic.id) + '"' +
+            (selectedTopicIds.has(String(topic.id)) ? " selected" : "") + ">" +
+            escapeHtml(topic.title || topic.id) + "</option>"
           ).join("")
-        : '<option value="" disabled>No learning targets available for this subject</option>';
-      el.assessmentTargets.disabled = !subject || !targets.length;
+        : '<option value="" disabled>Add Topics above to map assessment scope</option>';
+      el.assessmentTopics.disabled = !subject || !topics.length;
     }
     if (el.assessmentSave) {
       el.assessmentSave.disabled = !subject;
@@ -754,9 +754,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       return;
     }
     el.assessmentList.innerHTML = records.map((record) => {
-      const mapped = (record.targetIds || []).map((id) =>
-        state.learningTargets.find((target) => String(target.id) === String(id))?.title || id
+      const mapped = (record.topicIds || []).map((id) =>
+        state.topics.find((topic) => String(topic.id) === String(id))?.title || id
       );
+      const legacyMappings = (record.targetIds || []).length;
       const status = record.status === "active" ? "Active" :
         record.status === "completed" ? "Completed" : "Cancelled";
       const actions = [
@@ -770,7 +771,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<div class="scheduler-session-head"><strong>' + escapeHtml(record.assessmentDate) +
         ' · ' + escapeHtml(record.title) + '</strong><span>' + status + '</span></div>' +
         '<div class="scheduler-assessment-meta">' +
-        (mapped.length ? "Mapped targets: " + escapeHtml(mapped.join(", ")) : "No target mapping — this assessment does not alter target priority yet.") +
+        (mapped.length
+          ? "Topics assessed: " + escapeHtml(mapped.join(", "))
+          : legacyMappings
+            ? "Legacy learning-target mapping retained; remap to Topics when convenient."
+            : "No Topics mapped — date is recorded, but topic-specific urgency is not applied.") +
         '</div><div class="scheduler-actions">' + actions + '</div></article>';
     }).join("");
   }
@@ -786,7 +791,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const previous = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
     const id = previous?.id || "assessment-" + crypto.randomUUID();
     const now = Date.now();
-    const targetIds = [...(el.assessmentTargets?.selectedOptions || [])]
+    const topicIds = [...(el.assessmentTopics?.selectedOptions || [])]
       .map((option) => String(option.value || "").trim()).filter(Boolean);
     await saveAssessmentRecord({
       ...(previous || {}),
@@ -795,7 +800,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       title,
       assessmentDate,
       status: previous?.status || "active",
-      targetIds,
+      topicIds,
+      targetIds: previous?.targetIds || [],
       notes: String(el.assessmentNotes?.value || ""),
       provenance: previous?.provenance || {
         sourceType: "learner-confirmed",
@@ -808,10 +814,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
     if (el.assessmentNotes) el.assessmentNotes.value = "";
-    if (el.assessmentTargets) el.assessmentTargets.selectedIndex = -1;
+    if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
     state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
     renderAssessmentCalendar();
-    setStatus("Assessment saved. Its confirmed date and explicit target mapping will inform Scheduler priority.");
+    setStatus("Assessment saved. Its confirmed date and mapped Topics can inform revision priority.");
   }
 
   async function updateAssessmentStatus(record, status) {
@@ -4030,7 +4036,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
     if (el.assessmentNotes) el.assessmentNotes.value = "";
-    if (el.assessmentTargets) el.assessmentTargets.selectedIndex = -1;
+    if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
     renderAssessmentCalendar();
     try {
       await detectSavedPlanSourceChanges();
@@ -4090,7 +4096,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
     if (el.assessmentNotes) el.assessmentNotes.value = "";
-    if (el.assessmentTargets) el.assessmentTargets.selectedIndex = -1;
+    if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
     renderAssessmentCalendar();
   });
   el.assessmentList?.addEventListener("click", async (event) => {
