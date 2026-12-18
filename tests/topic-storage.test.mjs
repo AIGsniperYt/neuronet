@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "fake-indexeddb/auto";
+
+const events = [];
+globalThis.window = {
+  DEMO_MODE: true,
+  APP_VERSION: "topic-storage-tests",
+  localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }
+};
+globalThis.CustomEvent = class {
+  constructor(type, options = {}) { this.type = type; this.detail = options.detail; }
+};
+globalThis.document = { dispatchEvent(event) { events.push(event); } };
+
+const db = await import("../src/db.js");
+assert.equal(db.DB_VERSION, 29);
+
+test.before(async () => {
+  await db.initDB("neuronet-topic-storage-tests");
+  await db.clearTopicData();
+  await db.clearSubjects();
+  await db.addSubject("Biology");
+});
+test.after(() => db.closeDB());
+test.beforeEach(() => { events.length = 0; });
+
+test("topics are subject-owned canonical records and sync as account data", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  const topic = await db.saveTopic({ id: "biology:membranes", subjectId: subject.id, title: "Membranes" });
+  assert.equal(topic.subjectId, subject.id);
+  assert.deepEqual(await db.getTopicsForSubject(subject.id), [topic]);
+  const outbox = await db.getSyncOutbox(100);
+  assert.ok(outbox.some((row) => row.collection === "topics" && row.recordId === topic.id && row.type === "upsert"));
+  assert.ok(events.some((event) => event.detail?.type === "bulk-upsert" && event.detail?.store === "topics"));
+});
+
+test("topic names are unique within a subject and subject endpoints are validated", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  await db.saveTopic({ id: "topic-1", subjectId: subject.id, title: "Membranes" });
+  await assert.rejects(db.saveTopic({ id: "topic-2", subjectId: subject.id, title: "membranes" }), /already exists/);
+  await assert.rejects(db.saveTopic({ id: "topic-3", subjectId: "missing", title: "Transport" }), /existing subject/);
+});
+
+test("one-action revision capture is timestamped, append-only and queryable", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  const topic = await db.saveTopic({ id: "revision-topic", subjectId: subject.id, title: "Transport" });
+  const event = await db.recordTopicRevision(topic.id, { occurredAt: 123456, note: "Textbook review" });
+  assert.equal(event.occurredAt, 123456);
+  assert.equal(event.provenance, "self-reported");
+  assert.equal(event.topicId, topic.id);
+  assert.deepEqual(await db.getAllTopicRevisionEvents(), [event]);
+  const outbox = await db.getSyncOutbox(100);
+  assert.ok(outbox.some((row) => row.collection === "topicRevisionEvents" && row.recordId === event.id && row.type === "upsert"));
+  await assert.rejects(db.recordTopicRevision("missing-topic"), /unavailable|archived/);
+});
+
+test("archiving preserves topic revision history and excludes the topic from active lists", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  const topic = await db.saveTopic({ id: "archive-topic", subjectId: subject.id, title: "Cell cycle" });
+  const event = await db.recordTopicRevision(topic.id);
+  await db.archiveTopic(topic.id);
+  assert.deepEqual(await db.getTopicsForSubject(subject.id), []);
+  assert.deepEqual(await db.getTopicsForSubject(subject.id, { includeArchived: true }).then((rows) => rows.map((row) => row.status)), ["archived"]);
+  assert.deepEqual(await db.getAllTopicRevisionEvents(), [event]);
+});
+
+test("backup replacement rejects dangling events and preserves prior data on validation failure", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  const topic = await db.saveTopic({ id: "backup-topic", subjectId: subject.id, title: "Respiration" });
+  const event = await db.recordTopicRevision(topic.id, { occurredAt: 99 });
+  await assert.rejects(db.replaceTopicData({
+    topics: [topic],
+    revisionEvents: [{ ...event, topicId: "missing" }]
+  }), /missing topic/);
+  assert.deepEqual(await db.getAllTopics(), [topic]);
+  assert.deepEqual(await db.getAllTopicRevisionEvents(), [event]);
+  const replacement = { ...topic, title: "Cellular respiration" };
+  const result = await db.replaceTopicData({ topics: [replacement], revisionEvents: [event] });
+  assert.deepEqual(result, { topics: 1, revisionEvents: 1 });
+  assert.equal((await db.getAllTopics())[0].title, "Cellular respiration");
+});
+
+test("topic records and revision history remain isolated between local workspaces", async () => {
+  const topic = (await db.getAllTopics())[0];
+  db.closeDB();
+  await db.initDB("neuronet-topic-storage-other-account");
+  assert.deepEqual(await db.getAllTopics(), []);
+  assert.deepEqual(await db.getAllTopicRevisionEvents(), []);
+  db.closeDB();
+  await db.initDB("neuronet-topic-storage-tests");
+  assert.equal((await db.getAllTopics())[0].id, topic.id);
+});
