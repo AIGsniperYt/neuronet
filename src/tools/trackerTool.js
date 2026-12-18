@@ -53,6 +53,7 @@ export function initTrackerTool(deps, context = {}) {
     questionRows: $("trackerQuestionRows"),
     questionCriteria: $("trackerQuestionCriteria"),
     questionLostReasons: $("trackerQuestionLostReasons"),
+    questionLostReasonSummary: $("trackerQuestionLostReasonSummary"),
 
     modal: $("trackerModal"),
     modalOverlay: $("trackerModalOverlay"),
@@ -2501,6 +2502,10 @@ async function loadSubjectCatalogues() {
     );
     appendAnalyticsTable(el.questionLostReasons,
       ["Question", "Code", "Reason", "Selections", "Attempts"], lostReasonRows);
+    appendAnalyticsTable(el.questionLostReasonSummary,
+      ["Code", "Reason", "Selections", "Attempts"], (analytics.lostMarkReasonDiagnostics || []).map((reason) => [
+        reason.code, reason.label, reason.occurrences, reason.attemptCount
+      ]));
   }
 
   // ---- export / import ----
