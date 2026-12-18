@@ -190,52 +190,6 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert rebuilt["previousId"] == seeded["revisionId"], rebuilt
     assert "A Todo task, checklist or deadline changed." in rebuilt["currentTriggerReasons"], rebuilt
 
-    # A newer legacy revision without source watermarks must not hide the
-    # latest comparable revision. Source-change detection and reconciliation
-    # must select the same watermark-bearing baseline.
-    legacy_seed = await page.evaluate(
-        """async () => {
-          const db = await import("/src/db.js");
-          const revisions = await db.getAllSchedulerPlanRevisions();
-          const latest = revisions.slice().sort((left, right) =>
-            Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
-            Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
-          )[0];
-          const legacy = {
-            ...latest,
-            id: "legacy-newer-without-watermarks",
-            revisionNumber: Number(latest.revisionNumber || 0) + 1,
-            createdAt: Date.now() + 1000
-          };
-          delete legacy.sourceWatermarks;
-          await db.replaceSchedulerPlanRevisions([...revisions, legacy]);
-          return { legacyId: legacy.id };
-        }"""
-    )
-    assert legacy_seed["legacyId"] == "legacy-newer-without-watermarks", legacy_seed
-
-    await page.evaluate(
-        """async (subjectId) => {
-          const db = await import("/src/db.js");
-          await db.addTask({
-            id: "legacy-revision-followup-task",
-            title: "Follow-up after legacy Scheduler revision",
-            subject: "Biology",
-            subjectId,
-            createdAt: Date.now(),
-            done: false,
-            importance: 3,
-            dueDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
-          });
-        }""",
-        seeded["subjectId"]
-    )
-    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
-    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
-        "A Todo task, checklist or deadline changed."
-    )
-    await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
-
     # LearningSession outcome changes are canonical Scheduler sources. Exercise
     # first-pass failure, repair failure/success, and a stopped missed session
     # through the real lifecycle and IndexedDB persistence APIs.
@@ -977,6 +931,52 @@ async def test_scheduler_replan_prompt(browser, base_url):
     assert exam_retired["reservedSessionPresent"], exam_retired
     assert exam_retired["satisfiedCount"] == 2, exam_retired
     print("PASS: exam-question obligations re-enter and retire only after later full-mark, high-confidence evidence")
+
+    # A newer legacy revision without source watermarks must not hide the
+    # latest comparable revision. Source-change detection and reconciliation
+    # must select the same watermark-bearing baseline.
+    legacy_seed = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.slice().sort((left, right) =>
+            Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+            Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
+          )[0];
+          const legacy = {
+            ...latest,
+            id: "legacy-newer-without-watermarks",
+            revisionNumber: Number(latest.revisionNumber || 0) + 1,
+            createdAt: Date.now() + 1000
+          };
+          delete legacy.sourceWatermarks;
+          await db.replaceSchedulerPlanRevisions([...revisions, legacy]);
+          return { legacyId: legacy.id };
+        }"""
+    )
+    assert legacy_seed["legacyId"] == "legacy-newer-without-watermarks", legacy_seed
+
+    await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          await db.addTask({
+            id: "legacy-revision-followup-task",
+            title: "Follow-up after legacy Scheduler revision",
+            subject: "Biology",
+            subjectId,
+            createdAt: Date.now(),
+            done: false,
+            importance: 3,
+            dueDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
+          });
+        }""",
+        seeded["subjectId"]
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
 
     severe = [error for error in browser_errors
               if error.startswith("[pageerror]") or "TypeError" in error or "ReferenceError" in error]
