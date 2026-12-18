@@ -747,12 +747,22 @@ export function runRetentionPredictionBenchmark() {
     row.trueHalfLifeDays <= 2
   );
   console.log("[BENCHMARK] changing retention (4/8-day to 1/2-day half-lives): " +
-    changingRetentionCalibration.rows.length + " scored; early/late calibrated Brier " +
-    [summarize(earlyChangingRows, "calibrated").brier,
+    changingRetentionCalibration.rows.length + " scored; early raw/calibrated Brier " +
+    [summarize(earlyChangingRows, "raw").brier,
+      summarize(earlyChangingRows, "calibrated").brier].map(formatMetric).join("/") +
+    "; late raw/calibrated Brier " +
+    [summarize(lateChangingRows, "raw").brier,
       summarize(lateChangingRows, "calibrated").brier].map(formatMetric).join("/") +
-    "; early/late MAE " +
-    [summarize(earlyChangingRows, "calibrated").meanAbsoluteError,
+    "; early raw/calibrated MAE " +
+    [summarize(earlyChangingRows, "raw").meanAbsoluteError,
+      summarize(earlyChangingRows, "calibrated").meanAbsoluteError].map(formatMetric).join("/") +
+    "; late raw/calibrated MAE " +
+    [summarize(lateChangingRows, "raw").meanAbsoluteError,
       summarize(lateChangingRows, "calibrated").meanAbsoluteError].map(formatMetric).join("/") +
+    "; early/late mean prior interval multiplier " +
+    [earlyChangingRows.reduce((sum, row) => sum + row.intervalMultiplier, 0) / earlyChangingRows.length,
+      lateChangingRows.reduce((sum, row) => sum + row.intervalMultiplier, 0) / lateChangingRows.length]
+      .map(formatMetric).join("/") +
     "; final mean interval multiplier " +
     formatMetric(changingRetentionCalibration.meanIntervalMultiplier));
 
