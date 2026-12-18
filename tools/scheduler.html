@@ -262,7 +262,7 @@
 
   <section class="scheduler-panel" id="schedulerAssessmentPanel">
     <h2>Assessment calendar</h2>
-    <p class="scheduler-note">Record confirmed assessment dates here. Only assessments explicitly mapped to learning targets influence their priority in Scheduler; subject membership alone never assumes coverage. Official timetable importing is not yet available.</p>
+    <p class="scheduler-note">Record confirmed assessment dates and select the Topics covered. Those Topics can move up the rolling revision recommendations as the assessment approaches; subject membership alone never assumes coverage. Official timetable importing is not yet available.</p>
     <div class="scheduler-grid">
       <label class="scheduler-field">Assessment title
         <input id="schedulerAssessmentTitle" type="text" maxlength="160" placeholder="e.g. Biology topic assessment">
@@ -270,9 +270,9 @@
       <label class="scheduler-field">Confirmed assessment date
         <input id="schedulerAssessmentDate" type="date">
       </label>
-      <label class="scheduler-field">Assessed learning targets
-        <select id="schedulerAssessmentTargets" multiple size="4" aria-describedby="schedulerAssessmentTargetHelp"></select>
-        <small id="schedulerAssessmentTargetHelp">Select only targets that are explicitly assessed. Leave empty if the scope is not yet known.</small>
+      <label class="scheduler-field">Topics covered
+        <select id="schedulerAssessmentTopics" multiple size="4" aria-describedby="schedulerAssessmentTopicHelp"></select>
+        <small id="schedulerAssessmentTopicHelp">Select the Topics that are explicitly assessed. Add Topics in the section above first.</small>
       </label>
       <label class="scheduler-field">Notes (optional)
         <textarea id="schedulerAssessmentNotes" rows="3" maxlength="4000" placeholder="Private notes about the assessment scope or format"></textarea>
