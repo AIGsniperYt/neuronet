@@ -236,7 +236,7 @@ export async function run() {
       id: "importance-plan-card-" + index,
       kind: "flashcard",
       estimatedDurationMs: minute,
-      priorityScore: index + 1
+      priorityScore: 1
     }));
     const result = makePlan({
       memoryCandidates,
