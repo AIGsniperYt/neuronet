@@ -1,6 +1,6 @@
 import {
   getAllNodes, getAllQuotes, getAllCues, getAllCards, getAllHeaps,
-  getAllDecks, getAllSubjects, getAllTasks, getAllCommitments,
+  getAllDecks, getAllSubjects, getAllTopics, getAllTopicRevisionEvents, getAllTasks, getAllCommitments,
   getAllLearningEvidence, getAllLearnerProfiles,
   getAllExamQuestions, getAllExamQuestionAttempts, getAllExamQuestionMarkingRevisions,
   getAllLearningSessions, getAllSchedulerPlanRevisions, getAllLearningTargets,
@@ -353,7 +353,7 @@ async function post(path, payload = {}, requiresSyncLock = true) {
 export async function getLocalSyncRecordCount() {
   const collections = await Promise.all([
     getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(),
-    getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasks(), getAllCommitments(),
+    getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTopics(), getAllTopicRevisionEvents(), getAllTasks(), getAllCommitments(),
     getAllLearnerProfiles(), getAllLearningEvidence(),
     getAllExamQuestions(), getAllExamQuestionAttempts(), getAllExamQuestionMarkingRevisions(),
     getAllLearningSessions(), getAllSchedulerPlanRevisions(), getAllLearningTargets(),
