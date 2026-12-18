@@ -61,7 +61,17 @@ function attemptProjection(attempt, revision = null, revisionCount = 0) {
     correctionRevisionCount: revisionCount,
     correctionReason: revision ? String(revision.correctionReason || "") : "",
     markingStatus: effectiveOutcome.markingStatus || "unmarked",
-    markingSource: effectiveOutcome.markingSource || "unknown"
+    markingSource: effectiveOutcome.markingSource || "unknown",
+    // Criterion outcomes belong to the immutable attempt. Overall-mark
+    // corrections do not silently rewrite criterion judgements.
+    criterionOutcomes: Array.isArray(attempt?.criterionOutcomes)
+      ? attempt.criterionOutcomes.filter((item) => item && typeof item === "object").map((item) => ({
+          criterionId: String(item.criterionId || ""),
+          status: String(item.status || ""),
+          awardedMarks: validNonNegative(item.awardedMarks),
+          availableMarks: validNonNegative(item.availableMarks)
+        })).filter((item) => item.criterionId)
+      : []
   };
 }
 
@@ -81,6 +91,72 @@ function sumMarks(attempts) {
     markedAttemptCount,
     scoreRatio: available > 0 ? awarded / available : null
   };
+}
+
+function criteriaForVersion(question, version) {
+  const currentVersion = Number(question?.contentVersion || 1);
+  if (Number(version) === currentVersion) {
+    return Array.isArray(question?.markSchemeCriteria) ? question.markSchemeCriteria : [];
+  }
+  const snapshot = (Array.isArray(question?.contentHistory) ? question.contentHistory : [])
+    .find((item) => Number(item?.version) === Number(version));
+  return Array.isArray(snapshot?.markSchemeCriteria) ? snapshot.markSchemeCriteria : [];
+}
+
+function summarizeCriterionDiagnostics(question, attempts) {
+  const groups = new Map();
+  for (const attempt of attempts) {
+    const version = attempt.questionVersion;
+    if (!Number.isSafeInteger(version)) continue;
+    const definitions = criteriaForVersion(question, version);
+    const definitionsById = new Map(definitions.map((item) => [String(item.id), item]));
+    for (const outcome of attempt.criterionOutcomes || []) {
+      const definition = definitionsById.get(outcome.criterionId);
+      // Ignore orphaned IDs rather than inventing a criterion label or
+      // associating an outcome with a different content version.
+      if (!definition || outcome.status === "not-applicable") continue;
+      const key = version + ":" + outcome.criterionId;
+      const current = groups.get(key) || {
+        id: outcome.criterionId,
+        contentVersion: version,
+        text: String(definition.text || ""),
+        category: String(definition.category || ""),
+        attemptCount: 0,
+        achievedCount: 0,
+        missedCount: 0,
+        partialCount: 0,
+        uncertainCount: 0,
+        awardedMarks: 0,
+        availableMarks: 0,
+        markedCount: 0
+      };
+      current.attemptCount += 1;
+      if (outcome.status === "achieved") current.achievedCount += 1;
+      else if (outcome.status === "missed") current.missedCount += 1;
+      else if (outcome.status === "partial") current.partialCount += 1;
+      else if (outcome.status === "uncertain") current.uncertainCount += 1;
+      if (outcome.awardedMarks !== null && outcome.availableMarks !== null &&
+          outcome.availableMarks > 0 && outcome.awardedMarks <= outcome.availableMarks) {
+        current.awardedMarks += outcome.awardedMarks;
+        current.availableMarks += outcome.availableMarks;
+        current.markedCount += 1;
+      }
+      groups.set(key, current);
+    }
+  }
+  return [...groups.values()].map((item) => ({
+    ...item,
+    achievedRate: item.attemptCount
+      ? item.achievedCount / item.attemptCount
+      : null,
+    marksRatio: item.availableMarks > 0
+      ? item.awardedMarks / item.availableMarks
+      : null
+  })).sort((left, right) =>
+    left.contentVersion - right.contentVersion ||
+    left.text.localeCompare(right.text) ||
+    left.id.localeCompare(right.id)
+  );
 }
 
 function summarizeQuestion(question, attempts) {
@@ -123,6 +199,7 @@ function summarizeQuestion(question, attempts) {
     meanAnsweringTimeMs: timed.length
       ? timed.reduce((sum, attempt) => sum + attempt.answeringTimeMs, 0) / timed.length
       : null,
+    criterionDiagnostics: summarizeCriterionDiagnostics(question, ordered),
     _attempts: ordered
   };
 }
