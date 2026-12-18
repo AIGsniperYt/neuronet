@@ -8,6 +8,26 @@ function check(name, fn) {
   catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
 }
 
+function retentionHistory(targetId) {
+  const day = 86400000;
+  const row = (suffix, grade, occurredAt) => ({
+    id: targetId + "-" + suffix,
+    occurredAt,
+    sessionId: "session-" + targetId + "-" + suffix,
+    target: { kind: "card", id: targetId },
+    action: { type: "retrieval" },
+    outcome: { grade },
+    context: { subjectId: "biology", studyMode: "retrieval" }
+  });
+  return [
+    row("a", "easy", 1000),
+    row("b", "easy", day + 1000),
+    row("c", "didnt_know", 3 * day + 1000),
+    row("d", "easy", 10 * day + 1000),
+    row("e", "easy", 11 * day + 1000)
+  ];
+}
+
 export async function run() {
   const day = 24 * 60 * 60 * 1000;
   const now = Date.parse("2026-12-14T12:00:00Z");
@@ -74,6 +94,49 @@ export async function run() {
     assert.match(result.candidates[0].selectionReason, /8 days overdue/);
     assert.match(result.candidates[0].selectionReason, /high uncertainty/);
     assert.equal(result.counts.dueCards, 2);
+  });
+
+  check("calibrated recall risk increases priority when the learned interval multiplier shortens", () => {
+    const retentionNow = 12 * day + 1000;
+    const cards = [{
+      id: "risk-card",
+      meta: { nextReview: retentionNow - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+    }];
+    const evidence = retentionHistory("risk-card");
+    const build = (intervalMultiplier) => buildMemoryReviewCandidates({
+      cards,
+      now: retentionNow,
+      evidence,
+      retentionRiskWeight: 15,
+      retentionCalibrationStates: new Map([[
+        "card:risk-card", { intervalMultiplier, effectiveObservationCount: 4 }
+      ]])
+    }).candidates[0];
+    const shortened = build(0.5);
+    const lengthened = build(2);
+    assert.equal(shortened.decisionInputs.retentionForecast.available, true);
+    assert.equal(shortened.decisionInputs.retentionForecast.intervalMultiplier, 0.5);
+    assert.equal(shortened.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+    assert.ok(shortened.decisionInputs.retentionRiskContribution > 0);
+    assert.ok(shortened.decisionInputs.retentionForecast.predictedRecallProbability <
+      lengthened.decisionInputs.retentionForecast.predictedRecallProbability);
+    assert.ok(shortened.priorityScore > lengthened.priorityScore);
+    assert.ok(shortened.selectionReason.includes("Retention forecast predicts"));
+  });
+
+  check("unavailable retention forecasts leave native Memory priority unchanged", () => {
+    const retentionNow = 12 * day + 1000;
+    const result = buildMemoryReviewCandidates({
+      cards: [{ id: "sparse-card", meta: { nextReview: retentionNow - 1000, U: 0.2 } }],
+      now: retentionNow,
+      evidence: [retentionHistory("sparse-card")[0]],
+      retentionRiskWeight: 15
+    });
+    const candidate = result.candidates[0];
+    assert.equal(candidate.decisionInputs.retentionForecast.available, false);
+    assert.equal(candidate.decisionInputs.retentionRiskContribution, 0);
+    assert.equal(candidate.priorityScore, candidate.decisionInputs.basePriorityScore);
+    assert.equal(result.counts.retentionAdjustedCandidates, 0);
   });
 
   check("new cards without a review date remain eligible and use the existing cold-start prior", () => {
