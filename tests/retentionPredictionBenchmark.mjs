@@ -225,10 +225,11 @@ function buildKnownSurvivalSimulation({
   return { evidence, forecastEvents };
 }
 
-function evaluateOnlineCalibration(fixture, subjectId, modelKind) {
+function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = null } = {}) {
   const states = new Map();
   const rows = [];
   for (const event of fixture.forecastEvents) {
+    if (eventIds && !eventIds.has(event.id)) continue;
     const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
     const anchor = lastConfidentAnchor(prior, event.target.id);
     if (!anchor) continue;
@@ -261,6 +262,7 @@ function evaluateOnlineCalibration(fixture, subjectId, modelKind) {
     );
     const observedProbability = GRADE_VALUE[event.outcome.grade];
     rows.push({
+      eventId: event.id,
       observed: observedProbability,
       raw: rawProbability,
       calibrated: calibratedProbability,
@@ -547,6 +549,15 @@ export function runRetentionPredictionBenchmark() {
     "known-exponential-heterogeneous",
     "exponential"
   );
+  const exponentialCalibrationEventIds = new Set(
+    exponentialCalibrationSimulation.rows.map((row) => row.eventId)
+  );
+  const fixedCalibrationOnExponentialRows = evaluateOnlineCalibration(
+    heterogeneousFixture,
+    "known-exponential-heterogeneous",
+    "fixed",
+    { eventIds: exponentialCalibrationEventIds }
+  );
   const decreasingHazardSimulation = evaluateKnownSurvivalSimulation(
     buildKnownSurvivalSimulation({
       subjectId: "known-weibull-decreasing-hazard",
@@ -601,6 +612,21 @@ export function runRetentionPredictionBenchmark() {
       "; adjusted targets " + result.adjustedTargets + "/" + result.targetCount +
       "; mean final interval multiplier " + formatMetric(result.meanIntervalMultiplier));
   }
+  console.log("[BENCHMARK] fixed-3d + item-local calibration on the same " +
+    exponentialCalibrationSimulation.rows.length + " rows as the exponential model: " +
+    "raw/calibrated Brier " +
+    [fixedCalibrationOnExponentialRows.rawMetrics.brier,
+      fixedCalibrationOnExponentialRows.calibratedMetrics.brier].map(formatMetric).join("/") +
+    "; raw/calibrated MAE " +
+    [fixedCalibrationOnExponentialRows.rawMetrics.meanAbsoluteError,
+      fixedCalibrationOnExponentialRows.calibratedMetrics.meanAbsoluteError]
+      .map(formatMetric).join("/") +
+    "; exponential raw/calibrated Brier " +
+    [exponentialCalibrationSimulation.rawMetrics.brier,
+      exponentialCalibrationSimulation.calibratedMetrics.brier].map(formatMetric).join("/") +
+    "; exponential raw/calibrated MAE " +
+    [exponentialCalibrationSimulation.rawMetrics.meanAbsoluteError,
+      exponentialCalibrationSimulation.calibratedMetrics.meanAbsoluteError].map(formatMetric).join("/"));
   for (const [label, result] of [
     ["known Weibull decreasing hazard (shape 0.65)", decreasingHazardSimulation],
     ["known Weibull increasing hazard (shape 1.6)", increasingHazardSimulation]
@@ -685,6 +711,18 @@ export function runRetentionPredictionBenchmark() {
       assert.ok(result.meanIntervalMultiplier >= 0.5 && result.meanIntervalMultiplier <= 2);
       assert.ok(result.adjustedTargets <= result.targetCount);
     }
+  });
+  check("fixed and exponential calibration comparisons use identical held-out events", () => {
+    assert.equal(fixedCalibrationOnExponentialRows.rows.length,
+      exponentialCalibrationSimulation.rows.length);
+    assert.deepEqual(
+      fixedCalibrationOnExponentialRows.rows.map((row) => row.eventId),
+      exponentialCalibrationSimulation.rows.map((row) => row.eventId)
+    );
+    assert.equal(fixedCalibrationOnExponentialRows.rawMetrics.count,
+      exponentialCalibrationSimulation.rawMetrics.count);
+    assert.equal(fixedCalibrationOnExponentialRows.calibratedMetrics.count,
+      exponentialCalibrationSimulation.calibratedMetrics.count);
   });
 
   check("empirical baseline is built only from the chronological prefix", () => {
