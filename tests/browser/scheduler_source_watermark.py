@@ -75,7 +75,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
     assert initial["count"] == 1, initial
     assert initial["id"], initial
-    assert initial["watermarkCount"] == 18, initial
+    assert initial["watermarkCount"] == 19, initial
     assert initial["taskCount"] == 0, initial
 
     # A profile save that changes no Scheduler input must not stale the saved plan.
