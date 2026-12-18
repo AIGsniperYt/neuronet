@@ -70,6 +70,52 @@ export async function run() {
     assert.ok(result.sessions.every((session) => session.items.every((item) => item.selectionReason)));
   });
 
+  check("mixed Scheduler planning applies calibrated retention risk and keeps SRS dates unchanged", () => {
+    const day = 86400000;
+    const now = 12 * day + 1000;
+    const targetId = "retention-due-card";
+    const evidence = [
+      ["a", "easy", 1000],
+      ["b", "easy", day + 1000],
+      ["c", "didnt_know", 3 * day + 1000],
+      ["d", "easy", 10 * day + 1000],
+      ["e", "easy", 11 * day + 1000]
+    ].map(([suffix, grade, occurredAt]) => ({
+      id: targetId + "-" + suffix,
+      occurredAt,
+      sessionId: "retention-session-" + suffix,
+      target: { kind: "card", id: targetId },
+      action: { type: "retrieval" },
+      outcome: { grade },
+      context: { subjectId: "biology", studyMode: "retrieval" }
+    }));
+    const originalNextReview = now - 1;
+    const result = buildMixedLearningSessionPlan({
+      memoryCards: [{
+        id: targetId,
+        subjectId: "biology",
+        meta: { nextReview: originalNextReview, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+      }],
+      memoryEvidence: evidence,
+      memoryRetentionCalibrationStates: new Map([[
+        "card:" + targetId, { intervalMultiplier: 0.5, effectiveObservationCount: 4 }
+      ]]),
+      memoryRetentionRiskWeight: 15,
+      selfReportedAvailableMs: 10 * minute,
+      sessionTargetMs: 5 * minute,
+      now
+    });
+    const item = result.sessions.flatMap((session) => session.items)
+      .find((candidate) => candidate.sourceId === targetId);
+    assert.equal(result.memorySelection.retentionForecastCandidates, 1);
+    assert.equal(result.memorySelection.retentionAdjustedCandidates, 1);
+    assert.equal(result.priorityResolution.memoryRetentionRiskWeight, 15);
+    assert.equal(item.decisionInputs.retentionForecast.available, true);
+    assert.equal(item.decisionInputs.retentionForecast.intervalMultiplier, 0.5);
+    assert.equal(item.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+    assert.equal(result.sessions[0].items[0].decisionInputs.memoryStateSnapshot.nextReview, originalNextReview);
+  });
+
   check("mixed planning can derive due Memory candidates from existing records without changing SRS", () => {
     const result = buildMixedLearningSessionPlan({
       memoryCards: [
@@ -1133,7 +1179,7 @@ export async function run() {
       now: new Date(2026, 11, 16, 12, 0, 0).getTime()
     });
 
-    assert.equal(result.policyVersion, 7);
+    assert.equal(result.policyVersion, 8);
     assert.equal(result.commitmentWorkload.dueTodayCount, 1);
     assert.equal(result.commitmentWorkload.completedTodayCount, 1);
     assert.equal(result.commitmentWorkload.skippedTodayCount, 1);
