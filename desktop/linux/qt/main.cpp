@@ -630,7 +630,7 @@ int main(int argc, char *argv[]) {
                 probeInFlight = true;
                 const QString expression = schedulerClickIssued
                     ? QStringLiteral("Boolean(document.querySelector('#schedulerTool'))")
-                    : QStringLiteral("Boolean(document.querySelector('.tool-btn[data-tool=\\\"scheduler\\\"]'))");
+                    : QStringLiteral("Boolean(document.querySelector('.tool-btn[data-tool=scheduler]'))");
 
                 page->runJavaScript(expression,
                     [&app, page, smokeTimer, &probeInFlight,
@@ -652,7 +652,7 @@ int main(int argc, char *argv[]) {
                         page->runJavaScript(
                             QStringLiteral(
                                 "(() => { const button = document.querySelector("
-                                "'.tool-btn[data-tool=\\\"scheduler\\\"]'); "
+                                "'.tool-btn[data-tool=scheduler]'); "
                                 "if (!button) return false; button.click(); return true; })()"
                             ),
                             [&app, smokeTimer, &probeInFlight,
