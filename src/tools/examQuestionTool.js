@@ -841,6 +841,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               '<input type="text" data-attempt-reason-note="' + esc(part.id) + '" placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail for ' + esc(part.label || "part " + (index + 1)) + '">' +
             '</div>'
           ).join("") + "</div>" : ""}
+          \${!parts.length ? '<div class="eq-attempt-parts"><h4>Why marks were lost</h4><p>Select the reason(s) that best explain marks lost across this question. Add detail only where useful.</p><div class="eq-lost-reason-pills">' +
+            [['K','Knowledge gap'],['C','Misunderstood concept'],['M','Calculation, units or conversions'],['A','Could not apply knowledge'],['P','Practical / data interpretation'],['Q','Misread the question'],['T','Imprecise terminology']].map(([code,label]) =>
+              '<label class="eq-lost-reason-pill"><input type="checkbox" data-question-reason-code value="' + code + '"><span><strong>' + code + '</strong> ' + label + '</span></label>'
+            ).join("") + '</div><input type="text" data-question-reason-note placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail"></div>' : "" }
           ${criteria.length ? '<div class="eq-attempt-criteria"><h4>Optional criterion evidence</h4><p>Leave criteria unrecorded when unsure. These notes do not replace the overall marks awarded.</p>' +
             criteria.map((criterion) => {
               const part = parts.find((item) => item.id === criterion.partId);
@@ -1168,6 +1172,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
+      const questionLostMarkReasonCodes = [...el.attemptForm.querySelectorAll("[data-question-reason-code]:checked")]
+        .map((checkbox) => checkbox.value);
+      const questionLostMarkReasonNote = String(el.attemptForm.querySelector("[data-question-reason-note]")?.value || "").trim();
+
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
         occurredAt: Date.now(),
@@ -1184,6 +1192,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         availableMarks: hasMarks ? Number(availableRaw) : null,
         parts: partRows,
         criterionOutcomes,
+        lostMarkReasonCodes: questionLostMarkReasonCodes,
+        lostMarkReasonNote: questionLostMarkReasonNote,
         responseText: form.get("responseText"),
         reviewNotes: form.get("reviewNotes"),
         markingStatus: hasMarks ? markedStatus : "unmarked",
