@@ -1517,19 +1517,17 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
           const db = await import("/src/db.js");
           const assessments = await db.getAllAssessments();
           const revisions = await db.getAllSchedulerPlanRevisions();
-          const sessions = await db.getAllLearningSessions();
           const latest = revisions.slice().sort((left, right) =>
             Number(right.createdAt || 0) - Number(left.createdAt || 0)
           )[0];
-          const session = sessions.find((item) => item.items?.length);
-          const decisions = session?.context?.planning?.targetPriority?.decisions || [];
+          const decisions = latest?.dayPlans?.[0]?.targetPriority?.decisions || [];
           const target = decisions.find((item) => item.targetId === "prerequisite-eligible");
           return {
             assessmentCount: assessments.length,
             targetIds: assessments[0]?.targetIds || [],
             sourceWatermarkCount: latest?.sourceWatermarks?.sources?.find((item) => item.store === "assessments")?.recordCount ?? null,
-            urgency: target?.evidenceSignals?.assessment?.urgency ?? null,
-            assessmentReason: target?.evidenceSignals?.assessment?.reason || null
+            urgency: target?.assessmentSignal?.urgency ?? null,
+            assessmentReason: target?.assessmentSignal?.reason || null
           };
         }"""
     )
