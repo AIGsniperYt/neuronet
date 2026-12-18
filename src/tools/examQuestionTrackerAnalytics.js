@@ -353,6 +353,7 @@ export function buildExamQuestionTrackerAnalytics({
     marks: overall.marks,
     timedAttemptCount: overall.timedAttemptCount,
     meanAnsweringTimeMs: overall.meanAnsweringTimeMs,
+    lostMarkReasonDiagnostics: summarizeLostMarkReasons(internalRows.flatMap((row) => row._attempts)),
     subjects,
     topics,
     questions: questionRows
