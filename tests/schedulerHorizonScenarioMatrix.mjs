@@ -540,6 +540,65 @@ export async function run() {
     assertGlobalInvariants(result, snapshot);
   });
 
+  check("competing due Memory reviews consume only today's capacity and the remainder re-enters tomorrow", () => {
+    const snapshot = buildSchedulerAvailabilitySnapshot({
+      availability: {
+        timeZone: "Europe/London",
+        weeklyWindows: [
+          { id: "sun-ten", weekday: 0, startTime: "09:00", endTime: "09:10" },
+          { id: "mon-ten", weekday: 1, startTime: "09:00", endTime: "09:10" },
+          { id: "tue-ten", weekday: 2, startTime: "09:00", endTime: "09:10" }
+        ],
+        fixedEvents: []
+      },
+      startDateKey: "2026-12-19",
+      horizonDays: 7
+    });
+    const dueAt = Date.parse("2026-12-20T12:00:00Z");
+    const cards = [
+      { id: "competing-review-a", priority: 5, meta: { nextReview: dueAt, reviewCount: 2, U: 0.8, recentGrades: ["kinda"] } },
+      { id: "competing-review-b", priority: 4, meta: { nextReview: dueAt, reviewCount: 1, U: 0.7, recentGrades: ["didnt_know"] } },
+      { id: "competing-review-c", priority: 3, meta: { nextReview: dueAt, reviewCount: 3, U: 0.6, recentGrades: ["easy"] } }
+    ];
+    const memoryDurationEstimateByItemId = Object.fromEntries(cards.map((card) => [card.id, 5 * minute]));
+    const result = buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-18",
+      days: snapshot.days,
+      buildDayPlan: ({ day, excludedItemIds }) => {
+        const dayCards = cards.filter((card) => !excludedItemIds.includes("memory:" + card.id));
+        return buildMixedLearningSessionPlan({
+          memoryCards: dayCards,
+          allMemoryCards: dayCards,
+          memoryDurationEstimateByItemId,
+          selfReportedAvailableMs: day.hardAvailableMs,
+          sessionTargetMs: day.hardAvailableMs,
+          maxContinuousStudyMs: day.hardAvailableMs,
+          includeOptionalStretch: false,
+          todayKey: day.dateKey,
+          now: Date.parse(day.dateKey + "T23:59:59Z")
+        });
+      },
+      placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
+        sessions,
+        availabilityDay: day,
+        timeZone: snapshot.timeZone
+      })
+    });
+
+    const summaries = new Map(result.daySummaries.map((day) => [day.dateKey, day]));
+    const plans = new Map(result.dayPlans.map(({ day, dayPlan }) => [day.dateKey, dayPlan]));
+    assert.equal(summaries.get("2026-12-20")?.placedSessionCount > 0, true);
+    assert.equal(plans.get("2026-12-20")?.candidateCounts.memory, 2);
+    assert.equal(summaries.get("2026-12-21")?.placedSessionCount > 0, true);
+    assert.equal(plans.get("2026-12-21")?.candidateCounts.memory, 1);
+    assert.equal(summaries.get("2026-12-22")?.placedSessionCount, 0);
+    assert.equal(plans.get("2026-12-22")?.candidateCounts.memory, 0);
+    assert.equal(result.assignedItemIds.length, 3);
+    assert.equal(new Set(result.assignedItemIds).size, 3);
+    assert.ok(result.entries.every((entry) => entry.session.estimatedStudyMs <= 10 * minute));
+    assertGlobalInvariants(result, snapshot);
+  });
+
   console.log(`\nScheduler horizon scenario matrix: ${passed} passed, ${failed} failed.`);
   return { passed, failed };
 }
