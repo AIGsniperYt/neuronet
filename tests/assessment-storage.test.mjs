@@ -97,7 +97,7 @@ test("assessment updates preserve identity and timestamps while allowing lifecyc
 
 test("assessment subject and target endpoints are validated", async () => {
   await assert.rejects(db.saveAssessment(assessment({ subjectId: "missing-subject" })), /subject that does not exist/);
-  await assert.rejects(db.saveAssessment(assessment({ targetIds: ["missing-target"] })), /existing learning targets in the same subject/);
+  await assert.rejects(db.saveAssessment(assessment({ targetIds: ["missing-target"] })), /existing legacy learning targets in the same subject/);
 });
 
 test("assessment Topic endpoints must exist and belong to the same subject while archived history remains valid", async () => {
