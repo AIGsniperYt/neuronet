@@ -1600,6 +1600,12 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
             meta: { ...cardMeta }
           });
 
+          await db.saveTopic({
+            id: "topic-prerequisite-eligible",
+            subjectId: subject.id,
+            title: "Eligible topic",
+            status: "active"
+          });
           const targets = [
             { id: "prerequisite-foundation", subjectId: subject.id, kind: "concept", title: "Foundation", status: "active" },
             { id: "prerequisite-blocked", subjectId: subject.id, kind: "concept", title: "Gated target", status: "active" },
@@ -1686,17 +1692,17 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     assert readiness_replan["readiness"] == "low", readiness_replan
 
     # The calendar is a real persisted Scheduler source: a confirmed date with
-    # an explicit target mapping must stale the plan and affect target priority.
+    # an explicit Topic mapping must stale the plan and affect Topic recommendations.
     await page.locator("#schedulerAssessmentTitle").fill("Biology end-of-topic assessment")
     await page.locator("#schedulerAssessmentDate").fill("2027-01-01")
-    await page.locator("#schedulerAssessmentTargets").select_option("prerequisite-eligible")
+    await page.locator("#schedulerAssessmentTopics").select_option("topic-prerequisite-eligible")
     await page.locator("#schedulerAssessmentSave").click()
     await expect(page.locator("#schedulerAssessmentList")).to_contain_text(
         "Biology end-of-topic assessment"
     )
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
-        "An assessment date, status or target mapping changed."
+        "An assessment date, status or Topic mapping changed."
     )
     await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
     await page.locator("#schedulerReplanBuild").click()
@@ -1709,17 +1715,13 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
           const latest = revisions.slice().sort((left, right) =>
             Number(right.createdAt || 0) - Number(left.createdAt || 0)
           )[0];
-          const decisions = latest?.dayPlans?.[0]?.targetPriority?.decisions || [];
-          const target = decisions.find((item) => item.targetId === "prerequisite-eligible");
           const retentionDecision = revisions.flatMap((revision) =>
             (revision.dayPlans || []).flatMap((day) => day.memoryRetentionDecisions || [])
           ).find((decision) => decision.itemId === "prerequisite-shared-card");
           return {
             assessmentCount: assessments.length,
-            targetIds: assessments[0]?.targetIds || [],
+            topicIds: assessments[0]?.topicIds || [],
             sourceWatermarkCount: latest?.sourceWatermarks?.sources?.find((item) => item.store === "assessments")?.recordCount ?? null,
-            urgency: target?.assessmentSignal?.urgency ?? null,
-            assessmentReason: target?.assessmentSignal?.reason || null,
             retentionDecision: retentionDecision || null,
             retentionPolicyVersion: retentionDecision?.retentionRiskPolicyVersion ?? null
           };
