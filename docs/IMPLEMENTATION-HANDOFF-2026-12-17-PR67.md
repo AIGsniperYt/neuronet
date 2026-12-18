@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest verified application/test head: `e364ca64bc89f5ed82012cfc44c6b0f672d82e5a`.
+- Latest verified application/test head: `ade0a255346714165e78045b0aec6e2238807347`.
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - Frontend PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24) remains the separate draft release vehicle targeting `main`. Paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) is in the separate `AIGsniperYt/neuronet-backend` repository, open/draft at head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; backend workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed the collection-contract tests, while the deployed Render API smoke step was skipped. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
@@ -119,3 +119,16 @@ The new assessment-date gate is a defensive consumer contract, not a completed a
 - Cross-repository verification: backend PR #10's actual Worker allowlist and replacement/upsert tests already include all seven new collections, including `learningTargetPrerequisites`. Its PR description and runbook had stale five/six-collection counts; these are corrected on backend PR #10's docs branch (head `4ce7122a48a487411ffde13fe6fca56ed2cd0896`). The intended paired contract is **18 collections** (11 deployed + 7 additions), not 16 or 17.
 - The backend Worker code's existing validation workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed on code head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; the subsequent backend changes were documentation-only. The deployed Render API smoke step was skipped. No live Worker round-trip or cross-device sync is claimed.
 - PR #76 remains draft/unmerged; frontend PR #24 and backend PR #10 remain draft. No merge, deployment, main-branch change or data migration has been performed.
+
+
+## Assessment model and priority-policy tranche — `ade0a255` (18 December 2026)
+
+- Application/test head: `ade0a255346714165e78045b0aec6e2238807347`.
+- Frontend/browser workflow [#50247655009](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655009): **1,468 assertions passed, 0 failed**; all configured browser acceptance journeys passed.
+- Qt desktop build [#50247655213](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655213): passed.
+- Qt Debian packages [#50247655136](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655136): Ubuntu 24.04 and 26.04 builds, installs and native Scheduler-navigation smoke tests passed.
+- Added canonical date-only assessment model with required subject, title, explicit target IDs, active/completed/cancelled lifecycle and provenance. Official provenance requires an HTTPS source and verification timestamp; no official timetable importer is implemented.
+- Added a target-scoped assessment urgency signal and connected it to the shared target-priority resolver and mixed-session planner. It applies only to confirmed active assessments explicitly linked to that target in the same subject. Completed/cancelled, past, unconfirmed, unmapped and out-of-window assessments contribute zero.
+- Provisional synthetic profile: 28-day preparation window and maximum contribution 80. The scenario matrix confirms 14-day contribution 40 remains below current due/application-gap factors; 7-day contribution 60 overtakes those ordinary factors; assessment-day contribution 80 remains below learner-selected 100 and unfinished-obligation 125. This is a transparent scenario-constrained starting point, **not empirically calibrated** against observed learner outcomes.
+- Important boundary: the model and shared planner policy are implemented and tested, but Scheduler does not yet have a persistent assessment collection/editor. No assessment dates are currently loaded from a calendar, no assessment source watermark/replanning trigger is active, and the new model is not yet included in backup or cloud sync.
+- Next implementation tranche: IndexedDB persistence and validation, backup schema v17, generic sync outbox + backend Worker allowlist (the paired contract would grow from 18 to 19 collections), Scheduler assessment editor/list, and assessment source-watermark/replanning acceptance. Keep the backend/frontend release boundary intact; no merge or deployment.
