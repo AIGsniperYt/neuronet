@@ -34,7 +34,7 @@ export async function run() {
   check("evidence, marks, deadlines and learner availability changes have distinct explanations", () => {
     const cases = [
       ["learningEvidence", "New Memory learning evidence was recorded."],
-      ["assessments", "An assessment date, status or target mapping changed."],
+      ["assessments", "An assessment date, status or Topic mapping changed."],
       ["examQuestionAttempts", "A new exam-question attempt or mark was recorded."],
       ["tasks", "A Todo task, checklist or deadline changed."],
       ["commitments", "A recurring commitment changed."],
@@ -57,7 +57,7 @@ export async function run() {
       ids: ["assessment-1"]
     }, { now: 250 });
     assert.equal(trigger.store, "assessments");
-    assert.equal(trigger.reason, "An assessment date, status or target mapping changed.");
+    assert.equal(trigger.reason, "An assessment date, status or Topic mapping changed.");
   });
 
   check("legacy typed database events infer their collection when store is omitted", () => {
