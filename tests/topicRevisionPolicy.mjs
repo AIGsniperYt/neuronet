@@ -1,4 +1,5 @@
 import { recommendTopicRevisions } from "../src/tools/topicRevisionPolicy.js";
+import { createAssessmentRecord } from "../src/tools/assessmentModel.js";
 
 let passed = 0, failed = 0;
 function check(name, condition, detail = "") {
@@ -22,6 +23,21 @@ export async function run() {
   check("weakness raises priority", result.findIndex((item) => item.topicId === "weak") < result.findIndex((item) => item.topicId === "a1"));
   check("learner-set priority raises recommendation rank", result.findIndex((item) => item.topicId === "priority") < result.findIndex((item) => item.topicId === "a1"));
   check("subject distribution avoids repeated same-subject picks", result.slice(0, 3).some((item) => item.subjectId === "a") && result.slice(0, 3).some((item) => item.subjectId === "b"));
+  const upcoming = createAssessmentRecord({
+    id: "biology-mock",
+    subjectId: "a",
+    title: "Biology mock",
+    assessmentDate: "2026-12-19",
+    status: "active",
+    topicIds: ["a1"],
+    provenance: { confirmed: true, sourceType: "learner-confirmed" }
+  }, { now });
+  const assessmentRanked = recommendTopicRevisions(topics, events, {
+    now, limit: 5, assessments: [upcoming], todayDateKey: "2026-12-18"
+  });
+  check("upcoming assessment raises only explicitly mapped Topic", assessmentRanked[0]?.topicId === "a1");
+  check("assessment-driven recommendation explains the urgency", assessmentRanked[0]?.reason.includes("Biology mock"));
+
   check("recommendation exposes explanation and revision count", result.every((item) => typeof item.reason === "string" && Number.isFinite(item.revisionCount)));
   check("recommendation is bounded by requested count", result.length === 5);
   const empty = recommendTopicRevisions([], [], { now, limit: 5 });
