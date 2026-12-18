@@ -963,7 +963,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
             prompt: "Explain how active transport moves substances against a concentration gradient.",
             markScheme: "ATP hydrolysis supplies energy; carrier proteins change shape.",
             totalMarks: 2,
-            captureExposure: "unseen",
+            captureExposure: "previously-seen",
             parts: [{
               id: "a",
               label: "(a)",
@@ -977,6 +977,25 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
               skillIds: ["application"]
             }
           });
+          const evidenceModel = await import("/src/tools/examQuestionEvidence.js");
+          const priorAttempt = evidenceModel.createExamQuestionAttemptEvidence({
+            attemptId: "scheduler-roundtrip-prior-attempt",
+            occurredAt: Date.now() - 86_400_000,
+            sessionId: "scheduler-roundtrip-prior-session",
+            questionId: question.id,
+            questionVersion: question.contentVersion,
+            mode: "topic-practice",
+            exposure: "previously-seen",
+            answeringTimeMs: 120_000,
+            markingDwellMs: 5_000,
+            confidence: 0.5,
+            awardedMarks: 1,
+            availableMarks: 2,
+            markingStatus: "self-marked",
+            markingSource: "learner",
+            context: question.context
+          });
+          await db.persistExamQuestionAttempt(priorAttempt);
           await db.saveLearningTarget({
             id: "scheduler-roundtrip-target",
             subjectId: subject.id,
@@ -1112,12 +1131,12 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
         }"""
     )
     assert result["revisionId"], result
-    assert result["attemptCount"] == 1, result
-    assert result["profile"] == {"sourceEvidenceCount": 1, "applicationEvidenceCount": 1}, result
+    assert result["attemptCount"] == 2, result
+    assert result["profile"] == {"sourceEvidenceCount": 2, "applicationEvidenceCount": 2}, result
     assert result["planned"], result
     decision = result["planned"][0]["item"]
-    assert decision["decisionInputs"]["recentScoreRatio"] == 0, decision
-    assert decision["decisionInputs"]["recentConfidence"] == 0.25, decision
+    assert decision["decisionInputs"]["recentScoreRatio"] == 0.25, decision
+    assert decision["decisionInputs"]["recentConfidence"] == 0.375, decision
     assert "recent-mark-loss" in [
         factor.get("code")
         for factor in decision["decisionInputs"].get("factors", [])
