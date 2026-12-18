@@ -71,3 +71,25 @@ The quality and usefulness of the message matter more than arbitrary trigger tim
 Prioritise the smallest complete topic → revision event → rolling recommendation → daily view workflow before adding algorithmic sophistication. Inspect the existing topic, learning-target, revision-history and scheduling concepts first; consolidate genuine duplication rather than creating a parallel topic store or undertaking an indiscriminate refactor.
 
 Validate the real end-to-end learner journey, including a learner who uses only topic organisation and self-reported revision. Tests of isolated helpers or a written plan do not establish that the workflow is usable in the application.
+
+## 7. Implementation status — 18 December 2026
+
+The integration-branch audit found no canonical Topic entity. Memory decks are organisational folders, while Learning Targets represent finer-grained knowledge/skills and evidence relationships; neither is a safe substitute for subject Topics. The implementation therefore adds a distinct subject-owned Topic record rather than overloading either model. No standalone Learning Tool is introduced.
+
+The first usable slice now includes:
+
+- Stable Topic IDs scoped to existing Subject IDs, with title, description, learner priority (1–5), weak-area flag, active/archive state and ordering.
+- A separate append-only topicRevisionEvents collection. Each event records the Topic ID, subject-at-the-time, timestamp, optional note and explicit self-reported provenance. It does not claim mastery or fabricate structured evidence.
+- A Scheduler-integrated subject topic list. Learners can add a Topic, flag it as weak, adjust priority, archive it, and record a revision session with one action even when the work happened outside NeuroNet.
+- Last-revised date, total reported sessions and distinct local study days, plus a small explainable revisit ranking that balances subject coverage and exposes its reason.
+- IndexedDB DB_VERSION 29 migration, account-workspace isolation, atomic backup replacement, schema-v18 JSON export/import, full-workspace deletion, subject merge/deletion handling, local sync accounting and paired Worker allowlist support.
+
+The initial acceptance includes model/policy/schema tests, IndexedDB persistence/backup/subject-lifecycle tests and a real-browser learner journey. The exact-head frontend and Qt workflows must pass before the packaged candidate is considered verified.
+
+### Explicit remaining integration gaps
+
+- Topic recommendations are currently a Scheduler-visible rolling view; they are not yet first-class activities inside the mixed Memory/Exam Questions session planner.
+- Memory cards and Exam Questions do not yet consistently expose canonical Topic IDs as shared relationships. Existing free-text/topic-label metadata must be reconciled carefully without rewriting historical evidence.
+- The paired Worker allowlist is present in backend PR #10, but the deployed Worker remains on its existing contract. No live remote round-trip or second-device acceptance is claimed.
+- A fresh packaged build still needs learner-operated installation, topic creation, revision capture and restart/persistence acceptance on the target Kubuntu machine.
+- Onboarding, contextual system messages, Todo hierarchy and broader workflow simplification remain in the separate UX workstream; this implementation does not claim those features are complete.
