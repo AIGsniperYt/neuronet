@@ -90,13 +90,6 @@ async def test_scheduler_replan_prompt(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const subject = await db.addSubject("Biology");
-          await db.addCard({
-            id: "readiness-e2e-card",
-            deck: subject.key,
-            front: "Define active transport",
-            back: "Movement against a concentration gradient using energy.",
-            meta: { nextReview: Date.now() - 60_000, interval: 1, repetitions: 1 }
-          });
           return { subjectId: subject.id };
         }"""
     )
