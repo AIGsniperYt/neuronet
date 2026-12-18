@@ -36,14 +36,18 @@ function normalizeProfile(input = {}) {
 export function calculateAssessmentPrioritySignal({
   assessments = [],
   subjectId,
-  targetId,
+  targetId = null,
+  topicId = null,
   todayDateKey,
   profile = {}
 } = {}) {
   if (!Array.isArray(assessments)) throw new TypeError("assessments must be an array.");
   const subject = String(subjectId || "").trim();
   const target = String(targetId || "").trim();
-  if (!subject || !target) throw new TypeError("subjectId and targetId are required.");
+  const topic = String(topicId || "").trim();
+  if (!subject || (!target && !topic)) {
+    throw new TypeError("subjectId and either targetId or topicId are required.");
+  }
   const settings = normalizeProfile(profile);
   const today = dateOrdinal(todayDateKey, "todayDateKey");
   let selected = null;
@@ -51,9 +55,9 @@ export function calculateAssessmentPrioritySignal({
   for (const assessment of assessments) {
     if (!assessment || typeof assessment !== "object" || Array.isArray(assessment)) continue;
     if (assessment.status !== "active" ||
-        String(assessment.subjectId || "") !== subject ||
-        !Array.isArray(assessment.targetIds) ||
-        !assessment.targetIds.includes(target)) continue;
+        String(assessment.subjectId || "") !== subject) continue;
+    const associations = topic ? assessment.topicIds : assessment.targetIds;
+    if (!Array.isArray(associations) || !associations.includes(topic || target)) continue;
     const evidence = assessmentDateEvidence(assessment);
     if (evidence.confirmed !== true ||
         !["official", "learner-confirmed"].includes(evidence.sourceType) ||
@@ -86,7 +90,8 @@ export function calculateAssessmentPrioritySignal({
   return {
     policyVersion: ASSESSMENT_PRIORITY_POLICY_VERSION,
     subjectId: subject,
-    targetId: target,
+    targetId: target || null,
+    topicId: topic || null,
     leadWindowDays: settings.leadWindowDays,
     maximumContribution: settings.maximumContribution,
     urgency,
