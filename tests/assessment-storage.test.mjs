@@ -26,6 +26,7 @@ function assessment(overrides = {}) {
     assessmentDate: "2027-01-20",
     status: "active",
     targetIds: ["biology:osmosis"],
+    topicIds: ["topic-membranes"],
     notes: "",
     provenance: {
       sourceType: "learner-confirmed",
@@ -56,6 +57,13 @@ test.beforeEach(async () => {
   await db.clearAssessments();
   await db.clearLearningTargetData();
   await seedTarget();
+  await db.saveTopic({
+    id: "topic-membranes",
+    subjectId: subject.id,
+    title: "Membranes",
+    priority: 3,
+    status: "active"
+  });
   events.length = 0;
 });
 
@@ -66,6 +74,7 @@ test("assessments persist with explicit target mapping and queue sync upserts", 
   assert.equal(saved.id, "assessment-biology-1");
   assert.equal(saved.subjectId, subject.id);
   assert.deepEqual(saved.targetIds, ["biology:osmosis"]);
+  assert.deepEqual(saved.topicIds, ["topic-membranes"]);
   assert.equal(saved.provenance.confirmed, true);
   assert.deepEqual(await db.getAssessment(saved.id), saved);
   assert.deepEqual(await db.getAllAssessments(), [saved]);
@@ -89,6 +98,18 @@ test("assessment updates preserve identity and timestamps while allowing lifecyc
 test("assessment subject and target endpoints are validated", async () => {
   await assert.rejects(db.saveAssessment(assessment({ subjectId: "missing-subject" })), /subject that does not exist/);
   await assert.rejects(db.saveAssessment(assessment({ targetIds: ["missing-target"] })), /existing learning targets in the same subject/);
+});
+
+test("assessment Topic endpoints must exist, be active and belong to the same subject", async () => {
+  await assert.rejects(db.saveAssessment(assessment({ topicIds: ["missing-topic"] })), /must reference active Topics in the same subject/);
+  await assert.rejects(db.saveAssessment(assessment({ topicIds: ["topic-membranes"], subjectId: "missing-subject" })), /subject that does not exist/);
+  await db.saveTopic({
+    id: "archived-topic",
+    subjectId: subject.id,
+    title: "Archived",
+    status: "archived"
+  });
+  await assert.rejects(db.saveAssessment(assessment({ topicIds: ["archived-topic"] })), /must reference active Topics in the same subject/);
 });
 
 test("assessment date and official provenance are validated", async () => {
