@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest verified application/test head: `f284e8a35558436aaead2c3c5b3e1d4a6a6bb300`.
+- Latest verified application/test head: `95a700914e998df6c7cd1585968b72f7dd0d0dca`.
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - Frontend PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24) remains the separate draft release vehicle targeting `main`. Paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) is in the separate `AIGsniperYt/neuronet-backend` repository, open/draft at head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; backend workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed the collection-contract tests, while the deployed Render API smoke step was skipped. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
@@ -95,3 +95,15 @@ The new assessment-date gate is a defensive consumer contract, not a completed a
 - Saved revisions are immutable; a learner explicitly chooses to rebuild.
 - Keep explanations tied to actual decision factors and retain inspectable provenance.
 - No merge, deployment, main-branch change, data migration or branch deletion without explicit owner approval.
+
+
+## Exact-head verification — `95a70091` (18 December 2026)
+
+- Integrated application/test head: `95a700914e998df6c7cd1585968b72f7dd0d0dca`.
+- Frontend/browser workflow [#50245802922](https://github.com/AIGsniperYt/neuronet/actions/runs/50245802922): **1,441 assertions passed, 0 failed**; IndexedDB recovery/cross-tab tests and every configured browser acceptance journey passed.
+- The Scheduler replanning browser journey now includes the PR #61 legacy-revision regression: a newer revision without source watermarks must not hide the latest comparable watermark-bearing revision. The test fixture runs after the LearningSession lifecycle scenarios so its deliberately future-dated legacy timestamp cannot interfere with their latest-revision assertions.
+- Qt desktop build [#50245802988](https://github.com/AIGsniperYt/neuronet/actions/runs/50245802988): passed.
+- Qt Debian package [#50245802951](https://github.com/AIGsniperYt/neuronet/actions/runs/50245802951): Ubuntu 24.04 and 26.04 packages both built, installed and passed native Scheduler-navigation smoke tests.
+- PR #61's underlying watermark-baseline behaviour was already present in the integrated Scheduler; this pass closed the missing browser-regression coverage. PR #64 and #73 outcome-to-plan acceptance additions and PR #74 future-obligation/Scheduler acceptance additions are represented in the integrated files. PR #75's shared priority policy and pure test file remain byte-identical; its mixed-planner integration has since evolved.
+- The inspected source PRs have no unresolved inline review threads. They remain open pending the full queue reconciliation and owner-approved closure; no source PR was merged or closed.
+- PR #76 remains draft/unmerged. Frontend PR #24 and backend PR #10 remain draft. No deployment, main-branch change, data migration or live cross-device sync is claimed.
