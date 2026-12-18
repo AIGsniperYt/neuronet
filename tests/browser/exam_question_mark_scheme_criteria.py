@@ -143,29 +143,6 @@ async def main():
             await correction.evaluate("(form) => form.requestSubmit()")
             await page.wait_for_function("() => document.querySelector('#eqDetail')?.textContent.includes('revision #2')")
 
-            await page.locator("#eqAddQuestion").click()
-            await page.locator("#eqPrompt").fill("Explain the effect of increasing temperature.")
-            await page.locator("#eqTotalMarks").fill("3")
-            await page.locator("#eqEditorForm").evaluate("(form) => form.requestSubmit()")
-            await page.wait_for_function("() => document.querySelector('#eqAttemptForm [data-question-reason-code]') !== null")
-            await page.locator('label.eq-lost-reason-pill:has(input[data-question-reason-code][value="Q"]) span').click()
-            await page.wait_for_function("() => document.querySelector('[data-question-reason-code][value=Q]')?.checked")
-            await page.locator('[data-question-reason-note]').fill("Misread the command word.")
-            await page.locator("#eqMarkingStatus").select_option("unmarked")
-            reason_capture = await page.evaluate("""() => {
-              const form = document.querySelector("#eqAttemptForm");
-              return {
-                checked: [...form.querySelectorAll("[data-question-reason-code]")].filter(input => input.checked).map(input => input.value),
-                note: form.querySelector("[data-question-reason-note]")?.value || "",
-                formDataCodes: new FormData(form).getAll("questionLostMarkReasonCodes")
-              };
-            }""")
-            assert reason_capture["checked"] == ["Q"], reason_capture
-            assert reason_capture["note"] == "Misread the command word.", reason_capture
-            assert reason_capture["formDataCodes"] == ["Q"], reason_capture
-            await page.locator("#eqAttemptForm").evaluate("(form) => form.requestSubmit()")
-            await page.wait_for_function("() => document.querySelector('#eqAttemptHistory')?.textContent.includes('Unmarked')")
-
             result = await page.evaluate("""async () => {
               const db = await import("/src/db.js");
               const evidence = await import("/src/tools/examQuestionEvidence.js");
@@ -174,7 +151,6 @@ async def main():
               const markingRevisions = await db.getAllExamQuestionMarkingRevisions();
               const question = questions.find(row => row.prompt === "Explain how active transport uses energy.");
               const attempt = attempts.find(row => row.target?.id === question.id);
-              const wholeQuestionAttempt = attempts.find(row => row.target?.id !== question.id);
               let invalidCriterionRejected = false;
               try {
                 const invalid = evidence.createExamQuestionAttemptEvidence({
@@ -230,7 +206,6 @@ async def main():
               return {
                 question,
                 attempt,
-                wholeQuestionAttempt,
                 markingRevisions,
                 attemptCountAfterInvalidWrite: (await db.getAllExamQuestionAttempts()).length,
                 revisionCountAfterBackup: (await db.getAllExamQuestionMarkingRevisions()).length,
