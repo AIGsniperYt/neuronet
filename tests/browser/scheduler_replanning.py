@@ -1063,16 +1063,21 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
           const latest = revisions.slice().sort((a, b) =>
             Number(b.createdAt || 0) - Number(a.createdAt || 0)
           )[0];
-          const target = projection.find((item) => item.target?.id === "scheduler-roundtrip-target") ||
-            projection.find((item) => item.targetId === "scheduler-roundtrip-target") || null;
+          const attempts = await db.getAllExamQuestionAttempts();
+          const attempt = attempts.find((item) => item.target?.id === "scheduler-roundtrip-question");
+          const profile = projection.profilesByTargetId.get("scheduler-roundtrip-target") || null;
           const planned = sessions.filter((session) =>
-            session.id !== "unused" &&
+            session.id !== attempt?.sessionId &&
+            session.status === "ready" &&
             (session.items || []).some((item) =>
               item.id === "exam-question:scheduler-roundtrip-question"
             )
           );
           return {
-            target,
+            profile: profile ? {
+              sourceEvidenceCount: profile.sourceEvidenceCount,
+              applicationEvidenceCount: profile.byDimension?.application?.length || 0
+            } : null,
             revisionId: latest?.id || null,
             planned: planned.map((session) => ({
               status: session.status,
@@ -1080,13 +1085,13 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
                 item.id === "exam-question:scheduler-roundtrip-question"
               )
             })),
-            attemptCount: (await db.getAllExamQuestionAttempts()).length
+            attemptCount: attempts.length
           };
         }"""
     )
     assert result["revisionId"], result
     assert result["attemptCount"] == 1, result
-    assert result["target"], result
+    assert result["profile"] == {"sourceEvidenceCount": 1, "applicationEvidenceCount": 1}, result
     assert result["planned"], result
     decision = result["planned"][0]["item"]
     assert decision["decisionInputs"]["recentScoreRatio"] == 0, decision
