@@ -710,6 +710,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
     if (el.assessmentNotes) el.assessmentNotes.value = "";
+    if (el.assessmentTargets) el.assessmentTargets.selectedIndex = -1;
     state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
     renderAssessmentCalendar();
     setStatus("Assessment saved. Its confirmed date and explicit target mapping will inform Scheduler priority.");
@@ -3819,6 +3820,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
     if (el.assessmentNotes) el.assessmentNotes.value = "";
+    if (el.assessmentTargets) el.assessmentTargets.selectedIndex = -1;
     renderAssessmentCalendar();
     try {
       await detectSavedPlanSourceChanges();
@@ -3878,6 +3880,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
     if (el.assessmentNotes) el.assessmentNotes.value = "";
+    if (el.assessmentTargets) el.assessmentTargets.selectedIndex = -1;
     renderAssessmentCalendar();
   });
   el.assessmentList?.addEventListener("click", async (event) => {
