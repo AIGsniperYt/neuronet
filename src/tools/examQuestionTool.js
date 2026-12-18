@@ -1173,8 +1173,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
-      const questionLostMarkReasonCodes = form.getAll("questionLostMarkReasonCodes").map(String);
-      const questionLostMarkReasonNote = String(form.get("questionLostMarkReasonNote") || "").trim();
+      const questionLostMarkReasonCodes = [...document.querySelectorAll("#eqAttemptForm [data-question-reason-code]")]
+        .filter((checkbox) => checkbox.checked)
+        .map((checkbox) => checkbox.value);
+      const questionLostMarkReasonNote = String(document.querySelector("#eqAttemptForm [data-question-reason-note]")?.value || "").trim();
 
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
