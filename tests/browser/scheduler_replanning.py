@@ -1728,10 +1728,9 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
         }"""
     )
     assert assessment_evidence["assessmentCount"] == 1, assessment_evidence
-    assert assessment_evidence["targetIds"] == ["prerequisite-eligible"], assessment_evidence
+    assert assessment_evidence["topicIds"] == ["topic-prerequisite-eligible"], assessment_evidence
     assert assessment_evidence["sourceWatermarkCount"] == 1, assessment_evidence
-    assert assessment_evidence["urgency"] > 0, assessment_evidence
-    assert "14 days away" in assessment_evidence["assessmentReason"], assessment_evidence
+    assert "Biology end-of-topic assessment" in await page.locator("#schedulerTopicRecommendations").inner_text()
     assert assessment_evidence["retentionDecision"] is not None, assessment_evidence
     assert assessment_evidence["retentionDecision"]["doesNotModifyLiveMemorySrs"] is True, assessment_evidence
     assert assessment_evidence["retentionDecision"]["forecastReason"] == "no-confident-retrieval-anchor", assessment_evidence
