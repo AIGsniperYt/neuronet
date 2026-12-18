@@ -140,6 +140,11 @@ export async function run() {
     assert.equal(result.source, "high-importance-urgent-deadline");
     assert.equal(result.deadlineState, "today");
     assert.equal(result.deadlineSource, "assessmentDate");
+    assert.deepEqual(result.deadlineEvidence, {
+      confirmed: true,
+      sourceType: "learner-confirmed",
+      sourceId: "assessment:biology-mock"
+    });
   });
 
   check("an unverified assessment date cannot be treated as a confirmed deadline", () => {
@@ -151,6 +156,7 @@ export async function run() {
     assert.equal(result.essential, false);
     assert.equal(result.deadlineState, "unknown");
     assert.equal(result.deadlineSource, null);
+    assert.equal(result.deadlineEvidence, null);
   });
 
   check("assessment dates require a valid date-only value and explicit provenance", () => {
