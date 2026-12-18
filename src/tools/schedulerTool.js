@@ -662,7 +662,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }).join("") : '<div class="scheduler-empty">No topics yet. Add one above; you can record revision without creating flashcards or exam questions.</div>';
 
     if (el.topicRecommendations) {
-      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, { now: Date.now(), limit: 5 });
+      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, { now: Date.now(), limit: 5, assessments: state.assessments, todayDateKey: toDateKey(Date.now()) });
       el.topicRecommendations.innerHTML = recommendations.length
         ? recommendations.map((item) => {
           const subject = state.subjects.find((record) => record.id === item.subjectId);
