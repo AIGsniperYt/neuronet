@@ -44,6 +44,7 @@ async def main():
 
               const questions = [
                 { id: "tracker-q1", prompt: "Explain active transport", totalMarks: 4,
+                  parts: [{ id: "part-a", label: "(a)", prompt: "Explain", marks: 4, markScheme: "", topicIds: [], skillIds: [] }],
                   markSchemeCriteria: [
                     { id: "mechanism", text: "Identifies the transport protein", marks: 1, category: "knowledge" },
                     { id: "energy", text: "Explains ATP use", marks: 1, category: "application" }
@@ -70,6 +71,7 @@ async def main():
                     { criterionId: "mechanism", status: "achieved", awardedMarks: 1, availableMarks: 1 },
                     { criterionId: "energy", status: "missed" }
                   ],
+                  parts: [{ partId: "part-a", awardedMarks: 2, availableMarks: 4, lostMarkReasonCodes: ["K", "M"], lostMarkReasonNote: "Unit conversion." }],
                   context: { subjectId: "biology", topicIds: ["membranes", "transport"] }
                 }),
                 evidence.createExamQuestionAttemptEvidence({
@@ -143,6 +145,7 @@ async def main():
             topics = await page.locator("#trackerQuestionTopics").inner_text()
             questions = await page.locator("#trackerQuestionRows").inner_text()
             criteria = await page.locator("#trackerQuestionCriteria").inner_text()
+            lost_reasons = await page.locator("#trackerQuestionLostReasons").inner_text()
 
             assert "2 / 3 (67%)" in overview, overview
             assert "4" in overview, overview
@@ -158,6 +161,9 @@ async def main():
             assert "Identifies the transport protein" in criteria, criteria
             assert "Explains ATP use" in criteria, criteria
             assert "Achieved" in criteria and "Missed" in criteria, criteria
+            assert "Calculation, units or conversions" in lost_reasons, lost_reasons
+            assert "Knowledge gap" in lost_reasons, lost_reasons
+            assert "Selections" in lost_reasons, lost_reasons
             assert not errors, errors
 
             print("tracker_question_analytics.py: PASS")
