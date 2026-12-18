@@ -41,26 +41,26 @@ export async function run() {
     commitments: [{ id: "c1", type: "commitment", title: "Biology recall" }]
   });
   eq("commitments are preserved", withCommitments.commitments.length, 1);
-  const withJournal = assertCurrentDataset({ schemaVersion: 16, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
+  const withJournal = assertCurrentDataset({ schemaVersion: 17, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
   eq("journals are preserved", withJournal.journals.length, 1);
   const withLearningData = assertCurrentDataset({
-    schemaVersion: 16,
+    schemaVersion: 17,
     learnerProfiles: [{ id: "current", profile: { learningSpeedFactor: 1 } }],
     learningEvidence: [{ id: "attempt-1", target: { kind: "card", id: "card-1" } }]
   });
   eq("learner profile is preserved", withLearningData.learnerProfiles.length, 1);
   eq("learning evidence is preserved", withLearningData.learningEvidence.length, 1);
   const withExamData = assertCurrentDataset({
-    schemaVersion: 16,
+    schemaVersion: 17,
     examQuestions: [{ id: "q1", prompt: "Explain diffusion." }],
     examQuestionAttempts: [{ id: "attempt-q1", target: { kind: "exam-question", id: "q1" } }]
   });
   eq("exam questions are preserved", withExamData.examQuestions.length, 1);
   eq("exam question attempts are preserved", withExamData.examQuestionAttempts.length, 1);
-  const withMarkingRevisions = assertCurrentDataset({ schemaVersion: 16, examQuestionMarkingRevisions: [{ id: "mark-revision-1", attemptId: "attempt-q1", awardedMarks: 4 }] });
+  const withMarkingRevisions = assertCurrentDataset({ schemaVersion: 17, examQuestionMarkingRevisions: [{ id: "mark-revision-1", attemptId: "attempt-q1", awardedMarks: 4 }] });
   eq("exam question marking revisions are preserved", withMarkingRevisions.examQuestionMarkingRevisions.length, 1);
   const withSharedTargets = assertCurrentDataset({
-    schemaVersion: 16,
+    schemaVersion: 17,
     learningTargets: [{ id: "biology:osmosis", subjectId: "biology", kind: "concept", title: "Osmosis" }],
     learningTargetLinks: [{ id: "link-1", targetId: "biology:osmosis", practiceItem: { kind: "exam-question", id: "q1" } }],
     learningTargetPrerequisites: [{ id: "prerequisite-1", subjectId: "biology", prerequisiteTargetId: "biology:foundation", dependentTargetId: "biology:osmosis" }]
@@ -75,17 +75,17 @@ export async function run() {
 
   throws("old schema 12 export is rejected", () => assertCurrentDataset({ schemaVersion: 13 }));
   throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
-  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 16, commitments: {} }));
-  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 16, journals: {} }));
-  throws("non-array learningEvidence is rejected", () => assertCurrentDataset({ schemaVersion: 16, learningEvidence: {} }));
-  throws("non-array examQuestions is rejected", () => assertCurrentDataset({ schemaVersion: 16, examQuestions: {} }));
-  throws("non-array examQuestionAttempts is rejected", () => assertCurrentDataset({ schemaVersion: 16, examQuestionAttempts: {} }));
-  throws("non-array learningSessions are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningSessions: {} }));
-  throws("non-array learningTargets are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargets: {} }));
-  throws("non-array learningTargetLinks are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargetLinks: {} }));
+  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 17, commitments: {} }));
+  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 17, journals: {} }));
+  throws("non-array learningEvidence is rejected", () => assertCurrentDataset({ schemaVersion: 17, learningEvidence: {} }));
+  throws("non-array examQuestions is rejected", () => assertCurrentDataset({ schemaVersion: 17, examQuestions: {} }));
+  throws("non-array examQuestionAttempts is rejected", () => assertCurrentDataset({ schemaVersion: 17, examQuestionAttempts: {} }));
+  throws("non-array learningSessions are rejected", () => assertCurrentDataset({ schemaVersion: 17, learningSessions: {} }));
+  throws("non-array learningTargets are rejected", () => assertCurrentDataset({ schemaVersion: 17, learningTargets: {} }));
+  throws("non-array learningTargetLinks are rejected", () => assertCurrentDataset({ schemaVersion: 17, learningTargetLinks: {} }));
   throws("non-array learningTargetPrerequisites are rejected", () => assertCurrentDataset({ schemaVersion: 17, learningTargetPrerequisites: {} }));
   throws("non-array assessments are rejected", () => assertCurrentDataset({ schemaVersion: 17, assessments: {} }));
-  throws("non-array schedulerPlanRevisions are rejected", () => assertCurrentDataset({ schemaVersion: 16, schedulerPlanRevisions: {} }));
+  throws("non-array schedulerPlanRevisions are rejected", () => assertCurrentDataset({ schemaVersion: 17, schedulerPlanRevisions: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
 
   return { passed, failed };
