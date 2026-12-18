@@ -176,6 +176,9 @@ jobs:
           node --check tests/task-suggestion-response-storage.test.mjs
           node --input-type=module --check < src/tools/retentionCalibrationPolicy.js
           node --input-type=module --check < tests/retentionCalibrationPolicy.mjs
+          node --input-type=module --check < src/tools/retentionPredictionModel.js
+          node --input-type=module --check < tests/retentionPredictionModel.mjs
+          node --input-type=module --check < tests/retentionPredictionBenchmark.mjs
           node --input-type=module --check < tests/learningAllocationSimulation.mjs
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
