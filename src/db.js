@@ -35,7 +35,7 @@ import { createAssessmentRecord } from "./tools/assessmentModel.js";
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 28;
+export const DB_VERSION = 29;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -314,7 +314,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks","learningTargetPrerequisites","assessments"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","topics","topicRevisionEvents","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks","learningTargetPrerequisites","assessments"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -331,7 +331,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
-  "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",
+  "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",\n  "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event",
   "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
   "sync-conflict-resolved"
 ]);
@@ -721,7 +721,7 @@ export function initDB(nameOverride = null) {
       if (!revisionStore.indexNames.contains("createdAt")) {
         revisionStore.createIndex("createdAt", "createdAt", { unique: false });
       }
-      if (!db.objectStoreNames.contains("learningTargets")) {
+      if (!db.objectStoreNames.contains("topics")) {\n        const topicStore = db.createObjectStore("topics", { keyPath: "id" });\n        topicStore.createIndex("subjectId", "subjectId", { unique: false });\n        topicStore.createIndex("status", "status", { unique: false });\n        topicStore.createIndex("subjectStatus", ["subjectId", "status"], { unique: false });\n        topicStore.createIndex("updatedAt", "updatedAt", { unique: false });\n      }\n      if (!db.objectStoreNames.contains("topicRevisionEvents")) {\n        const eventStore = db.createObjectStore("topicRevisionEvents", { keyPath: "id" });\n        eventStore.createIndex("topicId", "topicId", { unique: false });\n        eventStore.createIndex("subjectId", "subjectId", { unique: false });\n        eventStore.createIndex("occurredAt", "occurredAt", { unique: false });\n        eventStore.createIndex("topicOccurredAt", ["topicId", "occurredAt"], { unique: false });\n      }\n      if (!db.objectStoreNames.contains("learningTargets")) {
         const targetStore = db.createObjectStore("learningTargets", { keyPath: "id" });
         targetStore.createIndex("subjectId", "subjectId", { unique: false });
         targetStore.createIndex("kind", "kind", { unique: false });
