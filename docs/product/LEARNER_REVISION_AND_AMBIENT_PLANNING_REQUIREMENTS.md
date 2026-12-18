@@ -93,3 +93,15 @@ The initial acceptance includes model/policy/schema tests, IndexedDB persistence
 - The paired Worker allowlist is present in backend PR #10, but the deployed Worker remains on its existing contract. No live remote round-trip or second-device acceptance is claimed.
 - A fresh packaged build still needs learner-operated installation, topic creation, revision capture and restart/persistence acceptance on the target Kubuntu machine.
 - Onboarding, contextual system messages, Todo hierarchy and broader workflow simplification remain in the separate UX workstream; this implementation does not claim those features are complete.
+
+## 8. Product decision — Learning Targets interface retired
+
+The standalone Learning Targets screen has been removed from navigation, and its dedicated UI module and browser test have been deleted. It introduced a second, poorly explained planning vocabulary and required students to maintain a separate objective graph before its value was visible. That is not an acceptable core workflow.
+
+The underlying capabilities are not all worthless. The mixed-session Scheduler currently uses the internal target model to associate Memory and Exam Question records with knowledge they practise or assess, project native evidence onto explicit dimensions, rank mapped work using evidence and confirmed assessment dates, and carry forward unresolved or evidence-backed reactivation work.
+
+However, the data model depends on manually created Learning Targets, and the retired screen was the only general-purpose way to create those associations. The engine is therefore not yet a satisfactory student-facing workflow.
+
+The replacement is **not another standalone tool or a cosmetic rename**. Topics should become the obvious student-facing organisation point. The next integration slice should make practice-to-topic association available in the relevant existing workflows, preserve source-native Memory and Exam Question histories, and progressively move Scheduler evidence aggregation onto stable Topic IDs. Fine-grained evidence dimensions and confirmed prerequisites should remain optional internal capabilities only where they produce demonstrable scheduling value; they must not become mandatory student administration.
+
+Existing Learning Target records, links, prerequisites, assessment associations and sync data are preserved for now. No destructive schema migration or automatic reassignment has been performed.
