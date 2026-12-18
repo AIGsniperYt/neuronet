@@ -152,6 +152,17 @@ async def main():
             await page.wait_for_function("() => document.querySelector('[data-question-reason-code][value=Q]')?.checked")
             await page.locator('[data-question-reason-note]').fill("Misread the command word.")
             await page.locator("#eqMarkingStatus").select_option("unmarked")
+            reason_capture = await page.evaluate("""() => {
+              const form = document.querySelector("#eqAttemptForm");
+              return {
+                checked: [...form.querySelectorAll("[data-question-reason-code]")].filter(input => input.checked).map(input => input.value),
+                note: form.querySelector("[data-question-reason-note]")?.value || "",
+                formDataCodes: new FormData(form).getAll("questionLostMarkReasonCodes")
+              };
+            }""")
+            assert reason_capture["checked"] == ["Q"], reason_capture
+            assert reason_capture["note"] == "Misread the command word.", reason_capture
+            assert reason_capture["formDataCodes"] == ["Q"], reason_capture
             await page.locator("#eqAttemptForm").evaluate("(form) => form.requestSubmit()")
             await page.wait_for_function("() => document.querySelector('#eqAttemptHistory')?.textContent.includes('Unmarked')")
 
