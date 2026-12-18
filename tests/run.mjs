@@ -21,6 +21,8 @@ import { run as runAssessmentModel } from "./assessmentModel.mjs";
 import { run as runAssessmentPriorityPolicy } from "./assessmentPriorityPolicy.mjs";
 import { run as runAssessmentPrioritySimulation } from "./assessmentPrioritySimulation.mjs";
 import { run as runStudyItem } from "./studyItem.mjs";
+import { run as runTopicModel } from "./topicModel.mjs";
+import { run as runTopicRevisionPolicy } from "./topicRevisionPolicy.mjs";
 import { run as runLearningTargetModel } from "./learningTargetModel.mjs";
 import { run as runLearningTargetEvidence } from "./learningTargetEvidence.mjs";
 import { run as runLearningTargetPriorityPolicy } from "./learningTargetPriorityPolicy.mjs";
@@ -105,6 +107,8 @@ async function main() {
     { name: "assessmentPriorityPolicy", fn: runAssessmentPriorityPolicy },
     { name: "assessmentPrioritySimulation", fn: runAssessmentPrioritySimulation },
     { name: "studyItem", fn: runStudyItem },
+    { name: "topicModel", fn: runTopicModel },
+    { name: "topicRevisionPolicy", fn: runTopicRevisionPolicy },
     { name: "learningTargetModel", fn: runLearningTargetModel },
     { name: "learningTargetEvidence", fn: runLearningTargetEvidence },
     { name: "learningTargetPriorityPolicy", fn: runLearningTargetPriorityPolicy },
