@@ -13,7 +13,6 @@ import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
 import { initExamQuestionTool } from "./tools/examQuestionTool.js";
 import { initSchedulerTool } from "./tools/schedulerTool.js";
-import { initLearningTargetsTool } from "./tools/learningTargetsTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
@@ -284,28 +283,6 @@ const tools = {
       getMemoryEtaHistory: () => readEtaHistory()
     }, context)
   },
-  learningTargets: {
-    name: "Learning Targets",
-    file: "targets.html",
-    init: (context) => initLearningTargetsTool({
-      getSubjects,
-      getAllNodes,
-      getAllQuotes,
-      getAllCards,
-      getAllExamQuestions,
-      getAllLearningTargets,
-      getAllPracticeTargetLinks,
-      getAllLearningTargetPrerequisites,
-      getLearningTargetEvidenceProjection,
-      getLearningTargetLifecycleProjection,
-      saveLearningTarget,
-      savePracticeTargetLink,
-      saveLearningTargetPrerequisite,
-      deleteLearningTargetPrerequisite,
-      deleteLearningTarget,
-      deletePracticeTargetLink
-    }, context)
-  },
   scheduler: {
     name: "Scheduler",
     file: "scheduler.html",
@@ -387,7 +364,6 @@ const toolDefinitions = {
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
   exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Build a question bank and record exam-practice attempts separately from flashcards" },
-  learningTargets: { name: "Learning Targets", file: "targets.html", icon: "fa-solid fa-bullseye", desc: "Connect canonical Memory and exam practice items to shared learning objectives" },
   scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Allocate learning priorities into manageable, resumable sessions across the day" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
