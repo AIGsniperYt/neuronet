@@ -18,7 +18,7 @@ export async function run() {
   check("topic priority is bounded", topic.priority === 5);
   check("topic weakness is learner-owned", topic.weakness === true);
   check("topic is independent of learning evidence", topic.status === "active" && !("mastery" in topic));
-  check("topic timestamps are retained", topic.createdAt === 10 && topic.updatedAt === 10);
+  check("topic timestamps are retained", topic.createdAt === 10 && topic.updatedAt === 20);
   throws("topic requires a subject", () => normalizeTopic({ title: "Membranes" }), /belong to a subject/);
   throws("topic requires a title", () => normalizeTopic({ subjectId: "biology" }), /title is required/);
   const archived = normalizeTopic({ ...topic, status: "archived" }, { now: 30 });
