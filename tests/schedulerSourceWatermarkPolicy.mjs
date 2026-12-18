@@ -64,7 +64,7 @@ export async function run() {
     assert.equal(JSON.stringify(low).includes("importance"), false);
   });
 
-  check("assessment watermarks track dates, status and explicit target mappings while redacting title and notes", () => {
+  check("assessment watermarks track dates, status, Topic mappings and legacy target mappings while redacting title and notes", () => {
     const assessment = {
       id: "assessment-1",
       subjectId: "biology",
@@ -72,6 +72,7 @@ export async function run() {
       assessmentDate: "2027-01-20",
       status: "active",
       targetIds: ["biology:osmosis"],
+      topicIds: ["topic-membranes"],
       notes: "Private assessment notes",
       provenance: { sourceType: "learner-confirmed", confirmed: true }
     };
@@ -87,6 +88,9 @@ export async function run() {
     })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
     assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
       ...assessment, targetIds: []
+    })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
+      ...assessment, topicIds: []
     })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
     assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
       ...assessment, status: "completed"
