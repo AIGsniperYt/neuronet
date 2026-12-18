@@ -131,7 +131,8 @@ async def test_topic_revision_workflow(browser, base_url):
     )
     assert not browser_errors, browser_errors
 
-    print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")\n    print("PASS: confirmed assessment dates map to Topics and raise their explainable revisit priority")
+    print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")
+    print("PASS: confirmed assessment dates map to Topics and raise their explainable revisit priority")
     print("PASS: topic and self-reported revision event persist across reload and enter the sync outbox")
     await context.close()
 
