@@ -36,10 +36,14 @@ export function recommendTopicRevisions(topics = [], events = [], {
   const selected = [];
   const subjectCounts = new Map();
   while (selected.length < Math.max(0, Math.floor(Number(limit) || 0)) && candidates.length) {
-    candidates.sort((a, b) =>
-      (a.score - (subjectCounts.get(a.topic.subjectId) || 0) * 2) >
-      (b.score - (subjectCounts.get(b.topic.subjectId) || 0) * 2) ? -1 : 1
-    );
+    candidates.sort((a, b) => {
+      const adjustedA = a.score - (subjectCounts.get(a.topic.subjectId) || 0) * 2;
+      const adjustedB = b.score - (subjectCounts.get(b.topic.subjectId) || 0) * 2;
+      return adjustedB - adjustedA ||
+        String(a.topic.subjectId).localeCompare(String(b.topic.subjectId)) ||
+        Number(a.topic.order || 0) - Number(b.topic.order || 0) ||
+        String(a.topic.id).localeCompare(String(b.topic.id));
+    });
     const next = candidates.shift();
     selected.push({
       topicId: next.topic.id,
