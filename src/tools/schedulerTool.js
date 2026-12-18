@@ -628,7 +628,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       : [...(el.assessmentTargets?.selectedOptions || [])].map((option) => option.value));
     const targets = subject
       ? state.learningTargets.filter((target) =>
-          String(target.subjectId) === String(subject.id) && target.status !== "archived"
+          String(target.subjectId) === String(subject.id)
         ).sort((left, right) => String(left.title).localeCompare(String(right.title)))
       : [];
     if (el.assessmentTargets) {
