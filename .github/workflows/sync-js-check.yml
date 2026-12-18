@@ -137,6 +137,7 @@ jobs:
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js
           python -m py_compile tests/browser/learning_targets.py
+          python -m py_compile tests/browser/topic_revision.py
           python -m py_compile tests/browser/tracker_question_analytics.py
           python -m py_compile tests/browser/exam_question_mark_scheme_criteria.py
           python -m py_compile tests/browser/tasks_checklist.py
