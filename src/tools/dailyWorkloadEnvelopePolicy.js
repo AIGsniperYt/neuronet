@@ -3,7 +3,8 @@ export const DAILY_WORKLOAD_ENVELOPE_POLICY_VERSION = 2;
 export const DEFAULT_DAILY_WORKLOAD_ENVELOPE_SETTINGS = Object.freeze({
   minHistoryDays: 4,
   maximumStretchCapacityRatio: 0.2,
-  minimumStretchEfficiencyFactor: 0.8
+  minimumStretchEfficiencyFactor: 0.8,
+  lowReadinessTargetFactor: 0.8
 });
 
 function finiteNonNegative(value) {
@@ -31,8 +32,9 @@ function normalizeSettings(input = {}) {
     if (key === "maximumStretchCapacityRatio" && number > 1) {
       throw new TypeError("settings.maximumStretchCapacityRatio must be between zero and one.");
     }
-    if (key === "minimumStretchEfficiencyFactor" && (number <= 0 || number > 1)) {
-      throw new TypeError("settings.minimumStretchEfficiencyFactor must be above zero and at most one.");
+    if ((key === "minimumStretchEfficiencyFactor" || key === "lowReadinessTargetFactor") &&
+        (number <= 0 || number > 1)) {
+      throw new TypeError("settings." + key + " must be above zero and at most one.");
     }
     settings[key] = number;
   }
@@ -138,12 +140,19 @@ export function resolveDailyWorkloadEnvelope({
   const essentialFloorMs = Math.min(essentialDemandMs, planningLimitMs);
   const unmetEssentialMs = Math.max(0, essentialDemandMs - essentialFloorMs);
   const baseCapacityTargetMs = finitePositive(capacityBudget.suggestedStudyMs) ?? capacityAnchorMs;
+  // A low-readiness report reduces today's discretionary target while leaving
+  // the learner's longer-run capacity anchor untouched. Essential work remains
+  // a visible floor, not a reason to silently demand more than today's capacity.
+  const readinessTargetFactor = normalizedReadiness === "low"
+    ? settings.lowReadinessTargetFactor
+    : 1;
+  const readinessAdjustedCapacityTargetMs = baseCapacityTargetMs * readinessTargetFactor;
   // The envelope is a daily target, not a promise that the current
   // candidate pool contains enough worthwhile work to fill it. The session
   // planner will schedule only available items and leave the rest unused.
   const recommendedTargetMs = Math.min(
     planningLimitMs,
-    Math.max(essentialFloorMs, baseCapacityTargetMs)
+    Math.max(essentialFloorMs, readinessAdjustedCapacityTargetMs)
   );
 
   const recommendedMs = Math.max(0, Math.round(recommendedTargetMs));
@@ -205,6 +214,15 @@ export function resolveDailyWorkloadEnvelope({
   if (unestimatedEssentialIds.length > 0) {
     reasons.push("Some essential or unfinished work has no usable duration estimate, so its required time cannot be included in the floor.");
   }
+  if (normalizedReadiness === "low") {
+    reasons.push(
+      "Today's low-readiness report scales the discretionary target to " +
+      Math.round(readinessTargetFactor * 100) +
+      "% of the normal capacity estimate; the essential floor and hard availability limit still apply."
+    );
+  } else if (normalizedReadiness === "good") {
+    reasons.push("Today's good-readiness report does not automatically raise the recommended target; extra work remains opt-in through the separately capped stretch band.");
+  }
   if (hasReliableHistory) {
     reasons.push("The observed historical median is used as a soft capacity anchor, not as a hard limit.");
     if (capacityVariabilityRatio !== null && capacityStabilityFactor !== null &&
@@ -246,6 +264,9 @@ export function resolveDailyWorkloadEnvelope({
     essentialFloorMs: floorMs,
     unmetEssentialMs: Math.round(unmetEssentialMs),
     essentialCandidateIds,
+    capacityTargetBeforeReadinessMs: Math.round(baseCapacityTargetMs),
+    readinessTargetFactor,
+    readinessAdjustedCapacityTargetMs: Math.round(readinessAdjustedCapacityTargetMs),
     recommendedTargetMs: recommendedMs,
     optionalStretchMs,
     optionalStretchTargetMs,
