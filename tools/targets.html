@@ -44,6 +44,9 @@
     .lt-target-row-main small,.lt-link-copy small { color:var(--text-muted); font-size:var(--text-xs); }
     .lt-target-count { flex:none; min-width:24px; padding:3px 6px; border-radius:8px; background:rgba(var(--overlay-rgb),.07); color:var(--text-muted); text-align:center; font-size:var(--text-xs); }
     .lt-create-form { display:grid; gap:9px; }
+    .lt-importance-control { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-top:9px; }
+    .lt-importance-control .lt-field { flex:1 1 220px; }
+    .lt-importance-help { flex-basis:100%; margin:0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
     .lt-main { overflow:auto; padding-right:2px; }
     .lt-selected-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
     .lt-selected-header h2 { margin:0; font-size:var(--text-xl); }
@@ -138,6 +141,15 @@
             </select>
           </div>
           <div class="lt-field">
+            <label for="ltCreateImportance">Planning importance (optional)</label>
+            <select id="ltCreateImportance">
+              <option value="">Not set</option>
+              <option value="low">Low</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div class="lt-field">
             <label for="ltCreateTitle">Title</label>
             <input id="ltCreateTitle" maxlength="180" required placeholder="e.g. Explain osmosis">
           </div>
@@ -160,6 +172,19 @@
           <div>
             <h2 id="ltSelectedTitle">Select a target</h2>
             <div id="ltSelectedMeta" class="lt-selected-meta"></div>
+            <div class="lt-importance-control">
+              <div class="lt-field">
+                <label for="ltSelectedImportance">Planning importance</label>
+                <select id="ltSelectedImportance">
+                  <option value="">Not set</option>
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+              <button id="ltSaveImportance" type="button" class="lt-btn">Save importance</button>
+              <p class="lt-importance-help">A learner-set planning signal, separate from mastery, correctness and assessment deadlines. Unset remains unknown.</p>
+            </div>
           </div>
           <div class="lt-actions-compact">
             <button id="ltArchiveTarget" type="button" class="lt-btn subtle">Archive target</button>
