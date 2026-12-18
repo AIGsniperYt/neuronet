@@ -1475,6 +1475,18 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     assert "SHARED ELIGIBLE CANDIDATE" in plan_text, plan_text
     assert "BLOCKED GATE CANDIDATE" not in plan_text, plan_text
 
+    # A change to the learner's same-day readiness invalidates the old plan
+    # and requires an explicit rebuild; the new decision is then explained.
+    await page.locator("#schedulerReadiness").select_option("low")
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible()
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "Today's reported study readiness changed."
+    )
+    await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await expect(page.locator("#schedulerPlanPanel")).to_contain_text("Reported readiness today: low")
+
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
     print("PASS: Scheduler enforces confirmed prerequisite gates while preserving shared-target practice")
