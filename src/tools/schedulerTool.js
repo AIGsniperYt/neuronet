@@ -2927,6 +2927,40 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       plannedSessionEntries: sessionSaveEntries,
       capturedAt: now
     });
+    const summarizeTargetPriority = (targetPriority) => targetPriority ? {
+      policyVersion: targetPriority.policyVersion,
+      decisionCount: (targetPriority.decisions || []).length,
+      decisions: (targetPriority.decisions || []).map((decision) => {
+        const assessment = decision.assessmentSignal || decision.evidenceSignals?.assessment || null;
+        const selected = assessment?.selectedAssessment || null;
+        const assessmentSummary = assessment ? {
+          policyVersion: assessment.policyVersion,
+          urgency: assessment.urgency,
+          contribution: assessment.contribution,
+          selectedAssessment: selected ? {
+            assessmentId: selected.assessmentId,
+            assessmentDate: selected.assessmentDate,
+            daysUntil: selected.daysUntil
+          } : null,
+          reason: selected
+            ? "Confirmed linked assessment on " + selected.assessmentDate +
+              " (" + selected.daysUntil + " days away); urgency is " +
+              Math.round(assessment.urgency * 100) + "%."
+            : "No confirmed, active, explicitly linked assessment falls within the preparation window."
+        } : null;
+        return {
+          targetId: decision.targetId,
+          subjectId: decision.subjectId,
+          title: decision.title,
+          priorityScore: decision.priorityScore,
+          factors: (decision.factors || []).map((factor) => factor.name === "assessmentUrgency"
+            ? { ...factor, reason: assessmentSummary?.reason || factor.reason }
+            : { ...factor }),
+          assessmentSignal: assessmentSummary
+        };
+      })
+    } : null;
+
     const buildRevisionManifest = (planRevisionNumber) => createSchedulerPlanRevisionManifest({
           id: planId,
           revisionNumber: planRevisionNumber,
@@ -2969,6 +3003,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               },
               deferredItemIds: plan.deferred.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: plan.unestimated.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
+              targetPriority: summarizeTargetPriority(plan.targetPriority),
               workload: {
                 selectedBand: plan.selectedWorkloadBand,
                 selectedTargetMs: plan.selectedWorkloadTargetMs,
@@ -3018,6 +3053,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: (dayPlan.unestimated || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
+              targetPriority: summarizeTargetPriority(dayPlan.targetPriority),
               workload: {
                 selectedBand: dayPlan.selectedWorkloadBand,
                 selectedTargetMs: dayPlan.selectedWorkloadTargetMs,
