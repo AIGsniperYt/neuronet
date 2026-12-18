@@ -261,6 +261,11 @@ check("lost-mark reason diagnostics count learner-selected codes without inferri
     ]
   });
   const rows = diagnostic.questions[0].lostMarkReasonDiagnostics;
+  assert.deepEqual(diagnostic.lostMarkReasonDiagnostics, [
+    { code: "M", label: "Calculation, units or conversions", occurrences: 2, attemptCount: 2 },
+    { code: "K", label: "Knowledge gap", occurrences: 1, attemptCount: 1 },
+    { code: "Q", label: "Misread the question", occurrences: 1, attemptCount: 1 }
+  ]);
   assert.deepEqual(rows, [
     { code: "M", label: "Calculation, units or conversions", occurrences: 2, attemptCount: 2 },
     { code: "K", label: "Knowledge gap", occurrences: 1, attemptCount: 1 },
