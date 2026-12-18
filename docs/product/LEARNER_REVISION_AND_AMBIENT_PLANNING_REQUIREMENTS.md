@@ -105,3 +105,11 @@ However, the data model depends on manually created Learning Targets, and the re
 The replacement is **not another standalone tool or a cosmetic rename**. Topics should become the obvious student-facing organisation point. The next integration slice should make practice-to-topic association available in the relevant existing workflows, preserve source-native Memory and Exam Question histories, and progressively move Scheduler evidence aggregation onto stable Topic IDs. Fine-grained evidence dimensions and confirmed prerequisites should remain optional internal capabilities only where they produce demonstrable scheduling value; they must not become mandatory student administration.
 
 Existing Learning Target records, links, prerequisites, assessment associations and sync data are preserved for now. No destructive schema migration or automatic reassignment has been performed.
+
+## 9. Topic-linked assessment urgency
+
+The Scheduler assessment calendar now selects Topics rather than Learning Targets. Assessment records persist topicIds; storage validates that each referenced Topic exists in the same subject, while retaining legacy targetIds unchanged for old records. Archiving a Topic does not invalidate historical assessment associations or make backup restore fail.
+
+Confirmed, active upcoming assessments now influence the rolling Topic revisit recommendations only for explicitly mapped Topics. The current transparent provisional rule uses a 28-day preparation window and a capped contribution of up to 8 points, added to the existing elapsed-time, learner-priority and weak-area signals. Completed, cancelled, past, unconfirmed, out-of-window and unmapped assessments contribute zero. Editing, completing or cancelling an assessment refreshes the recommendations immediately.
+
+Model, storage, policy and browser acceptance have been added for normalization, same-subject Topic validation, preservation of archived links, urgency ranking and persistence across reload. This is a Topic-level recommendation signal; it does not yet provide canonical Topic associations on every Memory card and Exam Question, nor does it claim a fully validated assessment-allocation policy.
