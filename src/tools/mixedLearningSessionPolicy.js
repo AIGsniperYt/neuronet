@@ -433,6 +433,9 @@ function buildTargetPriorityDecision({
   examEvidence,
   suppliedProjection,
   lifecycleProfilesByTargetId = null,
+  assessments = [],
+  todayDateKey,
+  assessmentProfile,
   now,
   weights,
   thresholds
@@ -457,6 +460,9 @@ function buildTargetPriorityDecision({
     evidenceProjection,
     practiceCandidates,
     lifecycleProfilesByTargetId,
+    assessments,
+    todayDateKey,
+    assessmentProfile,
     now,
     weights,
     thresholds
@@ -949,6 +955,8 @@ export function buildMixedLearningSessionPlan({
   learningTargetEvidenceProjection = null,
   learningTargetPriorityWeights,
   learningTargetPriorityThresholds,
+  assessmentRecords = [],
+  assessmentPriorityProfile,
   learningTargetReactivationSignals = [],
   learningTargetLifecycleThresholds,
   dailyWorkloadReadiness = "unknown",
@@ -1153,6 +1161,9 @@ export function buildMixedLearningSessionPlan({
     examEvidence: attempts,
     suppliedProjection: targetEvidenceProjection,
     lifecycleProfilesByTargetId,
+    assessments: assessmentRecords,
+    todayDateKey: todayKey || toDateKey(now),
+    assessmentProfile: assessmentPriorityProfile,
     now,
     weights: learningTargetPriorityWeights,
     thresholds: learningTargetPriorityThresholds
