@@ -18,6 +18,8 @@ import { run as runPlan } from "./plan.mjs";
 import { run as runSessionEta } from "./sessionEta.mjs";
 import { run as runSchema } from "./schema.mjs";
 import { run as runAssessmentModel } from "./assessmentModel.mjs";
+import { run as runAssessmentPriorityPolicy } from "./assessmentPriorityPolicy.mjs";
+import { run as runAssessmentPrioritySimulation } from "./assessmentPrioritySimulation.mjs";
 import { run as runStudyItem } from "./studyItem.mjs";
 import { run as runLearningTargetModel } from "./learningTargetModel.mjs";
 import { run as runLearningTargetEvidence } from "./learningTargetEvidence.mjs";
@@ -100,6 +102,8 @@ async function main() {
     { name: "sessionEta", fn: runSessionEta },
     { name: "schema", fn: runSchema },
     { name: "assessmentModel", fn: runAssessmentModel },
+    { name: "assessmentPriorityPolicy", fn: runAssessmentPriorityPolicy },
+    { name: "assessmentPrioritySimulation", fn: runAssessmentPrioritySimulation },
     { name: "studyItem", fn: runStudyItem },
     { name: "learningTargetModel", fn: runLearningTargetModel },
     { name: "learningTargetEvidence", fn: runLearningTargetEvidence },
