@@ -5,7 +5,7 @@
 - Repository: `AIGsniperYt/neuronet`
 - Integrated branch: `integration/learning-loop-stack`
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
-- Latest verified application/test head: `83569b77afa8c9d7914175a475aa3117afb68eae` (the subsequent handoff/PR-description updates are documentation-only).
+- Latest verified application/test head: `44c4e66b1f2884b9dec1428631efc917eeca253c` (the subsequent handoff/PR-description updates are documentation-only).
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
 - PR #24 remains the separate draft release vehicle targeting `main`. Backend PR #10 remains separate. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
@@ -28,6 +28,7 @@
 - Todo/commitment lifecycle acceptance now covers deadline retirement and task completion, off-subject and completed-task metadata no-ops, recurring commitment add/complete/skip/undo, and the rule that recurring commitments remain date-level obligations rather than invented clock-time hard blocks.
 - A materiality regression proves unrelated learner-profile preference/timestamp edits do not stale a plan, whether Scheduler is reopened or remains mounted. Actual availability changes still trigger replanning.
 - A seven-day mixed-learning scenario now exercises the real mixed planner across irregular Saturday–Friday availability. It checks date-specific available capacity, short/zero windows, whole-session placement and unique item assignment.
+- The complete source-watermark evidence matrix now checks every material first-pass field, privacy-preserving free-text exclusion, repair progression/resolution, future-obligation identity and retirement, and stopped-versus-completed terminal state. The suite is 13/13; the additional four cases were recovered from PR #51 after a file-level comparison showed they were missing from the integration branch.
 
 ### Native desktop
 - The Qt package smoke test opens the actual Scheduler UI inside Qt WebEngine rather than stopping after homepage load.
@@ -35,9 +36,9 @@
 
 ## Exact-head verification — `83569b77`
 
-- Frontend workflow [#50239111778](https://github.com/AIGsniperYt/neuronet/actions/runs/50239111778): **1,433 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
+- Frontend workflow [#50239667511](https://github.com/AIGsniperYt/neuronet/actions/runs/50239667511): **1,437 assertions passed, 0 failed**; full IndexedDB recovery/cross-tab suite and all configured authenticated browser journeys passed.
 - Scheduler horizon scenario matrix: **6/6**. The new seventh-day mixed-planner case passed against the real `buildMixedLearningSessionPlan` plus horizon placement policies.
-- Scheduler policy suites include horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 9/9, source-watermark materiality 7/7 and revision diff 9/9.
+- Scheduler policy suites include horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 13/13, source-watermark materiality 7/7 and revision diff 9/9.
 - Browser acceptance passed for the mixed Memory/Exam workflow, target mapping lifecycle, failed/partial/repaired/missed session replanning, future-obligation re-entry and retirement, prerequisite gates, Todo essential-floor overrides, deadline clearing, Todo/commitment lifecycle, meaningful source changes while Scheduler was closed, account isolation and interrupted restore recovery.
 - Qt desktop build [#50239119460](https://github.com/AIGsniperYt/neuronet/actions/runs/50239119460): passed.
 - Qt Debian package [#50239119487](https://github.com/AIGsniperYt/neuronet/actions/runs/50239119487): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
