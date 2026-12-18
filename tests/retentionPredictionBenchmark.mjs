@@ -158,6 +158,122 @@ function formatMetric(value) {
   return value == null ? "n/a" : value.toFixed(4);
 }
 
+function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+function buildKnownExponentialSimulation({
+  subjectId,
+  targetCount = 12,
+  attemptsPerTarget = 14,
+  halfLifeForTarget,
+  seed = 20261218
+}) {
+  const random = seededRandom(seed);
+  const evidence = [];
+  const forecastEvents = [];
+  const reviewGapsDays = [0.5, 1, 1.5, 2, 3, 4];
+
+  for (let targetIndex = 0; targetIndex < targetCount; targetIndex += 1) {
+    const targetId = subjectId + "-target-" + targetIndex;
+    const halfLifeMs = halfLifeForTarget(targetIndex) * DAY_MS;
+    let lastAttemptAt = Math.round(targetIndex * 0.01 * DAY_MS) + 1000;
+    let lastConfidentAt = lastAttemptAt;
+    evidence.push(makeEvidence(
+      subjectId + "-anchor-" + targetIndex,
+      targetId,
+      "easy",
+      lastAttemptAt,
+      subjectId
+    ));
+
+    for (let attemptIndex = 0; attemptIndex < attemptsPerTarget; attemptIndex += 1) {
+      const gapDays = reviewGapsDays[Math.floor(random() * reviewGapsDays.length)];
+      const occurredAt = lastAttemptAt + Math.round(gapDays * DAY_MS);
+      const elapsedMs = occurredAt - lastConfidentAt;
+      const trueRecallProbability = Math.exp(-Math.LN2 * elapsedMs / halfLifeMs);
+      const grade = random() < trueRecallProbability ? "easy" : "didnt_know";
+      const event = makeEvidence(
+        subjectId + "-attempt-" + targetIndex + "-" + attemptIndex,
+        targetId,
+        grade,
+        occurredAt,
+        subjectId
+      );
+      evidence.push(event);
+      forecastEvents.push({ ...event, trueHalfLifeDays: halfLifeForTarget(targetIndex) });
+      if (grade === "easy") lastConfidentAt = occurredAt;
+      lastAttemptAt = occurredAt;
+    }
+  }
+
+  evidence.sort((left, right) =>
+    left.occurredAt - right.occurredAt || left.id.localeCompare(right.id)
+  );
+  forecastEvents.sort((left, right) =>
+    left.occurredAt - right.occurredAt || left.id.localeCompare(right.id)
+  );
+  return { evidence, forecastEvents };
+}
+
+function evaluateKnownExponentialSimulation(fixture, subjectId) {
+  const paired = [];
+  let availableForecasts = 0;
+  let leakageChecks = 0;
+  for (const event of fixture.forecastEvents) {
+    const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
+    const anchor = lastConfidentAnchor(prior, event.target.id);
+    if (!anchor) continue;
+    const predictedAt = event.occurredAt - 1;
+    const context = { subjectId, actionType: "retrieval" };
+    const forecast = predictMemoryRecallProbability({
+      target: event.target,
+      evidence: fixture.evidence,
+      predictedAt,
+      scheduledFor: event.occurredAt,
+      context
+    });
+    const priorOnlyForecast = predictMemoryRecallProbability({
+      target: event.target,
+      evidence: prior,
+      predictedAt,
+      scheduledFor: event.occurredAt,
+      context
+    });
+    assert.deepEqual(forecast, priorOnlyForecast);
+    leakageChecks += 1;
+    if (!forecast.available) continue;
+    availableForecasts += 1;
+    const elapsedMs = event.occurredAt - anchor.occurredAt;
+    const empirical = empiricalPooledBaseline(prior, elapsedMs, subjectId);
+    const fixed = Math.exp(-Math.LN2 * elapsedMs / FIXED_HALF_LIFE_MS);
+    paired.push({
+      observed: GRADE_VALUE[event.outcome.grade],
+      model: forecast.predictedRecallProbability,
+      fixed,
+      empirical: empirical.probability,
+      elapsedMs,
+      trueHalfLifeDays: event.trueHalfLifeDays,
+      empiricalObservationCount: empirical.observationCount
+    });
+  }
+  return {
+    paired,
+    leakageChecks,
+    forecastCount: fixture.forecastEvents.length,
+    coverage: fixture.forecastEvents.length
+      ? availableForecasts / fixture.forecastEvents.length
+      : 0,
+    modelMetrics: summarize(paired, "model"),
+    fixedMetrics: summarize(paired, "fixed"),
+    empiricalMetrics: summarize(paired, "empirical")
+  };
+}
+
 export function runRetentionPredictionBenchmark() {
   let passed = 0;
   let failed = 0;
@@ -215,6 +331,44 @@ export function runRetentionPredictionBenchmark() {
   const empiricalMetrics = summarize(paired, "empirical");
   const coverage = fixture.forecastEvents.length ? availableForecasts / fixture.forecastEvents.length : 0;
 
+  const homogeneousSimulation = evaluateKnownExponentialSimulation(
+    buildKnownExponentialSimulation({
+      subjectId: "known-exponential-homogeneous",
+      halfLifeForTarget: () => 3,
+      seed: 20261218
+    }),
+    "known-exponential-homogeneous"
+  );
+  const heterogeneousSimulation = evaluateKnownExponentialSimulation(
+    buildKnownExponentialSimulation({
+      subjectId: "known-exponential-heterogeneous",
+      halfLifeForTarget: (index) => [1, 2, 4, 8][index % 4],
+      seed: 20261219
+    }),
+    "known-exponential-heterogeneous"
+  );
+
+  console.log("[BENCHMARK] known exponential, homogeneous 3-day half-life: " +
+    homogeneousSimulation.paired.length + "/" + homogeneousSimulation.forecastCount +
+    " paired; coverage " + (homogeneousSimulation.coverage * 100).toFixed(1) +
+    "%; Brier model/fixed/empirical " +
+    [homogeneousSimulation.modelMetrics.brier, homogeneousSimulation.fixedMetrics.brier,
+      homogeneousSimulation.empiricalMetrics.brier].map(formatMetric).join("/") +
+    "; MAE " +
+    [homogeneousSimulation.modelMetrics.meanAbsoluteError,
+      homogeneousSimulation.fixedMetrics.meanAbsoluteError,
+      homogeneousSimulation.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
+  console.log("[BENCHMARK] known exponential, heterogeneous 1/2/4/8-day half-lives: " +
+    heterogeneousSimulation.paired.length + "/" + heterogeneousSimulation.forecastCount +
+    " paired; coverage " + (heterogeneousSimulation.coverage * 100).toFixed(1) +
+    "%; Brier model/fixed/empirical " +
+    [heterogeneousSimulation.modelMetrics.brier, heterogeneousSimulation.fixedMetrics.brier,
+      heterogeneousSimulation.empiricalMetrics.brier].map(formatMetric).join("/") +
+    "; MAE " +
+    [heterogeneousSimulation.modelMetrics.meanAbsoluteError,
+      heterogeneousSimulation.fixedMetrics.meanAbsoluteError,
+      heterogeneousSimulation.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
+
   check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
     assert.equal(leakageChecks, fixture.forecastEvents.length);
     assert.ok(leakageChecks >= 50);
@@ -235,6 +389,18 @@ export function runRetentionPredictionBenchmark() {
     assert.ok(Number.isFinite(empiricalMetrics.brier));
     assert.ok(Number.isFinite(modelMetrics.meanAbsoluteError));
     assert.ok(Number.isFinite(modelMetrics.calibrationGap));
+  });
+
+  check("known exponential simulations provide time-ordered, paired baseline comparisons", () => {
+    for (const result of [homogeneousSimulation, heterogeneousSimulation]) {
+      assert.equal(result.leakageChecks, result.forecastCount);
+      assert.ok(result.paired.length >= 60);
+      assert.ok(result.coverage > 0.5);
+      assert.equal(result.modelMetrics.count, result.fixedMetrics.count);
+      assert.equal(result.modelMetrics.count, result.empiricalMetrics.count);
+      assert.ok(Number.isFinite(result.modelMetrics.brier));
+      assert.ok(Number.isFinite(result.empiricalMetrics.meanAbsoluteError));
+    }
   });
 
   check("empirical baseline is built only from the chronological prefix", () => {
