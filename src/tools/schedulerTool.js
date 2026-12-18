@@ -1,4 +1,5 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
+import { DEFAULT_MEMORY_RETENTION_RISK_WEIGHT } from "./memoryCandidatePolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
 import {
@@ -2590,6 +2591,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
+      memoryRetentionCalibrationStates: state.retentionCalibrationStates,
+      memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
       todoTasks: sourceSnapshot.todo.tasks || [],
       commitmentOccurrences: sourceSnapshot.commitments.occurrences || [],
       todayKey,
@@ -2728,6 +2731,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
           memoryDurationEstimateByItemId: memoryDurationEstimates,
           memoryEvidence: includeMemory ? state.memoryEvidence : [],
+          memoryRetentionCalibrationStates: state.retentionCalibrationStates,
+          memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
           todoTasks: daySourceSnapshot.todo.tasks || [],
           commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
           todayKey: day.dateKey,
