@@ -92,10 +92,20 @@ async def test_topic_revision_workflow(browser, base_url):
     assert history["events"][0]["provenance"] == "self-reported", history
     assert any(row["collection"] == "topicRevisionEvents" for row in history["outbox"]), history
     assert "Revision recorded" in await page.locator("#schedulerStatus").inner_text()
+
+    await page.reload()
+    await assert_ready(page, account_id)
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerTopicSubject").select_option(subject_id)
+    await page.wait_for_function(
+        """() => document.querySelector("#schedulerTopicList")?.innerText.includes("1 reported revision(s)")""",
+        timeout=15_000
+    )
     assert not browser_errors, browser_errors
 
-    print("PASS: learner creates a subject topic and records off-app revision with one action")
-    print("PASS: topic and self-reported revision event persist and enter the sync outbox")
+    print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")
+    print("PASS: topic and self-reported revision event persist across reload and enter the sync outbox")
     await context.close()
 
 
