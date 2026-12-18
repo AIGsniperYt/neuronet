@@ -8,7 +8,7 @@ const STORE_REASONS = Object.freeze({
   examQuestions: "Exam-question content or scope changed.",
   learningTargets: "A learning target changed.",
   learningTargetLinks: "A learning-target association changed.",
-  assessments: "An assessment date, status or target mapping changed.",
+  assessments: "An assessment date, status or Topic mapping changed.",
   learnerProfiles: "Availability or learner settings changed.",
   subjects: "Subject organisation or identity changed.",
   tasks: "A Todo task, checklist or deadline changed.",
