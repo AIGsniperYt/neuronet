@@ -4,6 +4,7 @@ import {
   createPracticeTargetLink
 } from "../src/tools/learningTargetModel.js";
 import { projectLearningTargetEvidence } from "../src/tools/learningTargetEvidence.js";
+import { createAssessmentRecord } from "../src/tools/assessmentModel.js";
 import { buildLearningTargetReactivationObligations } from "../src/tools/learningTargetObligationPolicy.js";
 import {
   resolveLearningTargetPriorities,
@@ -82,6 +83,84 @@ export async function run() {
     assert.equal(decision.recommendedAction.fit, "build-application-evidence");
     assert.equal(decision.evidenceSignals.applicationCoverageGap, true);
     assert.match(decision.factors.find((item) => item.name === "applicationCoverageGap").reason, /no recorded application evidence/);
+  });
+
+  check("confirmed assessment urgency contributes only to explicitly linked targets", () => {
+    const assessment = createAssessmentRecord({
+      id: "biology-mock",
+      subjectId: "biology",
+      title: "Biology mock",
+      assessmentDate: "2026-12-25",
+      status: "active",
+      targetIds: [osmosis.id],
+      provenance: { confirmed: true, sourceType: "learner-confirmed" }
+    }, { now });
+    const result = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: blankProjection,
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      assessments: [assessment],
+      todayDateKey: "2026-12-18",
+      now
+    });
+    const decision = result.decisions[0];
+    const factor = decision.factors.find((item) => item.name === "assessmentUrgency");
+    assert.equal(factor.value, 0.75);
+    assert.equal(factor.weight, 80);
+    assert.equal(factor.contribution, 60);
+    assert.equal(decision.priorityScore, 105);
+    assert.equal(decision.assessmentSignal.selectedAssessment.assessmentId, "biology-mock");
+    assert.match(factor.reason, /7 days away/);
+  });
+
+  check("assessment priority does not infer target mappings from subject alone", () => {
+    const assessment = createAssessmentRecord({
+      id: "biology-unmapped-mock",
+      subjectId: "biology",
+      title: "Unmapped Biology mock",
+      assessmentDate: "2026-12-19",
+      status: "active",
+      targetIds: [],
+      provenance: { confirmed: true, sourceType: "learner-confirmed" }
+    }, { now });
+    const result = resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: blankProjection,
+      practiceCandidates: [
+        candidate("memory-card:osmosis", { kind: "memory-card", id: "osmosis-card" }),
+        candidate("exam-question:osmosis", { kind: "exam-question", id: "osmosis-question", contentVersion: 1 })
+      ],
+      assessments: [assessment],
+      todayDateKey: "2026-12-18",
+      now
+    });
+    const factor = result.decisions[0].factors.find((item) => item.name === "assessmentUrgency");
+    assert.equal(factor.value, 0);
+    assert.equal(factor.contribution, 0);
+  });
+
+  check("assessment records require an explicit local date key in the shared priority resolver", () => {
+    const assessment = createAssessmentRecord({
+      id: "biology-date-key-required",
+      subjectId: "biology",
+      title: "Biology mock",
+      assessmentDate: "2026-12-25",
+      targetIds: [osmosis.id],
+      provenance: { confirmed: true, sourceType: "learner-confirmed" }
+    }, { now });
+    assert.throws(() => resolveLearningTargetPriorities({
+      targets: [osmosis],
+      links: [cardLink, examQuestionLink],
+      evidenceProjection: blankProjection,
+      practiceCandidates: [],
+      assessments: [assessment],
+      now
+    }), /todayDateKey is required/);
   });
 
   check("failed independent retrieval selects a Memory repair action without interpreting it as exam marks", () => {
