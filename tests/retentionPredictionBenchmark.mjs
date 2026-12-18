@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildMemoryRecallObservations, predictMemoryRecallProbability } from "../src/tools/retentionPredictionModel.js";
-import { createRetentionPrediction, evaluateRetentionPrediction } from "../src/tools/retentionCalibrationPolicy.js";
+import { createRetentionCalibrationState, createRetentionPrediction, evaluateRetentionPrediction, updateRetentionCalibration } from "../src/tools/retentionCalibrationPolicy.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FIXED_HALF_LIFE_MS = 3 * DAY_MS;
@@ -223,6 +223,81 @@ function buildKnownSurvivalSimulation({
     left.occurredAt - right.occurredAt || left.id.localeCompare(right.id)
   );
   return { evidence, forecastEvents };
+}
+
+function evaluateOnlineCalibration(fixture, subjectId, modelKind) {
+  const states = new Map();
+  const rows = [];
+  for (const event of fixture.forecastEvents) {
+    const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
+    const anchor = lastConfidentAnchor(prior, event.target.id);
+    if (!anchor) continue;
+    const targetKey = event.target.kind + ":" + event.target.id;
+    const state = states.get(targetKey) || createRetentionCalibrationState({
+      target: event.target
+    });
+    const elapsedMs = event.occurredAt - anchor.occurredAt;
+    let baseRatePerMs;
+    let modelVersion;
+    if (modelKind === "fixed") {
+      baseRatePerMs = Math.LN2 / FIXED_HALF_LIFE_MS;
+      modelVersion = "fixed-three-day-v1";
+    } else {
+      const forecast = predictMemoryRecallProbability({
+        target: event.target,
+        evidence: prior,
+        predictedAt: event.occurredAt - 1,
+        scheduledFor: event.occurredAt,
+        context: { subjectId, actionType: "retrieval" }
+      });
+      if (!forecast.available) continue;
+      baseRatePerMs = forecast.baseRatePerMs;
+      modelVersion = forecast.modelVersion;
+    }
+
+    const rawProbability = Math.exp(-baseRatePerMs * elapsedMs);
+    const calibratedProbability = Math.exp(
+      -(baseRatePerMs / state.intervalMultiplier) * elapsedMs
+    );
+    const observedProbability = GRADE_VALUE[event.outcome.grade];
+    rows.push({
+      observed: observedProbability,
+      raw: rawProbability,
+      calibrated: calibratedProbability,
+      intervalMultiplier: state.intervalMultiplier,
+      elapsedMs
+    });
+    const prediction = {
+      id: "online-calibration:" + modelKind + ":" + event.id,
+      target: event.target,
+      predictedRecallProbability: calibratedProbability,
+      predictedAt: event.occurredAt - 1,
+      scheduledFor: event.occurredAt,
+      modelVersion,
+      policyVersion: 1
+    };
+    const evaluation = evaluateRetentionPrediction({
+      prediction,
+      observedRecallProbability: observedProbability,
+      observedAt: event.occurredAt,
+      evidenceWeight: 1,
+      evidenceSource: "known-truth-simulation"
+    });
+    states.set(targetKey, updateRetentionCalibration(state, evaluation).state);
+  }
+
+  const finalStates = [...states.values()];
+  return {
+    rows,
+    rawMetrics: summarize(rows, "raw"),
+    calibratedMetrics: summarize(rows, "calibrated"),
+    targetCount: finalStates.length,
+    adjustedTargets: finalStates.filter((state) => state.adjustmentHistory.length > 0).length,
+    totalAdjustments: finalStates.reduce((sum, state) => sum + state.adjustmentHistory.length, 0),
+    meanIntervalMultiplier: finalStates.length
+      ? finalStates.reduce((sum, state) => sum + state.intervalMultiplier, 0) / finalStates.length
+      : 1
+  };
 }
 
 function fitWeibullSurvivalModel(observations) {
@@ -453,13 +528,24 @@ export function runRetentionPredictionBenchmark() {
     }),
     "known-exponential-homogeneous"
   );
+  const heterogeneousFixture = buildKnownSurvivalSimulation({
+    subjectId: "known-exponential-heterogeneous",
+    halfLifeForTarget: (index) => [1, 2, 4, 8][index % 4],
+    seed: 20261219
+  });
   const heterogeneousSimulation = evaluateKnownSurvivalSimulation(
-    buildKnownSurvivalSimulation({
-      subjectId: "known-exponential-heterogeneous",
-      halfLifeForTarget: (index) => [1, 2, 4, 8][index % 4],
-      seed: 20261219
-    }),
+    heterogeneousFixture,
     "known-exponential-heterogeneous"
+  );
+  const fixedCalibrationSimulation = evaluateOnlineCalibration(
+    heterogeneousFixture,
+    "known-exponential-heterogeneous",
+    "fixed"
+  );
+  const exponentialCalibrationSimulation = evaluateOnlineCalibration(
+    heterogeneousFixture,
+    "known-exponential-heterogeneous",
+    "exponential"
   );
   const decreasingHazardSimulation = evaluateKnownSurvivalSimulation(
     buildKnownSurvivalSimulation({
@@ -502,6 +588,19 @@ export function runRetentionPredictionBenchmark() {
     [heterogeneousSimulation.modelMetrics.meanAbsoluteError,
       heterogeneousSimulation.fixedMetrics.meanAbsoluteError,
       heterogeneousSimulation.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
+  for (const [label, result] of [
+    ["fixed-3d + item-local calibration", fixedCalibrationSimulation],
+    ["exponential + item-local calibration", exponentialCalibrationSimulation]
+  ]) {
+    console.log("[BENCHMARK] " + label + " on heterogeneous half-lives: " +
+      result.rows.length + " paired; raw/calibrated Brier " +
+      [result.rawMetrics.brier, result.calibratedMetrics.brier].map(formatMetric).join("/") +
+      "; raw/calibrated MAE " +
+      [result.rawMetrics.meanAbsoluteError, result.calibratedMetrics.meanAbsoluteError]
+        .map(formatMetric).join("/") +
+      "; adjusted targets " + result.adjustedTargets + "/" + result.targetCount +
+      "; mean final interval multiplier " + formatMetric(result.meanIntervalMultiplier));
+  }
   for (const [label, result] of [
     ["known Weibull decreasing hazard (shape 0.65)", decreasingHazardSimulation],
     ["known Weibull increasing hazard (shape 1.6)", increasingHazardSimulation]
@@ -575,6 +674,16 @@ export function runRetentionPredictionBenchmark() {
       assert.equal(result.weibullMetrics.fixed.count, result.weibullMetrics.empirical.count);
       assert.ok(Number.isFinite(result.weibullMetrics.weibull.brier));
       assert.ok(Number.isFinite(result.weibullMetrics.weibull.meanAbsoluteError));
+    }
+  });
+  check("item-local calibration is evaluated online against fixed and fitted baselines", () => {
+    for (const result of [fixedCalibrationSimulation, exponentialCalibrationSimulation]) {
+      assert.ok(result.rows.length >= 60);
+      assert.equal(result.rawMetrics.count, result.calibratedMetrics.count);
+      assert.ok(Number.isFinite(result.rawMetrics.brier));
+      assert.ok(Number.isFinite(result.calibratedMetrics.meanAbsoluteError));
+      assert.ok(result.meanIntervalMultiplier >= 0.5 && result.meanIntervalMultiplier <= 2);
+      assert.ok(result.adjustedTargets <= result.targetCount);
     }
   });
 
