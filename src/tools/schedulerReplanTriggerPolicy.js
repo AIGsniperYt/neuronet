@@ -8,6 +8,7 @@ const STORE_REASONS = Object.freeze({
   examQuestions: "Exam-question content or scope changed.",
   learningTargets: "A learning target changed.",
   learningTargetLinks: "A learning-target association changed.",
+  assessments: "An assessment date, status or target mapping changed.",
   learnerProfiles: "Availability or learner settings changed.",
   subjects: "Subject organisation or identity changed.",
   tasks: "A Todo task, checklist or deadline changed.",
@@ -31,7 +32,8 @@ const STORE_BY_CHANGE_TYPE = Object.freeze({
   "upsert-tag": "tags", "delete-tag": "tags",
   "upsert-task": "tasks", "bulk-upsert-task": "tasks", "delete-task": "tasks",
   "upsert-commitment": "commitments", "bulk-upsert-commitment": "commitments", "delete-commitment": "commitments",
-  "upsert-journal": "journals", "bulk-upsert-journal": "journals", "delete-journal": "journals"
+  "upsert-journal": "journals", "bulk-upsert-journal": "journals", "delete-journal": "journals",
+  "upsert-assessment": "assessments", "bulk-upsert-assessment": "assessments", "delete-assessment": "assessments"
 });
 
 const SUPPORTED_CHANGE_TYPES = new Set([
@@ -45,6 +47,7 @@ const SUPPORTED_CHANGE_TYPES = new Set([
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
+  "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
   "upsert-card", "bulk-upsert-card", "delete-card",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
   "upsert-cue", "bulk-upsert-cue", "delete-cue",
