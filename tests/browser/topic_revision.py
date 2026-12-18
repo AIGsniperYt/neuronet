@@ -84,11 +84,14 @@ async def test_topic_revision_workflow(browser, base_url):
           return {
             topics: await db.getAllTopics(),
             events: await db.getAllTopicRevisionEvents(),
+            assessments: await db.getAllAssessments(),
             outbox: await db.getSyncOutbox(100)
           };
         }"""
     )
     assert len(history["events"]) == 1, history
+    assert len(history["assessments"]) == 1, history
+    assert history["assessments"][0]["topicIds"] == [topic["id"]], history
     assert history["events"][0]["provenance"] == "self-reported", history
     assert any(row["collection"] == "topicRevisionEvents" for row in history["outbox"]), history
     assert "Revision recorded" in await page.locator("#schedulerStatus").inner_text()
