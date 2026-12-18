@@ -75,7 +75,7 @@ async def test_topic_revision_workflow(browser, base_url):
           const events = await db.getAllTopicRevisionEvents();
           return events.length === 1 && events[0].topicId === topicId;
         }""",
-        topic["id"],
+        arg=topic["id"],
         timeout=15_000
     )
     history = await page.evaluate(
