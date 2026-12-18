@@ -1,5 +1,12 @@
 <div id="trackerTool">
   <style>
+    .eq-lost-reason-pills { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+    .eq-lost-reason-pill { display:inline-flex; cursor:pointer; }
+    .eq-lost-reason-pill input { position:absolute; opacity:0; pointer-events:none; }
+    .eq-lost-reason-pill span { display:inline-flex; gap:5px; align-items:center; border:1px solid var(--glass-border); border-radius:999px; padding:5px 10px; color:var(--text-muted); background:var(--panel-bg); font-size:0.88rem; }
+    .eq-lost-reason-pill input:checked + span { border-color:var(--accent); color:var(--text-main); background:rgba(var(--accent-rgb),0.12); }
+    .eq-lost-reason-pill input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+
     #trackerTool {
       width: 100%;
       height: 100%;
@@ -588,6 +595,9 @@
         <h4>By mark-scheme criterion</h4>
         <p class="tracker-analytics-note">Criterion results use only explicitly recorded judgements. Missing judgements are not treated as missed; historical criteria stay tied to their question version.</p>
         <div id="trackerQuestionCriteria" class="tracker-analytics-table-wrap"></div>
+        <h4>Why marks were lost</h4>
+        <p class="tracker-analytics-note">Counts learner-selected diagnostic codes from marked question parts. A code is a self-reported explanation, not an automatically inferred cause.</p>
+        <div id="trackerQuestionLostReasons" class="tracker-analytics-table-wrap"></div>
       </section>
     </div>
   </div>
