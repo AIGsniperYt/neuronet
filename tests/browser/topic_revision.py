@@ -41,7 +41,7 @@ async def test_topic_revision_workflow(browser, base_url):
 
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
-    await page.locator("#schedulerTopicSubject").select_option(subject_id)
+    await page.locator("#schedulerSubject").select_option(subject_id)
     await page.locator("#schedulerTopicTitle").fill("Membrane transport")
     await page.locator("#schedulerTopicWeakness").check()
     await page.locator("#schedulerTopicAdd").click()
@@ -97,7 +97,7 @@ async def test_topic_revision_workflow(browser, base_url):
     await assert_ready(page, account_id)
     await page.locator('.tool-btn[data-tool="scheduler"]').click()
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
-    await page.locator("#schedulerTopicSubject").select_option(subject_id)
+    await page.locator("#schedulerSubject").select_option(subject_id)
     await page.wait_for_function(
         """() => document.querySelector("#schedulerTopicList")?.innerText.includes("1 reported revision(s)")""",
         timeout=15_000
