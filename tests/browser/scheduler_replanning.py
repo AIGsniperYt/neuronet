@@ -1487,10 +1487,14 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
             Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
             Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
           )[0];
-          return (latest?.replanTriggers || []).map((trigger) => trigger.reason);
+          return {
+            reasons: (latest?.replanTriggers || []).map((trigger) => trigger.reason),
+            readiness: latest?.dayPlans?.[0]?.workload?.readiness || null
+          };
         }"""
     )
-    assert "Today's reported study readiness changed." in readiness_replan, readiness_replan
+    assert "Today's reported study readiness changed." in readiness_replan["reasons"], readiness_replan
+    assert readiness_replan["readiness"] == "low", readiness_replan
 
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
