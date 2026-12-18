@@ -196,6 +196,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     available: $("schedulerAvailable"),
     target: $("schedulerTarget"),
     readiness: $("schedulerReadiness"),
+    assessmentTitle: $("schedulerAssessmentTitle"),
+    assessmentDate: $("schedulerAssessmentDate"),
+    assessmentTargets: $("schedulerAssessmentTargets"),
+    assessmentNotes: $("schedulerAssessmentNotes"),
+    assessmentSave: $("schedulerAssessmentSave"),
+    assessmentCancelEdit: $("schedulerAssessmentCancelEdit"),
+    assessmentList: $("schedulerAssessmentList"),
     breakAfter: $("schedulerBreakAfter"),
     breakLength: $("schedulerBreakLength"),
     includeStretch: $("schedulerIncludeStretch"),
@@ -612,6 +619,111 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.subject.value = state.selectedSubjectId;
   }
 
+  function renderAssessmentCalendar() {
+    if (!el.assessmentList) return;
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    const editing = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
+    const selectedTargetIds = new Set(editing
+      ? editing.targetIds
+      : [...(el.assessmentTargets?.selectedOptions || [])].map((option) => option.value));
+    const targets = subject
+      ? state.learningTargets.filter((target) =>
+          String(target.subjectId) === String(subject.id) && target.status !== "archived"
+        ).sort((left, right) => String(left.title).localeCompare(String(right.title)))
+      : [];
+    if (el.assessmentTargets) {
+      el.assessmentTargets.innerHTML = targets.length
+        ? targets.map((target) =>
+            '<option value="' + escapeHtml(target.id) + '"' +
+            (selectedTargetIds.has(String(target.id)) ? " selected" : "") + ">" +
+            escapeHtml(target.title || target.id) + "</option>"
+          ).join("")
+        : '<option value="" disabled>No learning targets available for this subject</option>';
+      el.assessmentTargets.disabled = !subject || !targets.length;
+    }
+    if (el.assessmentSave) {
+      el.assessmentSave.disabled = !subject;
+      el.assessmentSave.textContent = editing ? "Update assessment" : "Save assessment";
+    }
+    if (el.assessmentCancelEdit) el.assessmentCancelEdit.hidden = !editing;
+    if (!subject) {
+      el.assessmentList.innerHTML = '<div class="scheduler-empty">Choose a subject to view or add assessments.</div>';
+      return;
+    }
+    const records = state.assessments.filter((record) => String(record.subjectId) === String(subject.id));
+    if (!records.length) {
+      el.assessmentList.innerHTML = '<div class="scheduler-empty">No assessments recorded for this subject yet.</div>';
+      return;
+    }
+    el.assessmentList.innerHTML = records.map((record) => {
+      const mapped = (record.targetIds || []).map((id) =>
+        state.learningTargets.find((target) => String(target.id) === String(id))?.title || id
+      );
+      const status = record.status === "active" ? "Active" :
+        record.status === "completed" ? "Completed" : "Cancelled";
+      const actions = [
+        '<button type="button" class="scheduler-btn subtle" data-assessment-action="edit" data-assessment-id="' + escapeHtml(record.id) + '">Edit</button>',
+        ...(record.status === "active" ? [
+          '<button type="button" class="scheduler-btn subtle" data-assessment-action="complete" data-assessment-id="' + escapeHtml(record.id) + '">Mark completed</button>',
+          '<button type="button" class="scheduler-btn subtle" data-assessment-action="cancel" data-assessment-id="' + escapeHtml(record.id) + '">Cancel</button>'
+        ] : [])
+      ].join("");
+      return '<article class="scheduler-session-card">' +
+        '<div class="scheduler-session-head"><strong>' + escapeHtml(record.assessmentDate) +
+        ' · ' + escapeHtml(record.title) + '</strong><span>' + status + '</span></div>' +
+        '<div class="scheduler-assessment-meta">' +
+        (mapped.length ? "Mapped targets: " + escapeHtml(mapped.join(", ")) : "No target mapping — this assessment does not alter target priority yet.") +
+        '</div><div class="scheduler-actions">' + actions + '</div></article>';
+    }).join("");
+  }
+
+  async function saveAssessmentFromCalendar() {
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    if (!subject) throw new Error("Choose a subject before adding an assessment.");
+    const title = String(el.assessmentTitle?.value || "").trim();
+    const assessmentDate = String(el.assessmentDate?.value || "").trim();
+    if (!title) throw new Error("Enter an assessment title.");
+    if (!assessmentDate) throw new Error("Choose a confirmed assessment date.");
+    if (typeof saveAssessmentRecord !== "function") throw new Error("Assessment storage is unavailable.");
+    const previous = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
+    const id = previous?.id || "assessment-" + crypto.randomUUID();
+    const now = Date.now();
+    const targetIds = [...(el.assessmentTargets?.selectedOptions || [])]
+      .map((option) => String(option.value || "").trim()).filter(Boolean);
+    await saveAssessmentRecord({
+      ...(previous || {}),
+      id,
+      subjectId: subject.id,
+      title,
+      assessmentDate,
+      status: previous?.status || "active",
+      targetIds,
+      notes: String(el.assessmentNotes?.value || ""),
+      provenance: previous?.provenance || {
+        sourceType: "learner-confirmed",
+        sourceId: "learner-confirmed:" + id,
+        confirmed: true,
+        confirmedAt: now
+      }
+    });
+    state.editingAssessmentId = null;
+    if (el.assessmentTitle) el.assessmentTitle.value = "";
+    if (el.assessmentDate) el.assessmentDate.value = "";
+    if (el.assessmentNotes) el.assessmentNotes.value = "";
+    state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
+    renderAssessmentCalendar();
+    setStatus("Assessment saved. Its confirmed date and explicit target mapping will inform Scheduler priority.");
+  }
+
+  async function updateAssessmentStatus(record, status) {
+    if (typeof saveAssessmentRecord !== "function") throw new Error("Assessment storage is unavailable.");
+    await saveAssessmentRecord({ ...record, status });
+    state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
+    renderAssessmentCalendar();
+    setStatus(status === "completed" ? "Assessment marked completed; its urgency contribution is removed." :
+      "Assessment cancelled; its urgency contribution is removed.");
+  }
+
   function questionDurationEstimates(subjectId) {
     const attempts = state.questionAttempts;
     const allSamples = attempts
@@ -724,6 +836,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
+    renderAssessmentCalendar();
     renderSchedulerAvailability();
     if (el.availabilityWeekday && !el.availabilityWeekday.value) {
       el.availabilityWeekday.value = String(new Date().getDay());
@@ -3702,6 +3815,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
+    state.editingAssessmentId = null;
+    if (el.assessmentTitle) el.assessmentTitle.value = "";
+    if (el.assessmentDate) el.assessmentDate.value = "";
+    if (el.assessmentNotes) el.assessmentNotes.value = "";
+    renderAssessmentCalendar();
     try {
       await detectSavedPlanSourceChanges();
     } catch (error) {
@@ -3746,6 +3864,42 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       await addConfirmedFixedEvent();
     } catch (error) {
       setStatus(error.message || "Could not add the fixed event.", true);
+    }
+  });
+  el.assessmentSave?.addEventListener("click", async () => {
+    try {
+      await saveAssessmentFromCalendar();
+    } catch (error) {
+      setStatus(error.message || "Could not save the assessment.", true);
+    }
+  });
+  el.assessmentCancelEdit?.addEventListener("click", () => {
+    state.editingAssessmentId = null;
+    if (el.assessmentTitle) el.assessmentTitle.value = "";
+    if (el.assessmentDate) el.assessmentDate.value = "";
+    if (el.assessmentNotes) el.assessmentNotes.value = "";
+    renderAssessmentCalendar();
+  });
+  el.assessmentList?.addEventListener("click", async (event) => {
+    const button = event.target?.closest?.("button[data-assessment-action]");
+    if (!button) return;
+    const record = state.assessments.find((item) => item.id === button.dataset.assessmentId);
+    if (!record) return;
+    try {
+      const action = button.dataset.assessmentAction;
+      if (action === "edit") {
+        state.editingAssessmentId = record.id;
+        if (el.assessmentTitle) el.assessmentTitle.value = record.title;
+        if (el.assessmentDate) el.assessmentDate.value = record.assessmentDate;
+        if (el.assessmentNotes) el.assessmentNotes.value = record.notes || "";
+        renderAssessmentCalendar();
+      } else if (action === "complete") {
+        await updateAssessmentStatus(record, "completed");
+      } else if (action === "cancel") {
+        await updateAssessmentStatus(record, "cancelled");
+      }
+    } catch (error) {
+      setStatus(error.message || "Could not update the assessment.", true);
     }
   });
   el.readiness?.addEventListener("change", () => {
