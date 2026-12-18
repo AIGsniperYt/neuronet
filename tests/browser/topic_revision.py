@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from playwright.async_api import async_playwright
+
+from account_lifecycle import (
+    BackendMock,
+    TOKEN_A,
+    assert_ready,
+    configure_context,
+    seed_account,
+    start_static_server,
+)
+
+
+async def test_topic_revision_workflow(browser, base_url):
+    account_id = "browser-e2e-topic-revision"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "topic-revision@example.test",
+            "name": "Topic Revision Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+    subject_id = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          return subject.id;
+        }"""
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerTopicSubject").select_option(subject_id)
+    await page.locator("#schedulerTopicTitle").fill("Membrane transport")
+    await page.locator("#schedulerTopicWeakness").check()
+    await page.locator("#schedulerTopicAdd").click()
+    await page.locator("#schedulerTopicList").get_by_text("Membrane transport").wait_for(
+        state="visible", timeout=15_000
+    )
+
+    topic = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllTopics()).find((row) => row.title === "Membrane transport");
+        }"""
+    )
+    assert topic and topic["subjectId"] == subject_id and topic["weakness"] is True, topic
+
+    await page.locator('#schedulerTopicList [data-action="record-topic-revision"]').click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const events = await db.getAllTopicRevisionEvents();
+          return events.length === 1 && events[0].topicId === "Membrane transport";
+        }""".replace('"Membrane transport"', JSON.stringify(topic["id"])),
+        timeout=15_000
+    )
+    history = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return {
+            topics: await db.getAllTopics(),
+            events: await db.getAllTopicRevisionEvents(),
+            outbox: await db.getSyncOutbox(100)
+          };
+        }"""
+    )
+    assert len(history["events"]) == 1, history
+    assert history["events"][0]["provenance"] == "self-reported", history
+    assert any(row["collection"] == "topicRevisionEvents" for row in history["outbox"]), history
+    assert "Revision recorded" in await page.locator("#schedulerStatus").inner_text()
+    assert not browser_errors, browser_errors
+
+    print("PASS: learner creates a subject topic and records off-app revision with one action")
+    print("PASS: topic and self-reported revision event persist and enter the sync outbox")
+    await context.close()
+
+
+async def main():
+    async with async_playwright() as playwright:
+        server = await start_static_server()
+        browser = await playwright.chromium.launch(headless=True)
+        try:
+            await test_topic_revision_workflow(browser, server.base_url)
+        finally:
+            await browser.close()
+            server.stop()
+
+
+if __name__ == "__main__":
+    import asyncio
+    asyncio.run(main())
