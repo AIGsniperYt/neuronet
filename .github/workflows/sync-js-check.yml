@@ -115,6 +115,11 @@ jobs:
           node --input-type=module --check < src/main.js
           node --input-type=module --check < src/tools/dialog.js
           node --input-type=module --check < src/tools/memoryTool.js
+          node --input-type=module --check < src/tools/assessmentModel.js
+          node --input-type=module --check < src/tools/assessmentPriorityPolicy.js
+          node --input-type=module --check < tests/assessmentModel.mjs
+          node --input-type=module --check < tests/assessmentPriorityPolicy.mjs
+          node --input-type=module --check < tests/assessmentPrioritySimulation.mjs
           node --input-type=module --check < src/tools/learningTargetModel.js
           node --input-type=module --check < tests/learningTargetModel.mjs
           node --input-type=module --check < src/tools/learningTargetEvidence.js
