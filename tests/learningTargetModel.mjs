@@ -55,6 +55,15 @@ export async function run() {
   equal("target preserves stable identity and subject scope", [target.id, target.subjectId], ["bio:osmosis", "biology"]);
   equal("target tags are unique and deterministically sorted", target.tags, ["biology", "transport"]);
   equal("target timestamps are explicit", [target.createdAt, target.updatedAt], [100, 100]);
+  equal("target importance remains unknown unless the learner sets it", target.importance, null);
+  const highImportanceTarget = createLearningTargetRecord({
+    id: "bio:high-importance",
+    subjectId: "biology",
+    kind: "concept",
+    title: "High importance",
+    importance: "high"
+  }, { now: 100 });
+  equal("learner-set importance is preserved", highImportanceTarget.importance, "high");
 
   throws("target requires subject identity", () => createLearningTargetRecord({
     id: "osmosis", kind: "concept", title: "Osmosis"
@@ -62,6 +71,9 @@ export async function run() {
   throws("target kind is validated", () => createLearningTargetRecord({
     id: "x", subjectId: "bio", kind: "flashcard", title: "Osmosis"
   }), /Unsupported learning-target kind/);
+  throws("target importance is restricted to the explicit learner scale", () => createLearningTargetRecord({
+    id: "x", subjectId: "bio", kind: "concept", title: "Osmosis", importance: "urgent"
+  }), /importance must be low, normal, high or unset/);
 
   const memoryCard = createPracticeItemRef({ kind: "memory-card", id: "card-1" });
   const examQuestion = createPracticeItemRef({
