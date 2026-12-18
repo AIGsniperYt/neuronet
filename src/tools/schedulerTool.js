@@ -198,7 +198,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   const $ = (id) => root.querySelector("#" + id);
   const el = {
     subject: $("schedulerSubject"),
-    topicSubject: $("schedulerTopicSubject"),
+    topicSubject: $("schedulerSubject"),
     topicTitle: $("schedulerTopicTitle"),
     topicWeakness: $("schedulerTopicWeakness"),
     topicAdd: $("schedulerTopicAdd"),
@@ -676,19 +676,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   }
 
-  function renderTopicSubjectOptions() {
-    if (!el.topicSubject) return;
-    const selected = el.topicSubject.value;
-    el.topicSubject.innerHTML = '<option value="">Choose a subject</option>' +
-      state.subjects.map((subject) =>
-        '<option value="' + escapeHtml(subject.id) + '">' +
-        escapeHtml([subject.name || subject.key, subject.level].filter(Boolean).join(" · ")) +
-        '</option>'
-      ).join("");
-    if (state.subjects.some((subject) => subject.id === selected)) el.topicSubject.value = selected;
-    else if (state.selectedSubjectId && state.subjects.some((subject) => subject.id === state.selectedSubjectId)) el.topicSubject.value = state.selectedSubjectId;
-    else if (state.subjects.length === 1) el.topicSubject.value = state.subjects[0].id;
-  }
 
   async function addTopicFromForm() {
     const title = String(el.topicTitle?.value || "").trim();
@@ -952,7 +939,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
-    renderTopicSubjectOptions();
     renderTopicPanel();
     renderAssessmentCalendar();
     renderSchedulerAvailability();
@@ -4032,7 +4018,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   });
 
-  el.topicSubject?.addEventListener("change", () => renderTopicPanel());
   el.topicAdd?.addEventListener("click", async () => {
     try { await addTopicFromForm(); }
     catch (error) { setStatus(error.message || "Topic could not be added.", true); }
@@ -4040,6 +4025,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
+    renderTopicPanel();
     state.editingAssessmentId = null;
     if (el.assessmentTitle) el.assessmentTitle.value = "";
     if (el.assessmentDate) el.assessmentDate.value = "";
