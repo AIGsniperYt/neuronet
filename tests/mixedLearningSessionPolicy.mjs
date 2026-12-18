@@ -7,6 +7,7 @@ import {
   createLearningTargetRecord,
   createPracticeTargetLink
 } from "../src/tools/learningTargetModel.js";
+import { createAssessmentRecord } from "../src/tools/assessmentModel.js";
 
 let passed = 0;
 let failed = 0;
@@ -117,6 +118,15 @@ export async function run() {
   });
 
   check("Memory candidates keep the caller's ordering rationale and priority", () => {
+    const assessment = createAssessmentRecord({
+      id: "biology-mock",
+      subjectId: "biology",
+      title: "Biology mock",
+      assessmentDate: "2026-12-25",
+      status: "active",
+      targetIds: [target.id],
+      provenance: { confirmed: true, sourceType: "learner-confirmed" }
+    }, { now: 5000 });
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [{
         id: "weak-card",
@@ -331,6 +341,8 @@ export async function run() {
       durationEstimateByQuestionId: { "shadow-question": 2 * minute },
       learningTargets: [target],
       learningTargetLinks: links,
+      assessmentRecords: [assessment],
+      todayKey: "2026-12-18",
       selfReportedAvailableMs: availability,
       historicalDailySamples: history,
       sessionTargetMs: 6 * minute,
@@ -343,7 +355,9 @@ export async function run() {
     assert.equal(result.targetPriority.candidateCount, 3);
     assert.equal(result.targetPriority.targetCount, 1);
     const decision = result.targetPriority.decisions[0];
-    assert.equal(decision.priorityScore, 45);
+    assert.equal(decision.priorityScore, 105);
+    assert.equal(decision.assessmentSignal.urgency, 0.75);
+    assert.equal(decision.assessmentSignal.contribution, 60);
     assert.equal(decision.recommendedAction.candidateId, "exam-question:shadow-question");
     assert.equal(decision.recommendedAction.fit, "build-application-evidence");
     assert.match(decision.recommendedAction.fitReason, /no recorded application evidence/);
