@@ -13,7 +13,7 @@ Tracker's exam-question analytics are a read-only projection over the active wor
 - **Archived questions:** excluded from active coverage and the active subject/topic aggregates. Their source records and historical attempts are not deleted.
 - **Account/workspace:** data is read through the existing account-scoped database APIs. The projection does not combine records across workspaces.
 - **Question view:** shows first/latest/best attempt outcomes and per-question coverage, without inferring skills from unlinked content.
-- **Lost-mark reasons:** learner-selected codes are aggregated by code across the selected scope and shown per question. The current preset taxonomy is K (knowledge gap), C (misunderstood concept), M (calculation, units or conversions), A (could not apply knowledge), P (practical / data interpretation), Q (misread the question), and T (imprecise terminology). Multiple codes may be selected for one question part, or at whole-question level when no parts are defined; optional free text adds context. Counts represent selections/attempts, not automatically diagnosed causes or mark-weighted severity.
+- **Lost-mark reasons:** learner-selected codes are aggregated by code across the selected scope and shown per question. The current preset taxonomy is K (knowledge gap), C (misunderstood concept), M (calculation, units or conversions), A (could not apply knowledge), P (practical / data interpretation), Q (misread the question), and T (imprecise terminology). Multiple codes may be selected for each defined question part; optional free text adds context. Counts represent selections/attempts, not automatically diagnosed causes or mark-weighted severity.
 
 ## Non-inferences
 
