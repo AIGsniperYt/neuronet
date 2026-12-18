@@ -2979,6 +2979,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           forecastAvailable: forecast.available === true,
           forecastReason: forecast.reason || null,
           modelVersion: forecast.modelVersion || null,
+          retentionRiskPolicyVersion: item.decisionInputs.retentionRiskPolicyVersion ?? null,
           predictedRecallProbability: forecast.predictedRecallProbability ?? null,
           predictedForgettingRisk: forecast.predictedForgettingRisk ?? null,
           intervalMultiplier: forecast.intervalMultiplier ?? 1,
