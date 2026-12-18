@@ -11,17 +11,19 @@ export async function run() {
     { id: "a2", subjectId: "a", title: "A2", priority: 3, status: "active", order: 1 },
     { id: "b1", subjectId: "b", title: "B1", priority: 3, status: "active", order: 0 },
     { id: "weak", subjectId: "b", title: "Weak", priority: 3, weakness: true, status: "active", order: 1 },
+    { id: "priority", subjectId: "c", title: "Priority", priority: 5, status: "active", order: 0 },
     { id: "archived", subjectId: "a", title: "Archived", status: "archived" }
   ];
   const now = 20 * 86400000;
   const events = [{ id: "e1", topicId: "a1", subjectId: "a", occurredAt: now - 86400000, provenance: "self-reported" }];
-  const result = recommendTopicRevisions(topics, events, { now, limit: 4 });
+  const result = recommendTopicRevisions(topics, events, { now, limit: 5 });
   check("only active topics are recommended", result.every((item) => item.topicId !== "archived"));
   check("never-revised topics are candidates", result.some((item) => item.topicId === "a2"));
   check("weakness raises priority", result.findIndex((item) => item.topicId === "weak") < result.findIndex((item) => item.topicId === "a1"));
+  check("learner-set priority raises recommendation rank", result.findIndex((item) => item.topicId === "priority") < result.findIndex((item) => item.topicId === "a1"));
   check("subject distribution avoids repeated same-subject picks", result.slice(0, 2).some((item) => item.subjectId === "a") && result.slice(0, 2).some((item) => item.subjectId === "b"));
   check("recommendation exposes explanation and revision count", result.every((item) => typeof item.reason === "string" && Number.isFinite(item.revisionCount)));
-  check("recommendation is bounded by requested count", result.length === 4);
+  check("recommendation is bounded by requested count", result.length === 5);
   const empty = recommendTopicRevisions([], [], { now, limit: 5 });
   check("empty topic set returns no work", empty.length === 0);
   return { passed, failed };
