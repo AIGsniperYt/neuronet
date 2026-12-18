@@ -848,6 +848,97 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert cleared["essentialUnestimated"] == 0, cleared
     assert cleared["taskDueDate"] == "", cleared
     assert "A Todo task, checklist or deadline changed." in cleared["triggerReasons"], cleared
+
+    # A learner override is also a workload input: it must promote an otherwise
+    # non-urgent task, and a later discretionary override must remove it again.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the Todo task to exist.");
+          await db.addTask({
+            ...task,
+            importance: 1,
+            dueDate: "",
+            essentialOverride: "essential"
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 12;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    promoted = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          return {
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            essentialOverride: task?.essentialOverride || null
+          };
+        }"""
+    )
+    assert promoted == {"essentialUnestimated": 1, "essentialOverride": "essential"}, promoted
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the explicitly essential Todo task to exist.");
+          await db.addTask({ ...task, essentialOverride: "discretionary" });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 13;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    demoted = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          return {
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            essentialOverride: task?.essentialOverride || null
+          };
+        }"""
+    )
+    assert demoted == {"essentialUnestimated": 0, "essentialOverride": "discretionary"}, demoted
+    print("PASS: learner workload overrides promote and remove a Todo task from the essential floor through explicit replanning")
+
     print("PASS: a due-today essential Todo obligation enters the floor and is removed when its deadline is cleared")
 
     severe = [error for error in browser_errors
