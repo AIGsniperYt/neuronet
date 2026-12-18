@@ -7,7 +7,7 @@
 - Integration PR: [#76 — assemble prerequisite and Scheduler learning loop](https://github.com/AIGsniperYt/neuronet/pull/76)
 - Latest verified application/test head: `bd272d8906840cbfa9c4682fc4adb7c54ba5b0d4` (the subsequent handoff/PR-description updates are documentation-only).
 - PR #76 targets `test/memory-policy-regression-baseline`; it is still draft and unmerged.
-- PR #24 remains the separate draft release vehicle targeting `main`. Backend PR #10 remains separate. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
+- Frontend PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24) remains the separate draft release vehicle targeting `main`. Paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) is in the separate `AIGsniperYt/neuronet-backend` repository, open/draft at head `e6e9ad50640d99333ab3ab4c5abf6826ad51c1d6`; backend workflow [#50142766913](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50142766913) passed the collection-contract tests, while the deployed Render API smoke step was skipped. No merge, deployment, main-branch modification or live cloud round-trip is claimed.
 - PR #76 currently contains the integrated learning-target/prerequisite, exam-question, Memory, Todo, Tracker, Scheduler and native Qt work, plus the current acceptance/evaluation additions.
 
 ## Integrated behaviour now covered
@@ -59,7 +59,7 @@ On this deliberately synthetic fixture, the empirical pooled baseline beats the 
 ## Release and repository boundary
 
 - PR #76 is a draft integration candidate, not a release.
-- PR #24 still targets `main`; backend PR #10 remains the paired backend draft. The draft sync contract must be reviewed as a pair before any deployment. No deployed collection-contract expansion or live cross-device sync is claimed.
+- Frontend PR #24 still targets `main`; paired backend PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10) remains a separate draft. The sync contract must be reviewed as a pair before deployment. The backend's collection-contract test passed, but its deployed Render API smoke step was skipped; no deployed collection-contract expansion or live cross-device sync is claimed.
 - Open PRs at this checkpoint: #76, #75, #74, #73, #72, #69, #68, #67, #66, #64, #63, #62, #61, #57, #52, #51 and #24. Their overlap/stack relationships still need deliberate reconciliation; do not merge or close them by inference.
 - The acceptance work from #52 and benchmark work from #62 have been incorporated into #76 and verified there, but their source PRs remain open pending final diff/review reconciliation.
 - PR #51's four missing session-evidence/future-obligation watermark cases were recovered and added; its policy suite is now 13/13. PR #57's older generic unknown-evidence test is superseded by stronger explicit no-evidence/unmarked-attempt and comparable-unsuccessful-evidence cases. PR #61's revision-diff behaviour and PR #63's Tracker analytics are covered by the integrated implementation/browser journeys; PR #63's suite also includes append-only correction coverage. PR #75's 22-case priority policy test file is byte-for-byte identical in #76.
