@@ -1007,8 +1007,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
     assert planning["policyVersions"]["memoryPriority"] == 1, planning
     assert planning["policyVersions"]["microSessionAllocation"] == 1, planning
-    assert planning["policyVersions"]["essentialWorkClassifier"] == 1, planning
-    assert planning["essentialWorkPolicy"]["policyVersion"] == 1, planning
+    assert planning["policyVersions"]["essentialWorkClassifier"] == 2, planning
+    assert planning["essentialWorkPolicy"]["policyVersion"] == 2, planning
     assert planning["essentialWorkPolicy"]["counts"]["total"] == 2, planning
     analysis_item = next(item for item in saved_before[0]["items"] if item["targetId"] == "scheduler-biology-analysis")
     assert analysis_item["decisionInputs"]["model"] == "memory-priority", analysis_item
