@@ -1,29 +1,30 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — trusted Todo deadline edits and cross-source Scheduler stale-plan acceptance verified; documentation and CI heads reconciled
-**Repository:** `AIGsniperYt/neuronet`  
-**Working branch:** `test/memory-policy-regression-baseline`  
-**Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
-**Companion backend:** draft PR #10  
-**Live delivery ledger:** https://github.com/AIGsniperYt/neuronet/issues/27 — exhaustive atomic checklist and progress record.  
-**Safety boundary:** do not merge, deploy, rebase, force-push or change `main` without explicit owner approval.
+**Last updated:** 18 December 2026 — integrated Scheduler/learning-loop candidate verified through 1,477 assertions, browser acceptance and Qt packaging
+**Repository:** `AIGsniperYt/neuronet`
+**Working branch:** `integration/learning-loop-stack`
+**Integration vehicle:** draft PR [#76](https://github.com/AIGsniperYt/neuronet/pull/76), stacked directly on the exact current head of PR #24
+**Frontend release vehicle:** draft PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24)
+**Companion backend:** draft PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10)
+**Live delivery ledger:** [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27) — exhaustive atomic checklist and progress record
+**Safety boundary:** do not merge, deploy, alter `main`, or migrate user data without explicit owner approval.
 
-This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
+This file is the active session handoff. The older dated checkpoints below are historical records; use the current checkpoint here and the live ledger for present status. Update this file after each substantial implementation slice and keep application/test, documentation and PR heads distinct.
 
-## Current checkpoint — dependency audit and integration blockers
+## Current checkpoint — integrated Scheduler and adaptive learning stack
 
-**Checkpoint date:** 17 December 2026.
+**Checkpoint date:** 18 December 2026.
 
-- **Latest frontend branch head:** `d774fb87eed3df75ca16966a90f65edd3f751792` on `test/memory-policy-regression-baseline`; PR #24 remains open/draft/unmerged and `main` is unchanged.
-- **Latest frontend code changes in this checkpoint:** `src/tools/schedulerRevisionDiffPolicy.js` now classifies a newly represented deferred or unestimated item by its actual status instead of misclassifying a first-time unestimated item as an ordinary addition. `tests/schedulerRevisionDiffPolicy.mjs` now changes `seriesKey` together with `activityMode`, matching the revision identity contract.
-- **CI finding:** frontend run [#50115603552](https://github.com/AIGsniperYt/neuronet/actions/runs/50115603552) on the previous branch head failed the zero-dependency suite at two `schedulerRevisionDiffPolicy.mjs` assertions (first-time unestimated classification; selection-mode fixture did not change its series key). Both are addressed in the new head, but **post-fix verification has not run**. The workflow path filters do not currently trigger for these changed files on the feature-branch push or PR #24 target; this validation-routing gap must be solved without pushing to `main`.
-- **Typed prerequisites:** PR #57 now validates `minimumPhase` as consolidation/maintenance and `enforcement` as advisory/gate in `createLearningTargetPrerequisite()` (commit `f2d3a8c10fb25a6125ec4565099807c5edfa71d2`). Its focused and full suites remain unrun; do not approve or integrate until executable evidence exists.
-- **PR #51 review correction:** its terminal `console.log("\\\\n...")` is valid JavaScript syntax, not the syntax error initially suspected; it would print a literal backslash-n. The real blocker remains that the focused and full suites have not been run. A clarification is recorded in the PR discussion.
-- **PR #52:** the two-file test-only packet is genuinely tied to issue #50 and its scope is appropriate. Its Python compile, browser acceptance and full suite remain unrun. The workflow currently does not exercise its branch/base automatically.
-- **Outstanding PR bases:** PRs #51 and #52 were opened against an earlier feature-branch base; PR #57 was opened against the prior #24 head. Rebase each onto the latest feature head before admission, preserving their isolated diffs and agent branches. No PR is approved or merged.
-- **Ledger audit:** 234 checked / 302 unchecked / 536 total remains the last verified count; no checkbox is ticked by this audit. Independent bounded work: Tracker analytics (#58) and retention-baseline benchmarking (#59) do not depend on Scheduler/prerequisite implementation if they keep their file boundaries. Core dependency sequence: (1) canonical evidence/history and target projections; (2) lifecycle/obligation semantics and typed prerequisite contract; (3) validated shared priority factors (scope, breadth, importance, urgency, prerequisite and retention signals); (4) workload envelope/capacity/diminishing returns; (5) rolling-horizon eligibility and immutable plan placement; (6) source-triggered replanning and learner overrides; (7) controller outcome transitions and targeted repair; (8) integrated multi-learner simulations, baseline comparisons and policy evaluation; (9) paired cloud round-trip, account isolation and owner-approved release.
-- **Delegation rule:** only send isolated test/analytics/benchmark slices when the task has a clear ledger mapping, no shared production-policy files, and a runnable acceptance path. Keep core policy integration and end-to-end evaluation with the orchestrator. #58 and #59 are available packets, not yet assigned.
-- **Release boundary:** do not merge PR #24/#10, deploy, alter `main`, or claim cloud release completion without owner approval.
+- **Current integration branch head:** `81af9ed3b8c18c5af30f8be3de7dbb67b120f58b` (documentation-only update). Latest verified application/test head: `a927321048b51e66d56dd58d2fd5d739e599b59b`.
+- **Branch relationship:** PR #76 targets PR #24's exact head `c12d99a1b26c424e8070257f31d35c3ce3a5ae1a`; comparison is **242 commits ahead, 0 behind**. PR #24 itself remains open/draft. No rebase or merge has been performed.
+- **Latest exact-head verification:** frontend/browser workflow [#50328574947](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574947) passed **1,477 assertions, 0 failures**, IndexedDB recovery/cross-tab tests and all configured browser journeys. Qt build [#50328574909](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574909) passed. Qt package workflow [#50328574951](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574951) built, installed and smoke-tested packages on Ubuntu 24.04 and 26.04, including Scheduler navigation.
+- **Integrated capabilities represented in this candidate:** explicit Learning Targets and practice mappings; typed, learner-confirmed prerequisites and Scheduler gates; mixed Memory/Exam finite sessions; first-pass and repair outcomes; future-obligation re-entry/retirement; shared target/action priority; daily workload bands and readiness; rolling-horizon planning, immutable revisions and source-watermark-triggered replanning; Todo and recurring-commitment lifecycle handling; assessment calendar and target mapping; structured mark-scheme criteria and marking corrections; read-only Tracker exam analytics; Scheduler-to-activity return and exact target scoping.
+- **Retention integration:** Memory retrieval forecasts/evaluations are stored in append-only LearningSession events, calibration is replayed in observation chronology, and the reconstructed target-local multiplier reaches Memory candidate priority. The regression verifies the forecast and priority change while live Memory SRS dates remain untouched.
+- **Retention limitation:** the experimental exponential predictor still underperforms fixed three-day and empirical pooled baselines on the current synthetic rolling-origin benchmark (Brier and MAE). Treat it as provisional research/decision-trace input, not a validated personal predictor. Do not alter live SRS intervals until richer time-ordered evidence and baseline comparisons justify it.
+- **Remaining high-value work:** broaden integrated learner/workload scenario evaluation and policy ablations; improve/validate the retention model; complete official assessment timetable ingestion; complete owner-operated first-use/persistence/restart acceptance on the owner's Kubuntu 26.04 machine; and, only after coordinated owner-approved release, verify live Worker round-trips, cross-device sync and account isolation.
+- **Release boundary:** PR #76, PR #24 and backend PR #10 remain drafts/unmerged. No deployment, main-branch change, live cloud round-trip or data migration is claimed.
+
+**Next implementation focus:** continue strengthening the real learning feedback loop and its evaluation, rather than adding another disconnected feature. The immediate test frontier is to verify Scheduler-launched Memory retrieval through persisted evidence, replay and subsequent priority decisions in a real browser; in parallel, investigate why the experimental retention predictor loses to simpler baselines. Keep all changes on `integration/learning-loop-stack`.
 
 ## Latest checkpoint — trusted Todo deadline edits trigger immutable replanning
 
