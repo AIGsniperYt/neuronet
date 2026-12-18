@@ -1479,6 +1479,18 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
     await expect(page.locator("#schedulerPlanPanel")).to_contain_text("Reported readiness today: low")
+    readiness_replan = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.slice().sort((left, right) =>
+            Number(right.createdAt || 0) - Number(left.createdAt || 0) ||
+            Number(right.revisionNumber || 0) - Number(left.revisionNumber || 0)
+          )[0];
+          return (latest?.replanTriggers || []).map((trigger) => trigger.reason);
+        }"""
+    )
+    assert "Today's reported study readiness changed." in readiness_replan, readiness_replan
 
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
