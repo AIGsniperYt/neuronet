@@ -1068,7 +1068,8 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
           const attempts = await db.getAllExamQuestionAttempts();
           const sessions = await db.getAllLearningSessions();
           return {
-            attempt: attempts.find((item) => item.target?.id === "scheduler-roundtrip-question") || null,
+            attempt: attempts.filter((item) => item.target?.id === "scheduler-roundtrip-question")
+              .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0))[0] || null,
             session: sessions.find((item) => item.items?.some((entry) =>
               entry.id === "exam-question:scheduler-roundtrip-question"
             )) || null
