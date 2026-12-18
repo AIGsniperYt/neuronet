@@ -104,6 +104,15 @@
       <label class="scheduler-field">Soft session target (minutes)
         <input id="schedulerTarget" type="number" min="1" step="1" value="15">
       </label>
+      <label class="scheduler-field">How is your capacity today?
+        <select id="schedulerReadiness">
+          <option value="unknown" selected>Not sure — use the normal recommendation</option>
+          <option value="low">Lower than usual — keep workload conservative</option>
+          <option value="normal">Typical — use my usual capacity</option>
+          <option value="good">Better than usual — optional stretch may be offered</option>
+        </select>
+        <small>This adjusts only today's optional stretch, not your essential floor or recommended baseline. Your observed history remains the capacity anchor.</small>
+      </label>
       <label class="scheduler-field">Recommend a recovery break after (minutes, optional)
         <input id="schedulerBreakAfter" type="number" min="1" step="1" placeholder="e.g. 45">
       </label>
