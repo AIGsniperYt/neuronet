@@ -77,7 +77,7 @@ test("backup replacement rejects dangling events and preserves prior data on val
   assert.deepEqual(await db.getAllTopicRevisionEvents(), [event]);
   const replacement = { ...topic, title: "Cellular respiration" };
   const result = await db.replaceTopicData({ topics: [replacement], revisionEvents: [event] });
-  assert.deepEqual(result, { topics: 1, revisionEvents: 1 });
+  assert.deepEqual(result, { topics: 1, revisionEvents: 1, changedTopicCount: 1, changedRevisionEventCount: 1 });
   assert.equal((await db.getAllTopics())[0].title, "Cellular respiration");
 });
 
@@ -91,7 +91,7 @@ test("subject merges move topic ownership without rewriting revision provenance"
   assert.equal(moved.subjectId, target.id);
   assert.equal((await db.getAllTopicRevisionEvents())[0].subjectId, source.id);
   const restored = await db.replaceTopicData({ topics: [moved], revisionEvents: [event] });
-  assert.deepEqual(restored, { topics: 1, revisionEvents: 1 });
+  assert.deepEqual(restored, { topics: 1, revisionEvents: 1, changedTopicCount: 1, changedRevisionEventCount: 0 });
   assert.equal((await db.getAllTopicRevisionEvents())[0].topicId, topic.id);
 });
 
