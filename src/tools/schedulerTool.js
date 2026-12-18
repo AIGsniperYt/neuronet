@@ -817,6 +817,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
     state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
     renderAssessmentCalendar();
+    renderTopicPanel();
     setStatus("Assessment saved. Its confirmed date and mapped Topics can inform revision priority.");
   }
 
