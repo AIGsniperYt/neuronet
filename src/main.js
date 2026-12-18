@@ -1,5 +1,6 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getAllLearningTargetPrerequisites, saveLearningTargetPrerequisite, deleteLearningTargetPrerequisite, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision } from "./db.js";
-import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getAllLearningTargetPrerequisites, saveLearningTargetPrerequisite, deleteLearningTargetPrerequisite, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision } from "./db.js";
+import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
+import { createOnboarding } from "./onboarding.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
@@ -429,8 +430,104 @@ async function fetchUser() {
   }
 }
 
+
+const ONBOARDING_SAMPLE_TOOLS=["tasks","memory","exam","scheduler"];
+const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v1";
+let onboardingController=null,demoReturnDatabaseName="",demoPreviousAccountReady=false;
+async function seedOnboardingDemoWorkspace(){
+  let previouslySeeded=false;
+  try{previouslySeeded=localStorage.getItem(ONBOARDING_DEMO_SEEDED_KEY)==="1";}catch{}
+  const existingData=await hasCurrentWorkspaceData();
+  if(previouslySeeded&&existingData)return;
+  // A crash during first seeding must not leave a half-populated example.
+  if(existingData){await deleteOnboardingDemoWorkspace();await initDB("neuronet-onboarding-demo-v1");DB_READY=true;}
+  const subject=await addSubject({name:"Biology",level:"A-level"});
+  const deck=await addDeck({name:"Cell membranes",subject:subject.key,subjectId:subject.id,parentId:null});
+  await addCards([
+    {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Osmosis","Cell membranes"]},
+    {id:"onboarding-demo-active-transport",front:"Why does active transport require energy?",back:"It moves substances against their concentration gradient, so energy from ATP is required to drive the transport proteins.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Active transport","Cell membranes"]},
+    {id:"onboarding-demo-diffusion",front:"What determines the net direction of diffusion?",back:"Particles move randomly in both directions, but the net movement is from higher to lower concentration.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Diffusion","Cell membranes"]}
+  ]);
+  await addTask({id:"onboarding-demo-task",title:"Explain osmosis without looking at the definition",notes:"Try to reconstruct the definition, then check the Memory deck.",subject:subject.key,subjectId:subject.id,dueDate:"",done:false});
+  await saveExamQuestion({
+    id:"onboarding-demo-exam-question",
+    prompt:"Explain how osmosis can cause a plant cell to become turgid.",
+    markScheme:"Award up to four marks for: water enters by osmosis; water moves down a water-potential gradient; the cell vacuole expands; the contents press against the cell wall and create turgor.",
+    totalMarks:4,context:{subjectId:subject.id,qualification:"A-level",examBoard:"AQA",topicIds:[],skillIds:[]},
+    tags:["Osmosis","Plant cells"],captureExposure:"unknown"
+  });
+  for(const id of ONBOARDING_SAMPLE_TOOLS)await pinTool(id);
+  try{localStorage.setItem(ONBOARDING_DEMO_SEEDED_KEY,"1");}catch{}
+}
+async function refreshAfterWorkspaceSwitch(){
+  currentSubjectId=null;
+  returnToGlobalLaunchpad();
+  await initPinnedToolsSidebar();
+}
+async function enterOnboardingDemoWorkspace(){
+  if(isDemoWorkspaceActive()){toast("You are already in the sample workspace. Use Reset sample to start again.");return;}
+  if(isCloudSyncActive())throw new Error("Cloud sync is currently running. Open the sample workspace after it finishes so your real database is never switched underneath a sync.");
+  demoReturnDatabaseName=getCurrentDBName();
+  demoPreviousAccountReady=Boolean(window.neuronetAccountReady);
+  clearTimeout(syncDebounceTimer);
+  window.neuronetAccountReady=false;
+  closeDB();
+  try{
+    await initDB("neuronet-onboarding-demo-v1");
+    DB_READY=true;
+    await seedOnboardingDemoWorkspace();
+    await refreshAfterWorkspaceSwitch();
+    await onboardingController?.setDemoMode(true,{onExit:exitOnboardingDemoWorkspace,onReset:resetOnboardingDemoWorkspace});
+    toast("You are exploring an isolated sample workspace. Your own data has not been changed.");
+  }catch(error){
+    try{await deleteOnboardingDemoWorkspace();}catch(cleanupError){console.warn("[ONBOARDING] Sample cleanup is deferred until its other tabs close:",cleanupError);}
+    try{
+      if(isDemoWorkspaceActive())closeDB();
+      if(demoReturnDatabaseName)await initDB(demoReturnDatabaseName);
+      DB_READY=true;
+      window.neuronetAccountReady=demoPreviousAccountReady&&!!window.currentUser;
+      await refreshAfterWorkspaceSwitch();
+    }catch(restoreError){console.error("[ONBOARDING] Could not restore the original workspace:",restoreError);}
+    demoReturnDatabaseName="";
+    demoPreviousAccountReady=false;
+    throw error;
+  }
+}
+async function resetOnboardingDemoWorkspace(){
+  if(!isDemoWorkspaceActive())return enterOnboardingDemoWorkspace();
+  try{localStorage.removeItem(ONBOARDING_DEMO_SEEDED_KEY);}catch{}
+  await deleteOnboardingDemoWorkspace();
+  await initDB("neuronet-onboarding-demo-v1");
+  DB_READY=true;
+  await seedOnboardingDemoWorkspace();
+  await refreshAfterWorkspaceSwitch();
+  await onboardingController?.setDemoMode(true,{onExit:exitOnboardingDemoWorkspace,onReset:resetOnboardingDemoWorkspace});
+  toast("The sample workspace has been restored to its original state.");
+}
+async function exitOnboardingDemoWorkspace(){
+  if(!isDemoWorkspaceActive())return;
+  const target=demoReturnDatabaseName||"neuronet";
+  closeDB();
+  await initDB(target);
+  DB_READY=true;
+  window.neuronetAccountReady=demoPreviousAccountReady&&!!window.currentUser&&!!getAuthToken();
+  demoReturnDatabaseName="";
+  demoPreviousAccountReady=false;
+  await ensureSubjectIdentity();
+  await ensureDeckMembership();
+  await refreshAfterWorkspaceSwitch();
+  await onboardingController?.setDemoMode(false);
+  if(window.neuronetAccountReady)scheduleCloudSync();
+  toast("Back in your original NeuroNet workspace. Your sample is saved separately for another visit.");
+}
+async function discardOnboardingDemoWorkspace(){
+  if(isDemoWorkspaceActive())await exitOnboardingDemoWorkspace();
+  await deleteOnboardingDemoWorkspace();
+  try{localStorage.removeItem(ONBOARDING_DEMO_SEEDED_KEY);}catch{}
+  toast("The sample workspace has been permanently deleted.");
+}
 function scheduleCloudSync() {
-  if (!USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
+  if (isDemoWorkspaceActive() || !USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
   clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(() => {
     syncNow(window.currentUser).catch((error) => {
@@ -444,12 +541,14 @@ async function backupLocalNodesToCloud() {
 }
 
 async function syncAfterLogin() {
-  if (!USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
+  if (isDemoWorkspaceActive() || !USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return null;
   try {
     const summary = await syncLocalWithCloud(window.currentUser);
     console.info("[SYNC] Initial synchronisation complete:", summary);
+    return summary;
   } catch (error) {
     console.warn("[SYNC] Initial synchronisation deferred:", error.message);
+    return null;
   }
 }
 
@@ -745,7 +844,10 @@ async function activateAuthenticatedAccount() {
     assertAuthSessionCurrent(session);
     window.neuronetAccountReady = true;
     if (USE_CLOUD_SYNC) {
-      syncAfterLogin();
+      const initialSync = await syncAfterLogin();
+      window.neuronetInitialSyncSucceeded = initialSync !== null;
+    } else {
+      window.neuronetInitialSyncSucceeded = true;
     }
   } catch (error) {
     window.neuronetAccountReady = false;
@@ -760,6 +862,7 @@ async function activateAuthenticatedAccount() {
 }
 
 function startGoogleLogin() {
+  if (isDemoWorkspaceActive()) { toast("Exit the sample workspace before changing Google accounts."); return; }
   if (!USE_AUTH) return;
   startGoogleOAuthLogin({
     onError: (message) => dialog.alert(message)
@@ -1861,6 +1964,7 @@ function readNextSessionFocus() {
 }
 
 function logActivity(subject, toolName, details = {}) {
+  if (isDemoWorkspaceActive()) return;
   try {
     localStorage.setItem(ACTIVITY_KEY, JSON.stringify({
       subject, tool: toolName, timestamp: Date.now(),
@@ -2927,17 +3031,8 @@ async function initPinnedToolsSidebar() {
   const container = document.getElementById("toolButtonsContainer");
   if (!container) return;
 
-  const pinnedTools = await getPinnedTools();
-  const pinnedIds = pinnedTools.map(t => t.toolId);
-
-  // Default: pin all tools initially, including Cloud Sync.
-  const toolsToShow = Object.keys(toolDefinitions);
-  for (const toolId of toolsToShow) {
-    if (!pinnedIds.includes(toolId)) {
-      await pinTool(toolId);
-    }
-  }
-
+  // An empty pin set is a valid first-use state. Onboarding offers a small
+  // optional starter selection; existing saved pins are never rewritten here.
   await renderPinnedToolsSidebar();
 }
 
@@ -3613,6 +3708,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     dropdown.classList.toggle("profile-menu-open", open);
   };
 
+  onboardingController=createOnboarding({
+    toolDefinitions,themes:THEMES,getDatabaseName:getCurrentDBName,
+    getPinnedTools,pinTool,unpinTool,setPinnedToolsOrder,renderPinnedToolsSidebar,
+    applyTheme,applyMode,getThemeId:getSavedThemeId,getMode:getSavedMode,
+    openTool:async(id)=>loadTool(id,{subject:currentSubject||""}),
+    enterDemoWorkspace:enterOnboardingDemoWorkspace
+  });
+  onboardingController.mount();
+  document.getElementById("workspaceSetupBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);await onboardingController.open();
+  });
+  document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);
+    try{await enterOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not open the sample workspace.");}
+  });
+  document.getElementById("deleteSampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);
+    if(!window.confirm("Delete the separate sample workspace and all changes made inside it? Your real workspace is not affected."))return;
+    try{await discardOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not delete the sample workspace.");}
+  });
+  document.getElementById("browseToolsBtn")?.addEventListener("click",()=>{
+    window.closeSubjectDrawer?.();onboardingController.openCatalogue();
+  });
+
   if (profileElem) {
     profileElem.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -3788,6 +3907,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
+      if (isDemoWorkspaceActive()) { toast("Exit the sample workspace before signing out."); return; }
       if (logoutBtn.disabled) return;
       logoutBtn.disabled = true;
 
@@ -3997,46 +4117,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Point first-time users and users with an empty database to profile data
-  // options. Demo data alone should not make the hint reappear.
-  try {
-    const visitedKey = "nn-first-visit";
-    const dismissedKey = "nn-data-hint-dismissed";
-    const visited = !!localStorage.getItem(visitedKey);
-    if (!visited) localStorage.setItem(visitedKey, "1");
-
-    const dismissed = !!localStorage.getItem(dismissedKey);
-    if (!dismissed) {
-      const [nodes, quotes, cues, cards] = await Promise.all([
-        getAllNodes(),
-        getAllQuotes(),
-        getAllCues(),
-        getAllCards()
-      ]);
-      const isEmpty = nodes.length === 0 && quotes.length === 0 && cues.length === 0 && cards.length === 0;
-
-      if (isEmpty || !visited) {
-        setTimeout(() => {
-          toast("Tap your profile card (bottom) for data options — import demo data or delete everything.", {
-            sticky: true,
-            action: {
-              label: "Open",
-              onClick: () => {
-                setProfileDropdown(true);
-              }
-            },
-            dismissAction: {
-              label: "Dismiss",
-              onClick: () => localStorage.setItem(dismissedKey, "1")
-            }
-          });
-        }, 1400);
-      }
-    }
-  } catch (e) { /* ignore */ }
-
   // Start account activation only after the interface and local database are
   // ready. This must never hold the app behind a cold backend or unavailable
   // network connection.
-  void activateAuthenticatedAccount();
+  void activateAuthenticatedAccount().finally(async()=>{
+    if(pendingRestoreAtStartup)return;
+    if(window.currentUser&&USE_CLOUD_SYNC&&window.neuronetInitialSyncSucceeded!==true)return;
+    try{
+      const [hasData,pinned]=await Promise.all([hasCurrentWorkspaceData(),getPinnedTools()]);
+      await onboardingController?.openForFreshWorkspace({hasData,pinnedCount:pinned.length});
+    }catch(error){console.warn("[ONBOARDING] Could not inspect the first-use workspace:",error);}
+  });
 });
