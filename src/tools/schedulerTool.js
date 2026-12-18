@@ -1,4 +1,5 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
+import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
 import {
   DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
   MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
@@ -152,6 +153,11 @@ function summarizeTargetPriorityAction(action) {
 export async function initSchedulerTool(deps = {}, context = {}) {
   const {
     getSubjects,
+    getAllTopics,
+    saveTopic,
+    archiveTopic,
+    getAllTopicRevisionEvents,
+    recordTopicRevision,
     getDueCardsForDeck,
     getDueAnalysisNodesForSubject,
     getAllCards,
@@ -192,6 +198,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   const $ = (id) => root.querySelector("#" + id);
   const el = {
     subject: $("schedulerSubject"),
+    topicSubject: $("schedulerTopicSubject"),
+    topicTitle: $("schedulerTopicTitle"),
+    topicWeakness: $("schedulerTopicWeakness"),
+    topicAdd: $("schedulerTopicAdd"),
+    topicList: $("schedulerTopicList"),
+    topicRecommendations: $("schedulerTopicRecommendations"),
     activities: $("schedulerActivities"),
     examMode: $("schedulerExamMode"),
     topicIds: $("schedulerTopicIds"),
@@ -245,6 +257,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   const state = {
     subjects: [],
+    topics: [],
+    topicRevisionEvents: [],
     cards: [],
     nodes: [],
     decks: [],
@@ -610,6 +624,88 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return state.subjects.find((subject) => subject.id === id) || null;
   }
 
+  function renderTopicPanel() {
+    if (!el.topicSubject || !el.topicList) return;
+    const selectedId = String(el.topicSubject.value || "");
+    const subjectTopics = state.topics.filter((topic) =>
+      topic.subjectId === selectedId && topic.status !== "archived"
+    );
+    const latestByTopic = new Map();
+    for (const event of state.topicRevisionEvents) {
+      const previous = latestByTopic.get(event.topicId);
+      if (!previous || Number(event.occurredAt) > Number(previous.occurredAt)) {
+        latestByTopic.set(event.topicId, event);
+      }
+    }
+    el.topicList.innerHTML = subjectTopics.length ? subjectTopics.map((topic) => {
+      const latest = latestByTopic.get(topic.id);
+      const last = latest ? new Date(Number(latest.occurredAt)).toLocaleDateString() : "Not recorded yet";
+      const count = state.topicRevisionEvents.filter((event) => event.topicId === topic.id).length;
+      return '<article class="scheduler-topic-row"><div><strong>' + escapeHtml(topic.title) +
+        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' reported revision(s)' +
+        (topic.weakness ? ' · Weak area' : '') + '</small></div><div class="scheduler-actions">' +
+        '<button type="button" class="scheduler-btn primary" data-action="record-topic-revision" data-topic-id="' +
+        escapeHtml(topic.id) + '">I\'ve revised this today</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="archive-topic" data-topic-id="' +
+        escapeHtml(topic.id) + '">Archive</button></div></article>';
+    }).join("") : '<div class="scheduler-empty">No topics yet. Add one above; you can record revision without creating flashcards or exam questions.</div>';
+
+    if (el.topicRecommendations) {
+      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, { now: Date.now(), limit: 5 });
+      el.topicRecommendations.innerHTML = recommendations.length
+        ? recommendations.map((item) => {
+          const subject = state.subjects.find((record) => record.id === item.subjectId);
+          return '<div class="scheduler-topic-recommendation"><span><strong>' +
+            escapeHtml(item.title) + '</strong><small>' +
+            escapeHtml(subject?.name || "Subject") + ' · ' + escapeHtml(item.reason) +
+            '</small></span><button type="button" class="scheduler-btn subtle" data-action="record-topic-revision" data-topic-id="' +
+            escapeHtml(item.topicId) + '">Revised</button></div>';
+        }).join("")
+        : '<div class="scheduler-empty">Add topics to start building a rolling revision history.</div>';
+    }
+  }
+
+  function renderTopicSubjectOptions() {
+    if (!el.topicSubject) return;
+    const selected = el.topicSubject.value;
+    el.topicSubject.innerHTML = '<option value="">Choose a subject</option>' +
+      state.subjects.map((subject) =>
+        '<option value="' + escapeHtml(subject.id) + '">' +
+        escapeHtml([subject.name || subject.key, subject.level].filter(Boolean).join(" · ")) +
+        '</option>'
+      ).join("");
+    if (state.subjects.some((subject) => subject.id === selected)) el.topicSubject.value = selected;
+    else if (state.selectedSubjectId && state.subjects.some((subject) => subject.id === state.selectedSubjectId)) el.topicSubject.value = state.selectedSubjectId;
+    else if (state.subjects.length === 1) el.topicSubject.value = state.subjects[0].id;
+  }
+
+  async function addTopicFromForm() {
+    const title = String(el.topicTitle?.value || "").trim();
+    const subjectId = String(el.topicSubject?.value || "");
+    if (!subjectId || !title) {
+      setStatus("Choose a subject and enter a topic name.", true);
+      return;
+    }
+    const topic = await saveTopic({
+      subjectId,
+      title,
+      weakness: Boolean(el.topicWeakness?.checked),
+      priority: el.topicWeakness?.checked ? 4 : 3
+    });
+    state.topics = await getAllTopics();
+    if (el.topicTitle) el.topicTitle.value = "";
+    if (el.topicWeakness) el.topicWeakness.checked = false;
+    renderTopicPanel();
+    setStatus('Added "' + topic.title + '" to your topics.');
+  }
+
+  async function recordTopicRevisionFromAction(topicId) {
+    const event = await recordTopicRevision(topicId);
+    state.topicRevisionEvents = [...state.topicRevisionEvents, event];
+    renderTopicPanel();
+    setStatus("Revision recorded. This confirms activity, not mastery.");
+  }
+
   function renderSubjects() {
     if (!el.subject) return;
     el.subject.innerHTML = [
@@ -768,12 +864,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   async function loadData() {
     const [
-      subjects, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
+      subjects, topics, topicRevisionEvents, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
       questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
       learningTargetPrerequisites, assessments,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
+      typeof getAllTopics === "function" ? getAllTopics() : Promise.resolve([]),
+      typeof getAllTopicRevisionEvents === "function" ? getAllTopicRevisionEvents() : Promise.resolve([]),
       getAllCards(),
       getAllNodes(),
       typeof getAllDecks === "function" ? getAllDecks() : Promise.resolve([]),
@@ -798,6 +896,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
     ]);
     state.subjects = subjects || [];
+    state.topics = topics || [];
+    state.topicRevisionEvents = topicRevisionEvents || [];
     state.cards = cards || [];
     state.nodes = nodes || [];
     state.decks = decks || [];
@@ -841,6 +941,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
+    renderTopicSubjectOptions();
+    renderTopicPanel();
     renderAssessmentCalendar();
     renderSchedulerAvailability();
     if (el.availabilityWeekday && !el.availabilityWeekday.value) {
@@ -3882,11 +3984,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         await refreshEvidenceAndSessions();
         setStatus("Session stopped. Unfinished work has been preserved as future obligations.");
       }
+      if (action === "record-topic-revision") {
+        await recordTopicRevisionFromAction(String(button.dataset.topicId || ""));
+        return;
+      }
+      if (action === "archive-topic") {
+        await archiveTopic(String(button.dataset.topicId || ""));
+        state.topics = await getAllTopics();
+        renderTopicPanel();
+        setStatus("Topic archived. Its revision history has been preserved.");
+        return;
+      }
       if (action === "record-first-pass") await recordCurrentFirstPass();
       if (action === "record-repair") await recordCurrentRepair();
     } catch (error) {
       setStatus(error.message || "Scheduler could not complete that action.", true);
     }
+  });
+
+  el.topicSubject?.addEventListener("change", () => renderTopicPanel());
+  el.topicAdd?.addEventListener("click", async () => {
+    try { await addTopicFromForm(); }
+    catch (error) { setStatus(error.message || "Topic could not be added.", true); }
   });
 
   el.subject?.addEventListener("change", async () => {
