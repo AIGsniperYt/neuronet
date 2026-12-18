@@ -694,6 +694,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (el.topicTitle) el.topicTitle.value = "";
     if (el.topicWeakness) el.topicWeakness.checked = false;
     renderTopicPanel();
+    renderAssessmentCalendar();
     setStatus('Added "' + topic.title + '" to your topics.');
   }
 
