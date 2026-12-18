@@ -118,15 +118,6 @@ export async function run() {
   });
 
   check("Memory candidates keep the caller's ordering rationale and priority", () => {
-    const assessment = createAssessmentRecord({
-      id: "biology-mock",
-      subjectId: "biology",
-      title: "Biology mock",
-      assessmentDate: "2026-12-25",
-      status: "active",
-      targetIds: [target.id],
-      provenance: { confirmed: true, sourceType: "learner-confirmed" }
-    }, { now: 5000 });
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [{
         id: "weak-card",
@@ -312,6 +303,15 @@ export async function run() {
         dimension: "application"
       }, { now: 3 })
     ];
+    const assessment = createAssessmentRecord({
+      id: "biology-mock",
+      subjectId: "biology",
+      title: "Biology mock",
+      assessmentDate: "2026-12-25",
+      status: "active",
+      targetIds: [target.id],
+      provenance: { confirmed: true, sourceType: "learner-confirmed" }
+    }, { now: 5000 });
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [
         {
