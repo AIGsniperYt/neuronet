@@ -501,6 +501,12 @@ function actionSpecificPriorityFactors(decision, action, weights = {}) {
     applicationCoverageGap: action.fit === "build-application-evidence"
   };
   const factors = decision.factors.map((factor) => {
+    // These signals describe the target itself, not whether one particular
+    // linked practice action matches an action-specific condition. Preserve
+    // their contribution for every candidate linked to that target.
+    if (!Object.prototype.hasOwnProperty.call(matches, factor.name)) {
+      return { ...factor };
+    }
     const matched = matches[factor.name] === true;
     const weight = Number(weights[factor.name] ?? factor.weight) || 0;
     return {
