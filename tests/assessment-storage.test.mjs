@@ -100,8 +100,8 @@ test("assessment subject and target endpoints are validated", async () => {
   await assert.rejects(db.saveAssessment(assessment({ targetIds: ["missing-target"] })), /existing learning targets in the same subject/);
 });
 
-test("assessment Topic endpoints must exist, be active and belong to the same subject", async () => {
-  await assert.rejects(db.saveAssessment(assessment({ topicIds: ["missing-topic"] })), /must reference active Topics in the same subject/);
+test("assessment Topic endpoints must exist and belong to the same subject while archived history remains valid", async () => {
+  await assert.rejects(db.saveAssessment(assessment({ topicIds: ["missing-topic"] })), /must reference existing Topics in the same subject/);
   await assert.rejects(db.saveAssessment(assessment({ topicIds: ["topic-membranes"], subjectId: "missing-subject" })), /subject that does not exist/);
   await db.saveTopic({
     id: "archived-topic",
@@ -109,7 +109,8 @@ test("assessment Topic endpoints must exist, be active and belong to the same su
     title: "Archived",
     status: "archived"
   });
-  await assert.rejects(db.saveAssessment(assessment({ topicIds: ["archived-topic"] })), /must reference active Topics in the same subject/);
+  const saved = await db.saveAssessment(assessment({ topicIds: ["archived-topic"] }));
+  assert.deepEqual(saved.topicIds, ["archived-topic"]);
 });
 
 test("assessment date and official provenance are validated", async () => {
