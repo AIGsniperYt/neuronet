@@ -166,11 +166,12 @@ function seededRandom(seed) {
   };
 }
 
-function buildKnownExponentialSimulation({
+function buildKnownSurvivalSimulation({
   subjectId,
   targetCount = 12,
   attemptsPerTarget = 14,
   halfLifeForTarget,
+  shapeForTarget = () => 1,
   seed = 20261218
 }) {
   const random = seededRandom(seed);
@@ -180,7 +181,11 @@ function buildKnownExponentialSimulation({
 
   for (let targetIndex = 0; targetIndex < targetCount; targetIndex += 1) {
     const targetId = subjectId + "-target-" + targetIndex;
-    const halfLifeMs = halfLifeForTarget(targetIndex) * DAY_MS;
+    const halfLifeDays = halfLifeForTarget(targetIndex);
+    const shape = Number(shapeForTarget(targetIndex));
+    if (!Number.isFinite(shape) || shape <= 0) throw new RangeError("Weibull shape must be positive.");
+    const halfLifeMs = halfLifeDays * DAY_MS;
+    const scaleMs = halfLifeMs / Math.pow(Math.LN2, 1 / shape);
     let lastAttemptAt = Math.round(targetIndex * 0.01 * DAY_MS) + 1000;
     let lastConfidentAt = lastAttemptAt;
     evidence.push(makeEvidence(
@@ -195,7 +200,7 @@ function buildKnownExponentialSimulation({
       const gapDays = reviewGapsDays[Math.floor(random() * reviewGapsDays.length)];
       const occurredAt = lastAttemptAt + Math.round(gapDays * DAY_MS);
       const elapsedMs = occurredAt - lastConfidentAt;
-      const trueRecallProbability = Math.exp(-Math.LN2 * elapsedMs / halfLifeMs);
+      const trueRecallProbability = Math.exp(-Math.pow(elapsedMs / scaleMs, shape));
       const grade = random() < trueRecallProbability ? "easy" : "didnt_know";
       const event = makeEvidence(
         subjectId + "-attempt-" + targetIndex + "-" + attemptIndex,
@@ -205,7 +210,7 @@ function buildKnownExponentialSimulation({
         subjectId
       );
       evidence.push(event);
-      forecastEvents.push({ ...event, trueHalfLifeDays: halfLifeForTarget(targetIndex) });
+      forecastEvents.push({ ...event, trueHalfLifeDays: halfLifeDays, trueShape: shape });
       if (grade === "easy") lastConfidentAt = occurredAt;
       lastAttemptAt = occurredAt;
     }
@@ -220,7 +225,7 @@ function buildKnownExponentialSimulation({
   return { evidence, forecastEvents };
 }
 
-function evaluateKnownExponentialSimulation(fixture, subjectId) {
+function evaluateKnownSurvivalSimulation(fixture, subjectId) {
   const paired = [];
   let availableForecasts = 0;
   let leakageChecks = 0;
@@ -331,21 +336,39 @@ export function runRetentionPredictionBenchmark() {
   const empiricalMetrics = summarize(paired, "empirical");
   const coverage = fixture.forecastEvents.length ? availableForecasts / fixture.forecastEvents.length : 0;
 
-  const homogeneousSimulation = evaluateKnownExponentialSimulation(
-    buildKnownExponentialSimulation({
+  const homogeneousSimulation = evaluateKnownSurvivalSimulation(
+    buildKnownSurvivalSimulation({
       subjectId: "known-exponential-homogeneous",
       halfLifeForTarget: () => 3,
       seed: 20261218
     }),
     "known-exponential-homogeneous"
   );
-  const heterogeneousSimulation = evaluateKnownExponentialSimulation(
-    buildKnownExponentialSimulation({
+  const heterogeneousSimulation = evaluateKnownSurvivalSimulation(
+    buildKnownSurvivalSimulation({
       subjectId: "known-exponential-heterogeneous",
       halfLifeForTarget: (index) => [1, 2, 4, 8][index % 4],
       seed: 20261219
     }),
     "known-exponential-heterogeneous"
+  );
+  const decreasingHazardSimulation = evaluateKnownSurvivalSimulation(
+    buildKnownSurvivalSimulation({
+      subjectId: "known-weibull-decreasing-hazard",
+      halfLifeForTarget: () => 3,
+      shapeForTarget: () => 0.65,
+      seed: 20261220
+    }),
+    "known-weibull-decreasing-hazard"
+  );
+  const increasingHazardSimulation = evaluateKnownSurvivalSimulation(
+    buildKnownSurvivalSimulation({
+      subjectId: "known-weibull-increasing-hazard",
+      halfLifeForTarget: () => 3,
+      shapeForTarget: () => 1.6,
+      seed: 20261221
+    }),
+    "known-weibull-increasing-hazard"
   );
 
   console.log("[BENCHMARK] known exponential, homogeneous 3-day half-life: " +
@@ -368,6 +391,19 @@ export function runRetentionPredictionBenchmark() {
     [heterogeneousSimulation.modelMetrics.meanAbsoluteError,
       heterogeneousSimulation.fixedMetrics.meanAbsoluteError,
       heterogeneousSimulation.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
+  for (const [label, result] of [
+    ["known Weibull decreasing hazard (shape 0.65)", decreasingHazardSimulation],
+    ["known Weibull increasing hazard (shape 1.6)", increasingHazardSimulation]
+  ]) {
+    console.log("[BENCHMARK] " + label + ": " +
+      result.paired.length + "/" + result.forecastCount + " paired; coverage " +
+      (result.coverage * 100).toFixed(1) + "%; Brier model/fixed/empirical " +
+      [result.modelMetrics.brier, result.fixedMetrics.brier,
+        result.empiricalMetrics.brier].map(formatMetric).join("/") +
+      "; MAE " +
+      [result.modelMetrics.meanAbsoluteError, result.fixedMetrics.meanAbsoluteError,
+        result.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
+  }
 
   check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
     assert.equal(leakageChecks, fixture.forecastEvents.length);
@@ -392,7 +428,7 @@ export function runRetentionPredictionBenchmark() {
   });
 
   check("known exponential simulations provide time-ordered, paired baseline comparisons", () => {
-    for (const result of [homogeneousSimulation, heterogeneousSimulation]) {
+    for (const result of [homogeneousSimulation, heterogeneousSimulation, decreasingHazardSimulation, increasingHazardSimulation]) {
       assert.equal(result.leakageChecks, result.forecastCount);
       assert.ok(result.paired.length >= 60);
       assert.ok(result.coverage > 0.5);
