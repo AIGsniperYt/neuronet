@@ -1522,12 +1522,17 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
           )[0];
           const decisions = latest?.dayPlans?.[0]?.targetPriority?.decisions || [];
           const target = decisions.find((item) => item.targetId === "prerequisite-eligible");
+          const retentionDecision = revisions.flatMap((revision) =>
+            (revision.dayPlans || []).flatMap((day) => day.memoryRetentionDecisions || [])
+          ).find((decision) => decision.itemId === "prerequisite-shared-card");
           return {
             assessmentCount: assessments.length,
             targetIds: assessments[0]?.targetIds || [],
             sourceWatermarkCount: latest?.sourceWatermarks?.sources?.find((item) => item.store === "assessments")?.recordCount ?? null,
             urgency: target?.assessmentSignal?.urgency ?? null,
-            assessmentReason: target?.assessmentSignal?.reason || null
+            assessmentReason: target?.assessmentSignal?.reason || null,
+            retentionDecision: retentionDecision || null,
+            retentionPolicyVersion: latest?.policyVersions?.memoryRetentionRiskPriority ?? null
           };
         }"""
     )
@@ -1536,6 +1541,9 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     assert assessment_evidence["sourceWatermarkCount"] == 1, assessment_evidence
     assert assessment_evidence["urgency"] > 0, assessment_evidence
     assert "14 days away" in assessment_evidence["assessmentReason"], assessment_evidence
+    assert assessment_evidence["retentionDecision"] is not None, assessment_evidence
+    assert assessment_evidence["retentionDecision"]["doesNotModifyLiveMemorySrs"] is True, assessment_evidence
+    assert assessment_evidence["retentionPolicyVersion"] == 1, assessment_evidence
 
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
