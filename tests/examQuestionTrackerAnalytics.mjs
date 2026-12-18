@@ -228,6 +228,46 @@ check("criterion diagnostics aggregate only explicitly recorded outcomes against
   assert.equal(rows.some((item) => item.id === "orphan" || item.id === "not-applicable"), false);
 });
 
+check("lost-mark reason diagnostics count learner-selected codes without inferring missing causes", () => {
+  const diagnostic = buildExamQuestionTrackerAnalytics({
+    questions: [{
+      id: "lost-reason-q",
+      prompt: "Calculate the result",
+      status: "active",
+      context: { subjectId: "chemistry", topicIds: ["calculations"] }
+    }],
+    attempts: [
+      {
+        id: "lost-a1", occurredAt: 100, questionVersion: 1,
+        target: { kind: "exam-question", id: "lost-reason-q" },
+        outcome: { awardedMarks: 2, availableMarks: 4 },
+        parts: [{
+          partId: "a",
+          lostMarkReasonCodes: ["K", "M"],
+          lostMarkReasonNote: "Forgot unit conversion."
+        }]
+      },
+      {
+        id: "lost-a2", occurredAt: 200, questionVersion: 1,
+        target: { kind: "exam-question", id: "lost-reason-q" },
+        outcome: { awardedMarks: 3, availableMarks: 4 },
+        parts: [{ partId: "a", lostMarkReasonCodes: ["M", "Q"] }]
+      },
+      {
+        id: "lost-a3", occurredAt: 300, questionVersion: 1,
+        target: { kind: "exam-question", id: "lost-reason-q" },
+        outcome: { awardedMarks: 4, availableMarks: 4 }
+      }
+    ]
+  });
+  const rows = diagnostic.questions[0].lostMarkReasonDiagnostics;
+  assert.deepEqual(rows, [
+    { code: "M", label: "Calculation, units or conversions", occurrences: 2, attemptCount: 2 },
+    { code: "K", label: "Knowledge gap", occurrences: 1, attemptCount: 1 },
+    { code: "Q", label: "Misread the question", occurrences: 1, attemptCount: 1 }
+  ]);
+});
+
 console.log("\nExam question Tracker analytics tests: " + passed + " passed, " + failed + " failed.");
 return { passed, failed };
 }
