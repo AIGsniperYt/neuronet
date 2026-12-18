@@ -146,6 +146,7 @@ async def main():
             questions = await page.locator("#trackerQuestionRows").inner_text()
             criteria = await page.locator("#trackerQuestionCriteria").inner_text()
             lost_reasons = await page.locator("#trackerQuestionLostReasons").inner_text()
+            lost_reason_summary = await page.locator("#trackerQuestionLostReasonSummary").inner_text()
 
             assert "2 / 3 (67%)" in overview, overview
             assert "4" in overview, overview
@@ -164,6 +165,8 @@ async def main():
             assert "Calculation, units or conversions" in lost_reasons, lost_reasons
             assert "Knowledge gap" in lost_reasons, lost_reasons
             assert "Selections" in lost_reasons, lost_reasons
+            assert "Calculation, units or conversions" in lost_reason_summary, lost_reason_summary
+            assert "Knowledge gap" in lost_reason_summary, lost_reason_summary
             assert not errors, errors
 
             print("tracker_question_analytics.py: PASS")
