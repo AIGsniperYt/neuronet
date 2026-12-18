@@ -487,3 +487,12 @@ Remaining gaps are not the original flat-task design: direct storage/reopen/outb
 - The criterion editor now preserves empty draft rows while adding more criteria; ordinary persistence still omits blank criteria. The browser test explicitly opens the correction disclosure before editing.
 - The first two reruns failed at those precise points. A new exact-head workflow is running; do not mark PR #66 validated until the full browser workflow passes.
 
+## 18 December 2026 — retention calibration reaches Memory priority (verified)
+
+- Added a cross-policy regression scenario: repeated Memory retrieval outcomes pass through the retention session adapter, update the target-local interval multiplier, and feed the calibrated forecast into Memory candidate priority. The test verifies that the calibrated forecast lowers predicted recall, increases retention-risk contribution and priority relative to the uncalibrated baseline, while leaving live SRS scheduling untouched.
+- The first run exposed an incorrect test assumption: the adapter evaluates its actual saved forecast, not the fixture's nominal probability. The assertion now compares the observed error against the prediction that was actually evaluated. No production behavior was changed to satisfy the test.
+- Exact integration head: `27a0082dcaa73c1500823f9f0102eb538e8142fe`.
+- Frontend/browser workflow [#50328074435](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074435): **1,477 assertions passed, 0 failed**; IndexedDB recovery/cross-tab and all configured real-browser acceptance journeys passed.
+- Qt desktop build [#50328074394](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074394): passed. Qt Debian packages [#50328074419](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074419): Ubuntu 24.04 and 26.04 build, install and native Scheduler-navigation smoke tests passed.
+- Important model limitation remains: the synthetic rolling-origin benchmark still shows the experimental exponential predictor behind the fixed three-day and empirical pooled baselines on Brier score and MAE. Keep it provisional and explainable; do not treat it as validated personal prediction or modify live SRS dates.
+- PR #76 remains draft/unmerged. PR #24 and backend PR #10 remain separate release vehicles. No merge, deployment, main-branch change, live cloud round-trip or data migration has been performed.
