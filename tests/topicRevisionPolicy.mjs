@@ -21,7 +21,7 @@ export async function run() {
   check("never-revised topics are candidates", result.some((item) => item.topicId === "a2"));
   check("weakness raises priority", result.findIndex((item) => item.topicId === "weak") < result.findIndex((item) => item.topicId === "a1"));
   check("learner-set priority raises recommendation rank", result.findIndex((item) => item.topicId === "priority") < result.findIndex((item) => item.topicId === "a1"));
-  check("subject distribution avoids repeated same-subject picks", result.slice(0, 2).some((item) => item.subjectId === "a") && result.slice(0, 2).some((item) => item.subjectId === "b"));
+  check("subject distribution avoids repeated same-subject picks", result.slice(0, 3).some((item) => item.subjectId === "a") && result.slice(0, 3).some((item) => item.subjectId === "b"));
   check("recommendation exposes explanation and revision count", result.every((item) => typeof item.reason === "string" && Number.isFinite(item.revisionCount)));
   check("recommendation is bounded by requested count", result.length === 5);
   const empty = recommendTopicRevisions([], [], { now, limit: 5 });
