@@ -52,6 +52,7 @@ export function initTrackerTool(deps, context = {}) {
     questionTopics: $("trackerQuestionTopics"),
     questionRows: $("trackerQuestionRows"),
     questionCriteria: $("trackerQuestionCriteria"),
+    questionLostReasons: $("trackerQuestionLostReasons"),
 
     modal: $("trackerModal"),
     modalOverlay: $("trackerModalOverlay"),
@@ -2489,6 +2490,17 @@ async function loadSubjectCatalogues() {
     );
     appendAnalyticsTable(el.questionCriteria,
       ["Question", "Mark-scheme criterion", "Category", "Version", "Judged", "Achieved", "Missed", "Partial", "Uncertain", "Criterion marks"], criterionRows);
+    const lostReasonRows = analytics.questions.flatMap((question) =>
+      (question.lostMarkReasonDiagnostics || []).map((reason) => [
+        questionTitleById.get(question.questionId) || question.questionId,
+        reason.code,
+        reason.label,
+        reason.occurrences,
+        reason.attemptCount
+      ])
+    );
+    appendAnalyticsTable(el.questionLostReasons,
+      ["Question", "Code", "Reason", "Selections", "Attempts"], lostReasonRows);
   }
 
   // ---- export / import ----
