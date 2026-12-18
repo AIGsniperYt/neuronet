@@ -22,17 +22,19 @@ export async function run() {
   eq("schema version is 16", SCHEMA_VERSION, 16);
 
   const minimal = assertCurrentDataset({ schemaVersion: 16 });
-  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "learningSessions", "schedulerPlanRevisions", "learningTargets", "learningTargetLinks"].every((key) => Array.isArray(minimal[key])));
+  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions", "learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].every((key) => Array.isArray(minimal[key])));
   eq("commitments defaults to empty", minimal.commitments, []);
   eq("journals defaults to empty", minimal.journals, []);
   eq("learnerProfiles defaults to empty", minimal.learnerProfiles, []);
   eq("learningEvidence defaults to empty", minimal.learningEvidence, []);
   eq("examQuestions default to empty", minimal.examQuestions, []);
   eq("examQuestionAttempts default to empty", minimal.examQuestionAttempts, []);
+  eq("examQuestionMarkingRevisions default to empty", minimal.examQuestionMarkingRevisions, []);
   eq("learningSessions default to empty", minimal.learningSessions, []);
   eq("schedulerPlanRevisions default to empty", minimal.schedulerPlanRevisions, []);
   eq("learningTargets default to empty", minimal.learningTargets, []);
   eq("learningTargetLinks default to empty", minimal.learningTargetLinks, []);
+  eq("learningTargetPrerequisites default to empty", minimal.learningTargetPrerequisites, []);
 
   const withCommitments = assertCurrentDataset({
     schemaVersion: 16,
@@ -55,13 +57,17 @@ export async function run() {
   });
   eq("exam questions are preserved", withExamData.examQuestions.length, 1);
   eq("exam question attempts are preserved", withExamData.examQuestionAttempts.length, 1);
+  const withMarkingRevisions = assertCurrentDataset({ schemaVersion: 16, examQuestionMarkingRevisions: [{ id: "mark-revision-1", attemptId: "attempt-q1", awardedMarks: 4 }] });
+  eq("exam question marking revisions are preserved", withMarkingRevisions.examQuestionMarkingRevisions.length, 1);
   const withSharedTargets = assertCurrentDataset({
     schemaVersion: 16,
     learningTargets: [{ id: "biology:osmosis", subjectId: "biology", kind: "concept", title: "Osmosis" }],
-    learningTargetLinks: [{ id: "link-1", targetId: "biology:osmosis", practiceItem: { kind: "exam-question", id: "q1" } }]
+    learningTargetLinks: [{ id: "link-1", targetId: "biology:osmosis", practiceItem: { kind: "exam-question", id: "q1" } }],
+    learningTargetPrerequisites: [{ id: "prerequisite-1", subjectId: "biology", prerequisiteTargetId: "biology:foundation", dependentTargetId: "biology:osmosis" }]
   });
   eq("learning targets are preserved", withSharedTargets.learningTargets.length, 1);
   eq("learning-target links are preserved", withSharedTargets.learningTargetLinks.length, 1);
+  eq("learning-target prerequisites are preserved", withSharedTargets.learningTargetPrerequisites.length, 1);
   const withSchedulerRevisions = assertCurrentDataset({ schemaVersion: 16, schedulerPlanRevisions: [{ id: "revision-1", revisionNumber: 1 }] });
   eq("Scheduler plan revisions are preserved", withSchedulerRevisions.schedulerPlanRevisions.length, 1);
 
@@ -75,6 +81,7 @@ export async function run() {
   throws("non-array learningSessions are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningSessions: {} }));
   throws("non-array learningTargets are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargets: {} }));
   throws("non-array learningTargetLinks are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargetLinks: {} }));
+  throws("non-array learningTargetPrerequisites are rejected", () => assertCurrentDataset({ schemaVersion: 16, learningTargetPrerequisites: {} }));
   throws("non-array schedulerPlanRevisions are rejected", () => assertCurrentDataset({ schemaVersion: 16, schedulerPlanRevisions: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
 
