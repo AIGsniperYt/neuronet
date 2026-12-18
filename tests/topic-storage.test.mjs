@@ -23,7 +23,7 @@ test.before(async () => {
   await db.addSubject("Biology");
 });
 test.after(() => db.closeDB());
-test.beforeEach(() => { events.length = 0; });
+test.beforeEach(async () => { await db.clearTopicData(); events.length = 0; });
 
 test("topics are subject-owned canonical records and sync as account data", async () => {
   const subject = (await db.getAllSubjects())[0];
