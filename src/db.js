@@ -333,7 +333,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
   "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",
-  "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event",
+  "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event", "delete-topic-revision-event",
   "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
   "sync-conflict-resolved"
 ]);
@@ -6808,33 +6808,139 @@ export async function recordTopicRevision(topicId, details = {}) {
 }
 
 export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}) {
-  const normalizedTopics = [];
-  const ids = new Set();
-  for (const input of topics) {
-    const topic = normalizeTopic(input, { now: Number(input?.createdAt) || 0 });
-    if (ids.has(topic.id)) throw new Error("Topic backup contains duplicate IDs.");
-    ids.add(topic.id);
-    normalizedTopics.push(topic);
+  let topicRows;
+  let eventRows;
+  try {
+    topicRows = uniqueRecordsById(
+      topics,
+      (record) => {
+        if (!record?.id) throw new Error("Topic backup records must have stable IDs.");
+        return normalizeTopic(record, { now: Number(record?.createdAt) || 0 });
+      },
+      "topic"
+    );
+    eventRows = uniqueRecordsById(
+      revisionEvents,
+      (record) => {
+        if (!record?.id) throw new Error("Topic revision backup records must have stable IDs.");
+        return createTopicRevisionEvent(record, { now: Number(record?.createdAt) || 0 });
+      },
+      "topic revision event"
+    );
+    const topicIds = new Set(topicRows.map((topic) => topic.id));
+    for (const event of eventRows) {
+      if (!topicIds.has(event.topicId)) {
+        throw new Error("Topic revision " + event.id + " references a missing topic.");
+      }
+    }
+  } catch (error) {
+    return Promise.reject(error);
   }
-  const subjectIds = new Set((await getAllSubjects()).map((subject) => subject.id));
-  for (const topic of normalizedTopics) {
-    if (!subjectIds.has(topic.subjectId)) throw new Error("Topic " + topic.id + " references a missing subject.");
-  }
-  const events = [];
-  const eventIds = new Set();
-  for (const input of revisionEvents) {
-    const event = createTopicRevisionEvent(input, { now: Number(input?.createdAt) || 0 });
-    if (eventIds.has(event.id)) throw new Error("Topic revision backup contains duplicate event IDs.");
-    if (!ids.has(event.topicId)) throw new Error("Topic revision " + event.id + " references a missing topic.");
-    // subjectId records the subject at the time of revision. It intentionally
-    // remains historical if a topic is later moved during a subject merge.
-    eventIds.add(event.id);
-    events.push(event);
-  }
-  await clearTopicData();
-  await writeRows("topics", normalizedTopics);
-  await writeRows("topicRevisionEvents", events);
-  return { topics: normalizedTopics.length, revisionEvents: events.length };
+
+  return (async () => {
+    const subjectIds = new Set((await getAllSubjects()).map((subject) => subject.id));
+    for (const topic of topicRows) {
+      if (!subjectIds.has(topic.subjectId)) {
+        throw new Error("Topic " + topic.id + " references a missing subject.");
+      }
+    }
+
+    return new Promise((resolve, reject) => {
+      if (!db || !db.objectStoreNames.contains("topics") ||
+          !db.objectStoreNames.contains("topicRevisionEvents")) {
+        return reject(new Error("Topic backup storage is unavailable."));
+      }
+      const tx = mutationTransaction(["topics", "topicRevisionEvents"]);
+      const topicStore = tx.objectStore("topics");
+      const eventStore = tx.objectStore("topicRevisionEvents");
+      const topicRead = topicStore.getAll();
+      const eventRead = eventStore.getAll();
+      let topicsReady = false;
+      let eventsReady = false;
+      let failure = null;
+      const changedTopicIds = [];
+      const deletedTopicIds = [];
+      const changedEventIds = [];
+      const deletedEventIds = [];
+
+      const reconcile = () => {
+        if (!topicsReady || !eventsReady || failure) return;
+        const existingTopics = new Map((topicRead.result || []).map((row) => [row.id, row]));
+        const existingEvents = new Map((eventRead.result || []).map((row) => [row.id, row]));
+        const nextTopics = new Map(topicRows.map((row) => [row.id, row]));
+        const nextEvents = new Map(eventRows.map((row) => [row.id, row]));
+
+        for (const [id] of existingEvents) {
+          if (nextEvents.has(id)) continue;
+          eventStore.delete(id);
+          queueSyncDelete(tx, "topicRevisionEvents", id);
+          deletedEventIds.push(id);
+        }
+        for (const [id, row] of nextEvents) {
+          const previous = existingEvents.get(id);
+          if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+          eventStore.put(row);
+          queueSyncUpsert(tx, "topicRevisionEvents", row);
+          changedEventIds.push(id);
+        }
+        for (const [id] of existingTopics) {
+          if (nextTopics.has(id)) continue;
+          topicStore.delete(id);
+          queueSyncDelete(tx, "topics", id);
+          deletedTopicIds.push(id);
+        }
+        for (const [id, row] of nextTopics) {
+          const previous = existingTopics.get(id);
+          if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+          topicStore.put(row);
+          queueSyncUpsert(tx, "topics", row);
+          changedTopicIds.push(id);
+        }
+      };
+
+      topicRead.onsuccess = () => { topicsReady = true; reconcile(); };
+      eventRead.onsuccess = () => { eventsReady = true; reconcile(); };
+      topicRead.onerror = () => {
+        failure = topicRead.error || new Error("Unable to inspect existing topics.");
+        try { tx.abort(); } catch {}
+      };
+      eventRead.onerror = () => {
+        failure = eventRead.error || new Error("Unable to inspect existing topic revision history.");
+        try { tx.abort(); } catch {}
+      };
+
+      tx.oncomplete = () => {
+        if (changedTopicIds.length) emitDBChange({
+          type: "bulk-upsert-topic",
+          store: "topics",
+          ids: [...new Set(changedTopicIds)]
+        });
+        if (deletedTopicIds.length) emitDBChange({
+          type: "delete-topic",
+          store: "topics",
+          ids: [...new Set(deletedTopicIds)]
+        });
+        if (changedEventIds.length) emitDBChange({
+          type: "bulk-upsert-topic-revision-event",
+          store: "topicRevisionEvents",
+          ids: [...new Set(changedEventIds)]
+        });
+        if (deletedEventIds.length) emitDBChange({
+          type: "delete-topic-revision-event",
+          store: "topicRevisionEvents",
+          ids: [...new Set(deletedEventIds)]
+        });
+        resolve({
+          topics: topicRows.length,
+          revisionEvents: eventRows.length,
+          changedTopicCount: new Set(changedTopicIds).size,
+          changedRevisionEventCount: new Set(changedEventIds).size
+        });
+      };
+      tx.onerror = () => reject(failure || tx.error);
+      tx.onabort = () => reject(failure || tx.error || new Error("Topic backup replacement was aborted."));
+    });
+  })();
 }
 
 async function moveTopicsForSubjectMerge(sourceSubjectId, targetSubjectId) {
