@@ -22,7 +22,7 @@ Criteria are part of the question's versioned assessment content. Editing criter
 
 An attempt may record one of: achieved, missed, partial, uncertain, or not applicable. Absence of an outcome means **not recorded**, not missed. Partial outcomes require an explicit awarded/available mark pair. A reason or interpretation note is optional.
 
-Criterion outcomes are immutable attempt evidence pinned to the exact question content version. The overall question mark remains separately entered by the learner and is authoritative; criterion marks are diagnostic detail, not an automatic replacement or sum.
+Criterion outcomes are immutable attempt evidence pinned to the exact question content version. The overall question mark remains separately entered by the learner and is authoritative; criterion marks are diagnostic detail, not an automatic replacement or sum. The system does not attempt to infer the semantic value, difficulty or awardability of a mark from the answer or mark-scheme wording.
 
 The database validates that each criterion outcome references a criterion in the attempt's pinned question version and that any criterion mark denominator matches that definition. Backup replacement applies the same validation.
 
@@ -34,4 +34,4 @@ The database validates that the referenced attempt exists, the question/version 
 
 ## Current boundary
 
-This implementation provides optional criterion authoring, versioned storage, per-attempt criterion outcomes, append-only overall-mark corrections and version-correct history display. It deliberately does not parse or auto-convert raw mark schemes, infer criterion outcomes, automatically enforce alternative/conditional group scoring, or revise criterion-level outcomes after an attempt. Human marking remains authoritative.
+This implementation provides optional criterion authoring, versioned storage, per-attempt criterion outcomes, append-only overall-mark corrections and version-correct history display. It also provides a learner-selected lost-mark reason taxonomy (K/C/M/A/P/Q/T) at question-part level, with optional explanatory notes and Tracker frequency summaries. It deliberately does not parse or auto-convert raw mark schemes, infer criterion outcomes, automatically enforce alternative/conditional group scoring, or revise criterion-level outcomes after an attempt. Human marking remains authoritative.
