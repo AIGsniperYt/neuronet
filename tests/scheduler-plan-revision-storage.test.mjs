@@ -25,7 +25,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 28);
+assert.equal(db.DB_VERSION, 29);
 
 function revision(revisionNumber, overrides = {}) {
   return {
