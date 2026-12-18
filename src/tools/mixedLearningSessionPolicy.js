@@ -5,7 +5,10 @@
 
 import { resolveDailyStudyBudget, buildMicroSessionPlan } from "./microSessionPolicy.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
-import { buildMemoryReviewCandidates } from "./memoryCandidatePolicy.js";
+import {
+  buildMemoryReviewCandidates,
+  MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
+} from "./memoryCandidatePolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
 import { resolveLearningTargetPriorities } from "./learningTargetPriorityPolicy.js";
 import { orderLearningCandidatesForCoverageBreadth } from "./learningCoverageBreadthPolicy.js";
@@ -926,6 +929,9 @@ export function buildMixedLearningSessionPlan({
   memoryEtaHistory = [],
   memoryDurationEstimateByItemId = {},
   memoryEvidence = [],
+  memoryRetentionCalibrationStates = null,
+  memoryRetentionRiskWeight = 0,
+  memoryRetentionPredictorOptions = {},
   additionalMemoryCandidates = [],
   allMemoryCards = null,
   allMemoryAnalyses = null,
@@ -976,7 +982,10 @@ export function buildMixedLearningSessionPlan({
         userProfile: memoryUserProfile,
         etaHistory: memoryEtaHistory,
         durationEstimateByItemId: memoryDurationEstimateByItemId,
-        evidence: memoryEvidence
+        evidence: memoryEvidence,
+        retentionCalibrationStates: memoryRetentionCalibrationStates,
+        retentionRiskWeight: memoryRetentionRiskWeight,
+        retentionPredictorOptions: memoryRetentionPredictorOptions
       })
     : null;
   const selectedMemoryCandidates = memoryCandidates == null
@@ -1188,7 +1197,7 @@ export function buildMixedLearningSessionPlan({
   }, { memory: 0, "exam-question": 0 });
 
   return {
-    policyVersion: 7,
+    policyVersion: 8,
     priorityResolution: {
       version: 2,
       method: targetPriority ? "shared-target-action-priority" : "within-activity-percentile-fallback",
@@ -1197,6 +1206,10 @@ export function buildMixedLearningSessionPlan({
       futureObligationBonus,
       note: "The shared target/action resolver now sets the primary candidate order. Its weighted target factors rank learning targets, matching action fit resolves practice options, and the existing activity-native ranking is only a tie-breaker/fallback. Native Memory and exam scores remain separate.",
       targetPriorityPolicyVersion: targetPriority?.policyVersion ?? null,
+      memoryRetentionRiskPolicyVersion: MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION,
+      memoryRetentionRiskWeight,
+      retentionForecastCandidateCount: memorySelection?.counts?.retentionForecastCandidates ?? 0,
+      retentionAdjustedCandidateCount: memorySelection?.counts?.retentionAdjustedCandidates ?? 0,
       targetPriorityAffectsOrdering: targetPriority?.affectsSessionOrdering === true,
       targetLinkedCandidateCount: targetPriority?.linkedCandidateCount ?? 0,
       targetLifecyclePolicyVersion: targetLifecycleShadow?.policyVersion ?? null,
