@@ -638,7 +638,7 @@ export async function initLearningTargetsTool(deps = {}) {
       });
       el.prerequisiteConfirm.checked = false;
       await reload();
-      setStatus("Prerequisite relationship saved. Gate enforcement will take effect when Scheduler integration is complete; it does not change today's plan yet.");
+      setStatus("Prerequisite relationship saved. Confirmed gates are enforced by Scheduler; advisory relationships never block scheduling.");
     } catch (error) {
       setStatus(error?.message || "Unable to save this prerequisite relationship.", true);
     }
