@@ -1,5 +1,8 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
-import { DEFAULT_MEMORY_RETENTION_RISK_WEIGHT } from "./memoryCandidatePolicy.js";
+import {
+  DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
+  MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
+} from "./memoryCandidatePolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
 import {
@@ -2966,6 +2969,32 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       })
     } : null;
 
+    const summarizeMemoryRetentionDecisions = (sessions) => (sessions || [])
+      .flatMap((session) => session.items || [])
+      .filter((item) => item.activity === "memory" && item.decisionInputs?.retentionForecast)
+      .map((item) => {
+        const forecast = item.decisionInputs.retentionForecast;
+        return {
+          itemId: String(item.sourceId || item.targetId || item.id || ""),
+          forecastAvailable: forecast.available === true,
+          forecastReason: forecast.reason || null,
+          modelVersion: forecast.modelVersion || null,
+          predictedRecallProbability: forecast.predictedRecallProbability ?? null,
+          predictedForgettingRisk: forecast.predictedForgettingRisk ?? null,
+          intervalMultiplier: forecast.intervalMultiplier ?? 1,
+          calibrationObservationCount: forecast.calibrationObservationCount ?? 0,
+          retentionRiskContribution: item.decisionInputs.retentionRiskContribution ?? 0,
+          basePriorityScore: item.decisionInputs.basePriorityScore ?? null,
+          effectivePriorityScore: item.priorityScore ?? null,
+          lastConfidentRecallAt: forecast.lastConfidentRecallAt ?? null,
+          halfLifeMs: forecast.halfLifeMs ?? null,
+          evidenceReferences: [...(forecast.evidenceReferences || [])],
+          selectionReason: String(item.selectionReason || ""),
+          doesNotModifyLiveMemorySrs: true,
+          modelIsProvisional: true
+        };
+      });
+
     const buildRevisionManifest = (planRevisionNumber) => createSchedulerPlanRevisionManifest({
           id: planId,
           revisionNumber: planRevisionNumber,
@@ -3009,6 +3038,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               deferredItemIds: plan.deferred.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: plan.unestimated.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               targetPriority: summarizeTargetPriority(plan.targetPriority),
+              memoryRetentionDecisions: summarizeMemoryRetentionDecisions(plan.sessions),
               workload: {
                 selectedBand: plan.selectedWorkloadBand,
                 selectedTargetMs: plan.selectedWorkloadTargetMs,
@@ -3059,6 +3089,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               unestimatedItemIds: (dayPlan.unestimated || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
               targetPriority: summarizeTargetPriority(dayPlan.targetPriority),
+              memoryRetentionDecisions: summarizeMemoryRetentionDecisions(dayPlan.sessions),
               workload: {
                 selectedBand: dayPlan.selectedWorkloadBand,
                 selectedTargetMs: dayPlan.selectedWorkloadTargetMs,
@@ -3231,6 +3262,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
               retentionCalibrationHistory: 1,
+              memoryRetentionRiskPriority: MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION,
               schedulerSourceAdapters: sessionSourceSnapshot.policyVersion,
               schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
               schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
