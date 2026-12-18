@@ -109,7 +109,10 @@ export async function initLearningTargetsTool(deps = {}) {
     createKind: $("ltCreateKind"),
     createTitle: $("ltCreateTitle"),
     createDescription: $("ltCreateDescription"),
+    createImportance: $("ltCreateImportance"),
     createTags: $("ltCreateTags"),
+    selectedImportance: $("ltSelectedImportance"),
+    saveImportance: $("ltSaveImportance"),
     selectedPanel: $("ltSelectedPanel"),
     selectedTitle: $("ltSelectedTitle"),
     selectedMeta: $("ltSelectedMeta"),
@@ -485,6 +488,7 @@ export async function initLearningTargetsTool(deps = {}) {
     el.selectedTitle.textContent = target.title;
     el.selectedMeta.textContent = formatSubject(target.subjectId) + " · " + target.kind +
       (target.tags?.length ? " · " + target.tags.join(", ") : "");
+    el.selectedImportance.value = target.importance || "";
     el.archive.textContent = target.status === "archived" ? "Reactivate target" : "Archive target";
     el.archive.dataset.nextStatus = target.status === "archived" ? "active" : "archived";
     const canAddLinks = target.status === "active";
@@ -562,17 +566,34 @@ export async function initLearningTargetsTool(deps = {}) {
         kind: el.createKind.value,
         title,
         description: String(el.createDescription.value || "").trim(),
+        importance: el.createImportance.value || null,
         tags,
         status: "active"
       });
       selectedTargetId = target.id;
       el.createTitle.value = "";
       el.createDescription.value = "";
+      el.createImportance.value = "";
       el.createTags.value = "";
       await reload();
       setStatus("Learning target created.");
     } catch (error) {
       setStatus(error?.message || "Unable to create the learning target.", true);
+    }
+  });
+
+  el.saveImportance.addEventListener("click", async () => {
+    const target = getSelectedTarget();
+    if (!target) return;
+    try {
+      await saveLearningTarget({
+        ...target,
+        importance: el.selectedImportance.value || null
+      });
+      await reload();
+      setStatus("Learning-target importance updated. This is a planning preference, not a mastery judgement or deadline.");
+    } catch (error) {
+      setStatus(error?.message || "Unable to update target importance.", true);
     }
   });
 
