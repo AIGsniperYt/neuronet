@@ -215,6 +215,8 @@ jobs:
         run: python tests/browser/tracker_question_analytics.py
       - name: Exercise shared learning-target mapping in a real browser
         run: python tests/browser/learning_targets.py
+      - name: Exercise topic revision workflow in a real browser
+        run: python tests/browser/topic_revision.py
       - name: Exercise Todo checklist timing in a real browser
         run: python tests/browser/tasks_checklist.py
       - name: Exercise Scheduler revision history in a real browser
