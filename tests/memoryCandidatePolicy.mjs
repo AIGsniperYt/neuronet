@@ -144,6 +144,7 @@ export async function run() {
       context: { subjectId },
       assumptions: { contextSubjectId: subjectId, contextActionType: "retrieval" }
     });
+    previousPrediction.available = true;
 
     for (let index = 0; index < 3; index += 1) {
       const occurredAt = (12 + index) * day;
