@@ -2,8 +2,8 @@
  * Canonical, date-only assessment records.
  *
  * Assessments are distinct from Todo deadlines, availability events and study
- * sessions. Their target associations are explicit; subject membership alone
- * never implies that a target is assessed.
+ * sessions. Their Topic associations are explicit; subject membership alone
+ * never implies that a Topic is assessed. Legacy target IDs remain readable.
  */
 
 export const ASSESSMENT_RECORD_SCHEMA_VERSION = 1;
