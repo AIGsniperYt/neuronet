@@ -934,6 +934,175 @@ async def test_scheduler_replan_prompt(browser, base_url):
 
 
 
+async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
+    account_id = "browser-e2e-scheduler-exam-roundtrip"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "scheduler-exam-roundtrip@example.test",
+            "name": "Scheduler Exam Roundtrip Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    seeded = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          const question = await db.saveExamQuestion({
+            id: "scheduler-roundtrip-question",
+            prompt: "Explain how active transport moves substances against a concentration gradient.",
+            markScheme: "ATP hydrolysis supplies energy; carrier proteins change shape.",
+            totalMarks: 2,
+            captureExposure: "unseen",
+            parts: [{
+              id: "a",
+              label: "(a)",
+              prompt: "Explain the energy source.",
+              marks: 2,
+              skillIds: ["application"]
+            }],
+            context: {
+              subjectId: subject.id,
+              topicIds: ["active-transport"],
+              skillIds: ["application"]
+            }
+          });
+          await db.saveLearningTarget({
+            id: "scheduler-roundtrip-target",
+            subjectId: subject.id,
+            kind: "concept",
+            title: "Active transport",
+            status: "active"
+          });
+          await db.savePracticeTargetLink({
+            targetId: "scheduler-roundtrip-target",
+            practiceItem: { kind: "exam-question", id: question.id },
+            relationship: "assesses",
+            dimension: "application",
+            provenance: { kind: "manual" }
+          });
+          return { subjectId: subject.id, questionId: question.id };
+        }"""
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await expect(page.locator("#schedulerTool")).to_be_visible()
+    await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
+    await page.locator("#schedulerActivities").select_option("exam-only")
+    await page.locator("#schedulerExamMode").select_option("mixed")
+    await page.locator("#schedulerAvailable").fill("20")
+    await page.locator("#schedulerTarget").fill("10")
+    await page.locator("#schedulerBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await expect(page.locator("#schedulerSavedSessions [data-action='resume']").first).to_be_visible()
+    await page.locator("#schedulerSavedSessions [data-action='resume']").first.click()
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await expect(page.locator("#schedulerRunner [data-action='open-activity']")).to_be_visible()
+    await page.locator("#schedulerRunner [data-action='open-activity']").click()
+
+    await expect(page.locator("#examQuestionTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#eqReturnScheduler")).to_be_visible()
+    await expect(page.locator("#eqDetail")).to_contain_text("Explain how active transport")
+    await page.locator("#eqAttemptForm textarea[name='responseText']").fill(
+        "It moves substances against the gradient using carrier proteins."
+    )
+    await page.locator("#eqAwardedMarks").fill("0")
+    await page.locator("#eqAvailableMarks").fill("2")
+    await page.locator("#eqConfidence").select_option("0.25")
+    await page.locator("#eqAttemptForm").evaluate("(form) => form.requestSubmit()")
+    await expect(page.locator("#eqStatus")).to_contain_text("Attempt saved")
+    attempt = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const attempts = await db.getAllExamQuestionAttempts();
+          const sessions = await db.getAllLearningSessions();
+          return {
+            attempt: attempts.find((item) => item.target?.id === "scheduler-roundtrip-question") || null,
+            session: sessions.find((item) => item.items?.some((entry) =>
+              entry.id === "exam-question:scheduler-roundtrip-question"
+            )) || null
+          };
+        }"""
+    )
+    assert attempt["attempt"], attempt
+    assert attempt["session"], attempt
+    assert attempt["attempt"]["sessionId"] == attempt["session"]["id"], attempt
+    assert attempt["attempt"]["outcome"]["awardedMarks"] == 0, attempt
+    assert attempt["attempt"]["outcome"]["confidence"] == 0.25, attempt
+
+    await page.locator("#eqReturnScheduler").click()
+    await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await expect(page.locator("#schedulerRunner #schedulerOutcome")).to_have_value("incorrect")
+    await page.locator("#schedulerRunner #schedulerConfidence").select_option("0.25")
+    await page.locator("#schedulerRunner [data-action='record-first-pass']").click()
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "New exam-question attempt or mark"
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30_000)
+
+    result = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const projection = await db.getLearningTargetEvidenceProjection();
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const sessions = await db.getAllLearningSessions();
+          const latest = revisions.slice().sort((a, b) =>
+            Number(b.createdAt || 0) - Number(a.createdAt || 0)
+          )[0];
+          const target = projection.find((item) => item.target?.id === "scheduler-roundtrip-target") ||
+            projection.find((item) => item.targetId === "scheduler-roundtrip-target") || null;
+          const planned = sessions.filter((session) =>
+            session.id !== "unused" &&
+            (session.items || []).some((item) =>
+              item.id === "exam-question:scheduler-roundtrip-question"
+            )
+          );
+          return {
+            target,
+            revisionId: latest?.id || null,
+            planned: planned.map((session) => ({
+              status: session.status,
+              item: session.items.find((item) =>
+                item.id === "exam-question:scheduler-roundtrip-question"
+              )
+            })),
+            attemptCount: (await db.getAllExamQuestionAttempts()).length
+          };
+        }"""
+    )
+    assert result["revisionId"], result
+    assert result["attemptCount"] == 1, result
+    assert result["target"], result
+    assert result["planned"], result
+    decision = result["planned"][0]["item"]
+    assert decision["decisionInputs"]["recentScoreRatio"] == 0, decision
+    assert decision["decisionInputs"]["recentConfidence"] == 0.25, decision
+    assert "recent-mark-loss" in [
+        factor.get("code")
+        for factor in decision["decisionInputs"].get("factors", [])
+    ], decision
+
+    severe = [error for error in browser_errors
+              if "TypeError" in error or "ReferenceError" in error or "SyntaxError" in error]
+    assert severe == [], severe[:5]
+    print("PASS: Scheduler launches the canonical Exam question, records its session-linked attempt, and reprioritises from the saved outcome")
+    await context.close()
+
+
 async def test_scheduler_deleted_memory_target(browser, base_url):
     account_id = "browser-e2e-scheduler-deleted-memory-target"
     backend = BackendMock({
@@ -1208,6 +1377,7 @@ async def main():
             browser = await playwright.chromium.launch(headless=True)
             try:
                 await test_scheduler_replan_prompt(browser, base_url)
+                await test_scheduler_exam_attempt_roundtrip(browser, base_url)
                 await test_scheduler_deleted_memory_target(browser, base_url)
                 await test_scheduler_prerequisite_gates(browser, base_url)
                 print("scheduler_replanning.py: PASS")
