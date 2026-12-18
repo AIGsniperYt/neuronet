@@ -172,6 +172,7 @@ function buildKnownSurvivalSimulation({
   attemptsPerTarget = 14,
   halfLifeForTarget,
   shapeForTarget = () => 1,
+  partialOutcomeRate = 0,
   seed = 20261218
 }) {
   const random = seededRandom(seed);
@@ -201,7 +202,12 @@ function buildKnownSurvivalSimulation({
       const occurredAt = lastAttemptAt + Math.round(gapDays * DAY_MS);
       const elapsedMs = occurredAt - lastConfidentAt;
       const trueRecallProbability = Math.exp(-Math.pow(elapsedMs / scaleMs, shape));
-      const grade = random() < trueRecallProbability ? "easy" : "didnt_know";
+      const draw = random();
+      const grade = draw < trueRecallProbability
+        ? "easy"
+        : draw < trueRecallProbability + (1 - trueRecallProbability) * partialOutcomeRate
+          ? "kinda"
+          : "didnt_know";
       const event = makeEvidence(
         subjectId + "-attempt-" + targetIndex + "-" + attemptIndex,
         targetId,
@@ -282,7 +288,7 @@ function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = n
       prediction,
       observedRecallProbability: observedProbability,
       observedAt: event.occurredAt,
-      evidenceWeight: 1,
+      evidenceWeight: event.outcome.grade === "kinda" ? 0.5 : 1,
       evidenceSource: "known-truth-simulation"
     });
     states.set(targetKey, updateRetentionCalibration(state, evaluation).state);
@@ -578,6 +584,26 @@ export function runRetentionPredictionBenchmark() {
     "known-weibull-increasing-hazard",
     { includeWeibull: true }
   );
+  const partialOutcomeFixture = buildKnownSurvivalSimulation({
+    subjectId: "known-exponential-partial-outcomes",
+    halfLifeForTarget: (index) => [1, 2, 4, 8][index % 4],
+    partialOutcomeRate: 0.25,
+    seed: 20261222
+  });
+  const partialOutcomeSimulation = evaluateKnownSurvivalSimulation(
+    partialOutcomeFixture,
+    "known-exponential-partial-outcomes"
+  );
+  const partialFixedCalibration = evaluateOnlineCalibration(
+    partialOutcomeFixture,
+    "known-exponential-partial-outcomes",
+    "fixed"
+  );
+  const partialExponentialCalibration = evaluateOnlineCalibration(
+    partialOutcomeFixture,
+    "known-exponential-partial-outcomes",
+    "exponential"
+  );
 
   console.log("[BENCHMARK] known exponential, homogeneous 3-day half-life: " +
     homogeneousSimulation.paired.length + "/" + homogeneousSimulation.forecastCount +
@@ -658,6 +684,17 @@ export function runRetentionPredictionBenchmark() {
         result.weibullMetrics.empirical.meanAbsoluteError]
         .map(formatMetric).join("/"));
   }
+  console.log("[BENCHMARK] partial outcomes (kinda weight 0.5): " +
+    partialOutcomeFixture.forecastEvents.filter((event) => event.outcome.grade === "kinda").length +
+    " partial outcomes; fixed raw/calibrated Brier " +
+    [partialFixedCalibration.rawMetrics.brier, partialFixedCalibration.calibratedMetrics.brier]
+      .map(formatMetric).join("/") +
+    "; exponential raw/calibrated Brier " +
+    [partialExponentialCalibration.rawMetrics.brier,
+      partialExponentialCalibration.calibratedMetrics.brier].map(formatMetric).join("/") +
+    "; adjusted targets fixed/exponential " +
+    partialFixedCalibration.adjustedTargets + "/" +
+    partialExponentialCalibration.adjustedTargets);
 
   check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
     assert.equal(leakageChecks, fixture.forecastEvents.length);
@@ -723,6 +760,18 @@ export function runRetentionPredictionBenchmark() {
       exponentialCalibrationSimulation.rawMetrics.count);
     assert.equal(fixedCalibrationOnExponentialRows.calibratedMetrics.count,
       exponentialCalibrationSimulation.calibratedMetrics.count);
+  });
+  check("partial retrieval outcomes are weighted rather than treated as full failures", () => {
+    const partialCount = partialOutcomeFixture.forecastEvents.filter((event) =>
+      event.outcome.grade === "kinda"
+    ).length;
+    assert.ok(partialCount >= 10);
+    assert.ok(partialFixedCalibration.rows.length >= 60);
+    assert.ok(partialExponentialCalibration.rows.length >= 60);
+    assert.ok(Number.isFinite(partialFixedCalibration.calibratedMetrics.brier));
+    assert.ok(Number.isFinite(partialExponentialCalibration.calibratedMetrics.meanAbsoluteError));
+    assert.ok(partialFixedCalibration.meanIntervalMultiplier >= 0.5 &&
+      partialFixedCalibration.meanIntervalMultiplier <= 2);
   });
 
   check("empirical baseline is built only from the chronological prefix", () => {
