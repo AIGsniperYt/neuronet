@@ -310,7 +310,12 @@ const tools = {
     name: "Scheduler",
     file: "scheduler.html",
     init: (context) => initSchedulerTool({
-      getSubjects,\n      getAllTopics,\n      saveTopic,\n      archiveTopic,\n      getAllTopicRevisionEvents,\n      recordTopicRevision,
+      getSubjects,
+      getAllTopics,
+      saveTopic,
+      archiveTopic,
+      getAllTopicRevisionEvents,
+      recordTopicRevision,
       getDueCardsForDeck,
       getDueAnalysisNodesForSubject,
       getAllCards,
@@ -1425,6 +1430,8 @@ async function exportDatabaseJson() {
     getAllHeaps(),
     getAllDecks(),
     getAllSubjects(),
+    getAllTopics(),
+    getAllTopicRevisionEvents(),
     getAllTasks(),
     getAllCommitments(),
     getAllJournals(),
@@ -1450,6 +1457,8 @@ async function exportDatabaseJson() {
     heaps,
     decks,
     subjects,
+    topics,
+    topicRevisionEvents,
     tasks,
     commitments,
     // STUB: personal reflections, exported so they survive the move to
@@ -1537,7 +1546,9 @@ async function importPayload(payload) {
   const cards = dataset.cards;
   const heaps = dataset.heaps;
   const decks = dataset.decks;
-  const topics = dataset.topics || [];\n  const topicRevisionEvents = dataset.topicRevisionEvents || [];\n  const tasks = dataset.tasks;
+  const topics = dataset.topics || [];
+  const topicRevisionEvents = dataset.topicRevisionEvents || [];
+  const tasks = dataset.tasks;
   const commitments = dataset.commitments;
   const journals = dataset.journals || [];
   const learnerProfiles = dataset.learnerProfiles || [];
@@ -1560,7 +1571,8 @@ async function importPayload(payload) {
   await clearHeaps();
   await clearDecks();
   await clearTasks();
-  await clearCommitments();\n  await clearTopicData();
+  await clearCommitments();
+  await clearTopicData();
   await clearJournals();
   await addNodes(nodes);
   await addQuotes(quotes);
@@ -1568,7 +1580,8 @@ async function importPayload(payload) {
   await addDecks(decks);
   await addCards(cards);
   await clearSubjects();
-  await addSubjects(dataset.subjects || []);\n  await replaceTopicData({ topics, revisionEvents: topicRevisionEvents });
+  await addSubjects(dataset.subjects || []);
+  await replaceTopicData({ topics, revisionEvents: topicRevisionEvents });
   await addHeaps(heaps);
   await addTasks(tasks);
   await addCommitments(commitments);
