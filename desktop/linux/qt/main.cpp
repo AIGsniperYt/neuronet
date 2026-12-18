@@ -510,6 +510,11 @@ int main(int argc, char *argv[]) {
     ));
     parser.process(app);
 
+    // Keep automated smoke-test data separate from a developer's real profile.
+    if (parser.isSet(QStringLiteral("smoke-test"))) {
+        QStandardPaths::setTestModeEnabled(true);
+    }
+
     const QString frontendRoot = resolveFrontendRoot(parser);
     if (frontendRoot.isEmpty()) {
         QMessageBox::critical(
@@ -586,9 +591,16 @@ int main(int argc, char *argv[]) {
     );
 
     if (parser.isSet(QStringLiteral("smoke-test"))) {
+        auto *smokeTimer = new QTimer(&app);
+        smokeTimer->setInterval(100);
+        int smokeAttempts = 0;
+        bool probeInFlight = false;
+        bool schedulerClickIssued = false;
+
         QObject::connect(
             window.mainPage(), &QWebEnginePage::loadFinished, &app,
-            [&app, page = window.mainPage(), expectedUrl = server.homeUrl()](bool ok) {
+            [&app, page = window.mainPage(), smokeTimer,
+             expectedUrl = server.homeUrl()](bool ok) {
                 if (page->url() != expectedUrl) {
                     return;
                 }
@@ -598,12 +610,70 @@ int main(int argc, char *argv[]) {
                     return;
                 }
                 qInfo("NeuroNet frontend loaded successfully in smoke-test mode.");
-                app.exit(0);
+                smokeTimer->start();
             }
         );
-        QTimer::singleShot(30'000, &app, [&app]() {
-            qCritical("NeuroNet frontend load timed out in smoke-test mode.");
-            app.exit(6);
+
+        QObject::connect(smokeTimer, &QTimer::timeout, &app,
+            [&app, page = window.mainPage(), smokeTimer,
+             &smokeAttempts, &probeInFlight, &schedulerClickIssued]() {
+                if (probeInFlight) {
+                    return;
+                }
+                if (++smokeAttempts > 300) {
+                    qCritical("NeuroNet Scheduler navigation timed out in smoke-test mode.");
+                    smokeTimer->stop();
+                    app.exit(6);
+                    return;
+                }
+
+                probeInFlight = true;
+                const QString expression = schedulerClickIssued
+                    ? QStringLiteral("Boolean(document.querySelector('#schedulerTool'))")
+                    : QStringLiteral("Boolean(document.querySelector('.tool-btn[data-tool=\\\"scheduler\\\"]'))");
+
+                page->runJavaScript(expression,
+                    [&app, page, smokeTimer, &probeInFlight,
+                     &schedulerClickIssued](const QVariant &result) {
+                        if (!result.toBool()) {
+                            probeInFlight = false;
+                            return;
+                        }
+
+                        if (schedulerClickIssued) {
+                            qInfo("NeuroNet Scheduler opened successfully in native smoke-test mode.");
+                            smokeTimer->stop();
+                            app.exit(0);
+                            probeInFlight = false;
+                            return;
+                        }
+
+                        schedulerClickIssued = true;
+                        page->runJavaScript(
+                            QStringLiteral(
+                                "(() => { const button = document.querySelector("
+                                "'.tool-btn[data-tool=\\\"scheduler\\\"]'); "
+                                "if (!button) return false; button.click(); return true; })()"
+                            ),
+                            [&app, smokeTimer, &probeInFlight,
+                             &schedulerClickIssued](const QVariant &clicked) {
+                                if (!clicked.toBool()) {
+                                    schedulerClickIssued = false;
+                                }
+                                probeInFlight = false;
+                            }
+                        );
+                    }
+                );
+            }
+        );
+
+        QTimer::singleShot(30'000, &app, [&, smokeTimer]() {
+            if (smokeTimer->isActive()) {
+                qCritical("NeuroNet native smoke test timed out.");
+                smokeTimer->stop();
+                app.exit(6);
+            }
         });
     }
 
