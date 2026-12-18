@@ -1532,7 +1532,7 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
             urgency: target?.assessmentSignal?.urgency ?? null,
             assessmentReason: target?.assessmentSignal?.reason || null,
             retentionDecision: retentionDecision || null,
-            retentionPolicyVersion: latest?.dayPlans?.[0]?.policyVersions?.memoryRetentionRiskPriority ?? null
+            retentionPolicyVersion: retentionDecision?.retentionRiskPolicyVersion ?? null
           };
         }"""
     )
