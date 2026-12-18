@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getAllLearningTargetPrerequisites, saveLearningTargetPrerequisite, deleteLearningTargetPrerequisite, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getAllLearningTargetPrerequisites, saveLearningTargetPrerequisite, deleteLearningTargetPrerequisite, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -1415,7 +1415,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, examQuestionMarkingRevisions, learningSessions, schedulerPlanRevisions, learningTargets, learningTargetLinks, learningTargetPrerequisites] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, examQuestionMarkingRevisions, learningSessions, schedulerPlanRevisions, learningTargets, learningTargetLinks, learningTargetPrerequisites, assessments] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1435,7 +1435,8 @@ async function exportDatabaseJson() {
     getAllSchedulerPlanRevisions(),
     getAllLearningTargets(),
     getAllPracticeTargetLinks(),
-    getAllLearningTargetPrerequisites()
+    getAllLearningTargetPrerequisites(),
+    getAllAssessments()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1461,7 +1462,8 @@ async function exportDatabaseJson() {
     schedulerPlanRevisions,
     learningTargets,
     learningTargetLinks,
-    learningTargetPrerequisites
+    learningTargetPrerequisites,
+    assessments
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1546,6 +1548,7 @@ async function importPayload(payload) {
   const learningTargets = dataset.learningTargets || [];
   const learningTargetLinks = dataset.learningTargetLinks || [];
   const learningTargetPrerequisites = dataset.learningTargetPrerequisites || [];
+  const assessments = dataset.assessments || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1582,6 +1585,7 @@ async function importPayload(payload) {
     links: learningTargetLinks,
     prerequisites: learningTargetPrerequisites
   });
+  await replaceAssessmentData({ assessments });
   await ensureSubjectIdentity();
   await ensureDeckMembership();
   // Rebuild the derived tag index from the final imported records. This also
@@ -1730,6 +1734,8 @@ async function wipeDatabase() {
   await clearLearnerProfiles();
   await clearLearningSessions();
   await clearSchedulerPlanRevisions();
+  await clearLearningTargetData();
+  await clearAssessments();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
