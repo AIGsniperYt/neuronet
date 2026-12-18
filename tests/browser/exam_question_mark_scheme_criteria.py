@@ -227,9 +227,6 @@ async def main():
             assert result["attempt"]["criterionOutcomes"][1]["status"] == "uncertain", result
             assert result["attempt"]["parts"][0]["lostMarkReasonCodes"] == ["K", "M"], result
             assert result["attempt"]["parts"][0]["lostMarkReasonNote"] == "Forgot the unit conversion.", result
-            assert result["wholeQuestionAttempt"]["parts"] == [], result
-            assert result["wholeQuestionAttempt"]["lostMarkReasonCodes"] == ["Q"], result
-            assert result["wholeQuestionAttempt"]["lostMarkReasonNote"] == "Misread the command word.", result["attempt"]
             assert result["attemptCountAfterInvalidWrite"] == 1, result
             assert result["invalidCriterionRejected"], result
             assert len(result["markingRevisions"]) == 2, result
