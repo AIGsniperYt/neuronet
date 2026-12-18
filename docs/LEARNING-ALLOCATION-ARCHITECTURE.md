@@ -797,9 +797,9 @@ The classifier uses only explicit signals:
 - An unresolved item carried forward from an earlier learning session remains essential.
 - An existing explicit essential source label, or an explicit essentialOverride supplied by a caller, is honoured. A persisted unfinished-work obligation takes precedence over a later discretionary override so it cannot silently disappear.
 - Memory's existing learner-assigned importance scale treats 4–5 as high. A high-importance Memory item whose SRS review is due/overdue is essential; an ordinary due review is not.
-- A high-importance candidate paired with an explicitly supplied assessment/deadline date that is today or overdue is essential. A future date alone does not qualify.
+- A high-importance candidate paired with a confirmed assessment date or canonical task deadline that is today or overdue is essential. For `assessmentDate`, the caller must also provide `assessmentDateEvidence` with `confirmed: true`, `sourceType: official | learner-confirmed`, and a non-empty stable `sourceId`. Assessment dates must be valid `YYYY-MM-DD` calendar dates; timestamps and malformed dates remain unknown. A future date alone does not qualify.
 
-A generic dueAt is not treated as an assessment deadline: for exam questions it can represent a planner review date, which is not equivalent to an externally confirmed assessment date. The live Scheduler path currently supplies the high-importance Memory + due-review signal, saved future obligations, high-importance due/overdue Todo obligations as unestimated essentials, and open due-today recurring commitments as unestimated essentials. Todo and commitment records still do not become Memory/Exam learning candidates or timed session items. Canonical exam-question records do not yet collect assessment dates. The date-based rule is available to trusted producers when those contracts exist; it is not presented as a timed-placement capability.
+A generic dueAt is not treated as an assessment deadline: for exam questions it can represent a planner review date, which is not equivalent to an externally confirmed assessment date. The live Scheduler path currently supplies the high-importance Memory + due-review signal, saved future obligations, high-importance due/overdue Todo obligations as unestimated essentials, and open due-today recurring commitments as unestimated essentials. Todo and commitment records still do not become Memory/Exam learning candidates or timed session items. Canonical exam-question records do not yet collect assessment dates. The date-based rule is available only to producers that satisfy the explicit provenance contract; it is not presented as a timed-placement capability. The classifier validates the declared evidence shape, not the external source itself: an `official` producer must independently verify its source before emitting the confirmed record, while a learner-entered date becomes eligible only after explicit learner confirmation. No canonical Exam Questions timetable producer or assessment-date editor is integrated yet, so ordinary question review dates cannot activate this rule.
 
 Missing/invalid importance and dates remain unknown. Missing values never become low importance, a due date, or an essential label. The pure policy supports explicit caller overrides (essentialOverride: essential | discretionary); the Scheduler does not yet expose a per-candidate override control. The rule does not combine numeric priority scores or create arbitrary urgency cutoffs.
 
@@ -807,6 +807,14 @@ The classification, source, rule codes, reason text, and signal states are attac
 
 **Limitations:** importance threshold 4 is inherited from the established Memory UI band, not newly calibrated. The assessment-date rule awaits a trusted source field/producer; forgetting risk, weakness, deadlines across full assessment calendars, prerequisites and competing-deadline trade-offs remain part of the wider shared-priority work. A classification is a transparent scheduling decision, not proof that the activity is objectively necessary or educationally optimal.
 
+
+
+
+### Assessment-date evidence gate — 18 December 2026
+
+The essential-work classifier no longer treats a bare `assessmentDate` property as trustworthy. It accepts an assessment date only when the producer supplies explicit confirmation and provenance (`sourceType` is `official` or `learner-confirmed`, with a stable non-empty `sourceId`) and the value is a valid date-only calendar key. It rejects timestamp-shaped values and impossible dates rather than timezone-shifting or guessing. Unverified assessment dates remain unknown and cannot promote high-importance work into the essential floor.
+
+This is a defensive consumer-side contract, not an assessment calendar implementation. It does not fetch or verify exam-board timetables, create assessment records, infer dates from paper metadata, or yet add assessment deadlines to general candidate priority, future-day workload recomputation or session placement. Those require a canonical producer and end-to-end acceptance. Existing canonical Todo deadline handling and Memory SRS review dates retain their separate meanings.
 
 ## Time-aware Todo decomposition and effort evidence — product direction recorded 16 December 2026
 
