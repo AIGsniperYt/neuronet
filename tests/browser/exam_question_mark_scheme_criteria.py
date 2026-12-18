@@ -160,8 +160,8 @@ async def main():
               const questions = await db.getAllExamQuestions();
               const attempts = await db.getAllExamQuestionAttempts();
               const markingRevisions = await db.getAllExamQuestionMarkingRevisions();
-              const question = questions[0];
-              const attempt = attempts[0];
+              const question = questions.find(row => row.prompt === "Explain how active transport uses energy.");
+              const attempt = attempts.find(row => row.target?.id === question.id);
               const wholeQuestionAttempt = attempts.find(row => row.target?.id !== question.id);
               let invalidCriterionRejected = false;
               try {
