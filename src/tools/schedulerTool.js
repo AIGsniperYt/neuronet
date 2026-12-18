@@ -826,6 +826,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     await saveAssessmentRecord({ ...record, status });
     state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
     renderAssessmentCalendar();
+    renderTopicPanel();
     setStatus(status === "completed" ? "Assessment marked completed; its urgency contribution is removed." :
       "Assessment cancelled; its urgency contribution is removed.");
   }
