@@ -588,11 +588,11 @@ export async function run() {
     const summaries = new Map(result.daySummaries.map((day) => [day.dateKey, day]));
     const plans = new Map(result.dayPlans.map(({ day, dayPlan }) => [day.dateKey, dayPlan]));
     assert.equal(summaries.get("2026-12-20")?.placedSessionCount > 0, true);
-    assert.equal(plans.get("2026-12-20")?.candidateCounts.memory, 2);
+    assert.equal(plans.get("2026-12-20")?.scheduledByActivity.memory, 2);
     assert.equal(summaries.get("2026-12-21")?.placedSessionCount > 0, true);
-    assert.equal(plans.get("2026-12-21")?.candidateCounts.memory, 1);
+    assert.equal(plans.get("2026-12-21")?.scheduledByActivity.memory, 1);
     assert.equal(summaries.get("2026-12-22")?.placedSessionCount, 0);
-    assert.equal(plans.get("2026-12-22")?.candidateCounts.memory, 0);
+    assert.equal(plans.get("2026-12-22")?.scheduledByActivity.memory, 0);
     assert.equal(result.assignedItemIds.length, 3);
     assert.equal(new Set(result.assignedItemIds).size, 3);
     assert.ok(result.entries.every((entry) => entry.session.estimatedStudyMs <= 10 * minute));
