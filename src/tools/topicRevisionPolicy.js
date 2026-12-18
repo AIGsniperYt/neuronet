@@ -1,11 +1,15 @@
 import { buildTopicRevisionSummary } from "./topicModel.js";
+import { calculateAssessmentPrioritySignal } from "./assessmentPriorityPolicy.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function recommendTopicRevisions(topics = [], events = [], {
   now = Date.now(),
   limit = 5,
-  subjectIds = null
+  subjectIds = null,
+  assessments = [],
+  todayDateKey = null,
+  assessmentProfile = { leadWindowDays: 28, maximumContribution: 8 }
 } = {}) {
   const allowed = subjectIds ? new Set(subjectIds.map(String)) : null;
   const active = (topics || []).filter((topic) =>
@@ -18,14 +22,27 @@ export function recommendTopicRevisions(topics = [], events = [], {
       ? null
       : Math.max(0, (now - summary.lastRevisedAt) / DAY);
     const priority = Math.max(1, Math.min(5, Number(topic.priority) || 3));
+    const assessmentSignal = assessments.length
+      ? calculateAssessmentPrioritySignal({
+          assessments,
+          subjectId: topic.subjectId,
+          topicId: topic.id,
+          todayDateKey: todayDateKey || new Date(now).toISOString().slice(0, 10),
+          profile: assessmentProfile
+        })
+      : null;
+    const assessmentContribution = assessmentSignal?.contribution || 0;
     const score = (elapsedDays == null ? 4 : Math.min(30, elapsedDays)) +
-      (priority - 3) * 1.5 + (topic.weakness ? 4 : 0);
-    const reason = elapsedDays == null
+      (priority - 3) * 1.5 + (topic.weakness ? 4 : 0) + assessmentContribution;
+    const baseReason = elapsedDays == null
       ? "Not yet recorded as revised"
       : elapsedDays < 1
         ? "Revised today"
         : `Last revised ${Math.floor(elapsedDays)} day(s) ago`;
-    return { topic, summary, elapsedDays, score, reason };
+    const reason = assessmentSignal?.selectedAssessment
+      ? baseReason + "; " + assessmentSignal.reason
+      : baseReason;
+    return { topic, summary, elapsedDays, score, reason, assessmentSignal };
   }).sort((a, b) =>
     b.score - a.score ||
     String(a.topic.subjectId).localeCompare(String(b.topic.subjectId)) ||
@@ -51,6 +68,7 @@ export function recommendTopicRevisions(topics = [], events = [], {
       title: next.topic.title,
       score: next.score,
       reason: next.reason,
+      assessmentSignal: next.assessmentSignal,
       lastRevisedAt: next.summary?.lastRevisedAt ?? null,
       revisionCount: next.summary?.revisionCount ?? 0
     });
