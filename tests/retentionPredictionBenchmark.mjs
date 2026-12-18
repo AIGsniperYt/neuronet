@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { predictMemoryRecallProbability } from "../src/tools/retentionPredictionModel.js";
+import { buildMemoryRecallObservations, predictMemoryRecallProbability } from "../src/tools/retentionPredictionModel.js";
 import { createRetentionPrediction, evaluateRetentionPrediction } from "../src/tools/retentionCalibrationPolicy.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -225,9 +225,93 @@ function buildKnownSurvivalSimulation({
   return { evidence, forecastEvents };
 }
 
-function evaluateKnownSurvivalSimulation(fixture, subjectId) {
+function fitWeibullSurvivalModel(observations) {
+  const rows = observations.filter((row) =>
+    row && Number(row.weight ?? 1) > 0 &&
+    (row.type === "right-censored" || row.type === "interval-censored-failure")
+  );
+  const rightCount = rows.filter((row) => row.type === "right-censored").length;
+  const failureCount = rows.filter((row) => row.type === "interval-censored-failure").length;
+  const durations = rows.flatMap((row) => row.type === "right-censored"
+    ? [Number(row.durationMs)]
+    : [Number(row.lowerBoundMs ?? 0), Number(row.upperBoundMs)]
+  ).filter((value) => Number.isFinite(value) && value > 0);
+  if (rows.length < 3 || !rightCount || !failureCount || !durations.length) return null;
+
+  const minimumScale = Math.min(...durations) / 10;
+  const maximumScale = Math.max(...durations) * 10;
+  const minimumLogScale = Math.log(minimumScale);
+  const maximumLogScale = Math.log(maximumScale);
+  const minimumLogShape = Math.log(0.3);
+  const maximumLogShape = Math.log(2.5);
+  let best = null;
+
+  for (let shapeIndex = 0; shapeIndex < 24; shapeIndex += 1) {
+    const logShape = minimumLogShape +
+      (maximumLogShape - minimumLogShape) * shapeIndex / 23;
+    const shape = Math.exp(logShape);
+    for (let scaleIndex = 0; scaleIndex < 60; scaleIndex += 1) {
+      const logScale = minimumLogScale +
+        (maximumLogScale - minimumLogScale) * scaleIndex / 59;
+      const scale = Math.exp(logScale);
+      let logLikelihood = 0;
+      for (const row of rows) {
+        const weight = Number(row.weight ?? 1);
+        if (row.type === "right-censored") {
+          const duration = Number(row.durationMs);
+          logLikelihood -= weight * Math.pow(duration / scale, shape);
+          continue;
+        }
+        const lower = Math.max(0, Number(row.lowerBoundMs ?? 0));
+        const upper = Number(row.upperBoundMs);
+        const lowerPower = Math.pow(lower / scale, shape);
+        const upperPower = Math.pow(upper / scale, shape);
+        const intervalPower = upperPower - lowerPower;
+        if (!(intervalPower > 0)) {
+          logLikelihood = Number.NEGATIVE_INFINITY;
+          break;
+        }
+        const intervalLogProbability = -lowerPower +
+          Math.log(-Math.expm1(-intervalPower));
+        logLikelihood += weight * intervalLogProbability;
+      }
+      if (Number.isFinite(logLikelihood) && (!best || logLikelihood > best.logLikelihood)) {
+        best = { shape, scale, logLikelihood };
+      }
+    }
+  }
+  return best;
+}
+
+function predictWeibullPooledRecallProbability({
+  target,
+  evidence,
+  predictedAt,
+  scheduledFor,
+  subjectId
+}) {
+  const availableEvidence = evidence.filter((row) =>
+    Number.isFinite(Number(row.occurredAt)) && Number(row.occurredAt) <= predictedAt
+  );
+  const anchor = lastConfidentAnchor(availableEvidence, target.id);
+  if (!anchor) return null;
+  const bundle = buildMemoryRecallObservations(availableEvidence);
+  const observations = bundle.observations.filter((row) =>
+    row.target.kind === target.kind &&
+    row.context.subjectId === subjectId &&
+    row.actionType === "retrieval"
+  );
+  const model = fitWeibullSurvivalModel(observations);
+  if (!model) return null;
+  const elapsedMs = scheduledFor - anchor.occurredAt;
+  return Math.exp(-Math.pow(elapsedMs / model.scale, model.shape));
+}
+
+function evaluateKnownSurvivalSimulation(fixture, subjectId, { includeWeibull = false } = {}) {
   const paired = [];
+  const weibullPaired = [];
   let availableForecasts = 0;
+  let weibullAvailableForecasts = 0;
   let leakageChecks = 0;
   for (const event of fixture.forecastEvents) {
     const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
@@ -256,15 +340,30 @@ function evaluateKnownSurvivalSimulation(fixture, subjectId) {
     const elapsedMs = event.occurredAt - anchor.occurredAt;
     const empirical = empiricalPooledBaseline(prior, elapsedMs, subjectId);
     const fixed = Math.exp(-Math.LN2 * elapsedMs / FIXED_HALF_LIFE_MS);
-    paired.push({
+    const row = {
       observed: GRADE_VALUE[event.outcome.grade],
       model: forecast.predictedRecallProbability,
       fixed,
       empirical: empirical.probability,
       elapsedMs,
       trueHalfLifeDays: event.trueHalfLifeDays,
+      trueShape: event.trueShape,
       empiricalObservationCount: empirical.observationCount
-    });
+    };
+    paired.push(row);
+    if (includeWeibull) {
+      const weibull = predictWeibullPooledRecallProbability({
+        target: event.target,
+        evidence: fixture.evidence,
+        predictedAt,
+        scheduledFor: event.occurredAt,
+        subjectId
+      });
+      if (weibull !== null) {
+        weibullAvailableForecasts += 1;
+        weibullPaired.push({ ...row, weibull });
+      }
+    }
   }
   return {
     paired,
@@ -275,7 +374,17 @@ function evaluateKnownSurvivalSimulation(fixture, subjectId) {
       : 0,
     modelMetrics: summarize(paired, "model"),
     fixedMetrics: summarize(paired, "fixed"),
-    empiricalMetrics: summarize(paired, "empirical")
+    empiricalMetrics: summarize(paired, "empirical"),
+    weibullPaired,
+    weibullCoverage: fixture.forecastEvents.length
+      ? weibullAvailableForecasts / fixture.forecastEvents.length
+      : 0,
+    weibullMetrics: {
+      model: summarize(weibullPaired, "model"),
+      weibull: summarize(weibullPaired, "weibull"),
+      fixed: summarize(weibullPaired, "fixed"),
+      empirical: summarize(weibullPaired, "empirical")
+    }
   };
 }
 
@@ -359,7 +468,8 @@ export function runRetentionPredictionBenchmark() {
       shapeForTarget: () => 0.65,
       seed: 20261220
     }),
-    "known-weibull-decreasing-hazard"
+    "known-weibull-decreasing-hazard",
+    { includeWeibull: true }
   );
   const increasingHazardSimulation = evaluateKnownSurvivalSimulation(
     buildKnownSurvivalSimulation({
@@ -368,7 +478,8 @@ export function runRetentionPredictionBenchmark() {
       shapeForTarget: () => 1.6,
       seed: 20261221
     }),
-    "known-weibull-increasing-hazard"
+    "known-weibull-increasing-hazard",
+    { includeWeibull: true }
   );
 
   console.log("[BENCHMARK] known exponential, homogeneous 3-day half-life: " +
@@ -404,6 +515,24 @@ export function runRetentionPredictionBenchmark() {
       [result.modelMetrics.meanAbsoluteError, result.fixedMetrics.meanAbsoluteError,
         result.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
   }
+  for (const [label, result] of [
+    ["Weibull candidate on decreasing-hazard data", decreasingHazardSimulation],
+    ["Weibull candidate on increasing-hazard data", increasingHazardSimulation]
+  ]) {
+    console.log("[BENCHMARK] " + label + ": " +
+      result.weibullPaired.length + " paired; coverage " +
+      (result.weibullCoverage * 100).toFixed(1) +
+      "%; Brier exponential/Weibull/fixed/empirical " +
+      [result.weibullMetrics.model.brier, result.weibullMetrics.weibull.brier,
+        result.weibullMetrics.fixed.brier, result.weibullMetrics.empirical.brier]
+        .map(formatMetric).join("/") +
+      "; MAE " +
+      [result.weibullMetrics.model.meanAbsoluteError,
+        result.weibullMetrics.weibull.meanAbsoluteError,
+        result.weibullMetrics.fixed.meanAbsoluteError,
+        result.weibullMetrics.empirical.meanAbsoluteError]
+        .map(formatMetric).join("/"));
+  }
 
   check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
     assert.equal(leakageChecks, fixture.forecastEvents.length);
@@ -436,6 +565,16 @@ export function runRetentionPredictionBenchmark() {
       assert.equal(result.modelMetrics.count, result.empiricalMetrics.count);
       assert.ok(Number.isFinite(result.modelMetrics.brier));
       assert.ok(Number.isFinite(result.empiricalMetrics.meanAbsoluteError));
+    }
+  });
+  check("test-only Weibull fit produces a bounded, chronological comparison on non-exponential data", () => {
+    for (const result of [decreasingHazardSimulation, increasingHazardSimulation]) {
+      assert.ok(result.weibullPaired.length >= 60);
+      assert.ok(result.weibullCoverage > 0.5);
+      assert.equal(result.weibullMetrics.model.count, result.weibullMetrics.weibull.count);
+      assert.equal(result.weibullMetrics.fixed.count, result.weibullMetrics.empirical.count);
+      assert.ok(Number.isFinite(result.weibullMetrics.weibull.brier));
+      assert.ok(Number.isFinite(result.weibullMetrics.weibull.meanAbsoluteError));
     }
   });
 
