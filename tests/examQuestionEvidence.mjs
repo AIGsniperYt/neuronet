@@ -31,7 +31,7 @@ export async function run() {
     ],
     parts: [
       { partId: "a", awardedMarks: 3, availableMarks: 4, skillIds: ["recall"] },
-      { partId: "b", awardedMarks: 4, availableMarks: 6, lostMarkReasons: ["application"], lostMarkReasonCodes: ["K", "M", "K", "invalid"], lostMarkReasonNote: "Forgot to convert units." }
+      { partId: "b", awardedMarks: 4, availableMarks: 6, lostMarkReasons: ["application"], lostMarkReasonCodes: ["K", "M", "K"], lostMarkReasonNote: "Forgot to convert units." }
     ],
     markingStatus: "self-marked",
     markingSource: "learner",
