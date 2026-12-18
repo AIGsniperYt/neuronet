@@ -171,6 +171,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getAllLearningTargets,
     getAllPracticeTargetLinks,
     getAllLearningTargetPrerequisites,
+    getAllAssessments,
+    saveAssessment: saveAssessmentRecord,
     saveLearningSession,
     getLearnerProfile,
     saveLearnerProfile,
@@ -248,6 +250,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     learningTargets: [],
     learningTargetLinks: [],
     learningTargetPrerequisites: [],
+    assessments: [],
+    editingAssessmentId: null,
     sessions: [],
     planRevisions: [],
     retentionCalibrationStates: new Map(),
@@ -649,7 +653,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const [
       subjects, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
       questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
-      learningTargetPrerequisites,
+      learningTargetPrerequisites, assessments,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
@@ -673,6 +677,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       typeof getAllLearningTargetPrerequisites === "function"
         ? getAllLearningTargetPrerequisites()
         : Promise.resolve([]),
+      typeof getAllAssessments === "function" ? getAllAssessments() : Promise.resolve([]),
       typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
     ]);
     state.subjects = subjects || [];
@@ -692,6 +697,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.learningTargets = learningTargets || [];
     state.learningTargetLinks = learningTargetLinks || [];
     state.learningTargetPrerequisites = learningTargetPrerequisites || [];
+    state.assessments = assessments || [];
     state.sessions = sessions || [];
     if (context.sessionId && state.sessions.some((session) =>
       String(session.id) === String(context.sessionId))) {
@@ -863,6 +869,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         examQuestions: subjectQuestions,
         learningTargets: subjectTargets,
         learningTargetLinks: links,
+        assessments: scoped(state.assessments),
         learnerProfiles: profileWatermark,
         subjects: [subject],
         decks: scoped(state.decks),
@@ -2485,6 +2492,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       learningTargets: state.learningTargets,
       learningTargetLinks: state.learningTargetLinks,
       learningTargetPrerequisites: state.learningTargetPrerequisites,
+      assessmentRecords: state.assessments,
       questions: eligibleQuestions,
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? examScope : {},
