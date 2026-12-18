@@ -159,6 +159,75 @@ check("latest append-only correction supplies effective marks without creating a
   assert.equal(row.latest.correctionReason, "Rechecked the official mark scheme.");
   assert.equal(original.outcome.awardedMarks, 1, "the original attempt must remain immutable");
 });
+
+check("criterion diagnostics aggregate only explicitly recorded outcomes against the matching content version", () => {
+  const diagnostic = buildExamQuestionTrackerAnalytics({
+    questions: [{
+      id: "criteria-q",
+      prompt: "Explain the process",
+      contentVersion: 2,
+      status: "active",
+      context: { subjectId: "bio" },
+      contentHistory: [{
+        version: 1,
+        prompt: "Old prompt",
+        markSchemeCriteria: [{ id: "old-point", text: "Old criterion", category: "knowledge" }]
+      }],
+      markSchemeCriteria: [
+        { id: "point-a", text: "Identifies the mechanism", category: "knowledge" },
+        { id: "point-b", text: "Explains the consequence", category: "application" }
+      ]
+    }],
+    attempts: [
+      {
+        id: "criteria-a1", occurredAt: 100, questionVersion: 2,
+        target: { kind: "exam-question", id: "criteria-q" },
+        outcome: { awardedMarks: 2, availableMarks: 4 },
+        criterionOutcomes: [
+          { criterionId: "point-a", status: "achieved", awardedMarks: 1, availableMarks: 1 },
+          { criterionId: "point-b", status: "missed" },
+          { criterionId: "orphan", status: "achieved" }
+        ]
+      },
+      {
+        id: "criteria-a2", occurredAt: 200, questionVersion: 2,
+        target: { kind: "exam-question", id: "criteria-q" },
+        outcome: { awardedMarks: 3, availableMarks: 4 },
+        criterionOutcomes: [
+          { criterionId: "point-a", status: "partial", awardedMarks: 1, availableMarks: 2 },
+          { criterionId: "point-b", status: "uncertain" },
+          { criterionId: "not-applicable", status: "not-applicable" }
+        ]
+      },
+      {
+        id: "criteria-old", occurredAt: 50, questionVersion: 1,
+        target: { kind: "exam-question", id: "criteria-q" },
+        outcome: { awardedMarks: 1, availableMarks: 2 },
+        criterionOutcomes: [
+          { criterionId: "old-point", status: "achieved" }
+        ]
+      }
+    ]
+  });
+  const rows = diagnostic.questions[0].criterionDiagnostics;
+  const pointA = rows.find((item) => item.id === "point-a");
+  const pointB = rows.find((item) => item.id === "point-b");
+  const oldPoint = rows.find((item) => item.id === "old-point");
+  assert.equal(rows.length, 3);
+  assert.equal(pointA.attemptCount, 2);
+  assert.equal(pointA.achievedCount, 1);
+  assert.equal(pointA.partialCount, 1);
+  assert.equal(pointA.awardedMarks, 2);
+  assert.equal(pointA.availableMarks, 3);
+  assert.equal(pointA.marksRatio, 2 / 3);
+  assert.equal(pointB.missedCount, 1);
+  assert.equal(pointB.uncertainCount, 1);
+  assert.equal(pointB.achievedRate, 0);
+  assert.equal(oldPoint.contentVersion, 1);
+  assert.equal(oldPoint.text, "Old criterion");
+  assert.equal(rows.some((item) => item.id === "orphan" || item.id === "not-applicable"), false);
+});
+
 console.log("\nExam question Tracker analytics tests: " + passed + " passed, " + failed + " failed.");
 return { passed, failed };
 }
