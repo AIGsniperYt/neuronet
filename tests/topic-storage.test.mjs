@@ -82,7 +82,9 @@ test("backup replacement rejects dangling events and preserves prior data on val
 });
 
 test("topic records and revision history remain isolated between local workspaces", async () => {
-  const topic = (await db.getAllTopics())[0];
+  const subject = (await db.getAllSubjects())[0];
+  const topic = await db.saveTopic({ id: "account-topic", subjectId: subject.id, title: "Genetics" });
+  await db.recordTopicRevision(topic.id);
   db.closeDB();
   await db.initDB("neuronet-topic-storage-other-account");
   assert.deepEqual(await db.getAllTopics(), []);
