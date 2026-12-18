@@ -172,7 +172,12 @@ export async function run() {
         calibrationState
       });
       assert.equal(transition.retentionEvaluation?.comparable, true);
-      assert.equal(transition.retentionEvaluation?.predictionError, -0.9);
+      assert.equal(
+        transition.retentionEvaluation?.predictionError,
+        -previousPrediction.predictedRecallProbability
+      );
+      assert.ok(transition.retentionEvaluation.predictionError < 0,
+        "a failed retrieval must show that recall was overestimated");
       calibrationState = transition.calibrationState;
       previousPrediction = transition.retentionPrediction;
     }
