@@ -6,7 +6,7 @@
  * never implies that a Topic is assessed. Legacy target IDs remain readable.
  */
 
-export const ASSESSMENT_RECORD_SCHEMA_VERSION = 1;
+export const ASSESSMENT_RECORD_SCHEMA_VERSION = 2;
 export const ASSESSMENT_STATUSES = Object.freeze(["active", "completed", "cancelled"]);
 export const ASSESSMENT_SOURCE_TYPES = Object.freeze(["learner-confirmed", "official"]);
 
