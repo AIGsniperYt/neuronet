@@ -2,7 +2,7 @@ import { normalizeEssentialOverride } from "./tasksModel.js";
 
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 2;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 3;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
@@ -11,6 +11,7 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "examQuestions",
   "learningTargets",
   "learningTargetLinks",
+  "assessments",
   "learnerProfiles",
   "subjects",
   "decks",
