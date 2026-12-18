@@ -1543,6 +1543,8 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     assert "14 days away" in assessment_evidence["assessmentReason"], assessment_evidence
     assert assessment_evidence["retentionDecision"] is not None, assessment_evidence
     assert assessment_evidence["retentionDecision"]["doesNotModifyLiveMemorySrs"] is True, assessment_evidence
+    assert assessment_evidence["retentionDecision"]["forecastReason"] == "no-confident-retrieval-anchor", assessment_evidence
+    assert assessment_evidence["retentionDecision"]["retentionRiskContribution"] == 0, assessment_evidence
     assert assessment_evidence["retentionPolicyVersion"] == 1, assessment_evidence
 
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
