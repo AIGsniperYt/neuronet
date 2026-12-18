@@ -727,17 +727,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       : [...(el.assessmentTopics?.selectedOptions || [])].map((option) => option.value));
     const topics = subject
       ? state.topics.filter((topic) =>
-          String(topic.subjectId) === String(subject.id) && topic.status !== "archived"
+          String(topic.subjectId) === String(subject.id)
         ).sort((left, right) => String(left.title).localeCompare(String(right.title)))
       : [];
     if (el.assessmentTopics) {
       el.assessmentTopics.innerHTML = topics.length
         ? topics.map((topic) =>
             '<option value="' + escapeHtml(topic.id) + '"' +
-            (selectedTopicIds.has(String(topic.id)) ? " selected" : "") + ">" +
-            escapeHtml(topic.title || topic.id) + "</option>"
+            (selectedTopicIds.has(String(topic.id)) ? " selected" : "") +
+            (topic.status === "archived" ? " disabled" : "") + ">" +
+            escapeHtml((topic.title || topic.id) + (topic.status === "archived" ? " (archived)" : "")) + "</option>"
           ).join("")
-        : '<option value="" disabled>Add Topics above to map assessment scope</option>';
+        : '<option value="" disabled>Add active Topics above; archived mappings remain preserved</option>';
       el.assessmentTopics.disabled = !subject || !topics.length;
     }
     if (el.assessmentSave) {
