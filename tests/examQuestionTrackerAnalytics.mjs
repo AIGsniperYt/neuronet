@@ -256,15 +256,13 @@ check("lost-mark reason diagnostics count learner-selected codes without inferri
       {
         id: "lost-a3", occurredAt: 300, questionVersion: 1,
         target: { kind: "exam-question", id: "lost-reason-q" },
-        outcome: { awardedMarks: 4, availableMarks: 4 },
-        lostMarkReasonCodes: ["C"]
+        outcome: { awardedMarks: 4, availableMarks: 4 }
       }
     ]
   });
   const rows = diagnostic.questions[0].lostMarkReasonDiagnostics;
   assert.deepEqual(diagnostic.lostMarkReasonDiagnostics, [
     { code: "M", label: "Calculation, units or conversions", occurrences: 2, attemptCount: 2 },
-    { code: "C", label: "Misunderstood concept", occurrences: 1, attemptCount: 1 },
     { code: "K", label: "Knowledge gap", occurrences: 1, attemptCount: 1 },
     { code: "Q", label: "Misread the question", occurrences: 1, attemptCount: 1 }
   ]);
