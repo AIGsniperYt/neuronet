@@ -78,6 +78,37 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert initial["watermarkCount"] == 18, initial
     assert initial["taskCount"] == 0, initial
 
+    # A profile save that changes no Scheduler input must not stale the saved plan.
+    # This exercises the actual IndexedDB event/reopen path, not just the pure
+    # watermark comparator.
+    await page.locator('.tool-btn[data-tool="tasks"]').click()
+    await expect(page.locator("#tasksTool")).to_be_visible()
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const saved = await db.getLearnerProfile();
+          const profile = saved?.profile && typeof saved.profile === "object"
+            ? saved.profile
+            : {};
+          await db.saveLearnerProfile({
+            ...profile,
+            unrelatedDisplayPreference: "compact",
+            updatedAt: Date.now()
+          });
+        }"""
+    )
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await expect(page.locator("#schedulerTool")).to_be_visible()
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=15000)
+    cosmetic = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          return { count: revisions.length, latestId: revisions[0]?.id || null };
+        }"""
+    )
+    assert cosmetic == {"count": 1, "latestId": initial["id"]}, cosmetic
+
     # Leave Scheduler, then mutate the canonical Todo store while its listener is absent.
     await page.locator('.tool-btn[data-tool="tasks"]').click()
     await expect(page.locator("#tasksTool")).to_be_visible()
