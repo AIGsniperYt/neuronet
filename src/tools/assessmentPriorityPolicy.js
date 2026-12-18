@@ -1,6 +1,6 @@
 import { assessmentDateEvidence, parseAssessmentDate } from "./assessmentModel.js";
 
-export const ASSESSMENT_PRIORITY_POLICY_VERSION = 1;
+export const ASSESSMENT_PRIORITY_POLICY_VERSION = 2;
 // Provisional, transparent defaults constrained by the synthetic scenario matrix
 // below; they are not yet calibrated against observed learner outcomes.
 export const DEFAULT_ASSESSMENT_PRIORITY_PROFILE = Object.freeze({
