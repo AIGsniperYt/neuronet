@@ -2850,10 +2850,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 selectedBand: plan.selectedWorkloadBand,
                 selectedTargetMs: plan.selectedWorkloadTargetMs,
                 dailyStudyBudgetMs: plan.dailyStudyBudgetMs,
+                readiness: plan.workloadEnvelope?.readiness ?? "unknown",
+                capacityAnchorMs: plan.workloadEnvelope?.capacityAnchorMs ?? null,
+                capacityBasis: plan.workloadEnvelope?.capacityBasis ?? null,
+                capacityVariabilityRatio: plan.workloadEnvelope?.capacityVariabilityRatio ?? null,
+                capacityStabilityFactor: plan.workloadEnvelope?.capacityStabilityFactor ?? null,
                 essentialFloorMs: plan.workloadEnvelope?.essentialFloorMs ?? 0,
                 recommendedTargetMs: plan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchMs: plan.workloadEnvelope?.optionalStretchMs ?? 0,
                 optionalStretchTargetMs: plan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
-                unmetEssentialMs: plan.workloadEnvelope?.unmetEssentialMs ?? 0
+                optionalStretchAvailable: plan.workloadEnvelope?.optionalStretchAvailable === true,
+                unmetEssentialMs: plan.workloadEnvelope?.unmetEssentialMs ?? 0,
+                reasons: [...(plan.workloadEnvelope?.reasons || [])]
               },
               availability: {
                 declared: availabilitySnapshot.today.availabilityDeclared,
@@ -2888,10 +2896,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 selectedBand: dayPlan.selectedWorkloadBand,
                 selectedTargetMs: dayPlan.selectedWorkloadTargetMs,
                 dailyStudyBudgetMs: dayPlan.dailyStudyBudgetMs,
+                readiness: dayPlan.workloadEnvelope?.readiness ?? "unknown",
+                capacityAnchorMs: dayPlan.workloadEnvelope?.capacityAnchorMs ?? null,
+                capacityBasis: dayPlan.workloadEnvelope?.capacityBasis ?? null,
+                capacityVariabilityRatio: dayPlan.workloadEnvelope?.capacityVariabilityRatio ?? null,
+                capacityStabilityFactor: dayPlan.workloadEnvelope?.capacityStabilityFactor ?? null,
                 essentialFloorMs: dayPlan.workloadEnvelope?.essentialFloorMs ?? 0,
                 recommendedTargetMs: dayPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchMs: dayPlan.workloadEnvelope?.optionalStretchMs ?? 0,
                 optionalStretchTargetMs: dayPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
-                unmetEssentialMs: dayPlan.workloadEnvelope?.unmetEssentialMs ?? 0
+                optionalStretchAvailable: dayPlan.workloadEnvelope?.optionalStretchAvailable === true,
+                unmetEssentialMs: dayPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
+                reasons: [...(dayPlan.workloadEnvelope?.reasons || [])]
               },
               availability: {
                 declared: day.availabilityDeclared,
