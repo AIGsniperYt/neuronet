@@ -234,7 +234,7 @@ export async function run() {
     assertHardInvariants(result, 20);
   });
 
-  check("low readiness blocks optional stretch without reducing the essential floor", () => {
+  check("low readiness reduces today's recommended work while preserving the essential floor", () => {
     const candidates = [
       memory("essential-today", 5, {
         importance: 5,
@@ -262,7 +262,10 @@ export async function run() {
     assert.equal(lowReadiness.workloadEnvelope.essentialFloorMs, 5 * minute);
     assert.equal(lowReadiness.workloadEnvelope.optionalStretchMs, 0);
     assert.ok(rested.workloadEnvelope.optionalStretchMs > 0);
+    assert.equal(lowReadiness.workloadEnvelope.capacityAnchorMs, 20 * minute);
     assert.equal(lowReadiness.workloadEnvelope.recommendedTargetMs,
+      Math.max(5 * minute, Math.round(rested.workloadEnvelope.recommendedTargetMs * 0.8)));
+    assert.ok(lowReadiness.workloadEnvelope.recommendedTargetMs <
       rested.workloadEnvelope.recommendedTargetMs);
     assert.ok(lowReadiness.workloadEnvelope.reasons.some((reason) =>
       /readiness is low/.test(reason)
