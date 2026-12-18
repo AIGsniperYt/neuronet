@@ -510,7 +510,7 @@ The first code tranche established a **pure, deterministic target and associatio
 Each step must be accepted by tests before the next widens the integration surface. The first tranche is intentionally a model-and-test change, not another UI feature or a new database migration.
 
 
-### Shared target/action priority — first operational ordering slice (version 2)
+### Shared target/action priority — learner-set importance added (version 3)
 
 **Purpose**
 

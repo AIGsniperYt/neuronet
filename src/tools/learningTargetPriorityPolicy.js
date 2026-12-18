@@ -417,7 +417,7 @@ function factor(name, value, weight, reason) {
 }
 
 /**
- * Shared target/action priority resolver (shadow policy v1).
+ * Shared target/action priority resolver (operational policy v3).
  *
  * The resolver uses common semantic signals to order target opportunities.
  * It never compares raw Memory S/D/U with exam mark ratios, and it never

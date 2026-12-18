@@ -86,6 +86,7 @@ export async function run() {
       practiceCandidates: candidates,
       now
     });
+    assert.equal(result.policyVersion, 3);
     const decisions = new Map(result.decisions.map((item) => [item.targetId, item]));
     const contribution = (id) => decisions.get(id).factors.find((item) => item.name === "importance");
     assert.equal(contribution("importance-high").contribution, 20);
