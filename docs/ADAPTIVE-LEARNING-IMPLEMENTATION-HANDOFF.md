@@ -496,3 +496,13 @@ Remaining gaps are not the original flat-task design: direct storage/reopen/outb
 - Qt desktop build [#50328074394](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074394): passed. Qt Debian packages [#50328074419](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074419): Ubuntu 24.04 and 26.04 build, install and native Scheduler-navigation smoke tests passed.
 - Important model limitation remains: the synthetic rolling-origin benchmark still shows the experimental exponential predictor behind the fixed three-day and empirical pooled baselines on Brier score and MAE. Keep it provisional and explainable; do not treat it as validated personal prediction or modify live SRS dates.
 - PR #76 remains draft/unmerged. PR #24 and backend PR #10 remain separate release vehicles. No merge, deployment, main-branch change, live cloud round-trip or data migration has been performed.
+
+## 18 December 2026 — calibration replay is now part of the priority regression (verified)
+
+- Strengthened the previous integration test to persist each adapter evaluation in the same append-only first-pass event shape used by LearningSession, replay those events through `rebuildRetentionCalibrationStates`, and pass the reconstructed Scheduler-facing target state into Memory candidate selection.
+- The regression now checks replay count, zero parameter-snapshot mismatches, exact agreement between live transition state and replayed state, lower predicted recall, higher retention-risk contribution and priority, and no change to live SRS dates.
+- Exact code/test head: `a927321048b51e66d56dd58d2fd5d739e599b59b`.
+- Frontend/browser workflow [#50328574947](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574947): **1,477 assertions passed, 0 failed**; IndexedDB recovery/cross-tab and all configured real-browser journeys passed.
+- Qt desktop build [#50328574909](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574909): passed. Qt Debian package workflow [#50328574951](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574951): Ubuntu 24.04 and 26.04 package build, install and native Scheduler-navigation smoke tests passed.
+- The experimental predictor remains provisional because the current synthetic rolling-origin benchmark still trails the fixed-interval and empirical pooled baselines on Brier score and MAE. Calibration changes only its forecast scale; live Memory SRS dates remain untouched.
+- PR #76 remains draft/unmerged. No merge, deployment, main-branch change, live cloud round-trip or data migration has been performed.
