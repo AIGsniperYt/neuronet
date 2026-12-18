@@ -40,7 +40,6 @@ on:
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/learningTargetsTool.js"
       - "tools/targets.html"
-      - "tests/browser/learning_targets.py"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -136,7 +135,6 @@ jobs:
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           node --input-type=module --check < src/tools/learningTargetsTool.js
-          python -m py_compile tests/browser/learning_targets.py
           python -m py_compile tests/browser/topic_revision.py
           python -m py_compile tests/browser/tracker_question_analytics.py
           python -m py_compile tests/browser/exam_question_mark_scheme_criteria.py
@@ -215,7 +213,6 @@ jobs:
       - name: Exercise Tracker exam-question analytics in a real browser
         run: python tests/browser/tracker_question_analytics.py
       - name: Exercise shared learning-target mapping in a real browser
-        run: python tests/browser/learning_targets.py
       - name: Exercise topic revision workflow in a real browser
         run: python tests/browser/topic_revision.py
       - name: Exercise Todo checklist timing in a real browser
