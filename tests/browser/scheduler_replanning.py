@@ -1496,6 +1496,49 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     assert "Today's reported study readiness changed." in readiness_replan["reasons"], readiness_replan
     assert readiness_replan["readiness"] == "low", readiness_replan
 
+    # The calendar is a real persisted Scheduler source: a confirmed date with
+    # an explicit target mapping must stale the plan and affect target priority.
+    await page.locator("#schedulerAssessmentTitle").fill("Biology end-of-topic assessment")
+    await page.locator("#schedulerAssessmentDate").fill("2027-01-01")
+    await page.locator("#schedulerAssessmentTargets").select_option("prerequisite-eligible")
+    await page.locator("#schedulerAssessmentSave").click()
+    await expect(page.locator("#schedulerAssessmentList")).to_contain_text(
+        "Biology end-of-topic assessment"
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "An assessment date, status or target mapping changed."
+    )
+    await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
+    await page.locator("#schedulerReplanBuild").click()
+    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    assessment_evidence = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const assessments = await db.getAllAssessments();
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const sessions = await db.getAllLearningSessions();
+          const latest = revisions.slice().sort((left, right) =>
+            Number(right.createdAt || 0) - Number(left.createdAt || 0)
+          )[0];
+          const session = sessions.find((item) => item.items?.length);
+          const decisions = session?.context?.planning?.targetPriority?.decisions || [];
+          const target = decisions.find((item) => item.targetId === "prerequisite-eligible");
+          return {
+            assessmentCount: assessments.length,
+            targetIds: assessments[0]?.targetIds || [],
+            sourceWatermarkCount: latest?.sourceWatermarks?.sources?.find((item) => item.store === "assessments")?.recordCount ?? null,
+            urgency: target?.evidenceSignals?.assessment?.urgency ?? null,
+            assessmentReason: target?.evidenceSignals?.assessment?.reason || null
+          };
+        }"""
+    )
+    assert assessment_evidence["assessmentCount"] == 1, assessment_evidence
+    assert assessment_evidence["targetIds"] == ["prerequisite-eligible"], assessment_evidence
+    assert assessment_evidence["sourceWatermarkCount"] == 1, assessment_evidence
+    assert assessment_evidence["urgency"] > 0, assessment_evidence
+    assert "14 days away" in assessment_evidence["assessmentReason"], assessment_evidence
+
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
     print("PASS: Scheduler enforces confirmed prerequisite gates while preserving shared-target practice")
