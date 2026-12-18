@@ -1206,6 +1206,195 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     await context.close()
 
 
+async def test_scheduler_memory_retention_feedback(browser, base_url):
+    account_id = "browser-e2e-scheduler-memory-retention"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "scheduler-memory-retention@example.test",
+            "name": "Scheduler Memory Retention Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+
+    seeded = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          const retention = await import("/src/tools/retentionCalibrationPolicy.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          const card = await db.addCard({
+            id: "scheduler-retention-card",
+            front: "What is active transport?",
+            back: "Movement against a concentration gradient using energy.",
+            deck: subject.key,
+            meta: {
+              nextReview: 0,
+              reviewCount: 5,
+              U: 0.2,
+              S: 5,
+              D: 2,
+              recentGrades: ["easy", "easy", "kinda"]
+            }
+          });
+          const now = Date.now();
+          const pending = retention.createRetentionPrediction({
+            id: "scheduler-retention-pending-forecast",
+            target: { kind: "card", id: card.id },
+            predictedRecallProbability: 0.9,
+            predictedAt: now - 24 * 60 * 60 * 1000,
+            scheduledFor: now + 30 * 60 * 1000,
+            modelVersion: "memory-exponential-survival-v1",
+            context: { subjectId: subject.id, actionType: "retrieval" },
+            assumptions: {
+              contextSubjectId: subject.id,
+              contextActionType: "retrieval"
+            }
+          });
+          pending.available = true;
+          let previous = lifecycle.createLearningSession({
+            id: "scheduler-retention-prior-session",
+            planId: "scheduler-retention-seed-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "memory:" + card.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 1
+              }]
+            },
+            context: { subjectId: subject.id, subjectKey: subject.key },
+            now: now - 2 * 24 * 60 * 60 * 1000
+          });
+          previous = lifecycle.startLearningSession(previous, {
+            now: now - 2 * 24 * 60 * 60 * 1000
+          });
+          previous = lifecycle.recordFirstPassOutcome(previous, {
+            itemId: "memory:" + card.id,
+            outcome: "correct",
+            confidence: 1,
+            retentionPrediction: pending,
+            now: now - 2 * 24 * 60 * 60 * 1000 + 1000
+          });
+          await db.saveLearningSession(previous);
+
+          const current = lifecycle.createLearningSession({
+            id: "scheduler-retention-current-session",
+            planId: "scheduler-retention-live-plan",
+            planSession: {
+              index: 0,
+              items: [{
+                id: "memory:" + card.id,
+                activity: "memory",
+                kind: "flashcard",
+                estimatedDurationMs: 60_000,
+                priorityScore: 1
+              }]
+            },
+            context: { subjectId: subject.id, subjectKey: subject.key },
+            now
+          });
+          await db.saveLearningSession(current);
+          return { subjectId: subject.id, subjectKey: subject.key, cardId: card.id };
+        }"""
+    )
+
+    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await expect(page.locator("#schedulerTool")).to_be_visible()
+    resume = page.locator(
+        '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-retention-current-session"]'
+    )
+    await expect(resume).to_be_visible(timeout=20_000)
+    await resume.click()
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-retention-card"]'
+    ).click()
+
+    await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#returnToSchedulerBtn")).to_be_visible()
+    await expect(page.locator("#flashcardContent")).to_contain_text("What is active transport?")
+    await page.keyboard.press("Space")
+    await expect(page.locator("#gradeDidntKnowBtn")).to_be_visible()
+    await page.locator("#gradeDidntKnowBtn").click()
+    await page.locator("#returnToSchedulerBtn").click()
+
+    await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await page.locator("#schedulerRunner [data-action='record-first-pass']").click()
+    await expect(page.locator("#schedulerStatus")).to_contain_text("First-pass result saved")
+
+    result = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const history = await import("/src/tools/retentionCalibrationHistory.js");
+          const sessions = await db.getAllLearningSessions();
+          const evidence = await db.getAllLearningEvidence();
+          const current = sessions.find((session) =>
+            session.id === "scheduler-retention-current-session"
+          );
+          const event = (current?.events || []).find((entry) =>
+            entry.type === "first-pass-outcome-recorded" && entry.retentionEvaluation
+          );
+          const replay = history.rebuildRetentionCalibrationStates(sessions);
+          const state = history.getRetentionCalibrationState(replay, {
+            kind: "card",
+            id: "scheduler-retention-card"
+          });
+          return {
+            event: event ? {
+              predictionId: event.retentionEvaluation.predictionId,
+              target: event.retentionEvaluation.target,
+              comparable: event.retentionEvaluation.comparable,
+              predictionError: event.retentionEvaluation.predictionError,
+              update: event.retentionCalibrationUpdate,
+              nextForecast: event.retentionPrediction
+            } : null,
+            evidence: evidence.filter((row) =>
+              row.target?.id === "scheduler-retention-card"
+            ).map((row) => ({
+              sessionId: row.sessionId,
+              grade: row.outcome?.grade
+            })),
+            replay: {
+              replayedEvaluations: replay.diagnostics.replayedEvaluations,
+              snapshotMismatches: replay.diagnostics.snapshotMismatches.length,
+              effectiveObservationCount: state.effectiveObservationCount,
+              intervalMultiplier: state.intervalMultiplier
+            }
+          };
+        }"""
+    )
+    assert result["event"], result
+    assert result["event"]["predictionId"] == "scheduler-retention-pending-forecast", result
+    assert result["event"]["target"] == {"kind": "card", "id": "scheduler-retention-card"}, result
+    assert result["event"]["comparable"] is True, result
+    assert result["event"]["predictionError"] < 0, result
+    assert result["event"]["update"]["effectiveObservationCount"] == 1, result
+    assert result["evidence"][-1]["sessionId"] == "scheduler-retention-current-session", result
+    assert result["evidence"][-1]["grade"] == "didnt_know", result
+    assert result["replay"]["replayedEvaluations"] == 1, result
+    assert result["replay"]["snapshotMismatches"] == 0, result
+    assert result["replay"]["effectiveObservationCount"] == 1, result
+
+    severe = [error for error in browser_errors
+              if "TypeError" in error or "ReferenceError" in error or "SyntaxError" in error]
+    assert severe == [], severe[:5]
+    print("PASS: Scheduler-launched Memory retrieval persists forecast evaluation and deterministic calibration replay")
+    await context.close()
+
+
 async def test_scheduler_deleted_memory_target(browser, base_url):
     account_id = "browser-e2e-scheduler-deleted-memory-target"
     backend = BackendMock({
@@ -1560,6 +1749,7 @@ async def main():
             try:
                 await test_scheduler_replan_prompt(browser, base_url)
                 await test_scheduler_exam_attempt_roundtrip(browser, base_url)
+                await test_scheduler_memory_retention_feedback(browser, base_url)
                 await test_scheduler_deleted_memory_target(browser, base_url)
                 await test_scheduler_prerequisite_gates(browser, base_url)
                 print("scheduler_replanning.py: PASS")
