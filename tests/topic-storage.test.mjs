@@ -107,6 +107,19 @@ test("deleting a subject removes its topics and their revision history", async (
   assert.ok(outbox.some((row) => row.collection === "topicRevisionEvents" && row.recordId === event.id && row.type === "delete"));
 });
 
+test("topic records and revision history remain isolated between local workspaces", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  const topic = await db.saveTopic({ id: "account-topic", subjectId: subject.id, title: "Genetics" });
+  await db.recordTopicRevision(topic.id);
+  db.closeDB();
+  await db.initDB("neuronet-topic-storage-other-account");
+  assert.deepEqual(await db.getAllTopics(), []);
+  assert.deepEqual(await db.getAllTopicRevisionEvents(), []);
+  db.closeDB();
+  await db.initDB("neuronet-topic-storage-tests");
+  assert.equal((await db.getAllTopics())[0].id, topic.id);
+});
+
 test("DB_VERSION 28 workspaces migrate by creating both topic stores", async () => {
   const name = "neuronet-topic-storage-v28-migration";
   db.closeDB();
@@ -128,15 +141,3 @@ test("DB_VERSION 28 workspaces migrate by creating both topic stores", async () 
   assert.equal((await db.getAllTopicRevisionEvents())[0].id, event.id);
 });
 
-test("topic records and revision history remain isolated between local workspaces", async () => {
-  const subject = (await db.getAllSubjects())[0];
-  const topic = await db.saveTopic({ id: "account-topic", subjectId: subject.id, title: "Genetics" });
-  await db.recordTopicRevision(topic.id);
-  db.closeDB();
-  await db.initDB("neuronet-topic-storage-other-account");
-  assert.deepEqual(await db.getAllTopics(), []);
-  assert.deepEqual(await db.getAllTopicRevisionEvents(), []);
-  db.closeDB();
-  await db.initDB("neuronet-topic-storage-tests");
-  assert.equal((await db.getAllTopics())[0].id, topic.id);
-});
