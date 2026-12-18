@@ -11,7 +11,12 @@ import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
-import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave, isSchedulerRemoteSourceRefresh } from "./schedulerReplanTriggerPolicy.js";
+import {
+  SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
+  classifySchedulerReplanTrigger,
+  consumeExpectedSchedulerSessionSave,
+  isSchedulerRemoteSourceRefresh
+} from "./schedulerReplanTriggerPolicy.js";
 import { createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { diffSchedulerPlanRevisions } from "./schedulerRevisionDiffPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
@@ -968,7 +973,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // notifications from re-opening a prompt after a successful rebuild,
     // while retaining any source change that arrived during the build.
     state.pendingReplanTriggers = state.pendingReplanTriggers.filter((trigger) =>
-      changedStores.has(trigger.store)
+      trigger.store === "scheduler-input" || changedStores.has(trigger.store)
     );
     renderReplanNotice();
   }
@@ -3714,10 +3719,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
     if (!subjectId || state.latestPlan?.subjectId !== subjectId) return;
     queueSchedulerReplanTrigger({
+      policyVersion: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
       store: "scheduler-input",
+      type: "manual-input-changed",
       reason: "Today's reported study readiness changed.",
       recordIds: ["daily-readiness"],
-      remote: false
+      remote: false,
+      occurredAt: Date.now()
     });
   });
   el.build?.addEventListener("click", async () => {
