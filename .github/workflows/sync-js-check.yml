@@ -38,8 +38,6 @@ on:
       - "src/tools/learningTargetLifecyclePolicy.js"
       - "src/tools/learningTargetPrerequisitePolicy.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
-      - "src/tools/learningTargetsTool.js"
-      - "tools/targets.html"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
@@ -134,7 +132,6 @@ jobs:
           node --check tests/learning-target-prerequisite-storage.test.mjs
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
-          node --input-type=module --check < src/tools/learningTargetsTool.js
           python -m py_compile tests/browser/topic_revision.py
           python -m py_compile tests/browser/tracker_question_analytics.py
           python -m py_compile tests/browser/exam_question_mark_scheme_criteria.py
