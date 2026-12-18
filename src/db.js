@@ -2808,6 +2808,7 @@ export async function setSubjectLevel(id, level) { const subject = await getSubj
 export async function deleteSubject(idOrKey) {
   const subject = await resolveSubject(idOrKey); if (!subject) return null; const key = subject.key;
   const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  await deleteTopicsForSubject(subject.id);
   await Promise.all([
     ...cards.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.deck, key))).map((r) => deleteCard(r.id)),
     ...decks.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteDeckRecord(r.id)),
@@ -2849,6 +2850,7 @@ export async function mergeSubjects(sourceId, targetId) {
     addCards(cards.filter((r) => r.subjectId === source.id || (!r.subjectId && r.deck === source.key)).map((r) => ({ ...r, subjectId: target.id, deck: target.key, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === source.key ? target.key : v) }))),
     addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key })))
   ]);
+  await moveTopicsForSubjectMerge(source.id, target.id);
   // Both subjects usually have a root "Unsorted" deck. After the move they
   // would appear as two identical roots in Memory, so fold the source one into
   // the target's deck and keep every card.
@@ -6732,13 +6734,14 @@ export async function saveTopic(input = {}) {
     subjectId,
     order: input.order ?? existing.filter((topic) => topic.subjectId === subjectId).length
   });
+  const previous = existing.find((topic) => topic.id === candidate.id);
   const duplicate = existing.find((topic) =>
     topic.id !== candidate.id &&
     topic.subjectId === subjectId &&
-    topic.title.toLocaleLowerCase() === candidate.title.toLocaleLowerCase()
+    topic.title.toLocaleLowerCase() === candidate.title.toLocaleLowerCase() &&
+    (!previous || topic.title.toLocaleLowerCase() !== previous.title.toLocaleLowerCase())
   );
   if (duplicate) throw new Error("A topic with this name already exists in the subject.");
-  const previous = existing.find((topic) => topic.id === candidate.id);
   const saved = { ...candidate, createdAt: previous?.createdAt ?? candidate.createdAt, updatedAt: Date.now() };
   await writeRows("topics", [saved]);
   return saved;
@@ -6832,6 +6835,64 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
   await writeRows("topics", normalizedTopics);
   await writeRows("topicRevisionEvents", events);
   return { topics: normalizedTopics.length, revisionEvents: events.length };
+}
+
+async function moveTopicsForSubjectMerge(sourceSubjectId, targetSubjectId) {
+  const topics = (await getAllTopics()).filter((topic) => topic.subjectId === sourceSubjectId);
+  if (!topics.length) return 0;
+  // Revision events retain the subject that owned the topic when the learner
+  // reported that revision. Topic ownership moves; historical provenance does not.
+  await writeRows("topics", topics.map((topic) => ({
+    ...topic,
+    subjectId: targetSubjectId,
+    updatedAt: Date.now()
+  })));
+  return topics.length;
+}
+
+async function deleteTopicsForSubject(subjectId) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("topics") ||
+        !db.objectStoreNames.contains("topicRevisionEvents")) return resolve(0);
+    const tx = mutationTransaction(["topics", "topicRevisionEvents"]);
+    const topicsStore = tx.objectStore("topics");
+    const eventsStore = tx.objectStore("topicRevisionEvents");
+    const topicsRequest = topicsStore.index("subjectId").getAll(subjectId);
+    const eventsRequest = eventsStore.index("subjectId").getAll(subjectId);
+    let topicsReady = false;
+    let eventsReady = false;
+    let count = 0;
+    const apply = () => {
+      if (!topicsReady || !eventsReady) return;
+      const topics = topicsRequest.result || [];
+      const events = eventsRequest.result || [];
+      const topicIds = new Set(topics.map((topic) => topic.id));
+      for (const event of events) {
+        if (!topicIds.has(event.topicId)) continue;
+        eventsStore.delete(event.id);
+        queueSyncDelete(tx, "topicRevisionEvents", event.id);
+      }
+      for (const topic of topics) {
+        topicsStore.delete(topic.id);
+        queueSyncDelete(tx, "topics", topic.id);
+      }
+      count = topics.length;
+    };
+    topicsRequest.onsuccess = () => { topicsReady = true; apply(); };
+    eventsRequest.onsuccess = () => { eventsReady = true; apply(); };
+    topicsRequest.onerror = eventsRequest.onerror = () => {
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (count) {
+        emitDBChange({ type: "clear", store: "topics" });
+        emitDBChange({ type: "clear", store: "topicRevisionEvents" });
+      }
+      resolve(count);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to remove the subject's topics."));
+  });
 }
 
 export async function clearTopicData() {
