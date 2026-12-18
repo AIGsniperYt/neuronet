@@ -51,6 +51,7 @@ export function initTrackerTool(deps, context = {}) {
     questionSubjects: $("trackerQuestionSubjects"),
     questionTopics: $("trackerQuestionTopics"),
     questionRows: $("trackerQuestionRows"),
+    questionCriteria: $("trackerQuestionCriteria"),
 
     modal: $("trackerModal"),
     modalOverlay: $("trackerModalOverlay"),
@@ -2469,6 +2470,25 @@ async function loadSubjectCatalogues() {
     ]);
     appendAnalyticsTable(el.questionRows,
       ["Question", "Attempts", "Corrected attempts", "First", "Latest", "Best (latest attempted version)"], questionRows);
+    const questionTitleById = new Map(analytics.questions.map((item) => [item.questionId, item.title]));
+    const criterionRows = analytics.questions.flatMap((question) =>
+      (question.criterionDiagnostics || []).map((criterion) => [
+        questionTitleById.get(question.questionId) || question.questionId,
+        criterion.text,
+        criterion.category || "Uncategorised",
+        "v" + criterion.contentVersion,
+        criterion.attemptCount,
+        criterion.achievedCount,
+        criterion.missedCount,
+        criterion.partialCount,
+        criterion.uncertainCount,
+        criterion.marksRatio === null
+          ? "Not recorded"
+          : Math.round(criterion.marksRatio * 100) + "%"
+      ])
+    );
+    appendAnalyticsTable(el.questionCriteria,
+      ["Question", "Mark-scheme criterion", "Category", "Version", "Judged", "Achieved", "Missed", "Partial", "Uncertain", "Criterion marks"], criterionRows);
   }
 
   // ---- export / import ----
