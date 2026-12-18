@@ -642,10 +642,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const last = latest ? new Date(Number(latest.occurredAt)).toLocaleDateString() : "Not recorded yet";
       const count = state.topicRevisionEvents.filter((event) => event.topicId === topic.id).length;
       return '<article class="scheduler-topic-row"><div><strong>' + escapeHtml(topic.title) +
-        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' reported revision(s)' +
-        (topic.weakness ? ' · Weak area' : '') + '</small></div><div class="scheduler-actions">' +
+        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' reported revision(s) · Priority ' +
+        Number(topic.priority || 3) + '/5' + (topic.weakness ? ' · Weak area' : '') +
+        '</small></div><div class="scheduler-actions">' +
         '<button type="button" class="scheduler-btn primary" data-action="record-topic-revision" data-topic-id="' +
         escapeHtml(topic.id) + '">I\'ve revised this today</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="toggle-topic-weakness" data-topic-id="' +
+        escapeHtml(topic.id) + '">' + (topic.weakness ? 'Clear weak flag' : 'Flag weak') + '</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="topic-priority-up" data-topic-id="' +
+        escapeHtml(topic.id) + '">More</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="topic-priority-down" data-topic-id="' +
+        escapeHtml(topic.id) + '">Less</button>' +
         '<button type="button" class="scheduler-btn subtle" data-action="archive-topic" data-topic-id="' +
         escapeHtml(topic.id) + '">Archive</button></div></article>';
     }).join("") : '<div class="scheduler-empty">No topics yet. Add one above; you can record revision without creating flashcards or exam questions.</div>';
@@ -3986,6 +3993,25 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       }
       if (action === "record-topic-revision") {
         await recordTopicRevisionFromAction(String(button.dataset.topicId || ""));
+        return;
+      }
+      if (["toggle-topic-weakness", "topic-priority-up", "topic-priority-down"].includes(action)) {
+        const topic = state.topics.find((row) => row.id === String(button.dataset.topicId || ""));
+        if (!topic) {
+          setStatus("That topic is no longer available.", true);
+          return;
+        }
+        const priorityDelta = action === "topic-priority-up" ? 1 : action === "topic-priority-down" ? -1 : 0;
+        await saveTopic({
+          ...topic,
+          weakness: action === "toggle-topic-weakness" ? !topic.weakness : topic.weakness,
+          priority: Math.max(1, Math.min(5, Number(topic.priority || 3) + priorityDelta))
+        });
+        state.topics = await getAllTopics();
+        renderTopicPanel();
+        setStatus(action === "toggle-topic-weakness"
+          ? "Topic weakness flag updated."
+          : "Topic priority updated.");
         return;
       }
       if (action === "archive-topic") {
