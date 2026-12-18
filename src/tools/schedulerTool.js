@@ -640,9 +640,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.topicList.innerHTML = subjectTopics.length ? subjectTopics.map((topic) => {
       const latest = latestByTopic.get(topic.id);
       const last = latest ? new Date(Number(latest.occurredAt)).toLocaleDateString() : "Not recorded yet";
-      const count = state.topicRevisionEvents.filter((event) => event.topicId === topic.id).length;
+      const topicEvents = state.topicRevisionEvents.filter((event) => event.topicId === topic.id);
+      const count = topicEvents.length;
+      const days = new Set(topicEvents.map((event) =>
+        new Date(Number(event.occurredAt)).toLocaleDateString()
+      )).size;
       return '<article class="scheduler-topic-row"><div><strong>' + escapeHtml(topic.title) +
-        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' reported revision(s) · Priority ' +
+        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' session(s) across ' + days + ' day(s) · Priority ' +
         Number(topic.priority || 3) + '/5' + (topic.weakness ? ' · Weak area' : '') +
         '</small></div><div class="scheduler-actions">' +
         '<button type="button" class="scheduler-btn primary" data-action="record-topic-revision" data-topic-id="' +
