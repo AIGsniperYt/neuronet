@@ -150,3 +150,34 @@ On this deliberately synthetic fixture, the empirical pooled baseline beats the 
 - Real-browser acceptance verifies the readiness control, stale-plan invalidation, explicit rebuild and persisted trigger/workload snapshot. Daily workload envelope tests: **14/14**; seven-day/daily workload scenario matrix: **17/17**; full model/schema suite: **1,468 assertions passed, 0 failed**.
 - Exact integrated head: `b5c5253832c423f09ec9bb0f8b52b4ae1df849db`. Frontend/browser workflow [#50253603890](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603890), Qt build [#50253603832](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603832), and Qt Linux packages [#50253603782](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603782) passed.
 - The 0.8 factor is an initial transparent policy setting, not an empirically learned personal coefficient. It must be calibrated against actual learner outcomes before being treated as personalised. No merge or deployment.
+
+## Superseding integration checkpoint — `225ab77e` (18 December 2026)
+
+This section supersedes earlier checkpoint statements above wherever they describe the assessment calendar, daily readiness, or retention calibration as unimplemented. Those entries remain as historical records of the state at their respective commits.
+
+- Current integrated application/test head: `225ab77ec11e2c43462bf172f7b21e7546f994f0`.
+- Integration PR #76 remains draft and unmerged. Frontend release PR #24 and paired backend PR #10 remain separate draft release vehicles. No merge, deployment, main-branch change, or live cross-device sync is claimed.
+
+### Assessment calendar is now a real Scheduler source
+
+- Canonical date-only assessment records persist in IndexedDB (DB_VERSION 28), with subject scope, explicit learning-target mapping, confirmed provenance, notes, and active/completed/cancelled lifecycle.
+- Assessment records are included in backup schema v17, restore validation, account replacement, local sync outbox and record counts. The paired backend Worker contract includes the nineteenth collection; backend PR #10 remains the separate release boundary and no live cloud round-trip is claimed.
+- Scheduler loads assessments into today's and future-horizon planning. Only confirmed, active, future assessments explicitly mapped to a target in the same subject contribute urgency. Status/date/target changes stale the current plan and require an explicit rebuild; title/notes-only changes do not.
+- The 28-day preparation window and 80-point ceiling remain provisional scenario settings, not empirically calibrated. An official timetable importer/source-verification workflow is still outstanding.
+
+### Retention prediction and item-local calibration are now connected to Memory and Scheduler
+
+- Memory retrieval history is converted into right-censored successful intervals and interval-censored failure observations. The predictor is explicitly provisional and keeps its evidence scope/context visible; a target without a confident-retrieval anchor returns no forecast rather than inventing one.
+- At a planned Memory item's first-pass outcome, the Scheduler evaluates the prior saved forecast against the learner's grade and records the new forecast for the next SRS-proposed review. Context/time-incomparable observations are retained as excluded evidence, not used as prediction errors.
+- Per-target calibration is rebuilt deterministically from immutable LearningSession events. Weighted prediction-error EWMA begins adjusting only after the configured minimum effective evidence; movement is gradual and bounded. Returning to an earlier multiplier is recorded as convergence evidence. Replays retain diagnostics for malformed events and snapshot mismatches.
+- Calibrated retention risk is a bounded Scheduler priority contribution (default maximum weight 15). It does not modify Memory's stored S/D/U state or next-review timestamp. If the forecast is unavailable, its contribution is zero and the native Memory priority remains intact.
+- Immutable Scheduler plan revisions now preserve each selected Memory item's forecast availability/reason, model version, retention-risk policy version, probability/risk where available, interval multiplier, calibration observation count, evidence references, and contribution to the effective priority. A browser regression verifies cold-start no-anchor behaviour and the retained policy version.
+- Synthetic benchmark results remain a caution, not validation: the empirical pooled baseline previously outperformed the experimental predictor on the synthetic fixture. Do not describe the predictor as empirically superior or silently promote its settings. Evaluate it against real, consented learner evidence and simple baselines before changing its influence.
+
+### Latest exact-head verification
+
+- Frontend/browser workflow [#50317187490](https://github.com/AIGsniperYt/neuronet/actions/runs/50317187490): **1,476 assertions passed, 0 failed**; IndexedDB recovery/cross-tab suite and all configured real-browser journeys passed, including the Scheduler assessment, readiness, prerequisite, evidence-replanning and durable source-watermark paths.
+- Qt desktop build [#50317187508](https://github.com/AIGsniperYt/neuronet/actions/runs/50317187508): passed.
+- Qt Linux package [#50317187484](https://github.com/AIGsniperYt/neuronet/actions/runs/50317187484): Ubuntu 24.04 and 26.04 packages built, installed and passed the native Scheduler-navigation smoke test.
+- The final acceptance still requires learner-operated first-use/persistence/restart testing on the owner's Kubuntu machine. Cloud deployment/live sync and official timetable import remain separate gates.
+- The current source branch remains an integration candidate only. No source PRs were merged or closed, no deployment was performed, and no user data was migrated.
