@@ -1,4 +1,4 @@
-export const DAILY_WORKLOAD_ENVELOPE_POLICY_VERSION = 2;
+export const DAILY_WORKLOAD_ENVELOPE_POLICY_VERSION = 3;
 
 export const DEFAULT_DAILY_WORKLOAD_ENVELOPE_SETTINGS = Object.freeze({
   minHistoryDays: 4,
