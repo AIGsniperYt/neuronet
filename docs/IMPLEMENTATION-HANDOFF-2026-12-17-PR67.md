@@ -66,9 +66,16 @@ On this deliberately synthetic fixture, the empirical pooled baseline beats the 
 - Qt desktop build [#50243767084](https://github.com/AIGsniperYt/neuronet/actions/runs/50243767084): passed.
 - Qt Debian package [#50243767064](https://github.com/AIGsniperYt/neuronet/actions/runs/50243767064): Ubuntu 24.04 and 26.04 package builds, installs and native Scheduler-navigation smoke tests passed.
 
-### Assessment-date boundary
+### Assessment calendar — integrated on the current branch
 
-The new assessment-date gate is a defensive consumer contract, not a completed assessment calendar. There is still no canonical assessment record, learner-facing assessment-date editor, official timetable importer, target-to-assessment mapping, upcoming-assessment priority curve or assessment-change replanning journey. A producer must verify official sources itself before emitting `sourceType: "official"`; the classifier validates the declared provenance shape, not the external source's authenticity. No assessment date is inferred from Todo due dates, fixed events or exam-question metadata.
+- Canonical date-only assessment records now persist in IndexedDB (DB_VERSION 28) with subject ID, explicit learning-target IDs, lifecycle status and provenance. Save/restore validates both subject and target endpoints.
+- Backup schema v17 exports/imports assessments. Account replacement bundles and local sync-record counts include the collection; mutations enter the generic sync outbox. The paired backend Worker feature branch adds the nineteenth collection to the allowlist and generic replacement/upsert tests.
+- Scheduler now has a learner-facing calendar for creating/editing confirmed dates, explicit target mapping, notes and completed/cancelled status. Only active, confirmed, explicitly mapped assessments influence target urgency; completed, cancelled, past, unconfirmed, unmapped and out-of-window records contribute zero.
+- The shared priority policy uses a provisional 28-day preparation window and maximum contribution 80. Scheduler passes assessment records into today's plan and every future horizon day. The date/status/target-mapping source watermark triggers explicit replanning; title/notes-only edits do not.
+- Immutable plan revisions retain target-level priority factors and a compact assessment urgency explanation, including selected assessment ID/date and days remaining. This remains inspectable even when a day has no scheduled session.
+- The browser journey now creates a mapped assessment, verifies that the existing plan becomes stale, rebuilds, and checks the persisted target urgency and source watermark. Frontend workflow [#50253603890](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603890): 1,473 assertions passed, all configured browser journeys passed. Qt build [#50253603832](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603832) and Ubuntu packages [#50253603782](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603782) passed. Backend contract [#50253244216](https://github.com/AIGsniperYt/neuronet-backend/actions/runs/50253244216) passed.
+- Still outstanding: official timetable importer/source verification, empirical calibration of the 28-day/80-point profile, and live cross-device cloud acceptance after paired frontend/backend release. No merge or deployment.
+
 ## Release and repository boundary
 
 - PR #76 is a draft integration candidate, not a release.
@@ -124,7 +131,7 @@ The new assessment-date gate is a defensive consumer contract, not a completed a
 ## Assessment model and priority-policy tranche — `ade0a255` (18 December 2026)
 
 - Application/test head: `ade0a255346714165e78045b0aec6e2238807347`.
-- Frontend/browser workflow [#50247655009](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655009): **1,468 assertions passed, 0 failed**; all configured browser acceptance journeys passed.
+- Frontend/browser workflow [#50247655009](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655009): **1,473 assertions passed, 0 failed**; all configured browser acceptance journeys passed.
 - Qt desktop build [#50247655213](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655213): passed.
 - Qt Debian packages [#50247655136](https://github.com/AIGsniperYt/neuronet/actions/runs/50247655136): Ubuntu 24.04 and 26.04 builds, installs and native Scheduler-navigation smoke tests passed.
 - Added canonical date-only assessment model with required subject, title, explicit target IDs, active/completed/cancelled lifecycle and provenance. Official provenance requires an HTTPS source and verification timestamp; no official timetable importer is implemented.
@@ -141,5 +148,5 @@ The new assessment-date gate is a defensive consumer contract, not a completed a
 - Typical/unknown readiness retains the normal recommendation. Better-than-usual readiness does **not** automatically increase the target: an extra workload band still requires an explicit learner choice and is separately capped by useful remaining work, hard availability, sufficient/stable history and the minimum-efficiency setting. Lower readiness withholds stretch.
 - Changing the readiness report after a plan is built now marks the displayed plan stale and requires an explicit rebuild. The manual replan trigger is validated and retained in the append-only revision; the revision records readiness, normal and adjusted capacity targets, observed anchor, stability evidence, workload bands and human-readable reasons even when there are no timed sessions.
 - Real-browser acceptance verifies the readiness control, stale-plan invalidation, explicit rebuild and persisted trigger/workload snapshot. Daily workload envelope tests: **14/14**; seven-day/daily workload scenario matrix: **17/17**; full model/schema suite: **1,468 assertions passed, 0 failed**.
-- Exact integrated head: `39263efa8c93e552aa675d90f9071c6f8b8b6b23`. Frontend/browser workflow [#50250779983](https://github.com/AIGsniperYt/neuronet/actions/runs/50250779983), Qt build [#50250780484](https://github.com/AIGsniperYt/neuronet/actions/runs/50250780484), and Qt Linux packages [#50250779979](https://github.com/AIGsniperYt/neuronet/actions/runs/50250779979) passed.
+- Exact integrated head: `b5c5253832c423f09ec9bb0f8b52b4ae1df849db`. Frontend/browser workflow [#50253603890](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603890), Qt build [#50253603832](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603832), and Qt Linux packages [#50253603782](https://github.com/AIGsniperYt/neuronet/actions/runs/50253603782) passed.
 - The 0.8 factor is an initial transparent policy setting, not an empirically learned personal coefficient. It must be calibrated against actual learner outcomes before being treated as personalised. No merge or deployment.
