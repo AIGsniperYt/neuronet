@@ -1090,7 +1090,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     await page.locator("#schedulerRunner [data-action='record-first-pass']").click()
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
-        "New exam-question attempt or mark"
+        "A new exam-question attempt or mark"
     )
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
