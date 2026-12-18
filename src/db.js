@@ -6826,8 +6826,8 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
     const event = createTopicRevisionEvent(input, { now: Number(input?.createdAt) || 0 });
     if (eventIds.has(event.id)) throw new Error("Topic revision backup contains duplicate event IDs.");
     if (!ids.has(event.topicId)) throw new Error("Topic revision " + event.id + " references a missing topic.");
-    const topic = normalizedTopics.find((row) => row.id === event.topicId);
-    if (topic.subjectId !== event.subjectId) throw new Error("Topic revision subject does not match its topic.");
+    // subjectId records the subject at the time of revision. It intentionally
+    // remains historical if a topic is later moved during a subject merge.
     eventIds.add(event.id);
     events.push(event);
   }
@@ -6858,7 +6858,7 @@ async function deleteTopicsForSubject(subjectId) {
     const topicsStore = tx.objectStore("topics");
     const eventsStore = tx.objectStore("topicRevisionEvents");
     const topicsRequest = topicsStore.index("subjectId").getAll(subjectId);
-    const eventsRequest = eventsStore.index("subjectId").getAll(subjectId);
+    const eventsRequest = eventsStore.getAll();
     let topicsReady = false;
     let eventsReady = false;
     let count = 0;
