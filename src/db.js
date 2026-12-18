@@ -30,11 +30,12 @@ import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tas
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 import { createLearningTargetPrerequisite, indexLearningTargetPrerequisites } from "./tools/learningTargetPrerequisitePolicy.js";
+import { createAssessmentRecord } from "./tools/assessmentModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 27;
+export const DB_VERSION = 28;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -313,7 +314,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks","learningTargetPrerequisites"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks","learningTargetPrerequisites","assessments"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -331,6 +332,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
   "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
   "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",
+  "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
   "sync-conflict-resolved"
 ]);
 
@@ -741,6 +743,13 @@ export function initDB(nameOverride = null) {
         prerequisiteStore.createIndex("dependentTargetId", "dependentTargetId", { unique: false });
         prerequisiteStore.createIndex("status", "status", { unique: false });
         prerequisiteStore.createIndex("updatedAt", "updatedAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("assessments")) {
+        const assessmentStore = db.createObjectStore("assessments", { keyPath: "id" });
+        assessmentStore.createIndex("subjectId", "subjectId", { unique: false });
+        assessmentStore.createIndex("assessmentDate", "assessmentDate", { unique: false });
+        assessmentStore.createIndex("status", "status", { unique: false });
+        assessmentStore.createIndex("subjectDate", ["subjectId", "assessmentDate"], { unique: false });
       }
       if (!db.objectStoreNames.contains("syncOutbox")) db.createObjectStore("syncOutbox", { keyPath: "key" });
       if (!db.objectStoreNames.contains("syncMeta")) db.createObjectStore("syncMeta", { keyPath: "key" });
@@ -7467,6 +7476,231 @@ export function clearLearningTargetData() {
     };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error("Learning-target data clear was aborted."));
+  });
+}
+
+
+// ---------------------------------------------------------------------------
+// Canonical assessment calendar records
+// ---------------------------------------------------------------------------
+
+function normalizeStoredAssessment(input, { now = Date.now() } = {}) {
+  return createAssessmentRecord(input, { now });
+}
+
+function validateAssessmentAssociations(records, subjects, targets) {
+  const subjectById = new Map((subjects || []).map((row) => [String(row.id), row]));
+  const targetById = new Map((targets || []).map((row) => [String(row.id), row]));
+  for (const record of records) {
+    if (!subjectById.has(record.subjectId)) {
+      throw new Error("Assessment " + record.id + " references a subject that does not exist.");
+    }
+    for (const targetId of record.targetIds) {
+      const target = targetById.get(targetId);
+      if (!target || String(target.subjectId) !== record.subjectId) {
+        throw new Error("Assessment " + record.id + " must reference existing learning targets in the same subject.");
+      }
+    }
+  }
+}
+
+export function getAllAssessments() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("assessments")) return resolve([]);
+    const tx = db.transaction("assessments", "readonly");
+    const request = tx.objectStore("assessments").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((left, right) =>
+        String(left.assessmentDate).localeCompare(String(right.assessmentDate)) ||
+        String(left.subjectId).localeCompare(String(right.subjectId)) ||
+        String(left.title).localeCompare(String(right.title)) ||
+        String(left.id).localeCompare(String(right.id))
+      );
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function getAssessment(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("assessments")) return resolve(null);
+    const tx = db.transaction("assessments", "readonly");
+    const request = tx.objectStore("assessments").get(String(id || ""));
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Save a confirmed assessment and validate all subject/target endpoints atomically. */
+export function saveAssessment(input = {}) {
+  const now = Date.now();
+  let candidate;
+  try { candidate = normalizeStoredAssessment(input, { now }); }
+  catch (error) { return Promise.reject(error); }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("assessments") ||
+        !db.objectStoreNames.contains("subjects") ||
+        !db.objectStoreNames.contains("learningTargets")) {
+      return reject(new Error("Assessment calendar storage is unavailable."));
+    }
+    const tx = mutationTransaction(["assessments", "subjects", "learningTargets"]);
+    const store = tx.objectStore("assessments");
+    const existingRequest = store.get(candidate.id);
+    const subjectRequest = tx.objectStore("subjects").get(candidate.subjectId);
+    const targetRequests = candidate.targetIds.map((id) => tx.objectStore("learningTargets").get(id));
+    let existingReady = false;
+    let subjectReady = false;
+    let targetsReady = false;
+    let previous = null;
+    let saved = null;
+    let failure = null;
+    const finish = () => {
+      if (!existingReady || !subjectReady || !targetsReady || failure) return;
+      try {
+        validateAssessmentAssociations([candidate],
+          subjectRequest.result ? [subjectRequest.result] : [],
+          targetRequests.map((request) => request.result).filter(Boolean));
+        saved = normalizeStoredAssessment({
+          ...candidate,
+          createdAt: previous?.createdAt ?? candidate.createdAt,
+          updatedAt: now
+        }, { now });
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+        return;
+      }
+      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
+          JSON.stringify({ ...saved, updatedAt: null })) {
+        saved = previous;
+        return;
+      }
+      store.put(saved);
+      queueSyncUpsert(tx, "assessments", saved);
+    };
+    existingRequest.onsuccess = () => { previous = existingRequest.result || null; existingReady = true; finish(); };
+    subjectRequest.onsuccess = () => { subjectReady = true; finish(); };
+    targetRequests.forEach((request) => { request.onsuccess = () => {
+      if (targetRequests.every((item) => item.ready)) return;
+      request.ready = true;
+      if (targetRequests.every((item) => item.ready)) { targetsReady = true; finish(); }
+    }; });
+    if (!targetRequests.length) { targetsReady = true; finish(); }
+    for (const request of [existingRequest, subjectRequest, ...targetRequests]) {
+      request.onerror = () => {
+        failure = request.error || new Error("Unable to validate assessment calendar records.");
+        try { tx.abort(); } catch {}
+      };
+    }
+    tx.oncomplete = () => {
+      if (saved && (!previous || saved !== previous)) {
+        emitDBChange({ type: "upsert-assessment", store: "assessments", ids: [saved.id] });
+      }
+      resolve(saved);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Assessment save was aborted."));
+  });
+}
+
+export function deleteAssessment(id) {
+  const recordId = String(id || "").trim();
+  if (!recordId) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("assessments")) return resolve(false);
+    const tx = mutationTransaction("assessments");
+    const store = tx.objectStore("assessments");
+    const request = store.get(recordId);
+    let removed = false;
+    request.onsuccess = () => {
+      if (!request.result) return;
+      store.delete(recordId);
+      queueSyncDelete(tx, "assessments", recordId);
+      removed = true;
+    };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => {
+      if (removed) emitDBChange({ type: "delete-assessment", store: "assessments", ids: [recordId] });
+      resolve(removed);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Assessment delete was aborted."));
+  });
+}
+
+export async function replaceAssessmentData({ assessments = [] } = {}) {
+  let rows;
+  try {
+    rows = uniqueRecordsById(
+      assessments,
+      (record) => normalizeStoredAssessment(record, { now: record?.createdAt ?? 0 }),
+      "assessment"
+    );
+    const [subjects, targets] = await Promise.all([getAllSubjects(), getAllLearningTargets()]);
+    validateAssessmentAssociations(rows, subjects, targets);
+  } catch (error) {
+    throw error;
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("assessments")) {
+      return reject(new Error("Assessment backup storage is unavailable."));
+    }
+    const tx = mutationTransaction("assessments");
+    const store = tx.objectStore("assessments");
+    const read = store.getAll();
+    let failure = null;
+    const changed = [];
+    const deleted = [];
+    read.onsuccess = () => {
+      const existing = new Map((read.result || []).map((row) => [row.id, row]));
+      const next = new Map(rows.map((row) => [row.id, row]));
+      for (const [id] of existing) {
+        if (next.has(id)) continue;
+        store.delete(id);
+        queueSyncDelete(tx, "assessments", id);
+        deleted.push(id);
+      }
+      for (const [id, row] of next) {
+        const previous = existing.get(id);
+        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+        store.put(row);
+        queueSyncUpsert(tx, "assessments", row);
+        changed.push(id);
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to inspect existing assessments.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (changed.length) emitDBChange({ type: "bulk-upsert-assessment", store: "assessments", ids: [...new Set(changed)] });
+      if (deleted.length) emitDBChange({ type: "delete-assessment", store: "assessments", ids: [...new Set(deleted)] });
+      resolve({ count: rows.length, changedCount: new Set(changed).size, deletedCount: new Set(deleted).size });
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Assessment backup replacement was aborted."));
+  });
+}
+
+export function clearAssessments() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("assessments")) return resolve(0);
+    const tx = mutationTransaction("assessments");
+    const store = tx.objectStore("assessments");
+    queueSyncClear(tx, "assessments", store);
+    store.clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "assessments" });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Assessment clear was aborted."));
   });
 }
 
