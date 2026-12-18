@@ -134,6 +134,11 @@ async def test_topic_revision_workflow(browser, base_url):
         """() => document.querySelector("#schedulerTopicList")?.innerText.includes("1 session(s) across 1 day(s)")""",
         timeout=15_000
     )
+    await page.locator("#schedulerAssessmentList").get_by_text("Biology mock").wait_for(
+        state="visible", timeout=15_000
+    )
+    assert "Topics assessed: Membrane transport" in await page.locator("#schedulerAssessmentList").inner_text()
+    assert "Biology mock" in await page.locator("#schedulerTopicRecommendations").inner_text()
     assert not browser_errors, browser_errors
 
     print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")
