@@ -668,12 +668,10 @@ int main(int argc, char *argv[]) {
             }
         );
 
-        QTimer::singleShot(30'000, &app, [&, smokeTimer]() {
-            if (smokeTimer->isActive()) {
-                qCritical("NeuroNet native smoke test timed out.");
-                smokeTimer->stop();
-                app.exit(6);
-            }
+        QTimer::singleShot(30'000, &app, [&app, smokeTimer]() {
+            qCritical("NeuroNet native smoke test timed out.");
+            smokeTimer->stop();
+            app.exit(6);
         });
     }
 
