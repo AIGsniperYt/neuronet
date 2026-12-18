@@ -101,10 +101,20 @@ async def test_scheduler_replan_prompt(browser, base_url):
     await page.locator("#schedulerExamMode").select_option("mixed")
     await page.locator("#schedulerAvailable").fill("20")
     await page.locator("#schedulerTarget").fill("10")
+    await expect(page.locator("#schedulerReadiness")).to_be_visible()
+    await page.locator("#schedulerReadiness").select_option("low")
     # Build a genuine empty plan through Scheduler so the immutable revision
     # carries the full current source-watermark baseline used by production.
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
+    readiness_snapshot = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions[0]?.context?.planning?.workloadEnvelope?.readiness || null;
+        }"""
+    )
+    assert readiness_snapshot == "low", readiness_snapshot
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
