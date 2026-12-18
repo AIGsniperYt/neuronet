@@ -110,6 +110,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     mixedPlan: null,
     mixedMemoryRecords: [],
     questionTimingDetails: {},
+    questionLostMarkReasonCodes: [],
+    questionLostMarkReasonNote: "",
     disposed: false
   };
   let statusTimer = null;
@@ -690,6 +692,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   function renderDetail() {
     const question = currentQuestion();
     if (!el.detail) return;
+    state.questionLostMarkReasonCodes = [];
+    state.questionLostMarkReasonNote = "";
     if (!question) {
       el.detail.innerHTML = '<div class="eq-empty-detail"><i class="fa-solid fa-file-circle-question" aria-hidden="true"></i><h2>Select a question</h2><p>Choose a saved exam question or add a new one.</p></div>';
       return;
@@ -1042,6 +1046,20 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         if (suggestedSource && el.markingSource) el.markingSource.value = suggestedSource;
       }
     });
+    el.attemptForm?.addEventListener("change", (event) => {
+      if (event.target.matches("[data-question-reason-code]")) {
+        state.questionLostMarkReasonCodes = [...el.attemptForm.querySelectorAll("[data-question-reason-code]:checked")]
+          .map((checkbox) => checkbox.value);
+      }
+      if (event.target.matches("[data-question-reason-note]")) {
+        state.questionLostMarkReasonNote = String(event.target.value || "").trim();
+      }
+    });
+    el.attemptForm?.addEventListener("input", (event) => {
+      if (event.target.matches("[data-question-reason-note]")) {
+        state.questionLostMarkReasonNote = String(event.target.value || "").trim();
+      }
+    });
     el.attemptForm?.addEventListener("submit", saveAttempt);
     el.detail.querySelectorAll("[data-marking-correction-form]").forEach((form) => {
       form.addEventListener("submit", saveMarkingCorrection);
@@ -1173,8 +1191,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         });
       });
 
-      const questionLostMarkReasonCodes = form.getAll("questionLostMarkReasonCodes").map(String);
-      const questionLostMarkReasonNote = String(form.get("questionLostMarkReasonNote") || "").trim();
+      const questionLostMarkReasonCodes = [...state.questionLostMarkReasonCodes];
+      const questionLostMarkReasonNote = String(state.questionLostMarkReasonNote || "").trim();
 
       const evidence = createExamQuestionAttemptEvidence({
         attemptId: crypto.randomUUID(),
