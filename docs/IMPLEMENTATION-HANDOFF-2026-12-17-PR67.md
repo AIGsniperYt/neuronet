@@ -35,6 +35,7 @@
 ### Native desktop
 - The Qt package smoke test opens the actual Scheduler UI inside Qt WebEngine rather than stopping after homepage load.
 - Smoke-test runs use Qt test-mode storage, isolated from the developer's real learner profile. The workflow asserts the Scheduler-opened result.
+- The Ubuntu 26.04 amd64 package artifact is available from [workflow #50240929199](https://github.com/AIGsniperYt/neuronet/actions/runs/50240929199) as `neuronet-linux-ubuntu-26.04-amd64-deb` (artifact ID `17201562241`), expiring 1 January 2027. Package version `0.1.3`; SHA-256 `e52446cda49505815f7e7140de5164f3c55680103020c4d9a612bf0e97d12fc2`.
 
 ## Exact-head verification — `83569b77`
 
