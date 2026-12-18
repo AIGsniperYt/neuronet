@@ -84,14 +84,11 @@ async def test_topic_revision_workflow(browser, base_url):
           return {
             topics: await db.getAllTopics(),
             events: await db.getAllTopicRevisionEvents(),
-            assessments: await db.getAllAssessments(),
             outbox: await db.getSyncOutbox(100)
           };
         }"""
     )
     assert len(history["events"]) == 1, history
-    assert len(history["assessments"]) == 1, history
-    assert history["assessments"][0]["topicIds"] == [topic["id"]], history
     assert history["events"][0]["provenance"] == "self-reported", history
     assert any(row["collection"] == "topicRevisionEvents" for row in history["outbox"]), history
     assert "Revision recorded" in await page.locator("#schedulerStatus").inner_text()
@@ -119,6 +116,14 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#schedulerTopicRecommendations").get_by_text("Biology mock").wait_for(
         state="visible", timeout=15_000
     )
+    assessment_history = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return await db.getAllAssessments();
+        }"""
+    )
+    assert len(assessment_history) == 1, assessment_history
+    assert assessment_history[0]["topicIds"] == [topic["id"]], assessment_history
 
     await page.reload()
     await assert_ready(page, account_id)
