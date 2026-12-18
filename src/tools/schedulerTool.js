@@ -2971,7 +2971,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
     const summarizeMemoryRetentionDecisions = (sessions) => (sessions || [])
       .flatMap((session) => session.items || [])
-      .filter((item) => item.activity === "memory" && item.decisionInputs?.retentionForecast)
+      .filter((item) => item.decisionInputs?.retentionForecast)
       .map((item) => {
         const forecast = item.decisionInputs.retentionForecast;
         return {
