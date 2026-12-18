@@ -8009,8 +8009,10 @@ export async function replaceAssessmentData({ assessments = [] } = {}) {
       (record) => normalizeStoredAssessment(record, { now: record?.createdAt ?? 0 }),
       "assessment"
     );
-    const [subjects, targets] = await Promise.all([getAllSubjects(), getAllLearningTargets()]);
-    validateAssessmentAssociations(rows, subjects, targets);
+    const [subjects, targets, topics] = await Promise.all([
+      getAllSubjects(), getAllLearningTargets(), getAllTopics()
+    ]);
+    validateAssessmentAssociations(rows, subjects, targets, topics);
   } catch (error) {
     throw error;
   }
