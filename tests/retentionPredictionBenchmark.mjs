@@ -1,0 +1,325 @@
+import assert from "node:assert/strict";
+import { predictMemoryRecallProbability } from "../src/tools/retentionPredictionModel.js";
+import { createRetentionPrediction, evaluateRetentionPrediction } from "../src/tools/retentionCalibrationPolicy.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FIXED_HALF_LIFE_MS = 3 * DAY_MS;
+const GRADE_VALUE = Object.freeze({ easy: 1, kinda: 0.5, didnt_know: 0 });
+
+function makeEvidence(id, targetId, grade, occurredAt, subjectId = "biology") {
+  return {
+    id,
+    occurredAt,
+    sessionId: "benchmark-session-" + id,
+    target: { kind: "card", id: targetId },
+    action: { type: "retrieval" },
+    outcome: { grade },
+    context: { subjectId, studyMode: "retrieval" }
+  };
+}
+
+const TARGET_SPECS = Object.freeze([
+  { id: "fast-a", offsetDays: 0.10, gaps: [0.5,0.75,1,1.5,0.5,1,2,0.75,1.25,0.5,1.5,0.75], grades: ["easy","didnt_know","kinda","didnt_know","easy","didnt_know","easy","didnt_know","kinda","didnt_know","easy","didnt_know"] },
+  { id: "moderate-a", offsetDays: 0.23, gaps: [1,2,1.5,3,2,2.5,1,4,2,3,1.5,2.5], grades: ["easy","easy","didnt_know","easy","didnt_know","easy","kinda","easy","didnt_know","easy","didnt_know","easy"] },
+  { id: "slow-a", offsetDays: 0.37, gaps: [2,4,6,3,8,5,4,7,6,3,5,8], grades: ["easy","easy","easy","kinda","easy","easy","didnt_know","easy","easy","didnt_know","easy","kinda"] },
+  { id: "partial-a", offsetDays: 0.49, gaps: [1,1.5,2.5,3,4,2,5,3,1,2,4,6], grades: ["kinda","easy","easy","kinda","didnt_know","easy","didnt_know","kinda","easy","didnt_know","easy","kinda"] },
+  { id: "variable-a", offsetDays: 0.61, gaps: [0.75,3,1.25,4,2,5,1.5,6,2.5,3.5,1,4.5], grades: ["easy","didnt_know","easy","easy","kinda","didnt_know","easy","didnt_know","easy","kinda","easy","didnt_know"] },
+  { id: "moderate-b", offsetDays: 0.73, gaps: [1.5,2.5,3.5,2,5,3,6,1,4,2.5,5,3], grades: ["easy","easy","kinda","easy","didnt_know","easy","didnt_know","easy","easy","didnt_know","kinda","easy"] }
+]);
+
+function buildTimeline(spec, subjectId) {
+  const evidence = [];
+  const forecastEvents = [];
+  let lastConfidentAt = Math.round(spec.offsetDays * DAY_MS) + 1000;
+  evidence.push(makeEvidence(spec.id + "-anchor", spec.id, "easy", lastConfidentAt, subjectId));
+  for (let index = 0; index < spec.gaps.length; index += 1) {
+    const occurredAt = lastConfidentAt + Math.round(spec.gaps[index] * DAY_MS);
+    const event = makeEvidence(spec.id + "-attempt-" + index, spec.id, spec.grades[index], occurredAt, subjectId);
+    evidence.push(event);
+    forecastEvents.push(event);
+    if (event.outcome.grade === "easy") {
+      lastConfidentAt = occurredAt;
+    } else {
+      lastConfidentAt = occurredAt + Math.round(0.025 * DAY_MS);
+      evidence.push(makeEvidence(spec.id + "-reset-" + index, spec.id, "easy", lastConfidentAt, subjectId));
+    }
+  }
+  return { evidence, forecastEvents };
+}
+
+function buildFixture() {
+  const evidence = [];
+  const forecastEvents = [];
+  for (const spec of TARGET_SPECS) {
+    const timeline = buildTimeline(spec, "biology");
+    evidence.push(...timeline.evidence);
+    forecastEvents.push(...timeline.forecastEvents);
+  }
+  for (const spec of TARGET_SPECS.slice(0, 3)) {
+    const peer = buildTimeline({
+      ...spec,
+      id: "chemistry-" + spec.id,
+      offsetDays: spec.offsetDays + 0.04
+    }, "chemistry");
+    evidence.push(...peer.evidence);
+  }
+  evidence.sort((left, right) => left.occurredAt - right.occurredAt || left.id.localeCompare(right.id));
+  forecastEvents.sort((left, right) => left.occurredAt - right.occurredAt || left.id.localeCompare(right.id));
+  return { evidence, forecastEvents };
+}
+
+function lastConfidentAnchor(evidence, targetId) {
+  return evidence
+    .filter((row) => row.target?.kind === "card" && row.target?.id === targetId && row.outcome?.grade === "easy")
+    .sort((left, right) => right.occurredAt - left.occurredAt)[0] || null;
+}
+
+function horizonBucket(elapsedMs) {
+  const days = elapsedMs / DAY_MS;
+  if (days <= 1) return "0-1d";
+  if (days <= 2) return "1-2d";
+  if (days <= 4) return "2-4d";
+  if (days <= 8) return "4-8d";
+  return "8d+";
+}
+
+function historicalOutcomes(evidence) {
+  const groups = new Map();
+  for (const row of evidence) {
+    const key = [row.target?.kind || "", row.target?.id || "", row.context?.subjectId || "", row.action?.type || "retrieval"].join("|");
+    const rows = groups.get(key) || [];
+    rows.push(row);
+    groups.set(key, rows);
+  }
+  const outcomes = [];
+  for (const rows of groups.values()) {
+    rows.sort((left, right) => left.occurredAt - right.occurredAt || left.id.localeCompare(right.id));
+    let anchor = null;
+    let failureSinceAnchor = false;
+    for (const row of rows) {
+      const grade = row.outcome?.grade;
+      if (grade === "easy") {
+        if (anchor && !failureSinceAnchor) {
+          outcomes.push({
+            elapsedMs: row.occurredAt - anchor.occurredAt,
+            value: 1,
+            subjectId: String(row.context?.subjectId || ""),
+            actionType: String(row.action?.type || "retrieval")
+          });
+        }
+        anchor = row;
+        failureSinceAnchor = false;
+      } else if (grade === "kinda" || grade === "didnt_know") {
+        if (anchor && !failureSinceAnchor) {
+          outcomes.push({
+            elapsedMs: row.occurredAt - anchor.occurredAt,
+            value: grade === "kinda" ? 0.5 : 0,
+            subjectId: String(row.context?.subjectId || ""),
+            actionType: String(row.action?.type || "retrieval")
+          });
+          failureSinceAnchor = true;
+        }
+      }
+    }
+  }
+  return outcomes;
+}
+
+function empiricalPooledBaseline(priorEvidence, elapsedMs, subjectId) {
+  const pool = historicalOutcomes(priorEvidence).filter((row) => row.subjectId === subjectId && row.actionType === "retrieval");
+  const bucket = horizonBucket(elapsedMs);
+  const bucketRows = pool.filter((row) => horizonBucket(row.elapsedMs) === bucket);
+  const selected = bucketRows.length >= 3 ? bucketRows : pool;
+  const successes = selected.reduce((sum, row) => sum + row.value, 0);
+  return {
+    probability: (successes + 1) / (selected.length + 2),
+    observationCount: selected.length,
+    scope: bucketRows.length >= 3 ? "same-horizon-bucket" : "pooled-context"
+  };
+}
+
+function summarize(rows, field) {
+  if (!rows.length) return { count: 0, brier: null, meanAbsoluteError: null, calibrationGap: null };
+  const forecastMean = rows.reduce((sum, row) => sum + row[field], 0) / rows.length;
+  const observedMean = rows.reduce((sum, row) => sum + row.observed, 0) / rows.length;
+  const brier = rows.reduce((sum, row) => sum + Math.pow(row[field] - row.observed, 2), 0) / rows.length;
+  const meanAbsoluteError = rows.reduce((sum, row) => sum + Math.abs(row[field] - row.observed), 0) / rows.length;
+  return {
+    count: rows.length,
+    brier,
+    meanAbsoluteError,
+    calibrationGap: Math.abs(forecastMean - observedMean),
+    meanForecast: forecastMean,
+    meanObserved: observedMean
+  };
+}
+
+function formatMetric(value) {
+  return value == null ? "n/a" : value.toFixed(4);
+}
+
+export function runRetentionPredictionBenchmark() {
+  let passed = 0;
+  let failed = 0;
+  function check(name, fn) {
+    try {
+      fn();
+      passed += 1;
+      console.log("[PASS] " + name);
+    } catch (error) {
+      failed += 1;
+      console.error("[FAIL] " + name + ": " + error.message);
+    }
+  }
+
+  const fixture = buildFixture();
+  const paired = [];
+  let leakageChecks = 0;
+  let availableForecasts = 0;
+  let partialOutcomeCount = 0;
+
+  for (const event of fixture.forecastEvents) {
+    const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
+    const anchor = lastConfidentAnchor(prior, event.target.id);
+    if (!anchor) continue;
+    const predictedAt = event.occurredAt - 1;
+    const context = { subjectId: "biology", actionType: "retrieval" };
+    const forecast = predictMemoryRecallProbability({
+      target: event.target, evidence: fixture.evidence, predictedAt, scheduledFor: event.occurredAt, context
+    });
+    const priorOnlyForecast = predictMemoryRecallProbability({
+      target: event.target, evidence: prior, predictedAt, scheduledFor: event.occurredAt, context
+    });
+    assert.deepEqual(forecast, priorOnlyForecast);
+    leakageChecks += 1;
+
+    if (event.outcome.grade === "kinda") partialOutcomeCount += 1;
+    if (!forecast.available) continue;
+    availableForecasts += 1;
+    const elapsedMs = event.occurredAt - anchor.occurredAt;
+    const empirical = empiricalPooledBaseline(prior, elapsedMs, "biology");
+    const fixed = Math.exp(-Math.LN2 * elapsedMs / FIXED_HALF_LIFE_MS);
+    paired.push({
+      observed: GRADE_VALUE[event.outcome.grade],
+      model: forecast.predictedRecallProbability,
+      fixed,
+      empirical: empirical.probability,
+      elapsedMs,
+      empiricalObservationCount: empirical.observationCount,
+      empiricalScope: empirical.scope
+    });
+  }
+
+  const modelMetrics = summarize(paired, "model");
+  const fixedMetrics = summarize(paired, "fixed");
+  const empiricalMetrics = summarize(paired, "empirical");
+  const coverage = fixture.forecastEvents.length ? availableForecasts / fixture.forecastEvents.length : 0;
+
+  check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
+    assert.equal(leakageChecks, fixture.forecastEvents.length);
+    assert.ok(leakageChecks >= 50);
+    assert.ok(paired.length >= 12);
+    assert.ok(coverage > 0 && coverage < 1);
+  });
+
+  check("the benchmark includes partial retrievals and reports model coverage separately", () => {
+    assert.ok(partialOutcomeCount >= 5);
+    assert.ok(availableForecasts < fixture.forecastEvents.length);
+    assert.ok(paired.every((row) => Number.isFinite(row.model) && row.model >= 0 && row.model <= 1));
+  });
+
+  check("fixed-interval and empirical pooled baselines use the same paired forecast rows", () => {
+    assert.equal(modelMetrics.count, fixedMetrics.count);
+    assert.equal(modelMetrics.count, empiricalMetrics.count);
+    assert.ok(Number.isFinite(fixedMetrics.brier));
+    assert.ok(Number.isFinite(empiricalMetrics.brier));
+    assert.ok(Number.isFinite(modelMetrics.meanAbsoluteError));
+    assert.ok(Number.isFinite(modelMetrics.calibrationGap));
+  });
+
+  check("empirical baseline is built only from the chronological prefix", () => {
+    const event = fixture.forecastEvents[Math.floor(fixture.forecastEvents.length * 0.7)];
+    const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
+    const elapsed = event.occurredAt - lastConfidentAnchor(prior, event.target.id).occurredAt;
+    const before = empiricalPooledBaseline(prior, elapsed, "biology");
+    const withFuture = empiricalPooledBaseline(fixture.evidence, elapsed, "biology");
+    const expected = empiricalPooledBaseline(
+      fixture.evidence.filter((row) => row.occurredAt < event.occurredAt), elapsed, "biology"
+    );
+    assert.deepEqual(before, expected);
+    assert.notDeepEqual(before, withFuture);
+  });
+
+  check("sparse histories abstain instead of fabricating a fitted model", () => {
+    const sparseEvidence = [
+      makeEvidence("sparse-anchor", "sparse-card", "easy", 1000, "sparse"),
+      makeEvidence("sparse-failure", "sparse-card", "didnt_know", DAY_MS + 1000, "sparse")
+    ];
+    const result = predictMemoryRecallProbability({
+      target: { kind: "card", id: "sparse-card" },
+      evidence: sparseEvidence,
+      predictedAt: DAY_MS + 999,
+      scheduledFor: DAY_MS + 1000,
+      context: { subjectId: "sparse", actionType: "retrieval" }
+    });
+    assert.equal(result.available, false);
+    assert.equal(result.reason, "insufficient-pooled-recall-and-failure-evidence");
+  });
+
+  check("pooled evidence never crosses an explicit subject context boundary", () => {
+    const event = fixture.forecastEvents[Math.floor(fixture.forecastEvents.length * 0.75)];
+    const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
+    const biologyOnly = prior.filter((row) => row.context.subjectId === "biology");
+    const allContexts = predictMemoryRecallProbability({
+      target: event.target, evidence: prior, predictedAt: event.occurredAt - 1,
+      scheduledFor: event.occurredAt, context: { subjectId: "biology", actionType: "retrieval" }
+    });
+    const biologyContextOnly = predictMemoryRecallProbability({
+      target: event.target, evidence: biologyOnly, predictedAt: event.occurredAt - 1,
+      scheduledFor: event.occurredAt, context: { subjectId: "biology", actionType: "retrieval" }
+    });
+    assert.deepEqual(allContexts, biologyContextOnly);
+  });
+
+  check("timing-mismatched outcomes remain excluded from calibration evidence", () => {
+    const prediction = createRetentionPrediction({
+      id: "benchmark-timing-mismatch",
+      target: { kind: "card", id: "timing-card" },
+      predictedRecallProbability: 0.8,
+      predictedAt: 0,
+      scheduledFor: DAY_MS
+    });
+    const evaluation = evaluateRetentionPrediction({
+      prediction,
+      observedRecallProbability: 0,
+      observedAt: DAY_MS + DAY_MS,
+      evidenceWeight: 1,
+      maximumTimingDriftMs: 100
+    });
+    assert.equal(evaluation.comparable, false);
+    assert.equal(evaluation.predictionError, null);
+    assert.equal(evaluation.evidenceWeight, 0);
+  });
+
+  console.log("[BENCHMARK] synthetic rolling-origin: " + fixture.forecastEvents.length +
+    " forecasts; model coverage " + availableForecasts + "/" + fixture.forecastEvents.length +
+    " (" + (coverage * 100).toFixed(1) + "%); paired n=" + paired.length);
+  console.log("[BENCHMARK] Brier (lower): model " + formatMetric(modelMetrics.brier) +
+    ", fixed-3d " + formatMetric(fixedMetrics.brier) +
+    ", empirical-pooled " + formatMetric(empiricalMetrics.brier));
+  console.log("[BENCHMARK] MAE (lower): model " + formatMetric(modelMetrics.meanAbsoluteError) +
+    ", fixed-3d " + formatMetric(fixedMetrics.meanAbsoluteError) +
+    ", empirical-pooled " + formatMetric(empiricalMetrics.meanAbsoluteError));
+  console.log("[BENCHMARK] calibration gap (lower): model " + formatMetric(modelMetrics.calibrationGap) +
+    ", fixed-3d " + formatMetric(fixedMetrics.calibrationGap) +
+    ", empirical-pooled " + formatMetric(empiricalMetrics.calibrationGap));
+
+  return {
+    passed,
+    failed,
+    totalForecasts: fixture.forecastEvents.length,
+    availableForecasts,
+    pairedCount: paired.length,
+    metrics: { model: modelMetrics, fixedInterval: fixedMetrics, empiricalPooled: empiricalMetrics }
+  };
+}
