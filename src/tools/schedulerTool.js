@@ -214,7 +214,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     readiness: $("schedulerReadiness"),
     assessmentTitle: $("schedulerAssessmentTitle"),
     assessmentDate: $("schedulerAssessmentDate"),
-    assessmentTopics: $("schedulerAssessmentTargets"),
+    assessmentTopics: $("schedulerAssessmentTopics"),
     assessmentNotes: $("schedulerAssessmentNotes"),
     assessmentSave: $("schedulerAssessmentSave"),
     assessmentCancelEdit: $("schedulerAssessmentCancelEdit"),
