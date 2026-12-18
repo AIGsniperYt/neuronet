@@ -99,6 +99,12 @@ export function createLearningTargetRecord(input, { now = Date.now() } = {}) {
   if (!["active", "archived"].includes(status)) {
     throw new TypeError("Learning-target status must be active or archived.");
   }
+  const importance = input.importance == null || input.importance === ""
+    ? null
+    : optionalText(input.importance);
+  if (importance !== null && !["low", "normal", "high"].includes(importance)) {
+    throw new TypeError("Learning-target importance must be low, normal, high or unset.");
+  }
 
   const timestamp = finiteNonNegative(now, "now");
   return {
@@ -108,6 +114,7 @@ export function createLearningTargetRecord(input, { now = Date.now() } = {}) {
     kind,
     title,
     description: optionalText(input.description),
+    importance,
     tags: stringList(input.tags),
     status,
     createdAt: finiteNonNegative(input.createdAt ?? timestamp, "createdAt"),
