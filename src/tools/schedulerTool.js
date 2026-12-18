@@ -1544,6 +1544,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? envelope.reasons.join(" ")
         : envelope.note || "The recommended target remains the default.";
       blocks.push(
+        '<div class="scheduler-note"><strong>Reported readiness today:</strong> ' +
+        escapeHtml(envelope.readiness) +
+        '. This informs optional stretch only; the observed capacity anchor and recommended baseline remain separate.</div>' +
         '<div class="scheduler-workload-bands" aria-label="Daily workload bands">' +
         '<article class="scheduler-workload-band' +
           (plan.selectedWorkloadBand === "essential" ? " is-selected" : "") + '">' +
