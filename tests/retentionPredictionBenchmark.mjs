@@ -184,8 +184,6 @@ function buildKnownSurvivalSimulation({
     const targetId = subjectId + "-target-" + targetIndex;
     const shape = Number(shapeForTarget(targetIndex));
     if (!Number.isFinite(shape) || shape <= 0) throw new RangeError("Weibull shape must be positive.");
-    const halfLifeMs = halfLifeDays * DAY_MS;
-    const scaleMs = halfLifeMs / Math.pow(Math.LN2, 1 / shape);
     let lastAttemptAt = Math.round(targetIndex * 0.01 * DAY_MS) + 1000;
     let lastConfidentAt = lastAttemptAt;
     evidence.push(makeEvidence(
