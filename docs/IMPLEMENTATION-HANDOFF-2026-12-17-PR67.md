@@ -41,8 +41,8 @@
 - Scheduler horizon scenario matrix: **7/7**. The new seventh-day mixed-planner case passed against the real `buildMixedLearningSessionPlan` plus horizon placement policies.
 - Scheduler policy suites include horizon day planning 25/25, adversarial revision manifest 25/25, revision reservation 9/9, replan triggers 13/13, source watermarks 13/13, source-watermark materiality 7/7 and revision diff 9/9.
 - Browser acceptance passed for the mixed Memory/Exam workflow, target mapping lifecycle, failed/partial/repaired/missed session replanning, future-obligation re-entry and retirement, prerequisite gates, Todo essential-floor overrides, deadline clearing, Todo/commitment lifecycle, meaningful source changes while Scheduler was closed, account isolation and interrupted restore recovery.
-- Qt desktop build [#50239119460](https://github.com/AIGsniperYt/neuronet/actions/runs/50239119460): passed.
-- Qt Debian package [#50239119487](https://github.com/AIGsniperYt/neuronet/actions/runs/50239119487): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
+- Qt desktop build [#50240169136](https://github.com/AIGsniperYt/neuronet/actions/runs/50240169136): passed.
+- Qt Debian package [#50240169149](https://github.com/AIGsniperYt/neuronet/actions/runs/50240169149): Ubuntu 24.04 and 26.04 package jobs passed, including install and native Scheduler-navigation smoke tests.
 
 ### Retention predictor benchmark — synthetic, not learner evidence
 
