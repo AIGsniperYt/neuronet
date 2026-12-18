@@ -35,6 +35,7 @@ export async function run() {
   eq("learningTargets default to empty", minimal.learningTargets, []);
   eq("learningTargetLinks default to empty", minimal.learningTargetLinks, []);
   eq("learningTargetPrerequisites default to empty", minimal.learningTargetPrerequisites, []);
+  eq("assessments default to empty", minimal.assessments, []);
 
   const withCommitments = assertCurrentDataset({
     schemaVersion: 17,
