@@ -1,3 +1,5 @@
+import { LOST_MARK_REASON_CODES } from "./examQuestionEvidence.js";
+
 function validNonNegative(value) {
   return value != null && Number.isFinite(Number(value)) && Number(value) >= 0
     ? Number(value)
@@ -71,6 +73,15 @@ function attemptProjection(attempt, revision = null, revisionCount = 0) {
           awardedMarks: validNonNegative(item.awardedMarks),
           availableMarks: validNonNegative(item.availableMarks)
         })).filter((item) => item.criterionId)
+      : [],
+    partOutcomes: Array.isArray(attempt?.parts)
+      ? attempt.parts.filter((item) => item && typeof item === "object").map((item) => ({
+          partId: String(item.partId || ""),
+          lostMarkReasonCodes: Array.isArray(item.lostMarkReasonCodes)
+            ? [...new Set(item.lostMarkReasonCodes.map(String).filter((code) => Object.hasOwn(LOST_MARK_REASON_CODES, code)))]
+            : [],
+          lostMarkReasonNote: String(item.lostMarkReasonNote || "")
+        })).filter((item) => item.partId)
       : []
   };
 }
@@ -159,6 +170,28 @@ function summarizeCriterionDiagnostics(question, attempts) {
   );
 }
 
+function summarizeLostMarkReasons(attempts) {
+  const counts = new Map();
+  for (const attempt of attempts) {
+    for (const part of attempt.partOutcomes || []) {
+      for (const code of part.lostMarkReasonCodes || []) {
+        const current = counts.get(code) || { code, label: LOST_MARK_REASON_CODES[code], occurrences: 0, attemptIds: new Set() };
+        current.occurrences += 1;
+        current.attemptIds.add(attempt.id);
+        counts.set(code, current);
+      }
+    }
+  }
+  return [...counts.values()].map((item) => ({
+    code: item.code,
+    label: item.label,
+    occurrences: item.occurrences,
+    attemptCount: item.attemptIds.size
+  })).sort((left, right) =>
+    right.occurrences - left.occurrences || left.code.localeCompare(right.code)
+  );
+}
+
 function summarizeQuestion(question, attempts) {
   const ordered = attempts
     .filter((attempt) => attempt.id && attempt.occurredAt !== null)
@@ -200,6 +233,7 @@ function summarizeQuestion(question, attempts) {
       ? timed.reduce((sum, attempt) => sum + attempt.answeringTimeMs, 0) / timed.length
       : null,
     criterionDiagnostics: summarizeCriterionDiagnostics(question, ordered),
+    lostMarkReasonDiagnostics: summarizeLostMarkReasons(ordered),
     _attempts: ordered
   };
 }
