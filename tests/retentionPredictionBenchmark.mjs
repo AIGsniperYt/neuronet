@@ -231,11 +231,12 @@ function buildKnownSurvivalSimulation({
   return { evidence, forecastEvents };
 }
 
-function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = null } = {}) {
+function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = null, missingOutcomeEvery = 0, noisyOutcomeEvery = 0 } = {}) {
   const states = new Map();
   const rows = [];
-  for (const event of fixture.forecastEvents) {
+  for (const [eventIndex, event] of fixture.forecastEvents.entries()) {
     if (eventIds && !eventIds.has(event.id)) continue;
+    if (missingOutcomeEvery > 0 && (eventIndex + 1) % missingOutcomeEvery === 0) continue;
     const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
     const anchor = lastConfidentAnchor(prior, event.target.id);
     if (!anchor) continue;
@@ -267,8 +268,15 @@ function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = n
       -(baseRatePerMs / state.intervalMultiplier) * elapsedMs
     );
     const observedProbability = GRADE_VALUE[event.outcome.grade];
+    const reportedGrade = noisyOutcomeEvery > 0 &&
+      (eventIndex + 1) % noisyOutcomeEvery === 0
+      ? event.outcome.grade === "easy" ? "didnt_know"
+        : event.outcome.grade === "didnt_know" ? "easy" : "kinda"
+      : event.outcome.grade;
+    const reportedProbability = GRADE_VALUE[reportedGrade];
     rows.push({
       eventId: event.id,
+      reportedGrade,
       observed: observedProbability,
       raw: rawProbability,
       calibrated: calibratedProbability,
@@ -286,9 +294,9 @@ function evaluateOnlineCalibration(fixture, subjectId, modelKind, { eventIds = n
     };
     const evaluation = evaluateRetentionPrediction({
       prediction,
-      observedRecallProbability: observedProbability,
+      observedRecallProbability: reportedProbability,
       observedAt: event.occurredAt,
-      evidenceWeight: event.outcome.grade === "kinda" ? 0.5 : 1,
+      evidenceWeight: reportedGrade === "kinda" ? 0.5 : 1,
       evidenceSource: "known-truth-simulation"
     });
     states.set(targetKey, updateRetentionCalibration(state, evaluation).state);
@@ -604,6 +612,17 @@ export function runRetentionPredictionBenchmark() {
     "known-exponential-partial-outcomes",
     "exponential"
   );
+  const noisyMissingCalibration = evaluateOnlineCalibration(
+    partialOutcomeFixture,
+    "known-exponential-partial-outcomes",
+    "fixed",
+    { missingOutcomeEvery: 5, noisyOutcomeEvery: 7 }
+  );
+  const cleanPartialCalibration = evaluateOnlineCalibration(
+    partialOutcomeFixture,
+    "known-exponential-partial-outcomes",
+    "fixed"
+  );
 
   console.log("[BENCHMARK] known exponential, homogeneous 3-day half-life: " +
     homogeneousSimulation.paired.length + "/" + homogeneousSimulation.forecastCount +
@@ -695,6 +714,17 @@ export function runRetentionPredictionBenchmark() {
     "; adjusted targets fixed/exponential " +
     partialFixedCalibration.adjustedTargets + "/" +
     partialExponentialCalibration.adjustedTargets);
+  console.log("[BENCHMARK] noisy reports + missing outcomes (every 7th report flipped; every 5th omitted): " +
+    noisyMissingCalibration.rows.length + "/" + cleanPartialCalibration.rows.length +
+    " scored; clean/noisy calibrated Brier " +
+    [cleanPartialCalibration.calibratedMetrics.brier,
+      noisyMissingCalibration.calibratedMetrics.brier].map(formatMetric).join("/") +
+    "; clean/noisy calibrated MAE " +
+    [cleanPartialCalibration.calibratedMetrics.meanAbsoluteError,
+      noisyMissingCalibration.calibratedMetrics.meanAbsoluteError].map(formatMetric).join("/") +
+    "; mean final interval multiplier " +
+    [cleanPartialCalibration.meanIntervalMultiplier,
+      noisyMissingCalibration.meanIntervalMultiplier].map(formatMetric).join("/"));
 
   check("rolling-origin forecasts use only evidence available before each held-out attempt", () => {
     assert.equal(leakageChecks, fixture.forecastEvents.length);
@@ -772,6 +802,18 @@ export function runRetentionPredictionBenchmark() {
     assert.ok(Number.isFinite(partialExponentialCalibration.calibratedMetrics.meanAbsoluteError));
     assert.ok(partialFixedCalibration.meanIntervalMultiplier >= 0.5 &&
       partialFixedCalibration.meanIntervalMultiplier <= 2);
+  });
+  check("missing and noisy outcome reports are bounded and evaluated against true outcomes", () => {
+    assert.ok(noisyMissingCalibration.rows.length < cleanPartialCalibration.rows.length);
+    assert.ok(noisyMissingCalibration.rows.length >= 60);
+    assert.ok(noisyMissingCalibration.rows.every((row) =>
+      Number.isFinite(row.observed) && Number.isFinite(row.calibrated)
+    ));
+    assert.ok(noisyMissingCalibration.meanIntervalMultiplier >= 0.5 &&
+      noisyMissingCalibration.meanIntervalMultiplier <= 2);
+    assert.ok(Number.isFinite(noisyMissingCalibration.calibratedMetrics.brier));
+    assert.ok(Number.isFinite(noisyMissingCalibration.calibratedMetrics.meanAbsoluteError));
+    assert.ok(noisyMissingCalibration.rows.some((row) => row.reportedGrade !== undefined));
   });
 
   check("empirical baseline is built only from the chronological prefix", () => {
