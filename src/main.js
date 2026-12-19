@@ -480,7 +480,7 @@ async function seedOnboardingDemoWorkspace(){
     ["Biological molecules","Focus: carbohydrate, lipid and protein structures, water and inorganic ions. Check yourself: compare the roles of starch, glycogen, cellulose and triglycerides, and explain how structure relates to function."],
     ["Nucleic acids and DNA replication","Focus: DNA/RNA structure, complementary base pairing, semi-conservative replication and ATP. Check yourself: explain replication step by step and compare DNA with RNA."],
     ["Enzymes","Focus: enzyme action, temperature, pH, substrate concentration and inhibition. Check yourself: explain induced fit and interpret a rate experiment."],
-    ["Cell structure","Focus: eukaryotic/prokaryotic structure, organelles, microscopy and cell fractionation. Check yourself: compare cell types and practise magnification calculations."],
+    ["Cell structure and division","Focus: eukaryotic/prokaryotic structure, organelles, microscopy, the cell cycle and mitosis. Check yourself: compare cell types, practise magnification calculations and explain how mitosis produces genetically identical daughter cells."],
     ["Cell membranes and transport","Focus: fluid-mosaic membranes and transport mechanisms. Check yourself: distinguish diffusion, facilitated diffusion, osmosis, active transport and co-transport using concentration and water-potential gradients."],
     ["Cell recognition and the immune system","Focus: non-specific and specific immune responses, antigens, antibodies, phagocytosis, T cells, B cells and vaccination. Check yourself: compare cell-mediated and humoral responses."],
   ];
