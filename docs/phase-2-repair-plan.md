@@ -212,12 +212,12 @@ The following implementation work is now present on the PR #86 branch. It is **n
 
 | Sequence | Status | Evidence / next action |
 |---|---|---|
-| Baseline | IN PROGRESS | PR #86 re-fetched at `460395cf4895b6aa7103bf933ec25fe2d13c0340`; revalidate before edits. |
-| Onboarding / starter tools | IMPLEMENTED — VERIFY | Guided tour and curated pins are in place; exact-head browser journey pending. |
-| Compact error classification | IMPLEMENTED — VERIFY | Memory and Exam Question selectors are compact; persistence/browser verification pending. |
-| Scheduler | IMPLEMENTED — VERIFY | Topic sessions, sample availability, primary agenda and cold-start build are in place; planner/browser verification pending. |
-| Playground relocation | IMPLEMENTED — VERIFY | Preview is nested under advanced actions; browser isolation and menu test pending. |
-| Logical/bloat audit | NOT STARTED | Reconcile all 145 changed files with release audit. |
+| Baseline | TRACKED | Initial baseline `460395cf4895b6aa7103bf933ec25fe2d13c0340`; working head `ad0322f6366413746ee64e032959203bdbd23b45`. Re-fetch before every write batch. |
+| Onboarding / starter tools | IMPLEMENTED — VERIFY | Guided tour, replay, skip, Escape, focus restoration and minimal persona pins implemented; browser CI currently verifying. |
+| Compact error classification | IMPLEMENTED — VERIFY | Memory and Exam Question selectors use seven letter codes, optional definitions and compact layout; persistence/browser verification pending. |
+| Scheduler | IMPLEMENTED — VERIFY | First-half AQA AS curriculum, Topic sessions, real availability semantics, Today/week/unscheduled agenda and session lifecycle implemented; browser CI currently verifying. |
+| Playground relocation | IMPLEMENTED — VERIFY | Preview is nested under advanced workspace actions; browser isolation and menu test included in current run. |
+| Logical/bloat audit | IN PROGRESS | 149 changed files. Source scan found no orphan modules; removed one shadowed estimator and duplicate import, wired a missing test suite, removed duplicate test execution. Continue per-file KEEP/SIMPLIFY/MERGE/REMOVE/INVESTIGATE audit. |
 | Release decision | BLOCKED | Requires all critical acceptance items and explicit user authorisation. |
 
 ## Deferred / out of scope
