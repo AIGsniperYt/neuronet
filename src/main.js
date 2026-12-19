@@ -455,7 +455,7 @@ async function fetchUser() {
 
 
 const ONBOARDING_SAMPLE_TOOLS=["tasks","memory","exam","scheduler"];
-const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v2";
+const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v3";
 let onboardingController=null,demoReturnDatabaseName="",demoPreviousAccountReady=false;
 async function seedOnboardingDemoWorkspace(){
   let previouslySeeded=false;
@@ -474,9 +474,6 @@ async function seedOnboardingDemoWorkspace(){
     ["Cell structure","Focus: eukaryotic/prokaryotic structure, organelles, microscopy and cell fractionation. Check yourself: compare cell types and practise magnification calculations."],
     ["Cell membranes and transport","Focus: fluid-mosaic membranes and transport mechanisms. Check yourself: distinguish diffusion, facilitated diffusion, osmosis, active transport and co-transport using concentration and water-potential gradients."],
     ["Cell recognition and the immune system","Focus: non-specific and specific immune responses, antigens, antibodies, phagocytosis, T cells, B cells and vaccination. Check yourself: compare cell-mediated and humoral responses."],
-    ["Exchange surfaces","Focus: exchange-surface adaptations, surface-area-to-volume ratio and diffusion gradients. Check yourself: explain why large organisms need specialised exchange surfaces."],
-    ["Gas exchange","Focus: alveoli, ventilation, insect tracheal systems and fish gills. Check yourself: link each structural adaptation to efficient gas exchange."],
-    ["Digestion and absorption","Focus: digestive enzymes, hydrolysis, ileum adaptations and absorption. Check yourself: explain how products of digestion cross the epithelium and enter transport systems."]
   ];
   const chemistryTopics=[
     ["Atomic structure","Focus: proton/neutron/electron properties, isotopes, mass spectrometry and electron configuration. Check yourself: interpret a mass spectrum and write electron configurations."],
@@ -485,14 +482,8 @@ async function seedOnboardingDemoWorkspace(){
     ["Energetics","Focus: exothermic/endothermic changes, calorimetry, Hess cycles and bond enthalpies. Check yourself: calculate an enthalpy change and justify the sign."],
     ["Kinetics","Focus: rate equations, collision theory, Maxwell–Boltzmann distributions and catalysts. Check yourself: explain rate changes using successful collision frequency and energy."],
     ["Chemical equilibrium","Focus: dynamic equilibrium, Kc expressions and Le Chatelier’s principle. Check yourself: predict the effect of changing concentration, pressure and temperature."],
-    ["Oxidation, reduction and redox equations","Focus: oxidation states, oxidation/reduction and electron transfer. Check yourself: assign oxidation states and balance redox equations."],
-    ["Periodic table and periodicity","Focus: Period 3 trends in atomic radius, first ionisation energy, melting points and oxides. Check yourself: explain trends using structure and bonding."],
-    ["Group 2: alkaline earth metals","Focus: Group 2 reactions, reactivity trends, hydroxide/sulfate solubility and carbonate/nitrate thermal stability. Check yourself: explain trends down the group."],
-    ["Group 7: the halogens","Focus: halogen trends, displacement reactions and tests for halide ions. Check yourself: use observations to identify an oxidising agent and a halide."],
-    ["Introduction to organic chemistry","Focus: formulae, IUPAC naming, structural isomerism, curly arrows and functional groups. Check yourself: name and draw simple organic molecules and identify the reaction type."],
-    ["Alkanes","Focus: alkane structure, combustion and free-radical substitution. Check yourself: outline initiation, propagation and termination in a substitution mechanism."]
   ];
-  const existingTopics=new Set((await getAllTopics()).map(topic=>String(topic.id)));
+  const existingTopics=new Map((await getAllTopics()).map(topic=>[String(topic.id),topic]));
   for(const [order,[title,description]] of biologyTopics.entries()){
     const id="onboarding-demo-bio-"+String(order+1).padStart(2,"0");
     if(!existingTopics.has(id))await saveTopic({id,subjectId:biology.id,title,description,priority:3,order});
@@ -500,6 +491,15 @@ async function seedOnboardingDemoWorkspace(){
   for(const [order,[title,description]] of chemistryTopics.entries()){
     const id="onboarding-demo-chem-"+String(order+1).padStart(2,"0");
     if(!existingTopics.has(id))await saveTopic({id,subjectId:chemistry.id,title,description,priority:3,order});
+  }
+  const retiredDemoTopicIds=[
+    "onboarding-demo-bio-07","onboarding-demo-bio-08","onboarding-demo-bio-09",
+    "onboarding-demo-chem-07","onboarding-demo-chem-08","onboarding-demo-chem-09",
+    "onboarding-demo-chem-10","onboarding-demo-chem-11","onboarding-demo-chem-12"
+  ];
+  for(const id of retiredDemoTopicIds){
+    const topic=existingTopics.get(id);
+    if(topic&&topic.status!=="archived")await saveTopic({...topic,status:"archived"});
   }
 
   const existingProfile=await getLearnerProfile();
