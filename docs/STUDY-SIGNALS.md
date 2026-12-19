@@ -1,11 +1,8 @@
 # Study signals
 
-`src/tools/studyItem.js` is the existing Memory/graph read model for the record
-types it currently supports. It gives those records a consistent presentation
-shape and derives importance, recall and accuracy without changing their source
-records. It is **not yet** the shared learning/knowledge model for all NeuroNet
-practice: canonical exam-question records and their attempt evidence remain in
-the separate Exam Questions domain.
+`src/tools/studyItem.js` is the one read model for anything the app can study.
+It answers three questions for every record, in the same shape, no matter which
+store the record came from.
 
 ## Why an adapter instead of one storage table
 
@@ -81,37 +78,6 @@ Precedence:
 
 `recentGrades` → `meta.accuracy` → `meta.lastGrade` → `meta.confidence` →
 past-paper attempt percentages → `null`.
-
-## Exam-question boundary and the future shared model
-
-Exam questions intentionally retain a richer canonical shape: versioned prompt
-and mark-scheme content, marks/denominators, parts, skill/topic references,
-paper provenance, exposure, timing, confidence and source-specific attempt
-events. Do not force these fields into the current Memory-oriented
-`toStudyItem()` shape or convert exam marks into Memory grades merely to make
-a common interface.
-
-The product direction is nevertheless one shared learning model. The system
-needs an explicit way to connect practice records (cards, questions, question
-parts, analysis prompts and other exercises) to the knowledge targets and
-skills they exercise. That connection is not fully implemented by this
-presentation adapter today.
-
-The future shared layer should distinguish:
-
-- **Learning target:** the concept, method, procedure, fact or skill the learner
-  needs to understand and use.
-- **Practice item/action:** a canonical question, question part, recall prompt,
-  worked example or other activity used to exercise or observe a target.
-- **Evidence event:** the result of that activity, preserving the source's
-  native meaning (marks, confidence, Memory grade, timing, marking provenance,
-  etc.).
-
-One target may be exercised by several practice items; one question may provide
-evidence about several targets. The planner should reason across those links,
-while source tools continue owning their original records and attempt history.
-This is a future architecture requirement, not a claim that the current
-`studyItem.js` adapter already provides it.
 
 ## Context
 
