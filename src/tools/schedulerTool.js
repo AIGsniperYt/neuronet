@@ -217,6 +217,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     replanBuild: $("schedulerReplanBuild"),
     planPanel: $("schedulerPlanPanel"),
     calendarEmpty: $("schedulerCalendarEmpty"),
+    demoAvailabilityNote: $("schedulerDemoAvailabilityNote"),
     calendarView: $("schedulerCalendarView"),
     todayAgenda: $("schedulerTodayAgenda"),
     weekAgenda: $("schedulerWeekAgenda"),
@@ -988,6 +989,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
+    if (el.demoAvailabilityNote) el.demoAvailabilityNote.hidden = !(typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive());
     try {
       const storedAvailability = learnerProfile?.profile?.schedulerAvailability;
       state.schedulerAvailability = storedAvailability
@@ -1003,7 +1005,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!state.selectedSubjectId && context.subject) {
       state.selectedSubjectId = state.subjects.find((subject) => subject.key === context.subject)?.id || "";
     }
-    if (!state.selectedSubjectId && state.subjects.length > 0) {
+    if (!state.selectedSubjectId && state.subjects.length === 1) {
+      state.selectedSubjectId = state.subjects[0].id;
+    }
+    if (!state.selectedSubjectId && typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive() && state.subjects.length) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
@@ -1640,6 +1645,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderLearningCalendar(plan, savedSessions);
     const parts = [
       ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
+      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) included"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
