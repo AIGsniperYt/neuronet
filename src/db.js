@@ -752,6 +752,29 @@ export function initDB(nameOverride = null) {
         const snapshotStore = db.createObjectStore("syncSnapshotRecords", { keyPath: "key" });
         snapshotStore.createIndex("snapshotId", "snapshotId", { unique: false });
       }
+      // Retired target collections must not remain queued for upload, block
+      // sync through stale conflicts, or survive in an interrupted snapshot.
+      const retiredTargetCollections = new Set([
+        "learningTargets",
+        "learningTargetLinks",
+        "learningTargetPrerequisites"
+      ]);
+      for (const storeName of ["syncOutbox", "syncMeta", "syncConflicts", "syncSnapshotRecords"]) {
+        if (!db.objectStoreNames.contains(storeName)) continue;
+        const retiredCursor = tx.objectStore(storeName).openCursor();
+        retiredCursor.onsuccess = () => {
+          const cursor = retiredCursor.result;
+          if (!cursor) return;
+          const record = cursor.value || {};
+          const collection = String(record.collection || "");
+          const key = String(record.key || "");
+          const retiredKey = [...retiredTargetCollections].some((name) =>
+            key.startsWith(name + "\u001f")
+          );
+          if (retiredTargetCollections.has(collection) || retiredKey) cursor.delete();
+          cursor.continue();
+        };
+      }
       // The session controller no longer stores Learning Target reactivation
       // metadata. Preserve session progress while migrating its record contract.
       if (e.oldVersion < 30 && db.objectStoreNames.contains("learningSessions")) {
