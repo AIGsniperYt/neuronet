@@ -137,6 +137,8 @@ async def test_topic_revision_workflow(browser, base_url):
     )
     await open_tool(page, "memory")
     await page.locator("#quickAddHeaderBtn").click()
+    await page.locator("#quickAddDeckInput").fill(subject_key + " / Topic association acceptance")
+    await page.locator("#quickAddDeckInput").dispatch_event("change")
     await page.locator("#quickAddTopicIds option").first.wait_for(state="attached", timeout=15_000)
     quick_add_topics = await page.locator("#quickAddTopicIds option").evaluate_all(
         "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"

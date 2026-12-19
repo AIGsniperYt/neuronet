@@ -1253,8 +1253,14 @@ export async function initMemoryTool(deps, context = {}) {
       quickAddBulkImportBtn.addEventListener("click", quickAddBulkImport);
     }
     if (quickAddDeckInput) {
-      quickAddDeckInput.addEventListener("change", refreshQuickAddTagChips);
-      quickAddDeckInput.addEventListener("blur", refreshQuickAddTagChips);
+      quickAddDeckInput.addEventListener("change", () => {
+        refreshQuickAddTagChips();
+        refreshQuickAddTopicOptions();
+      });
+      quickAddDeckInput.addEventListener("blur", () => {
+        refreshQuickAddTagChips();
+        refreshQuickAddTopicOptions();
+      });
     }
     document.querySelectorAll("[data-quick-add-tab]").forEach((tab) => {
       tab.addEventListener("click", () => setQuickAddTab(tab.dataset.quickAddTab));
@@ -5835,6 +5841,14 @@ export async function initMemoryTool(deps, context = {}) {
 
   function refreshQuickAddTagChips() {
     return refreshTagChips(quickAddTagChips, quickAddTags, quickAddSubjectScope());
+  }
+
+  function refreshQuickAddTopicOptions() {
+    populateTopicSelect(
+      quickAddTopicIds,
+      quickAddSubjectScope(),
+      selectedTopicIds(quickAddTopicIds)
+    );
   }
 
   function refreshDeckCardTagChips() {
