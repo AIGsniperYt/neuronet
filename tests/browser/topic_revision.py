@@ -199,6 +199,57 @@ async def test_topic_revision_workflow(browser, base_url):
     assert await page.locator("#cardTopicIds option:checked").get_attribute("value") == topic["id"]
     await page.locator("#closeDeckBuilderBtn").click()
 
+    # Memory mistake capture is a compact letter-first interaction; the
+    # definitions remain available on demand and the existing code is persisted.
+    await page.evaluate(
+        """async (subjectId, subjectKey) => {
+          const db = await import("/src/db.js");
+          await db.addCard({
+            id: "memory-error-classification-card",
+            front: "What is active transport?",
+            back: "Movement against a concentration gradient using energy from ATP.",
+            deck: subjectKey,
+            priority: 5,
+            subjectId,
+            meta: { nextReview: 0, U: 0.8, S: 0.7, D: 2, reviewCount: 0, recentGrades: [] }
+          });
+        }""",
+        subject_id,
+        subject_key,
+    )
+    await page.locator("#deckList .deck-row").filter(has_text=subject_key).locator(".deck-row-main").click()
+    await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
+    await page.locator("#flashcard").click()
+    await page.locator("#gradeDidntKnowBtn").wait_for(state="visible", timeout=10_000)
+    await page.locator("#gradeDidntKnowBtn").click()
+    mistake_dialog = page.locator('dialog[aria-labelledby="memoryMistakeTitle"]')
+    await mistake_dialog.wait_for(state="visible", timeout=15_000)
+    mistake_geometry = await mistake_dialog.evaluate(
+        """node => {
+          const rect = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return { width: rect.width, x: rect.x, y: rect.y, background: style.backgroundColor };
+        }"""
+    )
+    assert 280 <= mistake_geometry["width"] <= 380, mistake_geometry
+    assert mistake_geometry["x"] >= 0 and mistake_geometry["y"] >= 0, mistake_geometry
+    assert not mistake_geometry["background"].endswith(", 0)"), mistake_geometry
+    code_letters = await mistake_dialog.locator(".memory-error-code span").all_inner_texts()
+    assert [letter.strip() for letter in code_letters] == list("KCMAPQT"), code_letters
+    assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await mistake_dialog.inner_text()
+    await mistake_dialog.locator(".memory-error-code").filter(has_text="K").click()
+    await mistake_dialog.locator(".memory-error-details summary").first.click()
+    await expect(mistake_dialog.locator(".memory-error-details table tbody tr")).to_have_count(7)
+    await mistake_dialog.locator('button[type="submit"]').click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const entries = await db.getAllErrorLogEntries();
+          return entries.some(entry => entry.sourceKind === "memory" && entry.categoryCode === "K");
+        }""",
+        timeout=15_000
+    )
+
     await open_tool(page, "exam")
     await page.locator("#eqAddQuestion").click()
     await page.locator("#eqSubject").select_option(subject_id)
