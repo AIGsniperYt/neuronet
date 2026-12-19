@@ -1707,7 +1707,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderLearningCalendar(plan, savedSessions);
     const parts = [
       ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
-      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) included"] : []),
+      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) added today"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
