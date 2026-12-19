@@ -55,6 +55,7 @@ test.before(async () => {
   assert.equal(database.objectStoreNames.contains("topicRevisionEvents"), true);
   assert.equal(database.objectStoreNames.contains("syncState"), true);
   subject = await db.addSubject("Biology");
+  await db.saveTopic({ id: "topic-membranes", subjectId: subject.id, title: "Membranes" });
 });
 test("assessments persist with canonical Topic mapping and queue sync upserts", async () => {
   const saved = await db.saveAssessment(assessment());
