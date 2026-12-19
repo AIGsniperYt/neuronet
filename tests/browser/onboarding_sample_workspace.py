@@ -62,6 +62,7 @@ async def current_workspace(page):
                 topics: await db.getAllTopics(),
                 topicRevisionEvents: await db.getAllTopicRevisionEvents(),
                 sessions: await db.getAllLearningSessions(),
+                profile: await db.getLearnerProfile(),
                 tasks: await db.getAllTasks()
               };
             } catch (error) {
@@ -196,6 +197,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }"""
     )
     real_database = "neuronet-account-" + ACCOUNT_ID
+    real_profile_before_sample = (await current_workspace(page))["profile"]
 
     # The completed tour remains deliberately replayable from workspace controls.
     await page.locator("#sidebarProfile").click()
@@ -380,6 +382,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator("#scratchReturnBtn").click()
     await assert_ready(page, ACCOUNT_ID)
     restored_account = await current_workspace(page)
+    assert restored_account["profile"] == real_profile_before_sample
     assert restored_account["name"] == real_database
     assert any(row.get("id") == REAL_RECORD_ID for row in restored_account["nodes"])
     assert not any(row.get("id") == "scratch-only-record" for row in restored_account["nodes"])
@@ -544,6 +547,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.reload()
     await assert_ready(page, ACCOUNT_ID)
     restored = await current_workspace(page)
+    assert restored["profile"] == real_profile_before_sample
     assert restored["name"] == real_database, restored["name"]
     assert any(row.get("id") == REAL_RECORD_ID for row in restored["nodes"])
     assert not any(row.get("id") == SAMPLE_RECORD_ID for row in restored["nodes"])
