@@ -222,11 +222,15 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
+          // Reset closes the old connection before opening the replacement.
+          // Do not query the module during that intentional transition.
+          if (db.getCurrentDBName() !== "neuronet-onboarding-demo-v1") return false;
           const rows = await db.getAllNodes();
           const cards = await db.getAllCards();
-          return db.getCurrentDBName() === "neuronet-onboarding-demo-v1"
-            && !rows.some(row => row.id === "onboarding-sample-only-record")
-            && cards.length === 3;
+          const tasks = await db.getAllTasks();
+          return !rows.some(row => row.id === "onboarding-sample-only-record")
+            && cards.length === 3
+            && tasks.some(task => task.id === "onboarding-demo-task");
         }""",
         timeout=45_000,
     )
