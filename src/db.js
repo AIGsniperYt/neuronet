@@ -7091,7 +7091,7 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
       },
       "topic revision event"
     );
-    const topicById = new Map(topicRows.map((topic) => [topic.id, topic]));
+    const topicIds = new Set(topicRows.map((topic) => topic.id));
     const topicNames = new Set();
     for (const topic of topicRows) {
       const key = String(topic.subjectId) + ":" + topic.title.trim().toLocaleLowerCase();
@@ -7101,12 +7101,8 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
       topicNames.add(key);
     }
     for (const event of eventRows) {
-      const topic = topicById.get(event.topicId);
-      if (!topic) {
+      if (!topicIds.has(event.topicId)) {
         throw new Error("Topic revision " + event.id + " references a missing topic.");
-      }
-      if (String(event.subjectId) !== String(topic.subjectId)) {
-        throw new Error("Topic revision " + event.id + " references a different subject than its topic.");
       }
     }
   } catch (error) {
