@@ -180,12 +180,22 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
             cooldownMs: 0,
             ttlMs: 60000
           });
+          const refreshFirst = stack.publish({
+            id: "stack-2",
+            source: "stack-source-2",
+            title: "Updated stack copy",
+            body: "This is the refreshed version of the same message ID.",
+            priority: 1,
+            cooldownMs: 0,
+            ttlMs: 60000
+          });
           const ids = [...root.querySelectorAll(".nn-system-message")]
             .map(card => card.dataset.systemMessageId);
+          const firstBody = root.querySelector('[data-system-message-id="stack-2"] .nn-system-message-body')?.textContent;
           const count = ids.length;
           stack.destroy();
           root.remove();
-          return { results, suppressed, replacement, ids, count };
+          return { results, suppressed, replacement, refreshFirst, firstBody, ids, count };
         }"""
     )
     assert all(result["shown"] for result in stack_result["results"]), stack_result
@@ -193,6 +203,8 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
     assert stack_result["replacement"]["shown"] is True, stack_result
     assert stack_result["replacement"]["evictedId"] == "stack-1", stack_result
     assert stack_result["count"] == 4, stack_result
+    assert stack_result["refreshFirst"]["shown"] is True, stack_result
+    assert stack_result["firstBody"] == "This is the refreshed version of the same message ID.", stack_result
     assert stack_result["ids"] == ["stack-2", "stack-3", "stack-4", "stack-high"], stack_result
 
     assert not browser_errors, browser_errors
