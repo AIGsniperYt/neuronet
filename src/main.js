@@ -462,8 +462,9 @@ async function seedOnboardingDemoWorkspace(){
   try{previouslySeeded=localStorage.getItem(ONBOARDING_DEMO_SEEDED_KEY)==="1";}catch{}
   const existingData=await hasCurrentWorkspaceData();
   if(previouslySeeded&&existingData)return;
-  // A crash during first seeding must not leave a half-populated example.
-  if(existingData){await deleteOnboardingDemoWorkspace();await initDB("neuronet-onboarding-demo-v1");DB_READY=true;}
+
+  // Upgrade old sample workspaces additively. Never wipe learner edits just
+  // because the curated curriculum version has changed.
   const biology=await addSubject({name:"Biology",level:"A-level"});
   const chemistry=await addSubject({name:"Chemistry",level:"A-level"});
   const biologyTopics=[
@@ -491,40 +492,60 @@ async function seedOnboardingDemoWorkspace(){
     ["Introduction to organic chemistry","Focus: formulae, IUPAC naming, structural isomerism, curly arrows and functional groups. Check yourself: name and draw simple organic molecules and identify the reaction type."],
     ["Alkanes","Focus: alkane structure, combustion and free-radical substitution. Check yourself: outline initiation, propagation and termination in a substitution mechanism."]
   ];
+  const existingTopics=new Set((await getAllTopics()).map(topic=>String(topic.id)));
   for(const [order,[title,description]] of biologyTopics.entries()){
-    await saveTopic({id:"onboarding-demo-bio-"+String(order+1).padStart(2,"0"),subjectId:biology.id,title,description,priority:3,order});
+    const id="onboarding-demo-bio-"+String(order+1).padStart(2,"0");
+    if(!existingTopics.has(id))await saveTopic({id,subjectId:biology.id,title,description,priority:3,order});
   }
   for(const [order,[title,description]] of chemistryTopics.entries()){
-    await saveTopic({id:"onboarding-demo-chem-"+String(order+1).padStart(2,"0"),subjectId:chemistry.id,title,description,priority:3,order});
+    const id="onboarding-demo-chem-"+String(order+1).padStart(2,"0");
+    if(!existingTopics.has(id))await saveTopic({id,subjectId:chemistry.id,title,description,priority:3,order});
   }
-  await saveLearnerProfile({
-    schedulerAvailability:{
-      timeZone:"Europe/London",
-      weeklyWindows:[
-        {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00"},
-        {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00"},
-        {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00"},
-        {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00"},
-        {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00"},
-        {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00"},
-        {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00"}
-      ]
-    }
-  });
+
+  const existingProfile=await getLearnerProfile();
+  const profile=existingProfile?.profile||{};
+  if(!profile.schedulerAvailability){
+    await saveLearnerProfile({
+      ...profile,
+      schedulerAvailability:{
+        timeZone:"Europe/London",
+        weeklyWindows:[
+          {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00"},
+          {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00"},
+          {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00"},
+          {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00"},
+          {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00"},
+          {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00"},
+          {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00"}
+        ]
+      }
+    });
+  }
+
   const deck=await addDeck({name:"Cell membranes",subject:biology.key,subjectId:biology.id,parentId:null});
-  await addCards([
+  const existingCards=new Set((await getAllCards()).map(card=>String(card.id)));
+  const sampleCards=[
     {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Osmosis","Cell membranes"],topicIds:["onboarding-demo-bio-05"]},
     {id:"onboarding-demo-active-transport",front:"Why does active transport require energy?",back:"It moves substances against their concentration gradient, so energy from ATP is required to drive the transport proteins.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Active transport","Cell membranes"],topicIds:["onboarding-demo-bio-05"]},
     {id:"onboarding-demo-diffusion",front:"What determines the net direction of diffusion?",back:"Particles move randomly in both directions, but the net movement is from higher to lower concentration.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Diffusion","Cell membranes"],topicIds:["onboarding-demo-bio-05"]}
-  ]);
-  await addTask({id:"onboarding-demo-task",title:"Explain osmosis without looking at the definition",notes:"Try to reconstruct the definition, then check the Memory deck.",subject:biology.key,subjectId:biology.id,dueDate:"",done:false});
-  await saveExamQuestion({
-    id:"onboarding-demo-exam-question",
-    prompt:"Explain how osmosis can cause a plant cell to become turgid.",
-    markScheme:"Award up to four marks for: water enters by osmosis; water moves down a water-potential gradient; the cell vacuole expands; the contents press against the cell wall and create turgor.",
-    totalMarks:4,context:{subjectId:biology.id,qualification:"A-level",examBoard:"AQA",topicIds:["onboarding-demo-bio-05"],skillIds:[]},
-    tags:["Osmosis","Plant cells"],captureExposure:"unknown"
-  });
+  ];
+  const missingCards=sampleCards.filter(card=>!existingCards.has(card.id));
+  if(missingCards.length)await addCards(missingCards);
+
+  const existingTasks=new Set((await getAllTasks()).map(task=>String(task.id)));
+  if(!existingTasks.has("onboarding-demo-task")){
+    await addTask({id:"onboarding-demo-task",title:"Explain osmosis without looking at the definition",notes:"Try to reconstruct the definition, then check the Memory deck.",subject:biology.key,subjectId:biology.id,dueDate:"",done:false});
+  }
+  const existingQuestions=new Set((await getAllExamQuestions()).map(question=>String(question.id)));
+  if(!existingQuestions.has("onboarding-demo-exam-question")){
+    await saveExamQuestion({
+      id:"onboarding-demo-exam-question",
+      prompt:"Explain how osmosis can cause a plant cell to become turgid.",
+      markScheme:"Award up to four marks for: water enters by osmosis; water moves down a water-potential gradient; the cell vacuole expands; the contents press against the cell wall and create turgor.",
+      totalMarks:4,context:{subjectId:biology.id,qualification:"A-level",examBoard:"AQA",topicIds:["onboarding-demo-bio-05"],skillIds:[]},
+      tags:["Osmosis","Plant cells"],captureExposure:"unknown"
+    });
+  }
   for(const id of ONBOARDING_SAMPLE_TOOLS)await pinTool(id);
   try{localStorage.setItem(ONBOARDING_DEMO_SEEDED_KEY,"1");}catch{}
 }
