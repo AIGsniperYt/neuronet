@@ -106,6 +106,7 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         """() => JSON.parse(localStorage.getItem("neuronet:interface-tour:v1:neuronet") || "null")"""
     )
     assert tour_state["status"] == "completed", tour_state
+    assert await guest_page.evaluate("() => document.activeElement?.id === 'browseToolsBtn'")
 
     guest_pins = await guest_page.evaluate(
         """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
