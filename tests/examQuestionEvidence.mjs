@@ -138,10 +138,17 @@ export async function run() {
     }), /positive safe integer/);
   });
 
-  check("awarded marks cannot exceed the maximum", () => {
+  check("awarded marks require a positive denominator and cannot exceed the maximum", () => {
     assert.throws(() => createExamQuestionAttemptEvidence({
       ...valid, awardedMarks: 11
     }), /cannot exceed/);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      ...valid, awardedMarks: 0, availableMarks: 0
+    }), /available must be greater than zero/);
+    assert.throws(() => createExamQuestionAttemptEvidence({
+      ...valid,
+      parts: [{ partId: "zero", awardedMarks: 0, availableMarks: 0 }]
+    }), /available must be greater than zero/);
   });
 
   check("marked outcome requires a marking status and maximum", () => {
