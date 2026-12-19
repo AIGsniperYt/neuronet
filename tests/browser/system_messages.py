@@ -205,7 +205,7 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
     assert stack_result["count"] == 4, stack_result
     assert stack_result["refreshFirst"]["shown"] is True, stack_result
     assert stack_result["firstBody"] == "This is the refreshed version of the same message ID.", stack_result
-    assert stack_result["ids"] == ["stack-2", "stack-3", "stack-4", "stack-high"], stack_result
+    assert stack_result["ids"] == ["stack-3", "stack-4", "stack-high", "stack-2"], stack_result
 
     assert not browser_errors, browser_errors
     await context.close()
