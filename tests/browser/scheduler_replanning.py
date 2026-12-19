@@ -14,8 +14,21 @@ from account_lifecycle import (
     open_tool,
 )
 
+async def open_scheduler(page, *, planning=False, assessment=False):
+    await open_tool(page, "scheduler")
+    if planning:
+        planning_panel = page.locator("#schedulerPlanningControls")
+        if not await planning_panel.evaluate("(node) => node.open"):
+            await page.locator("#schedulerPlanningControls > summary").click()
+    if assessment:
+        assessment_panel = page.locator("#schedulerAssessmentPanel")
+        if not await assessment_panel.evaluate("(node) => node.open"):
+            await page.locator("#schedulerAssessmentPanel > summary").click()
+
+
 
 async def assert_replan_rebuilds_immutably(page, expected_reason):
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(expected_reason)
     await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
@@ -95,7 +108,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("mixed")
@@ -151,6 +164,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         seeded["subjectId"]
     )
 
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible()
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "A Todo task, checklist or deadline changed."
@@ -514,6 +528,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         seeded["subjectId"]
     )
     assert obligation_seed["obligation"]["itemId"] == "memory:future-obligation-card", obligation_seed
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "A learning session changed or produced a new outcome."
@@ -648,6 +663,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         seeded["subjectId"]
     )
     assert evidence_saved["evidenceId"], evidence_saved
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "New Memory learning evidence was recorded."
@@ -780,6 +796,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         "exam-question:future-obligation-exam-question"
     ), exam_seed
 
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
@@ -872,6 +889,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
             }
         )
         assert saved["id"] == attempt_id, saved
+        await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
         await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
         await page.locator("#schedulerReplanBuild").click()
         await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
@@ -981,6 +999,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         }""",
         seeded["subjectId"]
     )
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "A Todo task, checklist or deadline changed."
@@ -1068,7 +1087,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("exam-only")
@@ -1139,6 +1158,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     await page.locator("#eqReturnScheduler").click()
     await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerRunner")).to_be_visible()
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "A new exam-question attempt or mark"
@@ -1314,7 +1334,7 @@ async def test_scheduler_memory_retention_feedback(browser, base_url):
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     resume = page.locator(
         '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-retention-current-session"]'
@@ -1488,7 +1508,7 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator(
         '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-deleted-target-session"]'
@@ -1610,7 +1630,7 @@ async def test_scheduler_topic_assessment_and_retention(browser, base_url):
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("memory-only")
@@ -1623,6 +1643,7 @@ async def test_scheduler_topic_assessment_and_retention(browser, base_url):
 
     # A change to same-day readiness invalidates the old immutable plan.
     await page.locator("#schedulerReadiness").select_option("low")
+    await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible()
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "Today's reported study readiness changed."
@@ -1650,6 +1671,7 @@ async def test_scheduler_topic_assessment_and_retention(browser, base_url):
     assert readiness_replan["readiness"] == "low", readiness_replan
 
     # Assessments map directly to canonical Topics; no separate target taxonomy.
+    await page.locator("#schedulerAssessmentPanel > summary").click()
     await page.locator("#schedulerAssessmentTitle").fill("Biology end-of-topic assessment")
     await page.locator("#schedulerAssessmentDate").fill("2027-01-01")
     await page.locator("#schedulerAssessmentTopics").select_option(seeded["topicId"])

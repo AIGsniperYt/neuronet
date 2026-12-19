@@ -14,6 +14,13 @@ from account_lifecycle import (
     open_tool,
 )
 
+async def open_scheduler(page):
+    await open_tool(page, "scheduler")
+    planning_panel = page.locator("#schedulerPlanningControls")
+    if not await planning_panel.evaluate("(node) => node.open"):
+        await page.locator("#schedulerPlanningControls > summary").click()
+
+
 
 async def test_offscreen_source_change_creates_append_only_replan(browser, base_url):
     account_id = "browser-e2e-scheduler-source-watermark"
@@ -56,7 +63,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
 
     # Create a genuine Scheduler revision with the production source projection.
-    await open_tool(page, "scheduler")
+    await open_scheduler(page)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
@@ -106,7 +113,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           });
         }"""
     )
-    await open_tool(page, "scheduler")
+    await open_scheduler(page)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=15000)
     cosmetic = await page.evaluate(
@@ -140,7 +147,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
 
     # Reopening Scheduler must compare the stored source fingerprint and show
     # the same explicit rebuild prompt as a live db-change event.
-    await open_tool(page, "scheduler")
+    await open_scheduler(page)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(

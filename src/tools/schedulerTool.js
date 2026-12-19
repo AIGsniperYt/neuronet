@@ -1,5 +1,6 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
+import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
   DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
@@ -167,11 +168,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     topicAdd: $("schedulerTopicAdd"),
     topicList: $("schedulerTopicList"),
     topicRecommendations: $("schedulerTopicRecommendations"),
+    topicFilterSearch: $("schedulerTopicFilterSearch"),
+    specificationFilterSearch: $("schedulerSpecificationFilterSearch"),
     activities: $("schedulerActivities"),
     examMode: $("schedulerExamMode"),
     topicIds: $("schedulerTopicIds"),
     specificationRefs: $("schedulerSpecificationRefs"),
+    specificationRefsCustom: $("schedulerSpecificationRefsCustom"),
     paperId: $("schedulerPaperId"),
+    paperIdCustom: $("schedulerPaperIdCustom"),
     available: $("schedulerAvailable"),
     target: $("schedulerTarget"),
     readiness: $("schedulerReadiness"),
@@ -186,6 +191,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     breakLength: $("schedulerBreakLength"),
     includeStretch: $("schedulerIncludeStretch"),
     availabilityTimeZone: $("schedulerAvailabilityTimeZone"),
+    availabilityTimeZoneSummary: $("schedulerAvailabilityTimeZoneSummary"),
+    manualTimeZoneDetails: $("schedulerManualTimeZone"),
     availabilitySaveTimeZone: $("schedulerAvailabilitySaveTimeZone"),
     availabilityWeekday: $("schedulerAvailabilityWeekday"),
     availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
@@ -269,6 +276,39 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
+
+  function selectedFilterValues(container) {
+    return Array.from(container?.querySelectorAll('input[type="checkbox"]:checked') || [])
+      .map((input) => String(input.value || "").trim())
+      .filter(Boolean);
+  }
+
+  function renderFilterOptions(container, records, selectedValues, emptyMessage) {
+    if (!container) return;
+    const selected = new Set(selectedValues || []);
+    if (!records.length) {
+      container.innerHTML = '<p class="scheduler-empty">' + escapeHtml(emptyMessage) + '</p>';
+      return;
+    }
+
+    container.innerHTML = records.map((record) => {
+      const id = String(record.id || "");
+      const label = String(record.label || id);
+      return '<label class="scheduler-filter-option" data-filter-option data-filter-text="' +
+        escapeHtml(label.toLocaleLowerCase()) + '">' +
+        '<input type="checkbox" value="' + escapeHtml(id) + '"' +
+        (selected.has(id) ? " checked" : "") + '>' +
+        '<span>' + escapeHtml(label) + '</span></label>';
+    }).join("");
+  }
+
+  function applyFilterSearch(container, searchInput) {
+    const query = String(searchInput?.value || "").trim().toLocaleLowerCase();
+    for (const row of container?.querySelectorAll("[data-filter-option]") || []) {
+      row.hidden = Boolean(query) && !String(row.dataset.filterText || "").includes(query);
+    }
+  }
+
   const selectedValues = (select) => select
     ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
     : [];
@@ -288,7 +328,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function renderSchedulerAvailability() {
     const settings = state.schedulerAvailability || defaultSchedulerAvailability();
+    let deviceTimeZone = "UTC";
+    try {
+      deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch {}
     if (el.availabilityTimeZone) el.availabilityTimeZone.value = settings.timeZone;
+    if (el.availabilityTimeZoneSummary) {
+      el.availabilityTimeZoneSummary.textContent = settings.timeZone === deviceTimeZone
+        ? "Using your device time zone: " + deviceTimeZone + "."
+        : "Using your saved custom time zone: " + settings.timeZone + ".";
+    }
+    if (el.manualTimeZoneDetails) el.manualTimeZoneDetails.open = settings.timeZone !== deviceTimeZone;
     const todayKey = schedulerLocalDateKeyAt(Date.now(), settings.timeZone);
     if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = todayKey;
     const resolution = buildSchedulerAvailabilitySnapshot({
@@ -487,8 +537,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
     const isReplan = state.pendingReplanTriggers.length > 0;
     setStatus(isReplan
-      ? "Refreshing source evidence and preparing a new immutable plan revision…"
-      : "Refreshing source evidence and preparing today's learning plan…");
+      ? "Refreshing source evidence and updating focused practice sessions…"
+      : "Refreshing source evidence and preparing the requested focused sessions…");
     try {
       // Reload canonical records first: a plan requested after new evidence,
       // changed deadlines or availability must use the latest persisted data.
@@ -588,6 +638,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderTopicPanel() {
+    if (el.topicRecommendations) {
+      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+        now: Date.now(),
+        limit: 5,
+        assessments: state.assessments,
+        memoryEvidence: state.memoryEvidence,
+        examEvidence: state.questionAttempts,
+        todayDateKey: toDateKey(Date.now())
+      });
+      el.topicRecommendations.innerHTML = recommendations.length
+        ? recommendations.map((item) => {
+          const subject = state.subjects.find((record) => record.id === item.subjectId);
+          return '<div class="scheduler-topic-recommendation"><span><strong>' +
+            escapeHtml(item.title) + '</strong><small>' +
+            escapeHtml(subject?.name || "Subject") + ' · ' + escapeHtml(item.reason) +
+            '</small></span><button type="button" class="scheduler-btn subtle" data-action="record-topic-revision" data-topic-id="' +
+            escapeHtml(item.topicId) + '">Revised</button></div>';
+        }).join("")
+        : '<div class="scheduler-empty">Add topics to start building a rolling revision history.</div>';
+    }
     if (!el.topicSubject || !el.topicList) return;
     const selectedId = String(el.topicSubject.value || "");
     const subjectTopics = state.topics.filter((topic) =>
@@ -635,26 +705,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         escapeHtml(topic.id) + '">Archive</button></div></article>';
     }).join("") : '<div class="scheduler-empty">No topics yet. Add one above; you can record revision without creating flashcards or exam questions.</div>';
 
-    if (el.topicRecommendations) {
-      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
-        now: Date.now(),
-        limit: 5,
-        assessments: state.assessments,
-        memoryEvidence: state.memoryEvidence,
-        examEvidence: state.questionAttempts,
-        todayDateKey: toDateKey(Date.now())
-      });
-      el.topicRecommendations.innerHTML = recommendations.length
-        ? recommendations.map((item) => {
-          const subject = state.subjects.find((record) => record.id === item.subjectId);
-          return '<div class="scheduler-topic-recommendation"><span><strong>' +
-            escapeHtml(item.title) + '</strong><small>' +
-            escapeHtml(subject?.name || "Subject") + ' · ' + escapeHtml(item.reason) +
-            '</small></span><button type="button" class="scheduler-btn subtle" data-action="record-topic-revision" data-topic-id="' +
-            escapeHtml(item.topicId) + '">Revised</button></div>';
-        }).join("")
-        : '<div class="scheduler-empty">Add topics to start building a rolling revision history.</div>';
-    }
   }
 
 
@@ -674,7 +724,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.topics = await getAllTopics();
     if (el.topicTitle) el.topicTitle.value = "";
     if (el.topicWeakness) el.topicWeakness.checked = false;
-    renderTopicScopeSelector(selectedValues(el.topicIds));
+    renderPlanningFilters();
     renderTopicPanel();
     renderAssessmentCalendar();
     setStatus('Added "' + topic.title + '" to your topics.');
@@ -689,7 +739,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function renderSubjects() {
     if (!el.subject) return;
-    const selectedTopicIds = selectedValues(el.topicIds);
     el.subject.innerHTML = [
       '<option value="">Choose a subject</option>',
       ...state.subjects.map((subject) =>
@@ -699,28 +748,75 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       )
     ].join("");
     el.subject.value = state.selectedSubjectId;
-    renderTopicScopeSelector(selectedTopicIds);
+    renderPlanningFilters();
   }
 
-  function renderTopicScopeSelector(selectedIds = []) {
-    if (!el.topicIds) return;
+  function renderPlanningFilters() {
     const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
-    const selected = new Set((selectedIds || []).map(String));
-    const topics = state.topics.filter((topic) =>
+    const selectedTopicIds = selectedFilterValues(el.topicIds);
+    const selectedSpecificationRefs = selectedFilterValues(el.specificationRefs);
+    const selectedPaperId = String(el.paperId?.value || "");
+
+    if (!subjectId) {
+      renderFilterOptions(el.topicIds, [], [], "Choose a subject above to see its Topics.");
+      renderFilterOptions(el.specificationRefs, [], [], "Choose a subject above to see available references.");
+      if (el.paperId) el.paperId.innerHTML = '<option value="">Any available paper</option>';
+      return;
+    }
+
+    const subjectTopics = state.topics.filter((topic) =>
       String(topic.subjectId) === subjectId && topic.status !== "archived"
-    ).sort((left, right) => String(left.title).localeCompare(String(right.title)));
-    el.topicIds.innerHTML = topics.map((topic) =>
-      '<option value="' + escapeHtml(topic.id) + '"' +
-      (selected.has(String(topic.id)) ? " selected" : "") + ">" +
-      escapeHtml(topic.title || topic.id) + "</option>"
-    ).join("");
-    el.topicIds.disabled = !subjectId || topics.length === 0;
-    const hint = document.getElementById("schedulerTopicScopeHelp");
-    if (hint) hint.textContent = !subjectId
-      ? "Choose a subject first."
-      : topics.length
-        ? "Optional: select one or more Topics to narrow exam-question practice."
-        : "Add Topics above to use Topic-scoped exam practice.";
+    );
+    const subjectQuestions = state.questions.filter((question) =>
+      String(question.context?.subjectId || "") === subjectId && question.status !== "archived"
+    );
+
+    const topicOptions = subjectTopics
+      .map((topic) => ({ id: topic.id, label: topic.title || topic.id }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+    renderFilterOptions(
+      el.topicIds,
+      topicOptions,
+      selectedTopicIds.filter((id) => subjectTopics.some((topic) => String(topic.id) === id)),
+      "No active Topics are available for this subject. Add Topics above to use Topic-scoped exam practice."
+    );
+
+    const references = [...new Set(subjectQuestions.flatMap((question) =>
+      (question.context?.specificationRefs || [])
+        .map((value) => String(value).trim())
+        .filter(Boolean)
+    ))].sort((left, right) => left.localeCompare(right));
+    renderFilterOptions(
+      el.specificationRefs,
+      references.map((id) => ({ id, label: id })),
+      selectedSpecificationRefs.filter((id) => references.includes(id)),
+      "No specification references have been recorded for this subject."
+    );
+
+    if (el.paperId) {
+      const papers = new Map();
+      for (const question of subjectQuestions) {
+        const context = question.context || {};
+        const id = String(context.paperId || "").trim();
+        if (!id) continue;
+        const label = [
+          context.paperYear,
+          context.paperSeries,
+          context.paperNumber ? "Paper " + context.paperNumber : "",
+          id
+        ].map((part) => String(part || "").trim()).filter(Boolean).join(" · ");
+        if (!papers.has(id)) papers.set(id, label);
+      }
+
+      el.paperId.innerHTML = '<option value="">Any available paper</option>' +
+        [...papers].sort((left, right) => left[1].localeCompare(right[1])).map(([id, label]) =>
+          '<option value="' + escapeHtml(id) + '">' + escapeHtml(label) + '</option>'
+        ).join("");
+      el.paperId.value = papers.has(selectedPaperId) ? selectedPaperId : "";
+    }
+
+    applyFilterSearch(el.topicIds, el.topicFilterSearch);
+    applyFilterSearch(el.specificationRefs, el.specificationFilterSearch);
   }
 
   function renderAssessmentCalendar() {
@@ -942,6 +1038,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     renderSubjects();
     renderTopicPanel();
+    renderPlanningFilters();
     renderAssessmentCalendar();
     renderSchedulerAvailability();
     if (el.availabilityWeekday && !el.availabilityWeekday.value) {
@@ -1257,17 +1354,25 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function renderDecisionTrace(item) {
     const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons :
       Array.isArray(item?.reasons) ? item.reasons : [];
+    const factors = normalizeSchedulerDecisionFactors(reasons);
     const inputs = item?.decisionInputs;
-    if (!reasons.length && !inputs) return "";
-    const rows = reasons.map((reason) =>
-      '<div class="scheduler-note"><strong>' + escapeHtml(reason.label || reason.code || "Factor") +
-      "</strong> · contribution " +
-      escapeHtml(reason.contribution == null ? "not quantified" : Number(reason.contribution).toFixed(4)) +
-      (reason.rawContribution == null ? "" : " · raw " + escapeHtml(Number(reason.rawContribution).toFixed(4))) +
-      "</div>"
-    ).join("");
+    if (!factors.length && !inputs) return "";
+    const rows = factors.length
+      ? '<details class="scheduler-note"><summary>Why NeuroNet selected this</summary>' +
+        '<div class="scheduler-decision-table-wrap"><table class="scheduler-decision-table">' +
+        '<thead><tr><th>Factor</th><th>Effect</th><th>Contribution</th></tr></thead><tbody>' +
+        factors.map((factor) =>
+          '<tr><th scope="row">' + escapeHtml(factor.label) + '</th><td>' +
+          escapeHtml(factor.effect) + '</td><td>' +
+          escapeHtml(factor.contribution === null ? "Not quantified" : factor.contribution.toFixed(3)) +
+          (factor.rawContribution === null ? "" : '<small>Raw: ' +
+            escapeHtml(factor.rawContribution.toFixed(3)) + '</small>') +
+          '</td></tr>'
+        ).join("") +
+        '</tbody></table></div></details>'
+      : "";
     const snapshot = inputs
-      ? '<details class="scheduler-note"><summary>Inspect numerical decision trace</summary>' +
+      ? '<details class="scheduler-note"><summary>Inspect full numerical decision inputs</summary>' +
         '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:320px;overflow:auto">' +
         escapeHtml(JSON.stringify(inputs, null, 2)) + "</pre></details>"
       : "";
@@ -1449,7 +1554,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
       .slice(0, 16);
     if (!visible.length) {
-      el.saved.innerHTML = '<div class="scheduler-empty">No saved sessions yet. Build a learning plan above to prepare your next sessions.</div>';
+      el.saved.innerHTML = '<div class="scheduler-empty">No prepared sessions yet. Open focused practice controls when you want to assemble subject-specific Memory or Exam Question work.</div>';
       return;
     }
     el.saved.innerHTML = visible.map((session) => {
@@ -1507,7 +1612,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!el.planPanel || !el.planSummary || !el.planList) return;
     el.planPanel.hidden = false;
     const parts = [
-      ...(plan.planRevision ? ["plan revision #" + plan.planRevision.revisionNumber + " saved · append-only snapshot"] : []),
+      ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
@@ -1518,7 +1623,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ] : []),
       ...(plan.revisionSequenceConflicts?.length ? [
         "warning: " + plan.revisionSequenceConflicts.length +
-        " concurrent revision-number conflict(s) from another device; all immutable plans preserved"
+        " concurrent planning-record conflict(s) from another device; prior decision records were retained"
       ] : []),
       ...(plan.replanTriggers?.length ? [
         "new revision requested after: " + [...new Set(plan.replanTriggers.map((trigger) => trigger.reason))].join(" ")
@@ -1746,7 +1851,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         (plan.revisionSequenceConflicts?.length
           ? '<div class="scheduler-note">Concurrent device revisions share sequence numbers: '+
             escapeHtml(plan.revisionSequenceConflicts.map((item) => "#"+item.revisionNumber+
-              " ("+item.revisionIds.length+" immutable plans)").join(", "))+
+              " ("+item.revisionIds.length+" historical planning records)").join(", "))+
             '. These plans are all retained; revision IDs distinguish them.</div>'
           : "") +
         revisionRows +
@@ -2510,9 +2615,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const revisionSeriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
     const examScope = {
       subjectId: subject.id,
-      topicIds: selectedValues(el.topicIds),
-      specificationRefs: list(el.specificationRefs?.value),
-      paperId: String(el.paperId?.value || "").trim()
+      topicIds: selectedFilterValues(el.topicIds),
+      specificationRefs: [...new Set([...selectedFilterValues(el.specificationRefs), ...list(el.specificationRefsCustom?.value)])],
+      paperId: String(el.paperIdCustom?.value || el.paperId?.value || "").trim()
     };
     const availableMinutes = Number(el.available?.value);
     const sessionMinutes = Number(el.target?.value);
@@ -3615,7 +3720,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (session.context?.subjectId) {
       state.selectedSubjectId = session.context.subjectId;
       if (el.subject) el.subject.value = state.selectedSubjectId;
-      renderTopicScopeSelector([]);
+      renderPlanningFilters();
     }
     if (start && session.status === "ready") {
       session = startLearningSession(session);
@@ -3824,6 +3929,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         });
         state.topics = await getAllTopics();
         renderTopicPanel();
+        renderPlanningFilters();
         setStatus(action === "toggle-topic-weakness"
           ? "Topic weakness flag updated."
           : "Topic priority updated.");
@@ -3833,6 +3939,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         await archiveTopic(String(button.dataset.topicId || ""));
         state.topics = await getAllTopics();
         renderTopicPanel();
+        renderPlanningFilters();
         setStatus("Topic archived. Its revision history has been preserved.");
         return;
       }
@@ -3843,6 +3950,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   });
 
+  el.topicFilterSearch?.addEventListener("input", () =>
+    applyFilterSearch(el.topicIds, el.topicFilterSearch)
+  );
+  el.specificationFilterSearch?.addEventListener("input", () =>
+    applyFilterSearch(el.specificationRefs, el.specificationFilterSearch)
+  );
+
   el.topicAdd?.addEventListener("click", async () => {
     try { await addTopicFromForm(); }
     catch (error) { setStatus(error.message || "Topic could not be added.", true); }
@@ -3850,7 +3964,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
-    renderTopicScopeSelector([]);
+    renderPlanningFilters();
     renderTopicPanel();
     state.editingAssessmentId = null;
     if (el.assessmentTitle) el.assessmentTitle.value = "";
