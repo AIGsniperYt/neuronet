@@ -19,7 +19,7 @@ import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tas
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 import { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
-import { createAssessmentRecord } from "./tools/assessmentModel.js";
+import { ASSESSMENT_RECORD_SCHEMA_VERSION, createAssessmentRecord } from "./tools/assessmentModel.js";
 import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycle.js";
 
 let db;
@@ -778,11 +778,16 @@ export function initDB(nameOverride = null) {
       // Assessments now associate with canonical Topics only. Strip the
       // retired targetIds field from local records and any queued/snapshotted
       // assessment payloads without touching dates, notes or provenance.
-      const withoutLegacyTargetIds = (value) => {
-        if (!value || typeof value !== "object" || Array.isArray(value) ||
-            !Object.prototype.hasOwnProperty.call(value, "targetIds")) return value;
+      const migrateAssessmentRecord = (value) => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return value;
         const { targetIds, ...canonical } = value;
-        return canonical;
+        const schemaVersion = Number(canonical.schemaVersion) || 0;
+        if (!Object.prototype.hasOwnProperty.call(value, "targetIds") &&
+            schemaVersion >= ASSESSMENT_RECORD_SCHEMA_VERSION) return value;
+        return {
+          ...canonical,
+          schemaVersion: ASSESSMENT_RECORD_SCHEMA_VERSION
+        };
       };
       for (const storeName of ["assessments", "syncOutbox", "syncConflicts", "syncSnapshotRecords"]) {
         if (!db.objectStoreNames.contains(storeName)) continue;
@@ -793,16 +798,16 @@ export function initDB(nameOverride = null) {
           const record = cursor.value || {};
           let migrated = record;
           if (storeName === "assessments") {
-            migrated = withoutLegacyTargetIds(record);
+            migrated = migrateAssessmentRecord(record);
           } else if (record.collection === "assessments" && storeName === "syncOutbox") {
-            const payload = withoutLegacyTargetIds(record.payload);
+            const payload = migrateAssessmentRecord(record.payload);
             if (payload !== record.payload) migrated = { ...record, payload };
           } else if (record.collection === "assessments" && storeName === "syncSnapshotRecords") {
-            const payload = withoutLegacyTargetIds(record.payload);
+            const payload = migrateAssessmentRecord(record.payload);
             if (payload !== record.payload) migrated = { ...record, payload };
           } else if (record.collection === "assessments" && storeName === "syncConflicts") {
-            const localPayload = withoutLegacyTargetIds(record.localOperation?.payload);
-            const remotePayload = withoutLegacyTargetIds(record.remoteChange?.payload);
+            const localPayload = migrateAssessmentRecord(record.localOperation?.payload);
+            const remotePayload = migrateAssessmentRecord(record.remoteChange?.payload);
             if (localPayload !== record.localOperation?.payload ||
                 remotePayload !== record.remoteChange?.payload) {
               migrated = {
