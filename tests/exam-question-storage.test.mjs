@@ -356,6 +356,18 @@ test("backup replacement validates references and never rewrites an existing att
     }),
     /content version missing/
   );
+  await assert.rejects(
+    db.replaceExamQuestionData({
+      questions: [question({ context: { ...record.context, topicIds: ["missing-topic"] } })]
+    }),
+    /missing Topic/
+  );
+  await assert.rejects(
+    db.replaceExamQuestionData({
+      questions: [question({ context: { ...record.context, subjectId: "physics" } })]
+    }),
+    /must belong to its question's subject/
+  );
 
   const result = await db.replaceExamQuestionData({
     questions: [record],
