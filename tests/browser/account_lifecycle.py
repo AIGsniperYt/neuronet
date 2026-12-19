@@ -700,6 +700,9 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
 
     # Scheduler should show source-native Topic evidence separately from
     # self-reported revision sessions after returning from the Exam Questions tool.
+    planning_panel = page.locator("#schedulerPlanningControls")
+    if not await planning_panel.evaluate("(node) => node.open"):
+        await page.locator("#schedulerPlanningControls > summary").click()
     await page.locator("#schedulerRefresh").click()
     topic_row = page.locator(".scheduler-topic-row").filter(has_text="Cell membranes")
     await topic_row.wait_for(state="visible", timeout=15_000)
