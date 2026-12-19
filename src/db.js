@@ -775,6 +775,51 @@ export function initDB(nameOverride = null) {
           cursor.continue();
         };
       }
+      // Assessments now associate with canonical Topics only. Strip the
+      // retired targetIds field from local records and any queued/snapshotted
+      // assessment payloads without touching dates, notes or provenance.
+      const withoutLegacyTargetIds = (value) => {
+        if (!value || typeof value !== "object" || Array.isArray(value) ||
+            !Object.prototype.hasOwnProperty.call(value, "targetIds")) return value;
+        const { targetIds, ...canonical } = value;
+        return canonical;
+      };
+      for (const storeName of ["assessments", "syncOutbox", "syncConflicts", "syncSnapshotRecords"]) {
+        if (!db.objectStoreNames.contains(storeName)) continue;
+        const assessmentCursor = tx.objectStore(storeName).openCursor();
+        assessmentCursor.onsuccess = () => {
+          const cursor = assessmentCursor.result;
+          if (!cursor) return;
+          const record = cursor.value || {};
+          let migrated = record;
+          if (storeName === "assessments") {
+            migrated = withoutLegacyTargetIds(record);
+          } else if (record.collection === "assessments" && storeName === "syncOutbox") {
+            const payload = withoutLegacyTargetIds(record.payload);
+            if (payload !== record.payload) migrated = { ...record, payload };
+          } else if (record.collection === "assessments" && storeName === "syncSnapshotRecords") {
+            const payload = withoutLegacyTargetIds(record.payload);
+            if (payload !== record.payload) migrated = { ...record, payload };
+          } else if (record.collection === "assessments" && storeName === "syncConflicts") {
+            const localPayload = withoutLegacyTargetIds(record.localOperation?.payload);
+            const remotePayload = withoutLegacyTargetIds(record.remoteChange?.payload);
+            if (localPayload !== record.localOperation?.payload ||
+                remotePayload !== record.remoteChange?.payload) {
+              migrated = {
+                ...record,
+                localOperation: record.localOperation
+                  ? { ...record.localOperation, payload: localPayload }
+                  : record.localOperation,
+                remoteChange: record.remoteChange
+                  ? { ...record.remoteChange, payload: remotePayload }
+                  : record.remoteChange
+              };
+            }
+          }
+          if (migrated !== record) cursor.update(migrated);
+          cursor.continue();
+        };
+      }
       // The session controller no longer stores Learning Target reactivation
       // metadata. Preserve session progress while migrating its record contract.
       if (e.oldVersion < 30 && db.objectStoreNames.contains("learningSessions")) {
