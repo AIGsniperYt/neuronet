@@ -34,7 +34,8 @@ const STORE_BY_CHANGE_TYPE = Object.freeze({
   "upsert-commitment": "commitments", "bulk-upsert-commitment": "commitments", "delete-commitment": "commitments",
   "upsert-journal": "journals", "bulk-upsert-journal": "journals", "delete-journal": "journals",
   "upsert-assessment": "assessments", "bulk-upsert-assessment": "assessments", "delete-assessment": "assessments",
-  "upsert-topic-revision-event": "topicRevisionEvents", "delete-topic-revision-event": "topicRevisionEvents"
+  "upsert-topic": "topics", "bulk-upsert-topic": "topics", "delete-topic": "topics",
+  "upsert-topic-revision-event": "topicRevisionEvents", "bulk-upsert-topic-revision-event": "topicRevisionEvents", "delete-topic-revision-event": "topicRevisionEvents"
 });
 
 const SUPPORTED_CHANGE_TYPES = new Set([
@@ -47,6 +48,7 @@ const SUPPORTED_CHANGE_TYPES = new Set([
   "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
   "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
+  "upsert-topic", "bulk-upsert-topic", "delete-topic",
   "upsert-topic-revision-event", "bulk-upsert-topic-revision-event", "delete-topic-revision-event",
   "upsert-card", "bulk-upsert-card", "delete-card",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
