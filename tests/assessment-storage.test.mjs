@@ -45,6 +45,24 @@ test.before(async () => {
       for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
         request.result.createObjectStore(store, { keyPath: "id" });
       }
+      request.result.createObjectStore("syncOutbox", { keyPath: "key" }).put({
+        key: "learningTargets\\u001ftarget-a", collection: "learningTargets", recordId: "target-a",
+        operationId: "op-target-a", type: "upsert", payload: { id: "target-a" }, queuedAt: 110
+      });
+      request.result.createObjectStore("syncMeta", { keyPath: "key" }).put({
+        key: "learningTargetLinks\\u001flink-a", serverVersion: 3
+      });
+      request.result.createObjectStore("syncConflicts", { keyPath: "key" }).put({
+        key: "learningTargetPrerequisites\\u001fprereq-a", collection: "learningTargetPrerequisites",
+        recordId: "prereq-a", updatedAt: 115
+      });
+      const snapshotRecords = request.result.createObjectStore("syncSnapshotRecords", { keyPath: "key" });
+      snapshotRecords.createIndex("snapshotId", "snapshotId", { unique: false });
+      snapshotRecords.put({
+        key: "snapshot-a\\u001flearningTargets\\u001ftarget-a",
+        snapshotId: "snapshot-a", collection: "learningTargets", recordId: "target-a",
+        payload: { id: "target-a" }, version: 1
+      });
       const sessions = request.result.createObjectStore("learningSessions", { keyPath: "id" });
       sessions.put({
         schemaVersion: 1,
@@ -98,6 +116,26 @@ test.before(async () => {
     row.type === "upsert" &&
     row.payload.schemaVersion === 2
   ));
+  assert.equal(migrationOutbox.some((row) =>
+    ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].includes(row.collection)
+  ), false, "retired target outbox operations are purged");
+  assert.deepEqual(await db.getSyncConflicts(), [], "retired target conflicts are purged");
+  const syncMetaRows = await new Promise((resolve, reject) => {
+    const tx = upgraded.transaction("syncMeta", "readonly");
+    const request = tx.objectStore("syncMeta").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+  assert.equal(syncMetaRows.some((row) => String(row.key).startsWith("learningTargetLinks\\u001f")), false);
+  const snapshotRows = await new Promise((resolve, reject) => {
+    const tx = upgraded.transaction("syncSnapshotRecords", "readonly");
+    const request = tx.objectStore("syncSnapshotRecords").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+  assert.equal(snapshotRows.some((row) =>
+    ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].includes(row.collection)
+  ), false, "retired target snapshot records are purged");
   subject = await db.addSubject("Biology");
 });
 
