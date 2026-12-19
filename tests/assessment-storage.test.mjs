@@ -38,9 +38,22 @@ function assessment(overrides = {}) {
 }
 
 test.before(async () => {
-  await db.initDB("neuronet-assessment-storage-tests");
-  await db.clearTopicData();
-  await db.clearSubjects();
+  const name = "neuronet-assessment-storage-tests";
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 31);
+    request.onupgradeneeded = () => {
+      const oldStore = request.result.createObjectStore("preReleaseRecords", { keyPath: "id" });
+      oldStore.put({ id: "discard-me", value: "pre-release data" });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+
+  const database = await db.initDB(name);
+  assert.equal(database.objectStoreNames.contains("preReleaseRecords"), false);
+  assert.equal(database.objectStoreNames.contains("topics"), true);
+  assert.equal(database.objectStoreNames.contains("topicRevisionEvents"), true);
+  assert.equal(database.objectStoreNames.contains("syncState"), true);
   subject = await db.addSubject("Biology");
 });
 test("assessments persist with canonical Topic mapping and queue sync upserts", async () => {
