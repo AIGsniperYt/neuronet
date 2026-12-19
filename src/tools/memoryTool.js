@@ -230,7 +230,15 @@ export async function initMemoryTool(deps, context = {}) {
 
   function populateTopicSelect(select, subjectName, selectedIds = []) {
     if (!select) return;
-    const subject = state.subjectByKey.get(String(subjectName || "").trim());
+    const subjectKey = String(subjectName || "").trim();
+    const subjectMatches = (state.subjects || []).filter((record) => (
+      String(record.key || "") === subjectKey ||
+      String(record.id || "") === subjectKey ||
+      String(record.name || "") === subjectKey
+    ));
+    const subject = state.subjectByKey.get(subjectKey)
+      || subjectMatches.find((record) => String(record.key || "") === subjectKey || String(record.id || "") === subjectKey)
+      || (subjectMatches.length === 1 ? subjectMatches[0] : null);
     const subjectId = subject?.id || "";
     const selected = new Set((selectedIds || []).map((id) => String(id)));
     const topics = (state.topics || []).filter((topic) =>
