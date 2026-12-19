@@ -1489,45 +1489,35 @@ export async function initMemoryTool(deps, context = {}) {
   async function collectMemoryMistake() {
     const formDialog = document.createElement("dialog");
     formDialog.setAttribute("aria-labelledby", "memoryMistakeTitle");
-    formDialog.style.cssText = "width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid var(--glass-border);border-radius:14px;background:var(--panel-surface);color:var(--text-main);padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.35)";
-    const options = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
-      '<label style="display:flex;gap:9px;align-items:flex-start;padding:7px 0"><input type="checkbox" name="reason" value="' + code + '"><span><strong>' + code + '</strong> — ' + label + '</span></label>'
+    formDialog.style.cssText = "position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 28px));max-width:360px;max-height:min(72vh,520px);overflow:auto;border:1px solid var(--glass-border);border-radius:14px;background:var(--bg-2);color:var(--text-main);padding:16px;box-shadow:0 18px 60px rgba(0,0,0,.42)";
+    const options = Object.keys(LOST_MARK_REASON_CODES).map((code) =>
+      '<label class="memory-error-code"><input type="checkbox" name="reason" value="' + code + '"><span>' + code + '</span></label>'
     ).join("");
-    formDialog.innerHTML = `
-      <form method="dialog" style="display:grid;gap:13px">
-        <div><h2 id="memoryMistakeTitle" style="margin:0 0 5px">Record this mistake?</h2>
-          <p style="margin:0;color:var(--text-muted)">Choose the reason or reasons that explain this review. You can skip this.</p></div>
-        <fieldset style="border:1px solid var(--glass-border);border-radius:10px;padding:10px 14px">
-          <legend>Reason</legend>${options}
-        </fieldset>
-        <label style="display:grid;gap:6px">What went wrong? <span style="color:var(--text-muted);font-size:var(--text-xs)">Optional</span>
-          <textarea name="description" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--glass-border);border-radius:9px;padding:9px;background:var(--field-surface);color:var(--text-main);font:inherit"></textarea>
-        </label>
-        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
-          <button type="button" data-skip class="memory-btn">Skip</button>
-          <button type="submit" class="memory-btn primary">Add to Error Log</button>
-        </div>
-      </form>`;
+    const definitions = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
+      '<tr><th scope="row">' + code + '</th><td>' + escapeHtml(label) + '</td></tr>'
+    ).join("");
+    formDialog.innerHTML = '<style>' +
+      '.memory-error-codes{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0}.memory-error-code{cursor:pointer}.memory-error-code input{position:absolute;opacity:0;pointer-events:none}.memory-error-code span{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--glass-border);border-radius:9px;background:var(--panel-surface);color:var(--text-main);font-weight:800;font-size:13px}.memory-error-code input:checked+span{border-color:var(--accent);background:rgba(var(--accent-rgb),.16);color:var(--accent)}.memory-error-code input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}.memory-error-details{margin:8px 0;color:var(--text-muted);font-size:12px}.memory-error-details summary{cursor:pointer}.memory-error-details table{width:100%;border-collapse:collapse;margin-top:8px}.memory-error-details th,.memory-error-details td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--glass-border)}.memory-error-details th{width:28px;color:var(--accent)}.memory-error-note{width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border:1px solid var(--glass-border);border-radius:8px;background:var(--field-surface);color:var(--text-main);font:inherit}.memory-error-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}' +
+      '</style><form method="dialog" style="display:grid;gap:7px">' +
+      '<div><h2 id="memoryMistakeTitle" style="font-size:17px;margin:0 0 5px">Log this mistake?</h2>' +
+      '<p style="font-size:12px;line-height:1.45;color:var(--text-muted);margin:0">Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p></div>' +
+      '<div class="memory-error-codes" role="group" aria-label="Mistake type">' + options + '</div>' +
+      '<details class="memory-error-details"><summary>Show error-code definitions</summary><table><tbody>' + definitions + '</tbody></table></details>' +
+      '<details class="memory-error-details"><summary>Add a note (optional)</summary><textarea class="memory-error-note" name="description" rows="2" placeholder="Only add detail if the code needs context"></textarea></details>' +
+      '<div class="memory-error-actions"><button type="button" data-skip class="memory-btn">Skip</button><button type="submit" class="memory-btn primary">Save</button></div></form>';
     document.body.appendChild(formDialog);
     return new Promise((resolve) => {
-      const finish = (value) => {
-        if (formDialog.open) formDialog.close();
-        formDialog.remove();
-        resolve(value);
-      };
+      const finish = (value) => { if (formDialog.open) formDialog.close(); formDialog.remove(); resolve(value); };
       formDialog.querySelector("[data-skip]").addEventListener("click", () => finish(null));
-      formDialog.addEventListener("cancel", (event) => {
-        event.preventDefault();
-        finish(null);
-      });
+      formDialog.addEventListener("cancel", (event) => { event.preventDefault(); finish(null); });
       formDialog.querySelector("form").addEventListener("submit", (event) => {
         event.preventDefault();
         const codes = [...formDialog.querySelectorAll('input[name="reason"]:checked')].map((input) => input.value);
-        const description = String(formDialog.querySelector('[name="description"]').value || "").trim();
+        const description = String(formDialog.querySelector('[name="description"]')?.value || "").trim();
         finish({ codes, description });
       });
       formDialog.showModal();
-      formDialog.querySelector("input[name='reason']")?.focus();
+      formDialog.querySelector('input[name="reason"]')?.focus();
     });
   }
 
