@@ -659,7 +659,7 @@ test("retired collection outbox rows remain inert without blocking current sync"
     const legacyRows = retiredCollections.map((collection) => {
       const recordId = "legacy-" + collection;
       return {
-        key: collection + "\\u001f" + recordId,
+        key: collection + "\u001f" + recordId,
         collection,
         recordId,
         operationId: "legacy-operation-" + collection,
