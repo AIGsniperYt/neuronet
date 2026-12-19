@@ -1641,17 +1641,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         detail: [subject?.name || "Subject", activities.join(" + ")].join(" · "),
         time: placement ? start + "–" + end : "Time not assigned",
         duration: durationLabel(session.estimatedStudyMs),
-        reason: items.map((entry) => String(entry.selectionReason || "")).filter(Boolean).join(" · ")
+        reason: items.map((entry) => String(entry.selectionReason || "")).filter(Boolean).join(" · "),
+        placed: Boolean(placement),
+        topicId: item.activity === "topic" ? item.targetId : null
       };
     }).sort((left, right) => left.dateKey.localeCompare(right.dateKey) || left.startAt - right.startAt || left.title.localeCompare(right.title));
     const renderRows = (items) => items.length ? items.map((item) =>
       '<article class="scheduler-agenda-entry"><span class="scheduler-agenda-time">' + escapeHtml(item.time) + ' · ' + escapeHtml(item.duration) + '</span><strong>' + escapeHtml(item.title) + '</strong><small>' + escapeHtml(item.detail) + (item.reason ? ' · ' + escapeHtml(item.reason) : '') + '</small></article>'
     ).join("") : '<p class="scheduler-agenda-empty">No sessions assigned here in this plan.</p>';
-    const todayRows = rows.filter((item) => item.dateKey === todayKey);
-    const futureRows = rows.filter((item) => item.dateKey > todayKey);
+    const todayRows = rows.filter((item) => item.placed && item.dateKey === todayKey);
+    const futureRows = rows.filter((item) => item.placed && item.dateKey > todayKey);
     el.todayAgenda.innerHTML = renderRows(todayRows);
     el.weekAgenda.innerHTML = renderRows(futureRows);
-    const unscheduled = Array.isArray(plan.unscheduledTopics) ? plan.unscheduledTopics : [];
+    const unscheduledById = new Map();
+    for (const item of (Array.isArray(plan.unscheduledTopics) ? plan.unscheduledTopics : [])) {
+      unscheduledById.set(String(item.topicId), item);
+    }
+    for (const item of rows.filter((row) => !row.placed && row.topicId)) {
+      if (!unscheduledById.has(String(item.topicId))) {
+        unscheduledById.set(String(item.topicId), { topicId: item.topicId, title: item.title, reason: "No confirmed time slot is available yet." });
+      }
+    }
+    const unscheduled = [...unscheduledById.values()];
     el.unscheduledTopics.innerHTML = unscheduled.length ? unscheduled.map((item) =>
       '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(item.reason || "Not enough remaining time in this planning horizon.") + '</small></article>'
     ).join("") : '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>';
@@ -3054,7 +3065,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       });
     }
 
-    const finalAssignedItemIds = new Set([...horizonPlan.assignedItemIds, ...todaySessionsToSave.flatMap((session) => session.items.map((item) => String(item.id)))]);
+    const finalAssignedItemIds = new Set([...horizonPlan.assignedItemIds, ...todayAssignedItemIds]);
     const sessionDeferralRows = [
       ...todayPlacement.deferred.map((item) => {
         const source = plan.sessions.find((session) => session.index === item.sessionIndex);
