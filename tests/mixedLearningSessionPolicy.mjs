@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createAssessmentRecord } from "../src/tools/assessmentModel.js";
+import { buildMixedLearningSessionPlan, harmonizeMixedActivityPriorities } from "../src/tools/mixedLearningSessionPolicy.js";
 
 let passed = 0;
 let failed = 0;
