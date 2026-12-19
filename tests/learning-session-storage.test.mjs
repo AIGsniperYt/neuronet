@@ -27,7 +27,7 @@ assert.equal(db.DB_VERSION, 32);
 
 function session(overrides = {}) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 1,
     id: "session-biology-1",
     planId: "daily-plan-1",
     planSessionIndex: 1,
@@ -56,7 +56,10 @@ function session(overrides = {}) {
       firstPass: null,
       repairAttempts: 0,
       repairStatus: "not-assessed",
-      repairReasons: []
+      repairReasons: [],
+      // Older sessions may still contain this retired optional field. The
+      // Topic-first lifecycle ignores it without invalidating useful progress.
+      reactivationObligations: [{ targetId: "retired-target", triggerId: "old-trigger" }]
     }],
     repairQueue: [],
     repairCursor: 0,
