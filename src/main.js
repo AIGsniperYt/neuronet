@@ -3592,7 +3592,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         priority: 2,
         title: "Start with a topic",
         body: subject
-          ? "There are no active Topics for " + subjectLabel + " yet. Add one here, then record revision even when you studied away from NeuroNet."
+          ? "There are no active Topics for " + subjectLabel + " yet. Add one here, then record revision even when you studied away from NeuroNet—no flashcards or exam questions needed."
           : "Scheduler can suggest revision work before you add flashcards or exam questions. Choose a subject and add a Topic, then record revision even when you studied elsewhere.",
         reason: subject
           ? "This subject has no active Topics yet, so there is no topic revision history to use for its rolling recommendations."
