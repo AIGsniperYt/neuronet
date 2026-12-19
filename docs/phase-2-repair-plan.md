@@ -212,7 +212,7 @@ The following implementation work is now present on the PR #86 branch. It is **n
 
 | Sequence | Status | Evidence / next action |
 |---|---|---|
-| Baseline | TRACKED | Initial baseline `460395cf4895b6aa7103bf933ec25fe2d13c0340`; working head `ad0322f6366413746ee64e032959203bdbd23b45`. Re-fetch before every write batch. |
+| Baseline | TRACKED | Initial baseline `460395cf4895b6aa7103bf933ec25fe2d13c0340`; working head `782e9203bff30fe14c7021a8add246fdbd254c7a`. Re-fetch before every write batch. |
 | Onboarding / starter tools | IMPLEMENTED — VERIFY | Guided tour, replay, skip, Escape, focus restoration and minimal persona pins implemented; browser CI currently verifying. |
 | Compact error classification | IMPLEMENTED — VERIFY | Memory and Exam Question selectors use seven letter codes, optional definitions and compact layout; persistence/browser verification pending. |
 | Scheduler | IMPLEMENTED — VERIFY | First-half AQA AS curriculum, Topic sessions, real availability semantics, Today/week/unscheduled agenda and session lifecycle implemented; browser CI currently verifying. |
