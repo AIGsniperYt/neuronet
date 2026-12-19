@@ -1,4 +1,4 @@
-import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision } from "./db.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
 import { createOnboarding } from "./onboarding.js";
 import { createSystemMessages } from "./systemMessages.js";
@@ -14,6 +14,7 @@ import { install as installDiag } from "./tools/diag.js";
 import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
 import { initExamQuestionTool } from "./tools/examQuestionTool.js";
+import { initErrorLogTool } from "./tools/errorLogTool.js";
 import { initSchedulerTool } from "./tools/schedulerTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
@@ -351,6 +352,11 @@ const tools = {
       toast
     })
   },
+  errorLog: {
+    name: "Error Log",
+    file: "error-log.html",
+    init: () => initErrorLogTool({ getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, getAllSubjects, getAllTopics, dialog })
+  },
   observatory: {
     name: "Cloud Sync",
     file: "observatory.html",
@@ -359,17 +365,18 @@ const tools = {
 };
 
 const toolDefinitions = {
-  analysis: { name: "Analysis", file: "analysis.html", icon: "fa-solid fa-pen-clip", desc: "Create source-linked analysis nodes and analyse a source text" },
-  memory: { name: "Memory", file: "memory.html", icon: "fa-solid fa-brain", desc: "Retrieve and strengthen concepts, explanations and linked knowledge" },
-  mindmap: { name: "Mindmap", file: "mindmap.html", icon: "fa-solid fa-diagram-project", desc: "Visual database overview for establishing connections" },
-  tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track study progress with past paper data" },
+  analysis: { name: "Analysis", file: "analysis.html", icon: "fa-solid fa-pen-clip", desc: "Break a source into linked ideas and notes" },
+  memory: { name: "Memory", file: "memory.html", icon: "fa-solid fa-brain", desc: "Practise recalling cards and ideas; your results guide future reviews" },
+  mindmap: { name: "Mindmap", file: "mindmap.html", icon: "fa-solid fa-diagram-project", desc: "See your learning material as a map and connect related ideas" },
+  tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track full past-paper sittings and review exam-practice progress" },
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
-  exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Build a question bank and record exam-practice attempts separately from flashcards" },
-  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Allocate learning priorities into manageable, resumable sessions across the day" },
+  exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Save exam questions, practise them and record where marks were lost" },
+  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Choose what to study and prepare sessions that fit your available time" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
-  observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
+  errorLog: { name: "Error Log", file: "error-log.html", icon: "fa-solid fa-list-check", desc: "Review mistakes from Memory and exam practice; edit entries and open their original attempts" },
+  observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "See what has synced, what is waiting, and resolve conflicts" }
 };
 
 // ========== AUTH & API ==========
@@ -1503,7 +1510,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, examQuestionMarkingRevisions, learningSessions, schedulerPlanRevisions, assessments] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, examQuestionMarkingRevisions, learningSessions, schedulerPlanRevisions, assessments, errorLogEntries] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1523,7 +1530,8 @@ async function exportDatabaseJson() {
     getAllExamQuestionMarkingRevisions(),
     getAllLearningSessions(),
     getAllSchedulerPlanRevisions(),
-    getAllAssessments()
+    getAllAssessments(),
+    getAllErrorLogEntries()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1549,7 +1557,8 @@ async function exportDatabaseJson() {
     examQuestionMarkingRevisions,
     learningSessions,
     schedulerPlanRevisions,
-    assessments
+    assessments,
+    errorLogEntries
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1634,6 +1643,7 @@ async function importPayload(payload) {
   const learningSessions = dataset.learningSessions || [];
   const schedulerPlanRevisions = dataset.schedulerPlanRevisions || [];
   const assessments = dataset.assessments || [];
+  const errorLogEntries = dataset.errorLogEntries || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1667,6 +1677,7 @@ async function importPayload(payload) {
     attempts: examQuestionAttempts,
     markingRevisions: examQuestionMarkingRevisions
   });
+  await replaceErrorLogEntries(errorLogEntries);
   await replaceLearningSessions(learningSessions);
   await replaceSchedulerPlanRevisions(schedulerPlanRevisions);
   await ensureSubjectIdentity();
@@ -3723,10 +3734,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("neuronet-open-tool", (e) => {
-    const { tool, nodeId, cardId, heapId, view, subject, sessionId } = e.detail || {};
-    if (tool) {
-      loadTool(tool, { nodeId, cardId, heapId, view, subject, sessionId });
-    }
+    const detail = e.detail || {};
+    if (detail.tool) loadTool(detail.tool, detail);
   });
 
   const profileElem = document.getElementById("sidebarProfile");

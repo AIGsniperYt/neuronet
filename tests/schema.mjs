@@ -13,19 +13,19 @@ const throws = (name, fn, pattern) => {
 };
 
 export async function run() {
-  check("current schema is version 19", SCHEMA_VERSION === 19);
-  const minimal = assertCurrentDataset({ schemaVersion: 19 });
+  check("current schema is version 19", SCHEMA_VERSION === 20);
+  const minimal = assertCurrentDataset({ schemaVersion: 20 });
   const collections = [
     "nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects",
     "topics", "topicRevisionEvents", "tasks", "commitments", "journals",
     "learnerProfiles", "learningEvidence", "examQuestions",
     "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions",
-    "schedulerPlanRevisions", "assessments"
+    "schedulerPlanRevisions", "assessments", "errorLogEntries"
   ];
   check("all current collections default to arrays",
     collections.every((key) => Array.isArray(minimal[key])));
   const sample = {
-    schemaVersion: 19,
+    schemaVersion: 20,
     topics: [{ id: "topic-1", subjectId: "biology", title: "Membranes" }],
     topicRevisionEvents: [{ id: "event-1", topicId: "topic-1", subjectId: "biology" }],
     assessments: [{ id: "assessment-1", topicIds: ["topic-1"] }],
@@ -38,14 +38,15 @@ export async function run() {
   check("assessment, Memory and Exam evidence are preserved",
     imported.assessments.length === 1 && imported.learningEvidence.length === 1 &&
     imported.examQuestionAttempts.length === 1);
+  check("Error Log is included in the current backup", Array.isArray(imported.errorLogEntries));
   throws("legacy schema 18 exports are rejected",
-    () => assertCurrentDataset({ schemaVersion: 18 }), /expects schema 19/);
+    () => assertCurrentDataset({ schemaVersion: 19 }), /expects schema 20/);
   throws("retired Learning Target records are rejected",
-    () => assertCurrentDataset({ schemaVersion: 19, learningTargets: [] }), /retired collection/);
+    () => assertCurrentDataset({ schemaVersion: 20, learningTargets: [] }), /retired collection/);
   throws("retired Learning Target links are rejected",
-    () => assertCurrentDataset({ schemaVersion: 19, learningTargetLinks: [] }), /retired collection/);
+    () => assertCurrentDataset({ schemaVersion: 20, learningTargetLinks: [] }), /retired collection/);
   throws("retired prerequisite records are rejected",
-    () => assertCurrentDataset({ schemaVersion: 19, learningTargetPrerequisites: [] }), /retired collection/);
+    () => assertCurrentDataset({ schemaVersion: 20, learningTargetPrerequisites: [] }), /retired collection/);
   throws("missing schema version is rejected",
     () => assertCurrentDataset({ nodes: [] }), /missing schemaVersion/);
   throws("non-array current collections are rejected",

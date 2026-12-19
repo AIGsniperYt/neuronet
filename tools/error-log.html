@@ -1,0 +1,48 @@
+<div id="errorLogTool" class="error-log-tool">
+  <style>
+    .error-log-tool{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:16px;padding:22px;max-width:1200px;margin:0 auto;height:100%;min-height:0;color:var(--text-main)}
+    .error-log-header h1{margin:0;font-size:var(--text-2xl)}
+    .error-log-header p{margin:6px 0 0;color:var(--text-muted);line-height:1.5;max-width:760px}
+    .error-log-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .error-log-filters label,.error-log-tool form label{display:grid;gap:6px;color:var(--text-muted);font-size:var(--text-sm)}
+    .error-log-tool select,.error-log-tool textarea{width:100%;min-width:0;border:1px solid var(--glass-border);border-radius:9px;background:var(--field-surface);color:var(--text-main);font:inherit;padding:9px 10px}
+    .error-log-workspace{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.4fr);gap:14px;min-height:0}
+    .error-log-list,.error-log-editor{min-height:0;overflow:auto;border:1px solid var(--glass-border);border-radius:13px;background:var(--panel-surface);padding:12px}
+    .error-log-list{display:flex;flex-direction:column;gap:7px}
+    .error-log-row{display:grid;gap:5px;width:100%;text-align:left;padding:11px;border:1px solid var(--glass-border);border-radius:10px;background:var(--field-surface);color:var(--text-main);font:inherit;cursor:pointer}
+    .error-log-row.selected{border-color:var(--accent);background:rgba(var(--accent-rgb),.08)}
+    .error-log-row-top,.error-log-detail-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+    .error-log-row-top time,.error-log-row-meta,.error-log-eyebrow,.error-log-part{font-size:var(--text-xs);color:var(--text-muted)}
+    .error-log-row-main{font-size:var(--text-sm);line-height:1.4;overflow-wrap:anywhere}
+    .error-log-empty{padding:14px;color:var(--text-muted);line-height:1.5}
+    .error-log-editor{padding:18px}
+    .error-log-detail-head h2{margin:5px 0;font-size:var(--text-lg);overflow-wrap:anywhere}
+    .error-log-detail-head p{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
+    .error-log-detail-head .error-log-eyebrow{font-size:var(--text-xs)}
+    .error-log-editor form{display:grid;gap:13px;margin-top:20px}
+    .error-log-tool textarea{resize:vertical}
+    .error-log-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .error-log-btn{border:1px solid var(--glass-border);border-radius:9px;padding:9px 13px;background:var(--field-surface);color:var(--text-main);font:inherit;cursor:pointer}
+    .error-log-btn.primary{border-color:rgba(var(--accent-rgb),.55);background:rgba(var(--accent-rgb),.12)}
+    .error-log-btn.danger{border-color:rgba(220,75,75,.45)}
+    .error-log-btn.subtle{white-space:nowrap}
+    #errorLogStatus{min-height:1.2em;color:var(--accent);font-size:var(--text-sm)}
+    #errorLogStatus.error{color:var(--warning)}
+    @media(max-width:760px){.error-log-tool{padding:14px}.error-log-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.error-log-workspace{grid-template-columns:1fr;grid-template-rows:minmax(150px,32vh) minmax(0,1fr)}}
+  </style>
+  <header class="error-log-header">
+    <h1>Error Log</h1>
+    <p>Review mistakes from Memory and exam-question practice. Each entry links back to the attempt it came from; you can change its category, add notes or delete it.</p>
+  </header>
+  <section class="error-log-filters" aria-label="Filter mistakes">
+    <label>Subject<select id="errorLogSubjectFilter"><option value="">All subjects</option></select></label>
+    <label>Topic<select id="errorLogTopicFilter"><option value="">All Topics</option></select></label>
+    <label>Reason<select id="errorLogCategoryFilter"><option value="">All categories</option></select></label>
+    <label>Source<select id="errorLogSourceFilter"><option value="">All sources</option><option value="memory">Memory</option><option value="exam-question">Exam questions</option></select></label>
+  </section>
+  <div class="error-log-workspace">
+    <section class="error-log-list" id="errorLogList" aria-label="Mistakes"></section>
+    <section class="error-log-editor" id="errorLogEditor" aria-label="Selected mistake"><p class="error-log-empty">Loading mistakes…</p></section>
+  </div>
+  <p id="errorLogStatus" role="status" aria-live="polite"></p>
+</div>

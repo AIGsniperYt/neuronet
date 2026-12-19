@@ -21,11 +21,12 @@ import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPla
 import { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
 import { createAssessmentRecord } from "./tools/assessmentModel.js";
 import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycle.js";
+import { createErrorLogEntry, createErrorLogEntriesFromExamAttempt } from "./tools/errorLogModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 32;
+export const DB_VERSION = 33;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 export const ONBOARDING_DEMO_DB_NAME = "neuronet-onboarding-demo-v1";
@@ -313,7 +314,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","topics","topicRevisionEvents","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","assessments"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","topics","topicRevisionEvents","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","assessments","errorLogEntries"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -326,6 +327,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-learning-evidence", "bulk-upsert-learning-evidence", "upsert-learner-profile",
   "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
+  "upsert-error-log-entry", "bulk-upsert-error-log-entry", "delete-error-log-entry",
   "upsert-learning-session", "bulk-upsert-learning-session",
   "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
   "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event", "delete-topic-revision-event",
@@ -689,6 +691,14 @@ export function initDB(nameOverride = null) {
         attemptStore.createIndex("occurredAt", "occurredAt", { unique: false });
         attemptStore.createIndex("sessionId", "sessionId", { unique: false });
         attemptStore.createIndex("mode", "attempt.mode", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("errorLogEntries")) {
+        const errorStore = db.createObjectStore("errorLogEntries", { keyPath: "id" });
+        errorStore.createIndex("occurredAt", "occurredAt", { unique: false });
+        errorStore.createIndex("subjectId", "subjectId", { unique: false });
+        errorStore.createIndex("categoryCode", "categoryCode", { unique: false });
+        errorStore.createIndex("sourceKind", "sourceKind", { unique: false });
+        errorStore.createIndex("sourceAttemptId", "sourceAttemptId", { unique: false });
       }
       if (!db.objectStoreNames.contains("learningSessions")) {
         const sessionStore = db.createObjectStore("learningSessions", { keyPath: "id" });
@@ -5351,6 +5361,117 @@ export function replaceLearningEvidence(records = []) {
   });
 }
 
+
+ // Error Log entries are editable working notes linked to their source attempts.
+export function getAllErrorLogEntries() {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("errorLogEntries")) return resolve([]);
+    const tx = db.transaction("errorLogEntries", "readonly");
+    const request = tx.objectStore("errorLogEntries").getAll();
+    request.onsuccess = () => {
+      const rows = request.result || [];
+      rows.sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+      resolve(rows);
+    };
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function saveErrorLogEntry(input) {
+  let entry;
+  try { entry = createErrorLogEntry(input); }
+  catch (error) { return Promise.reject(error); }
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("errorLogEntries")) {
+      return reject(new Error("Error Log storage is unavailable."));
+    }
+    const tx = mutationTransaction("errorLogEntries");
+    tx.objectStore("errorLogEntries").put(entry);
+    queueSyncUpsert(tx, "errorLogEntries", entry);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-error-log-entry", store: "errorLogEntries", ids: [entry.id] });
+      resolve(entry);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Error Log entry could not be saved."));
+  });
+}
+
+export function deleteErrorLogEntry(id) {
+  const key = String(id || "");
+  if (!key) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("errorLogEntries")) return resolve(false);
+    const tx = mutationTransaction("errorLogEntries");
+    tx.objectStore("errorLogEntries").delete(key);
+    queueSyncDelete(tx, "errorLogEntries", key);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete-error-log-entry", store: "errorLogEntries", ids: [key] });
+      resolve(true);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Error Log entry could not be deleted."));
+  });
+}
+
+// Full-backup restore may replace or remove Error Log entries. Unlike the
+// source attempt records, these entries are deliberately editable by the learner.
+export function replaceErrorLogEntries(records = []) {
+  let rows;
+  try {
+    if (!Array.isArray(records)) throw new TypeError("Error Log entries must be an array.");
+    rows = records.map(createErrorLogEntry);
+    const ids = new Set();
+    for (const row of rows) {
+      if (ids.has(row.id)) throw new Error("Error Log backup contains a duplicate entry ID.");
+      ids.add(row.id);
+    }
+  } catch (error) { return Promise.reject(error); }
+
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("errorLogEntries")) {
+      return reject(new Error("Error Log backup storage is unavailable."));
+    }
+    const tx = mutationTransaction("errorLogEntries");
+    const store = tx.objectStore("errorLogEntries");
+    const read = store.getAll();
+    let failure = null;
+    read.onsuccess = () => {
+      const existing = new Map((read.result || []).map((entry) => [entry.id, entry]));
+      const incoming = new Map(rows.map((entry) => [entry.id, entry]));
+      for (const [id] of existing) {
+        if (!incoming.has(id)) {
+          store.delete(id);
+          queueSyncDelete(tx, "errorLogEntries", id);
+        } else if (JSON.stringify(existing.get(id)) !== JSON.stringify(incoming.get(id))) {
+          store.put(incoming.get(id));
+          queueSyncUpsert(tx, "errorLogEntries", incoming.get(id));
+        }
+      }
+      for (const [id, entry] of incoming) {
+        if (existing.has(id)) continue;
+        store.add(entry);
+        queueSyncUpsert(tx, "errorLogEntries", entry);
+      }
+    };
+    read.onerror = () => {
+      failure = read.error || new Error("Unable to inspect the current Error Log.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-error-log-entry", store: "errorLogEntries", ids: rows.map((entry) => entry.id) });
+      resolve(rows.length);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Error Log restore was aborted."));
+  });
+}
+
+export function clearErrorLogEntries() {
+  return replaceErrorLogEntries([]);
+}
+
 export function replaceLearnerProfiles(records = []) {
   const incoming = Array.isArray(records) ? records : [];
   const byId = new Map();
@@ -5727,12 +5848,15 @@ export function persistExamQuestionAttempt(attemptEvidence) {
 
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("examQuestions") ||
-        !db.objectStoreNames.contains("examQuestionAttempts")) {
+        !db.objectStoreNames.contains("examQuestionAttempts") ||
+        !db.objectStoreNames.contains("errorLogEntries")) {
       return reject(new Error("Exam-question attempt storage is unavailable."));
     }
-    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts"]);
+    const tx = mutationTransaction(["examQuestions", "examQuestionAttempts", "errorLogEntries"]);
     const questionRequest = tx.objectStore("examQuestions").get(evidence.target.id);
     const attemptStore = tx.objectStore("examQuestionAttempts");
+    const errorLogStore = tx.objectStore("errorLogEntries");
+    let createdErrorLogEntries = [];
     const existingRequest = attemptStore.get(evidence.id);
     const priorAttemptsRequest = attemptStore.index("questionId").getAll(evidence.target.id);
     let questionReady = false;
@@ -5782,6 +5906,11 @@ export function persistExamQuestionAttempt(attemptEvidence) {
 
       attemptStore.add(evidence);
       queueSyncUpsert(tx, "examQuestionAttempts", evidence);
+      createdErrorLogEntries = createErrorLogEntriesFromExamAttempt(evidence, question);
+      for (const entry of createdErrorLogEntries) {
+        errorLogStore.add(entry);
+        queueSyncUpsert(tx, "errorLogEntries", entry);
+      }
     };
 
     questionRequest.onsuccess = () => {
@@ -5819,8 +5948,15 @@ export function persistExamQuestionAttempt(attemptEvidence) {
           store: "examQuestionAttempts",
           ids: [evidence.id]
         });
+        if (createdErrorLogEntries.length) {
+          emitDBChange({
+            type: "bulk-upsert-error-log-entry",
+            store: "errorLogEntries",
+            ids: createdErrorLogEntries.map((entry) => entry.id)
+          });
+        }
       }
-      resolve({ duplicate, evidence });
+      resolve({ duplicate, evidence, errorLogEntries: createdErrorLogEntries });
     };
     tx.onerror = () => reject(failure || tx.error);
     tx.onabort = () => reject(failure || tx.error || new Error("Exam-question attempt was aborted."));

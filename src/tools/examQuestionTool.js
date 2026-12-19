@@ -1474,7 +1474,9 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     state.questions = questions || [];
     state.attempts = attempts || [];
     state.markingRevisions = markingRevisions || [];
-    if (!state.selectedId || !state.questions.some((question) => question.id === state.selectedId)) {
+    if (context.questionId && state.questions.some((question) => question.id === context.questionId)) {
+      state.selectedId = context.questionId;
+    } else if (!state.selectedId || !state.questions.some((question) => question.id === state.selectedId)) {
       state.selectedId = visibleQuestions()[0]?.id || null;
     }
   }

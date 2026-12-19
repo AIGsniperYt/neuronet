@@ -1,6 +1,6 @@
 <div id="memoryTool">
   <div id="memoryHeader">
-    <h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1>
+    <div class="memory-heading"><h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1><p>Practise recalling your cards and ideas. Your grades help NeuroNet choose when to show them again.</p></div>
     <div id="memoryControls">
       <button id="returnToSchedulerBtn" class="memory-btn" type="button" hidden>Back to Scheduler</button>
       <button id="quickAddHeaderBtn" class="memory-btn" title="Add a card without leaving this view">+ Card</button>
@@ -17,7 +17,6 @@
     </div>
     <div class="launchpad-controls">
       <button id="quickAddLaunchBtn" class="memory-btn primary">Add Cards +</button>
-      <button id="studyAllBtn" class="memory-btn" disabled title="Coming soon">Study All Subjects (WIP)</button>
       <button id="manualHeapsBtn" class="memory-btn">Heaps</button>
       <button id="createDeckBtn" class="memory-btn">Build Deck</button>
       <button id="editDecksBtn" class="memory-btn">Edit</button>
@@ -479,6 +478,8 @@
     font-weight: 600;
     color: var(--accent);
   }
+
+  .memory-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.4; max-width: 560px; }
 
   #memoryControls {
     display: flex;
