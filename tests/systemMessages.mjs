@@ -56,6 +56,7 @@ export async function run() {
   check("quiet periods suppress incoming guidance", shouldSuppressSystemMessage({ message: message("x"), preferences: { enabled: true, quietUntil: 12_000 }, now: 10_000 }) === "quiet");
   check("dismissed messages stay dismissed for the workspace", shouldSuppressSystemMessage({ message: message("dismissed"), preferences: prefs, now: 10_000 }) === "dismissed");
   check("message cooldown prevents repeated display", shouldSuppressSystemMessage({ message: { ...message("cooling"), cooldownMs: 2_000 }, preferences: prefs, now: 10_000 }) === "cooldown");
+  check("an already-visible stable ID can refresh despite cooldown and source limits", shouldSuppressSystemMessage({ message: { ...message("cooling"), cooldownMs: 2_000 }, preferences: prefs, now: 10_000, maxPerSourcePerHour: 2, existingVisible: true }) === "");
   check("source frequency limits suppress repeated triggers", shouldSuppressSystemMessage({ message: { ...message("source-repeat"), source: "scheduler" }, preferences: prefs, now: 10_000, maxPerSourcePerHour: 2 }) === "source-limit");
   check("invalid message input fails closed", shouldSuppressSystemMessage({ message: null, preferences: {}, now: 10_000 }) === "invalid");
 
