@@ -45,6 +45,36 @@ test.before(async () => {
       for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
         request.result.createObjectStore(store, { keyPath: "id" });
       }
+      const sessions = request.result.createObjectStore("learningSessions", { keyPath: "id" });
+      sessions.put({
+        schemaVersion: 1,
+        id: "session-before-v30",
+        status: "stopped",
+        phase: "stopped",
+        createdAt: 100,
+        updatedAt: 120,
+        items: [{
+          id: "memory:card-a",
+          targetId: "card-a",
+          activity: "memory",
+          estimatedDurationMs: 60000
+        }],
+        events: [{ type: "session-stopped", at: 120 }],
+        repairQueue: [],
+        futureObligations: [{
+          itemId: "memory:card-a",
+          activity: "memory",
+          reason: "unfinished",
+          createdAt: 120,
+          learningTargetId: "biology:osmosis",
+          reactivationTriggerId: "trigger-a",
+          reactivationObligationId: "obligation-a",
+          dimension: "retrieval",
+          source: "memory",
+          practiceItem: { kind: "card", id: "card-a" },
+          sourceEvidenceReferences: [{ id: "evidence-a" }]
+        }]
+      });
     };
     request.onsuccess = () => { request.result.close(); resolve(); };
     request.onerror = () => reject(request.error);
@@ -53,6 +83,21 @@ test.before(async () => {
   for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
     assert.equal(upgraded.objectStoreNames.contains(store), false, store + " is removed on DB upgrade");
   }
+  const migratedSession = await db.getLearningSession("session-before-v30");
+  assert.equal(migratedSession.schemaVersion, 2);
+  assert.deepEqual(migratedSession.futureObligations, [{
+    itemId: "memory:card-a",
+    activity: "memory",
+    reason: "unfinished",
+    createdAt: 120
+  }]);
+  const migrationOutbox = await db.getSyncOutbox(100);
+  assert.ok(migrationOutbox.some((row) =>
+    row.collection === "learningSessions" &&
+    row.recordId === "session-before-v30" &&
+    row.type === "upsert" &&
+    row.payload.schemaVersion === 2
+  ));
   subject = await db.addSubject("Biology");
 });
 
