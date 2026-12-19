@@ -90,7 +90,8 @@ export function shouldSuppressSystemMessage({
   now = Date.now(),
   recent = preferences.recent,
   maxPerHour = 6,
-  maxPerSourcePerHour = 2
+  maxPerSourcePerHour = 2,
+  existingVisible = false
 } = {}) {
   if (!message?.id || !message?.body) return "invalid";
   if (preferences.enabled === false) return "disabled";
@@ -98,6 +99,10 @@ export function shouldSuppressSystemMessage({
 
   const dismissed = Array.isArray(preferences.dismissedIds) ? preferences.dismissedIds : [];
   if (dismissed.includes(message.id)) return "dismissed";
+
+  // Updating a message that is already visible is not a new trigger:
+  // refresh its copy/action/expiry without consuming another cooldown slot.
+  if (existingVisible) return "";
 
   const lastShown = Number(preferences.lastShownAt?.[message.id] || 0);
   if (lastShown && now - lastShown < Number(message.cooldownMs || 0)) return "cooldown";
@@ -413,12 +418,14 @@ export function createSystemMessages({
     const message = normalizeSystemMessage(input, now());
     if (!message) return { shown: false, reason: "invalid" };
 
+    const existingVisible = visible.some((entry) => entry.message.id === message.id);
     const suppression = shouldSuppressSystemMessage({
       message,
       preferences,
       now: now(),
       maxPerHour,
-      maxPerSourcePerHour
+      maxPerSourcePerHour,
+      existingVisible
     });
     if (suppression) return { shown: false, reason: suppression };
 
@@ -448,23 +455,25 @@ export function createSystemMessages({
     }
     visible = nextEntries;
 
-    const timestamp = now();
-    preferences.lastShownAt[message.id] = timestamp;
-    preferences.recent = [
-      ...preferences.recent.filter((event) => event.at > timestamp - HOUR_MS),
-      { source: message.source, at: timestamp }
-    ].slice(-40);
-    preferences.lastShownAt = Object.fromEntries(
-      Object.entries(preferences.lastShownAt)
-        .filter(([, at]) => Number(at) > timestamp - 7 * 24 * HOUR_MS)
-        .slice(-80)
-    );
-    persist();
+    if (!existingVisible) {
+      const timestamp = now();
+      preferences.lastShownAt[message.id] = timestamp;
+      preferences.recent = [
+        ...preferences.recent.filter((event) => event.at > timestamp - HOUR_MS),
+        { source: message.source, at: timestamp }
+      ].slice(-40);
+      preferences.lastShownAt = Object.fromEntries(
+        Object.entries(preferences.lastShownAt)
+          .filter(([, at]) => Number(at) > timestamp - 7 * 24 * HOUR_MS)
+          .slice(-80)
+      );
+      persist();
+    }
 
     const inserted = visible.find((entry) => entry.message.id === message.id);
     if (inserted) scheduleExpiry(inserted);
     render();
-    return { shown: true, evictedId: selection.evictedId || null };
+    return { shown: true, updated: existingVisible, evictedId: selection.evictedId || null };
   }
 
   function clear() {
