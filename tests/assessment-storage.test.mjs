@@ -45,11 +45,12 @@ test.before(async () => {
       for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
         request.result.createObjectStore(store, { keyPath: "id" });
       }
-      request.result.createObjectStore("syncOutbox", { keyPath: "key" }).put({
+      const syncOutbox = request.result.createObjectStore("syncOutbox", { keyPath: "key" });
+      syncOutbox.put({
         key: "learningTargets" + String.fromCharCode(31) + "target-a", collection: "learningTargets", recordId: "target-a",
         operationId: "op-target-a", type: "upsert", payload: { id: "target-a" }, queuedAt: 110
       });
-      request.result.transaction.objectStore("syncOutbox").put({
+      syncOutbox.put({
         key: "assessments" + String.fromCharCode(31) + "assessment-before-v30",
         collection: "assessments",
         recordId: "assessment-before-v30",
@@ -65,11 +66,12 @@ test.before(async () => {
       request.result.createObjectStore("syncMeta", { keyPath: "key" }).put({
         key: "learningTargetLinks" + String.fromCharCode(31) + "link-a", serverVersion: 3
       });
-      request.result.createObjectStore("syncConflicts", { keyPath: "key" }).put({
+      const syncConflicts = request.result.createObjectStore("syncConflicts", { keyPath: "key" });
+      syncConflicts.put({
         key: "learningTargetPrerequisites" + String.fromCharCode(31) + "prereq-a", collection: "learningTargetPrerequisites",
         recordId: "prereq-a", updatedAt: 115
       });
-      request.result.transaction.objectStore("syncConflicts").put({
+      syncConflicts.put({
         key: "assessments" + String.fromCharCode(31) + "assessment-before-v30",
         collection: "assessments",
         recordId: "assessment-before-v30",
@@ -110,7 +112,7 @@ test.before(async () => {
         updatedAt: 110
       });
       const sessionStore = request.result.createObjectStore("learningSessions", { keyPath: "id" });
-      sessions.put({
+      sessionStore.put({
         schemaVersion: 1,
         id: "session-before-v30",
         status: "stopped",
