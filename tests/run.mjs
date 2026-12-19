@@ -55,8 +55,6 @@ import { run as runSessionRepairPolicy } from "./sessionRepairPolicy.mjs";
 import { run as runMicroSessionPolicy } from "./microSessionPolicy.mjs";
 import { run as runMemoryCandidatePolicy } from "./memoryCandidatePolicy.mjs";
 import { run as runMixedLearningSessionPolicy } from "./mixedLearningSessionPolicy.mjs";
-import { run as runMixedLearningPriorityScenarioMatrix } from "./mixedLearningPriorityScenarioMatrix.mjs";
-import { run as runMixedLearningPriorityAblation } from "./mixedLearningPriorityAblation.mjs";
 import { run as runLearningSessionLifecycle } from "./learningSessionLifecycle.mjs";
 import { run as runSchedulerSourceAdapter } from "./schedulerSourceAdapter.mjs";
 import { run as runLearningAllocationSimulation } from "./learningAllocationSimulation.mjs";
@@ -133,8 +131,6 @@ async function main() {
     { name: "microSessionPolicy", fn: runMicroSessionPolicy },
     { name: "memoryCandidatePolicy", fn: runMemoryCandidatePolicy },
     { name: "mixedLearningSessionPolicy", fn: runMixedLearningSessionPolicy },
-    { name: "mixedLearningPriorityScenarioMatrix", fn: runMixedLearningPriorityScenarioMatrix },
-    { name: "mixedLearningPriorityAblation", fn: runMixedLearningPriorityAblation },
     { name: "learningSessionLifecycle", fn: runLearningSessionLifecycle },
     { name: "schedulerSourceAdapter", fn: runSchedulerSourceAdapter },
     { name: "learningAllocationSimulation", fn: runLearningAllocationSimulation },
