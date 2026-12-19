@@ -276,14 +276,30 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
             currentName: db.getCurrentDBName(),
             scratchName: db.getScratchDatabaseName(),
             scratchActive: db.isScratchWorkspaceActive(),
-            buttonVisible: !!document.querySelector("#resetScratchWorkspaceBtn")
+            buttonVisible: !!document.querySelector("#resetScratchWorkspaceBtn"),
+            hitTarget: (() => {
+              const button = document.querySelector("#resetScratchWorkspaceBtn");
+              if (!button) return null;
+              const rect = button.getBoundingClientRect();
+              const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+              return hit ? { tag: hit.tagName, id: hit.id, className: String(hit.className || "") } : null;
+            })(),
+            visibleOverlays: [...document.querySelectorAll("*")].filter((element) => {
+              const style = getComputedStyle(element);
+              return style.position === "fixed" && style.display !== "none"
+                && style.visibility !== "hidden" && style.pointerEvents !== "none"
+                && Number(style.zIndex) >= 1000;
+            }).map((element) => ({
+              tag: element.tagName, id: element.id, className: String(element.className || ""),
+              zIndex: getComputedStyle(element).zIndex
+            })).slice(0, 20)
           };
         }"""
     )
     assert reset_state["previewMode"] == "1" and reset_state["scratchActive"], reset_state
     try:
         async with page.expect_event("dialog", timeout=5_000) as reset_dialog:
-            await page.locator("#resetScratchWorkspaceBtn").click()
+            await page.locator("#resetScratchWorkspaceBtn").click(timeout=5_000)
         await (await reset_dialog.value).accept()
     except Exception as error:
         raise AssertionError("Scratch reset did not reach confirmation: " + repr(reset_state)) from error
