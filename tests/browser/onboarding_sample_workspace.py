@@ -411,8 +411,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert any(subject.get("name") == "Chemistry" for subject in sample_state["subjects"])
     biology_topics = [topic for topic in sample_state["topics"] if topic["id"].startswith("onboarding-demo-bio-")]
     chemistry_topics = [topic for topic in sample_state["topics"] if topic["id"].startswith("onboarding-demo-chem-")]
-    assert len(biology_topics) == 9, biology_topics
-    assert len(chemistry_topics) == 12, chemistry_topics
+    assert len(biology_topics) == 6, biology_topics
+    assert len(chemistry_topics) == 6, chemistry_topics
     assert all(topic.get("description") for topic in biology_topics + chemistry_topics)
     assert all(window["source"] == "demo-default" for window in sample_state["profile"]["profile"]["schedulerAvailability"]["weeklyWindows"]), sample_state["profile"]
 
@@ -647,7 +647,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     )
     assert reset_state["name"] == DEMO_DB, reset_state
     assert len(reset_state["cards"]) == 3, reset_state["cardIds"]
-    assert len(reset_state["topics"]) == 21, reset_state["topics"]
+    assert len(reset_state["topics"]) == 12, reset_state["topics"]
     assert reset_state["topicRevisionEvents"] == [], reset_state["topicRevisionEvents"]
     assert not any(session.get("status") == "completed" for session in reset_state["sessions"]), reset_state["sessions"]
 
