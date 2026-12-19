@@ -1693,7 +1693,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? item.reason || "Not enough remaining time in this planning horizon."
         : "Add weekly availability to place this Topic on the calendar. " + (item.reason || "");
       return '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(reason) + '</small></article>';
-    }).join("") : state.topics.some((topic) => topic.subjectId === plan.subjectId)
+    }).join("") : state.topics.some((topic) => topic.subjectId === plan.subjectId && topic.status !== "archived")
       ? '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>'
       : '<p class="scheduler-agenda-empty">No Topics are available for this subject yet. Add a Topic below or create learning material first.</p>';
     if (el.calendarEmpty) el.calendarEmpty.hidden = true;
