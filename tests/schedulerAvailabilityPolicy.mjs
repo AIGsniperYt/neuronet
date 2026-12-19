@@ -59,6 +59,20 @@ export async function run() {
     assert.equal(schedulerLocalDateKeyAt(instant, "Asia/Tokyo"), "2026-12-16");
   });
 
+  check("sample weekly windows retain demo-default provenance without pretending they were learner-entered", () => {
+    const result = normalizeSchedulerAvailability(config({
+      weeklyWindows: [{
+        id: id("demo"),
+        weekday: 3,
+        startTime: "16:00",
+        endTime: "21:00",
+        source: "demo-default"
+      }]
+    }));
+    assert.equal(result.weeklyWindows[0].source, "demo-default");
+    assert.equal(result.weeklyWindows[0].confirmed, true);
+  });
+
   check("configuration normalises weekly windows and only learner-confirmed fixed events", () => {
     const result = normalizeSchedulerAvailability(config({
       fixedEvents: [fixedEvent("one")]
