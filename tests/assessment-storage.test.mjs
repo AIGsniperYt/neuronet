@@ -167,7 +167,10 @@ test.before(async () => {
   assert.equal(migrationOutbox.some((row) =>
     ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].includes(row.collection)
   ), false, "retired target outbox operations are purged");
-  assert.deepEqual(await db.getSyncConflicts(), [], "retired target conflicts are purged");
+  const migratedConflicts = await db.getSyncConflicts();
+  assert.equal(migratedConflicts.some((row) =>
+    ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].includes(row.collection)
+  ), false, "retired target conflicts are purged");
   const syncMetaRows = await new Promise((resolve, reject) => {
     const tx = upgraded.transaction("syncMeta", "readonly");
     const request = tx.objectStore("syncMeta").getAll();
@@ -197,7 +200,7 @@ test.before(async () => {
   assert.equal(Object.prototype.hasOwnProperty.call(migratedAssessmentOutbox.payload, "targetIds"), false);
   assert.equal(migratedAssessmentOutbox.payload.schemaVersion, 3);
   assert.deepEqual(migratedAssessmentOutbox.payload.topicIds, ["biology:membranes"]);
-  const migratedConflict = (await db.getSyncConflicts()).find((row) => row.collection === "assessments");
+  const migratedConflict = migratedConflicts.find((row) => row.collection === "assessments");
   assert.equal(Object.prototype.hasOwnProperty.call(migratedConflict.localOperation.payload, "targetIds"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(migratedConflict.remoteChange.payload, "targetIds"), false);
   assert.equal(migratedConflict.localOperation.payload.schemaVersion, 3);
