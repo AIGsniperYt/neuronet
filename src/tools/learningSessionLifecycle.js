@@ -8,7 +8,7 @@ import {
   classifyRepairAttempt
 } from "./sessionRepairPolicy.js";
 
-export const LEARNING_SESSION_SCHEMA_VERSION = 2;
+export const LEARNING_SESSION_SCHEMA_VERSION = 1;
 export const DEFAULT_LEARNING_SESSION_POLICY = Object.freeze({
   includeUncertain: true,
   uncertaintyThreshold: 0.55,
