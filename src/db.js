@@ -6757,6 +6757,9 @@ export async function saveTopic(input = {}) {
     order: input.order ?? existing.filter((topic) => topic.subjectId === subjectId).length
   });
   const previous = existing.find((topic) => topic.id === candidate.id);
+  if (previous && previous.subjectId !== candidate.subjectId) {
+    throw new Error("A Topic cannot change subject ownership directly; use the subject merge operation.");
+  }
   const duplicate = existing.find((topic) =>
     topic.id !== candidate.id &&
     topic.subjectId === subjectId &&
