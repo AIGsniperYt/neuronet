@@ -3,15 +3,16 @@ name: Qt Linux desktop package
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/qt-desktop-host, feat/linux-desktop-installer]
+    branches: [main, feature/qt-desktop-host, feat/linux-desktop-installer, integration/learning-loop-stack]
     paths:
       - "desktop/linux/qt/**"
       - ".github/workflows/qt-linux-package.yml"
       - "index.html"
       - "src/**"
       - "tools/**"
+  # Stacked feature PRs also need the same native-package acceptance;
+  # limiting this to main would leave integration branches unverified.
   pull_request:
-    branches: [main, feature/qt-desktop-host]
     paths:
       - "desktop/linux/qt/**"
       - ".github/workflows/qt-linux-package.yml"
@@ -46,7 +47,7 @@ jobs:
             sudo rm -f "$source"
           done < <(grep -Rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
+          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev xvfb qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
 
       - name: Configure
         run: cmake -S desktop/linux/qt -B build/linux-qt -DCMAKE_BUILD_TYPE=Release -DNEURONET_REPO_ROOT="$GITHUB_WORKSPACE"
@@ -90,6 +91,23 @@ jobs:
           cmp --silent \
             desktop/linux/qt/packaging/neuronet.png \
             "$extracted/usr/share/icons/hicolor/512x512/apps/neuronet.png"
+
+      - name: Install and smoke-test packaged desktop executable
+        run: |
+          set -euo pipefail
+          trap 'status=$?; if [ "$status" -ne 0 ] && [ -f "$RUNNER_TEMP/neuronet-smoke.log" ]; then echo "--- Native smoke-test output ---"; cat "$RUNNER_TEMP/neuronet-smoke.log"; fi; exit "$status"' EXIT
+          package="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          sudo apt-get install --yes "./$package"
+          QT_QPA_PLATFORM=offscreen neuronet-desktop --help > "$RUNNER_TEMP/neuronet-help.txt"
+          grep -q 'Native Linux desktop host' "$RUNNER_TEMP/neuronet-help.txt"
+          xvfb-run -a env \
+            QTWEBENGINE_DISABLE_SANDBOX=1 \
+            QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu --disable-dev-shm-usage" \
+            neuronet-desktop --smoke-test > "$RUNNER_TEMP/neuronet-smoke.log" 2>&1
+          grep -q 'NeuroNet frontend loaded successfully in smoke-test mode' \
+            "$RUNNER_TEMP/neuronet-smoke.log"
+          grep -q 'NeuroNet Scheduler opened successfully in native smoke-test mode' \
+            "$RUNNER_TEMP/neuronet-smoke.log"
 
       - name: Upload installable package for testing
         uses: actions/upload-artifact@v4

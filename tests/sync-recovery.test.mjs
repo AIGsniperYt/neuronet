@@ -642,3 +642,67 @@ test("server baseline returned with a push conflict is persisted before keep-loc
   assert.equal(resolved.blocked, undefined);
   assert.equal(resolved.baseBaselineRevision, 9);
 });
+
+
+test("retired collection outbox rows remain inert without blocking current sync", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "sync-retired-outbox-tests";
+  let connection = null;
+  try {
+    const databaseName = await openTestDatabase();
+    connection = await waitForRequest(indexedDB.open(databaseName, DB_VERSION));
+    const retiredCollections = [
+      "learningTargets",
+      "learningTargetLinks",
+      "learningTargetPrerequisites"
+    ];
+    const legacyRows = retiredCollections.map((collection) => {
+      const recordId = "legacy-" + collection;
+      return {
+        key: collection + "\u001f" + recordId,
+        collection,
+        recordId,
+        operationId: "legacy-operation-" + collection,
+        type: "upsert",
+        payload: { id: recordId },
+        queuedAt: 1,
+        firstQueuedAt: 1,
+        baseBaselineRevision: 0
+      };
+    });
+    await new Promise((resolve, reject) => {
+      const tx = connection.transaction("syncOutbox", "readwrite");
+      const store = tx.objectStore("syncOutbox");
+      for (const row of legacyRows) store.put(row);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("Legacy outbox fixture write aborted."));
+    });
+    connection.close();
+    connection = null;
+
+    const current = await syncNode("current-sync-row", "Current data still syncs.");
+    const pending = await db.getSyncOutbox(100);
+    assert.deepEqual(pending.map((operation) => operation.recordId), [current.id]);
+    const queue = await db.getSyncQueueView();
+    assert.equal(queue.pendingCount, 1);
+    assert.deepEqual(queue.pending.map((operation) => operation.recordId), [current.id]);
+    assert.equal(queue.acknowledgedCount, 0);
+    assert.equal(queue.conflictCount, 0);
+
+    connection = await waitForRequest(indexedDB.open(databaseName, DB_VERSION));
+    const preserved = await new Promise((resolve, reject) => {
+      const tx = connection.transaction("syncOutbox", "readonly");
+      const store = tx.objectStore("syncOutbox");
+      const requests = legacyRows.map((row) => store.get(row.key));
+      tx.oncomplete = () => resolve(requests.map((request) => request.result));
+      tx.onerror = () => reject(tx.error);
+    });
+    assert.deepEqual(preserved, legacyRows);
+  } finally {
+    connection?.close();
+    db.closeDB();
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});

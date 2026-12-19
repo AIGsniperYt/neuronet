@@ -1,7 +1,8 @@
 <div id="memoryTool">
   <div id="memoryHeader">
-    <h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1>
+    <div class="memory-heading"><h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1><p>Practise recalling your cards and ideas. Your grades help NeuroNet choose when to show them again.</p></div>
     <div id="memoryControls">
+      <button id="returnToSchedulerBtn" class="memory-btn" type="button" hidden>Back to Scheduler</button>
       <button id="quickAddHeaderBtn" class="memory-btn" title="Add a card without leaving this view">+ Card</button>
       <button id="backToDecksBtn" class="memory-btn" style="display: none;">Back to Decks</button>
       <button id="newSessionBtn" class="memory-btn" style="display: none;">New Session</button>
@@ -16,7 +17,6 @@
     </div>
     <div class="launchpad-controls">
       <button id="quickAddLaunchBtn" class="memory-btn primary">Add Cards +</button>
-      <button id="studyAllBtn" class="memory-btn" disabled title="Coming soon">Study All Subjects (WIP)</button>
       <button id="manualHeapsBtn" class="memory-btn">Heaps</button>
       <button id="createDeckBtn" class="memory-btn">Build Deck</button>
       <button id="editDecksBtn" class="memory-btn">Edit</button>
@@ -122,6 +122,11 @@
                     <label for="deckCardTags">Tags <span class="quick-add-optional">optional</span></label>
                     <input id="deckCardTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
                     <div id="deckCardTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="cardTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+                    <select id="cardTopicIds" class="builder-select" multiple size="4" aria-describedby="cardTopicHint"></select>
+                    <small id="cardTopicHint" data-topic-association-hint>Select Topics to connect this card to the curriculum.</small>
                   </div>
                 </div>
                 <div class="builder-sticky-actions">
@@ -270,6 +275,11 @@
               <label for="quickAddTags">Tags <span class="quick-add-optional">optional</span></label>
               <input id="quickAddTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
               <div id="quickAddTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
+            </div>
+            <div class="form-group">
+              <label for="quickAddTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+              <select id="quickAddTopicIds" class="builder-select" multiple size="3" aria-describedby="quickAddTopicHint"></select>
+              <small id="quickAddTopicHint" data-topic-association-hint>Connect this card to one or more Topics.</small>
             </div>
           </div>
           <div class="quick-add-footer">
@@ -468,6 +478,8 @@
     font-weight: 600;
     color: var(--accent);
   }
+
+  .memory-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.4; max-width: 560px; }
 
   #memoryControls {
     display: flex;

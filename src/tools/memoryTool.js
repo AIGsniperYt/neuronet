@@ -1,3 +1,4 @@
+import { scopeMemoryQueueToSchedulerItem } from "./memoryQueueScopePolicy.js";
 import { dialog } from "./dialog.js";
 import { createEditor, format as formatMarkdown, formatSafe } from "../vendor/md-format/mdeditor.js";
 import {
@@ -12,6 +13,18 @@ import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
 import { createMemoryAttemptEvidence } from "../learningEvidence.js";
+import { LOST_MARK_REASON_CODES } from "./examQuestionEvidence.js";
+import { createErrorLogEntry } from "./errorLogModel.js";
+import { updateCardMemoryState as updateMemoryStateFromPolicy } from "./memoryPolicy.js";
+import { createDefaultUserLearningProfile, normalizeUserLearningProfile, updateUserLearningModel } from "./learnerProfilePolicy.js";
+import { getMemorySessionProgress } from "./sessionProgressPolicy.js";
+import {
+  getUserLearningPhase as getMemoryLearningPhase,
+  getAdaptiveWeights as calculateAdaptiveWeights,
+  computeMemoryPriority,
+  selectLearningRoutePolicy,
+  shouldReinsertReviewedCard as shouldReinsertCardByPolicy
+} from "./memoryPolicy.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
@@ -40,6 +53,7 @@ export async function initMemoryTool(deps, context = {}) {
     getCue,
     getQuote,
     getSubjects,
+    getAllTopics = async () => [],
     getFormattedQuote,
     resolveQuoteInSource,
     escapeHtml,
@@ -48,6 +62,7 @@ export async function initMemoryTool(deps, context = {}) {
     getAllCards,
     getLearnerProfile,
     persistMemoryAttempt,
+    saveErrorLogEntry,
     getCard,
     getCardsForDeck,
     getCardsForDeckId,
@@ -73,7 +88,7 @@ export async function initMemoryTool(deps, context = {}) {
     deleteHeap
   } = deps;
 
-  const { subject: contextSubject, cardId: contextCardId, heapId: contextHeapId, createDeck, quickAdd } = context;
+  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, quoteId: contextQuoteId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
 
   const SIDEBAR_MODES = {
     FOCUS: "focus",
@@ -91,31 +106,8 @@ export async function initMemoryTool(deps, context = {}) {
     window.__neuronetMemoryCleanup();
   }
 
-  function getDefaultUserLearningProfile() {
-    return {
-      learningSpeedFactor: 1,
-      retentionCurveSlope: 1,
-      noiseTolerance: 0.65,
-      stabilityGainRate: 1,
-      forgettingResistance: 1,
-      optimalRepetitionRange: [3, 5],
-      expectedTrialsToMastery: 5,
-      heapSensitivity: 1,
-      baseRetentionStrength: 1,
-      phaseThresholds: {
-        warmingReviews: 2,
-        stabilisingReviews: 5,
-        stableUncertainty: 0.32,
-        masteredStability: 8,
-        masteredEasyStreak: 3
-      },
-      phaseDistributionHistory: {},
-      updatedAt: Date.now()
-    };
-  }
-
   async function loadUserLearningProfile() {
-    const defaults = getDefaultUserLearningProfile();
+    const defaults = createDefaultUserLearningProfile();
     try {
       const stored = typeof getLearnerProfile === "function" ? await getLearnerProfile() : null;
       if (stored?.profile) return normalizeUserLearningProfile(stored.profile, defaults);
@@ -123,40 +115,6 @@ export async function initMemoryTool(deps, context = {}) {
       console.warn("Failed to load the active workspace's NeuroNet learning profile:", error);
     }
     return defaults;
-  }
-
-  function normalizeUserLearningProfile(profile = {}, defaults = getDefaultUserLearningProfile()) {
-    const merged = {
-      ...defaults,
-      ...profile,
-      phaseThresholds: {
-        ...defaults.phaseThresholds,
-        ...(profile.phaseThresholds || {})
-      },
-      phaseDistributionHistory: {
-        ...defaults.phaseDistributionHistory,
-        ...(profile.phaseDistributionHistory || {})
-      }
-    };
-    merged.learningSpeedFactor = clampNumber(Number(merged.learningSpeedFactor), 0.45, 1.8);
-    merged.retentionCurveSlope = clampNumber(Number(merged.retentionCurveSlope), 0.5, 1.8);
-    merged.noiseTolerance = clampNumber(Number(merged.noiseTolerance), 0.25, 0.95);
-    merged.stabilityGainRate = clampNumber(Number(merged.stabilityGainRate), 0.5, 1.8);
-    merged.forgettingResistance = clampNumber(Number(merged.forgettingResistance), 0.5, 1.8);
-    merged.expectedTrialsToMastery = clampNumber(Number(merged.expectedTrialsToMastery), 2, 12);
-    merged.heapSensitivity = clampNumber(Number(merged.heapSensitivity), 0.45, 1.8);
-    merged.baseRetentionStrength = clampNumber(Number(merged.baseRetentionStrength), 0.5, 2);
-    if (!Array.isArray(merged.optimalRepetitionRange)) {
-      merged.optimalRepetitionRange = defaults.optimalRepetitionRange;
-    }
-    merged.optimalRepetitionRange = [
-      clampNumber(Number(merged.optimalRepetitionRange[0]), 2, 8),
-      clampNumber(Number(merged.optimalRepetitionRange[1]), 3, 14)
-    ];
-    if (merged.optimalRepetitionRange[1] < merged.optimalRepetitionRange[0]) {
-      merged.optimalRepetitionRange[1] = merged.optimalRepetitionRange[0] + 1;
-    }
-    return merged;
   }
 
   const initialUserProfile = await loadUserLearningProfile();
@@ -248,9 +206,63 @@ export async function initMemoryTool(deps, context = {}) {
 
   state.subjects = await getSubjects().catch(() => []);
   state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
+  state.topics = await getAllTopics().catch(() => []);
   function subjectDisplay(key) {
     const record = state.subjectByKey.get(String(key || ""));
     return record ? `${record.name}${record.level ? ` · ${record.level}` : ""}` : String(key || "");
+  }
+
+  function selectedTopicIds(select) {
+    return select
+      ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
+      : [];
+  }
+
+  // Topics can be created in Scheduler while Memory remains mounted.
+  // Refresh canonical records at capture entry instead of relying on the
+  // module's initial snapshot, which may predate those changes.
+  async function refreshTopicAssociationData() {
+    const [subjects, topics] = await Promise.all([
+      getSubjects().catch(() => state.subjects || []),
+      getAllTopics().catch(() => state.topics || [])
+    ]);
+    state.subjects = subjects || [];
+    state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
+    state.topics = topics || [];
+  }
+
+  function populateTopicSelect(select, subjectName, selectedIds = []) {
+    if (!select) return;
+    const subjectKey = String(subjectName || "").trim();
+    const subjectMatches = (state.subjects || []).filter((record) => (
+      String(record.key || "") === subjectKey ||
+      String(record.id || "") === subjectKey ||
+      String(record.name || "") === subjectKey
+    ));
+    const subject = state.subjectByKey.get(subjectKey)
+      || subjectMatches.find((record) => String(record.key || "") === subjectKey || String(record.id || "") === subjectKey)
+      || (subjectMatches.length === 1 ? subjectMatches[0] : null);
+    const subjectId = subject?.id || "";
+    const selected = new Set((selectedIds || []).map((id) => String(id)));
+    const topics = (state.topics || []).filter((topic) =>
+      topic.subjectId === subjectId &&
+      (topic.status !== "archived" || selected.has(String(topic.id)))
+    );
+    select.replaceChildren();
+    for (const topic of topics) {
+      const option = document.createElement("option");
+      option.value = topic.id;
+      option.textContent = topic.status === "archived" ? `${topic.title} (archived)` : topic.title;
+      option.selected = selected.has(String(topic.id));
+      select.appendChild(option);
+    }
+    select.disabled = !subjectId || topics.length === 0;
+    const hint = select.parentElement?.querySelector("[data-topic-association-hint]");
+    if (hint) hint.textContent = !subjectId
+      ? "Choose a subject to associate this card with Topics."
+      : topics.length
+        ? "Select one or more Topics. This links the card to the curriculum, not to mastery."
+        : "No Topics exist for this subject yet. You can create them in Scheduler.";
   }
 
   // ========== DECK SCOPE HELPERS ==========
@@ -320,7 +332,7 @@ export async function initMemoryTool(deps, context = {}) {
   let closeDeckDeleteBtn, cancelDeckDeleteBtn, confirmDeckDeleteBtn;
   let deckDeleteTargetId = "";
   let step1DeckInfo, step2Flashcards, step3Success;
-  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn;
+  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn, cardTopicIds;
   let nextToDeckBtn, addNewCardBtn, backToDeckInfoBtn, finishDeckBtn;
   let studyNewDeckBtn, backToLaunchpadBtn, flashcardList;
   let deckNameDisplay, cardCountDisplay, builderTitle;
@@ -331,9 +343,10 @@ export async function initMemoryTool(deps, context = {}) {
   // Quick Add elements
   let quickAddModal, quickAddOverlay, closeQuickAddBtn, quickAddDeckInput, quickAddDeckOptions;
   let quickAddSingleView, quickAddBulkView, quickAddFront, quickAddBack, quickAddPriorityPills;
-  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn;
+  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn, quickAddTopicIds;
   let quickAddTagChips, deckCardTagChips;
   let quickAddBulkInput, quickAddBulkStatus, quickAddBulkImportBtn, quickAddBulkConfidence, quickAddLaunchBtn, quickAddHeaderBtn;
+  let returnToSchedulerBtn;
   // Temporary card peek
   let cardPeekModal, closeCardPeekBtn, cardPeekOverlay, cardPeekSubject, cardPeekFront, cardPeekBack, cardPeekBackSection;
   // Middle UI elements
@@ -505,8 +518,10 @@ export async function initMemoryTool(deps, context = {}) {
     }
     quickAddPriorityPills = document.getElementById("quickAddPriorityPills");
     quickAddTags = document.getElementById("quickAddTags");
+    quickAddTopicIds = document.getElementById("quickAddTopicIds");
     quickAddTagChips = document.getElementById("quickAddTagChips");
     deckCardTagChips = document.getElementById("deckCardTagChips");
+    cardTopicIds = document.getElementById("cardTopicIds");
     quickAddStatus = document.getElementById("quickAddStatus");
     quickAddSaveCloseBtn = document.getElementById("quickAddSaveCloseBtn");
     quickAddSaveNextBtn = document.getElementById("quickAddSaveNextBtn");
@@ -516,6 +531,10 @@ export async function initMemoryTool(deps, context = {}) {
     quickAddBulkConfidence = document.getElementById("quickAddBulkConfidence");
     quickAddLaunchBtn = document.getElementById("quickAddLaunchBtn");
     quickAddHeaderBtn = document.getElementById("quickAddHeaderBtn");
+    returnToSchedulerBtn = document.getElementById("returnToSchedulerBtn");
+    if (returnToSchedulerBtn) {
+      returnToSchedulerBtn.hidden = !contextSessionId;
+    }
     // Temporary card peek
     cardPeekModal = document.getElementById("cardPeekModal");
     cardPeekOverlay = document.getElementById("cardPeekOverlay");
@@ -713,6 +732,29 @@ export async function initMemoryTool(deps, context = {}) {
           state.view = "study";
           await loadFlashcards();
         }
+      } else if (contextAnalysisId) {
+        const analysis = await getNode(contextAnalysisId).catch(() => null);
+        if (analysis?.type === "analysis") {
+          state.currentSubject = analysis.subject || contextSubject || "";
+          state.currentSubjectId = analysis.subjectId || state.currentSubjectId;
+          clearDeckScope();
+          state.currentMode = "analysis-learning";
+          state.view = "study";
+          await loadFlashcards({ focusCardId: contextAnalysisId });
+        } else if (state.currentSubject && !contextSessionId) {
+          state.currentMode = "analysis-learning";
+          await loadFlashcards();
+        }
+      } else if (contextQuoteId) {
+        const quote = await getQuote(contextQuoteId).catch(() => null);
+        if (quote) {
+          state.currentSubject = quote.subject || contextSubject || "";
+          state.currentSubjectId = quote.subjectId || state.currentSubjectId;
+          clearDeckScope();
+          state.currentMode = "quote-learning";
+          state.view = "study";
+          await loadFlashcards({ focusCardId: contextQuoteId });
+        }
       } else if (contextCardId) {
         const card = await getCard(contextCardId).catch(() => null);
         if (card) {
@@ -728,6 +770,11 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "card-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextCardId });
+        } else if (contextSessionId) {
+          // A Scheduler launch is bound to one canonical card. If that card
+          // was deleted after planning, keep the activity scoped and explain
+          // the stale reference instead of showing an empty generic queue.
+          state.session.schedulerTargetMissing = true;
         } else if (state.currentSubject) {
           await loadFlashcards();
         }
@@ -1019,7 +1066,7 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (nextToDeckBtn) {
-      nextToDeckBtn.addEventListener("click", () => {
+      nextToDeckBtn.addEventListener("click", async () => {
         deckBuilderState.deckName = deckNameInput?.value?.trim() || "";
         deckBuilderState.deckSubject = deckSubjectInput?.value?.trim() || "";
         deckBuilderState.deckDescription = deckDescriptionInput?.value?.trim() || "";
@@ -1033,7 +1080,16 @@ export async function initMemoryTool(deps, context = {}) {
           deckNameInput?.focus();
           return;
         }
-        showDeckBuilderStep(2);
+
+        // Topics may have changed since Memory was mounted. Refresh at the
+        // point the deck's Topic selector is populated, not just on modal open.
+        nextToDeckBtn.disabled = true;
+        try {
+          await refreshTopicAssociationData();
+          showDeckBuilderStep(2);
+        } finally {
+          nextToDeckBtn.disabled = false;
+        }
       });
     }
 
@@ -1191,6 +1247,17 @@ export async function initMemoryTool(deps, context = {}) {
     if (quickAddHeaderBtn) {
       quickAddHeaderBtn.addEventListener("click", () => openQuickAdd());
     }
+    if (returnToSchedulerBtn && contextSessionId) {
+      returnToSchedulerBtn.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: {
+            tool: "scheduler",
+            subject: contextSubject,
+            sessionId: contextSessionId
+          }
+        }));
+      });
+    }
     if (closeQuickAddBtn) {
       closeQuickAddBtn.addEventListener("click", closeQuickAdd);
     }
@@ -1229,8 +1296,14 @@ export async function initMemoryTool(deps, context = {}) {
       quickAddBulkImportBtn.addEventListener("click", quickAddBulkImport);
     }
     if (quickAddDeckInput) {
-      quickAddDeckInput.addEventListener("change", refreshQuickAddTagChips);
-      quickAddDeckInput.addEventListener("blur", refreshQuickAddTagChips);
+      quickAddDeckInput.addEventListener("change", () => {
+        refreshQuickAddTagChips();
+        refreshQuickAddTopicOptions();
+      });
+      quickAddDeckInput.addEventListener("blur", () => {
+        refreshQuickAddTagChips();
+        refreshQuickAddTopicOptions();
+      });
     }
     document.querySelectorAll("[data-quick-add-tab]").forEach((tab) => {
       tab.addEventListener("click", () => setQuickAddTab(tab.dataset.quickAddTab));
@@ -1413,6 +1486,51 @@ export async function initMemoryTool(deps, context = {}) {
     renderUI();
   }
 
+  async function collectMemoryMistake() {
+    const formDialog = document.createElement("dialog");
+    formDialog.setAttribute("aria-labelledby", "memoryMistakeTitle");
+    formDialog.style.cssText = "width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid var(--glass-border);border-radius:14px;background:var(--panel-surface);color:var(--text-main);padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.35)";
+    const options = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
+      '<label style="display:flex;gap:9px;align-items:flex-start;padding:7px 0"><input type="checkbox" name="reason" value="' + code + '"><span><strong>' + code + '</strong> — ' + label + '</span></label>'
+    ).join("");
+    formDialog.innerHTML = `
+      <form method="dialog" style="display:grid;gap:13px">
+        <div><h2 id="memoryMistakeTitle" style="margin:0 0 5px">Record this mistake?</h2>
+          <p style="margin:0;color:var(--text-muted)">Choose the reason or reasons that explain this review. You can skip this.</p></div>
+        <fieldset style="border:1px solid var(--glass-border);border-radius:10px;padding:10px 14px">
+          <legend>Reason</legend>${options}
+        </fieldset>
+        <label style="display:grid;gap:6px">What went wrong? <span style="color:var(--text-muted);font-size:var(--text-xs)">Optional</span>
+          <textarea name="description" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--glass-border);border-radius:9px;padding:9px;background:var(--field-surface);color:var(--text-main);font:inherit"></textarea>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+          <button type="button" data-skip class="memory-btn">Skip</button>
+          <button type="submit" class="memory-btn primary">Add to Error Log</button>
+        </div>
+      </form>`;
+    document.body.appendChild(formDialog);
+    return new Promise((resolve) => {
+      const finish = (value) => {
+        if (formDialog.open) formDialog.close();
+        formDialog.remove();
+        resolve(value);
+      };
+      formDialog.querySelector("[data-skip]").addEventListener("click", () => finish(null));
+      formDialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      formDialog.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const codes = [...formDialog.querySelectorAll('input[name="reason"]:checked')].map((input) => input.value);
+        const description = String(formDialog.querySelector('[name="description"]').value || "").trim();
+        finish({ codes, description });
+      });
+      formDialog.showModal();
+      formDialog.querySelector("input[name='reason']")?.focus();
+    });
+  }
+
   async function gradeCurrentCard(grade) {
     const currentCard = state.flashcards[state.currentIndex];
     if (!currentCard?.review?.required || currentCard.review.graded) return;
@@ -1445,10 +1563,11 @@ export async function initMemoryTool(deps, context = {}) {
     const weights = getSessionWeightCache(currentCard, phase, heapSize);
     const previousMemoryState = { ...currentCard.memoryState };
     const previousProfile = { ...state.userProfile };
-    const updatedMemoryState = updateCardMemoryState(
+    const updatedMemoryState = updateMemoryStateFromPolicy(
       currentCard.memoryState,
       { grade, responseTimeMs, confidence: null, phase, weights },
-      nowMs
+      nowMs,
+      { userProfile: state.userProfile, heapSize: state.session.heap?.size?.() || 0 }
     );
     const updatedProfile = updateUserLearningModel(previousProfile, {
       previousMemoryState,
@@ -1495,6 +1614,7 @@ export async function initMemoryTool(deps, context = {}) {
       context: {
         subjectId: state.currentSubjectId,
         deckId: state.currentDeckId,
+        topicIds: persistKind === "card" ? (persistRecord.topicIds || []) : [],
         studyMode: state.currentMode,
         routeMode: state.session.learningRoute?.mode || "manual_heap",
         activeQueueSize: heapSize
@@ -1566,6 +1686,28 @@ export async function initMemoryTool(deps, context = {}) {
     state.session.lastGradeReaction = grade;
     // Always trigger reactive thought/impulse on grade
     updateSystemThought(grade);
+    if (grade !== "easy" && !contextSessionId && typeof saveErrorLogEntry === "function") {
+      try {
+        const mistake = await collectMemoryMistake();
+        if (mistake && (mistake.codes.length || mistake.description)) {
+          const codes = mistake.codes.length ? mistake.codes : [null];
+          const label = persistRecord.front || persistRecord.title || persistRecord.text || "Memory item";
+          for (const code of codes) {
+            await saveErrorLogEntry(createErrorLogEntry({
+              id: crypto.randomUUID(), occurredAt: evidence.occurredAt, createdAt: evidence.occurredAt,
+              updatedAt: Date.now(), sourceKind: "memory", sourceAttemptId: evidence.id,
+              sessionId: evidence.sessionId, targetKind: evidence.target.kind, targetId: evidence.target.id,
+              subjectId: evidence.context.subjectId, subjectLabel: state.currentSubject,
+              topicIds: evidence.context.topicIds, targetLabel: String(label).slice(0, 500),
+              categoryCode: code, description: mistake.description
+            }));
+          }
+        }
+      } catch (error) {
+        console.error("The Memory review was saved, but its Error Log entry could not be saved:", error);
+        await dialog.alert("The review was saved, but NeuroNet could not add the Error Log entry. You can continue studying; please try adding the mistake again from the Error Log if needed.");
+      }
+    }
     await navigateNext();
   }
 
@@ -1981,7 +2123,7 @@ export async function initMemoryTool(deps, context = {}) {
       return;
     }
 
-    state.session.sessionId = crypto.randomUUID();
+    state.session.sessionId = contextSessionId || crypto.randomUUID();
     state.flashcards = [];
     state.currentIndex = 0;
     state.isFlipped = false;
@@ -2008,10 +2150,10 @@ export async function initMemoryTool(deps, context = {}) {
       await buildCardLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "quote-learning") {
-      await buildQuoteLearningQueue();
+      await buildQuoteLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "analysis-learning") {
-      await buildAnalysisLearningQueue();
+      await buildAnalysisLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "blurt") {
       await buildBlurtQueue();
@@ -2229,19 +2371,14 @@ export async function initMemoryTool(deps, context = {}) {
   function getEtaRemainingCards() {
     if (!isEtaModeEligible()) return 0;
     const eta = state.session.eta;
-    const gradedKeys = eta?.gradedKeys || new Set();
-    const pendingKeys = new Set();
-
-    const consider = (card) => {
-      const key = getCardQueueKey(card);
-      if (key && !gradedKeys.has(key)) pendingKeys.add(key);
-    };
-
-    (state.session.heap?.items || []).forEach((item) => consider(item?.card));
-    (state.session.surprisePool || []).forEach(consider);
-    consider(state.flashcards[state.currentIndex]);
-
-    return pendingKeys.size;
+    const progress = getMemorySessionProgress({
+      heapItems: state.session.heap?.items || [],
+      surpriseCards: state.session.surprisePool || [],
+      currentCard: state.flashcards[state.currentIndex],
+      gradedKeys: eta?.gradedKeys || new Set(),
+      getCardQueueKey
+    });
+    return progress.firstPassRemainingCount;
   }
 
   function markEtaCardGraded(card) {
@@ -2442,55 +2579,11 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   function getUserLearningPhase(cardOrMemoryState, userProfile = state.userProfile) {
-    const ms = cardOrMemoryState?.memoryState || cardOrMemoryState || {};
-    const reviewCount = Number(ms.reviewCount || 0);
-    const recentGrades = Array.isArray(ms.recentGrades) ? ms.recentGrades : [];
-    const easyCount = recentGrades.filter((g) => g === "easy").length;
-    const gradeVariety = new Set(recentGrades).size;
-    const easyStreak = Number(ms.easyStreak || 0);
-    const thresholds = userProfile.phaseThresholds || getDefaultUserLearningProfile().phaseThresholds;
-
-    if (reviewCount === 0) return "new";
-    if (reviewCount <= thresholds.warmingReviews) return "warming";
-    if (Number(ms.S || 0) >= thresholds.masteredStability && easyStreak >= thresholds.masteredEasyStreak && Number(ms.U ?? 1) < thresholds.stableUncertainty) {
-      return "mastered";
-    }
-    if ((easyCount >= Math.max(2, recentGrades.length - 1) && Number(ms.U ?? 1) <= thresholds.stableUncertainty) || easyStreak >= thresholds.masteredEasyStreak) {
-      return "stable";
-    }
-    if (reviewCount <= Math.max(thresholds.stabilisingReviews, Math.round(userProfile.expectedTrialsToMastery || 5)) || gradeVariety > 1) {
-      return "stabilising";
-    }
-    return Number(ms.U ?? 1) <= thresholds.stableUncertainty ? "stable" : "stabilising";
-  }
-
-  function getPhaseMultiplier(phase) {
-    switch (phase) {
-      case "new": return 0.45;
-      case "warming": return 0.85;
-      case "stabilising": return 1.1;
-      case "stable": return 1.35;
-      case "mastered": return 0.9;
-      default: return 1;
-    }
+    return getMemoryLearningPhase(cardOrMemoryState, userProfile);
   }
 
   function getAdaptiveWeights(userProfile, phase, heapSize = 0) {
-    const heapFactor = Math.max(1, Math.log((heapSize || 0) + 1));
-    const phaseMultiplier = getPhaseMultiplier(phase);
-    const learningSpeed = clampNumber(Number(userProfile.learningSpeedFactor || 1), 0.45, 1.8);
-    const stabilityGain = clampNumber(Number(userProfile.stabilityGainRate || 1), 0.5, 1.8);
-    const forgettingResistance = clampNumber(Number(userProfile.forgettingResistance || 1), 0.5, 1.8);
-    const heapSensitivity = clampNumber(Number(userProfile.heapSensitivity || 1), 0.45, 1.8);
-
-    return {
-      alphaEffective: 0.25 * learningSpeed * phaseMultiplier * stabilityGain,
-      betaEffective: 0.2 * learningSpeed * phaseMultiplier,
-      gammaEffective: 0.2 * phaseMultiplier / forgettingResistance,
-      heapFactor,
-      phaseMultiplier,
-      intervalScale: 1 / Math.max(1, heapFactor * heapSensitivity)
-    };
+    return calculateAdaptiveWeights(userProfile, phase, heapSize);
   }
 
   function getSessionWeightCache(card, phase, heapSize) {
@@ -2502,145 +2595,11 @@ export async function initMemoryTool(deps, context = {}) {
     return weights;
   }
 
-  function updateCardMemoryState(memoryState, { grade, responseTimeMs, confidence, phase = null, weights = null }, nowMs) {
-    const gradeNorm = grade === "easy" ? 1 : grade === "kinda" ? 0 : -1;
-    const gradeAbs = Math.abs(gradeNorm);
-    const effectivePhase = phase || getUserLearningPhase(memoryState);
-    const adaptiveWeights = weights || getAdaptiveWeights(state.userProfile, effectivePhase, state.session.heap?.size?.() || 0);
-
-    const expectedSeconds = clampNumber(Number(memoryState.expectedTime ?? 4), 1, 120);
-    const actualSeconds = clampNumber(Number(responseTimeMs ?? 4000) / 1000, 0.2, 240);
-
-    const TF = actualSeconds / expectedSeconds;
-    const T_effect = 1 / (1 + Math.exp(2 * (TF - 1)));
-
-    let S = memoryState.S;
-    S = S * (1 + adaptiveWeights.alphaEffective * gradeNorm * T_effect) - 0.15 * (1 - T_effect) * (gradeAbs + 0.2);
-    S = clampNumber(S, 0.1, 1000);
-
-    let D = memoryState.D;
-    D = D * (1 - adaptiveWeights.betaEffective * gradeNorm * T_effect) + 0.1 * (1 - gradeAbs) * (1 - T_effect);
-    D = clampNumber(D, 0.1, 1000);
-
-    let consistency = clampNumber(memoryState.consistency ?? 0.7, 0, 1);
-    consistency = clampNumber(consistency + 0.05 * gradeNorm * T_effect - 0.02 * (1 - T_effect), 0, 1);
-
-    let U = memoryState.U;
-    U = U + adaptiveWeights.gammaEffective * (1 - consistency) + 0.15 * (1 - T_effect);
-    U = clampNumber(U, 0, 1);
-
-    const I_base = S / (D + 0.5);
-    const earlyLearningGate = Number(memoryState.reviewCount || 0) < 3;
-    const earlyMultiplier = earlyLearningGate ? (gradeNorm < 0 ? 0.9 : 1.05) : (1 + 0.8 * gradeNorm * T_effect);
-    let intervalDays = I_base * earlyMultiplier * adaptiveWeights.intervalScale;
-    intervalDays = clampNumber(intervalDays, 0.1, 365);
-
-    const intervalMs = intervalDays * 86400000;
-    const uncertaintyFactor = 1 - 0.2 * U;
-    const nextReview = nowMs + intervalMs * uncertaintyFactor;
-
-    const avgTimePrev = clampNumber(Number(memoryState.avgTime ?? expectedSeconds), 0.2, 240);
-    const avgTime = clampNumber(avgTimePrev * 0.8 + actualSeconds * 0.2, 0.2, 240);
-    const timeVariancePrev = clampNumber(Number(memoryState.timeVariance ?? 0.7), 0, 1000);
-    const timeVariance = clampNumber(timeVariancePrev * 0.8 + Math.pow(actualSeconds - avgTime, 2) * 0.2, 0, 1000);
-
-    const reviewCount = (memoryState.reviewCount ?? 0) + 1;
-    const confidenceBase = confidence ?? memoryState.confidence ?? 0.7;
-    const confidenceOut = clampNumber(confidenceBase + 0.06 * gradeNorm - 0.03 * (1 - T_effect), 0, 1);
-    const recentGrades = [...(Array.isArray(memoryState.recentGrades) ? memoryState.recentGrades : []), grade].slice(-6);
-    const easyStreak = grade === "easy" ? Number(memoryState.easyStreak || 0) + 1 : 0;
-    const L_phase = getUserLearningPhase({ ...memoryState, S, U, reviewCount, recentGrades, easyStreak });
-
-    return {
-      ...memoryState,
-      S,
-      D,
-      U,
-      interval: intervalDays,
-      nextReview,
-      lastReview: nowMs,
-      reviewCount,
-      avgTime,
-      timeVariance,
-      consistency,
-      confidence: confidenceOut,
-      L_phase,
-      easyStreak,
-      recentGrades,
-      lastGrade: grade
-    };
-  }
-
-  function updateUserLearningModel(userProfile, outcome) {
-    const profile = normalizeUserLearningProfile(userProfile);
-    const previous = outcome.previousMemoryState || {};
-    const updated = outcome.updatedMemoryState || {};
-    const gradeNorm = outcome.grade === "easy" ? 1 : outcome.grade === "kinda" ? 0 : -1;
-    const expectedSeconds = clampNumber(Number(previous.expectedTime ?? 4), 1, 120);
-    const actualSeconds = clampNumber(Number(outcome.responseTimeMs ?? 4000) / 1000, 0.2, 240);
-    const timeEffect = 1 / (1 + Math.exp(2 * ((actualSeconds / expectedSeconds) - 1)));
-    const stabilityDelta = Number(updated.S || 0) - Number(previous.S || 0);
-    const alpha = 0.08;
-
-    const speedTarget = gradeNorm > 0 && timeEffect > 0.5 ? 1.18 : gradeNorm < 0 && (previous.reviewCount || 0) >= 3 ? 0.9 : 1;
-    profile.learningSpeedFactor = clampNumber(profile.learningSpeedFactor * (1 - alpha) + speedTarget * alpha, 0.45, 1.8);
-
-    const stabilityTarget = stabilityDelta > 0 ? 1.12 : gradeNorm < 0 ? 0.92 : 1;
-    profile.stabilityGainRate = clampNumber(profile.stabilityGainRate * 0.93 + stabilityTarget * 0.07, 0.5, 1.8);
-
-    const forgettingTarget = gradeNorm < 0 && (previous.reviewCount || 0) >= 3 ? 0.9 : gradeNorm > 0 ? 1.08 : 1;
-    profile.forgettingResistance = clampNumber(profile.forgettingResistance * 0.94 + forgettingTarget * 0.06, 0.5, 1.8);
-
-    const noiseTarget = (previous.reviewCount || 0) < 3 ? 0.8 : outcome.grade === "kinda" ? 0.7 : 0.6;
-    profile.noiseTolerance = clampNumber(profile.noiseTolerance * 0.94 + noiseTarget * 0.06, 0.25, 0.95);
-
-    const mastered = updated.L_phase === "mastered" || updated.L_phase === "stable";
-    const trialsTarget = mastered ? clampNumber(Number(updated.reviewCount || profile.expectedTrialsToMastery), 2, 12) : clampNumber(Number(updated.reviewCount || 1) + 2, 2, 12);
-    profile.expectedTrialsToMastery = clampNumber(profile.expectedTrialsToMastery * 0.9 + trialsTarget * 0.1, 2, 12);
-    profile.optimalRepetitionRange = [
-      clampNumber(Math.round(profile.expectedTrialsToMastery - 1), 2, 8),
-      clampNumber(Math.round(profile.expectedTrialsToMastery + 2), 3, 14)
-    ];
-
-    const heapTarget = outcome.heapSize > 100 ? 1.2 : outcome.heapSize < 20 ? 0.8 : 1;
-    profile.heapSensitivity = clampNumber(profile.heapSensitivity * 0.95 + heapTarget * 0.05, 0.45, 1.8);
-
-    const phase = updated.L_phase || outcome.phase || "new";
-    profile.phaseDistributionHistory[phase] = (profile.phaseDistributionHistory[phase] || 0) + 1;
-    profile.phaseThresholds = {
-      ...profile.phaseThresholds,
-      warmingReviews: clampNumber(Math.round(Math.min(3, Math.max(1, profile.expectedTrialsToMastery * 0.35))), 1, 3),
-      stabilisingReviews: clampNumber(Math.round(profile.expectedTrialsToMastery), 3, 8),
-      stableUncertainty: clampNumber(0.35 + (profile.noiseTolerance - 0.65) * 0.2, 0.25, 0.5),
-      masteredStability: clampNumber(7 + (profile.expectedTrialsToMastery - 5) * 0.6, 5, 12),
-      masteredEasyStreak: clampNumber(Math.round(profile.expectedTrialsToMastery / 2), 2, 5)
-    };
-    profile.updatedAt = Number(outcome.updatedAt) || Date.now();
-    return normalizeUserLearningProfile(profile);
-  }
 
   function computePriority(memoryState, nowMs, quotePriority = null, context = {}) {
-    let overdueDays;
-    if (Number.isFinite(Number(memoryState.nextReview)) && memoryState.nextReview > 0) {
-      overdueDays = (nowMs - Number(memoryState.nextReview)) / 86400000;
-    } else {
-      // New card - give it priority comparable to exactly due cards
-      overdueDays = 0;
-    }
-    const U = clampNumber(Number(memoryState.U ?? 0.5), 0, 1);
     const phase = context.phase || getUserLearningPhase(memoryState);
     const heapSize = Number(context.heapSize ?? state.session.heap?.size?.() ?? 0);
-    const heapFactor = Math.max(1, Math.log(heapSize + 1));
-    const phaseBoost = phase === "new" ? 0.6 : phase === "warming" ? 0.45 : phase === "stabilising" ? 0.3 : phase === "mastered" ? -0.4 : 0;
-    let result = 1 + overdueDays + U * 0.8 + phaseBoost;
-
-    // Factor in quote priority (1-5 scale, 5 = highest user priority)
-    if (quotePriority !== null && quotePriority !== undefined) {
-      const p = clampNumber(Number(quotePriority), 1, 5);
-      result += (p - 1) * 2; // Priority 5 adds 8.0 boost, Priority 1 adds 0
-    }
-
-    return result / Math.sqrt(heapFactor);
+    return computeMemoryPriority(memoryState, nowMs, quotePriority, { phase, heapSize }, state.userProfile);
   }
 
   function getCardRecord(card) {
@@ -2926,64 +2885,15 @@ export async function initMemoryTool(deps, context = {}) {
     const systemState = routeState?.systemState || buildLearningSystemState(cards, userProfile);
     const startType = deriveStartType(cards, routeState?.sessionHistory || []);
     const heapSize = systemState.heapSize || cards.length;
-    let mode = "global_srs";
-    let heapConstruction = "global";
-    let samplingStrategy = "mixed";
-    let aggressiveness = 0.35;
-    let interleaveRate = 0.08;
-
-    if (heapSize < 20) {
-      mode = "global_srs";
-      heapConstruction = "global";
-      samplingStrategy = "priority";
-      aggressiveness = 0.25;
-      interleaveRate = 0.05;
-    } else if (startType === "cold_start" && heapSize >= 80 && systemState.clusterEntropy > 1) {
-      mode = "rapid_sweep";
-      heapConstruction = "sampled";
-      samplingStrategy = "stratified";
-      aggressiveness = 0.55;
-      interleaveRate = 0.12;
-    } else if (systemState.newCardRatio > 0.6 || (startType === "cold_start" && systemState.newCardRatio > 0.35)) {
-      mode = "focused_block";
-      heapConstruction = "local";
-      samplingStrategy = "mixed";
-      aggressiveness = 0.72;
-      interleaveRate = 0.15;
-    } else if (startType === "warm_start" && (systemState.decayingMasteredRatio > 0.08 || systemState.recentFailureRate > 0.18 || systemState.instabilityScore > 0.95)) {
-      mode = "repair_cycle";
-      heapConstruction = "clustered";
-      samplingStrategy = "uncertainty";
-      aggressiveness = 0.62;
-      interleaveRate = 0.22;
-    } else if (systemState.masteryRatio > 0.55 && systemState.avgUncertainty < 0.42) {
-      mode = "global_srs";
-      heapConstruction = "global";
-      samplingStrategy = "priority";
-      aggressiveness = 0.3;
-      interleaveRate = 0.08;
-    } else {
-      mode = "focused_block";
-      heapConstruction = "local";
-      samplingStrategy = "mixed";
-      aggressiveness = 0.58;
-      interleaveRate = 0.16;
-    }
-
     const route = {
-      mode,
-      startType,
+      ...selectLearningRoutePolicy({ systemState, startType, heapSize }),
       scope: {
         subjects: [],
         layers: [],
         tags: [],
         clusters: [],
         priorityBands: []
-      },
-      heapConstruction,
-      samplingStrategy,
-      aggressiveness,
-      interleaveRate
+      }
     };
     route.scope = buildRouteScope(route, { systemState });
     return route;
@@ -3104,18 +3014,27 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   function shouldReinsertReviewedCard(card, grade, route) {
-    if (!card?.memoryState) return false;
-    // Manual heaps are studied once, in the exact saved order.
-    if (route?.mode === "manual_heap") return false;
-    if (grade === "didnt_know") return true;
-    if (route?.mode === "rapid_sweep") return grade !== "easy" || Number(card.memoryState.U ?? 1) > 0.65;
-    if (route?.mode === "repair_cycle") return grade !== "easy" || Number(card.memoryState.U ?? 1) > 0.42;
-    if (route?.mode === "focused_block") return grade !== "easy" || !isFocusedBlockComplete();
-    return true;
+    const focusedBlockComplete = card?.memoryState
+      && route?.mode === "focused_block"
+      && grade === "easy"
+      ? isFocusedBlockComplete()
+      : false;
+    return shouldReinsertCardByPolicy(card, grade, route, { focusedBlockComplete });
   }
 
   function enqueueLearningCards(cards, nowMs, focusCardId = null) {
-    const allCards = Array.isArray(cards) ? cards : [];
+    const suppliedCards = Array.isArray(cards) ? cards : [];
+    // A Scheduler launch represents exactly one planned activity. The
+    // focus ID is not merely a first-card preference in this mode: unrelated
+    // cards must not leak into the Scheduler's finite session or be graded
+    // under its session ID.
+    // A Scheduler context must fail closed. If its exact target is missing,
+    // never widen the activity into the learner's full subject queue.
+    const schedulerScopedItem = Boolean(contextSessionId);
+    const allCards = scopeMemoryQueueToSchedulerItem(suppliedCards, {
+      sessionId: contextSessionId,
+      targetId: focusCardId
+    });
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
     state.session.systemState = buildLearningSystemState(allCards, state.userProfile);
@@ -3124,6 +3043,13 @@ export async function initMemoryTool(deps, context = {}) {
       sessionHistory: state.flashcards,
       systemState: state.session.systemState
     }, state.userProfile);
+    if (schedulerScopedItem) {
+      state.session.learningRoute = {
+        ...state.session.learningRoute,
+        schedulerScopedItem: true,
+        schedulerSessionId: String(contextSessionId)
+      };
+    }
     state.session.learningMode = state.session.learningRoute.mode;
 
     // Update router debug info
@@ -3394,7 +3320,7 @@ export async function initMemoryTool(deps, context = {}) {
   // Quotes are optional knowledge, not the study unit. This mode is a plain
   // recall pass over the deck's linked quotes; it never reads or writes the
   // legacy cue pair.
-  async function buildQuoteLearningQueue() {
+  async function buildQuoteLearningQueue(focusQuoteId = null) {
     const nowMs = Date.now();
     const [allQuotes, allSources] = await Promise.all([
       getQuotesForSubject(state.currentSubject),
@@ -3435,10 +3361,10 @@ export async function initMemoryTool(deps, context = {}) {
       filteredCards = cards.filter((card) => passesFilter(card, state.sessionFilter));
     }
 
-    enqueueLearningCards(filteredCards, nowMs);
+    enqueueLearningCards(filteredCards, nowMs, focusQuoteId);
   }
 
-  async function buildAnalysisLearningQueue() {
+  async function buildAnalysisLearningQueue(focusAnalysisId = null) {
     const nowMs = Date.now();
     const allAnalyses = await getAnalysisNodesForSubject(state.currentSubject);
 
@@ -3477,7 +3403,7 @@ export async function initMemoryTool(deps, context = {}) {
       });
     }
 
-    enqueueLearningCards(filteredCards, nowMs);
+    enqueueLearningCards(filteredCards, nowMs, focusAnalysisId);
   }
 
   async function buildBlurtQueue() {
@@ -3959,6 +3885,14 @@ export async function initMemoryTool(deps, context = {}) {
     if (!state.currentSubject && state.currentMode !== "manual") {
       if (flashcardContent) flashcardContent.textContent = "Select a subject to start studying.";
       if (flashcardBackContent) flashcardBackContent.textContent = "Use the sidebar to enter a subject.";
+      return;
+    }
+
+    if (state.session.schedulerTargetMissing) {
+      if (flashcardContent) flashcardContent.textContent = "This planned Memory card is no longer available.";
+      if (flashcardBackContent) flashcardBackContent.textContent =
+        "Return to Scheduler to review the saved session. No other cards have been loaded.";
+      if (gradingControls) gradingControls.classList.remove("visible");
       return;
     }
 
@@ -5361,6 +5295,7 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   async function openDeckBuilder({ subject = "", parentId = null } = {}) {
+    await refreshTopicAssociationData();
     resetDeckBuilderState();
     deckBuilderState.deckSubject = String(subject || state.currentSubject || "").trim();
     deckBuilderState.parentId = parentId ? String(parentId) : null;
@@ -5434,7 +5369,8 @@ export async function initMemoryTool(deps, context = {}) {
         meta: card.meta || {},
         createdAt: card.createdAt,
         origin: card.origin,
-        links: card.links || {}
+        links: card.links || {},
+        topicIds: [...(card.topicIds || [])]
       });
     }
 
@@ -5558,6 +5494,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, card.front || "");
       if (quoteInput) setEditorMarkdown(quoteInput, card.back || "");
       if (deckCardTags) deckCardTags.value = (card.tags || []).join(", ");
+      populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, card.topicIds || []);
       renderTagChips(deckCardTagChips, deckCardTags);
       setPriorityPillSelection(card.priority || 3);
       if (deleteCardBtn) deleteCardBtn.style.display = "inline-block";
@@ -5567,6 +5504,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, "");
       if (quoteInput) setEditorMarkdown(quoteInput, "");
       if (deckCardTags) deckCardTags.value = "";
+      populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
       setPriorityPillSelection(3);
       if (deleteCardBtn) deleteCardBtn.style.display = "none";
       const formTitle = document.getElementById("formTitle");
@@ -5594,6 +5532,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (cueInput) setEditorMarkdown(cueInput, "");
     if (quoteInput) setEditorMarkdown(quoteInput, "");
     if (deckCardTags) deckCardTags.value = "";
+    populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
     renderTagChips(deckCardTagChips, deckCardTags);
     setPriorityPillSelection(3);
     if (deleteCardBtn) deleteCardBtn.style.display = "none";
@@ -5617,6 +5556,7 @@ export async function initMemoryTool(deps, context = {}) {
       back,
       priority,
       tags,
+      topicIds: selectedTopicIds(cardTopicIds),
       isExisting: !!existing?.isExisting,
       meta: existing?.meta,
       createdAt: existing?.createdAt,
@@ -5796,6 +5736,7 @@ export async function initMemoryTool(deps, context = {}) {
         deckId,
         deckPath,
         tags,
+        topicIds: [...new Set((card.topicIds || []).map((id) => String(id)))],
         priority: card.priority,
         order,
         meta: { ...(existingCard?.meta || card.meta || {}) },
@@ -6014,6 +5955,14 @@ export async function initMemoryTool(deps, context = {}) {
     return refreshTagChips(quickAddTagChips, quickAddTags, quickAddSubjectScope());
   }
 
+  function refreshQuickAddTopicOptions() {
+    populateTopicSelect(
+      quickAddTopicIds,
+      quickAddSubjectScope(),
+      selectedTopicIds(quickAddTopicIds)
+    );
+  }
+
   function refreshDeckCardTagChips() {
     const subject = String(
       deckBuilderState.deckSubject || state.currentSubject || contextSubject || ""
@@ -6142,6 +6091,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (!quickAddModal) getDOMElements();
     if (!quickAddModal) return;
 
+    await refreshTopicAssociationData();
     quickAddState.isOpen = true;
     quickAddState.saving = false;
     quickAddState.savedCount = 0;
@@ -6178,6 +6128,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (quickAddFront) setEditorMarkdown(quickAddFront, "");
     if (quickAddBack) setEditorMarkdown(quickAddBack, "");
     if (quickAddTags) quickAddTags.value = "";
+    populateTopicSelect(quickAddTopicIds, quickAddSubjectScope(), selectedTopicIds(quickAddTopicIds));
     if (quickAddBulkInput) quickAddBulkInput.value = "";
     setQuickAddStatus(quickAddStatus, "No cards added yet");
     setQuickAddStatus(quickAddBulkStatus, "Paste cards to import");
@@ -6232,7 +6183,7 @@ export async function initMemoryTool(deps, context = {}) {
     return nextOrder;
   }
 
-  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, initialConfidence = 0.8 }) {
+  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, topicIds = [], initialConfidence = 0.8 }) {
     // A card can always be saved. If the deck field is blank, it lands in the
     // current subject's Unsorted deck and can be organised later.
     const rawDeck = String(deck || "").trim();
@@ -6242,12 +6193,19 @@ export async function initMemoryTool(deps, context = {}) {
     const now = Date.now();
     const deckOrder = await getNextDeckOrder(target, rawDeck || UNSORTED_DECK_NAME);
     const confidence = clampNumber(Number(initialConfidence ?? 0.8), 0, 1);
+    const subjectRecord = state.subjectByKey.get(subject)
+      || (await getSubjects()).find((row) => row.key === subject || row.name === subject);
+    const subjectId = subjectRecord?.id || "";
 
     const card = {
       id: crypto.randomUUID(),
       front,
       back,
       deck: subject,
+      subjectId,
+      topicIds: subjectId
+        ? [...new Set((topicIds || []).map((id) => String(id || "").trim()).filter(Boolean))]
+        : [],
       deckId: target?.id || null,
       deckPath: target?.deckPath || [subject, deckName].filter(Boolean),
       tags: [...new Set((tags || []).filter(Boolean))],
@@ -6296,7 +6254,8 @@ export async function initMemoryTool(deps, context = {}) {
         front,
         back,
         priority: quickAddState.priority || 3,
-        tags: parseQuickAddTags(quickAddTags?.value)
+        tags: parseQuickAddTags(quickAddTags?.value),
+        topicIds: selectedTopicIds(quickAddTopicIds)
       });
 
       quickAddState.lastDeck = label;
@@ -6381,7 +6340,7 @@ export async function initMemoryTool(deps, context = {}) {
     const label = target?.label || deck || UNSORTED_DECK_NAME;
     for (const card of cards) {
       try {
-        await persistQuickAddCard({ deck, target, ...card, priority, tags, initialConfidence });
+        await persistQuickAddCard({ deck, target, ...card, priority, tags, topicIds: selectedTopicIds(quickAddTopicIds), initialConfidence });
         imported += 1;
       } catch (error) {
         failed += 1;
