@@ -297,12 +297,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }"""
     )
     assert reset_state["previewMode"] == "1" and reset_state["scratchActive"], reset_state
-    try:
-        async with page.expect_event("dialog", timeout=5_000) as reset_dialog:
-            await page.locator("#resetScratchWorkspaceBtn").click(timeout=5_000)
-        await (await reset_dialog.value).accept()
-    except Exception as error:
-        raise AssertionError("Scratch reset did not reach confirmation: " + repr(reset_state)) from error
+    reset_dialog_messages = []
+    def accept_scratch_reset(dialog):
+        reset_dialog_messages.append(dialog.message)
+        asyncio.get_running_loop().create_task(dialog.accept())
+    page.once("dialog", accept_scratch_reset)
+    await page.locator("#resetScratchWorkspaceBtn").click(timeout=5_000)
+    assert reset_dialog_messages, "Scratch reset confirmation was not shown: " + repr(reset_state)
     try:
         await page.wait_for_function(
             """(oldName) => localStorage.getItem("neuronet.scratch-database-name.v1") !== oldName""",
