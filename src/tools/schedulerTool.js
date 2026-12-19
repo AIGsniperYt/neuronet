@@ -1,6 +1,6 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
-import { buildTopicStudySessions } from "./topicSessionPlanningPolicy.js";
+import { buildTopicStudySessions, TOPIC_SESSION_PLANNING_POLICY_VERSION } from "./topicSessionPlanningPolicy.js";
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
@@ -1672,7 +1672,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderLearningCalendar(plan, savedSessions);
     const parts = [
       ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
-      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) added today"] : []),
+      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) proposed for today"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
@@ -2877,7 +2877,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // Without declared clock windows, retain the legacy study-minute plan as
     // usable but explicitly unslotted work. Never invent start times.
     const todayClockAvailabilityUnknown = todayPlacement.status === "availability-unknown";
-    const todaySessionsToSave = todayClockAvailabilityUnknown ? plan.sessions : todayPlacedSessions;
+    const todaySessionsToSave = todayClockAvailabilityUnknown
+      ? plan.sessions.filter((session) => !session.items.some((item) => item.activity === "topic"))
+      : todayPlacedSessions;
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
     );
@@ -3246,7 +3248,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           revisionReservations,
           replanTriggers,
           sourceWatermarks,
-          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION },
+          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, topicSessionPlanning: TOPIC_SESSION_PLANNING_POLICY_VERSION },
           dayPlans: [
             {
               dateKey: todayKey,
@@ -4287,7 +4289,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
       if (resumable) await selectSession(resumable.id);
       else if (typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive() &&
-          state.topics.length && !state.sessions.length) {
+          state.topics.length && !state.sessions.some((session) =>
+            String(session.context?.subjectId || "") === String(state.selectedSubjectId) &&
+            session.items?.some((item) => item.activity === "topic")
+          )) {
         await runPlanBuild();
       }
     }
