@@ -545,8 +545,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
     const isReplan = state.pendingReplanTriggers.length > 0;
     setStatus(isReplan
-      ? "Refreshing source evidence and updating focused practice sessions…"
-      : "Refreshing source evidence and preparing the requested focused sessions…");
+      ? "Refreshing source evidence and updating your learning plan…"
+      : "Refreshing source evidence and preparing your learning plan…");
     try {
       // Reload canonical records first: a plan requested after new evidence,
       // changed deadlines or availability must use the latest persisted data.
@@ -1544,7 +1544,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
       .slice(0, 16);
     if (!visible.length) {
-      el.saved.innerHTML = '<div class="scheduler-empty">No prepared sessions yet. Open focused practice controls when you want to assemble subject-specific Memory or Exam Question work.</div>';
+      el.saved.innerHTML = '<div class="scheduler-empty">No saved sessions yet. Build a learning plan to schedule Topic revision alongside Memory and Exam Question practice.</div>';
       return;
     }
     el.saved.innerHTML = visible.map((session) => {
