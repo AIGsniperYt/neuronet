@@ -1,5 +1,6 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
+import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
   DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
   MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
@@ -630,6 +631,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const subjectTopics = state.topics.filter((topic) =>
       topic.subjectId === selectedId && topic.status !== "archived"
     );
+    const topicEvidenceById = new Map(
+      summarizeTopicEvidence(state.topics, state.memoryEvidence, state.questionAttempts)
+        .map((item) => [item.topicId, item])
+    );
     const latestByTopic = new Map();
     for (const event of state.topicRevisionEvents) {
       const previous = latestByTopic.get(event.topicId);
@@ -645,8 +650,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const days = new Set(topicEvents.map((event) =>
         new Date(Number(event.occurredAt)).toLocaleDateString()
       )).size;
+      const evidence = topicEvidenceById.get(topic.id);
+      const evidenceParts = [];
+      if (evidence?.memoryReviewCount) evidenceParts.push(evidence.memoryReviewCount + ' Memory retrieval(s)');
+      if (evidence?.examAttemptCount) evidenceParts.push(evidence.examAttemptCount + ' exam attempt(s)');
+      const evidenceLabel = evidenceParts.length
+        ? ' · Practice evidence: ' + evidenceParts.join(' · ') + ' (not a mastery rating)'
+        : '';
       return '<article class="scheduler-topic-row"><div><strong>' + escapeHtml(topic.title) +
-        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' session(s) across ' + days + ' day(s) · Priority ' +
+        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' self-reported revision session(s) across ' + days + ' day(s)' + evidenceLabel + ' · Priority ' +
         Number(topic.priority || 3) + '/5' + (topic.weakness ? ' · Weak area' : '') +
         '</small></div><div class="scheduler-actions">' +
         '<button type="button" class="scheduler-btn primary" data-action="record-topic-revision" data-topic-id="' +
@@ -662,7 +674,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }).join("") : '<div class="scheduler-empty">No topics yet. Add one above; you can record revision without creating flashcards or exam questions.</div>';
 
     if (el.topicRecommendations) {
-      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, { now: Date.now(), limit: 5, assessments: state.assessments, todayDateKey: toDateKey(Date.now()) });
+      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+        now: Date.now(),
+        limit: 5,
+        assessments: state.assessments,
+        memoryEvidence: state.memoryEvidence,
+        examEvidence: state.questionAttempts,
+        todayDateKey: toDateKey(Date.now())
+      });
       el.topicRecommendations.innerHTML = recommendations.length
         ? recommendations.map((item) => {
           const subject = state.subjects.find((record) => record.id === item.subjectId);

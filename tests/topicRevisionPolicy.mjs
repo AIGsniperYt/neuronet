@@ -1,4 +1,5 @@
 import { recommendTopicRevisions } from "../src/tools/topicRevisionPolicy.js";
+import { summarizeTopicEvidence } from "../src/tools/topicEvidencePolicy.js";
 import { createAssessmentRecord } from "../src/tools/assessmentModel.js";
 
 let passed = 0, failed = 0;
@@ -38,6 +39,30 @@ export async function run() {
   check("upcoming assessment raises only explicitly mapped Topic", assessmentRanked[0]?.topicId === "a1");
   check("assessment-driven recommendation explains the urgency", assessmentRanked[0]?.reason.includes("Biology mock"));
 
+  const memoryEvidence = [
+    { occurredAt: now - 1000, context: { topicIds: ["a2"] }, outcome: { grade: "didnt_know" } },
+    { occurredAt: now - 500, context: { topicIds: ["a2"] }, outcome: { grade: "easy" } }
+  ];
+  const examEvidence = [{
+    occurredAt: now - 250,
+    context: { topicIds: [] },
+    outcome: { scoreRatio: null },
+    parts: [{ topicIds: ["a2"], awardedMarks: 1, availableMarks: 2 }]
+  }];
+  const projected = summarizeTopicEvidence(topics, memoryEvidence, examEvidence);
+  const a2Evidence = projected.find((item) => item.topicId === "a2");
+  check("Topic projection combines direct Memory and question-part associations", a2Evidence?.memoryReviewCount === 2 && a2Evidence?.examAttemptCount === 1);
+  check("Topic projection preserves source-specific observations", a2Evidence?.latestMemoryGrade === "easy" && a2Evidence?.latestExamScoreRatio === 0.5);
+  check("Topic projection ignores unknown IDs", !projected.some((item) => item.topicId === "unknown"));
+  const evidenceRanked = recommendTopicRevisions(topics, events, {
+    now, limit: 5, memoryEvidence, examEvidence
+  });
+  const a2Recommendation = evidenceRanked.find((item) => item.topicId === "a2");
+  check("Scheduler recommendation explains linked practice evidence without changing self-report counts",
+    a2Recommendation?.reason.includes("2 Memory retrieval(s)") &&
+    a2Recommendation?.reason.includes("1 exam attempt(s)") &&
+    a2Recommendation?.reason.includes("not mastery") &&
+    a2Recommendation.revisionCount === 0);
   check("recommendation exposes explanation and revision count", result.every((item) => typeof item.reason === "string" && Number.isFinite(item.revisionCount)));
   check("recommendation is bounded by requested count", result.length === 5);
   const empty = recommendTopicRevisions([], [], { now, limit: 5 });
