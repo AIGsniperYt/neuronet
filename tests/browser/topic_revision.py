@@ -61,6 +61,18 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#schedulerTopicList").get_by_text("Membrane transport").wait_for(
         state="visible", timeout=15_000
     )
+
+    # A real workspace without declared availability must not receive invented
+    # clock times or save Topic sessions that become stuck as ready reservations.
+    await page.locator("#schedulerBuild").click()
+    await page.locator("#schedulerCalendarView:not([hidden])").wait_for(state="visible", timeout=15_000)
+    assert "Add weekly availability" in await page.locator("#schedulerTodayAgenda").inner_text()
+    assert "Membrane transport" in await page.locator("#schedulerUnscheduledTopics").inner_text()
+    unslotted_topic_sessions = await page.evaluate(
+        """async () => (await (await import("/src/db.js")).getAllLearningSessions())
+          .filter(session => session.items?.some(item => item.activity === "topic"))"""
+    )
+    assert unslotted_topic_sessions == [], unslotted_topic_sessions
     # Cross-subject suggestions must remain useful even with no management
     # subject selected, as they live on the default control-room overview.
     await page.locator("#schedulerSubject").select_option("")
