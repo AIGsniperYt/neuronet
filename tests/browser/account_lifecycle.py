@@ -604,11 +604,18 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
+    previous_scheduler_status = await page.locator("#schedulerStatus").inner_text()
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        (previous) => {
+            const status = document.querySelector("#schedulerStatus")?.textContent.trim() || "";
+            return status !== previous && status.length > 0;
+        },
+        arg=previous_scheduler_status,
         timeout=15_000
     )
+    scheduler_status = await page.locator("#schedulerStatus").inner_text()
+    assert scheduler_status.startswith("Prepared and saved"), scheduler_status
     scheduler_plan = await page.locator("#schedulerPlanList").inner_text()
     assert "Describe how ATP provides energy for active transport" in scheduler_plan, scheduler_plan
 
