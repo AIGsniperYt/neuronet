@@ -205,6 +205,7 @@ export function createSystemMessages({
   let storageKey = "";
   let preferences = emptyPreferences();
   let visible = [];
+  let pauseTimer = null;
   let destroyed = false;
 
   function getCurrentScope() {
@@ -223,9 +224,34 @@ export function createSystemMessages({
     visible = [];
   }
 
+  function clearPauseTimer() {
+    if (pauseTimer !== null) clearTimeout(pauseTimer);
+    pauseTimer = null;
+  }
+
+  function schedulePauseExpiry() {
+    clearPauseTimer();
+    const remaining = Number(preferences.quietUntil || 0) - now();
+    if (remaining <= 0) {
+      render();
+      return;
+    }
+    pauseTimer = setTimeout(() => {
+      pauseTimer = null;
+      if (destroyed) return;
+      syncScope();
+      if (Number(preferences.quietUntil || 0) > now()) {
+        schedulePauseExpiry();
+        return;
+      }
+      render();
+    }, remaining);
+  }
+
   function syncScope() {
     const nextScope = getCurrentScope();
     if (nextScope === scope) return false;
+    clearPauseTimer();
     clearVisible();
     scope = nextScope;
     storageKey = systemMessageStorageKey(scope);
@@ -264,12 +290,14 @@ export function createSystemMessages({
     preferences.quietUntil = now() + clampNumber(durationMs, 60_000, 24 * HOUR_MS, pauseMs);
     clearVisible();
     persist();
+    schedulePauseExpiry();
     render();
   }
 
   function resume() {
     syncScope();
     preferences.quietUntil = 0;
+    clearPauseTimer();
     persist();
     render();
   }
@@ -500,6 +528,7 @@ export function createSystemMessages({
 
   function destroy() {
     destroyed = true;
+    clearPauseTimer();
     clearVisible();
     root?.replaceChildren?.();
   }

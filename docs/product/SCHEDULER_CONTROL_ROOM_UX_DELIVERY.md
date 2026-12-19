@@ -44,4 +44,4 @@ The current code carries per-item reason labels, priority contributions and deta
 
 ## Integration boundary
 
-This is the single UX branch, consolidated with the former contextual-guidance branch. It was rebased onto `integration/learning-loop-stack` after Topic-first PR #78 merged; it contains no missing base commits and does not restore the retired Learning Target architecture. It has not been merged. The main agent owns the review and merge decision. The session-quota and adaptive-timing model is a documented product contract for coordinated engine work, not a claim of implementation in this UX PR.
+This is the single UX branch, consolidated with the former contextual-guidance branch. It was rebased onto `integration/learning-loop-stack` after Topic-first PR #78 merged; it contains no missing base commits and does not restore the retired Learning Target architecture. It was merged into `integration/learning-loop-stack` as PR #80; it has not been merged into `main` or deployed. The session-quota and adaptive-timing model is a documented product contract for coordinated engine work, not a claim of implementation in this UX PR.
