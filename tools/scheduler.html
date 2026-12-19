@@ -117,6 +117,20 @@
     .scheduler-topic-form label{display:grid;gap:6px}
     .scheduler-topic-form input,.scheduler-topic-form select{width:100%;min-width:0}
     @media(max-width:700px){.scheduler-topic-form{grid-template-columns:1fr}}
+
+    .scheduler-plan-start{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:12px 0 4px}
+    .scheduler-plan-start .scheduler-field{min-width:min(100%,240px);flex:1}
+    .scheduler-calendar-view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 4px}
+    .scheduler-calendar-column{min-width:0;border:1px solid var(--glass-border);border-radius:11px;padding:12px;background:rgba(var(--overlay-rgb),.025)}
+    .scheduler-calendar-column h3{margin:0 0 8px;font-size:var(--text-base)}
+    .scheduler-agenda-list{display:grid;gap:7px}
+    .scheduler-agenda-entry{border-left:3px solid var(--accent);padding:7px 9px;background:rgba(var(--overlay-rgb),.035);border-radius:0 8px 8px 0}
+    .scheduler-agenda-entry strong{display:block;font-size:var(--text-sm)}
+    .scheduler-agenda-entry small{display:block;color:var(--text-muted);font-size:var(--text-xs);line-height:1.4;margin-top:3px}
+    .scheduler-agenda-time{color:var(--accent);font-size:var(--text-xs);font-weight:700}
+    .scheduler-agenda-empty{color:var(--text-muted);font-size:var(--text-xs);line-height:1.5;padding:8px 0}
+    @media(max-width:850px){.scheduler-calendar-view{grid-template-columns:1fr 1fr}.scheduler-unscheduled{grid-column:1/-1}}
+    @media(max-width:620px){.scheduler-calendar-view{grid-template-columns:1fr}.scheduler-unscheduled{grid-column:auto}}
   </style>
 
   <header class="scheduler-header">
