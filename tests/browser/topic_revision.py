@@ -188,7 +188,7 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#eqParts [data-part-topics] option").first.wait_for(state="attached", timeout=15_000)
     await page.locator("#eqParts [data-part-topics]").select_option(topic["id"])
     assert await page.locator("#eqParts [data-part-topics] option:checked").get_attribute("value") == topic["id"]
-    await page.locator("[data-cancel-editor]").click()
+    await page.locator("#eqEditor > .eq-editor-heading [data-cancel-editor]").click()
 
     await page.locator("#eqSubjectFilter").select_option(subject_id)
     await page.locator("#eqScopeTopics option").first.wait_for(state="attached", timeout=15_000)
