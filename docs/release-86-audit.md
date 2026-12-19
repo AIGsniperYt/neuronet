@@ -1,0 +1,416 @@
+# Release 86 — complete implementation and code-footprint audit
+
+Status: **IN PROGRESS — no release approval implied.**
+
+Audit target: `integration/learning-loop-stack` at `2a1ebfcae9fe67fbbe615087f91503c1c9ec4345` (release PR #86; snapshot recorded below).
+Audit baseline: `main` as recorded by PR #86. Re-check both refs before every audit pass; do not rely on stale counts in chat.
+
+## Purpose
+
+Create a durable, file-by-file account of the campaign: what each changed file contributes, which user-visible capability it supports, what evidence verifies it, whether it is necessary, and whether it introduces duplicated abstractions, dead code, transitional compatibility, migration baggage, or unproven complexity.
+
+This is an evidence ledger, not a justification exercise. A file is not justified merely because tests cover it or because it was part of a merged PR. Remove or consolidate code when evidence shows it is redundant and removal is safe.
+
+## Release snapshot (revalidate before final report)
+
+Superseded: earlier counts were stale. Use the live snapshot and paginated file inventory below.
+
+The campaign's intermediate pruning reportedly removed at least 11,368 net lines, including the retired standalone Learning Target architecture. That historical figure must be reconstructed from commit/file evidence and must not be conflated with the final main-to-release diff.
+
+## User-critical acceptance: fresh learner preview
+
+The implementation currently exposes **Try as a new learner** in the profile menu. It switches to an isolated blank scratch database while retaining the saved account token and previous workspace, disables account activation/sync in scratch mode, and provides reset and return controls. Three starting approaches are present:
+- Foundations / student starting out
+- Efficiency / cognitive-load offload
+- Research / deep work
+
+All paths are intended to retain access to the same complete tool catalogue.
+
+### Current test evidence
+
+The exact-head GitHub Actions run 50541808973 failed in `tests/browser/onboarding_sample_workspace.py`.
+- Fresh guest onboarding and skip: PASS.
+- Existing local profile not interrupted: PASS.
+- Authenticated scratch journey: the test failed at line 270 while waiting for the scratch database name to change after clicking Reset preview.
+- The reset/re-onboarding/return journey is therefore **NOT VERIFIED**.
+- Qt desktop build: PASS.
+- Qt Linux package jobs: PASS.
+- Frontend syntax/browser workflow: FAIL overall.
+
+Do not describe scratch reset as fixed or the release as ready until the cause is fixed and the exact-head browser workflow passes.
+
+### Required acceptance evidence
+
+- [ ] Entry from an already authenticated account without signing out.
+- [ ] New blank workspace has no account records, pinned tools, or cloud outbox operations.
+- [ ] All three learner paths render and persist their selected profile.
+- [ ] Advanced tools remain available through the full catalogue for every path.
+- [ ] Skip, finish, reopen, reload, and revisit behave predictably.
+- [ ] Reset creates a clean workspace and reliably reopens first-use onboarding.
+- [ ] Return restores the exact original account database and session.
+- [ ] No scratch records or outbox operations reach account storage or cloud.
+- [ ] Existing sample workspace remains separate and functional.
+- [ ] Exact-head browser acceptance workflow passes with no page, request, or console errors.
+
+## File-by-file ledger
+
+The authoritative changed-file list is the PR #86 changed-files API. Audit every returned path exactly once. For each path record:
+
+| Field | Required evidence |
+|---|---|
+| Path and change type | Exact path/status from PR comparison |
+| +/- lines | Per-file diff stats; note GitHub/API truncation or missing patch |
+| Responsibility | Concrete behaviour, not a vague subsystem label |
+| User-facing capability | Which demonstrated feature depends on it |
+| Dependencies | Callers, imports, data stores, sync/export/API contracts |
+| Verification | Named unit, storage, browser, packaging, or manual test |
+| Necessity verdict | KEEP / SIMPLIFY / MERGE / REMOVE / INVESTIGATE |
+| Bloat/compatibility risk | Duplicate logic, dead branches, legacy migration, speculative abstraction, test duplication |
+| Follow-up | Exact action and evidence needed |
+
+### Audit groups
+
+- [ ] App shell and onboarding: `index.html`, `src/main.js`, `src/onboarding.js`, `src/systemMessages.js`, `demo-data.json`.
+- [ ] Persistence, schema, account lifecycle and sync: `src/db.js`, `src/schema.js`, `src/sync.js`, plus backend contract dependencies.
+- [ ] Learning evidence, Topics and assessment policies.
+- [ ] Memory and retention policies; explicitly assess experimental predictor value against its baselines.
+- [ ] Exam Questions, marking, attempts, selection and Tracker analytics.
+- [ ] Error Log.
+- [ ] Tasks, checklist, commitments and effort policies.
+- [ ] Scheduler: every policy module and `schedulerTool.js`; check for needless fragmentation and duplicate policy ownership.
+- [ ] Tool HTML interfaces.
+- [ ] Tests: check that each suite protects a distinct invariant and that test-only scaffolding is not duplicated.
+- [ ] Desktop Qt host and CI workflows.
+
+## Required cross-cutting checks
+
+- [ ] Reconstruct the 11k+ line pruning from actual commits and per-commit diffs.
+- [ ] Verify no retired Learning Target stores, policies, UI, sync collections, migration branches or tests remain, except deliberate rejection guards where needed.
+- [ ] Identify all schema migrations and justify each against the clean-baseline requirement; do not preserve compatibility solely for hypothetical legacy data.
+- [ ] Trace every cloud-synced collection through frontend schema, outbox, backend allowlist and deployed backend version. Mark unpaired/unreleased paths clearly.
+- [ ] Separate runtime code, tests, documentation, fixtures, generated artifacts and workflow configuration in the footprint totals.
+- [ ] Reconcile per-file stats with PR aggregate totals and explain any API omissions/truncation.
+- [ ] Produce a feature-to-code matrix: each substantial user-visible feature mapped to the files and tests that implement it.
+- [ ] Produce a code-to-feature matrix: each changed runtime file mapped back to an actual capability or justified infrastructure responsibility.
+- [ ] Report unexplained code, dead code, overlapping tests and opportunities to consolidate before approval.
+
+## Final deliverables
+
+1. Complete changed-file inventory with one verdict per file.
+2. Feature inventory with acceptance evidence and limitations.
+3. Historical pruning ledger, including the Learning Target retirement.
+4. Runtime/test/docs/CI line-footprint breakdown and per-feature code-cost analysis.
+5. Migration/compatibility and backend sync boundary report.
+6. Exact commit graph/count and final main-to-release diff totals.
+7. Release blockers, minimal remediation list, and a clear GO / NO-GO recommendation.
+
+## Guardrails
+
+- Do not merge PR #86, deploy, or create a v11 tag as part of this audit.
+- Do not rewrite or squash the release history.
+- Do not expand product scope or add speculative abstractions.
+- Desktop journal-repository integration is explicitly deferred.
+- Keep the fresh learner preview in scope: it is required for the user's immediate UX evaluation.
+- Update this document incrementally with evidence and commit SHAs so work survives chat-context changes.
+
+
+## Live audit snapshot — 2026-12-19T22:43:06.505Z
+
+- Release PR: [#86](https://github.com/AIGsniperYt/neuronet/pull/86)
+- Release head at inventory capture: `2a1ebfcae9fe67fbbe615087f91503c1c9ec4345`
+- Audit branch synced to that release head, preserving the previous audit commit as a merge parent: `0c0db959b99a1d3f29444ce534bc670859e67172`
+- PR #86 API aggregate: **147 files, +45269 / -564, 1939 commits**.
+- Paginated files endpoint returned **147 records**; summed per-file stats are **+35855 / -563**. This does **not** reconcile with the PR aggregate. Do not treat the incomplete per-file sum as authoritative.
+- Patch bodies omitted for **30** files; records with zero reported line counts: **28**. These are audit gaps until reconciled against file contents and commit diffs.
+
+### File-category inventory
+
+| Category | Files | Added | Modified | Reported + | Reported - | Patch omitted | Zero stats |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| workflows | 2 | 0 | 2 | 190 | 6 | 0 | 0 |
+| root/other | 2 | 0 | 2 | 169 | 2 | 0 | 0 |
+| desktop | 1 | 0 | 1 | 147 | 8 | 0 | 0 |
+| docs | 1 | 1 | 0 | 202 | 0 | 0 | 0 |
+| source | 57 | 48 | 9 | 21417 | 465 | 2 | 0 |
+| tests | 78 | 69 | 9 | 12704 | 77 | 28 | 28 |
+| tool-html | 6 | 3 | 3 | 1026 | 5 | 0 | 0 |
+
+### Complete changed-file ledger
+
+Every changed path is listed exactly once from the paginated PR #86 files endpoint. **No file is considered audited merely because it is listed here.** The verdict stays PENDING until the actual contents, callers, contracts, tests and necessity have been examined.
+
+| Path | API status | + | - | Patch | Verdict |
+|---|---|---:|---:|---|---|
+| `tests/topicSessionPlanningPolicy.mjs` | added | 48 | 0 | available | **KEEP** — focused test of budget, stable identity, indexing, unscheduled work, de-duplication and invalid budgets. |
+| `src/tools/topicSessionPlanningPolicy.js` | added | 84 | 0 | available | **KEEP** — live Scheduler producer builds finite stable-ID Topic sessions, respects remaining budget and reports unscheduled Topics. |
+| `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | PENDING |
+| `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | PENDING |
+| `demo-data.json` | modified | 3 | 2 | available | PENDING |
+| `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
+| `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
+| `index.html` | modified | 166 | 0 | available | PENDING |
+| `src/db.js` | modified | 2515 | 44 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — Topic activity allow-list now includes `topic` on the current integration head; no duplicate audit-branch edit retained. |
+| `src/interfaceTour.js` | added | 71 | 0 | available | **INVESTIGATE** — real tour step/skip UI exists, but full completion, replay, persistence, keyboard/focus and missing-target paths still lack end-to-end verification. |
+| `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
+| `src/main.js` | modified | 491 | 79 | available | PENDING |
+| `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable individual-pin handler and orphan tool-card CSS; persona presets/catalogue flows preserved. |
+| `src/schema.js` | modified | 8 | 2 | available | PENDING |
+| `src/sync.js` | modified | 19 | 5 | available | PENDING |
+| `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
+| `src/tools/assessmentModel.js` | added | 128 | 0 | available | PENDING |
+| `src/tools/assessmentPriorityPolicy.js` | added | 103 | 0 | available | PENDING |
+| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler; moved hierarchy JSDoc to the question estimator. |
+| `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; test suite covers its contract. |
+| `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
+| `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
+| `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
+| `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | PENDING |
+| `src/tools/examQuestionEvidence.js` | added | 323 | 0 | available | PENDING |
+| `src/tools/examQuestionModel.js` | added | 299 | 0 | available | PENDING |
+| `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
+| `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
+| `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
+| `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | PENDING |
+| `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
+| `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — supports Topic activity without mastery claims, excludes it from retrieval repair and Memory obligations; dedicated lifecycle tests exist. |
+| `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
+| `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
+| `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | PENDING |
+| `src/tools/memoryTool.js` | modified | 291 | 332 | available | PENDING |
+| `src/tools/microSessionPolicy.js` | added | 273 | 0 | available | PENDING |
+| `src/tools/mixedLearningSessionPolicy.js` | added | 572 | 0 | available | PENDING |
+| `src/tools/retentionCalibrationHistory.js` | added | 107 | 0 | available | PENDING |
+| `src/tools/retentionCalibrationPolicy.js` | added | 364 | 0 | available | PENDING |
+| `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | PENDING |
+| `src/tools/retentionSessionAdapter.js` | added | 183 | 0 | available | PENDING |
+| `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | PENDING |
+| `src/tools/schedulerDecisionExplanation.js` | added | 46 | 0 | available | PENDING |
+| `src/tools/schedulerHorizonPlanningPolicy.js` | added | 662 | 0 | available | PENDING |
+| `src/tools/schedulerReplanTriggerPolicy.js` | added | 135 | 0 | available | PENDING |
+| `src/tools/schedulerRevisionDiffPolicy.js` | added | 197 | 0 | available | PENDING |
+| `src/tools/schedulerRevisionReservationPolicy.js` | added | 188 | 0 | available | PENDING |
+| `src/tools/schedulerSessionPlacementPolicy.js` | added | 356 | 0 | available | PENDING |
+| `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | PENDING |
+| `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | PENDING |
+| `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
+| `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
+| `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | PENDING |
+| `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
+| `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
+| `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | PENDING |
+| `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | PENDING |
+| `src/tools/tasksModel.js` | modified | 20 | 0 | available | PENDING |
+| `src/tools/tasksTool.js` | modified | 518 | 2 | available | PENDING |
+| `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | PENDING |
+| `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | **INVESTIGATE** — source-native Memory/exam evidence remains separate and does not imply mastery; multiple parts mapping to one Topic can overwrite the same-timestamp ratio according to part order. Define/ test aggregation semantics. |
+| `src/tools/topicModel.js` | added | 70 | 0 | available | **KEEP / TIDY** — canonical Topic identity/revision-event model; no mastery field. Revision-day calculation uses local wall-clock day, so confirm timezone semantics before using it for cross-device analytics. |
+| `src/tools/topicRevisionPolicy.js` | added | 94 | 0 | available | **KEEP** — called by Scheduler; ranks unrecorded/older revision, learner priority/weakness, explicitly mapped upcoming assessments and linked practice evidence, with subject spread and explanations. |
+| `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
+| `tests/README.md` | modified | 39 | 17 | available | PENDING |
+| `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
+| `tests/assessmentModel.mjs` | added | 101 | 0 | available | PENDING |
+| `tests/assessmentPriorityPolicy.mjs` | added | 129 | 0 | available | PENDING |
+| `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | PENDING |
+| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
+| `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
+| `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
+| `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / REVIEW** — end-to-end account/scratch/demo isolation and onboarding; assess scenario duplication and expand tour assertions. |
+| `tests/browser/scheduler_obligation_source_changes.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/scheduler_revision_history.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/scheduler_source_watermark.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/system_messages.py` | added | 0 | 0 | omitted | **KEEP** — verifies actionable Topic guidance, persistent dismissal, pause/resume, auto-expiry, disable/enable, safe text rendering and bounded stack; 278 lines fetched. |
+| `tests/browser/tasks_checklist.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | **KEEP** — 314-line live user journey covers Topic CRUD/priority/weakness/revision, mapped assessments, Memory and Exam associations, reload and workspace persistence; actual source fetched. |
+| `tests/browser/tracker_question_analytics.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — distinct tests for due, completed, skipped, future, past, malformed and duplicate commitment occurrences; 155 lines fetched. |
+| `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/essentialWorkPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/exam-question-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionEvidence.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionMarkingRevision.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionModel.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionTrackerAnalytics.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learnerProfilePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learning-evidence-profile-merge.test.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learning-evidence-storage.test.mjs` | modified | 0 | 0 | omitted | PENDING |
+| `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — current integration already includes Topic-session save/read and sync-upsert coverage; audit branch no longer duplicates it. |
+| `tests/learningAllocationSimulation.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learningCoverageBreadthPolicy.mjs` | added | 120 | 0 | omitted | **KEEP / FIXED** — meaningful coverage cases; was absent from `tests/run.mjs`, now wired into the standard harness on the audit branch. |
+| `tests/learningEvidence.mjs` | modified | 0 | 0 | omitted | PENDING |
+| `tests/learningSessionLifecycle.mjs` | added | 0 | 0 | omitted | **KEEP** — lifecycle tests include Topic completion without mastery/retrieval repair and stopping without a Memory obligation. |
+| `tests/memoryCandidatePolicy.mjs` | added | 360 | 0 | available | PENDING |
+| `tests/memoryPolicy.mjs` | added | 239 | 0 | available | PENDING |
+| `tests/memoryQueueScopePolicy.mjs` | added | 49 | 0 | available | PENDING |
+| `tests/microSessionPolicy.mjs` | added | 273 | 0 | available | PENDING |
+| `tests/mixedLearningSessionPolicy.mjs` | added | 533 | 0 | available | PENDING |
+| `tests/onboarding.mjs` | added | 22 | 0 | available | **KEEP** — deterministic coverage of persona pin defaults, validation and first-use gating; limited to pure helpers. |
+| `tests/retentionCalibrationHistory.mjs` | added | 199 | 0 | available | PENDING |
+| `tests/retentionCalibrationPolicy.mjs` | added | 266 | 0 | available | PENDING |
+| `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | PENDING |
+| `tests/retentionPredictionModel.mjs` | added | 310 | 0 | available | PENDING |
+| `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | PENDING |
+| `tests/run.mjs` | modified | 109 | 10 | available | **FIX** — added missing coverage-breadth suite; runner now reports 1,331 assertions passing. |
+| `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | PENDING |
+| `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | PENDING |
+| `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | PENDING |
+| `tests/schedulerHorizonPlanningPolicy.mjs` | added | 294 | 0 | available | PENDING |
+| `tests/schedulerHorizonScenarioMatrix.mjs` | added | 609 | 0 | available | PENDING |
+| `tests/schedulerPlanRevisionManifest.test.mjs` | added | 532 | 0 | available | PENDING |
+| `tests/schedulerReplanTriggerPolicy.mjs` | modified | 44 | 4 | available | PENDING |
+| `tests/schedulerRevisionDiffPolicy.mjs` | added | 179 | 0 | available | PENDING |
+| `tests/schedulerRevisionReservationPolicy.mjs` | added | 215 | 0 | available | PENDING |
+| `tests/schedulerSessionPlacementPolicy.mjs` | added | 323 | 0 | available | PENDING |
+| `tests/schedulerSourceAdapter.mjs` | added | 235 | 0 | available | PENDING |
+| `tests/schedulerSourceWatermarkMateriality.mjs` | added | 113 | 0 | available | PENDING |
+| `tests/schedulerSourceWatermarkPolicy.mjs` | added | 583 | 0 | available | PENDING |
+| `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | PENDING |
+| `tests/schema.mjs` | modified | 47 | 44 | available | PENDING |
+| `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | PENDING |
+| `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | PENDING |
+| `tests/sync-recovery.test.mjs` | modified | 64 | 0 | available | PENDING |
+| `tests/systemMessages.mjs` | added | 76 | 0 | available | **KEEP** — pure message validation, priority, cooldown and rate-limit tests; browser integration is in `tests/browser/system_messages.py`. |
+| `tests/task-checklist-storage.test.mjs` | added | 454 | 0 | available | PENDING |
+| `tests/task-suggestion-response-storage.test.mjs` | added | 168 | 0 | available | PENDING |
+| `tests/taskChecklistModel.mjs` | added | 271 | 0 | available | PENDING |
+| `tests/taskEffortPolicy.mjs` | added | 351 | 0 | available | PENDING |
+| `tests/taskSuggestionResponseModel.mjs` | added | 120 | 0 | available | PENDING |
+| `tests/tasks.mjs` | modified | 21 | 1 | available | PENDING |
+| `tests/todoEssentialWorkloadPolicy.mjs` | added | 204 | 0 | available | PENDING |
+| `tests/topic-storage.test.mjs` | added | 233 | 0 | available | **KEEP** — broad storage/sync/merge/isolation suite; subject-merge test explicitly protects historical revision provenance. |
+| `tests/topicModel.mjs` | added | 44 | 0 | available | **KEEP / EXTEND** — covers identity, bounded priority, self-report semantics, timestamps and revision-day summary; add invalid timestamp/ timezone-edge cases if revisionDays becomes a key scheduling input. |
+| `tests/topicRevisionPolicy.mjs` | added | 78 | 0 | available | **KEEP / EXTEND** — covers active filtering, priority, weakness, subject distribution, mapped assessments, Memory/exam evidence and no mastery inference; add multi-part same-Topic case. |
+| `tools/error-log.html` | added | 48 | 0 | available | PENDING |
+| `tools/exam.html` | added | 392 | 0 | available | PENDING |
+| `tools/memory.html` | modified | 14 | 2 | available | PENDING |
+| `tools/scheduler.html` | added | 381 | 0 | available | PENDING |
+| `tools/tasks.html` | modified | 143 | 2 | available | PENDING |
+| `tools/tracker.html` | modified | 48 | 1 | available | PENDING |
+
+### Audit execution rules
+
+1. Review every new file in full; review every changed hunk in modified files and inspect surrounding callers/contracts where needed.
+2. Do not infer justification from test existence, prior PR acceptance, feature labels or comments.
+3. A KEEP verdict needs a concrete responsibility and a demonstrated caller/user requirement. SIMPLIFY/MERGE/REMOVE needs a safe change and regression evidence. INVESTIGATE means evidence is incomplete.
+4. Tests are audited for independent invariants, meaningful assertions, realistic failure modes, duplicate coverage and maintenance cost.
+5. Large or patch-omitted files must be fetched by exact path and inspected in numbered chunks. Missing patch data is not a pass.
+6. Record exact file/line references, findings, decisions, and verification in the ledger. Update the target SHA whenever the release branch advances.
+7. Do not edit PR #86, merge/deploy/tag it, or touch historical/showcase branches during this audit.
+
+
+## Batch A — onboarding, guidance and timing (reviewed 2026-12-19T22:47:37.073Z)
+
+### Release snapshot
+- PR #86 head at the start of this batch: `fd5ea64e39f00e002d1afa74ddb77f67ef64f4c9` (re-fetch before the next write; the branch is moving).
+- PR #86 API aggregate at this snapshot: 149 files, +45524 / -564.
+- Audit PR #87 head before this batch: `cbba76c84aa692c28b27bdb6f80669b80c0e57cb`.
+- Source edits in this batch exist only on `audit/release-86-complete-file-inventory`; PR #86 was not modified.
+
+### File verdicts
+
+| File | Verdict | Evidence and decision |
+|---|---|---|
+| `src/onboarding.js` | **SIMPLIFY** | The setup UI emits persona buttons with `data-persona`, tool launch buttons with `data-open-tool`, and theme/mode controls. It does not emit any `data-select` control or individual `.nn-onboard-tool` cards. The `data-select` click branch and its tool-grid/tool-card CSS were unreachable. Removed those remnants only; kept persona selection, path-specific starter pins, theme controls, finish/skip flow, sample workspace, catalogue, and tool-open/pin/unpin behaviour. Browser tests exercise persona-specific pins and full catalogue availability. Exact-head CI is still required after the audit branch change. |
+| `src/interfaceTour.js` | **INVESTIGATE** | Five steps target `#sidebar`, `#browseToolsBtn`, `#sidebarQuickSubjects`, `#toolContainer`, `#sidebarProfile`; missing targets show a fallback. Per-database localStorage state supports skip/completion/replay. Existing browser coverage only demonstrates open → next once → dismiss (and another dismissal later in the journey). It does not establish full completion, replay, persistence after reload, Escape, focus restoration, or missing-target behaviour. The component is instantiated once by the onboarding controller and mounted from `mount()`; assess whether its global key listener needs lifecycle teardown. The tour is an interface orientation, not a guided task walkthrough. |
+| `tests/onboarding.mjs` | **KEEP** | Pure-helper tests cover database-scoped setup state, starter pins, all three persona paths, unknown/missing tool filtering, malformed selection, and whether first-use setup should interrupt an existing workspace. They do not exercise DOM rendering or tour lifecycle. |
+| `tests/browser/onboarding_sample_workspace.py` | **KEEP / REVIEW** | Covers guest skip, local-profile non-interruption, authenticated scratch entry, persona selection, catalogue availability, scratch reset and return/account/sample isolation. This is valuable end-to-end coverage for a high-risk workspace boundary. It is 557 lines; review for duplicate setup/fixtures and split only if doing so reduces duplication rather than adding harness layers. |
+| `src/tools/attemptTimingPolicy.js` | **KEEP / TIDY** | Exports trustworthy timing validation, robust history summaries, hierarchical question-duration estimation, memory-analysis activity estimates and score-aware timing interpretation. The hierarchy JSDoc was incorrectly attached to `estimateMemoryActivityDurations`; moved it to `estimateQuestionDurationMs` on the audit branch. No runtime behaviour changed. Caller/test review remains open. |
+| `src/systemMessages.js` | **INVESTIGATE** | Separate bounded guidance controller owns priority, expiry, per-scope preferences, cooldown/frequency limits, quiet mode, accessibility rendering and action handling. Pure tests cover normalisation, capacity, suppression and priority. Additional DOM/lifecycle evidence is needed before treating the full 549-line controller as necessary in its current shape. |
+| `tests/systemMessages.mjs` | **KEEP / EXTEND** | Distinct pure-policy tests cover limits, invalid input, stable-ID refresh, cooldown, source frequency and priority eviction. Add/locate browser coverage for action failure, pause/resume, database switching and timer expiry before sign-off. |
+| `docs/phase-2-repair-plan.md` | **INVESTIGATE** | Contains useful bounded repair scope and observed root causes, but cites a stale baseline SHA and stale checkboxes (tour code/tests are now present). Root README says documentation/architecture notes are deliberately kept private. User explicitly requested durable audit records in this repository, so `docs/release-86-audit.md` is a deliberate exception; do not assume that request makes every internal planning document suitable for the release tree. Refresh, relocate or remove this file after checking whether its work remains active. |
+
+### Cleanup applied on the audit branch
+
+- `src/onboarding.js`: deleted the unused `data-select` event path, unused `.nn-onboard-tool`/tool-group styling and now-unreferenced tool-grid responsive selector. No rendered user control was removed because none existed.
+- `src/tools/attemptTimingPolicy.js`: corrected the misplaced JSDoc attachment. No executable statements changed.
+- These edits are not yet considered verified until the audit PR's exact-head workflow results are inspected.
+
+### Remaining evidence gaps from this batch
+
+- Tour lifecycle/keyboard/replay/fallback behaviour needs browser tests or a deliberate decision to keep the tour minimal.
+- The claim that system guidance is useful must be validated against actual callers and user experience; a large controller is not justified by policy tests alone.
+- Check whether the onboarding wizard's persona/tool selection wording accurately describes the control the learner actually receives.
+- Inspect `src/main.js` call sites that construct/publish system messages and the demo/scratch scope transitions before final verdict.
+
+
+## Batch B — contextual guidance, obligations and timing call graph (reviewed 2026-12-19T22:48:09.535Z)
+
+- Release head at batch start: `81fa61056a7b6a061b208843f753bc278edaba21`; aggregate PR totals: 149 files, +45547 / -564. Audit head before batch: `0daa7d87193c1d67fc82574218a2f61633e8f75b`.
+- `src/main.js` constructs the guidance controller once on DOMContentLoaded (around line 3675), exposes it for browser integration, and triggers one evidence-based Scheduler Topic starter message when the selected workspace has subjects but no active Topic. The message action scrolls to and focuses the relevant Topic field.
+- `tests/browser/system_messages.py` is substantial integration coverage, not just a smoke check: it tests Scheduler guidance and action focus, workspace-persistent dismissal, pause/resume, pause auto-expiry under a controlled timer, disable/enable, plain-text rendering, max-four stack, priority eviction and stable-ID refresh. This supports KEEP for the controller; its 549-line size is not automatically bloat when its behaviours are actually called and verified.
+- `src/tools/attemptTimingPolicy.js` is not orphaned: `src/tools/examQuestionTool.js` imports `estimateQuestionDurationMs` for the question practice queue, while `src/tools/schedulerTool.js` imports that estimator and `estimateMemoryActivityDurations`. Scheduler calls the question estimator in its question-duration pipeline and analysis-duration estimates in two planning paths. The policy bridges actual evidence to estimated workload.
+- `src/tools/commitmentWorkloadPolicy.js` is imported by `schedulerTool.js`; the shared seven-day lookahead is used by availability horizon, recurring commitment projection, upcoming-commitment UI and session metadata. It deliberately leaves unknown duration/time unknown, so it does not duplicate Todo timed placement.
+- No runtime simplification is justified yet for the system-message controller, timing estimator, or commitment projector. Keep their behaviours while checking parameter semantics and tests; do not merge modules solely to reduce file count.
+
+
+## Batch C — Scheduler duplicate-definition audit (reviewed 2026-12-19T22:48:59.539Z)
+
+- Release head at batch start: `bb5b3c2aa0bd12268d361b9875bea00e29be18aa`; audit head before sync: `5a07937f1e5ea44bf4100b2eca69d596d0149300`.
+- `src/tools/schedulerTool.js` originally contained two same-scope function declarations named `questionDurationEstimates(subjectId)` at lines 940 and 3716. The function is called once from the plan-building path (original line 2776). In JavaScript's function declaration instantiation, the later same-scope declaration supplies the binding; the earlier 37-line implementation was unreachable and could never be selected by that call.
+- Removed only the earlier 37-line declaration from the audit branch. The later implementation and the call site are unchanged. This eliminates dead code without changing runtime behaviour or the selected implementation.
+- Re-scanned all function declarations in the resulting `schedulerTool.js`: no duplicate named function declarations remain.
+- Verification still required: exact-head syntax/CI plus Scheduler scenario/browser suite. This is not yet a behaviour sign-off.
+
+
+## Batch D — test-harness inclusion audit (reviewed 2026-12-19T22:50:10.289Z)
+
+- Release head at batch start: `19f2885c8f16db9663355e6472bc55d7fb7b565a`; audit head before sync: `7f517a2f2e4815ecdf1c2b497fd07a592b82dec9`.
+- `src/tools/learningCoverageBreadthPolicy.js` is not standalone decoration: `mixedLearningSessionPolicy.js` imports and invokes it while ordering candidates. It applies a diminishing ranking factor to repeat discretionary work from already-covered explicit Topics, without changing base scores or demoting essential, learner-selected or carried-forward work.
+- `tests/learningCoverageBreadthPolicy.mjs` includes distinct tests for equal-priority breadth, genuine priority advantages, protected work, multi-group candidates, ungrouped neutrality, deterministic ordering/non-mutation and malformed input.
+- The suite's `run()` export was not imported or registered by `tests/run.mjs`. Workflow `.github/workflows/sync-js-check.yml` invokes `node tests/run.mjs`; it does not separately execute this file. The test file has a direct-execution guard, but no evidence showed a workflow calling it directly. Therefore the README's claim that this policy is covered by the maintained runner was false at the release baseline.
+- Audit-branch fix: added one import and one suite entry to `tests/run.mjs`. No policy logic changed. Verification awaits exact-head CI.
+
+
+## Batch E — CI diagnosis and fresh-workspace tour handling (reviewed 2026-12-19T22:56:56.157Z)
+
+- Release PR #86 head used for this review snapshot: `6d43a04b9fec96c87818bc2dadd8df4ae3f75b1a`; PR aggregate: 149 files, +45769 / -564. Audit PR #87 head before this note: `852ad52bd4f04829b29a906622d62cd1e74aa31a`.
+- The standard policy runner now includes `learningCoverageBreadthPolicy.mjs`; in workflow run `50550434005` it reports **1,331 assertions passed, 0 failed** (9 more than the prior 1,322-assertion run).
+- The browser workflow then failed in `tests/browser/account_lifecycle.py`: the first-use tour is launched asynchronously in the `finally()` after account activation, after `assert_ready()` can already return. The earlier dismissal placed directly after `assert_ready()` ran too early; the test log still showed the tour panel intercepting the Exam Questions save button.
+- Corrected the test setup by moving the dismissal into the shared `open_tool()` helper, after its onboarding-skip handling and initial workspace settling. When the non-hidden tour exists, the helper clicks its explicit Skip control and waits for the tour root to become `aria-hidden=true` before clicking a tool. This keeps the first-use tour intact and lets unrelated account-lifecycle scenarios proceed through the intended UI.
+- This is a browser-test setup repair, not proof that the tour is flawless. `src/interfaceTour.js` remains INVESTIGATE until the tour itself is tested end-to-end for all five steps, back/finish, replay after completion, persistence, Escape/focus restoration and missing-target fallback.
+- The fresh test workflow from the corrected helper must pass on the latest audit head before browser coverage can be signed off. Earlier CI failures remain documented as historical evidence; do not report the browser suite as green until the latest run completes.
+- The audit branch is kept on the exact release head via merge-preserving sync commits. The audit PR diff should contain only this ledger and the explicitly listed six file-level audit changes; verify with compare before each new batch.
+
+
+## Batch F — Topic session persistence contract (reviewed 2026-12-19)
+
+- Release PR #86 snapshot: `e3810b4fe036694769d92a80f381b1b141beed9f`; aggregate 149 changed files, +45840 / -564.
+- CI progressed after the delayed-tour helper was moved: the browser test no longer failed on the Exam Questions button. It reached Scheduler planning and failed with `Unsupported learning-session activity: topic` when the session snapshot was persisted.
+- Root cause was verified across producer, lifecycle and storage:
+  - `topicSessionPlanningPolicy.js` emits stable `topic:<id>` items with `activity: "topic"`, bounded duration and explicit Topic revision metadata.
+  - `schedulerTool.js` appends those Topic sessions to the daily plan, renders a Topic-specific runner action, records a Topic revision event and submits a first-pass outcome of `unknown` without claiming mastery.
+  - `learningSessionLifecycle.js` accepts explicit Topic activities, excludes them from retrieval repair and does not turn unfinished Topic work into Memory reactivation obligations. Its existing pure tests cover completion and stopping.
+  - `db.js::normalizeLearningSessionRecord` contradicted this contract: its allow-list accepted only `memory` and `exam-question`, rejecting a valid planner-produced Topic activity.
+- Audit finding was subsequently incorporated into the moving release branch itself: current integration now allows `activity: "topic"` in the persistence normalizer and its `tests/learning-session-storage.test.mjs` contains Topic session save/read/sync-upsert coverage. Those two changes are therefore not duplicated in PR #87; the ledger records them as resolved in the release base. Unknown activity types remain rejected.
+- This is an integration-contract defect, not justified complexity. The Topic planner and lifecycle module have real callers and explicit semantics; the persistence validator had simply not kept up with the new activity.
+- Exact-head CI is still required to verify the storage regression and full browser journey. Do not mark this issue resolved until the latest frontend workflow passes.
+- Audit branch sync commits preserve this review as an overlay on the moving release head. Continue comparing the PR diff to the release base before each batch.
+
+## Batch G — canonical Topic domain, evidence projection and storage integrity (reviewed 2026-12-19)
+
+- PR #86 release head snapshot: `3974f25bd365aba8428cf2992383c3d463f94f63`.
+- Ledger reconciliation identified exactly two missing new-file rows in the earlier table: `src/tools/topicSessionPlanningPolicy.js` and `tests/topicSessionPlanningPolicy.mjs`. Both have now been inserted. The table is being checked mechanically against every added path; no added file should be absent.
+- `topicModel.js` is a compact canonical model: stable identity, subject ownership, learner-controlled priority/weakness, active/archive state and timestamped self-reported revision events. It intentionally contains no mastery or outcome field. `topicRevisionPolicy.js` consumes the summary and assessment signal; `schedulerTool.js` is its live caller.
+- `topicEvidencePolicy.js` is also live via Scheduler. It projects Memory retrieval grades and Exam attempt/part marks independently onto canonical Topics, filters unknown IDs, ignores invalid timestamps and labels the result as activity rather than mastery. It does not rewrite self-reported revision counts.
+- Review concern: for each Exam event, a Topic can be linked at question level and through multiple parts. The projection currently updates `latestExamScoreRatio` for each matching part at the same attempt timestamp; if multiple parts map to the same Topic, the last part in source order wins. This is not yet proven wrong because the intended aggregate (latest part, average, or question-level outcome) is unspecified; keep INVESTIGATE and add a deterministic same-Topic multi-part test after deciding the contract.
+- `topicRevisionPolicy.js` has a real Scheduler call path and distinct decision inputs: elapsed time since self-reported revision, learner-set priority, weakness, explicitly linked upcoming assessments and associated practice evidence. Its iterative subject penalty is a diversification rule, not a second evidence model.
+- `topic-storage.test.mjs` and `topic_revision.py` supply complementary coverage: the former tests storage contracts/transactions/sync/merge/deletion/isolation, while the browser test exercises the learner journey through Scheduler, Memory and Exam capture and a reload.
+- A proposed backup rule requiring every revision event's historical subjectId to equal the Topic's current owner was rejected and reverted after CI exposed a valid subject-merge case: Topic ownership moves, but old events intentionally retain their original subject provenance. The existing test `subject merges move topic ownership without rewriting revision provenance` is the correct contract. Do not apply current-owner equality to historical event rows.
+- `topicSessionPlanningPolicy.js` and its test are now explicitly accounted for as well; these files were previously present in the inventory but missing their ledger rows.
+
+### Batch G correction
+
+- CI run `50551577803` passed the 1,332-assertion pure policy runner but failed IndexedDB subtest 107: `subject merges move topic ownership without rewriting revision provenance`. The failure was caused by the audit's temporary event-subject/current-owner equality rule, not by the Topic feature.
+- Reverted that rule and removed its incorrect regression assertion. The valid storage contract remains: a revision event must reference an existing Topic; its `subjectId` is historical provenance and can differ from the Topic's current subject after an explicit subject merge.
+- Kept the separate persistence fix that accepts `activity: "topic"` in learning sessions. That allow-list change does not rewrite Topic event provenance.
+
+
+### Batch H — release-base reconciliation
+
+- Latest checked release head: `9bb0505c5637f5fa4775d7c87ce45ba98f610fd3`.
+- The release branch now contains both Topic activity persistence changes: the allow-list entry and Topic-session save/read/sync-upsert regression test. These were previously carried in the audit branch, but retaining them as duplicate audit diffs would be unnecessary baggage. The audit branch will now use the release versions of `src/db.js` and `tests/learning-session-storage.test.mjs` unchanged.
+- Latest Scheduler and account-browser changes were also rebased from the current release files before the audit overlay was refreshed. Only the shadowed 37-line Scheduler declaration and the targeted tour-dismissal helper are retained on the audit side.

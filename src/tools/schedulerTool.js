@@ -938,43 +938,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       "Assessment cancelled; its urgency contribution is removed.");
   }
 
-  function questionDurationEstimates(subjectId) {
-    const attempts = state.questionAttempts;
-    const allSamples = attempts
-      .map((attempt) => attempt.timing?.answeringTimeMs)
-      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-    const subjectAttempts = attempts.filter((attempt) =>
-      attempt.context?.subjectId === subjectId
-    );
-    const subjectSamples = subjectAttempts
-      .map((attempt) => attempt.timing?.answeringTimeMs)
-      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-    const result = {};
-
-    for (const question of state.questions) {
-      if (question.context?.subjectId !== subjectId) continue;
-      const exact = attempts.filter((attempt) => attempt.target?.id === question.id);
-      const questionSamples = exact
-        .map((attempt) => attempt.timing?.answeringTimeMs)
-        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-      const skills = new Set(question.context?.skillIds || []);
-      const related = subjectAttempts.filter((attempt) =>
-        (attempt.context?.skillIds || []).some((skill) => skills.has(skill))
-      );
-      const relatedSamples = related
-        .map((attempt) => attempt.timing?.answeringTimeMs)
-        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-      const estimate = estimateQuestionDurationMs({
-        questionSamples,
-        relatedSamples,
-        subjectSamples,
-        globalSamples: allSamples
-      });
-      if (estimate.estimatedMs != null) result[question.id] = estimate.estimatedMs;
-    }
-    return result;
-  }
-
   async function loadData() {
     const [
       subjects, topics, topicRevisionEvents, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
@@ -2867,7 +2830,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
       now
     });
-    const topicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+    const topicRecommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
       now,
       limit: state.topics.length,
       subjectIds: [subject.id],
@@ -2875,8 +2838,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryEvidence: state.memoryEvidence,
       examEvidence: state.questionAttempts,
       todayDateKey: todayKey
-    }) : [];
-    plan.topicSessionsExcluded = activityMode !== "mixed";
+    });
     const topicBudgetMs = Math.max(0,
       Math.min(effectiveAvailableMs, Number(plan.selectedWorkloadTargetMs || plan.dailyStudyBudgetMs || effectiveAvailableMs)) -
       Math.max(0, Number(plan.estimatedStudyMs) || 0)
@@ -3024,7 +2986,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
           now: dayNow
         });
-        const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+        const dayTopicRecommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
           now: dayNow,
           limit: state.topics.length,
           subjectIds: [subject.id],
@@ -3032,7 +2994,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           memoryEvidence: state.memoryEvidence,
           examEvidence: state.questionAttempts,
           todayDateKey: day.dateKey
-        }) : [];
+        });
         const dayTopicBudgetMs = Math.max(0,
           Math.min(dayAvailableMs, availableMinutes * 60000, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || availableMinutes * 60000)) -
           Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)

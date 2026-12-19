@@ -140,10 +140,15 @@ function questionMatchesScope(question, scope) {
   return true;
 }
 
+function compareAttemptsNewestFirst(left, right) {
+  return Number(right?.occurredAt || 0) - Number(left?.occurredAt || 0) ||
+    asText(left?.id).localeCompare(asText(right?.id));
+}
+
 function calculateRecentSignals(attempts, questionVersion, recentAttemptLimit) {
   const currentVersionAttempts = attempts
     .filter((attempt) => Number(attempt?.questionVersion || 1) === questionVersion)
-    .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+    .sort(compareAttemptsNewestFirst);
   const recent = currentVersionAttempts.slice(0, recentAttemptLimit);
   const marked = recent.filter((attempt) =>
     attempt?.outcome?.awardedMarks != null &&
@@ -268,7 +273,7 @@ export function buildExamQuestionCandidates({
     const questionVersion = Math.max(1, Math.floor(Number(question.contentVersion) || 1));
     const questionAttempts = (attemptsByQuestion.get(id) || [])
       .slice()
-      .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+      .sort(compareAttemptsNewestFirst);
     const signals = calculateRecentSignals(questionAttempts, questionVersion, limit);
     const hasAnyAttempt = questionAttempts.length > 0;
     const hasCurrentVersionAttempt = signals.currentVersionAttempts.length > 0;
