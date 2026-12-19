@@ -515,13 +515,6 @@ export function initDB(nameOverride = null) {
     request.onupgradeneeded = (e) => {
       db = e.target.result;
       const tx = e.target.transaction;
-      // One-time pre-release reset: discard databases older than this clean
-      // Topic-first baseline. Future schema changes must add deliberate,
-      // narrowly scoped migrations rather than repeating this reset.
-      if (e.oldVersion > 0 && e.oldVersion < 32) {
-        for (const storeName of Array.from(db.objectStoreNames)) db.deleteObjectStore(storeName);
-      }
-
       const ensureNodeIndexes = (nodeStore) => {
         if (!nodeStore.indexNames.contains("type")) {
           nodeStore.createIndex("type", "type", { unique: false });
