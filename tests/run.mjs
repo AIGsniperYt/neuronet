@@ -22,6 +22,7 @@ import { run as runAssessmentPriorityPolicy } from "./assessmentPriorityPolicy.m
 import { run as runStudyItem } from "./studyItem.mjs";
 import { run as runTopicModel } from "./topicModel.mjs";
 import { run as runTopicRevisionPolicy } from "./topicRevisionPolicy.mjs";
+import { run as runTopicSessionPlanningPolicy } from "./topicSessionPlanningPolicy.mjs";
 import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.mjs";
 import { run as runDailyWorkloadScenarioMatrix } from "./dailyWorkloadScenarioMatrix.mjs";
 import { run as runDailyWorkloadSelectionPolicy } from "./dailyWorkloadSelectionPolicy.mjs";
@@ -101,6 +102,7 @@ async function main() {
     { name: "studyItem", fn: runStudyItem },
     { name: "topicModel", fn: runTopicModel },
     { name: "topicRevisionPolicy", fn: runTopicRevisionPolicy },
+    { name: "topicSessionPlanningPolicy", fn: runTopicSessionPlanningPolicy },
     { name: "dailyWorkloadEnvelope", fn: runDailyWorkloadEnvelope },
     { name: "dailyWorkloadScenarioMatrix", fn: runDailyWorkloadScenarioMatrix },
     { name: "dailyWorkloadSelectionPolicy", fn: runDailyWorkloadSelectionPolicy },
