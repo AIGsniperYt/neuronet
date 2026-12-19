@@ -75,6 +75,12 @@ function link(overrides = {}) {
 
 test.before(async () => {
   await db.initDB("neuronet-learning-target-storage-tests");
+  await db.clearTopicData();
+  await db.clearSubjects();
+  await db.addSubjects([
+    { id: "biology", key: "Biology", name: "Biology", level: "", order: 0 }
+  ]);
+  await db.saveTopic({ id: "membranes", subjectId: "biology", title: "Membranes" });
 });
 
 test.beforeEach(async () => {

@@ -30,10 +30,12 @@ test.before(async () => {
   await db.initDB();
   await db.clearTopicData();
   await db.clearSubjects();
-  await db.addSubject({ id: "biology", name: "Biology" });
+  await db.addSubjects([
+    { id: "biology", key: "Biology", name: "Biology", level: "", order: 0 },
+    { id: "physics", key: "Physics", name: "Physics", level: "", order: 1 }
+  ]);
   await db.saveTopic({ id: "membranes", subjectId: "biology", title: "Membranes" });
   await db.saveTopic({ id: "transport-new", subjectId: "biology", title: "Transport" });
-  await db.addSubject({ id: "physics", name: "Physics" });
   await db.saveTopic({ id: "physics-waves", subjectId: "physics", title: "Waves" });
 });
 
