@@ -496,6 +496,20 @@ async function seedOnboardingDemoWorkspace(){
   for(const [order,[title,description]] of chemistryTopics.entries()){
     await saveTopic({id:"onboarding-demo-chem-"+String(order+1).padStart(2,"0"),subjectId:chemistry.id,title,description,priority:3,order});
   }
+  await saveLearnerProfile({
+    schedulerAvailability:{
+      timeZone:"Europe/London",
+      weeklyWindows:[
+        {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00"},
+        {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00"},
+        {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00"},
+        {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00"},
+        {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00"},
+        {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00"},
+        {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00"}
+      ]
+    }
+  });
   const deck=await addDeck({name:"Cell membranes",subject:biology.key,subjectId:biology.id,parentId:null});
   await addCards([
     {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Osmosis","Cell membranes"],topicIds:["onboarding-demo-bio-05"]},
