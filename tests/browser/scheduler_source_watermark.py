@@ -65,10 +65,15 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           const db = await import("/src/db.js");
           const revisions = await db.getAllSchedulerPlanRevisions();
           const revision = revisions[0];
+          const policy = await import("/src/tools/schedulerSourceWatermarkPolicy.js");
+          const watermarkStores = (revision?.sourceWatermarks?.sources || [])
+            .map((item) => item.store);
           return {
             count: revisions.length,
             id: revision?.id || null,
-            watermarkCount: revision?.sourceWatermarks?.sources?.length || 0,
+            watermarkCount: watermarkStores.length,
+            watermarkStores,
+            policyStores: [...policy.SCHEDULER_SOURCE_WATERMARK_STORES],
             taskCount: revision?.sourceWatermarks?.sources
               ?.find((item) => item.store === "tasks")?.recordCount ?? null
           };
@@ -76,7 +81,10 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
     assert initial["count"] == 1, initial
     assert initial["id"], initial
-    assert initial["watermarkCount"] == 19, initial
+    assert initial["watermarkCount"] == 17, initial
+    assert sorted(initial["watermarkStores"]) == sorted(initial["policyStores"]), initial
+    assert not ({"learningTargets", "learningTargetLinks", "learningTargetPrerequisites"} &
+                set(initial["watermarkStores"])), initial
     assert initial["taskCount"] == 0, initial
 
     # A profile save that changes no Scheduler input must not stale the saved plan.
