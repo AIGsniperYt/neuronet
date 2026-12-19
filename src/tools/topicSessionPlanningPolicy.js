@@ -55,8 +55,8 @@ export function buildTopicStudySessions({
         topicId: candidate.topicId,
         priority: Number(topic.priority || 3),
         weakness: topic.weakness === true,
-        revisionCount: Number(recommendation.summary?.revisionCount || 0),
-        lastRevisedAt: recommendation.summary?.lastRevisedAt ?? null,
+        revisionCount: Number(recommendation.revisionCount ?? recommendation.summary?.revisionCount ?? 0),
+        lastRevisedAt: recommendation.lastRevisedAt ?? recommendation.summary?.lastRevisedAt ?? null,
         durationBasis: "learner session target, capped by remaining daily workload budget",
         estimatedDurationMs: durationMs
       }
