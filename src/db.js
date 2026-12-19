@@ -35,7 +35,7 @@ function getDBName() {
   try {
     const remembered = window.localStorage.getItem(ACTIVE_DB_NAME_KEY);
     if (typeof remembered === "string" &&
-        /^(?:neuronet|neuronet-account-[A-Za-z0-9_-]{1,128}|neuronet-guest-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
+        /^(?:neuronet|neuronet-account-[A-Za-z0-9_-]{1,128}|neuronet-guest-[A-Za-z0-9_-]{1,128}|neuronet-scratch-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
       return remembered;
     }
   } catch {}
@@ -55,6 +55,35 @@ export function getCurrentDBName() {
 }
 export function isDemoWorkspaceActive() {
   return activeDBName === ONBOARDING_DEMO_DB_NAME;
+}
+
+export function getScratchDatabaseName() {
+  let deviceId = "local";
+  try { deviceId = window.localStorage.getItem("neuronet.device-id.v1") || "local"; } catch {}
+  return `neuronet-scratch-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
+}
+export function isScratchWorkspaceActive() {
+  return activeDBName === getScratchDatabaseName();
+}
+export function isIsolatedWorkspaceActive() {
+  return isIsolatedWorkspaceActive() || isScratchWorkspaceActive();
+}
+export async function openScratchWorkspace() {
+  const name = getScratchDatabaseName();
+  if (activeDBName !== name) {
+    closeDB();
+    persistActiveDBName(name);
+    await initDB(name);
+  }
+  return { databaseName: name };
+}
+export async function resetScratchWorkspace() {
+  const name = getScratchDatabaseName();
+  if (activeDBName === name) closeDB();
+  await deleteDatabase(name);
+  persistActiveDBName(name);
+  await initDB(name);
+  return { databaseName: name };
 }
 
 export function closeDB() {
@@ -336,7 +365,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
 ]);
 
 export function isCloudSyncRelevantChange(detail) {
-  if (isDemoWorkspaceActive() || !detail || detail.remote) return false;
+  if (isIsolatedWorkspaceActive() || !detail || detail.remote) return false;
   if (detail.type === "clear") return SYNC_COLLECTIONS.has(detail.store);
   if (!SYNC_DB_CHANGE_TYPES.has(detail.type)) return false;
   return !detail.store || SYNC_COLLECTIONS.has(detail.store);
@@ -439,7 +468,7 @@ function cardContentChanged(previous, next) {
   return JSON.stringify(signature(previous)) !== JSON.stringify(signature(next));
 }
 function queueSyncUpsert(tx, collection, record) {
-  if (isDemoWorkspaceActive() || !SYNC_COLLECTIONS.has(collection) || !record?.id) return;
+  if (isIsolatedWorkspaceActive() || !SYNC_COLLECTIONS.has(collection) || !record?.id) return;
   const recordId = String(record.id);
   const key = syncRecordKey(collection, recordId);
   const store = tx.objectStore("syncOutbox");
@@ -469,7 +498,7 @@ function queueSyncUpsert(tx, collection, record) {
   baseline.onsuccess = () => { baselineReady = true; write(); };
 }
 function queueSyncDelete(tx, collection, recordId) {
-  if (isDemoWorkspaceActive() || !SYNC_COLLECTIONS.has(collection) || recordId == null) return;
+  if (isIsolatedWorkspaceActive() || !SYNC_COLLECTIONS.has(collection) || recordId == null) return;
   const id = String(recordId);
   const key = syncRecordKey(collection, id);
   const store = tx.objectStore("syncOutbox");
@@ -499,7 +528,7 @@ function queueSyncDelete(tx, collection, recordId) {
   baseline.onsuccess = () => { baselineReady = true; write(); };
 }
 function queueSyncClear(tx, collection, recordStore) {
-  if (isDemoWorkspaceActive() || !SYNC_COLLECTIONS.has(collection)) return;
+  if (isIsolatedWorkspaceActive() || !SYNC_COLLECTIONS.has(collection)) return;
   const request = recordStore.getAll();
   request.onsuccess = () => { for (const record of request.result || []) queueSyncDelete(tx, collection, record.id); };
 }
