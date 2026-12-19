@@ -9,6 +9,7 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
@@ -39,7 +40,7 @@ async def test_topic_revision_workflow(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject_id)
     await page.locator("#schedulerTopicTitle").fill("Membrane transport")
@@ -127,7 +128,7 @@ async def test_topic_revision_workflow(browser, base_url):
 
     await page.reload()
     await assert_ready(page, account_id)
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject_id)
     await page.wait_for_function(
