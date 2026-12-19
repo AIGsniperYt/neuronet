@@ -229,7 +229,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
 
     # Reset recreates the original sample content and discards the user's sample edits.
     await page.locator(".nn-demo-banner [data-demo-reset]").click()
-    await page.wait_for_function(
+    reset_snapshot = await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
           // Reset closes the old connection before opening the replacement.
@@ -242,9 +242,19 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
             const rows = await db.getAllNodes();
             const cards = await db.getAllCards();
             const tasks = await db.getAllTasks();
-            return !rows.some(row => row.id === "onboarding-sample-only-record")
-              && cards.length === 3
-              && tasks.some(task => task.id === "onboarding-demo-task");
+            const expectedCardIds = [
+              "onboarding-demo-osmosis",
+              "onboarding-demo-active-transport",
+              "onboarding-demo-diffusion"
+            ];
+            const cardIds = cards.map(card => card.id);
+            const complete = expectedCardIds.every(id => cardIds.includes(id));
+            if (rows.some(row => row.id === "onboarding-sample-only-record")
+                || !complete
+                || !tasks.some(task => task.id === "onboarding-demo-task")) return false;
+            // Return the same snapshot that satisfied the wait. Do not issue a
+            // second read while the reset/navigation callbacks are settling.
+            return { name: db.getCurrentDBName(), cards, cardIds, tasks };
           } catch (error) {
             if (error?.name === "InvalidStateError"
                 && /version change transaction is running/i.test(String(error.message || ""))) {
@@ -255,9 +265,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }""",
         timeout=45_000,
     )
-    reset_state = await current_workspace(page)
+    reset_state = await reset_snapshot.json_value()
     assert reset_state["name"] == DEMO_DB
-    assert len(reset_state["cards"]) == 3
+    assert len(reset_state["cards"]) == 3, reset_state["cardIds"]
 
     # Exit restores the authenticated workspace without copying sample records.
     await page.locator(".nn-demo-banner [data-demo-exit]").click()
