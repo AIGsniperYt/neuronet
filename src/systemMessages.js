@@ -432,10 +432,14 @@ export function createSystemMessages({
     const nextEntries = [];
     for (const selected of selection.messages) {
       const existingEntry = visible.find((entry) => entry.message.id === selected.id);
-      if (existingEntry && selected.id !== message.id) {
+      if (selected.id === message.id) {
+        // Re-publishing a stable message ID updates its copy, action and
+        // expiry rather than silently retaining the stale visible instance.
+        if (existingEntry) clearTimer(existingEntry);
+        nextEntries.push({ message: selected, timer: null, expiresAt: 0 });
+      } else if (existingEntry) {
         nextEntries.push(existingEntry);
       } else {
-        if (existingEntry) clearTimer(existingEntry);
         nextEntries.push({ message: selected, timer: null, expiresAt: 0 });
       }
     }
