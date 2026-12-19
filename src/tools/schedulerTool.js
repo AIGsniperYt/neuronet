@@ -1049,6 +1049,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
+    if (el.calendarEmpty && !state.latestPlan) {
+      const selectedSubject = state.subjects.find((subject) => subject.id === state.selectedSubjectId);
+      el.calendarEmpty.textContent = selectedSubject
+        ? "Build a learning plan for " + (selectedSubject.name || selectedSubject.key) + " to see today's sessions and the coming week."
+        : "Choose a subject and build a learning plan to see what NeuroNet recommends studying today and over the coming week.";
+    }
     renderTopicPanel();
     renderPlanningFilters();
     renderAssessmentCalendar();
