@@ -101,6 +101,41 @@ test("session snapshots persist by account and queue an ordinary sync upsert", a
   ));
 });
 
+test("Topic revision activities persist as a supported learning-session type", async () => {
+  const topicSession = session({
+    id: "session-topic-revision",
+    items: [{
+      id: "topic:bio-cells",
+      targetId: "bio-cells",
+      activity: "topic",
+      kind: "topic",
+      order: 0,
+      estimatedDurationMs: 15 * 60_000,
+      priorityScore: 4,
+      selectionReason: "Topic has not yet been recorded as revised.",
+      contentVersion: null,
+      firstPass: null,
+      repairAttempts: 0,
+      repairStatus: "not-assessed",
+      repairReasons: []
+    }]
+  });
+
+  const saved = await db.saveLearningSession(topicSession);
+  assert.equal(saved.items[0].activity, "topic");
+  assert.deepEqual(await db.getLearningSession(saved.id), saved);
+  assert.ok((await db.getSyncOutbox(100)).some((row) =>
+    row.collection === "learningSessions" &&
+    row.recordId === saved.id &&
+    row.type === "upsert"
+  ));
+
+  await assert.rejects(db.saveLearningSession(session({
+    id: "session-unsupported-activity",
+    items: [{ ...topicSession.items[0], id: "unsupported:item", activity: "unsupported" }]
+  })), /Unsupported learning-session activity/);
+});
+
 test("saving progress appends events and cannot rewrite existing history", async () => {
   const original = session();
   await db.saveLearningSession(original);
