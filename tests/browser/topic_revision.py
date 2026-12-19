@@ -107,12 +107,12 @@ async def test_topic_revision_workflow(browser, base_url):
         }"""
     )
     await page.locator("#schedulerBuild").click()
+    assert topic_id, "Membrane transport Topic was not found after replanning."
     await page.wait_for_function(
-        """async (topicId) => (await (await import("/src/db.js")).getAllLearningSessions()).some(session =>
-          session.items?.some(item => item.activity === "topic" && item.targetId === topicId) &&
+        f"""async () => (await (await import("/src/db.js")).getAllLearningSessions()).some(session =>
+          session.items?.some(item => item.activity === "topic" && item.targetId === {topic_id!r}) &&
           session.context?.planning?.sessionPlacement?.status === "placed"
         )""",
-        arg=topic_id,
         timeout=45_000
     )
 
