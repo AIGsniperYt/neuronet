@@ -181,6 +181,12 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     )
     real_database = "neuronet-account-" + ACCOUNT_ID
 
+    # The completed tour remains deliberately replayable from workspace controls.
+    await page.locator("#sidebarProfile").click()
+    await page.locator("#workspaceTourBtn").click()
+    await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
+    await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
+
     # A saved Google token must not prevent testing a genuinely blank,
     # unauthenticated learner workspace. The account database remains intact.
     await page.locator("#sidebarProfile").click()
