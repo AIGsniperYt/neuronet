@@ -67,7 +67,7 @@ function normaliseWindow(record, index) {
     weekday,
     startTime,
     endTime,
-    source: "learner-declared",
+    source: record.source === "demo-default" ? "demo-default" : "learner-declared",
     confirmed: true,
     disambiguation: ["earlier", "later"].includes(record.disambiguation)
       ? record.disambiguation
