@@ -157,16 +157,16 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/schema.js` | modified | 8 | 2 | available | PENDING |
 | `src/sync.js` | modified | 19 | 5 | available | PENDING |
 | `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
-| `src/tools/assessmentModel.js` | added | 128 | 0 | available | PENDING |
-| `src/tools/assessmentPriorityPolicy.js` | added | 103 | 0 | available | PENDING |
+| `src/tools/assessmentModel.js` | added | 133 | 0 | available | **FIX** — valid ISO years 0001–0099 were rejected because `Date.UTC` remaps them to 1901–1999; parser now preserves the literal four-digit year. |
+| `src/tools/assessmentPriorityPolicy.js` | added | 104 | 0 | available | **KEEP / CALIBRATION OPEN** — live Topic policy caller supplies an explicit maximumContribution of 8; default 80 is transparently marked provisional and is not calibrated. |
 | `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler; moved hierarchy JSDoc to the question estimator. |
 | `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; test suite covers its contract. |
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
 | `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
 | `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | PENDING |
-| `src/tools/examQuestionEvidence.js` | added | 323 | 0 | available | PENDING |
-| `src/tools/examQuestionModel.js` | added | 299 | 0 | available | PENDING |
+| `src/tools/examQuestionEvidence.js` | added | 327 | 0 | available | **FIX** — marks and timing are correctly separated, but marked 0/0 evidence produced a null score; now scored outcomes require a positive denominator. |
+| `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **KEEP / SIMPLIFY** — versioned question snapshots are required for attempt interpretation; audit removes duplicate historical-part normalization. Version gaps are allowed only when no stored attempt references the missing snapshot. |
 | `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
 | `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
@@ -208,8 +208,8 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
 | `tests/README.md` | modified | 39 | 17 | available | PENDING |
 | `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
-| `tests/assessmentModel.mjs` | added | 101 | 0 | available | PENDING |
-| `tests/assessmentPriorityPolicy.mjs` | added | 129 | 0 | available | PENDING |
+| `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; now covers years 0001 and 0099 as well as year zero rejection. |
+| `tests/assessmentPriorityPolicy.mjs` | added | 130 | 0 | available | **KEEP** — tests explicit associations, urgency monotonicity, subject/status/provenance gates, nearest tie-breaking and configurable profile bounds. |
 | `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | PENDING |
 | `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
@@ -230,7 +230,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/essentialWorkPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/exam-question-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/examQuestionEvidence.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionEvidence.mjs` | added | 219 | 0 | available | **KEEP / EXTEND** — comprehensive attempt/marking/timing/provenance tests; added zero-denominator rejection for overall and part marks. |
 | `tests/examQuestionMarkingRevision.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionModel.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
@@ -422,3 +422,14 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - On the newest checked Scheduler file, `questionDurationEstimates(subjectId)` still appeared twice in the same scope. The first 37-line declaration remained shadowed by the later declaration. Only that first block was removed; current explicit activity-mode filtering, Topic summaries and decision-detail copy remain from the release head.
 - The release branch also independently incorporated the `topic` persistence allow-list and Topic-session storage regression; PR #87 no longer carries duplicate changes to those files.
 - Reconfirm exact-head frontend CI after this sync; previous failed runs include the invalid historical-provenance rule that has since been removed. A failed prior run is not a pass for the current head.
+
+
+## Batch J — assessment and Exam Question evidence invariants
+
+- Assessment records are genuinely date-only, require explicit provenance confirmation, deduplicate/sort Topic IDs and constrain official provenance URLs to HTTPS. The policy consumes only active, upcoming, confirmed assessments explicitly linked to the exact Topic; it never infers assessed Topics from subject membership.
+- `parseAssessmentDate` had a JavaScript edge case: `Date.UTC` interprets integer years 0–99 as 1900–1999. It therefore rejected otherwise valid four-digit dates such as `0001-01-01` and `0099-12-31`. Replaced construction with `setUTCFullYear` and added boundary tests; year `0000` remains invalid.
+- `assessmentPriorityPolicy` default `maximumContribution: 80` is explicitly documented as provisional. Its current live Topic revision caller overrides it with `{ leadWindowDays: 28, maximumContribution: 8 }`. Keep the tunable profile and decision explanation; do not present 80 as calibrated evidence. Calibration against observed outcomes remains open.
+- `examQuestionModel.js` maintains immutable question content versions so historic attempts remain interpretable. On save, edits to assessment-defining content append the previous snapshot; taxonomy/display-only changes do not increment the version. Backup replacement and marking-revision validation reject attempts/revisions whose referenced version is absent. Missing unreferenced historical version numbers are permitted; do not impose contiguity without a requirement.
+- The historical snapshot mapper previously called `normalizeParts(snapshot.parts, ...)` twice for the same snapshot. It now constructs `historicalParts` once and reuses the normalized array for mark-scheme criterion validation, avoiding duplicate allocation/validation.
+- `examQuestionEvidence.normalizeMarks` permitted `awardedMarks: 0, availableMarks: 0`; a marked attempt then recorded `scoreRatio: null` despite a marked status. The form allows zero in the denominator input, so this was reachable. The validator now rejects scored marks with a non-positive denominator, covering overall and part outcomes. Unmarked evidence still carries null marks, and zero-score outcomes with a positive denominator remain valid.
+- The evidence model keeps active answer time, marking/review dwell, and planned allocation distinct. These represent different quantities and are not redundant fields; the Exam UI records them at separate points.
