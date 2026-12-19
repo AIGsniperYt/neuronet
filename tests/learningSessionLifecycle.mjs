@@ -325,6 +325,26 @@ check("Topic revision sessions complete without pretending activity is mastery o
   assert.deepEqual(session.futureObligations, []);
 });
 
+check("stopping unfinished Topic work leaves it due as a Topic, not a Memory obligation", () => {
+  const session = startLearningSession(createLearningSession({
+    id: "stopped-topic-session",
+    planSession: {
+      index: 1,
+      items: [{
+        id: "topic:chem-atomic-structure",
+        targetId: "chem-atomic-structure",
+        activity: "topic",
+        kind: "topic",
+        estimatedDurationMs: 15 * 60_000
+      }]
+    },
+    now: 100
+  }), { now: 110 });
+  const stopped = stopLearningSession(session, { now: 120 });
+  assert.equal(stopped.status, "stopped");
+  assert.deepEqual(stopped.futureObligations, []);
+});
+
   console.log("\nLearning-session lifecycle tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
