@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
+import { createExamQuestionAttemptEvidence } from "../src/tools/examQuestionEvidence.js";
 
 const events = [];
 globalThis.window = {
@@ -186,11 +187,31 @@ test("deleting a subject removes its topics and their revision history", async (
     assessmentDate: "2027-01-20", topicIds: [topic.id],
     provenance: { sourceType: "learner-confirmed", sourceId: "learner-confirmed:delete-subject-assessment", confirmed: true, confirmedAt: 1766000000000 }
   });
+  const attempt = createExamQuestionAttemptEvidence({
+    attemptId: "delete-subject-attempt",
+    occurredAt: 1766000000000,
+    sessionId: "delete-subject-session",
+    questionId: question.id,
+    questionVersion: 1,
+    mode: "topic-practice",
+    exposure: "unknown",
+    answeringTimeMs: 1000,
+    markingDwellMs: 100,
+    confidence: 0.5,
+    awardedMarks: 1,
+    availableMarks: 2,
+    parts: [{ partId: "part-a", awardedMarks: 1, availableMarks: 2, topicIds: [topic.id] }],
+    markingStatus: "self-marked",
+    markingSource: "learner",
+    context: { subjectId: subject.id, topicIds: [topic.id] }
+  });
+  await db.persistExamQuestionAttempt(attempt);
   await db.deleteSubject(subject.id);
   assert.equal((await db.getAllTopics()).some((row) => row.id === topic.id), false);
   assert.equal((await db.getAllTopicRevisionEvents()).some((row) => row.id === event.id), false);
   assert.equal(await db.getExamQuestion(question.id), null);
   assert.equal(await db.getAssessment(assessment.id), null);
+  assert.equal((await db.getAllExamQuestionAttempts()).some((row) => row.id === attempt.id), false);
   const outbox = await db.getSyncOutbox(200);
   assert.ok(outbox.some((row) => row.collection === "topics" && row.recordId === topic.id && row.type === "delete"));
   assert.ok(outbox.some((row) => row.collection === "topicRevisionEvents" && row.recordId === event.id && row.type === "delete"));
