@@ -1,6 +1,6 @@
 # Scheduler control-room UX overhaul
 
-Status: implemented on the single UX branch `ux/scheduler-control-room-overhaul`, based directly on `integration/learning-loop-stack`; consolidated with onboarding/contextual guidance and awaiting final merge review in PR #80.
+Status: rebased onto the Topic-first `integration/learning-loop-stack` baseline. PR #80 remains draft while the merged UX is reviewed and its exact-head checks run.
 
 ## Author intent
 
@@ -14,7 +14,7 @@ The system should be proactive and educationally purposeful: recommend worthwhil
 - Surfaces the existing decision-history export from the planning form.
 - Moves daily readiness to a lightweight landing-view control.
 - Places focused Memory/Exam Question session construction in a named, initially collapsed disclosure.
-- Replaces manually typed Topic IDs with searchable checkboxes labelled by Topic names. Existing question Topic IDs without a canonical Topic are retained as explicitly labelled unmapped values; comma-separated exact-ID entry remains available as a specialist override.
+- Replaces manually typed Topic IDs with searchable checkboxes labelled by canonical active Topic names. There is no unmapped-ID fallback or arbitrary Topic-ID override; question practice filters only use valid Topics belonging to the selected subject.
 - Replaces free-typed specification references with searchable values populated from the selected subject's actual question records; exact comma-separated entry remains available.
 - Replaces free-typed paper ID with a selector populated from existing paper metadata while retaining an exact custom-ID override.
 - Moves availability and assessment administration into separate contextual disclosures without removing their exact controls.
