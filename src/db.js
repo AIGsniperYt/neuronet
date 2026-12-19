@@ -2826,9 +2826,15 @@ export async function deleteSubject(idOrKey) {
 }
 export async function mergeSubjects(sourceId, targetId) {
   const source = await resolveSubject(sourceId); const target = await resolveSubject(targetId); if (!source || !target || source.id === target.id) return target;
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, questions, assessments] = await Promise.all([
+    getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(),
+    getAllExamQuestions({ includeArchived: true }), getAllAssessments()
+  ]);
   const sourceUnsorted = decks.find((d) => d.subjectId === source.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
   const targetUnsorted = decks.find((d) => d.subjectId === target.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
+  // Move canonical Topics first so every following Topic-linked record is
+  // validated against its new owner. Historical revision events keep provenance.
+  await moveTopicsForSubjectMerge(source.id, target.id);
   await Promise.all([
     addNodes(nodes.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => {
       const subjectNode = r.type === "subject";
@@ -2842,10 +2848,15 @@ export async function mergeSubjects(sourceId, targetId) {
     })),
     addQuotes(quotes.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key, meta: r.meta?.hierarchyPath ? { ...r.meta, hierarchyPath: [target.key, ...r.meta.hierarchyPath.slice(1)] } : r.meta }))),
     addCues(cues.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key }))),
-    addCards(cards.filter((r) => r.subjectId === source.id || (!r.subjectId && r.deck === source.key)).map((r) => ({ ...r, subjectId: target.id, deck: target.key, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === source.key ? target.key : v) }))),
-    addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key })))
+    addCards(cards.filter((r) => r.subjectId === source.id || (!r.subjectId && subjectKeyMatches(r.deck, source.key))).map((r) => ({ ...r, subjectId: target.id, deck: target.key, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === source.key ? target.key : v) }))),
+    addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && subjectKeyMatches(r.subject, source.key))).map((r) => ({ ...r, subjectId: target.id, subject: target.key }))),
+    ...questions.filter((r) => r.context?.subjectId === source.id).map((r) =>
+      saveExamQuestion({ ...r, context: { ...r.context, subjectId: target.id } })
+    ),
+    ...assessments.filter((r) => r.subjectId === source.id).map((r) =>
+      saveAssessment({ ...r, subjectId: target.id })
+    )
   ]);
-  await moveTopicsForSubjectMerge(source.id, target.id);
   // Both subjects usually have a root "Unsorted" deck. After the move they
   // would appear as two identical roots in Memory, so fold the source one into
   // the target's deck and keep every card.
@@ -6937,16 +6948,26 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
 }
 
 async function moveTopicsForSubjectMerge(sourceSubjectId, targetSubjectId) {
-  const topics = (await getAllTopics()).filter((topic) => topic.subjectId === sourceSubjectId);
-  if (!topics.length) return 0;
+  const allTopics = await getAllTopics();
+  const moving = allTopics.filter((topic) => topic.subjectId === sourceSubjectId);
+  if (!moving.length) return 0;
+  const targetNames = new Set(allTopics
+    .filter((topic) => topic.subjectId === targetSubjectId)
+    .map((topic) => topic.title.trim().toLocaleLowerCase()));
+  const collision = moving.find((topic) => targetNames.has(topic.title.trim().toLocaleLowerCase()));
+  if (collision) {
+    throw new Error(
+      `Cannot merge subjects while both contain a Topic named "${collision.title}". Rename one first.`
+    );
+  }
   // Revision events retain the subject that owned the topic when the learner
   // reported that revision. Topic ownership moves; historical provenance does not.
-  await writeRows("topics", topics.map((topic) => ({
+  await writeRows("topics", moving.map((topic) => ({
     ...topic,
     subjectId: targetSubjectId,
     updatedAt: Date.now()
   })));
-  return topics.length;
+  return moving.length;
 }
 
 async function deleteTopicsForSubject(subjectId) {
