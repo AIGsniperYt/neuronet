@@ -5532,14 +5532,8 @@ export function getExamQuestionsForSubject(subjectId, { includeArchived = false 
  * prompt, mark scheme, marks or part assessment content changes; taxonomy and
  * display metadata edits do not invalidate existing attempt references.
  */
-async function validateExamQuestionTopicAssociations(candidate, previous = null) {
+async function validateExamQuestionTopicAssociations(candidate) {
   const subjectId = String(candidate?.context?.subjectId || "").trim();
-  const previousSubjectId = String(previous?.context?.subjectId || "").trim();
-  const preserveLegacyIds = previous && previousSubjectId === subjectId;
-  const previousIds = new Set([
-    ...(previous?.context?.topicIds || []),
-    ...(previous?.parts || []).flatMap((part) => part.topicIds || [])
-  ].map((value) => String(value || "").trim()).filter(Boolean));
   const candidateIds = new Set([
     ...(candidate?.context?.topicIds || []),
     ...(candidate?.parts || []).flatMap((part) => part.topicIds || [])
@@ -5551,10 +5545,6 @@ async function validateExamQuestionTopicAssociations(candidate, previous = null)
   for (const topicId of candidateIds) {
     const topic = byId.get(topicId);
     if (!topic) {
-      // Older question records may contain free-text or otherwise unmapped
-      // IDs. Preserve an unchanged historical value so the learner can still
-      // see and remove it, but never accept it as a newly-created association.
-      if (preserveLegacyIds && previousIds.has(topicId)) continue;
       throw new Error("Exam question references a missing Topic: " + topicId);
     }
     if (!subjectId || String(topic.subjectId) !== subjectId) {
@@ -5582,7 +5572,7 @@ export async function saveExamQuestion(question = {}) {
     throw new Error("Exam-question storage is unavailable.");
   }
   const previousRecord = await getExamQuestion(id);
-  await validateExamQuestionTopicAssociations(candidate, previousRecord);
+  await validateExamQuestionTopicAssociations(candidate);
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("examQuestions");
