@@ -11,11 +11,12 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
 async def open_tasks(page):
-    await page.locator('.tool-btn[data-tool="tasks"]').click()
+    await open_tool(page, "tasks")
     await expect(page.locator("#tasksTool")).to_be_visible()
 
 

@@ -12,6 +12,7 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
@@ -109,7 +110,7 @@ async def test_todo_and_commitment_source_lifecycle_replanning(browser, base_url
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerBuild")).to_be_visible()
     subject_select = page.locator("#schedulerSubject")
     if await subject_select.count():

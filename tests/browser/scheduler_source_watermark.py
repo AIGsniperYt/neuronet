@@ -11,6 +11,7 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
@@ -55,7 +56,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
 
     # Create a genuine Scheduler revision with the production source projection.
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
@@ -81,7 +82,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     # A profile save that changes no Scheduler input must not stale the saved plan.
     # This exercises the actual IndexedDB event/reopen path, not just the pure
     # watermark comparator.
-    await page.locator('.tool-btn[data-tool="tasks"]').click()
+    await open_tool(page, "tasks")
     await expect(page.locator("#tasksTool")).to_be_visible()
     await page.evaluate(
         """async () => {
@@ -97,7 +98,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           });
         }"""
     )
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=15000)
     cosmetic = await page.evaluate(
@@ -110,7 +111,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert cosmetic == {"count": 1, "latestId": initial["id"]}, cosmetic
 
     # Leave Scheduler, then mutate the canonical Todo store while its listener is absent.
-    await page.locator('.tool-btn[data-tool="tasks"]').click()
+    await open_tool(page, "tasks")
     await expect(page.locator("#tasksTool")).to_be_visible()
     await page.evaluate(
         """async (subjectId) => {
@@ -131,7 +132,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
 
     # Reopening Scheduler must compare the stored source fingerprint and show
     # the same explicit rebuild prompt as a live db-change event.
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(

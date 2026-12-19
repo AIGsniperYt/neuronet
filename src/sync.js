@@ -11,7 +11,7 @@ import {
   getLocalSyncReplacementBundle, getOrCreateCloudRestoreQueueToken,
   clearCloudRestoreQueueToken,
   beginSyncSnapshot, stageSyncSnapshotPage, completeSyncSnapshot,
-  acquireSyncLock, renewSyncLock, releaseSyncLock
+  acquireSyncLock, renewSyncLock, releaseSyncLock, isDemoWorkspaceActive
 } from "./db.js";
 import { authHeaders, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 
@@ -100,6 +100,10 @@ const MAX_PULL_PAGES = 20;
 const MAX_PUSH_BODY_BYTES = 360 * 1024;
 const SYNC_LOCK_OWNER = crypto.randomUUID();
 let activeSync = null;
+export function isCloudSyncActive() { return activeSync !== null; }
+function assertNotDemoWorkspace() {
+  if (isDemoWorkspaceActive()) throw new Error("Cloud sync is disabled in the isolated sample workspace.");
+}
 let currentSyncStatus = null;
 
 const BACKEND_WAKE_TIMEOUT_MS = 120_000;
@@ -707,6 +711,7 @@ async function runSyncUnlocked(user) {
 
 
 async function runSync(user) {
+  assertNotDemoWorkspace();
   assertNoPendingCloudRestore();
   if (!user || !user.id) {
     throw new Error("The signed-in account has no stable account ID. Please sign in again.");
@@ -754,6 +759,7 @@ async function assertSyncAccount(user) {
 }
 
 function runExclusiveSyncAction(user, action, { allowPendingCloudRestore = false } = {}) {
+  try { assertNotDemoWorkspace(); } catch (error) { return Promise.reject(error); }
   if (activeSync) {
     return Promise.reject(new Error("Another cloud sync operation is already running. Let it finish before starting recovery."));
   }
@@ -976,6 +982,7 @@ export function forcePushLocalToCloud(user = (typeof window !== "undefined" ? wi
 }
 
 export function restoreCloudToDevice(user = (typeof window !== "undefined" ? window.currentUser : null)) {
+  try { assertNotDemoWorkspace(); } catch (error) { return Promise.reject(error); }
   if (!user || !user.id) {
     return Promise.reject(new Error("The signed-in account has no stable account ID. Please sign in again."));
   }
@@ -1036,6 +1043,7 @@ export function undoLastCloudReplacement(
 }
 
 export async function getCloudSyncMetrics() {
+  assertNotDemoWorkspace();
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     throw new Error("You're offline. Cloud storage metrics are unavailable.");
   }
@@ -1043,6 +1051,7 @@ export async function getCloudSyncMetrics() {
 }
 
 export function syncNow(user = (typeof window !== "undefined" ? window.currentUser : null)) {
+  try { assertNotDemoWorkspace(); } catch (error) { return Promise.reject(error); }
   if (activeSync) return activeSync;
   activeSync = runSync(user)
     .catch((error) => {

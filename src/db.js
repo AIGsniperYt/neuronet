@@ -39,6 +39,7 @@ let activeDBName = null;
 export const DB_VERSION = 29;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
+export const ONBOARDING_DEMO_DB_NAME = "neuronet-onboarding-demo-v1";
 function getDBName() {
   if (window.DEMO_MODE) return `neuronet-${window.APP_VERSION}`;
   try {
@@ -61,6 +62,9 @@ export function getAccountDatabaseName(accountId) {
 
 export function getCurrentDBName() {
   return activeDBName || getDBName();
+}
+export function isDemoWorkspaceActive() {
+  return activeDBName === ONBOARDING_DEMO_DB_NAME;
 }
 
 export function closeDB() {
@@ -192,8 +196,13 @@ function deleteDatabase(name) {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve(true);
     request.onerror = () => reject(request.error || new Error(`Unable to delete local database ${name}.`));
-    request.onblocked = () => console.warn("[DEVICE] Guest cleanup is waiting for other NeuroNet tabs to close.");
+    request.onblocked = () => reject(new Error("Another NeuroNet tab is still using this local database. Close it, then try again."));
   });
+}
+export async function deleteOnboardingDemoWorkspace() {
+  if (isDemoWorkspaceActive()) closeDB();
+  await deleteDatabase(ONBOARDING_DEMO_DB_NAME);
+  return true;
 }
 
 export async function switchDBToAccount(accountId, {
@@ -339,7 +348,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
 ]);
 
 export function isCloudSyncRelevantChange(detail) {
-  if (!detail || detail.remote) return false;
+  if (isDemoWorkspaceActive() || !detail || detail.remote) return false;
   if (detail.type === "clear") return SYNC_COLLECTIONS.has(detail.store);
   if (!SYNC_DB_CHANGE_TYPES.has(detail.type)) return false;
   return !detail.store || SYNC_COLLECTIONS.has(detail.store);
@@ -442,7 +451,7 @@ function cardContentChanged(previous, next) {
   return JSON.stringify(signature(previous)) !== JSON.stringify(signature(next));
 }
 function queueSyncUpsert(tx, collection, record) {
-  if (!SYNC_COLLECTIONS.has(collection) || !record?.id) return;
+  if (isDemoWorkspaceActive() || !SYNC_COLLECTIONS.has(collection) || !record?.id) return;
   const recordId = String(record.id);
   const key = syncRecordKey(collection, recordId);
   const store = tx.objectStore("syncOutbox");
@@ -472,7 +481,7 @@ function queueSyncUpsert(tx, collection, record) {
   baseline.onsuccess = () => { baselineReady = true; write(); };
 }
 function queueSyncDelete(tx, collection, recordId) {
-  if (!SYNC_COLLECTIONS.has(collection) || recordId == null) return;
+  if (isDemoWorkspaceActive() || !SYNC_COLLECTIONS.has(collection) || recordId == null) return;
   const id = String(recordId);
   const key = syncRecordKey(collection, id);
   const store = tx.objectStore("syncOutbox");
@@ -502,7 +511,7 @@ function queueSyncDelete(tx, collection, recordId) {
   baseline.onsuccess = () => { baselineReady = true; write(); };
 }
 function queueSyncClear(tx, collection, recordStore) {
-  if (!SYNC_COLLECTIONS.has(collection)) return;
+  if (isDemoWorkspaceActive() || !SYNC_COLLECTIONS.has(collection)) return;
   const request = recordStore.getAll();
   request.onsuccess = () => { for (const record of request.result || []) queueSyncDelete(tx, collection, record.id); };
 }
