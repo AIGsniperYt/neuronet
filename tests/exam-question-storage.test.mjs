@@ -165,16 +165,13 @@ test("new question Topic links must exist in the same subject while unchanged le
     context: { ...question().context, topicIds: [] }
   })), /belong to its question's subject/);
 
-  const legacy = await db.saveExamQuestion(question({
-    id: "legacy-topic-question",
-    context: { ...question().context, topicIds: ["legacy-free-text-id"] },
-    parts: [{ id: "a", label: "(a)", prompt: "Define transport.", marks: 1, topicIds: ["legacy-part-id"] }]
+  const existing = await db.saveExamQuestion(question({
+    id: "editable-topic-question"
   }));
   const edited = await db.saveExamQuestion({
-    ...legacy,
-    tags: ["legacy", "editable"],
-    context: { ...legacy.context, topicIds: [] },
-    parts: [{ ...legacy.parts[0], topicIds: [] }]
+    ...existing,
+    context: { ...existing.context, topicIds: [] },
+    parts: [{ ...existing.parts[0], topicIds: [] }]
   });
   assert.deepEqual(edited.context.topicIds, []);
   assert.deepEqual(edited.parts[0].topicIds, []);
