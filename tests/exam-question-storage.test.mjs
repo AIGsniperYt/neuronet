@@ -37,7 +37,7 @@ function question(overrides = {}) {
     markScheme: "Uses ATP; moves against the concentration gradient.",
     totalMarks: 3,
     parts: [
-      { id: "a", label: "(a)", prompt: "Define active transport.", marks: 1, markScheme: "Movement against a gradient." },
+      { id: "a", label: "(a)", prompt: "Define active transport.", marks: 1, markScheme: "Movement against a gradient.", topicIds: ["membranes"] },
       { id: "b", label: "(b)", prompt: "Explain the role of ATP.", marks: 2, markScheme: "ATP supplies energy." }
     ],
     context: {
@@ -90,7 +90,7 @@ function attempt({
     awardedMarks,
     availableMarks: 3,
     parts: [
-      { partId: "a", awardedMarks: 1, availableMarks: 1, skillIds: ["recall"] },
+      { partId: "a", awardedMarks: 1, availableMarks: 1, skillIds: ["recall"], topicIds: ["membranes"] },
       { partId: "b", awardedMarks: awardedMarks - 1, availableMarks: 2, lostMarkReasons: ["incomplete-explanation"] }
     ],
     markingStatus: "self-marked",
@@ -192,6 +192,7 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
   assert.equal(first.evidence.timing.markingDwellMs, 31000);
   assert.equal(first.evidence.timing.plannedDurationMs, 180000);
   assert.equal(first.evidence.parts.length, 2);
+  assert.deepEqual(first.evidence.parts[0].topicIds, ["membranes"]);
   assert.match(first.evidence.responseText, /ATP hydrolysis/);
   assert.match(first.evidence.reviewNotes, /transport protein/);
 

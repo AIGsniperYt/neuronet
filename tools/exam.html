@@ -356,7 +356,7 @@
               <label>Qualification<input name="qualification" placeholder="A-level"></label>
               <label>Exam board<input name="examBoard" placeholder="AQA"></label>
               <label>Specification references<input name="specificationRefs" placeholder="e.g. 3.1.4, 3.1.5"></label>
-              <label>Topic IDs<input name="topicIds" placeholder="e.g. membranes, transport"></label>
+              <label>Topics<select id="eqTopicIds" name="topicIds" multiple size="4" aria-describedby="eqTopicHint" aria-label="Topics associated with this question"></select><small id="eqTopicHint" class="eq-helper">Choose canonical Topics for this subject. A question can cover more than one.</small></label>
               <label>Skill IDs<input name="skillIds" placeholder="e.g. explanation, calculation"></label>
               <label>Paper ID<input name="paperId" placeholder="Stable paper identifier"></label>
               <label>Paper year<input name="paperYear" placeholder="e.g. 2025"></label>

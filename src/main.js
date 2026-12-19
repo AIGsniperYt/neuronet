@@ -279,6 +279,7 @@ const tools = {
       persistExamQuestionAttempt,
       persistExamQuestionMarkingRevision,
       getSubjects,
+      getAllTopics,
       getDueCardsForDeck,
       getDueAnalysisNodesForSubject,
       getLearnerProfile,

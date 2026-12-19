@@ -1526,6 +1526,7 @@ export async function initMemoryTool(deps, context = {}) {
       context: {
         subjectId: state.currentSubjectId,
         deckId: state.currentDeckId,
+        topicIds: persistKind === "card" ? (persistRecord.topicIds || []) : [],
         studyMode: state.currentMode,
         routeMode: state.session.learningRoute?.mode || "manual_heap",
         activeQueueSize: heapSize

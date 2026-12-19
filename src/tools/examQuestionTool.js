@@ -16,6 +16,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     persistExamQuestionAttempt,
     persistExamQuestionMarkingRevision,
     getSubjects,
+    getAllTopics,
     getDueCardsForDeck,
     getDueAnalysisNodesForSubject,
     getLearnerProfile,
@@ -57,6 +58,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     captureExposure: $("eqInitialExposure"),
     saveStartCold: $("eqSaveStartCold"),
     subject: $("eqSubject"),
+    topicIds: $("eqTopicIds"),
     parts: $("eqParts"),
     criteria: $("eqCriteria"),
     status: $("eqStatus"),
@@ -95,6 +97,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     attempts: [],
     markingRevisions: [],
     subjects: [],
+    topics: [],
     selectedId: null,
     editingId: null,
     query: "",
@@ -128,6 +131,37 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+
+  const selectedValues = (select) => select
+    ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
+    : [];
+
+  function topicOptionsHtml(subjectId, selectedIds = []) {
+    const selected = new Set((selectedIds || []).map(String));
+    const activeTopics = (state.topics || []).filter((topic) =>
+      String(topic.subjectId) === String(subjectId || "") &&
+      (topic.status !== "archived" || selected.has(String(topic.id)))
+    );
+    const options = activeTopics.map((topic) =>
+      '<option value="' + esc(topic.id) + '"' +
+      (selected.has(String(topic.id)) ? " selected" : "") + ">" +
+      esc(topic.title) + (topic.status === "archived" ? " (archived)" : "") + "</option>"
+    );
+    const knownIds = new Set((state.topics || []).map((topic) => String(topic.id)));
+    // Older question records used free-text Topic IDs. Keep those visible and
+    // removable until the learner replaces them with canonical Topic links.
+    for (const id of selected) {
+      if (knownIds.has(id)) continue;
+      options.push('<option value="' + esc(id) + '" selected>Unmapped legacy ID: ' + esc(id) + "</option>");
+    }
+    return options.join("");
+  }
+
+  function renderTopicSelect(select, subjectId, selectedIds = []) {
+    if (!select) return;
+    select.innerHTML = topicOptionsHtml(subjectId, selectedIds);
+    select.disabled = !subjectId || select.options.length === 0;
+  }
 
   const formatDate = (value) => {
     const date = new Date(Number(value));
@@ -1164,6 +1198,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           awardedMarks: value ? Number(value) : null,
           availableMarks: part.marks,
           skillIds: part.skillIds || [],
+          topicIds: part.topicIds || [],
           lostMarkReasonCodes,
           lostMarkReasonNote: reasonNote
         });
@@ -1215,7 +1250,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         <label>Part prompt<textarea data-part-prompt rows="2" placeholder="Enter the part prompt">${esc(part.prompt || "")}</textarea></label>
         <label>Part mark scheme<textarea data-part-scheme rows="2" placeholder="Optional part mark scheme">${esc(part.markScheme || "")}</textarea></label>
         <div class="eq-form-grid">
-          <label>Topic IDs<input data-part-topics value="${esc((part.topicIds || []).join(", "))}" placeholder="comma-separated"></label>
+          <label>Topics<select data-part-topics multiple size="3" aria-label="Topics for part ${index + 1}">${topicOptionsHtml(el.subject?.value, part.topicIds || [])}</select></label>
           <label>Skill IDs<input data-part-skills value="${esc((part.skillIds || []).join(", "))}" placeholder="comma-separated"></label>
         </div>
       </div>
@@ -1232,7 +1267,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         prompt: input("[data-part-prompt]"),
         marks: input("[data-part-marks]") === "" ? null : Number(input("[data-part-marks]")),
         markScheme: input("[data-part-scheme]"),
-        topicIds: list(input("[data-part-topics]")),
+        topicIds: selectedValues(row.querySelector("[data-part-topics]")),
         skillIds: list(input("[data-part-skills]"))
       };
     }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
@@ -1311,7 +1346,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     set("qualification", question?.context?.qualification || "A-level");
     set("examBoard", question?.context?.examBoard || "");
     set("specificationRefs", (question?.context?.specificationRefs || []).join(", "));
-    set("topicIds", (question?.context?.topicIds || []).join(", "));
     set("skillIds", (question?.context?.skillIds || []).join(", "));
     set("paperId", question?.context?.paperId || "");
     set("paperYear", question?.context?.paperYear || "");
@@ -1324,6 +1358,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     set("markSchemeSourceLabel", question?.provenance?.markSchemeSourceLabel || "");
     set("markSchemeSourceUrl", question?.provenance?.markSchemeSourceUrl || "");
     el.subject.value = question?.context?.subjectId || state.subjectFilter || "";
+    renderTopicSelect(el.topicIds, el.subject.value, question?.context?.topicIds || []);
     renderPartEditor(question?.parts || []);
     renderCriterionEditor(question?.markSchemeCriteria || [], question?.parts || []);
     updateColdStartAvailability();
@@ -1365,7 +1400,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           qualification: String(form.get("qualification") || ""),
           examBoard: String(form.get("examBoard") || ""),
           specificationRefs: list(form.get("specificationRefs")),
-          topicIds: list(form.get("topicIds")),
+          topicIds: selectedValues(el.topicIds),
           skillIds: list(form.get("skillIds")),
           paperId: String(form.get("paperId") || ""),
           paperYear: String(form.get("paperYear") || ""),
@@ -1476,6 +1511,11 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   el.editorForm?.addEventListener("submit", saveQuestion);
   el.captureExposure?.addEventListener("change", updateColdStartAvailability);
   el.totalMarks?.addEventListener("input", updateColdStartAvailability);
+  el.subject?.addEventListener("change", () => {
+    renderTopicSelect(el.topicIds, el.subject.value, []);
+    const parts = readPartEditor().map((part) => ({ ...part, topicIds: [] }));
+    renderPartEditor(parts);
+  });
   el.editor?.addEventListener("click", (event) => {
     if (event.target.closest("[data-cancel-editor]")) {
       closeEditor();
@@ -1508,7 +1548,9 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     }
   });
   try {
-    state.subjects = (await getSubjects()) || [];
+    const [subjects, topics] = await Promise.all([getSubjects(), getAllTopics()]);
+    state.subjects = subjects || [];
+    state.topics = topics || [];
     if (!state.subjectFilter && context.subject) {
       state.subjectFilter = state.subjects.find((subject) => subject.key === context.subject)?.id || "";
     }
