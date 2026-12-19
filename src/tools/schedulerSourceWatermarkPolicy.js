@@ -2,15 +2,13 @@ import { normalizeEssentialOverride } from "./tasksModel.js";
 
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 3;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 4;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
   "learningEvidence",
   "examQuestionAttempts",
   "examQuestions",
-  "learningTargets",
-  "learningTargetLinks",
   "assessments",
   "learnerProfiles",
   "subjects",
@@ -87,11 +85,6 @@ function projectSession(session) {
       itemId: String(item?.itemId || item?.id || ""),
       activity: String(item?.activity || item?.source || ""),
       reasonCode: safePolicyCode(item?.reason),
-      targetId: String(item?.learningTargetId || ""),
-      triggerId: String(item?.reactivationTriggerId || ""),
-      obligationId: String(item?.reactivationObligationId || ""),
-      dimension: safePolicyCode(item?.dimension),
-      source: safePolicyCode(item?.source)
     })).sort((left, right) =>
       left.itemId.localeCompare(right.itemId) ||
       left.obligationId.localeCompare(right.obligationId) ||

@@ -8,7 +8,7 @@ import {
   classifyRepairAttempt
 } from "./sessionRepairPolicy.js";
 
-export const LEARNING_SESSION_SCHEMA_VERSION = 1;
+export const LEARNING_SESSION_SCHEMA_VERSION = 2;
 export const DEFAULT_LEARNING_SESSION_POLICY = Object.freeze({
   includeUncertain: true,
   uncertaintyThreshold: 0.55,
@@ -71,9 +71,6 @@ function normalizePlanItem(item, index) {
     relativePriority: Number.isFinite(Number(item.relativePriority)) ? Number(item.relativePriority) : null,
     strategicAdjustment: Number.isFinite(Number(item.strategicAdjustment)) ? Number(item.strategicAdjustment) : 0,
     futureObligation: item.futureObligation === true,
-    reactivationObligations: Array.isArray(item.reactivationObligations)
-      ? JSON.parse(JSON.stringify(item.reactivationObligations))
-      : [],
     futureObligationAdjustment: Number.isFinite(Number(item.futureObligationAdjustment)) ? Number(item.futureObligationAdjustment) : 0,
     futureObligationSources: Array.isArray(item.futureObligationSources) ? [...new Set(item.futureObligationSources.map(String))] : [],
     priorityReasons: Array.isArray(item.priorityReasons) ? item.priorityReasons.map((reason) => ({ ...reason })) : [],
@@ -87,44 +84,6 @@ function normalizePlanItem(item, index) {
     repairStatus: "not-assessed",
     repairReasons: []
   };
-}
-
-function futureObligationForItem(item, reason, at, reactivation = null) {
-  const obligation = {
-    itemId: item.id,
-    activity: item.activity,
-    reason,
-    createdAt: at
-  };
-  if (reactivation) {
-    obligation.learningTargetId = reactivation.targetId;
-    obligation.reactivationTriggerId = reactivation.triggerId;
-    obligation.reactivationObligationId = reactivation.id;
-    obligation.dimension = reactivation.dimension ?? null;
-    obligation.source = reactivation.source ?? null;
-    obligation.practiceItem = reactivation.practiceItem
-      ? { ...reactivation.practiceItem }
-      : null;
-    obligation.sourceEvidenceReferences = Array.isArray(reactivation.evidenceReferences)
-      ? JSON.parse(JSON.stringify(reactivation.evidenceReferences))
-      : [];
-  }
-  return obligation;
-}
-
-function reactivationObligationKey(obligation) {
-  if (!obligation?.reactivationTriggerId) return null;
-  return String(obligation.reactivationObligationId ||
-    [obligation.learningTargetId || "", obligation.reactivationTriggerId, obligation.itemId || ""].join("|"));
-}
-
-function appendReactivationObligation(obligations, item, reason, at, reactivation) {
-  const next = futureObligationForItem(item, reason, at, reactivation);
-  const key = reactivationObligationKey(next);
-  if (!key || obligations.some((existing) => reactivationObligationKey(existing) === key)) {
-    return obligations;
-  }
-  return [...obligations, next];
 }
 
 function appendEvent(session, type, at, details = {}) {
@@ -305,14 +264,12 @@ function buildRepairPhase(session, at, random) {
     : [];
   const futureObligations = session.policy.maxAdditionalAttempts > 0
     ? session.futureObligations
-    : selected
-        .filter((item) => !(items.find((entry) => entry.id === item.id)?.reactivationObligations || []).length)
-        .map((item) => ({
-          itemId: item.id,
-          activity: items.find((entry) => entry.id === item.id)?.activity,
-          reason: "repair-attempt-limit-is-zero",
-          createdAt: at
-        }));
+    : selected.map((item) => ({
+        itemId: item.id,
+        activity: item.activity,
+        reason: "repair-attempt-limit-is-zero",
+        createdAt: at
+      }));
   const noRepairWork = repairQueue.length === 0;
   return appendEvent({
     ...session,
@@ -393,31 +350,10 @@ export function recordFirstPassOutcome(session, {
       ? { retentionCalibrationUpdate: JSON.parse(JSON.stringify(retentionCalibrationUpdate)) }
       : {})
   });
-  const reactivationObligations = items[itemIndex].reactivationObligations || [];
-  let withReactivationObligations = next;
-  if (reactivationObligations.length) {
-    let futureObligations = next.futureObligations.slice();
-    for (const obligation of reactivationObligations) {
-      futureObligations = appendReactivationObligation(
-        futureObligations,
-        items[itemIndex],
-        "learning-target-reactivation",
-        timestamp,
-        obligation
-      );
-    }
-    withReactivationObligations = appendEvent({
-      ...next,
-      futureObligations
-    }, "reactivation-obligations-retained", timestamp, {
-      itemId: id,
-      reactivationTriggerIds: reactivationObligations.map((item) => item.triggerId)
-    });
-  }
   if (items.every((item) => item.firstPass !== null)) {
-    return buildRepairPhase(withReactivationObligations, timestamp, random);
+    return buildRepairPhase(next, timestamp, random);
   }
-  return withReactivationObligations;
+  return next;
 }
 
 /**
@@ -467,8 +403,7 @@ export function recordRepairOutcome(session, {
   if (classification.disposition === "another-repair-opportunity") {
     repairQueue.push(id);
   } else if (
-    classification.disposition === "future-obligation" &&
-    !(items[itemIndex].reactivationObligations || []).length
+    classification.disposition === "future-obligation"
   ) {
     futureObligations.push({
       itemId: id,
@@ -520,25 +455,6 @@ export function stopLearningSession(session, {
   const timestamp = finiteTime(now, Date.now());
   let futureObligations = session.futureObligations.slice();
   for (const item of session.items) {
-    const reactivation = item.reactivationObligations || [];
-    if (reactivation.length) {
-      const reason = item.firstPass === null
-        ? "first-pass-not-completed"
-        : item.repairStatus === "queued"
-          ? "repair-sweep-not-completed"
-          : "learning-target-reactivation";
-      for (const obligation of reactivation) {
-        futureObligations = appendReactivationObligation(
-          futureObligations,
-          item,
-          reason,
-          timestamp,
-          obligation
-        );
-      }
-      continue;
-    }
-
     let reason = null;
     if (item.firstPass === null) {
       reason = "first-pass-not-completed";
