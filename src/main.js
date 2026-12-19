@@ -405,7 +405,10 @@ function setProfileUI(user) {
     workspacePreviewBtn.style.display = "block";
     workspacePreviewBtn.textContent = scratchPreview ? "Return to previous workspace" : "Try as a new learner";
   }
-  if (scratchWorkspaceBanner) scratchWorkspaceBanner.hidden = !scratchPreview;
+  if (scratchWorkspaceBanner) {
+    scratchWorkspaceBanner.hidden = !scratchPreview;
+    scratchWorkspaceBanner.style.display = scratchPreview ? "flex" : "none";
+  }
 }
 
 async function fetchUser() {

@@ -247,7 +247,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.wait_for_function(
         """() => window.neuronetAccountReady === false
           && window.currentUser === null
-          && document.querySelector("#userName")?.textContent === "New learner preview" """,
+          && document.querySelector("#userName")?.textContent === "New learner preview"
+          && document.querySelector("#scratchWorkspaceBanner")?.hidden === false """,
         timeout=45_000,
     )
     reloaded_scratch = await current_workspace(page)
