@@ -103,7 +103,8 @@ async def main():
             await expect(page.locator("[data-entry-id]")).to_have_count(2)
             await page.locator("#errorLogSubjectFilter").select_option("error-log-biology")
             await expect(page.locator("[data-entry-id]")).to_have_count(1)
-            await expect(page.locator("#errorLogList")).to_contain_text("Active transport")
+            await expect(page.locator("#errorLogList")).to_contain_text("I forgot the definition.")
+            await expect(page.locator("#errorLogEditor")).to_contain_text("Active transport")
             await expect(page.locator("#errorLogEditor")).to_contain_text("Cell membranes")
 
             await page.locator("#errorLogCategoryFilter").select_option("K")
