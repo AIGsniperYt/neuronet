@@ -50,14 +50,24 @@ async def current_workspace(page):
     return await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
-          return {
-            name: db.getCurrentDBName(),
-            accountReady: window.neuronetAccountReady,
-            nodes: await db.getAllNodes(),
-            cards: await db.getAllCards(),
-            subjects: await db.getAllSubjects(),
-            tasks: await db.getAllTasks()
-          };
+          for (let attempt = 0; attempt < 20; attempt += 1) {
+            try {
+              return {
+                name: db.getCurrentDBName(),
+                accountReady: window.neuronetAccountReady,
+                nodes: await db.getAllNodes(),
+                cards: await db.getAllCards(),
+                subjects: await db.getAllSubjects(),
+                tasks: await db.getAllTasks()
+              };
+            } catch (error) {
+              const isVersionTransition = error?.name === "InvalidStateError"
+                && /version change transaction is running/i.test(String(error.message || ""));
+              if (!isVersionTransition || attempt === 19) throw error;
+              await new Promise(resolve => setTimeout(resolve, 25));
+            }
+          }
+          throw new Error("Workspace database did not become readable after switching.");
         }"""
     )
 
@@ -228,12 +238,20 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           // The marker is written only after every seed record and starter pin
           // has committed, so this avoids racing the tail of the reset routine.
           if (localStorage.getItem("neuronet:onboarding-demo-seeded:v1") !== "1") return false;
-          const rows = await db.getAllNodes();
-          const cards = await db.getAllCards();
-          const tasks = await db.getAllTasks();
-          return !rows.some(row => row.id === "onboarding-sample-only-record")
-            && cards.length === 3
-            && tasks.some(task => task.id === "onboarding-demo-task");
+          try {
+            const rows = await db.getAllNodes();
+            const cards = await db.getAllCards();
+            const tasks = await db.getAllTasks();
+            return !rows.some(row => row.id === "onboarding-sample-only-record")
+              && cards.length === 3
+              && tasks.some(task => task.id === "onboarding-demo-task");
+          } catch (error) {
+            if (error?.name === "InvalidStateError"
+                && /version change transaction is running/i.test(String(error.message || ""))) {
+              return false;
+            }
+            throw error;
+          }
         }""",
         timeout=45_000,
     )
