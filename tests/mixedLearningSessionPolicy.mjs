@@ -432,9 +432,14 @@ export async function run() {
         { id: "memory-topic-b", kind: "flashcard", coverageTopicIds: ["topic-b"], estimatedDurationMs: minute, priorityScore: 30 },
         { id: "memory-topic-a2", kind: "flashcard", coverageTopicIds: ["topic-a"], estimatedDurationMs: minute, priorityScore: 30 }
       ],
-      // No Learning Targets or links: canonical Topic IDs alone must provide
-      // coverage groups for the Topic-first learner workflow.
-      learningTargets: [],
+      // Even when legacy Learning Targets exist but these cards have no
+      // target links, direct canonical Topic coverage remains the tie-breaker.
+      learningTargets: [createLearningTargetRecord({
+        id: "biology:topic-coverage-anchor",
+        subjectId: "biology",
+        kind: "concept",
+        title: "Topic coverage anchor"
+      }, { now: 1 })],
       learningTargetLinks: [],
       selfReportedAvailableMs: availability,
       historicalDailySamples: history,

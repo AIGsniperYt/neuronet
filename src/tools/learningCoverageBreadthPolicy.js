@@ -33,6 +33,9 @@ function compareRows(left, right) {
   return right.adjustedPriorityScore - left.adjustedPriorityScore ||
     right.basePriorityScore - left.basePriorityScore ||
     left.fitRank - right.fitRank ||
+    // If shared target priorities tie at zero, preserve coverage breadth as a
+    // genuine tie-breaker before falling back to activity-native priority.
+    right.coverageBreadthFactor - left.coverageBreadthFactor ||
     right.baselinePriorityScore - left.baselinePriorityScore ||
     (Number(left.candidate.dueAt) || Number.MAX_SAFE_INTEGER) -
       (Number(right.candidate.dueAt) || Number.MAX_SAFE_INTEGER) ||
