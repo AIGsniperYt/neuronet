@@ -1643,14 +1643,16 @@ async function importPayload(payload) {
   await clearCommitments();
   await clearTopicData();
   await clearJournals();
+  await clearSubjects();
+  await addSubjects(dataset.subjects || []);
   await addNodes(nodes);
   await addQuotes(quotes);
   await addCues(cues);
   await addDecks(decks);
-  await addCards(cards);
-  await clearSubjects();
-  await addSubjects(dataset.subjects || []);
   await replaceTopicData({ topics, revisionEvents: topicRevisionEvents });
+  // Card Topic references are validated on write, so their owning subjects
+  // and Topics must exist before the imported cards are restored.
+  await addCards(cards);
   await addHeaps(heaps);
   await addTasks(tasks);
   await addCommitments(commitments);
