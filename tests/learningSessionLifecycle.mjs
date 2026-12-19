@@ -321,6 +321,7 @@ check("Topic revision sessions complete without pretending activity is mastery o
   assert.equal(session.status, "completed");
   assert.equal(session.phase, "completed");
   assert.equal(session.items[0].activity, "topic");
+  assert.equal(session.items[0].firstPass.outcome, "unknown", "revision activity must not be recorded as a correct answer");
   assert.deepEqual(session.repairQueue, []);
   assert.deepEqual(session.futureObligations, []);
 });
