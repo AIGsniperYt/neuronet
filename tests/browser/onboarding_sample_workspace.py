@@ -251,6 +251,11 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           && document.querySelector("#scratchWorkspaceBanner")?.hidden === false """,
         timeout=45_000,
     )
+    # The banner becomes visible before the rest of startup binds its controls.
+    await page.wait_for_function(
+        """() => document.querySelector("#loadingOverlay")?.style.display === "none" """,
+        timeout=45_000,
+    )
     reloaded_scratch = await current_workspace(page)
     assert reloaded_scratch["name"] == scratch_name
     assert await page.evaluate(
