@@ -66,7 +66,7 @@ export function isScratchWorkspaceActive() {
   return activeDBName === getScratchDatabaseName();
 }
 export function isIsolatedWorkspaceActive() {
-  return isIsolatedWorkspaceActive() || isScratchWorkspaceActive();
+  return isDemoWorkspaceActive() || isScratchWorkspaceActive();
 }
 export async function openScratchWorkspace() {
   const name = getScratchDatabaseName();
