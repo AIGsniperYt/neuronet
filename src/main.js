@@ -547,7 +547,7 @@ async function seedOnboardingDemoWorkspace(){
       tags:["Osmosis","Plant cells"],captureExposure:"unknown"
     });
   }
-  for(const id of ONBOARDING_SAMPLE_TOOLS)await pinTool(id);
+  if(!existingData)for(const id of ONBOARDING_SAMPLE_TOOLS)await pinTool(id);
   try{localStorage.setItem(ONBOARDING_DEMO_SEEDED_KEY,"1");}catch{}
 }
 async function refreshAfterWorkspaceSwitch(){
