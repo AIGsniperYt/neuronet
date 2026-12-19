@@ -195,6 +195,7 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#eqEditor > .eq-editor-heading [data-cancel-editor]").click()
 
     await page.locator("#eqSubjectFilter").select_option(subject_id)
+    await page.locator("#eqPracticePanel > summary").click()
     await page.locator("#eqScopeTopics option").first.wait_for(state="attached", timeout=15_000)
     await page.locator("#eqScopeTopics").select_option(topic["id"])
     assert await page.locator("#eqScopeTopics option:checked").get_attribute("value") == topic["id"]
