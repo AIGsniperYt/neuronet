@@ -78,6 +78,7 @@ import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
 import { run as runOnboarding } from "./onboarding.mjs";
+import { run as runSystemMessages } from "./systemMessages.mjs";
 
 async function main() {
   console.log("==================================================");
@@ -164,7 +165,8 @@ async function main() {
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal },
-    { name: "onboarding", fn: runOnboarding }
+    { name: "onboarding", fn: runOnboarding },
+    { name: "systemMessages", fn: runSystemMessages }
   ];
 
   for (const suite of suites) {
