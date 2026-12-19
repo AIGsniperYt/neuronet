@@ -1,11 +1,11 @@
 /**
  * Deterministic diminishing-returns ordering for explicit learning coverage.
  *
- * Each candidate is assigned only to groups supplied from confirmed target
- * links or canonical topic metadata. Selecting an item increases the coverage
- * count for every group it explicitly represents. Later discretionary items
- * from already-covered groups receive a diminishing factor, allowing the
- * planner to reach other topics/targets before repeatedly practising one area.
+ * Each candidate is assigned only to canonical Topic IDs carried by its
+ * Memory or Exam source record. Selecting an item increases the coverage count
+ * for every Topic it explicitly represents. Later discretionary items from
+ * already-covered Topics receive a diminishing factor, allowing the planner
+ * to reach other curriculum areas before repeatedly practising one area.
  * Explicitly essential, learner-selected and carried-forward work is protected.
  */
 
@@ -33,8 +33,8 @@ function compareRows(left, right) {
   return right.adjustedPriorityScore - left.adjustedPriorityScore ||
     right.basePriorityScore - left.basePriorityScore ||
     left.fitRank - right.fitRank ||
-    // If shared target priorities tie at zero, preserve coverage breadth as a
-    // genuine tie-breaker before falling back to activity-native priority.
+    // If explicit Topic coverage priorities tie, preserve coverage breadth as
+    // a genuine tie-breaker before falling back to activity-native priority.
     right.coverageBreadthFactor - left.coverageBreadthFactor ||
     right.baselinePriorityScore - left.baselinePriorityScore ||
     (Number(left.candidate.dueAt) || Number.MAX_SAFE_INTEGER) -
@@ -136,7 +136,7 @@ export function orderLearningCandidatesForCoverageBreadth(entries = []) {
       protectedCandidateCount,
       rebalancedCandidateCount,
       groupCoverageCounts,
-      note: "Discretionary repeated work in an already-covered explicit topic/target receives diminishing ranking weight. Essential, learner-selected and carried-forward work is not demoted. This balances coverage opportunities; it does not measure mastery."
+      note: "Discretionary repeated work in an already-covered explicit Topic receives diminishing ranking weight. Essential, learner-selected and carried-forward work is not demoted. This balances coverage opportunities; it does not measure mastery."
     }
   };
 }
