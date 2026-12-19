@@ -215,6 +215,19 @@ export async function initMemoryTool(deps, context = {}) {
       : [];
   }
 
+  // Topics can be created in Scheduler while Memory remains mounted.
+  // Refresh canonical records at capture entry instead of relying on the
+  // module's initial snapshot, which may predate those changes.
+  async function refreshTopicAssociationData() {
+    const [subjects, topics] = await Promise.all([
+      getSubjects().catch(() => state.subjects || []),
+      getAllTopics().catch(() => state.topics || [])
+    ]);
+    state.subjects = subjects || [];
+    state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
+    state.topics = topics || [];
+  }
+
   function populateTopicSelect(select, subjectName, selectedIds = []) {
     if (!select) return;
     const subject = state.subjectByKey.get(String(subjectName || "").trim());
@@ -5185,6 +5198,7 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   async function openDeckBuilder({ subject = "", parentId = null } = {}) {
+    await refreshTopicAssociationData();
     resetDeckBuilderState();
     deckBuilderState.deckSubject = String(subject || state.currentSubject || "").trim();
     deckBuilderState.parentId = parentId ? String(parentId) : null;
@@ -5980,6 +5994,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (!quickAddModal) getDOMElements();
     if (!quickAddModal) return;
 
+    await refreshTopicAssociationData();
     quickAddState.isOpen = true;
     quickAddState.saving = false;
     quickAddState.savedCount = 0;
