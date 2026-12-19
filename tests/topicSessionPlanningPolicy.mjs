@@ -9,7 +9,7 @@ const check = (name, condition) => {
 
 export function run() {
   const recommendations = [
-    { topicId: "bio-1", topic: { id: "bio-1", title: "Cells", priority: 4 }, score: 8, reason: "Not revised" },
+    { topicId: "bio-1", topic: { id: "bio-1", title: "Cells", priority: 4, weakness: true }, score: 8, reason: "Not revised", revisionCount: 2, lastRevisedAt: 123 },
     { topicId: "bio-2", topic: { id: "bio-2", title: "Membranes", priority: 3 }, score: 6, reason: "Weak area" },
     { topicId: "bio-3", topic: { id: "bio-3", title: "Enzymes", priority: 2 }, score: 4, reason: "Older revision" }
   ];
@@ -24,6 +24,7 @@ export function run() {
   check("session indexes continue from the supplied starting index", plan.sessions.map((session) => session.index).join(",") === "2,3");
   check("remaining topics are reported as unscheduled", plan.unscheduledTopicIds.join(",") === "bio-3");
   check("topic sessions use the requested target duration", plan.sessions.every((session) => session.estimatedStudyMs === 15 * 60_000));
+  check("session decision snapshot retains Topic priority, weakness and revision history", plan.sessions[0].items[0].decisionInputs.priority === 4 && plan.sessions[0].items[0].decisionInputs.weakness === true && plan.sessions[0].items[0].decisionInputs.revisionCount === 2 && plan.sessions[0].items[0].decisionInputs.lastRevisedAt === 123);
 
   const reserved = buildTopicStudySessions({
     recommendations,
