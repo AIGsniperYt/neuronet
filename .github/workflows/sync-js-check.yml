@@ -59,6 +59,8 @@ on:
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
+      - "src/systemMessages.js"
+      - "src/tools/schedulerDecisionExplanation.js"
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/tools/dialog.js"
