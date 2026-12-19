@@ -1,4 +1,5 @@
 import { transformRows } from "./trackerImport.js";
+import { buildExamQuestionTrackerAnalytics } from "./examQuestionTrackerAnalytics.js";
 import { dialog } from "./dialog.js";
 // Frontier #18: the tracker speaks to ONE surface for everything examination
 // related — the exam-data facade. It no longer imports gradeBoundaries.js and
@@ -20,7 +21,11 @@ import {
 } from "../subjectModel.js";
 
 export function initTrackerTool(deps, context = {}) {
-  const { getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel, escapeHtml, activityToast } = deps;
+  const {
+    getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel,
+    getAllExamQuestions, getAllExamQuestionAttempts,
+    getAllExamQuestionMarkingRevisions = async () => [], escapeHtml, activityToast
+  } = deps;
   // ---- DOM refs ----
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -41,6 +46,14 @@ export function initTrackerTool(deps, context = {}) {
     paperGroups: $("trackerPaperGroups"),
 
     statsGrid: $("trackerStatsGrid"),
+    questionStats: $("trackerQuestionStats"),
+    questionOverview: $("trackerQuestionOverview"),
+    questionSubjects: $("trackerQuestionSubjects"),
+    questionTopics: $("trackerQuestionTopics"),
+    questionRows: $("trackerQuestionRows"),
+    questionCriteria: $("trackerQuestionCriteria"),
+    questionLostReasons: $("trackerQuestionLostReasons"),
+    questionLostReasonSummary: $("trackerQuestionLostReasonSummary"),
 
     modal: $("trackerModal"),
     modalOverlay: $("trackerModalOverlay"),
@@ -78,6 +91,11 @@ export function initTrackerTool(deps, context = {}) {
 
   // ---- state ----
   let papers = [];
+  let examQuestions = [];
+  let examQuestionAttempts = [];
+  let examQuestionMarkingRevisions = [];
+  let examQuestionDataAvailable = typeof getAllExamQuestions === "function" &&
+    typeof getAllExamQuestionAttempts === "function";
   let subjectRecords = [];
   const subjectIdFor = (key) => subjectRecords.find((record) => subjectKeyMatches(record.key, key))?.id || "";
   const recordFor = (subject) => subjectRecords.find((record) => subjectKeyMatches(record.key, subject)) || null;
@@ -138,6 +156,25 @@ export function initTrackerTool(deps, context = {}) {
     const all = await getAllNodes();
     papers = (all || []).filter((n) => n && n.type === "pastpaper");
     return papers;
+  }
+
+  async function loadExamQuestionData() {
+    if (!examQuestionDataAvailable) return;
+    try {
+      [examQuestions, examQuestionAttempts, examQuestionMarkingRevisions] = await Promise.all([
+        getAllExamQuestions(), getAllExamQuestionAttempts(), getAllExamQuestionMarkingRevisions()
+      ]);
+      if (!Array.isArray(examQuestions) || !Array.isArray(examQuestionAttempts) ||
+          !Array.isArray(examQuestionMarkingRevisions)) {
+        throw new TypeError("Exam-question storage returned an invalid collection.");
+      }
+    } catch (error) {
+      examQuestions = [];
+      examQuestionAttempts = [];
+      examQuestionMarkingRevisions = [];
+      examQuestionDataAvailable = false;
+      console.warn("[Tracker] Exam-question analytics unavailable:", error);
+    }
   }
 
   async function loadSubjects() {
@@ -2250,6 +2287,7 @@ async function loadSubjectCatalogues() {
     const names = Object.keys(bySubject).sort();
     if (names.length === 0) {
       el.statsGrid.innerHTML = '<div class="tracker-empty">No data yet. Add some sittings.</div>';
+      renderQuestionAnalytics();
       return;
     }
     for (const subject of names) {
@@ -2294,6 +2332,180 @@ async function loadSubjectCatalogues() {
         (dist ? `<div class="tracker-trend" style="margin-top:4px;">grades <b>${escapeHtml(dist)}</b>${projNote}</div>` : "");
       el.statsGrid.appendChild(card);
     }
+    renderQuestionAnalytics();
+  }
+
+  function formatAnalyticsDate(attempt) {
+    if (!attempt || !Number.isFinite(attempt.occurredAt)) return "Date unavailable";
+    return new Date(attempt.occurredAt).toLocaleDateString();
+  }
+
+  function formatAnalyticsAttempt(attempt) {
+    if (!attempt) return "—";
+    const date = formatAnalyticsDate(attempt);
+    const correction = attempt.corrected
+      ? " · corrected #" + attempt.correctionRevisionNumber +
+        (attempt.originalAwardedMarks !== null && attempt.originalAvailableMarks !== null
+          ? " (was " + attempt.originalAwardedMarks + "/" + attempt.originalAvailableMarks + ")"
+          : "")
+      : "";
+    if (attempt.scoreRatio !== null) {
+      return String(attempt.awardedMarks) + "/" + String(attempt.availableMarks) +
+        " (" + Math.round(attempt.scoreRatio * 100) + "%) · " + date + correction;
+    }
+    if (attempt.awardedMarks !== null && attempt.availableMarks !== null) {
+      return String(attempt.awardedMarks) + "/" + String(attempt.availableMarks) +
+        " · no percentage · " + date + correction;
+    }
+    return "Unmarked · " + date;
+  }
+
+  function formatAnalyticsMarks(marks) {
+    if (!marks || !marks.markedAttemptCount) return "Not recorded";
+    const ratio = marks.scoreRatio === null ? "" : " (" + Math.round(marks.scoreRatio * 100) + "%)";
+    return String(marks.awarded) + "/" + String(marks.available) + ratio +
+      " across " + String(marks.markedAttemptCount) + " marked attempts";
+  }
+
+  function formatAnalyticsDuration(value) {
+    if (value == null || !Number.isFinite(value)) return "Not recorded";
+    const seconds = Math.round(value / 1000);
+    const minutes = Math.floor(seconds / 60);
+    return minutes ? minutes + "m " + (seconds % 60) + "s" : seconds + "s";
+  }
+
+  function appendAnalyticsTable(container, headings, rows) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "tracker-analytics-empty";
+      empty.textContent = "No linked records in this view.";
+      container.appendChild(empty);
+      return;
+    }
+    const table = document.createElement("table");
+    table.className = "tracker-analytics-table";
+    const head = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    for (const heading of headings) {
+      const cell = document.createElement("th");
+      cell.textContent = heading;
+      headRow.appendChild(cell);
+    }
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const body = document.createElement("tbody");
+    for (const values of rows) {
+      const row = document.createElement("tr");
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value ?? "—");
+        row.appendChild(cell);
+      }
+      body.appendChild(row);
+    }
+    table.appendChild(body);
+    container.appendChild(table);
+  }
+
+  function renderQuestionAnalytics() {
+    if (!el.questionStats) return;
+    if (!examQuestionDataAvailable) {
+      el.questionStats.hidden = false;
+      el.questionStats.textContent = "Exam-question analytics are unavailable in this workspace.";
+      return;
+    }
+    const analytics = buildExamQuestionTrackerAnalytics({
+      questions: examQuestions,
+      attempts: examQuestionAttempts,
+      markingRevisions: examQuestionMarkingRevisions
+    });
+    el.questionStats.hidden = false;
+    if (el.questionOverview) {
+      el.questionOverview.replaceChildren();
+      const coverage = analytics.questionCount
+        ? analytics.attemptedQuestionCount + " / " + analytics.questionCount +
+          " (" + Math.round(analytics.coverageRatio * 100) + "%)"
+        : "0 active questions";
+      const cards = [
+        ["Unique question coverage", coverage, "Each active question counts once, regardless of retakes."],
+        ["Recorded attempts", String(analytics.attemptCount), "Distinct attempts linked to active questions."],
+        ["Corrected attempts", String(analytics.correctedAttemptCount), analytics.correctionRevisionCount +
+          " append-only marking revisions applied; source attempts remain unchanged."],
+        ["Marks across attempts", formatAnalyticsMarks(analytics.marks), "Latest correction applied per attempt; retakes remain separate."],
+        ["Mean answering time", formatAnalyticsDuration(analytics.meanAnsweringTimeMs),
+          analytics.timedAttemptCount + " attempts with recorded timing."]
+      ];
+      for (const entry of cards) {
+        const card = document.createElement("div");
+        card.className = "tracker-stat-card";
+        const title = document.createElement("h4");
+        title.textContent = entry[0];
+        const stat = document.createElement("div");
+        stat.className = "stat";
+        stat.textContent = entry[1];
+        const sub = document.createElement("div");
+        sub.className = "stat-sub";
+        sub.textContent = entry[2];
+        card.append(title, stat, sub);
+        el.questionOverview.appendChild(card);
+      }
+    }
+    const subjectRows = analytics.subjects.map((item) => {
+      const record = subjectRecords.find((subject) => subject.id === item.id);
+      const label = item.id === "unassigned" ? "Unassigned" : (record?.name || record?.key || item.id);
+      return [label, item.attemptedQuestionCount + "/" + item.questionCount, item.attemptCount,
+        item.correctedAttemptCount, formatAnalyticsMarks(item.marks), formatAnalyticsDuration(item.meanAnsweringTimeMs)];
+    });
+    appendAnalyticsTable(el.questionSubjects,
+      ["Subject", "Unique coverage", "Attempts", "Corrected attempts", "Effective marks across attempts", "Mean answer time"], subjectRows);
+    const topicRows = analytics.topics.map((item) => [
+      item.id, item.attemptedQuestionCount + "/" + item.questionCount, item.attemptCount,
+      item.correctedAttemptCount, formatAnalyticsMarks(item.marks), formatAnalyticsDuration(item.meanAnsweringTimeMs)
+    ]);
+    appendAnalyticsTable(el.questionTopics,
+      ["Topic ID", "Unique coverage", "Attempts", "Corrected attempts", "Effective marks across attempts", "Mean answer time"], topicRows);
+    const questionRows = analytics.questions.map((item) => [
+      item.title, item.attemptCount, item.correctedAttemptCount, formatAnalyticsAttempt(item.first),
+      formatAnalyticsAttempt(item.latest), formatAnalyticsAttempt(item.best)
+    ]);
+    appendAnalyticsTable(el.questionRows,
+      ["Question", "Attempts", "Corrected attempts", "First", "Latest", "Best (latest attempted version)"], questionRows);
+    const questionTitleById = new Map(analytics.questions.map((item) => [item.questionId, item.title]));
+    const criterionRows = analytics.questions.flatMap((question) =>
+      (question.criterionDiagnostics || []).map((criterion) => [
+        questionTitleById.get(question.questionId) || question.questionId,
+        criterion.text,
+        criterion.category || "Uncategorised",
+        "v" + criterion.contentVersion,
+        criterion.attemptCount,
+        criterion.achievedCount,
+        criterion.missedCount,
+        criterion.partialCount,
+        criterion.uncertainCount,
+        criterion.marksRatio === null
+          ? "Not recorded"
+          : Math.round(criterion.marksRatio * 100) + "%"
+      ])
+    );
+    appendAnalyticsTable(el.questionCriteria,
+      ["Question", "Mark-scheme criterion", "Category", "Version", "Judged", "Achieved", "Missed", "Partial", "Uncertain", "Criterion marks"], criterionRows);
+    const lostReasonRows = analytics.questions.flatMap((question) =>
+      (question.lostMarkReasonDiagnostics || []).map((reason) => [
+        questionTitleById.get(question.questionId) || question.questionId,
+        reason.code,
+        reason.label,
+        reason.occurrences,
+        reason.attemptCount
+      ])
+    );
+    appendAnalyticsTable(el.questionLostReasons,
+      ["Question", "Code", "Reason", "Selections", "Attempts"], lostReasonRows);
+    appendAnalyticsTable(el.questionLostReasonSummary,
+      ["Code", "Reason", "Selections", "Attempts"], (analytics.lostMarkReasonDiagnostics || []).map((reason) => [
+        reason.code, reason.label, reason.occurrences, reason.attemptCount
+      ]));
   }
 
   // ---- export / import ----
@@ -2621,6 +2833,7 @@ async function loadSubjectCatalogues() {
     wire();
     await loadPapers();
     await loadSubjects();
+    await loadExamQuestionData();
     await ensureQualifications();
     renderPapers();
     // Start catalogue discovery and boundary warming independently. Linked

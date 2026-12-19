@@ -5,6 +5,7 @@ import { EXAM_QUESTION_MAX_SYNC_RECORD_BYTES } from "./examQuestionModel.js";
 
 export const EXAM_QUESTION_EVIDENCE_VERSION = 1;
 export const EXAM_QUESTION_EVIDENCE_MODEL = "exam-question-attempt-v1";
+export const EXAM_QUESTION_MARKING_REVISION_MODEL = "exam-question-marking-revision-v1";
 
 const ATTEMPT_MODES = new Set([
   "cold-first-attempt",
@@ -13,8 +14,8 @@ const ATTEMPT_MODES = new Set([
   "spaced-revisit"
 ]);
 const EXPOSURE_STATES = new Set(["unseen", "previously-seen", "unknown"]);
-const MARKING_STATES = new Set(["unmarked", "self-marked", "teacher-marked", "externally-confirmed"]);
-const MARKING_SOURCES = new Set(["learner", "teacher", "official-mark-scheme", "other", "unknown"]);
+const MARKING_STATES = new Set(["unmarked", "self-marked", "externally-confirmed"]);
+const MARKING_SOURCES = new Set(["learner", "official-mark-scheme", "other", "unknown"]);
 
 function finiteNonNegative(value, field) {
   const n = Number(value);
@@ -52,6 +53,57 @@ function normalizeMarks(awarded, available, field = "marks") {
   return { awarded: score, available: max };
 }
 
+const CRITERION_OUTCOME_STATES = new Set([
+  "achieved", "missed", "partial", "uncertain", "not-applicable"
+]);
+export const LOST_MARK_REASON_CODES = Object.freeze({
+  K: "Knowledge gap",
+  C: "Misunderstood concept",
+  M: "Calculation, units or conversions",
+  A: "Could not apply knowledge",
+  P: "Practical / data interpretation",
+  Q: "Misread the question",
+  T: "Imprecise terminology"
+});
+const LOST_MARK_REASON_CODE_SET = new Set(Object.keys(LOST_MARK_REASON_CODES));
+function normalizeLostMarkReasonCodes(value, field) {
+  if (!Array.isArray(value)) return [];
+  const codes = value.map(String).map((code) => code.trim()).filter(Boolean);
+  const invalid = codes.find((code) => !LOST_MARK_REASON_CODE_SET.has(code));
+  if (invalid) throw new TypeError(field + " contains unsupported reason code: " + invalid);
+  return [...new Set(codes)];
+}
+
+function normalizeCriterionOutcome(outcome, index) {
+  if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
+    throw new TypeError("criterionOutcomes[" + index + "] must be an object.");
+  }
+  const criterionId = String(outcome.criterionId || "").trim();
+  if (!criterionId) throw new TypeError("criterionOutcomes[" + index + "].criterionId is required.");
+  const status = String(outcome.status || "");
+  if (!CRITERION_OUTCOME_STATES.has(status)) {
+    throw new TypeError("criterionOutcomes[" + index + "].status is unsupported.");
+  }
+  const marks = normalizeMarks(
+    outcome.awardedMarks,
+    outcome.availableMarks,
+    "criterionOutcomes[" + index + "].marks"
+  );
+  if (status === "partial" && (marks.awarded === null || marks.available === null || marks.available <= 0)) {
+    throw new TypeError("Partial criterion outcomes require awarded and available marks.");
+  }
+  if (status === "not-applicable" && (marks.awarded !== null || marks.available !== null)) {
+    throw new TypeError("Not-applicable criterion outcomes cannot carry marks.");
+  }
+  return {
+    criterionId,
+    status,
+    awardedMarks: marks.awarded,
+    availableMarks: marks.available,
+    reason: boundedText(outcome.reason, "criterionOutcomes[" + index + "].reason", 1000)
+  };
+}
+
 function normalizePart(part, index) {
   if (!part || typeof part !== "object" || Array.isArray(part)) {
     throw new TypeError("parts[" + index + "] must be an object.");
@@ -64,9 +116,14 @@ function normalizePart(part, index) {
     awardedMarks: marks.awarded,
     availableMarks: marks.available,
     skillIds: Array.isArray(part.skillIds) ? [...new Set(part.skillIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
+    topicIds: Array.isArray(part.topicIds) ? [...new Set(part.topicIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
+    // Legacy free-text reason values remain readable; new structured codes and
+    // optional explanatory notes are stored separately.
     lostMarkReasons: Array.isArray(part.lostMarkReasons)
       ? [...new Set(part.lostMarkReasons.map(String).map(s => s.trim()).filter(Boolean))]
-      : []
+      : [],
+    lostMarkReasonCodes: normalizeLostMarkReasonCodes(part.lostMarkReasonCodes, "parts[" + index + "].lostMarkReasonCodes"),
+    lostMarkReasonNote: boundedText(part.lostMarkReasonNote, "parts[" + index + "].lostMarkReasonNote", 1000)
   };
 }
 
@@ -75,6 +132,68 @@ function normalizePart(part, index) {
  * Question prompt/mark-scheme content remains in the question record; the
  * learner's own response and review notes remain on this attempt event.
  */
+export function createExamQuestionMarkingRevisionEvidence({
+  revisionId,
+  occurredAt = Date.now(),
+  questionId,
+  correctsAttemptId,
+  questionVersion = 1,
+  revisionNumber,
+  supersedesRevisionId = null,
+  awardedMarks,
+  availableMarks,
+  markingStatus = "self-marked",
+  markingSource = "learner",
+  correctionReason = ""
+} = {}) {
+  const id = String(revisionId || "").trim();
+  const question = String(questionId || "").trim();
+  const attemptId = String(correctsAttemptId || "").trim();
+  const contentVersion = Number(questionVersion);
+  const sequence = Number(revisionNumber);
+  if (!id || !question || !attemptId) {
+    throw new TypeError("revisionId, questionId and correctsAttemptId are required.");
+  }
+  if (!Number.isSafeInteger(contentVersion) || contentVersion < 1) {
+    throw new TypeError("questionVersion must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new TypeError("revisionNumber must be a positive safe integer.");
+  }
+  if (!MARKING_STATES.has(markingStatus) || markingStatus === "unmarked") {
+    throw new TypeError("A marking revision requires a marked markingStatus.");
+  }
+  if (!MARKING_SOURCES.has(markingSource) || markingSource === "unknown") {
+    throw new TypeError("A marking revision requires a known markingSource.");
+  }
+  const marks = normalizeMarks(awardedMarks, availableMarks, "markingRevision.marks");
+  if (marks.awarded === null || marks.available === null || marks.available <= 0) {
+    throw new TypeError("A marking revision requires awarded and positive available marks.");
+  }
+  const reason = boundedText(correctionReason, "correctionReason", 2000).trim();
+  if (!reason) throw new TypeError("A marking revision requires a correction reason.");
+  const supersedes = supersedesRevisionId == null ? null : String(supersedesRevisionId).trim() || null;
+  return {
+    id,
+    schemaVersion: EXAM_QUESTION_EVIDENCE_VERSION,
+    modelVersion: EXAM_QUESTION_MARKING_REVISION_MODEL,
+    occurredAt: finiteNonNegative(occurredAt, "occurredAt"),
+    target: { kind: "exam-question", id: question },
+    questionVersion: contentVersion,
+    correctsAttemptId: attemptId,
+    revisionNumber: sequence,
+    supersedesRevisionId: supersedes,
+    outcome: {
+      awardedMarks: marks.awarded,
+      availableMarks: marks.available,
+      scoreRatio: marks.awarded / marks.available,
+      markingStatus,
+      markingSource
+    },
+    correctionReason: reason
+  };
+}
+
 export function createExamQuestionAttemptEvidence({
   attemptId,
   occurredAt = Date.now(),
@@ -90,6 +209,7 @@ export function createExamQuestionAttemptEvidence({
   awardedMarks = null,
   availableMarks = null,
   parts = [],
+  criterionOutcomes = [],
   markingStatus = "unmarked",
   markingSource = "unknown",
   responseText = "",
@@ -124,6 +244,12 @@ export function createExamQuestionAttemptEvidence({
   }
 
   const normalizedParts = (Array.isArray(parts) ? parts : []).map(normalizePart);
+  const normalizedCriterionOutcomes = (Array.isArray(criterionOutcomes) ? criterionOutcomes : [])
+    .map(normalizeCriterionOutcome);
+  const criterionIds = normalizedCriterionOutcomes.map((outcome) => outcome.criterionId);
+  if (new Set(criterionIds).size !== criterionIds.length) {
+    throw new TypeError("Criterion outcome IDs must be unique.");
+  }
   const partIds = normalizedParts.map(part => part.partId);
   if (new Set(partIds).size !== partIds.length) throw new TypeError("Question part IDs must be unique.");
 
@@ -154,6 +280,7 @@ export function createExamQuestionAttemptEvidence({
       markingSource
     },
     parts: normalizedParts,
+    criterionOutcomes: normalizedCriterionOutcomes,
     responseText: boundedText(responseText, "responseText", 16000),
     reviewNotes: boundedText(reviewNotes, "reviewNotes", 4000),
     context: {

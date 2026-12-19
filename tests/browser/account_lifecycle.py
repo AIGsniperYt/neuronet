@@ -258,6 +258,33 @@ async def assert_ready(page, account_id):
     )
 
 
+async def open_tool(page, tool_id: str):
+    """Open a tool through the real catalogue when it is not already pinned."""
+    await page.locator("#browseToolsBtn").wait_for(state="visible", timeout=15_000)
+    await page.wait_for_timeout(250)
+    onboarding = page.locator(".nn-onboard:not([hidden])")
+    if await onboarding.count():
+        await onboarding.locator("[data-skip]").click()
+
+    pinned = page.locator(f'.tool-btn[data-tool="{tool_id}"]')
+    if await pinned.count():
+        await pinned.click()
+        return
+
+    await page.locator("#browseToolsBtn").click()
+    direct_open = page.locator(f'.nn-catalogue [data-open="{tool_id}"]')
+    await direct_open.wait_for(state="visible", timeout=15_000)
+    await direct_open.click()
+
+
+async def open_scheduler(page, *, planning=False):
+    await open_tool(page, "scheduler")
+    if planning:
+        planning_panel = page.locator("#schedulerPlanningControls")
+        if not await planning_panel.evaluate("(node) => node.open"):
+            await page.locator("#schedulerPlanningControls > summary").click()
+
+
 async def test_account_activation(browser, base_url):
     account_id = "browser-e2e-activation"
     backend = BackendMock({
@@ -313,11 +340,15 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await seed_account(page, base_url, account_id, TOKEN_A)
     await page.goto(base_url + "/")
     await assert_ready(page, account_id)
-
     subject = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
           const biology = await db.addSubject({ name: "Biology", level: "A-level" });
+          const membranesTopic = await db.saveTopic({
+            id: "biology-membranes-topic",
+            subjectId: biology.id,
+            title: "Cell membranes"
+          });
           await db.addCard({
             id: "mixed-preview-biology-card",
             front: "What is active transport?",
@@ -342,11 +373,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
             subjectId: biology.id,
             meta: { nextReview: 0, U: 0.75, S: 1, D: 2, reviewCount: 1 }
           });
-          return { id: biology.id, key: biology.key };
+          return { id: biology.id, key: biology.key, topicId: membranesTopic.id };
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="exam"]').click()
+    await open_tool(page, "exam")
     await page.locator("#eqAddQuestion").wait_for(state="visible", timeout=15_000)
     await page.locator("#eqSubjectFilter").select_option(subject["id"])
     await page.locator("#eqAddQuestion").click()
@@ -366,7 +397,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator('input[name="qualification"]').fill("A-level")
     await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
     await page.locator('input[name="paperNumber"]').fill("1")
-    await page.locator('input[name="topicIds"]').fill("membranes")
+    await page.locator("#eqTopicIds").select_option(subject["topicId"])
     await page.locator('input[name="questionNumber"]').fill("4")
     await page.locator('input[name="questionSourceLabel"]').fill("Official question paper")
     await page.locator('input[name="markSchemeSourceLabel"]').fill("Official mark scheme")
@@ -381,6 +412,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "ATP hydrolysis releases energy."
     )
     await page.locator("#eqParts [data-part-skills]").fill("explanation")
+    await page.locator("#eqParts [data-part-topics]").select_option(subject["topicId"])
     await page.locator("#eqSaveStartCold").click()
     await page.locator("#eqDetail .eq-content-block").wait_for(state="visible")
     assert await page.locator("#eqAttemptMode").input_value() == "cold-first-attempt"
@@ -562,20 +594,35 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
 
     # Exercise an actual Scheduler-led exam attempt. The saved question has a
     # new content version, so coverage mode should select that current version.
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("exam-only")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds").fill("membranes")
-    await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
+    topic_checkbox = page.locator(
+        '#schedulerTopicIds input[type="checkbox"][value="' + subject["topicId"] + '"]'
+    )
+    await topic_checkbox.wait_for(state="visible", timeout=15_000)
+    await topic_checkbox.check()
+    selected_scope_topics = await page.locator(
+        '#schedulerTopicIds input[type="checkbox"]:checked'
+    ).evaluate_all("(inputs) => inputs.map((input) => input.value)")
+    assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
+    await page.locator("#schedulerPaperId").select_option("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
+    previous_scheduler_status = await page.locator("#schedulerStatus").inner_text()
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        """(previous) => {
+            const status = document.querySelector("#schedulerStatus")?.textContent.trim() || "";
+            return status !== previous && status.length > 0 && !status.startsWith("Refreshing source evidence");
+        }""",
+        arg=previous_scheduler_status,
         timeout=15_000
     )
+    scheduler_status = await page.locator("#schedulerStatus").inner_text()
+    assert scheduler_status.startswith("Prepared and saved"), scheduler_status
     scheduler_plan = await page.locator("#schedulerPlanList").inner_text()
     assert "Describe how ATP provides energy for active transport" in scheduler_plan, scheduler_plan
 
@@ -594,7 +641,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_decision["model"] == "exam-question-selection", exam_decision
     assert exam_decision["mode"] == "coverage", exam_decision
     assert exam_decision["questionVersion"] == 2, exam_decision
-    assert exam_decision["scope"]["topicIds"] == ["membranes"], exam_decision
+    assert exam_decision["scope"]["topicIds"] == [subject["topicId"]], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["id"] == history["attempts"][0]["id"], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["questionVersion"] == 1, exam_decision
 
@@ -625,7 +672,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_attempt["outcome"]["availableMarks"] == 3, exam_attempt
     assert exam_attempt["outcome"]["confidence"] == 1, exam_attempt
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#eqReturnScheduler").click()
+    await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
     )
@@ -650,6 +698,18 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     )
     assert exam_completed["items"][0]["firstPass"]["outcome"] == "correct", exam_completed
 
+    # Scheduler should show source-native Topic evidence separately from
+    # self-reported revision sessions after returning from the Exam Questions tool.
+    planning_panel = page.locator("#schedulerPlanningControls")
+    if not await planning_panel.evaluate("(node) => node.open"):
+        await page.locator("#schedulerPlanningControls > summary").click()
+    await page.locator("#schedulerRefresh").click()
+    topic_row = page.locator(".scheduler-topic-row").filter(has_text="Cell membranes")
+    await topic_row.wait_for(state="visible", timeout=15_000)
+    topic_row_text = await topic_row.inner_text()
+    assert "Practice evidence:" in topic_row_text and "exam attempt(s)" in topic_row_text, topic_row_text
+    assert "self-reported revision session(s)" in topic_row_text, topic_row_text
+
     async with page.expect_download() as download_info:
         await page.locator("#schedulerExport").click()
     download = await download_info.value
@@ -664,6 +724,176 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert linked_exam["outcome"]["confidence"] == 1, linked_exam
     assert linked_exam["parts"][0]["awardedMarks"] == 2, linked_exam
     assert "responseText" not in linked_exam and "reviewNotes" not in linked_exam, linked_exam
+
+    # Now execute one genuinely mixed Scheduler plan: one due Memory item and
+    # one unseen exam question must be planned and completed through the same
+    # finite-session controller, even if allocation places them in separate
+    # prepared sessions.
+    await open_tool(page, "exam")
+    await page.locator("#eqCount").wait_for(state="visible", timeout=15_000)
+    mixed_question = await page.evaluate(
+        """async (originalQuestionId) => {
+          const db = await import("/src/db.js");
+          const original = (await db.getAllExamQuestions()).find(
+            (record) => record.id === originalQuestionId
+          );
+          if (!original) throw new Error("Original exam question disappeared.");
+          return db.saveExamQuestion({
+            id: "mixed-scheduler-exam-question",
+            prompt: "State how ATP hydrolysis supports active transport.",
+            markScheme: "ATP hydrolysis releases energy for the transport protein.",
+            totalMarks: 2,
+            captureExposure: "unseen",
+            context: { ...original.context, questionNumber: "5" },
+            provenance: original.provenance
+          });
+        }""",
+        arg=question_id
+    )
+    await open_scheduler(page, planning=True)
+    await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerSubject").select_option(subject["id"])
+    await page.locator("#schedulerActivities").select_option("mixed")
+    await page.locator("#schedulerExamMode").select_option("coverage")
+    topic_checkbox = page.locator(
+        '#schedulerTopicIds input[type="checkbox"][value="' + subject["topicId"] + '"]'
+    )
+    await topic_checkbox.wait_for(state="visible", timeout=15_000)
+    await topic_checkbox.check()
+    selected_scope_topics = await page.locator(
+        '#schedulerTopicIds input[type="checkbox"]:checked'
+    ).evaluate_all("(inputs) => inputs.map((input) => input.value)")
+    assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
+    await page.locator("#schedulerPaperId").select_option("aqa-biology-2025-paper-1")
+    await page.locator("#schedulerAvailable").fill("25")
+    await page.locator("#schedulerTarget").fill("10")
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        timeout=15_000
+    )
+    mixed_sessions = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const sessions = await db.getAllLearningSessions();
+          return sessions.filter((record) => record.status === "ready")
+            .sort((left, right) => Number(left.createdAt) - Number(right.createdAt));
+        }"""
+    )
+    assert mixed_sessions, mixed_sessions
+    mixed_activities = {
+        item["activity"]
+        for session in mixed_sessions
+        for item in session["items"]
+    }
+    assert "memory" in mixed_activities, mixed_sessions
+    assert "exam-question" in mixed_activities, mixed_sessions
+    assert any(
+        item["targetId"] == "mixed-preview-biology-card"
+        for session in mixed_sessions for item in session["items"]
+    ), mixed_sessions
+    assert any(
+        item["targetId"] == mixed_question["id"]
+        for session in mixed_sessions for item in session["items"]
+    ), mixed_sessions
+
+    for planned_session in mixed_sessions:
+        session_id = planned_session["id"]
+        resume_selector = (
+            '#schedulerSavedSessions [data-action="resume"][data-session-id="'
+            + session_id + '"]'
+        )
+        await page.locator(resume_selector).click()
+        await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
+
+        while True:
+            current = await page.evaluate(
+                """async (id) => {
+                  const db = await import("/src/db.js");
+                  const session = await db.getLearningSession(id);
+                  return {
+                    status: session?.status,
+                    firstPassCount: (session?.items || []).filter((item) => item.firstPass).length,
+                    item: session?.items.find((item) => !item.firstPass) || null
+                  };
+                }""",
+                arg=session_id
+            )
+            if current["status"] != "active" or current["item"] is None:
+                break
+
+            item = current["item"]
+            await page.locator('#schedulerRunner [data-action="open-activity"]').click()
+            if item["activity"] == "memory":
+                await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
+                await page.locator("#flashcard").click()
+                await page.locator("#gradeEasyBtn").wait_for(state="visible", timeout=10_000)
+                await page.locator("#gradeEasyBtn").click()
+                await page.locator("#returnToSchedulerBtn").click()
+            else:
+                await page.locator("#eqAttemptForm").wait_for(state="visible", timeout=15_000)
+                await page.locator('#eqAttemptForm textarea[name="responseText"]').fill(
+                    "ATP hydrolysis releases energy used by the transport protein."
+                )
+                await page.locator("#eqAwardedMarks").fill("2")
+                await page.locator("#eqAvailableMarks").fill("2")
+                await page.locator("#eqConfidence").select_option("0.75")
+                await page.locator('#eqAttemptForm button[type="submit"]').click()
+                await page.get_by_text("2 / 2 marks · 100%").wait_for(
+                    state="visible", timeout=15_000
+                )
+                await page.locator("#eqReturnScheduler").click()
+
+            await page.locator(
+                '#schedulerRunner [data-action="record-first-pass"]'
+            ).wait_for(state="visible", timeout=15_000)
+            await page.locator(
+                '#schedulerRunner [data-action="record-first-pass"]'
+            ).click()
+            await page.wait_for_function(
+                """async ({ id, previousCount }) => {
+                  const db = await import("/src/db.js");
+                  const session = await db.getLearningSession(id);
+                  const count = (session?.items || []).filter((item) => item.firstPass).length;
+                  return count > previousCount || session?.status === "completed";
+                }""",
+                arg={"id": session_id, "previousCount": current["firstPassCount"]},
+                timeout=15_000
+            )
+
+        completed_session = await page.evaluate(
+            """async (id) => {
+              const db = await import("/src/db.js");
+              return db.getLearningSession(id);
+            }""",
+            arg=session_id
+        )
+        assert completed_session["status"] == "completed", completed_session
+        assert all(
+            item["firstPass"]["outcome"] == "correct"
+            for item in completed_session["items"]
+        ), completed_session
+
+    mixed_evidence = await page.evaluate(
+        """async (sessionIds) => {
+          const db = await import("/src/db.js");
+          const memory = await db.getAllLearningEvidence();
+          const exam = await db.getAllExamQuestionAttempts();
+          return {
+            memory: memory.filter((row) =>
+              sessionIds.includes(row.sessionId) &&
+              row.target?.id === "mixed-preview-biology-card"
+            ),
+            exam: exam.filter((row) =>
+              sessionIds.includes(row.sessionId) &&
+              row.target?.id === "mixed-scheduler-exam-question"
+            )
+          };
+        }""",
+        arg=[session["id"] for session in mixed_sessions]
+    )
+    assert len(mixed_evidence["memory"]) == 1, mixed_evidence
+    assert len(mixed_evidence["exam"]) == 1, mixed_evidence
     assert not browser_errors, browser_errors
     print("PASS: exam attempts retain marks and confidence and complete Scheduler sessions end-to-end")
     print("PASS: audit export includes marks, parts and confidence but omits written responses")
@@ -727,6 +957,25 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
               recentGrades: ["didnt_know"]
             }
           });
+          // This item is deliberately not due and must not leak into the
+          // one-item activity opened from the Scheduler.
+          await db.addNode({
+            id: "scheduler-biology-unplanned-analysis",
+            type: "analysis",
+            title: "Unscheduled future analysis",
+            analysis: "This is outside the prepared Scheduler item.",
+            subject: biology.key,
+            subjectId: biology.id,
+            priority: 1,
+            meta: {
+              nextReview: Date.now() + 365 * 86400000,
+              U: 0.1,
+              S: 8,
+              D: 2,
+              reviewCount: 8,
+              recentGrades: ["easy"]
+            }
+          });
           const { createMemoryAttemptEvidence } = await import("/src/learningEvidence.js");
           for (const [index, responseTimeMs, answerReviewDwellMs, grade] of [
             [1, 5000, 2000, "easy"],
@@ -757,11 +1006,34 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
               learnerProfile: {}
             });
           }
-          return { id: biology.id, key: biology.key, analysisId: analysis.id };
+          const profile = await db.getLearnerProfile();
+          const savedProfile = await db.saveLearnerProfile({
+            ...(profile?.profile || {}),
+            schedulerAvailability: {
+              timeZone: "UTC",
+              weeklyWindows: Array.from({ length: 7 }, (_, weekday) => ({
+                id: "browser-e2e-window-" + weekday,
+                weekday,
+                startTime: "00:00",
+                endTime: "23:59"
+              })),
+              fixedEvents: []
+            }
+          });
+          return {
+            id: biology.id,
+            key: biology.key,
+            analysisId: analysis.id,
+            availabilityWindows: savedProfile.profile?.schedulerAvailability?.weeklyWindows?.length || 0
+          };
         }"""
     )
+    assert subject["availabilityWindows"] == 7, subject
+    # Reinitialise the Scheduler from the persisted learner profile.
+    await page.reload()
+    await assert_ready(page, account_id)
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("memory-only")
@@ -774,7 +1046,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     )
     plan_text = await page.locator("#schedulerPlanList").inner_text()
     assert "Due Memory review" in plan_text, plan_text
-    assert "Relative priority" in plan_text, plan_text
+    assert "Shared priority" in plan_text or "Cross-activity rank" in plan_text, plan_text
     plan_summary = await page.locator("#schedulerPlanSummary").inner_text()
     assert "capacity anchored to 4 observed days" in plan_summary, plan_summary
     assert "Discretionary" in plan_text or "Essential" in plan_text, plan_text
@@ -803,8 +1075,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert saved_item_ids == {"scheduler-biology-card", "scheduler-biology-analysis"}, saved_before
     assert planning["policyVersions"]["memoryPriority"] == 1, planning
     assert planning["policyVersions"]["microSessionAllocation"] == 1, planning
-    assert planning["policyVersions"]["essentialWorkClassifier"] == 1, planning
-    assert planning["essentialWorkPolicy"]["policyVersion"] == 1, planning
+    assert planning["policyVersions"]["essentialWorkClassifier"] == 2, planning
+    assert planning["essentialWorkPolicy"]["policyVersion"] == 2, planning
     assert planning["essentialWorkPolicy"]["counts"]["total"] == 2, planning
     analysis_item = next(item for item in saved_before[0]["items"] if item["targetId"] == "scheduler-biology-analysis")
     assert analysis_item["decisionInputs"]["model"] == "memory-priority", analysis_item
@@ -862,7 +1134,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     # A page reload must restore the in-flight session from account-owned storage.
     await page.reload()
     await assert_ready(page, account_id)
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     runner_text = await page.locator("#schedulerRunner").inner_text()
     assert "first-pass" in runner_text, runner_text
@@ -875,6 +1147,11 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.locator("#flashcard").click()
     await page.locator("#gradeEasyBtn").wait_for(state="visible", timeout=10_000)
     await page.locator("#gradeEasyBtn").click()
+    # A Scheduler-launched activity is a single bounded item, not the entire
+    # subject queue. The unrelated future analysis must not appear next.
+    await page.wait_for_timeout(400)
+    activity_text = await page.locator("#flashcard").inner_text()
+    assert "Unscheduled future analysis" not in activity_text, activity_text
     await page.wait_for_function(
         """async ({ targetId, sessionId }) => {
           const db = await import("/src/db.js");
@@ -887,7 +1164,8 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         timeout=15_000
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await page.locator("#returnToSchedulerBtn").click()
+    await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
     )
@@ -956,7 +1234,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         timeout=15_000
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
     )
@@ -1047,7 +1325,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("memory-only")

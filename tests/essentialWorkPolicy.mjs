@@ -129,12 +129,51 @@ export async function run() {
     const result = classifyEssentialWorkCandidate({
       id: "assessment-today",
       importance: 4,
-      assessmentDate: "2026-12-16"
+      assessmentDate: "2026-12-16",
+      assessmentDateEvidence: {
+        confirmed: true,
+        sourceType: "learner-confirmed",
+        sourceId: "assessment:biology-mock"
+      }
     }, { now });
     assert.equal(result.essential, true);
     assert.equal(result.source, "high-importance-urgent-deadline");
     assert.equal(result.deadlineState, "today");
     assert.equal(result.deadlineSource, "assessmentDate");
+    assert.deepEqual(result.deadlineEvidence, {
+      confirmed: true,
+      sourceType: "learner-confirmed",
+      sourceId: "assessment:biology-mock"
+    });
+  });
+
+  check("an unverified assessment date cannot be treated as a confirmed deadline", () => {
+    const result = classifyEssentialWorkCandidate({
+      id: "unverified-assessment",
+      importance: 5,
+      assessmentDate: "2026-12-16"
+    }, { now });
+    assert.equal(result.essential, false);
+    assert.equal(result.deadlineState, "unknown");
+    assert.equal(result.deadlineSource, null);
+    assert.equal(result.deadlineEvidence, null);
+  });
+
+  check("assessment dates require a valid date-only value and explicit provenance", () => {
+    for (const assessmentDate of ["2026-02-30", "2026-12-16T09:00:00Z", 1797422400000]) {
+      const result = classifyEssentialWorkCandidate({
+        id: "invalid-assessment-" + String(assessmentDate),
+        importance: 5,
+        assessmentDate,
+        assessmentDateEvidence: {
+          confirmed: true,
+          sourceType: "official",
+          sourceId: "exam-board:timetable"
+        }
+      }, { now });
+      assert.equal(result.essential, false);
+      assert.equal(result.deadlineState, "unknown");
+    }
   });
 
   check("future deadlines do not promote work into today's essential floor", () => {
@@ -189,7 +228,12 @@ export async function run() {
       futureObligation: false,
       essentialOverride: "discretionary",
       importance: 5,
-      assessmentDate: "2026-12-16"
+      assessmentDate: "2026-12-16",
+      assessmentDateEvidence: {
+        confirmed: true,
+        sourceType: "official",
+        sourceId: "exam-board:timetable-2027"
+      }
     }, { now });
     assert.equal(promoted.essential, true);
     assert.equal(promoted.source, "learner-override");

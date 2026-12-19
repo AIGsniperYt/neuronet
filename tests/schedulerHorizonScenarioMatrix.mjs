@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { buildSchedulerAvailabilitySnapshot } from "../src/tools/schedulerAvailabilityPolicy.js";
 import { placeSchedulerSessionsInAvailability } from "../src/tools/schedulerSessionPlacementPolicy.js";
 import { buildSchedulerHorizonDayPlans } from "../src/tools/schedulerHorizonPlanningPolicy.js";
+import { buildMixedLearningSessionPlan } from "../src/tools/mixedLearningSessionPolicy.js";
 
 const minute = 60_000;
 
@@ -368,6 +369,233 @@ export async function run() {
     assert.equal(result.deferred.length, 1);
     assert.equal(result.deferred[0].dateKey, "2026-12-14");
     assert.equal(result.deferred[0].reason, "no-contiguous-window-long-enough");
+    assertGlobalInvariants(result, snapshot);
+  });
+
+  check("seven-day mixed-learning planning recalculates against irregular weekday/weekend capacity without duplicate assignment", () => {
+    const snapshot = buildSchedulerAvailabilitySnapshot({
+      availability: {
+        timeZone: "Europe/London",
+        weeklyWindows: [
+          { id: "sat-short", weekday: 6, startTime: "09:00", endTime: "09:20" },
+          { id: "sun-minimal", weekday: 0, startTime: "09:00", endTime: "09:10" },
+          { id: "mon-medium", weekday: 1, startTime: "09:00", endTime: "09:40" },
+          { id: "tue-long", weekday: 2, startTime: "09:00", endTime: "10:00" },
+          { id: "wed-short", weekday: 3, startTime: "09:00", endTime: "09:20" },
+          { id: "fri-medium", weekday: 5, startTime: "09:00", endTime: "09:50" }
+        ],
+        fixedEvents: []
+      },
+      startDateKey: "2026-12-19", // Saturday through Friday
+      horizonDays: 7
+    });
+    const candidates = [
+      { id: "week-card-a", kind: "flashcard", estimatedDurationMs: 15 * minute, priorityScore: 0.95, selectionReason: "High-priority retrieval." },
+      { id: "week-card-b", kind: "flashcard", estimatedDurationMs: 20 * minute, priorityScore: 0.90, selectionReason: "Due retrieval." },
+      { id: "week-card-c", kind: "flashcard", estimatedDurationMs: 25 * minute, priorityScore: 0.85, selectionReason: "Weak retrieval." },
+      { id: "week-card-d", kind: "flashcard", estimatedDurationMs: 30 * minute, priorityScore: 0.80, selectionReason: "Maintenance retrieval." },
+      { id: "week-card-e", kind: "flashcard", estimatedDurationMs: 35 * minute, priorityScore: 0.75, selectionReason: "New consolidation." }
+    ];
+    const result = buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-18",
+      days: snapshot.days,
+      buildDayPlan: ({ day, excludedItemIds }) => {
+        const dayAvailableMs = Math.max(0, Number(day.hardAvailableMs) || 0);
+        const availableCandidates = candidates.filter((candidate) =>
+          !excludedItemIds.includes("memory:" + candidate.id)
+        );
+        const plan = buildMixedLearningSessionPlan({
+          memoryCandidates: availableCandidates,
+          selfReportedAvailableMs: dayAvailableMs,
+          sessionTargetMs: dayAvailableMs,
+          maxContinuousStudyMs: dayAvailableMs || null,
+          includeOptionalStretch: false,
+          todayKey: day.dateKey,
+          now: Date.parse(day.dateKey + "T23:00:00Z")
+        });
+        return {
+          ...plan,
+          reportedAvailableMs: dayAvailableMs,
+          availabilityUsedMs: dayAvailableMs
+        };
+      },
+      placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
+        sessions,
+        availabilityDay: day,
+        timeZone: snapshot.timeZone
+      })
+    });
+
+    assert.equal(result.daySummaries.length, 7);
+    assert.deepEqual(result.daySummaries.map((day) => day.dateKey), [
+      "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22",
+      "2026-12-23", "2026-12-24", "2026-12-25"
+    ]);
+    const byDate = new Map(result.dayPlans.map(({ day, dayPlan }) => [day.dateKey, dayPlan]));
+    assert.ok((byDate.get("2026-12-19")?.reportedAvailableMs || 0) > 0);
+    assert.equal(byDate.get("2026-12-20")?.reportedAvailableMs, 10 * minute);
+    assert.equal(snapshot.days.find((day) => day.dateKey === "2026-12-24")?.hardAvailableMs, 0);
+    assert.equal(result.daySummaries.find((day) => day.dateKey === "2026-12-24")?.status, "no-permitted-time");
+    assert.ok((byDate.get("2026-12-22")?.reportedAvailableMs || 0) >
+      (byDate.get("2026-12-19")?.reportedAvailableMs || 0));
+
+    for (const { day, dayPlan } of result.dayPlans) {
+      const selectedMs = Number(dayPlan.estimatedStudyMs) || 0;
+      assert.ok(selectedMs <= day.hardAvailableMs,
+        day.dateKey + " selected " + selectedMs + "ms for " + day.hardAvailableMs + "ms of availability");
+      assert.ok(Number(dayPlan.reportedAvailableMs) === day.hardAvailableMs);
+      assert.ok(Number(dayPlan.availabilityUsedMs) === day.hardAvailableMs);
+    }
+    assertGlobalInvariants(result, snapshot);
+    assert.equal(new Set(result.assignedItemIds).size, result.assignedItemIds.length);
+    assert.ok(result.assignedItemIds.length > 0, "the week should place eligible work where capacity exists");
+    assert.ok(result.daySummaries.find((day) => day.dateKey === "2026-12-20").placedSessionCount === 0,
+      "a 10-minute window must not receive a longer finite session");
+    assert.ok(result.daySummaries.find((day) => day.dateKey === "2026-12-24").placedSessionCount === 0,
+      "a day without a declared window must not receive guessed work");
+  });
+
+  check("future Memory reviews enter only on their due local date and are not duplicated across the horizon", () => {
+    const snapshot = buildSchedulerAvailabilitySnapshot({
+      availability: {
+        timeZone: "Europe/London",
+        weeklyWindows: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          id: "daily-" + weekday,
+          weekday,
+          startTime: "09:00",
+          endTime: "10:00"
+        })),
+        fixedEvents: []
+      },
+      startDateKey: "2026-12-19",
+      horizonDays: 7
+    });
+    const cards = [
+      {
+        id: "future-review-sun",
+        deck: "Biology",
+        priority: 4,
+        meta: { nextReview: Date.parse("2026-12-20T12:00:00Z"), reviewCount: 2, U: 0.6, recentGrades: ["easy"] }
+      },
+      {
+        id: "future-review-tue",
+        deck: "Biology",
+        priority: 3,
+        meta: { nextReview: Date.parse("2026-12-22T12:00:00Z"), reviewCount: 1, U: 0.7, recentGrades: ["kinda"] }
+      },
+      {
+        id: "future-review-thu",
+        deck: "Biology",
+        priority: 5,
+        meta: { nextReview: Date.parse("2026-12-24T12:00:00Z"), reviewCount: 3, U: 0.5, recentGrades: ["easy"] }
+      }
+    ];
+    const durationEstimateByItemId = Object.fromEntries(cards.map((card) => [card.id, 5 * minute]));
+    const result = buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-18",
+      days: snapshot.days,
+      buildDayPlan: ({ day, excludedItemIds }) => {
+        const dayCards = cards.filter((card) => !excludedItemIds.includes("memory:" + card.id));
+        return buildMixedLearningSessionPlan({
+          memoryCards: dayCards,
+          allMemoryCards: dayCards,
+          memoryDurationEstimateByItemId: durationEstimateByItemId,
+          selfReportedAvailableMs: day.hardAvailableMs,
+          sessionTargetMs: 25 * minute,
+          maxContinuousStudyMs: 25 * minute,
+          includeOptionalStretch: false,
+          todayKey: day.dateKey,
+          now: Date.parse(day.dateKey + "T23:59:59Z")
+        });
+      },
+      placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
+        sessions,
+        availabilityDay: day,
+        timeZone: snapshot.timeZone
+      })
+    });
+
+    const byDate = new Map(result.dayPlans.map(({ day, dayPlan }) => [
+      day.dateKey,
+      dayPlan.candidateCounts.memory
+    ]));
+    assert.deepEqual(
+      [...byDate.entries()],
+      [
+        ["2026-12-19", 0],
+        ["2026-12-20", 1],
+        ["2026-12-21", 0],
+        ["2026-12-22", 1],
+        ["2026-12-23", 0],
+        ["2026-12-24", 1],
+        ["2026-12-25", 0]
+      ]
+    );
+    assert.deepEqual(result.assignedItemIds, [
+      "memory:future-review-sun",
+      "memory:future-review-thu",
+      "memory:future-review-tue"
+    ]);
+    assert.equal(result.entries.length, 3);
+    assertGlobalInvariants(result, snapshot);
+  });
+
+  check("competing due Memory reviews consume only today's capacity and the remainder re-enters tomorrow", () => {
+    const snapshot = buildSchedulerAvailabilitySnapshot({
+      availability: {
+        timeZone: "Europe/London",
+        weeklyWindows: [
+          { id: "sun-ten", weekday: 0, startTime: "09:00", endTime: "09:10" },
+          { id: "mon-ten", weekday: 1, startTime: "09:00", endTime: "09:10" },
+          { id: "tue-ten", weekday: 2, startTime: "09:00", endTime: "09:10" }
+        ],
+        fixedEvents: []
+      },
+      startDateKey: "2026-12-19",
+      horizonDays: 7
+    });
+    const dueAt = Date.parse("2026-12-20T12:00:00Z");
+    const cards = [
+      { id: "competing-review-a", priority: 5, meta: { nextReview: dueAt, reviewCount: 2, U: 0.8, recentGrades: ["kinda"] } },
+      { id: "competing-review-b", priority: 4, meta: { nextReview: dueAt, reviewCount: 1, U: 0.7, recentGrades: ["didnt_know"] } },
+      { id: "competing-review-c", priority: 3, meta: { nextReview: dueAt, reviewCount: 3, U: 0.6, recentGrades: ["easy"] } }
+    ];
+    const memoryDurationEstimateByItemId = Object.fromEntries(cards.map((card) => [card.id, 5 * minute]));
+    const result = buildSchedulerHorizonDayPlans({
+      todayDateKey: "2026-12-18",
+      days: snapshot.days,
+      buildDayPlan: ({ day, excludedItemIds }) => {
+        const dayCards = cards.filter((card) => !excludedItemIds.includes("memory:" + card.id));
+        return buildMixedLearningSessionPlan({
+          memoryCards: dayCards,
+          allMemoryCards: dayCards,
+          memoryDurationEstimateByItemId,
+          selfReportedAvailableMs: day.hardAvailableMs,
+          sessionTargetMs: day.hardAvailableMs,
+          maxContinuousStudyMs: day.hardAvailableMs,
+          includeOptionalStretch: false,
+          todayKey: day.dateKey,
+          now: Date.parse(day.dateKey + "T23:59:59Z")
+        });
+      },
+      placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
+        sessions,
+        availabilityDay: day,
+        timeZone: snapshot.timeZone
+      })
+    });
+
+    const summaries = new Map(result.daySummaries.map((day) => [day.dateKey, day]));
+    const plans = new Map(result.dayPlans.map(({ day, dayPlan }) => [day.dateKey, dayPlan]));
+    assert.equal(summaries.get("2026-12-20")?.placedSessionCount > 0, true);
+    assert.equal(plans.get("2026-12-20")?.scheduledByActivity.memory, 2);
+    assert.equal(summaries.get("2026-12-21")?.placedSessionCount > 0, true);
+    assert.equal(plans.get("2026-12-21")?.scheduledByActivity.memory, 1);
+    assert.equal(summaries.get("2026-12-22")?.placedSessionCount, 0);
+    assert.equal(plans.get("2026-12-22")?.scheduledByActivity.memory, 0);
+    assert.equal(result.assignedItemIds.length, 3);
+    assert.equal(new Set(result.assignedItemIds).size, 3);
+    assert.ok(result.entries.every((entry) => entry.session.estimatedStudyMs <= 10 * minute));
     assertGlobalInvariants(result, snapshot);
   });
 

@@ -2,6 +2,7 @@
   <div id="memoryHeader">
     <h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1>
     <div id="memoryControls">
+      <button id="returnToSchedulerBtn" class="memory-btn" type="button" hidden>Back to Scheduler</button>
       <button id="quickAddHeaderBtn" class="memory-btn" title="Add a card without leaving this view">+ Card</button>
       <button id="backToDecksBtn" class="memory-btn" style="display: none;">Back to Decks</button>
       <button id="newSessionBtn" class="memory-btn" style="display: none;">New Session</button>
@@ -122,6 +123,11 @@
                     <label for="deckCardTags">Tags <span class="quick-add-optional">optional</span></label>
                     <input id="deckCardTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
                     <div id="deckCardTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="cardTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+                    <select id="cardTopicIds" class="builder-select" multiple size="4" aria-describedby="cardTopicHint"></select>
+                    <small id="cardTopicHint" data-topic-association-hint>Select Topics to connect this card to the curriculum.</small>
                   </div>
                 </div>
                 <div class="builder-sticky-actions">
@@ -270,6 +276,11 @@
               <label for="quickAddTags">Tags <span class="quick-add-optional">optional</span></label>
               <input id="quickAddTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
               <div id="quickAddTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
+            </div>
+            <div class="form-group">
+              <label for="quickAddTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+              <select id="quickAddTopicIds" class="builder-select" multiple size="3" aria-describedby="quickAddTopicHint"></select>
+              <small id="quickAddTopicHint" data-topic-association-hint>Connect this card to one or more Topics.</small>
             </div>
           </div>
           <div class="quick-add-footer">

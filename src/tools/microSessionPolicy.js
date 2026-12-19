@@ -201,6 +201,7 @@ export function buildMicroSessionPlan({
 
     sessionItems.push({
       id: String(item.id),
+      sourceId: item.sourceId == null ? null : String(item.sourceId),
       activity: String(item.activity || (String(item.id).startsWith("exam-question:") ? "exam-question" : "memory")),
       kind: String(item.kind || "learning-item"),
       estimatedDurationMs: duration,

@@ -1,0 +1,262 @@
+from __future__ import annotations
+
+from playwright.async_api import async_playwright
+
+from account_lifecycle import (
+    BackendMock,
+    TOKEN_A,
+    assert_ready,
+    configure_context,
+    seed_account,
+    start_static_server,
+    open_tool,
+)
+
+async def open_scheduler(page):
+    await open_tool(page, "scheduler")
+    assessment_panel = page.locator("#schedulerAssessmentPanel")
+    if not await assessment_panel.evaluate("(node) => node.open"):
+        await page.locator("#schedulerAssessmentPanel > summary").click()
+
+
+
+async def test_topic_revision_workflow(browser, base_url):
+    account_id = "browser-e2e-topic-revision"
+    backend = BackendMock({
+        TOKEN_A: {
+            "id": account_id,
+            "email": "topic-revision@example.test",
+            "name": "Topic Revision Test",
+            "picture": ""
+        }
+    })
+    context = await browser.new_context()
+    await configure_context(context, backend)
+    page = await context.new_page()
+    browser_errors = []
+    page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+    await seed_account(page, base_url, account_id, TOKEN_A)
+    await page.goto(base_url + "/")
+    await assert_ready(page, account_id)
+    subject_id = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          return subject.id;
+        }"""
+    )
+
+    await open_scheduler(page)
+    await page.locator("#schedulerOverviewPanel").wait_for(state="visible", timeout=15_000)
+    assert await page.locator("#schedulerPlanningControls").evaluate("(node) => !node.open")
+    assert await page.locator("#schedulerTopicRecommendations").evaluate(
+        "(node) => Boolean(node.closest('#schedulerOverviewPanel'))"
+    )
+    await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerSubject").select_option(subject_id)
+    await page.locator("#schedulerTopicTitle").fill("Membrane transport")
+    await page.locator("#schedulerTopicWeakness").check()
+    await page.locator("#schedulerTopicAdd").click()
+    await page.locator("#schedulerTopicList").get_by_text("Membrane transport").wait_for(
+        state="visible", timeout=15_000
+    )
+    # Cross-subject suggestions must remain useful even with no management
+    # subject selected, as they live on the default control-room overview.
+    await page.locator("#schedulerSubject").select_option("")
+    await page.locator("#schedulerTopicRecommendations").get_by_text("Membrane transport").wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator("#schedulerSubject").select_option(subject_id)
+    await page.locator("#schedulerPlanningControls > summary").click()
+    assert await page.locator("#schedulerTopicIds input[type='checkbox']").count() >= 1
+
+    topic = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllTopics()).find((row) => row.title === "Membrane transport");
+        }"""
+    )
+    assert topic and topic["subjectId"] == subject_id and topic["weakness"] is True, topic
+
+    await page.locator('#schedulerTopicList [data-action="topic-priority-up"]').click()
+    await page.locator('#schedulerTopicList [data-action="toggle-topic-weakness"]').click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const row = (await db.getAllTopics()).find((item) => item.title === "Membrane transport");
+          return row?.priority === 5 && row?.weakness === false;
+        }""",
+        timeout=15_000
+    )
+
+    await page.locator('#schedulerTopicList [data-action="record-topic-revision"]').click()
+    await page.wait_for_function(
+        """async (topicId) => {
+          const db = await import("/src/db.js");
+          const events = await db.getAllTopicRevisionEvents();
+          return events.length === 1 && events[0].topicId === topicId;
+        }""",
+        arg=topic["id"],
+        timeout=15_000
+    )
+    history = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return {
+            topics: await db.getAllTopics(),
+            events: await db.getAllTopicRevisionEvents(),
+            outbox: await db.getSyncOutbox(100)
+          };
+        }"""
+    )
+    assert len(history["events"]) == 1, history
+    assert history["events"][0]["provenance"] == "self-reported", history
+    assert any(row["collection"] == "topicRevisionEvents" for row in history["outbox"]), history
+    assert "Revision recorded" in await page.locator("#schedulerStatus").inner_text()
+
+    assessment_date = await page.evaluate(
+        """() => {
+          const date = new Date();
+          date.setDate(date.getDate() + 1);
+          return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+        }"""
+    )
+    await page.locator("#schedulerAssessmentTitle").fill("Biology mock")
+    await page.locator("#schedulerAssessmentDate").fill(assessment_date)
+    await page.locator("#schedulerAssessmentTopics").select_option(topic["id"])
+    await page.locator("#schedulerAssessmentSave").click()
+    await page.wait_for_function(
+        """async (topicId) => {
+          const db = await import("/src/db.js");
+          const assessments = await db.getAllAssessments();
+          return assessments.length === 1 && assessments[0].topicIds.includes(topicId);
+        }""",
+        arg=topic["id"],
+        timeout=15_000
+    )
+    await page.locator("#schedulerTopicRecommendations").get_by_text("Biology mock").wait_for(
+        state="visible", timeout=15_000
+    )
+    assessment_history = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return await db.getAllAssessments();
+        }"""
+    )
+    assert len(assessment_history) == 1, assessment_history
+    assert assessment_history[0]["topicIds"] == [topic["id"]], assessment_history
+
+    # The same canonical Topic must be selectable from both existing Memory
+    # capture paths; no second curriculum taxonomy is introduced.
+    subject_key = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSubjects()).find((row) => row.id === subjectId)?.key || "";
+        }""",
+        subject_id,
+    )
+    await open_tool(page, "memory")
+    await page.locator("#quickAddHeaderBtn").click()
+    # The header click starts an async modal setup (fresh Topic/subject read and
+    # deck-option population). Wait until the sheet is actually interactive.
+    await page.locator("#quickAddModal").wait_for(state="visible", timeout=15_000)
+    await page.locator("#quickAddDeckInput").fill(subject_key + " / Topic association acceptance")
+    await page.locator("#quickAddDeckInput").dispatch_event("change")
+    quick_add_state = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const select = document.querySelector("#quickAddTopicIds");
+          return {
+            deckValue: document.querySelector("#quickAddDeckInput")?.value || "",
+            hint: document.querySelector("#quickAddTopicHint")?.textContent || "",
+            disabled: Boolean(select?.disabled),
+            options: Array.from(select?.options || []).map((option) => ({
+              value: option.value, label: option.textContent
+            })),
+            subjects: (await db.getAllSubjects()).map((row) => ({ id: row.id, key: row.key, name: row.name })),
+            topics: (await db.getAllTopics()).map((row) => ({ id: row.id, subjectId: row.subjectId, title: row.title }))
+          };
+        }"""
+    )
+    quick_add_topics = quick_add_state["options"]
+    assert any(option["value"] == topic["id"] for option in quick_add_topics), quick_add_state
+    await page.locator("#quickAddTopicIds").select_option(topic["id"])
+    assert await page.locator("#quickAddTopicIds option:checked").get_attribute("value") == topic["id"]
+
+    await page.locator("#closeQuickAddBtn").click()
+    await page.locator("#createDeckBtn").click()
+    await page.locator("#deckBuilderModal").wait_for(state="visible", timeout=15_000)
+    await page.locator("#deckSubjectInput").fill(subject_key)
+    await page.locator("#deckNameInput").fill("Topic association acceptance")
+    await page.locator("#nextToDeckBtn").click()
+    await page.locator("#cardTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    deck_topics = await page.locator("#cardTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in deck_topics), deck_topics
+    await page.locator("#cardTopicIds").select_option(topic["id"])
+    assert await page.locator("#cardTopicIds option:checked").get_attribute("value") == topic["id"]
+    await page.locator("#closeDeckBuilderBtn").click()
+
+    await open_tool(page, "exam")
+    await page.locator("#eqAddQuestion").click()
+    await page.locator("#eqSubject").select_option(subject_id)
+    await page.locator("#eqSubject").dispatch_event("change")
+    await page.locator("#eqTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    exam_topics = await page.locator("#eqTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in exam_topics), exam_topics
+    await page.locator("#eqTopicIds").select_option(topic["id"])
+    await page.locator("[data-add-part]").click()
+    await page.locator("#eqParts [data-part-topics] option").first.wait_for(state="attached", timeout=15_000)
+    await page.locator("#eqParts [data-part-topics]").select_option(topic["id"])
+    assert await page.locator("#eqParts [data-part-topics] option:checked").get_attribute("value") == topic["id"]
+    await page.locator("#eqEditor > .eq-editor-heading [data-cancel-editor]").click()
+
+    await page.locator("#eqSubjectFilter").select_option(subject_id)
+    await page.locator("#eqPracticePanel > summary").click()
+    await page.locator("#eqScopeTopics option").first.wait_for(state="attached", timeout=15_000)
+    await page.locator("#eqScopeTopics").select_option(topic["id"])
+    assert await page.locator("#eqScopeTopics option:checked").get_attribute("value") == topic["id"]
+
+    await page.reload()
+    await assert_ready(page, account_id)
+    await open_scheduler(page)
+    await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
+    await page.locator("#schedulerSubject").select_option(subject_id)
+    await page.wait_for_function(
+        """() => document.querySelector("#schedulerTopicList")?.innerText.includes("1 self-reported revision session(s) across 1 day(s)")""",
+        timeout=15_000
+    )
+    await page.locator("#schedulerAssessmentList").get_by_text("Biology mock").wait_for(
+        state="visible", timeout=15_000
+    )
+    assert "Topics assessed: Membrane transport" in await page.locator("#schedulerAssessmentList").inner_text()
+    assert "Biology mock" in await page.locator("#schedulerTopicRecommendations").inner_text()
+    assert not browser_errors, browser_errors
+
+    print("PASS: learner creates a subject topic, adjusts priority/weakness and records off-app revision with one action")
+    print("PASS: confirmed assessment dates map to Topics and raise their explainable revisit priority")
+    print("PASS: topic and self-reported revision event persist across reload and enter the sync outbox")
+    await context.close()
+
+
+async def main():
+    async with async_playwright() as playwright:
+        server, base_url = start_static_server()
+        try:
+            browser = await playwright.chromium.launch(headless=True)
+            try:
+                await test_topic_revision_workflow(browser, base_url)
+            finally:
+                await browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+if __name__ == "__main__":
+    import asyncio
+    asyncio.run(main())

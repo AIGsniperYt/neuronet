@@ -134,13 +134,23 @@ export async function run() {
     assert.ok(result.reasons.some((reason) => /not enough observed days/.test(reason)));
   });
 
-  check("optional stretch is withheld when readiness is reported as low", () => {
+  check("low readiness reduces today's target but never lowers the essential floor", () => {
     const result = resolveDailyWorkloadEnvelope({
       capacityBudget,
       readiness: "low",
-      candidates: [candidate("work", 12 * minute)]
+      candidates: [
+        candidate("essential", 2 * minute, { essential: true }),
+        candidate("optional", 12 * minute)
+      ]
     });
+    assert.equal(result.capacityAnchorMs, 8 * minute);
+    assert.equal(result.capacityTargetBeforeReadinessMs, 8.4 * minute);
+    assert.equal(result.readinessTargetFactor, 0.8);
+    assert.equal(result.readinessAdjustedCapacityTargetMs, Math.round(6.72 * minute));
+    assert.equal(result.essentialFloorMs, 2 * minute);
+    assert.equal(result.recommendedTargetMs, Math.round(6.72 * minute));
     assert.equal(result.optionalStretchMs, 0);
+    assert.ok(result.reasons.some((reason) => /scales the discretionary target to 80%/.test(reason)));
     assert.ok(result.reasons.some((reason) => /readiness is low/.test(reason)));
   });
 
@@ -255,6 +265,11 @@ export async function run() {
       candidates: [],
       settings: { maximumStretchCapacityRatio: 2 }
     }), /between zero and one/);
+    assert.throws(() => resolveDailyWorkloadEnvelope({
+      capacityBudget,
+      candidates: [],
+      settings: { lowReadinessTargetFactor: 0 }
+    }), /above zero and at most one/);
   });
 
   console.log("\nDaily workload envelope tests: " + passed + " passed, " + failed + " failed.");

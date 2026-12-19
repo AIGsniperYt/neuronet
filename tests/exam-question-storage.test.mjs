@@ -24,10 +24,19 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 26);
+assert.equal(db.DB_VERSION, 32);
 
 test.before(async () => {
   await db.initDB();
+  await db.clearTopicData();
+  await db.clearSubjects();
+  await db.addSubjects([
+    { id: "biology", key: "Biology", name: "Biology", level: "", order: 0 },
+    { id: "physics", key: "Physics", name: "Physics", level: "", order: 1 }
+  ]);
+  await db.saveTopic({ id: "membranes", subjectId: "biology", title: "Membranes" });
+  await db.saveTopic({ id: "transport-new", subjectId: "biology", title: "Transport" });
+  await db.saveTopic({ id: "physics-waves", subjectId: "physics", title: "Waves" });
 });
 
 function question(overrides = {}) {
@@ -37,7 +46,7 @@ function question(overrides = {}) {
     markScheme: "Uses ATP; moves against the concentration gradient.",
     totalMarks: 3,
     parts: [
-      { id: "a", label: "(a)", prompt: "Define active transport.", marks: 1, markScheme: "Movement against a gradient." },
+      { id: "a", label: "(a)", prompt: "Define active transport.", marks: 1, markScheme: "Movement against a gradient.", topicIds: ["membranes"] },
       { id: "b", label: "(b)", prompt: "Explain the role of ATP.", marks: 2, markScheme: "ATP supplies energy." }
     ],
     context: {
@@ -90,7 +99,7 @@ function attempt({
     awardedMarks,
     availableMarks: 3,
     parts: [
-      { partId: "a", awardedMarks: 1, availableMarks: 1, skillIds: ["recall"] },
+      { partId: "a", awardedMarks: 1, availableMarks: 1, skillIds: ["recall"], topicIds: ["membranes"] },
       { partId: "b", awardedMarks: awardedMarks - 1, availableMarks: 2, lostMarkReasons: ["incomplete-explanation"] }
     ],
     markingStatus: "self-marked",
@@ -130,6 +139,8 @@ test("question bank stores canonical content, metadata and a subject index", asy
   assert.equal(saved.prompt, question().prompt);
   assert.equal(saved.markScheme, question().markScheme);
   assert.equal(saved.parts.length, 2);
+  assert.deepEqual(saved.parts[0].topicIds, ["membranes"]);
+  assert.deepEqual(saved.context.topicIds, ["membranes"]);
   assert.equal(saved.context.paperId, "aqa-bio-paper-1");
   assert.deepEqual(saved.contentHistory, []);
 
@@ -142,6 +153,35 @@ test("question bank stores canonical content, metadata and a subject index", asy
     row.collection === "examQuestions" && row.recordId === saved.id && row.type === "upsert"
   ));
   assert.ok(dbEvents.some((event) => event.detail?.type === "upsert-exam-question"));
+});
+
+test("question Topic links must exist in the same subject, including on edits", async () => {
+  await db.clearExamQuestionData();
+  await assert.rejects(db.saveExamQuestion(question({
+    id: "missing-topic-question",
+    context: { ...question().context, topicIds: ["not-a-topic"] }
+  })), /missing Topic/);
+  await assert.rejects(db.saveExamQuestion(question({
+    id: "cross-subject-topic-question",
+    parts: [{ id: "a", label: "(a)", prompt: "Define waves.", marks: 1, topicIds: ["physics-waves"] }],
+    context: { ...question().context, topicIds: [] }
+  })), /belong to its question's subject/);
+
+  const existing = await db.saveExamQuestion(question({
+    id: "editable-topic-question"
+  }));
+  const edited = await db.saveExamQuestion({
+    ...existing,
+    context: { ...existing.context, topicIds: [] },
+    parts: [{ ...existing.parts[0], topicIds: [] }]
+  });
+  assert.deepEqual(edited.context.topicIds, []);
+  assert.deepEqual(edited.parts[0].topicIds, []);
+
+  await assert.rejects(db.saveExamQuestion({
+    ...edited,
+    context: { ...edited.context, topicIds: ["not-a-topic"] }
+  }), /missing Topic/);
 });
 
 test("metadata edits retain the content version while assessment edits create history", async () => {
@@ -192,6 +232,7 @@ test("attempts are atomic, immutable, version-pinned and stored separately from 
   assert.equal(first.evidence.timing.markingDwellMs, 31000);
   assert.equal(first.evidence.timing.plannedDurationMs, 180000);
   assert.equal(first.evidence.parts.length, 2);
+  assert.deepEqual(first.evidence.parts[0].topicIds, ["membranes"]);
   assert.match(first.evidence.responseText, /ATP hydrolysis/);
   assert.match(first.evidence.reviewNotes, /transport protein/);
 
@@ -315,6 +356,18 @@ test("backup replacement validates references and never rewrites an existing att
     }),
     /content version missing/
   );
+  await assert.rejects(
+    db.replaceExamQuestionData({
+      questions: [question({ context: { ...record.context, topicIds: ["missing-topic"] } })]
+    }),
+    /missing Topic/
+  );
+  await assert.rejects(
+    db.replaceExamQuestionData({
+      questions: [question({ context: { ...record.context, subjectId: "physics" } })]
+    }),
+    /must belong to its question's subject/
+  );
 
   const result = await db.replaceExamQuestionData({
     questions: [record],
@@ -332,7 +385,7 @@ test("backup replacement validates references and never rewrites an existing att
       questions: [record],
       attempts: [attempt({ id: historicalAttempt.id, awardedMarks: 1, questionVersion: 1 })]
     }),
-    /conflicts with immutable exam-question attempt/
+    /conflicts with immutable exam-question (?:attempt|event)/
   );
   assert.equal((await db.getExamQuestionAttemptsForQuestion(record.id))[0].outcome.awardedMarks, 2);
 });

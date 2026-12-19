@@ -11,7 +11,15 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
+
+async def open_scheduler(page):
+    await open_tool(page, "scheduler")
+    planning_panel = page.locator("#schedulerPlanningControls")
+    if not await planning_panel.evaluate("(node) => node.open"):
+        await page.locator("#schedulerPlanningControls > summary").click()
+
 
 
 async def test_offscreen_source_change_creates_append_only_replan(browser, base_url):
@@ -55,7 +63,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
 
     # Create a genuine Scheduler revision with the production source projection.
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_scheduler(page)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
@@ -64,10 +72,15 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           const db = await import("/src/db.js");
           const revisions = await db.getAllSchedulerPlanRevisions();
           const revision = revisions[0];
+          const policy = await import("/src/tools/schedulerSourceWatermarkPolicy.js");
+          const watermarkStores = (revision?.sourceWatermarks?.sources || [])
+            .map((item) => item.store);
           return {
             count: revisions.length,
             id: revision?.id || null,
-            watermarkCount: revision?.sourceWatermarks?.sources?.length || 0,
+            watermarkCount: watermarkStores.length,
+            watermarkStores,
+            policyStores: [...policy.SCHEDULER_SOURCE_WATERMARK_STORES],
             taskCount: revision?.sourceWatermarks?.sources
               ?.find((item) => item.store === "tasks")?.recordCount ?? null
           };
@@ -75,11 +88,45 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     )
     assert initial["count"] == 1, initial
     assert initial["id"], initial
-    assert initial["watermarkCount"] == 18, initial
+    assert initial["watermarkCount"] == 19, initial
+    assert sorted(initial["watermarkStores"]) == sorted(initial["policyStores"]), initial
+    assert not ({"learningTargets", "learningTargetLinks", "learningTargetPrerequisites"} &
+                set(initial["watermarkStores"])), initial
     assert initial["taskCount"] == 0, initial
 
+    # A profile save that changes no Scheduler input must not stale the saved plan.
+    # This exercises the actual IndexedDB event/reopen path, not just the pure
+    # watermark comparator.
+    await open_tool(page, "tasks")
+    await expect(page.locator("#tasksTool")).to_be_visible()
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const saved = await db.getLearnerProfile();
+          const profile = saved?.profile && typeof saved.profile === "object"
+            ? saved.profile
+            : {};
+          await db.saveLearnerProfile({
+            ...profile,
+            unrelatedDisplayPreference: "compact",
+            updatedAt: Date.now()
+          });
+        }"""
+    )
+    await open_scheduler(page)
+    await expect(page.locator("#schedulerTool")).to_be_visible()
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=15000)
+    cosmetic = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          return { count: revisions.length, latestId: revisions[0]?.id || null };
+        }"""
+    )
+    assert cosmetic == {"count": 1, "latestId": initial["id"]}, cosmetic
+
     # Leave Scheduler, then mutate the canonical Todo store while its listener is absent.
-    await page.locator('.tool-btn[data-tool="tasks"]').click()
+    await open_tool(page, "tasks")
     await expect(page.locator("#tasksTool")).to_be_visible()
     await page.evaluate(
         """async (subjectId) => {
@@ -100,7 +147,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
 
     # Reopening Scheduler must compare the stored source fingerprint and show
     # the same explicit rebuild prompt as a live db-change event.
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_scheduler(page)
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
@@ -752,6 +799,194 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert deadline_after["previousFingerprint"] == deadline_before["fingerprint"], deadline_after
     assert deadline_after["newestFingerprint"] != deadline_after["previousFingerprint"], deadline_after
     assert "A Todo task, checklist or deadline changed." in deadline_after["newestReasons"], deadline_after
+
+    # Promote the same canonical task to a high-importance due-today obligation,
+    # then clear its deadline. The essential floor must respond to both changes.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the off-screen Todo task to exist.");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          await db.addTask({
+            ...task,
+            importance: 5,
+            dueDate: latest.todayDateKey
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 10;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    due_today = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          return {
+            revisionId: latest.id,
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            taskDueDate: (await db.getAllTasks()).find(
+              (row) => row.id === "created-while-scheduler-closed"
+            )?.dueDate || ""
+          };
+        }"""
+    )
+    assert due_today["essentialUnestimated"] == 1, due_today
+    assert due_today["taskDueDate"], due_today
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the due-today Todo task to exist.");
+          await db.addTask({ ...task, dueDate: "" });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 11;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    cleared = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          return {
+            revisionId: latest.id,
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            taskDueDate: task?.dueDate || "",
+            triggerReasons: (latest.replanTriggers || []).map((item) => item.reason)
+          };
+        }"""
+    )
+    assert cleared["essentialUnestimated"] == 0, cleared
+    assert cleared["taskDueDate"] == "", cleared
+    assert "A Todo task, checklist or deadline changed." in cleared["triggerReasons"], cleared
+
+    # A learner override is also a workload input: it must promote an otherwise
+    # non-urgent task, and a later discretionary override must remove it again.
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the Todo task to exist.");
+          await db.addTask({
+            ...task,
+            importance: 1,
+            dueDate: "",
+            essentialOverride: "essential"
+          });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 12;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    promoted = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          return {
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            essentialOverride: task?.essentialOverride || null
+          };
+        }"""
+    )
+    assert promoted == {"essentialUnestimated": 1, "essentialOverride": "essential"}, promoted
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          if (!task) throw new Error("Expected the explicitly essential Todo task to exist.");
+          await db.addTask({ ...task, essentialOverride: "discretionary" });
+        }"""
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
+    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
+        "A Todo task, checklist or deadline changed."
+    )
+    await page.locator("#schedulerReplanBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions()).length === 13;
+        }""",
+        timeout=30000
+    )
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=8000)
+    demoted = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const revisions = await db.getAllSchedulerPlanRevisions();
+          const latest = revisions.reduce((best, row) =>
+            !best || row.revisionNumber > best.revisionNumber ? row : best, null);
+          const today = latest.dayPlans.find((day) => day.dateKey === latest.todayDateKey);
+          const task = (await db.getAllTasks()).find(
+            (row) => row.id === "created-while-scheduler-closed"
+          );
+          return {
+            essentialUnestimated: today?.candidateCounts?.todoEssentialUnestimated ?? null,
+            essentialOverride: task?.essentialOverride || null
+          };
+        }"""
+    )
+    assert demoted == {"essentialUnestimated": 0, "essentialOverride": "discretionary"}, demoted
+    print("PASS: learner workload overrides promote and remove a Todo task from the essential floor through explicit replanning")
+
+    print("PASS: a due-today essential Todo obligation enters the floor and is removed when its deadline is cleared")
 
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error]
