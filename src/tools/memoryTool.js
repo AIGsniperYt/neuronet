@@ -1491,7 +1491,7 @@ export async function initMemoryTool(deps, context = {}) {
     formDialog.setAttribute("aria-labelledby", "memoryMistakeTitle");
     formDialog.style.cssText = "position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 28px));max-width:360px;max-height:min(72vh,520px);overflow:auto;border:1px solid var(--glass-border);border-radius:14px;background:var(--bg-2);color:var(--text-main);padding:16px;box-shadow:0 18px 60px rgba(0,0,0,.42)";
     const options = Object.keys(LOST_MARK_REASON_CODES).map((code) =>
-      '<label class="memory-error-code"><input type="checkbox" name="reason" value="' + code + '"><span>' + code + '</span></label>'
+      '<label class="memory-error-code"><input type="checkbox" name="reason" value="' + code + '" aria-label="' + escapeHtml(LOST_MARK_REASON_CODES[code]) + '"><span>' + code + '</span></label>'
     ).join("");
     const definitions = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
       '<tr><th scope="row">' + code + '</th><td>' + escapeHtml(label) + '</td></tr>'
