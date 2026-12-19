@@ -454,7 +454,7 @@ async function fetchUser() {
 
 
 const ONBOARDING_SAMPLE_TOOLS=["tasks","memory","exam","scheduler"];
-const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v1";
+const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v2";
 let onboardingController=null,demoReturnDatabaseName="",demoPreviousAccountReady=false;
 async function seedOnboardingDemoWorkspace(){
   let previouslySeeded=false;
@@ -463,19 +463,51 @@ async function seedOnboardingDemoWorkspace(){
   if(previouslySeeded&&existingData)return;
   // A crash during first seeding must not leave a half-populated example.
   if(existingData){await deleteOnboardingDemoWorkspace();await initDB("neuronet-onboarding-demo-v1");DB_READY=true;}
-  const subject=await addSubject({name:"Biology",level:"A-level"});
-  const deck=await addDeck({name:"Cell membranes",subject:subject.key,subjectId:subject.id,parentId:null});
+  const biology=await addSubject({name:"Biology",level:"A-level"});
+  const chemistry=await addSubject({name:"Chemistry",level:"A-level"});
+  const biologyTopics=[
+    ["Biological molecules","Carbohydrates, lipids, proteins, water and inorganic ions; their structures and biological roles."],
+    ["Nucleic acids and DNA replication","DNA and RNA structure, nucleotide pairing, semi-conservative replication and ATP."],
+    ["Enzymes","Enzyme action, factors affecting rate, inhibition and required practical investigations."],
+    ["Cell structure","Eukaryotic and prokaryotic cells, organelles, microscopy and cell fractionation."],
+    ["Cell membranes and transport","Membrane structure, diffusion, facilitated diffusion, osmosis, active transport and co-transport."],
+    ["Cell recognition and the immune system","Antigens, antibodies, phagocytosis, T cells, B cells and vaccination."],
+    ["Exchange surfaces","Surface area, gradients and adaptations for efficient exchange."],
+    ["Gas exchange","Mammalian gas exchange surfaces, ventilation and exchange in insects and fish."],
+    ["Digestion and absorption","Digestive enzymes, absorption in the ileum and transport of digested products."]
+  ];
+  const chemistryTopics=[
+    ["Atomic structure","Subatomic particles, isotopes, mass spectrometry and electron configuration."],
+    ["Amount of substance","The mole, Avogadro constant, reacting masses, gas volumes and concentration."],
+    ["Bonding and structure","Ionic, covalent and metallic bonding; shapes, polarity and intermolecular forces."],
+    ["Energetics","Enthalpy changes, calorimetry, Hess cycles and bond enthalpies."],
+    ["Kinetics","Rates of reaction, collision theory, Maxwell–Boltzmann distributions and catalysts."],
+    ["Chemical equilibrium","Dynamic equilibrium, equilibrium constants and the effect of changing conditions."],
+    ["Oxidation, reduction and redox equations","Oxidation states, electron transfer and balancing redox equations."],
+    ["Periodic table and periodicity","Periodicity in properties and trends across Period 3."],
+    ["Group 2: alkaline earth metals","Reactions, trends in solubility and thermal stability of Group 2 compounds."],
+    ["Group 7: the halogens","Trends in physical properties, displacement reactions and halide tests."],
+    ["Introduction to organic chemistry","Formulae, nomenclature, isomerism, reaction mechanisms and functional groups."],
+    ["Alkanes","Structure, combustion, free-radical substitution and uses of alkanes."]
+  ];
+  for(const [order,[title,description]] of biologyTopics.entries()){
+    await saveTopic({id:"onboarding-demo-bio-"+String(order+1).padStart(2,"0"),subjectId:biology.id,title,description,priority:3,order});
+  }
+  for(const [order,[title,description]] of chemistryTopics.entries()){
+    await saveTopic({id:"onboarding-demo-chem-"+String(order+1).padStart(2,"0"),subjectId:chemistry.id,title,description,priority:3,order});
+  }
+  const deck=await addDeck({name:"Cell membranes",subject:biology.key,subjectId:biology.id,parentId:null});
   await addCards([
-    {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Osmosis","Cell membranes"]},
-    {id:"onboarding-demo-active-transport",front:"Why does active transport require energy?",back:"It moves substances against their concentration gradient, so energy from ATP is required to drive the transport proteins.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Active transport","Cell membranes"]},
-    {id:"onboarding-demo-diffusion",front:"What determines the net direction of diffusion?",back:"Particles move randomly in both directions, but the net movement is from higher to lower concentration.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Diffusion","Cell membranes"]}
+    {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Osmosis","Cell membranes"],topicIds:["onboarding-demo-bio-05"]},
+    {id:"onboarding-demo-active-transport",front:"Why does active transport require energy?",back:"It moves substances against their concentration gradient, so energy from ATP is required to drive the transport proteins.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Active transport","Cell membranes"],topicIds:["onboarding-demo-bio-05"]},
+    {id:"onboarding-demo-diffusion",front:"What determines the net direction of diffusion?",back:"Particles move randomly in both directions, but the net movement is from higher to lower concentration.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Diffusion","Cell membranes"],topicIds:["onboarding-demo-bio-05"]}
   ]);
-  await addTask({id:"onboarding-demo-task",title:"Explain osmosis without looking at the definition",notes:"Try to reconstruct the definition, then check the Memory deck.",subject:subject.key,subjectId:subject.id,dueDate:"",done:false});
+  await addTask({id:"onboarding-demo-task",title:"Explain osmosis without looking at the definition",notes:"Try to reconstruct the definition, then check the Memory deck.",subject:biology.key,subjectId:biology.id,dueDate:"",done:false});
   await saveExamQuestion({
     id:"onboarding-demo-exam-question",
     prompt:"Explain how osmosis can cause a plant cell to become turgid.",
     markScheme:"Award up to four marks for: water enters by osmosis; water moves down a water-potential gradient; the cell vacuole expands; the contents press against the cell wall and create turgor.",
-    totalMarks:4,context:{subjectId:subject.id,qualification:"A-level",examBoard:"AQA",topicIds:[],skillIds:[]},
+    totalMarks:4,context:{subjectId:biology.id,qualification:"A-level",examBoard:"AQA",topicIds:["onboarding-demo-bio-05"],skillIds:[]},
     tags:["Osmosis","Plant cells"],captureExposure:"unknown"
   });
   for(const id of ONBOARDING_SAMPLE_TOOLS)await pinTool(id);
