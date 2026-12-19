@@ -510,6 +510,14 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqAwardedMarks").fill("2")
     await page.locator("#eqMarkingSource").select_option("official-mark-scheme")
     await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
+    reason_code_inputs = page.locator("#eqAttemptForm [data-attempt-reason-code]")
+    await expect(reason_code_inputs).to_have_count(7)
+    reason_letters = await page.locator("#eqAttemptForm .eq-lost-reason-pill span").all_inner_texts()
+    assert [letter.strip() for letter in reason_letters] == list("KCMAPQT"), reason_letters
+    assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await page.locator("#eqAttemptForm .eq-lost-reason-explainer").inner_text()
+    await reason_code_inputs.first.check()
+    await page.locator("#eqAttemptForm .eq-lost-reason-help summary").click()
+    await expect(page.locator("#eqAttemptForm .eq-lost-reason-help table tbody tr")).to_have_count(7)
     await page.locator('#eqAttemptForm button[type="submit"]').click()
     await page.get_by_text("2 / 3 marks · 67%").wait_for(state="visible", timeout=15_000)
     await page.locator(".eq-attempt-response summary").click()
@@ -539,6 +547,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert first_attempt["outcome"]["awardedMarks"] == 2, first_attempt
     assert first_attempt["timing"]["answeringTimeMs"] >= 500, first_attempt
     assert first_attempt["timing"]["markingDwellMs"] >= 100, first_attempt
+    assert first_attempt["parts"][0]["lostMarkReasonCodes"] == ["K"], first_attempt
     assert first_attempt["timing"]["plannedDurationMs"] == 240000, first_attempt
     assert first_attempt["parts"][0]["awardedMarks"] == 1, first_attempt
     assert "ATP hydrolysis releases energy" in first_attempt["responseText"], first_attempt
