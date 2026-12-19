@@ -31,12 +31,9 @@ on:
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/learningSessionLifecycle.js"
       - "src/tools/schedulerSourceWatermarkPolicy.js"
-      - "src/tools/learningTargetModel.js"
-      - "src/tools/learningTargetEvidence.js"
-      - "src/tools/learningTargetPriorityPolicy.js"
-      - "src/tools/learningTargetLifecyclePolicy.js"
-      - "src/tools/learningTargetPrerequisitePolicy.js"
+      - "src/tools/learningSessionLifecycle.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
@@ -50,7 +47,6 @@ on:
     paths:
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
-      - "src/tools/learningTargetPrerequisitePolicy.js"
       - "tests/**"
       - ".github/workflows/sync-js-check.yml"
       - "src/tools/schedulerRevisionDiffPolicy.js"
@@ -77,10 +73,6 @@ on:
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
-      - "src/tools/learningTargetModel.js"
-      - "src/tools/learningTargetEvidence.js"
-      - "src/tools/learningTargetPriorityPolicy.js"
-      - "src/tools/learningTargetLifecyclePolicy.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
@@ -115,20 +107,6 @@ jobs:
           node --input-type=module --check < src/tools/assessmentPriorityPolicy.js
           node --input-type=module --check < tests/assessmentModel.mjs
           node --input-type=module --check < tests/assessmentPriorityPolicy.mjs
-          node --input-type=module --check < tests/assessmentPrioritySimulation.mjs
-          node --input-type=module --check < src/tools/learningTargetModel.js
-          node --input-type=module --check < tests/learningTargetModel.mjs
-          node --input-type=module --check < src/tools/learningTargetEvidence.js
-          node --input-type=module --check < tests/learningTargetEvidence.mjs
-          node --input-type=module --check < src/tools/learningTargetPriorityPolicy.js
-          node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
-          node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
-          node --input-type=module --check < src/tools/learningTargetLifecyclePolicy.js
-          node --input-type=module --check < src/tools/learningTargetPrerequisitePolicy.js
-          node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
-          node --input-type=module --check < tests/learningTargetPrerequisitePolicy.mjs
-          node --input-type=module --check < tests/learningTargetPrerequisiteEligibility.mjs
-          node --check tests/learning-target-prerequisite-storage.test.mjs
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           python -m py_compile tests/browser/onboarding_sample_workspace.py

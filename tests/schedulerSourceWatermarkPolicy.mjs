@@ -39,7 +39,7 @@ export async function run() {
     assert.equal(JSON.stringify(first).includes("Private task title"), false);
   });
 
-  check("assessment watermarks track dates, status, Topic mappings and legacy target mappings while redacting title and notes", () => {
+  check("assessment watermarks track dates, status and Topic mappings while redacting title and notes", () => {
     const assessment = {
       id: "assessment-1",
       subjectId: "biology",

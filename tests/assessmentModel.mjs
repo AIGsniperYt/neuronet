@@ -92,7 +92,7 @@ export async function run() {
     }), /verifiedAt/);
   });
 
-  check("unconfirmed assessment dates and malformed target collections are rejected", () => {
+  check("unconfirmed assessment dates and malformed Topic associations are rejected", () => {
     assert.throws(() => assessment({ provenance: { confirmed: false, sourceType: "learner-confirmed" } }), /explicitly confirmed/);
     assert.throws(() => assessment({ notes: "x".repeat(4001) }), /notes must be 4000/);
   });
