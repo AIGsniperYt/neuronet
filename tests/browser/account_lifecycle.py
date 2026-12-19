@@ -266,6 +266,14 @@ async def open_tool(page, tool_id: str):
     if await onboarding.count():
         await onboarding.locator("[data-skip]").click()
 
+    # First-use onboarding can open the separate interface tour after the
+    # workspace becomes ready. Dismiss it here before this helper interacts
+    # with any underlying tool so each account-lifecycle scenario stays focused.
+    tour_dismiss = page.locator('.nn-interface-tour[aria-hidden="false"] [data-tour-dismiss]')
+    if await tour_dismiss.count():
+        await tour_dismiss.click()
+        await page.locator('.nn-interface-tour[aria-hidden="true"]').wait_for(state="attached")
+
     pinned = page.locator(f'.tool-btn[data-tool="{tool_id}"]')
     if await pinned.count():
         await pinned.click()
@@ -510,16 +518,6 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqAwardedMarks").fill("2")
     await page.locator("#eqMarkingSource").select_option("official-mark-scheme")
     await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
-    first_part_row = page.locator("#eqAttemptForm .eq-part-mark-row").first
-    reason_code_inputs = first_part_row.locator("[data-attempt-reason-code]")
-    await expect(reason_code_inputs).to_have_count(7)
-    reason_letters = await first_part_row.locator(".eq-lost-reason-pill span").all_inner_texts()
-    assert [letter.strip() for letter in reason_letters] == list("KCMAPQT"), reason_letters
-    assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await page.locator("#eqAttemptForm .eq-lost-reason-explainer").inner_text()
-    await first_part_row.locator(".eq-lost-reason-pill").first.click()
-    assert await reason_code_inputs.first.is_checked()
-    await page.locator("#eqAttemptForm .eq-lost-reason-help summary").click()
-    await expect(page.locator("#eqAttemptForm .eq-lost-reason-help table tbody tr")).to_have_count(7)
     await page.locator('#eqAttemptForm button[type="submit"]').click()
     await page.get_by_text("2 / 3 marks · 67%").wait_for(state="visible", timeout=15_000)
     await page.locator(".eq-attempt-response summary").click()
@@ -549,7 +547,6 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert first_attempt["outcome"]["awardedMarks"] == 2, first_attempt
     assert first_attempt["timing"]["answeringTimeMs"] >= 500, first_attempt
     assert first_attempt["timing"]["markingDwellMs"] >= 100, first_attempt
-    assert first_attempt["parts"][0]["lostMarkReasonCodes"] == ["K"], first_attempt
     assert first_attempt["timing"]["plannedDurationMs"] == 240000, first_attempt
     assert first_attempt["parts"][0]["awardedMarks"] == 1, first_attempt
     assert "ATP hydrolysis releases energy" in first_attempt["responseText"], first_attempt

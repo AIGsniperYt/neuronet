@@ -938,43 +938,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       "Assessment cancelled; its urgency contribution is removed.");
   }
 
-  function questionDurationEstimates(subjectId) {
-    const attempts = state.questionAttempts;
-    const allSamples = attempts
-      .map((attempt) => attempt.timing?.answeringTimeMs)
-      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-    const subjectAttempts = attempts.filter((attempt) =>
-      attempt.context?.subjectId === subjectId
-    );
-    const subjectSamples = subjectAttempts
-      .map((attempt) => attempt.timing?.answeringTimeMs)
-      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-    const result = {};
-
-    for (const question of state.questions) {
-      if (question.context?.subjectId !== subjectId) continue;
-      const exact = attempts.filter((attempt) => attempt.target?.id === question.id);
-      const questionSamples = exact
-        .map((attempt) => attempt.timing?.answeringTimeMs)
-        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-      const skills = new Set(question.context?.skillIds || []);
-      const related = subjectAttempts.filter((attempt) =>
-        (attempt.context?.skillIds || []).some((skill) => skills.has(skill))
-      );
-      const relatedSamples = related
-        .map((attempt) => attempt.timing?.answeringTimeMs)
-        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-      const estimate = estimateQuestionDurationMs({
-        questionSamples,
-        relatedSamples,
-        subjectSamples,
-        globalSamples: allSamples
-      });
-      if (estimate.estimatedMs != null) result[question.id] = estimate.estimatedMs;
-    }
-    return result;
-  }
-
   async function loadData() {
     const [
       subjects, topics, topicRevisionEvents, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
@@ -3907,36 +3870,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   async function recordCurrentTopicSession() {
-    if (state.recordingTopicSession) return;
-    state.recordingTopicSession = true;
-    const button = el.runner?.querySelector('[data-action="record-topic-session-complete"]');
-    if (button) button.disabled = true;
-    try {
-      const session = sessionFor(state.currentSessionId);
-      const item = session && getNextLearningSessionItem(session);
-      if (!session || !item || item.activity !== "topic") return;
-      const topic = state.topics.find((record) => String(record.id) === String(item.targetId));
-      if (!topic) throw new Error("This Topic is no longer available. Refresh the Scheduler before continuing.");
-      const event = await recordTopicRevision(topic.id);
-      const next = recordFirstPassOutcome(session, {
-        itemId: item.id,
-        outcome: "unknown",
-        confidence: null,
-        uncertainty: null,
-        needsRepair: false,
-        reason: "Topic revision session completed; no mastery judgement was recorded.",
-        now: event.occurredAt
-      });
-      await saveLearningSession(next);
-      state.topicRevisionEvents = typeof getAllTopicRevisionEvents === "function"
-        ? await getAllTopicRevisionEvents()
-        : [...state.topicRevisionEvents, event];
-      await refreshEvidenceAndSessions();
-      renderTopicPanel();
-      setStatus("Topic revision recorded. This confirms activity, not mastery.");
-    } finally {
-      state.recordingTopicSession = false;
-    }
+    const session = sessionFor(state.currentSessionId);
+    const item = session && getNextLearningSessionItem(session);
+    if (!session || !item || item.activity !== "topic") return;
+    const topic = state.topics.find((record) => String(record.id) === String(item.targetId));
+    if (!topic) throw new Error("This Topic is no longer available. Refresh the Scheduler before continuing.");
+    const event = await recordTopicRevision(topic.id);
+    const next = recordFirstPassOutcome(session, {
+      itemId: item.id,
+      outcome: "unknown",
+      confidence: null,
+      uncertainty: null,
+      needsRepair: false,
+      reason: "Topic revision session completed; no mastery judgement was recorded.",
+      now: event.occurredAt
+    });
+    await saveLearningSession(next);
+    state.topicRevisionEvents = typeof getAllTopicRevisionEvents === "function"
+      ? await getAllTopicRevisionEvents()
+      : [...state.topicRevisionEvents, event];
+    await refreshEvidenceAndSessions();
+    renderTopicPanel();
+    setStatus("Topic revision recorded. This confirms activity, not mastery.");
   }
 
   async function recordCurrentFirstPass() {

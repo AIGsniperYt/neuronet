@@ -70,10 +70,6 @@ function blend(local, prior, priorStrength) {
 }
 
 /**
- * Hierarchical estimate: exact question → related task/skill → subject → global.
- * Sparse local histories shrink toward broader evidence instead of overreacting.
- */
-/**
  * Estimate elapsed duration for Memory analysis items from their own
  * historical evidence. responseTimeMs is shown→reveal and answerReviewDwellMs
  * is reveal→grade, so their sum estimates the full shown→grade activity.
@@ -108,6 +104,10 @@ export function estimateMemoryActivityDurations(evidence = [], {
   return estimates;
 }
 
+/**
+ * Hierarchical estimate: exact question → related task/skill → subject → global.
+ * Sparse local histories shrink toward broader evidence instead of overreacting.
+ */
 export function estimateQuestionDurationMs({
   questionSamples = [],
   relatedSamples = [],
