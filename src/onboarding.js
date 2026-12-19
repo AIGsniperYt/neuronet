@@ -1,5 +1,32 @@
 const STORAGE_PREFIX="neuronet:onboarding:v1:";
 const STARTER_TOOLS=["tasks","memory","exam","scheduler"];
+export const LEARNER_PATHS={
+ foundations:{
+  title:"Build strong study foundations",
+  summary:"A clear, guided route from schoolwork to durable understanding and exam practice.",
+  guidance:"Start with one real commitment, practise retrieving what you learn, attempt exam questions and let Scheduler help organise the next useful session.",
+  tools:["tasks","memory","exam","scheduler"],
+  firstAction:"Add one assignment or topic you want to understand, then practise recalling it."
+ },
+ efficiency:{
+  title:"Work efficiently and offload the admin",
+  summary:"Connect your workload, evidence and revision so less mental effort goes into managing the system.",
+  guidance:"Use Tasks and Scheduler to hold the plan, Memory and Exam Questions to generate learning evidence, and Tracker/Error Log to see where effort is paying off or marks are being lost. Inspect and override decisions whenever needed.",
+  tools:["scheduler","tasks","memory","exam","tracker","errorLog","analysis"],
+  firstAction:"Capture your current commitments, then inspect what Scheduler proposes and why."
+ },
+ research:{
+  title:"Research and deep work",
+  summary:"Work with sources, connected ideas, questions and long-form thinking without losing the learning loop.",
+  guidance:"Use Analysis to work through sources, Mindmap to connect concepts, Journal to develop your thinking, and Tasks/Scheduler to protect and revisit important work. Memory and Exam Questions remain available when retrieval or formal assessment matters.",
+  tools:["analysis","mindmap","journal","tasks","scheduler","memory","exam","tracker","errorLog"],
+  firstAction:"Bring one source or research question into Analysis, then link the ideas you want to revisit."
+ }
+};
+export function learnerPathToolIds(path="foundations",defs={}){
+ const selected=LEARNER_PATHS[path]||LEARNER_PATHS.foundations;
+ return selected.tools.filter(id=>Object.prototype.hasOwnProperty.call(defs||{},id));
+}
 const FLOW=[
  {n:"01",title:"Capture the work",body:"Tasks keeps assignments and revision commitments visible. Analysis is available when you need to work through a source or build connected notes; you do not need to organise everything before you start.",first:"Add one real assignment or revision commitment. Keep the next action clear and concrete.",tools:["tasks","analysis"]},
  {n:"02",title:"Retrieve what you understand",body:"Memory is for practising recall, not simply storing notes. Try to reconstruct an explanation first, then check what you missed and strengthen it through retrieval.",first:"Open a deck, try to answer before revealing the back, then record whether you knew it.",tools:["memory"]},
@@ -30,7 +57,7 @@ const CSS=[
 ".nn-onboard-theme,.nn-onboard-tool{display:flex;align-items:center;gap:11px;text-align:left;border:1px solid var(--glass-border);border-radius:13px;background:rgba(var(--overlay-rgb),.035);color:var(--text-main);padding:12px;cursor:pointer;min-width:0}.nn-onboard-theme[aria-pressed=true],.nn-onboard-tool[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}",
 ".nn-onboard-swatches{display:flex;gap:3px;flex:none}.nn-onboard-swatches i{width:12px;height:36px;border-radius:4px;display:block}.nn-onboard-copy{display:grid;gap:4px;min-width:0}.nn-onboard-copy strong{font-size:13px}.nn-onboard-copy small{font-size:11px;line-height:1.4;color:var(--text-muted)}",
 ".nn-onboard-mode{display:flex;gap:8px;margin-top:16px}.nn-onboard-mode button{border:1px solid var(--glass-border);border-radius:9px;padding:8px 12px;background:transparent;color:var(--text-main);cursor:pointer}.nn-onboard-mode button[aria-pressed=true]{border-color:var(--accent);background:rgba(var(--overlay-rgb),.08)}",
-".nn-onboard-tool-group{margin:0 0 15px}.nn-onboard-tool-group h4{font-size:13px;margin:0 0 4px}.nn-onboard-tool-group>p{font-size:10.5px;color:var(--text-muted);margin:0 0 8px}.nn-onboard-tool-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--overlay-rgb),.09);color:var(--accent);flex:none}.nn-onboard-note{font-size:11px;line-height:1.55;color:var(--text-muted);margin:12px 0 0}",
+".nn-onboard-path-picker{margin:0 0 18px}.nn-onboard-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nn-onboard-path{display:flex;flex-direction:column;gap:7px;text-align:left;border:1px solid var(--glass-border);border-radius:12px;padding:12px;background:rgba(var(--overlay-rgb),.035);color:var(--text-main);cursor:pointer;min-width:0}.nn-onboard-path[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.nn-onboard-path strong{font-size:12px}.nn-onboard-path span{font-size:10.5px;line-height:1.45;color:var(--text-muted)}.nn-onboard-path small{font-size:9.5px;line-height:1.45;color:var(--accent)}.nn-onboard-path-intro{grid-column:1/-1;border:1px solid var(--accent);border-radius:13px;padding:14px;margin-bottom:10px;background:rgba(var(--overlay-rgb),.035)}.nn-onboard-path-intro b{font-size:10px;letter-spacing:.12em;color:var(--accent)}.nn-onboard-path-intro h4{font-size:15px;margin:7px 0}.nn-onboard-path-intro p{font-size:11px;line-height:1.55;color:var(--text-muted);margin:6px 0}.nn-onboard-tool-group{margin:0 0 15px}.nn-onboard-tool-group h4{font-size:13px;margin:0 0 4px}.nn-onboard-tool-group>p{font-size:10.5px;color:var(--text-muted);margin:0 0 8px}.nn-onboard-tool-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--overlay-rgb),.09);color:var(--accent);flex:none}.nn-onboard-note{font-size:11px;line-height:1.55;color:var(--text-muted);margin:12px 0 0}",
 ".nn-onboard-flow article,.nn-onboard-demo-card{border:1px solid var(--glass-border);border-radius:13px;padding:14px;background:rgba(var(--overlay-rgb),.035)}.nn-onboard-flow article b{font-size:10px;letter-spacing:.12em;color:var(--accent)}.nn-onboard-flow h4{font-size:14px;margin:8px 0 6px}",
 ".nn-onboard-flow p,.nn-onboard-demo-card p{font-size:11px;line-height:1.55;color:var(--text-muted);margin:0 0 10px}.nn-onboard-flow-tools{display:flex;gap:5px;flex-wrap:wrap}.nn-onboard-flow-tools button{border:1px solid var(--glass-border);border-radius:7px;background:transparent;color:var(--text-main);padding:6px 8px;font-size:10px;cursor:pointer}",
 ".nn-onboard-demo-badge{font-size:10px;font-weight:800;color:var(--accent);letter-spacing:.13em}.nn-onboard-demo-card h4{font-size:20px;margin:9px 0}.nn-onboard-demo-points{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 17px}.nn-onboard-demo-points span{border:1px solid var(--glass-border);border-radius:24px;padding:5px 8px;font-size:10px;color:var(--text-muted)}.nn-onboard-error{font-size:11px;color:var(--danger,#e66);margin-top:10px}",
@@ -41,7 +68,7 @@ const CSS=[
 ".nn-tool-browser-btn{width:100%;display:flex;justify-content:center;gap:8px;padding:9px;margin:8px 0 12px;border:1px dashed var(--glass-border);border-radius:9px;background:transparent;color:var(--text-muted);font:inherit;font-size:11px;cursor:pointer}",
 ".nn-demo-banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:9px;max-width:calc(100vw - 20px);padding:8px 10px;border:1px solid var(--accent);border-radius:11px;background:var(--panel-strong,var(--bg-2));box-shadow:0 8px 28px rgba(0,0,0,.25);font-size:11px;color:var(--text-main)}.nn-demo-banner strong{color:var(--accent);white-space:nowrap}.nn-demo-banner span{color:var(--text-muted)}.nn-demo-banner button{border:1px solid var(--glass-border);border-radius:7px;padding:6px 8px;background:transparent;color:var(--text-main);font:inherit;cursor:pointer;white-space:nowrap}.nn-demo-banner button.primary{background:var(--accent);color:#071b17;border-color:transparent;font-weight:750}",
 "@media(max-width:760px){.nn-onboard,.nn-catalogue{padding:8px;align-items:end}.nn-onboard-dialog{grid-template-columns:1fr;min-height:0;max-height:95vh}.nn-onboard-rail{padding:13px 16px;border:0;border-bottom:1px solid var(--glass-border)}.nn-onboard-rail h2{font-size:17px;margin:5px 0}.nn-onboard-rail p,.nn-onboard-rail-foot{display:none}.nn-onboard-progress{display:flex;gap:5px;margin-top:9px}.nn-onboard-progress button{font-size:0;padding:3px}.nn-onboard-progress span{width:23px;height:23px}.nn-onboard-main{padding:18px 16px}.nn-onboard-body{min-height:220px}.nn-catalogue-dialog{padding:19px 15px;max-height:95vh}.nn-catalogue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nn-demo-banner{left:7px;right:7px;transform:none;justify-content:space-between;gap:5px}.nn-demo-banner span{display:none}}",
-"@media(max-width:460px){.nn-onboard-theme-grid,.nn-onboard-tool-grid,.nn-onboard-flow{grid-template-columns:1fr}.nn-onboard-main h3{font-size:24px}.nn-onboard-footer{align-items:stretch}.nn-onboard-btn{padding:9px 10px}.nn-catalogue-grid{grid-template-columns:1fr}}",
+"@media(max-width:760px){.nn-onboard-path-grid{grid-template-columns:1fr}}\n@media(max-width:460px){.nn-onboard-theme-grid,.nn-onboard-tool-grid,.nn-onboard-flow{grid-template-columns:1fr}.nn-onboard-main h3{font-size:24px}.nn-onboard-footer{align-items:stretch}.nn-onboard-btn{padding:9px 10px}.nn-catalogue-grid{grid-template-columns:1fr}}",
 "@media(prefers-reduced-motion:reduce){.nn-onboard *,.nn-catalogue *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}"
 ].join("\n");
 
@@ -53,11 +80,11 @@ export function createOnboarding({
   const catalogue=document.createElement("div");catalogue.className="nn-catalogue";catalogue.hidden=true;catalogue.setAttribute("aria-hidden","true");
   const banner=document.createElement("div");banner.className="nn-demo-banner";banner.hidden=true;
   banner.innerHTML='<strong>DEMO WORKSPACE</strong><span>Your sample changes stay separate and are not synced.</span><button type="button" data-demo-reset>Reset sample</button><button type="button" class="primary" data-demo-exit>Exit demo</button>';
-  let step=0,themeId="graphite",mode="light",selected=new Set(),restoreFocus=null,catalogueTrigger=null,busy=false;
+  let step=0,themeId="graphite",mode="light",learnerPath="foundations",selected=new Set(),restoreFocus=null,catalogueTrigger=null,busy=false;
   const name=()=>String(getDatabaseName?.()||"neuronet");
   const state=()=>readState(name());
   const setGlobalError=(message="")=>{const slot=root.querySelector("[data-onboard-global-error]");if(slot)slot.textContent=String(message||"");};
-  const save=(status)=>writeState(name(),{status,step,selectedTools:[...selected],themeId,mode,updatedAt:Date.now()});
+  const save=(status)=>writeState(name(),{status,step,learnerPath,selectedTools:[...selected],themeId,mode,updatedAt:Date.now()});
   function setAppearance(nextTheme=themeId,nextMode=mode){
     if(themes.some(t=>t.id===nextTheme)){themeId=nextTheme;applyTheme?.(themeId);}
     if(nextMode==="light"||nextMode==="dark"){mode=nextMode;applyMode?.(mode);}
@@ -75,17 +102,18 @@ export function createOnboarding({
     catch(error){setGlobalError(error?.message||"Could not save these choices.");return false;}
     finally{busy=false;}
   }
-  function progress(){return ["Appearance","Starting tools","How it connects","Sample workspace"].map((label,i)=>'<button type="button" data-step="'+i+'" aria-current="'+(step===i?"step":"false")+'"><span>'+(i+1)+'</span>'+label+'</button>').join("");}
+  function progress(){return ["Appearance","Your starting point","How it connects","Sample workspace"].map((label,i)=>'<button type="button" data-step="'+i+'" aria-current="'+(step===i?"step":"false")+'"><span>'+(i+1)+'</span>'+label+'</button>').join("");}
   function appearance(){
     return '<div class="nn-onboard-theme-grid">'+themes.map(t=>'<button type="button" class="nn-onboard-theme" data-theme="'+esc(t.id)+'" aria-pressed="'+(t.id===themeId)+'"><span class="nn-onboard-swatches">'+(t.swatches?.[mode]||t.swatches?.dark||[]).map(c=>'<i style="background:'+esc(c)+'"></i>').join("")+'</span><span class="nn-onboard-copy"><strong>'+esc(t.name)+'</strong><small>'+esc(t.desc||"")+'</small></span></button>').join("")+'</div><div class="nn-onboard-mode" role="group" aria-label="Surface brightness"><button type="button" data-mode="dark" aria-pressed="'+(mode==="dark")+'">Dark surface</button><button type="button" data-mode="light" aria-pressed="'+(mode==="light")+'">Light surface</button></div><p class="nn-onboard-note">You can change these settings later in Appearance. Palette and surface choices are kept on this device; they do not alter your learning data.</p>';
   }
   function toolPicker(){
+    const pathCards=Object.entries(LEARNER_PATHS).map(([id,path])=>'<button type="button" class="nn-onboard-path" data-persona="'+esc(id)+'" aria-pressed="'+(learnerPath===id)+'"><strong>'+esc(path.title)+'</strong><span>'+esc(path.summary)+'</span><small>Suggested starting tools: '+esc(path.tools.map(tool=>toolDefinitions[tool]?.name||tool).join(", "))+'</small></button>').join("");
     const groups=[
       {title:"Study and practise",note:"Retrieve knowledge and test yourself with real questions.",ids:["memory","exam","tracker"]},
       {title:"Plan and organise",note:"Keep commitments, sessions and thoughts in order.",ids:["tasks","scheduler","timer","journal"]},
       {title:"Explore and connect",note:"Additional and more specialised tools for working with information and relationships.",ids:["analysis","mindmap","scraper","observatory"]}
     ];
-    return groups.map(group=>{
+    return '<section class="nn-onboard-path-picker"><div class="nn-onboard-path-grid">'+pathCards+'</div><p class="nn-onboard-note">These are starting approaches, not separate editions. Every tool and the full learning engine remain available in every workspace; this only suggests what to pin and what to explore first.</p></section>'+groups.map(group=>{
       const cards=group.ids.filter(id=>toolDefinitions[id]).map(id=>{
         const t=toolDefinitions[id];
         return '<button type="button" class="nn-onboard-tool" data-select="'+esc(id)+'" aria-pressed="'+selected.has(id)+'"><span class="nn-onboard-tool-icon"><i class="'+esc(t.icon||"fa-solid fa-cube")+'" aria-hidden="true"></i></span><span class="nn-onboard-copy"><strong>'+esc(t.name||id)+'</strong><small>'+esc(t.desc||"")+'</small></span></button>';
@@ -94,7 +122,9 @@ export function createOnboarding({
     }).join("")+'<p class="nn-onboard-note">Start with a few tools you expect to use. You can pin more later, and everything remains available in Browse all tools. Leaving the sidebar empty is also fine.</p>';
   }
   function workflow(){
-    return '<div class="nn-onboard-flow">'+FLOW.map(f=>'<article><b>'+f.n+'</b><h4>'+esc(f.title)+'</h4><p>'+esc(f.body)+'</p><p class="nn-onboard-first-action"><strong>First useful action:</strong> '+esc(f.first||"")+'</p><div class="nn-onboard-flow-tools">'+f.tools.filter(id=>toolDefinitions[id]).map(id=>'<button type="button" data-open-tool="'+esc(id)+'">'+esc(toolDefinitions[id].name||id)+' ↗</button>').join("")+'</div></article>').join("")+'</div><p class="nn-onboard-note">This is a mental model, not a compulsory sequence. Enter through any tool, use only what helps, and shape a workflow around the work you actually do.</p>';
+    const path=LEARNER_PATHS[learnerPath]||LEARNER_PATHS.foundations;
+    const tailored='<article class="nn-onboard-path-intro"><b>YOUR STARTING LOOP</b><h4>'+esc(path.title)+'</h4><p>'+esc(path.guidance)+'</p><p><strong>First useful action:</strong> '+esc(path.firstAction)+'</p></article>';
+    return tailored+'<div class="nn-onboard-flow">'+FLOW.map(f=>'<article><b>'+f.n+'</b><h4>'+esc(f.title)+'</h4><p>'+esc(f.body)+'</p><p class="nn-onboard-first-action"><strong>First useful action:</strong> '+esc(f.first||"")+'</p><div class="nn-onboard-flow-tools">'+f.tools.filter(id=>toolDefinitions[id]).map(id=>'<button type="button" data-open-tool="'+esc(id)+'">'+esc(toolDefinitions[id].name||id)+' ↗</button>').join("")+'</div></article>').join("")+'</div><p class="nn-onboard-note">This is a mental model, not a compulsory sequence. Enter through any tool, use only what helps, and shape a workflow around the work you actually do.</p>';
   }
   function demo(){
     return '<div class="nn-onboard-demo-card"><span class="nn-onboard-demo-badge">OPTIONAL HANDS-ON PRACTICE</span><h4>Explore a separate example workspace</h4><p>Try realistic sample Biology content, change records and see how the tools connect. The sample is a separate local workspace: it never mixes with your real subjects, cards, tasks or cloud data. Leave and return later; reset it for a clean start, or delete it completely from Workspace settings.</p><div class="nn-onboard-demo-points"><span>Separate database</span><span>No cloud sync</span><span>Resume later</span><span>Reset or delete</span></div><button type="button" class="nn-onboard-btn primary" data-try-demo>Open sample workspace</button><p class="nn-onboard-note">You can skip this completely. The sample environment is not a requirement for using NeuroNet.</p><p class="nn-onboard-error" data-onboard-error role="status"></p></div>';
@@ -102,7 +132,7 @@ export function createOnboarding({
   function render(){
     const heads=[
       ["Set your appearance","Pick a palette and light level that work for you. Nothing here is permanent; the same Appearance controls remain available later."],
-      ["Choose tools to keep close","Choose a small starting set for the sidebar. The full toolbox stays available, so you are organising the workspace rather than switching features off."],
+      ["Choose how NeuroNet should start with you","Pick the approach that best describes what you want from NeuroNet. You can change the pins yourself; this never changes which capabilities you can use."],
       ["Understand the basic learning loop","NeuroNet is easier to learn as small practical loops than as one enormous system. Here is the basic shape, with direct routes into the tools."],
       ["Practise without risking real data","A safe place to experiment can make unfamiliar tools easier to understand. The sample lives separately from your actual workspace."]
     ];
@@ -112,11 +142,12 @@ export function createOnboarding({
   async function open({ fresh = false } = {}) {
     restoreFocus=document.activeElement;
     const pinned=await getPinnedTools(),saved=state();
+    learnerPath=Object.prototype.hasOwnProperty.call(LEARNER_PATHS,saved?.learnerPath)?saved.learnerPath:"foundations";
     const selection = pinned.length
       ? pinned.map(x=>x.toolId)
       : Array.isArray(saved?.selectedTools)
         ? saved.selectedTools
-        : fresh ? defaultStarterToolIds(toolDefinitions) : [];
+        : fresh ? learnerPathToolIds(learnerPath,toolDefinitions) : [];
     selected=new Set(normalizeToolSelection(selection,toolDefinitions));
     const savedTheme=getThemeId?.();themeId=themes.some(t=>t.id===savedTheme)?savedTheme:"graphite";
     mode=getMode?.()==="dark"?"dark":"light";
@@ -166,6 +197,7 @@ export function createOnboarding({
     if(b.dataset.step!=null){step=Number(b.dataset.step);save("in-progress");render();return;}
     if(b.dataset.theme){setAppearance(b.dataset.theme);render();return;}
     if(b.dataset.mode){setAppearance(themeId,b.dataset.mode);render();return;}
+    if(b.dataset.persona){if(!Object.prototype.hasOwnProperty.call(LEARNER_PATHS,b.dataset.persona))return;learnerPath=b.dataset.persona;selected=new Set(learnerPathToolIds(learnerPath,toolDefinitions));save("in-progress");render();return;}
     if(b.dataset.select){const id=b.dataset.select;selected.has(id)?selected.delete(id):selected.add(id);save("in-progress");render();return;}
     if(b.dataset.openTool){await finish("completed",b.dataset.openTool);return;}
     if(b.hasAttribute("data-next")){step=Math.min(3,step+1);save("in-progress");render();return;}
