@@ -751,6 +751,41 @@ export function initDB(nameOverride = null) {
         const snapshotStore = db.createObjectStore("syncSnapshotRecords", { keyPath: "key" });
         snapshotStore.createIndex("snapshotId", "snapshotId", { unique: false });
       }
+      // The session controller no longer stores Learning Target reactivation
+      // metadata. Preserve session progress while migrating its record contract.
+      if (e.oldVersion < 30 && db.objectStoreNames.contains("learningSessions")) {
+        const sessionCursor = tx.objectStore("learningSessions").openCursor();
+        sessionCursor.onsuccess = () => {
+          const cursor = sessionCursor.result;
+          if (!cursor) return;
+          const previous = cursor.value;
+          if (Number(previous?.schemaVersion) === 1) {
+            const futureObligations = (Array.isArray(previous.futureObligations)
+              ? previous.futureObligations
+              : []).map((obligation) => {
+                const {
+                  learningTargetId,
+                  reactivationTriggerId,
+                  reactivationObligationId,
+                  dimension,
+                  source,
+                  practiceItem,
+                  sourceEvidenceReferences,
+                  ...sessionObligation
+                } = obligation || {};
+                return sessionObligation;
+              });
+            const migrated = {
+              ...previous,
+              schemaVersion: 2,
+              futureObligations
+            };
+            cursor.update(migrated);
+            queueSyncUpsert(tx, "learningSessions", migrated);
+          }
+          cursor.continue();
+        };
+      }
     };
 
     request.onsuccess = (e) => {
@@ -6128,7 +6163,7 @@ export function clearExamQuestionData() {
 // Resumable learning-session snapshots
 // ---------------------------------------------------------------------------
 
-const LEARNING_SESSION_STORE_SCHEMA = 1;
+const LEARNING_SESSION_STORE_SCHEMA = 2;
 const LEARNING_SESSION_TERMINAL_STATUSES = new Set(["completed", "stopped"]);
 const MAX_LEARNING_SESSION_RECORD_BYTES = 320 * 1024;
 
