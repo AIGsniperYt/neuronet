@@ -5565,6 +5565,8 @@ export function getExamQuestionsForSubject(subjectId, { includeArchived = false 
  */
 async function validateExamQuestionTopicAssociations(candidate, previous = null) {
   const subjectId = String(candidate?.context?.subjectId || "").trim();
+  const previousSubjectId = String(previous?.context?.subjectId || "").trim();
+  const preserveLegacyIds = previous && previousSubjectId === subjectId;
   const previousIds = new Set([
     ...(previous?.context?.topicIds || []),
     ...(previous?.parts || []).flatMap((part) => part.topicIds || [])
@@ -5583,7 +5585,7 @@ async function validateExamQuestionTopicAssociations(candidate, previous = null)
       // Older question records may contain free-text or otherwise unmapped
       // IDs. Preserve an unchanged historical value so the learner can still
       // see and remove it, but never accept it as a newly-created association.
-      if (previousIds.has(topicId)) continue;
+      if (preserveLegacyIds && previousIds.has(topicId)) continue;
       throw new Error("Exam question references a missing Topic: " + topicId);
     }
     if (!subjectId || String(topic.subjectId) !== subjectId) {
