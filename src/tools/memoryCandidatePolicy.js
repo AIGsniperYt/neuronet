@@ -7,8 +7,11 @@ import { getMemoryStateFromMeta } from "./memoryState.js";
 import { estimateCardsMs } from "./sessionEta.js";
 import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
 
-export const MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION = 1;
-export const DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 15;
+export const MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION = 2;
+// Shadow mode: keep recording forecasts and outcomes, but do not let this
+// experimental model reorder live Memory candidates until held-out results
+// consistently beat simpler fixed-interval and pooled-evidence baselines.
+export const DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 0;
 
 function finite(value) {
   const number = Number(value);
