@@ -5,7 +5,7 @@ export async function run(){
   check("database name is safely encoded",onboardingStorageKey("account/a").includes("account%2Fa"));
   check("starter set uses available core tools",JSON.stringify(defaultStarterToolIds({tasks:{},memory:{},exam:{},scheduler:{},timer:{}}))===JSON.stringify(["tasks","memory","exam"]));
   check("foundations path suggests a minimal study starter set",JSON.stringify(learnerPathToolIds("foundations",{tasks:{},memory:{},exam:{},scheduler:{}}))===JSON.stringify(["tasks","memory","exam"]));
-  check("efficiency path adds Scheduler and Tracker to the core starter set",JSON.stringify(learnerPathToolIds("efficiency",{scheduler:{},tasks:{},memory:{},exam:{},tracker:{},errorLog:{},analysis:{}}))===JSON.stringify(["tasks","memory","exam","scheduler","tracker"]));
+  check("efficiency path adds Scheduler to the core learning starter set",JSON.stringify(learnerPathToolIds("efficiency",{scheduler:{},tasks:{},memory:{},exam:{},tracker:{},errorLog:{},analysis:{}}))===JSON.stringify(["tasks","memory","exam","scheduler"]));
   check("research path includes source work and long-form thinking",JSON.stringify(learnerPathToolIds("research",{analysis:{},mindmap:{},journal:{},tasks:{},scheduler:{},memory:{},exam:{},tracker:{},errorLog:{}})).includes('"analysis"')&&learnerPathToolIds("research",{analysis:{},mindmap:{},journal:{},tasks:{},scheduler:{},memory:{},exam:{},tracker:{},errorLog:{}}).includes("journal"));
   check("unknown learner path safely falls back to foundations",JSON.stringify(learnerPathToolIds("unknown",{tasks:{},memory:{},exam:{},scheduler:{}}))===JSON.stringify(["tasks","memory","exam"]));
   check("missing starter tools are omitted",JSON.stringify(defaultStarterToolIds({memory:{},timer:{}}))===JSON.stringify(["memory"]));
