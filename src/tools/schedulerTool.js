@@ -310,6 +310,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
+  const selectedValues = (select) => select
+    ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
+    : [];
 
   const weekdayLabels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   function defaultSchedulerAvailability() {
@@ -712,6 +715,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.topics = await getAllTopics();
     if (el.topicTitle) el.topicTitle.value = "";
     if (el.topicWeakness) el.topicWeakness.checked = false;
+    renderTopicScopeSelector(selectedValues(el.topicIds));
     renderTopicPanel();
     renderAssessmentCalendar();
     setStatus('Added "' + topic.title + '" to your topics.');
@@ -735,6 +739,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       )
     ].join("");
     el.subject.value = state.selectedSubjectId;
+    renderTopicScopeSelector([]);
+  }
+
+  function renderTopicScopeSelector(selectedIds = []) {
+    if (!el.topicIds) return;
+    const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
+    const selected = new Set((selectedIds || []).map(String));
+    const topics = state.topics.filter((topic) =>
+      String(topic.subjectId) === subjectId && topic.status !== "archived"
+    ).sort((left, right) => String(left.title).localeCompare(String(right.title)));
+    el.topicIds.innerHTML = topics.map((topic) =>
+      '<option value="' + escapeHtml(topic.id) + '"' +
+      (selected.has(String(topic.id)) ? " selected" : "") + ">" +
+      escapeHtml(topic.title || topic.id) + "</option>"
+    ).join("");
+    el.topicIds.disabled = !subjectId || topics.length === 0;
+    const hint = document.getElementById("schedulerTopicScopeHelp");
+    if (hint) hint.textContent = !subjectId
+      ? "Choose a subject first."
+      : topics.length
+        ? "Optional: select one or more Topics to narrow exam-question practice."
+        : "Add Topics above to use Topic-scoped exam practice.";
   }
 
   function renderAssessmentCalendar() {
@@ -2604,7 +2630,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const revisionSeriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
     const examScope = {
       subjectId: subject.id,
-      topicIds: list(el.topicIds?.value),
+      topicIds: selectedValues(el.topicIds),
       specificationRefs: list(el.specificationRefs?.value),
       paperId: String(el.paperId?.value || "").trim()
     };
@@ -4054,6 +4080,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
+    renderTopicScopeSelector([]);
     renderTopicPanel();
     state.editingAssessmentId = null;
     if (el.assessmentTitle) el.assessmentTitle.value = "";

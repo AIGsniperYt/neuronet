@@ -123,7 +123,8 @@
         </select>
       </label>
       <label class="scheduler-field">Topic IDs (optional)
-        <input id="schedulerTopicIds" type="text" placeholder="e.g. membranes, transport">
+        <select id="schedulerTopicIds" multiple size="4" aria-describedby="schedulerTopicScopeHelp"></select>
+        <small id="schedulerTopicScopeHelp">Choose a subject first.</small>
       </label>
       <label class="scheduler-field">Specification references (optional)
         <input id="schedulerSpecificationRefs" type="text" placeholder="e.g. 3.1.4, 3.1.5">

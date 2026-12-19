@@ -720,7 +720,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("mixed")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds").fill("membranes")
+    await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
