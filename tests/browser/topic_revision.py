@@ -126,6 +126,39 @@ async def test_topic_revision_workflow(browser, base_url):
     assert len(assessment_history) == 1, assessment_history
     assert assessment_history[0]["topicIds"] == [topic["id"]], assessment_history
 
+    # The same canonical Topic must be selectable from both existing Memory
+    # capture paths; no second curriculum taxonomy is introduced.
+    subject_key = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSubjects()).find((row) => row.id === subjectId)?.key || "";
+        }""",
+        subject_id,
+    )
+    await open_tool(page, "memory")
+    await page.locator("#quickAddHeaderBtn").click()
+    await page.locator("#quickAddTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    quick_add_topics = await page.locator("#quickAddTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in quick_add_topics), quick_add_topics
+    await page.locator("#quickAddTopicIds").select_option(topic["id"])
+    assert await page.locator("#quickAddTopicIds option:checked").get_attribute("value") == topic["id"]
+
+    await page.locator("#closeQuickAddBtn").click()
+    await page.locator("#createDeckBtn").click()
+    await page.locator("#deckSubjectInput").fill(subject_key)
+    await page.locator("#deckNameInput").fill("Topic association acceptance")
+    await page.locator("#nextToDeckBtn").click()
+    await page.locator("#cardTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    deck_topics = await page.locator("#cardTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in deck_topics), deck_topics
+    await page.locator("#cardTopicIds").select_option(topic["id"])
+    assert await page.locator("#cardTopicIds option:checked").get_attribute("value") == topic["id"]
+    await page.locator("#closeDeckBuilderBtn").click()
+
     await page.reload()
     await assert_ready(page, account_id)
     await open_tool(page, "scheduler")
