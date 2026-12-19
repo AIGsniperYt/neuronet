@@ -25,7 +25,7 @@ import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycl
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 30;
+export const DB_VERSION = 31;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 export const ONBOARDING_DEMO_DB_NAME = "neuronet-onboarding-demo-v1";
@@ -775,55 +775,57 @@ export function initDB(nameOverride = null) {
           cursor.continue();
         };
       }
-      // Assessments now associate with canonical Topics only. Strip the
-      // retired targetIds field from local records and any queued/snapshotted
-      // assessment payloads without touching dates, notes or provenance.
-      const migrateAssessmentRecord = (value) => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-        const { targetIds, ...canonical } = value;
-        const schemaVersion = Number(canonical.schemaVersion) || 0;
-        if (!Object.prototype.hasOwnProperty.call(value, "targetIds") &&
-            schemaVersion >= ASSESSMENT_RECORD_SCHEMA_VERSION) return value;
-        return {
-          ...canonical,
-          schemaVersion: ASSESSMENT_RECORD_SCHEMA_VERSION
+      if (e.oldVersion < 31) {
+        // Assessments now associate with canonical Topics only. Strip the
+        // retired targetIds field from local records and any queued/snapshotted
+        // assessment payloads without touching dates, notes or provenance.
+        const migrateAssessmentRecord = (value) => {
+          if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+          const { targetIds, ...canonical } = value;
+          const schemaVersion = Number(canonical.schemaVersion) || 0;
+          if (!Object.prototype.hasOwnProperty.call(value, "targetIds") &&
+              schemaVersion >= ASSESSMENT_RECORD_SCHEMA_VERSION) return value;
+          return {
+            ...canonical,
+            schemaVersion: ASSESSMENT_RECORD_SCHEMA_VERSION
+          };
         };
-      };
-      for (const storeName of ["assessments", "syncOutbox", "syncConflicts", "syncSnapshotRecords"]) {
-        if (!db.objectStoreNames.contains(storeName)) continue;
-        const assessmentCursor = tx.objectStore(storeName).openCursor();
-        assessmentCursor.onsuccess = () => {
-          const cursor = assessmentCursor.result;
-          if (!cursor) return;
-          const record = cursor.value || {};
-          let migrated = record;
-          if (storeName === "assessments") {
-            migrated = migrateAssessmentRecord(record);
-          } else if (record.collection === "assessments" && storeName === "syncOutbox") {
-            const payload = migrateAssessmentRecord(record.payload);
-            if (payload !== record.payload) migrated = { ...record, payload };
-          } else if (record.collection === "assessments" && storeName === "syncSnapshotRecords") {
-            const payload = migrateAssessmentRecord(record.payload);
-            if (payload !== record.payload) migrated = { ...record, payload };
-          } else if (record.collection === "assessments" && storeName === "syncConflicts") {
-            const localPayload = migrateAssessmentRecord(record.localOperation?.payload);
-            const remotePayload = migrateAssessmentRecord(record.remoteChange?.payload);
-            if (localPayload !== record.localOperation?.payload ||
-                remotePayload !== record.remoteChange?.payload) {
-              migrated = {
-                ...record,
-                localOperation: record.localOperation
-                  ? { ...record.localOperation, payload: localPayload }
-                  : record.localOperation,
-                remoteChange: record.remoteChange
-                  ? { ...record.remoteChange, payload: remotePayload }
-                  : record.remoteChange
-              };
+        for (const storeName of ["assessments", "syncOutbox", "syncConflicts", "syncSnapshotRecords"]) {
+          if (!db.objectStoreNames.contains(storeName)) continue;
+          const assessmentCursor = tx.objectStore(storeName).openCursor();
+          assessmentCursor.onsuccess = () => {
+            const cursor = assessmentCursor.result;
+            if (!cursor) return;
+            const record = cursor.value || {};
+            let migrated = record;
+            if (storeName === "assessments") {
+              migrated = migrateAssessmentRecord(record);
+            } else if (record.collection === "assessments" && storeName === "syncOutbox") {
+              const payload = migrateAssessmentRecord(record.payload);
+              if (payload !== record.payload) migrated = { ...record, payload };
+            } else if (record.collection === "assessments" && storeName === "syncSnapshotRecords") {
+              const payload = migrateAssessmentRecord(record.payload);
+              if (payload !== record.payload) migrated = { ...record, payload };
+            } else if (record.collection === "assessments" && storeName === "syncConflicts") {
+              const localPayload = migrateAssessmentRecord(record.localOperation?.payload);
+              const remotePayload = migrateAssessmentRecord(record.remoteChange?.payload);
+              if (localPayload !== record.localOperation?.payload ||
+                  remotePayload !== record.remoteChange?.payload) {
+                migrated = {
+                  ...record,
+                  localOperation: record.localOperation
+                    ? { ...record.localOperation, payload: localPayload }
+                    : record.localOperation,
+                  remoteChange: record.remoteChange
+                    ? { ...record.remoteChange, payload: remotePayload }
+                    : record.remoteChange
+                };
+              }
             }
-          }
-          if (migrated !== record) cursor.update(migrated);
-          cursor.continue();
-        };
+            if (migrated !== record) cursor.update(migrated);
+            cursor.continue();
+          };
+        }
       }
       // The session controller no longer stores Learning Target reactivation
       // metadata. Preserve session progress while migrating its record contract.
