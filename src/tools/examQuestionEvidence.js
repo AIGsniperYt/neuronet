@@ -49,6 +49,9 @@ function normalizeMarks(awarded, available, field = "marks") {
   if (available == null) throw new TypeError(field + ".available is required when marks are supplied.");
   const max = finiteNonNegative(available, field + ".available");
   const score = awarded == null ? null : finiteNonNegative(awarded, field + ".awarded");
+  if (score !== null && max <= 0) {
+    throw new RangeError(field + ".available must be greater than zero when awarded marks are supplied.");
+  }
   if (score !== null && score > max) throw new RangeError(field + ".awarded cannot exceed available marks.");
   return { awarded: score, available: max };
 }
