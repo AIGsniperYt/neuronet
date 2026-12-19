@@ -522,7 +522,8 @@ async function seedOnboardingDemoWorkspace(){
     });
   }
 
-  const deck=await addDeck({name:"Cell membranes",subject:biology.key,subjectId:biology.id,parentId:null});
+  const existingDecks=await getAllDecks();
+  const deck=existingDecks.find(item=>item.name==="Cell membranes"&&(item.subjectId===biology.id||item.subject===biology.key))||await addDeck({name:"Cell membranes",subject:biology.key,subjectId:biology.id,parentId:null});
   const existingCards=new Set((await getAllCards()).map(card=>String(card.id)));
   const sampleCards=[
     {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:biology.key,deckId:deck.id,deckPath:[biology.key,deck.name],subjectId:biology.id,tags:["Osmosis","Cell membranes"],topicIds:["onboarding-demo-bio-05"]},
