@@ -1398,7 +1398,7 @@ async def test_scheduler_memory_retention_feedback(browser, base_url):
     await context.close()
 
 
-async def test_scheduler_deleted_memory_target(browser, base_url):
+async def test_scheduler_deleted_memory_source(browser, base_url):
     account_id = "browser-e2e-scheduler-deleted-memory-target"
     backend = BackendMock({
         TOKEN_A: {
@@ -1554,7 +1554,7 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
     assert by_id["scheduler-second-prepared-session"]["itemIds"] == [
         "memory:scheduler-second-prepared-card"
     ], prepared
-    print("PASS: deleted Scheduler targets fail closed, restore the exact source session and preserve a separate prepared session")
+    print("PASS: deleted Memory sources fail closed, restore the exact planned session and preserve a separate prepared session")
     await context.close()
 
 
@@ -1717,7 +1717,7 @@ async def main():
                 await test_scheduler_replan_prompt(browser, base_url)
                 await test_scheduler_exam_attempt_roundtrip(browser, base_url)
                 await test_scheduler_memory_retention_feedback(browser, base_url)
-                await test_scheduler_deleted_memory_target(browser, base_url)
+                await test_scheduler_deleted_memory_source(browser, base_url)
                 await test_scheduler_topic_assessment_and_retention(browser, base_url)
                 print("scheduler_replanning.py: PASS")
             finally:
