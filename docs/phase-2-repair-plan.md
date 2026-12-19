@@ -172,11 +172,11 @@ These are confirmed source/data observations, not inferred fixes:
 - [x] Root causes identified for the missing Scheduler output and intrusive Memory error prompt.
 - [x] Correct the actual isolated onboarding demo seed: add AQA AS Biology (6 first-half Topics) and Chemistry (6 first-half Topics), with stable IDs/descriptions; retain existing starter cards/task/question and link the Biology cards/question to the relevant Topic. Bump the isolated seed marker to v3 so existing sample users receive the corrected seed on next entry/reset.
 - [x] Extend the sample-workspace browser test to assert both subjects and all 12 active Topics survive initial seed and reset; account/scratch isolation assertions remain intact.
-- [ ] Guided tour implementation and tests.
-- [ ] Minimal persona-specific starter pins.
-- [ ] Compact shared error-code interaction across Memory and Exam Questions.
-- [ ] Topic-first Scheduler plan and curated AS demo curriculum.
-- [ ] Playground entry-point relocation.
+- [x] Guided tour implementation and browser coverage (exact-head verification pending).
+- [x] Minimal persona-specific starter pins and catalogue access.
+- [x] Compact shared error-code interaction across Memory and Exam Questions.
+- [x] Topic-first Scheduler plan and curated first-half AS demo curriculum.
+- [x] Playground entry-point relocation with scratch isolation preserved.
 - [ ] Exact-head browser/CI verification and complete file audit.
 
 ## Phase 2 implementation log (2026-12-19)
