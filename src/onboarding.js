@@ -190,7 +190,7 @@ export function createOnboarding({
   }
   async function setDemoMode(active,handlers={}){
     banner.hidden=!active;
-    if(active)interfaceTour.maybeOpen();
+    if(active)interfaceTour.maybeOpen();else interfaceTour.close("skipped");
     const exit=banner.querySelector("[data-demo-exit]"),reset=banner.querySelector("[data-demo-reset]");
     if(exit)exit.onclick=active?handlers.onExit:null;
     if(reset)reset.onclick=active?handlers.onReset:null;
