@@ -98,7 +98,7 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
         await guest_page.wait_for_function(
             "(step) => document.querySelector('.nn-interface-tour-meta')?.textContent.includes(step + ' OF')",
-            str(expected_step),
+            arg=str(expected_step),
         )
     await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
     await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour')?.hidden === true")
