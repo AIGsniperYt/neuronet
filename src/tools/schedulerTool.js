@@ -2837,7 +2837,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       Math.max(0, Number(plan.estimatedStudyMs) || 0)
     );
     const topicSessionPlan = buildTopicStudySessions({
-      recommendations: topicRecommendations,
+      recommendations: topicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
       existingItemIds: [...reservedItemIds],
       availableMs: topicBudgetMs,
       sessionTargetMs: effectiveSessionTargetMs,
@@ -2993,7 +2993,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
         );
         const dayTopicSessionPlan = buildTopicStudySessions({
-          recommendations: dayTopicRecommendations,
+          recommendations: dayTopicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
           existingItemIds: [...excluded],
           availableMs: dayTopicBudgetMs,
           sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
