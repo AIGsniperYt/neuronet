@@ -1,6 +1,6 @@
 # Scheduler control-room UX overhaul
 
-Status: rebased onto the Topic-first `integration/learning-loop-stack` baseline. PR #80 remains draft while the merged UX is reviewed and its exact-head checks run.
+Status: rebased onto the Topic-first `integration/learning-loop-stack` baseline. PR #80 exact-head frontend/browser and Qt checks pass; the UX is ready for review and remains unmerged.
 
 ## Author intent
 
