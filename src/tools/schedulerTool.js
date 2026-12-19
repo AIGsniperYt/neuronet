@@ -1,6 +1,6 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
-import { buildTopicStudySessions } from "./topicSessionPlanningPolicy.js";
+import { buildTopicStudySessions, TOPIC_SESSION_PLANNING_POLICY_VERSION } from "./topicSessionPlanningPolicy.js";
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
@@ -3285,7 +3285,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           revisionReservations,
           replanTriggers,
           sourceWatermarks,
-          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION },
+          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, topicSessionPlanning: TOPIC_SESSION_PLANNING_POLICY_VERSION },
           dayPlans: [
             {
               dateKey: todayKey,
