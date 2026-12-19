@@ -169,7 +169,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
 | `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | PENDING |
-| `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | PENDING |
+| `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | PENDING |
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
@@ -238,7 +238,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/learning-evidence-storage.test.mjs` | modified | 0 | 0 | omitted | PENDING |
 | `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learningAllocationSimulation.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/learningCoverageBreadthPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learningCoverageBreadthPolicy.mjs` | added | 120 | 0 | omitted | **KEEP / FIXED** — meaningful coverage cases; was absent from `tests/run.mjs`, now wired into the standard harness on the audit branch. |
 | `tests/learningEvidence.mjs` | modified | 0 | 0 | omitted | PENDING |
 | `tests/learningSessionLifecycle.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/memoryCandidatePolicy.mjs` | added | 360 | 0 | available | PENDING |
@@ -252,7 +252,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | PENDING |
 | `tests/retentionPredictionModel.mjs` | added | 310 | 0 | available | PENDING |
 | `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | PENDING |
-| `tests/run.mjs` | modified | 107 | 10 | available | PENDING |
+| `tests/run.mjs` | modified | 107 | 10 | available | **SIMPLIFY / FIX** — runner now imports and invokes the missing `learningCoverageBreadthPolicy` suite; documented in Batch D. |
 | `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | PENDING |
 | `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | PENDING |
 | `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | PENDING |
@@ -352,3 +352,12 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - Removed only the earlier 37-line declaration from the audit branch. The later implementation and the call site are unchanged. This eliminates dead code without changing runtime behaviour or the selected implementation.
 - Re-scanned all function declarations in the resulting `schedulerTool.js`: no duplicate named function declarations remain.
 - Verification still required: exact-head syntax/CI plus Scheduler scenario/browser suite. This is not yet a behaviour sign-off.
+
+
+## Batch D — test-harness inclusion audit (reviewed 2026-12-19T22:50:10.289Z)
+
+- Release head at batch start: `19f2885c8f16db9663355e6472bc55d7fb7b565a`; audit head before sync: `7f517a2f2e4815ecdf1c2b497fd07a592b82dec9`.
+- `src/tools/learningCoverageBreadthPolicy.js` is not standalone decoration: `mixedLearningSessionPolicy.js` imports and invokes it while ordering candidates. It applies a diminishing ranking factor to repeat discretionary work from already-covered explicit Topics, without changing base scores or demoting essential, learner-selected or carried-forward work.
+- `tests/learningCoverageBreadthPolicy.mjs` includes distinct tests for equal-priority breadth, genuine priority advantages, protected work, multi-group candidates, ungrouped neutrality, deterministic ordering/non-mutation and malformed input.
+- The suite's `run()` export was not imported or registered by `tests/run.mjs`. Workflow `.github/workflows/sync-js-check.yml` invokes `node tests/run.mjs`; it does not separately execute this file. The test file has a direct-execution guard, but no evidence showed a workflow calling it directly. Therefore the README's claim that this policy is covered by the maintained runner was false at the release baseline.
+- Audit-branch fix: added one import and one suite entry to `tests/run.mjs`. No policy logic changed. Verification awaits exact-head CI.
