@@ -22,14 +22,6 @@ async def open_scheduler(page, *, planning=False, assessment=False):
         await page.locator("#schedulerAssessmentPanel > summary").click()
 
 
-async def open_scheduler(page, *, planning=False, assessment=False):
-    await open_tool(page, "scheduler")
-    if planning:
-        await page.locator("#schedulerPlanningControls > summary").click()
-    if assessment:
-        await page.locator("#schedulerAssessmentPanel > summary").click()
-
-
 
 async def assert_replan_rebuilds_immutably(page, expected_reason):
     await page.locator("#schedulerPlanningControls").evaluate("(node) => { node.open = true; }")
@@ -1675,6 +1667,7 @@ async def test_scheduler_topic_assessment_and_retention(browser, base_url):
     assert readiness_replan["readiness"] == "low", readiness_replan
 
     # Assessments map directly to canonical Topics; no separate target taxonomy.
+    await page.locator("#schedulerAssessmentPanel > summary").click()
     await page.locator("#schedulerAssessmentTitle").fill("Biology end-of-topic assessment")
     await page.locator("#schedulerAssessmentDate").fill("2027-01-01")
     await page.locator("#schedulerAssessmentTopics").select_option(seeded["topicId"])
