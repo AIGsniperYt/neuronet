@@ -12,6 +12,11 @@ from account_lifecycle import (
     open_tool,
 )
 
+async def open_scheduler(page):
+    await open_tool(page, "scheduler")
+    await page.locator("#schedulerAssessmentPanel > summary").click()
+
+
 
 async def test_topic_revision_workflow(browser, base_url):
     account_id = "browser-e2e-topic-revision"
@@ -40,7 +45,12 @@ async def test_topic_revision_workflow(browser, base_url):
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page)
+    await page.locator("#schedulerOverviewPanel").wait_for(state="visible", timeout=15_000)
+    assert await page.locator("#schedulerPlanningControls").evaluate("(node) => !node.open")
+    assert await page.locator("#schedulerTopicRecommendations").evaluate(
+        "(node) => Boolean(node.closest('#schedulerOverviewPanel'))"
+    )
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject_id)
     await page.locator("#schedulerTopicTitle").fill("Membrane transport")
@@ -49,6 +59,15 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#schedulerTopicList").get_by_text("Membrane transport").wait_for(
         state="visible", timeout=15_000
     )
+    # Cross-subject suggestions must remain useful even with no management
+    # subject selected, as they live on the default control-room overview.
+    await page.locator("#schedulerSubject").select_option("")
+    await page.locator("#schedulerTopicRecommendations").get_by_text("Membrane transport").wait_for(
+        state="visible", timeout=15_000
+    )
+    await page.locator("#schedulerSubject").select_option(subject_id)
+    await page.locator("#schedulerPlanningControls > summary").click()
+    assert await page.locator("#schedulerTopicIds input[type='checkbox']").count() >= 1
 
     topic = await page.evaluate(
         """async () => {
@@ -202,7 +221,7 @@ async def test_topic_revision_workflow(browser, base_url):
 
     await page.reload()
     await assert_ready(page, account_id)
-    await open_tool(page, "scheduler")
+    await open_scheduler(page)
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject_id)
     await page.wait_for_function(
