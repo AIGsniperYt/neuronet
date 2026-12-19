@@ -1066,7 +1066,7 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (nextToDeckBtn) {
-      nextToDeckBtn.addEventListener("click", () => {
+      nextToDeckBtn.addEventListener("click", async () => {
         deckBuilderState.deckName = deckNameInput?.value?.trim() || "";
         deckBuilderState.deckSubject = deckSubjectInput?.value?.trim() || "";
         deckBuilderState.deckDescription = deckDescriptionInput?.value?.trim() || "";
@@ -1080,7 +1080,16 @@ export async function initMemoryTool(deps, context = {}) {
           deckNameInput?.focus();
           return;
         }
-        showDeckBuilderStep(2);
+
+        // Topics may have changed since Memory was mounted. Refresh at the
+        // point the deck's Topic selector is populated, not just on modal open.
+        nextToDeckBtn.disabled = true;
+        try {
+          await refreshTopicAssociationData();
+          showDeckBuilderStep(2);
+        } finally {
+          nextToDeckBtn.disabled = false;
+        }
       });
     }
 
