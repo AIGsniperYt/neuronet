@@ -4123,6 +4123,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
+    if (state.latestPlan?.subjectId !== state.selectedSubjectId) {
+      if (el.calendarView) el.calendarView.hidden = true;
+      if (el.calendarEmpty) {
+        const subject = state.subjects.find((item) => item.id === state.selectedSubjectId);
+        el.calendarEmpty.hidden = false;
+        el.calendarEmpty.textContent = subject
+          ? "The " + (subject.name || subject.key) + " plan has not been built yet. Build a learning plan to see its sessions."
+          : "Choose a subject and build a plan to see what NeuroNet recommends studying today and over the coming week.";
+      }
+    }
     renderPlanningFilters();
     renderTopicPanel();
     state.editingAssessmentId = null;
