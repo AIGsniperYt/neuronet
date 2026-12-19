@@ -1065,6 +1065,7 @@ body.subject-reordering {
   font-size: var(--text-base);
 }
 
+.workspace-advanced-actions{border-top:1px solid var(--glass-border);margin-top:5px;padding-top:5px}.workspace-advanced-actions>summary{padding:9px 12px;color:var(--text-muted);font-size:12px;cursor:pointer;list-style-position:inside}.workspace-advanced-actions>button{margin-left:10px;width:calc(100% - 10px)}
 #dropdown {
   position: absolute;
   bottom: calc(60px + 8px);
@@ -3702,7 +3703,7 @@ select {
       </button>
     </div>
     <div id="dropdown" style="display: none;">
-      <button id="workspacePreviewBtn">Try as a new learner</button>
+      <details class="workspace-advanced-actions"><summary>Advanced workspace actions</summary><button id="workspacePreviewBtn">Try as a new learner</button></details>
       <button id="authActionBtn">Log In with Google</button>
       <button id="logoutBtn">Logout</button>
       <button id="exportJsonBtn">Export JSON Data</button>
@@ -3711,6 +3712,7 @@ select {
       <div class="dropdown-divider" aria-hidden="true"></div>
       <button id="themeBtn"><i class="fa-solid fa-palette" aria-hidden="true"></i>Appearance</button>
       <button id="workspaceSetupBtn"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Workspace setup</button>
+      <button id="workspaceTourBtn" type="button"><i class="fa-solid fa-compass" aria-hidden="true"></i> Replay interface tour</button>
       <button id="sampleWorkspaceBtn"><i class="fa-solid fa-flask" aria-hidden="true"></i> Explore sample workspace</button>
       <button id="deleteSampleWorkspaceBtn"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete sample workspace</button>
       <button id="deleteDataBtn" class="danger">Delete Data</button>
