@@ -41,6 +41,7 @@ export function createInterfaceTour({ getDatabaseName = () => "neuronet" } = {})
     root.querySelector("[data-tour-next]")?.focus();
   }
   function close(status = "completed") {
+    if (root.hidden) return;
     clearTarget(); root.hidden = true; root.setAttribute("aria-hidden", "true"); writeState(status);
     if (restoreFocus?.isConnected) restoreFocus.focus(); restoreFocus = null;
   }
