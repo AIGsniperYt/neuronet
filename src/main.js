@@ -510,13 +510,13 @@ async function seedOnboardingDemoWorkspace(){
       schedulerAvailability:{
         timeZone:"Europe/London",
         weeklyWindows:[
-          {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00"},
-          {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00"},
-          {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00"},
-          {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00"},
-          {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00"},
-          {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00"},
-          {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00"}
+          {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+          {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+          {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+          {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+          {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+          {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00",source:"demo-default"},
+          {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00",source:"demo-default"}
         ]
       }
     });
