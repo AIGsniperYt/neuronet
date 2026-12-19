@@ -158,7 +158,7 @@ async def main():
             assert "Corrected attempts" in overview, overview
             assert "1" in overview, overview
             assert "7/8" in overview, overview
-            assert "Biology" in subjects, subjects
+            assert "biology" in subjects, subjects
             assert "membranes" in topics, topics
             assert "Q1" in questions and "4/4" in questions and "was 2/4" in questions, questions
             assert "corrected #1" in questions, questions
