@@ -225,6 +225,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           // Reset closes the old connection before opening the replacement.
           // Do not query the module during that intentional transition.
           if (db.getCurrentDBName() !== "neuronet-onboarding-demo-v1") return false;
+          // The marker is written only after every seed record and starter pin
+          // has committed, so this avoids racing the tail of the reset routine.
+          if (localStorage.getItem("neuronet:onboarding-demo-seeded:v1") !== "1") return false;
           const rows = await db.getAllNodes();
           const cards = await db.getAllCards();
           const tasks = await db.getAllTasks();
