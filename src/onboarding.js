@@ -108,7 +108,7 @@ export function createOnboarding({
   function hide(){root.hidden=true;root.setAttribute("aria-hidden","true");document.body.classList.remove("nn-onboarding-open");if(restoreFocus?.isConnected)restoreFocus.focus();}
   async function finish(status="completed",launch="",{offerTour=true}={}){
     if(busy)return false;busy=true;
-    try{setAppearance();await setPins();save(status);hide();if(launch&&toolDefinitions[launch])await openTool?.(launch);else if(offerTour)interfaceTour.maybeOpen();return true;}
+    try{setAppearance();await setPins();save(status);hide();if(launch&&toolDefinitions[launch])await openTool?.(launch);if(offerTour)interfaceTour.maybeOpen();return true;}
     catch(error){setGlobalError(error?.message||"Could not save these choices.");return false;}
     finally{busy=false;}
   }
