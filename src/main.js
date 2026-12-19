@@ -1,4 +1,4 @@
-import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, isScratchWorkspaceActive, openScratchWorkspace, resetScratchWorkspace, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
 import { createOnboarding } from "./onboarding.js";
 import { createSystemMessages } from "./systemMessages.js";
@@ -41,6 +41,9 @@ const ctx = window.__neuronetCanvas.getCtx();
 
 const BACKEND = "https://neuronet-backend.onrender.com";
 const PENDING_CLOUD_RESTORE_KEY = "neuronet.pending-cloud-restore.v1";
+const SCRATCH_PREVIEW_MODE_KEY = "neuronet.scratch-preview-mode.v1";
+const SCRATCH_PREVIEW_RETURN_DB_KEY = "neuronet.scratch-preview-return-db.v1";
+function isScratchPreviewMode(){try{return localStorage.getItem(SCRATCH_PREVIEW_MODE_KEY)==="1";}catch{return false;}}
 let DB_READY = false;
 const DEMO_MODE = false; // production uses the canonical "neuronet" local database
 window.APP_VERSION = "v10"; // change per branch
@@ -386,16 +389,23 @@ function setProfileUI(user) {
   const userName = document.getElementById("userName");
   const authActionBtn = document.getElementById("authActionBtn");
   const logoutBtn = document.getElementById("logoutBtn");
-
+  const workspacePreviewBtn = document.getElementById("workspacePreviewBtn");
+  const resetScratchWorkspaceBtn = document.getElementById("resetScratchWorkspaceBtn");
+  const scratchPreview = isScratchPreviewMode();
   const activeUser = user || DEFAULT_PROFILE;
 
   if (pfp) pfp.src = activeUser.picture || DEFAULT_PROFILE.picture;
   if (userName) {
-    userName.textContent = user ? user.name || user.email || "User" : DEFAULT_PROFILE.name;
+    userName.textContent = scratchPreview ? "New learner preview" : user ? user.name || user.email || "User" : DEFAULT_PROFILE.name;
   }
 
-  if (authActionBtn) authActionBtn.style.display = user ? "none" : "block";
-  if (logoutBtn) logoutBtn.style.display = user ? "block" : "none";
+  if (authActionBtn) authActionBtn.style.display = user || scratchPreview ? "none" : "block";
+  if (logoutBtn) logoutBtn.style.display = user && !scratchPreview ? "block" : "none";
+  if (workspacePreviewBtn) {
+    workspacePreviewBtn.style.display = "block";
+    workspacePreviewBtn.textContent = scratchPreview ? "Return to previous workspace" : "Try as a new learner";
+  }
+  if (resetScratchWorkspaceBtn) resetScratchWorkspaceBtn.style.display = scratchPreview ? "block" : "none";
 }
 
 async function fetchUser() {
@@ -472,6 +482,58 @@ async function refreshAfterWorkspaceSwitch(){
   currentSubjectId=null;
   returnToGlobalLaunchpad();
   await initPinnedToolsSidebar();
+}
+async function enterScratchPreviewWorkspace(){
+  if(isScratchPreviewMode())return;
+  if(isDemoWorkspaceActive())throw new Error("Exit the sample workspace before opening a new-learner preview.");
+  if(isCloudSyncActive())throw new Error("Wait for cloud sync to finish before switching workspaces.");
+  if(getPendingCloudRestoreAccount())throw new Error("Finish the pending cloud restore before opening a scratch workspace.");
+  const returnName=getCurrentDBName();
+  try{
+    localStorage.setItem(SCRATCH_PREVIEW_RETURN_DB_KEY,returnName);
+    localStorage.setItem(SCRATCH_PREVIEW_MODE_KEY,"1");
+  }catch{throw new Error("NeuroNet could not save the workspace switch safely.");}
+  clearTimeout(syncDebounceTimer);
+  window.neuronetAccountReady=false;
+  window.currentUser=null;
+  window.neuronetDeviceMode=null;
+  try{
+    await openScratchWorkspace();
+    setProfileUI(null);
+    await refreshAfterWorkspaceSwitch();
+    await onboardingController?.open({fresh:true});
+    toast("You are in a blank, private learner workspace. Your previous workspace is untouched and cloud sync is disabled here.");
+  }catch(error){
+    try{
+      localStorage.removeItem(SCRATCH_PREVIEW_MODE_KEY);
+      localStorage.removeItem(SCRATCH_PREVIEW_RETURN_DB_KEY);
+      localStorage.setItem(ACTIVE_DB_NAME_KEY,returnName);
+    }catch{}
+    window.location.reload();
+    throw error;
+  }
+}
+function returnFromScratchPreview(){
+  if(!isScratchPreviewMode())return;
+  try{
+    const returnName=localStorage.getItem(SCRATCH_PREVIEW_RETURN_DB_KEY);
+    if(returnName)localStorage.setItem(ACTIVE_DB_NAME_KEY,returnName);
+    else localStorage.removeItem(ACTIVE_DB_NAME_KEY);
+    localStorage.removeItem(SCRATCH_PREVIEW_MODE_KEY);
+    localStorage.removeItem(SCRATCH_PREVIEW_RETURN_DB_KEY);
+  }catch{toast("NeuroNet could not restore the previous workspace selection. Your data is still intact.");return;}
+  window.location.reload();
+}
+async function resetScratchPreviewWorkspace(){
+  if(!isScratchPreviewMode()||!isScratchWorkspaceActive())return;
+  if(!window.confirm("Reset this blank learner workspace? All work created in this preview will be deleted. Your previous account or local workspace will remain untouched."))return;
+  try{
+    await resetScratchWorkspace();
+    try{localStorage.removeItem("neuronet:onboarding:v1:"+encodeURIComponent(getCurrentDBName()));}catch{}
+    await refreshAfterWorkspaceSwitch();
+    await onboardingController?.open({fresh:true});
+    toast("The learner workspace is blank again. You can repeat the first-use journey.");
+  }catch(error){toast(error.message||"Could not reset the learner workspace.");}
 }
 async function enterOnboardingDemoWorkspace(){
   if(isDemoWorkspaceActive()){toast("You are already in the sample workspace. Use Reset sample to start again.");return;}
@@ -3783,6 +3845,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("workspaceSetupBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);await onboardingController.open();
   });
+  document.getElementById("workspacePreviewBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);
+    if(isScratchPreviewMode()){returnFromScratchPreview();return;}
+    try{await enterScratchPreviewWorkspace();}catch(error){toast(error.message||"Could not open a new-learner workspace.");}
+  });
+  document.getElementById("resetScratchWorkspaceBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);await resetScratchPreviewWorkspace();
+  });
   document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
     try{await enterOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not open the sample workspace.");}
@@ -4181,10 +4251,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  // A scratch preview deliberately bypasses the saved Google session without
+  // deleting its token. The previous workspace remains selected for the return
+  // path, and this local scratch database is never account-activated.
+  const scratchPreviewAtStartup=isScratchPreviewMode()&&!pendingRestoreAtStartup;
+  if(scratchPreviewAtStartup){
+    window.currentUser=null;
+    window.neuronetAccountReady=false;
+    window.neuronetDeviceMode=null;
+    setProfileUI(null);
+  }
   // Start account activation only after the interface and local database are
   // ready. This must never hold the app behind a cold backend or unavailable
   // network connection.
-  void activateAuthenticatedAccount().finally(async()=>{
+  void (scratchPreviewAtStartup?Promise.resolve():activateAuthenticatedAccount()).finally(async()=>{
     if(pendingRestoreAtStartup)return;
     if(window.currentUser&&USE_CLOUD_SYNC&&window.neuronetInitialSyncSucceeded!==true)return;
     try{
