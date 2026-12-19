@@ -11,6 +11,7 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
@@ -94,7 +95,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("mixed")
@@ -1070,7 +1071,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("exam-only")
@@ -1310,7 +1311,7 @@ async def test_scheduler_memory_retention_feedback(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     resume = page.locator(
         '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-retention-current-session"]'
@@ -1484,7 +1485,7 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await expect(page.locator(
         '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-deleted-target-session"]'
@@ -1648,7 +1649,7 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await expect(page.locator("#schedulerTool")).to_be_visible()
     await page.locator("#schedulerSubject").select_option(seeded["subjectId"])
     await page.locator("#schedulerActivities").select_option("memory-only")
