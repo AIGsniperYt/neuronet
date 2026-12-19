@@ -1155,7 +1155,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
           const memoryEvidence = await db.getAllLearningEvidence();
           const attempts = await db.getAllExamQuestionAttempts();
           const summaries = topicPolicy.summarizeTopicEvidence(topics, memoryEvidence, attempts);
-          const topicEvidence = summaries.find((item) => item.topicId === "scheduler-roundtrip-topic") || null;
+          const topicEvidence = summaries.find((item) => item.topicId === "active-transport") || null;
           const revisions = await db.getAllSchedulerPlanRevisions();
           const sessions = await db.getAllLearningSessions();
           const latest = revisions.slice().sort((a, b) =>
