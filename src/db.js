@@ -5689,12 +5689,6 @@ export function persistExamQuestionAttempt(attemptEvidence) {
     return Promise.reject(error);
   }
 
-  try {
-    await Promise.all(questionRows.map(validateExamQuestionTopicAssociations));
-  } catch (error) {
-    return Promise.reject(error);
-  }
-
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("examQuestions") ||
         !db.objectStoreNames.contains("examQuestionAttempts")) {
@@ -5981,6 +5975,12 @@ export async function replaceExamQuestionData({ questions = [], attempts = [], m
     for (const [attemptId, revisions] of revisionsByAttempt) {
       validateExamQuestionMarkingRevisionChain(attemptById.get(attemptId), revisions);
     }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  try {
+    await Promise.all(questionRows.map(validateExamQuestionTopicAssociations));
   } catch (error) {
     return Promise.reject(error);
   }
