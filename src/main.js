@@ -3898,6 +3898,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("workspaceSetupBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);await onboardingController.open();
   });
+  document.querySelector(".workspace-advanced-actions summary")?.addEventListener("click",(event)=>event.stopPropagation());
   document.getElementById("workspaceTourBtn")?.addEventListener("click",(event)=>{
     event.stopPropagation();setProfileDropdown(false);onboardingController.openTour();
   });
