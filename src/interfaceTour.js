@@ -26,6 +26,7 @@ export function createInterfaceTour({ getDatabaseName = () => "neuronet" } = {})
     catch (error) { console.warn("[ONBOARDING] Interface tour state could not be saved:", error); }
   }
   function clearTarget() { target?.classList.remove("nn-interface-tour-target"); target = null; }
+  function visibleFocusTarget(element) { return Boolean(element?.isConnected && element !== document.body && element.getClientRects?.().length); }
   function render() {
     clearTarget();
     const step = STEPS[index];
@@ -43,13 +44,15 @@ export function createInterfaceTour({ getDatabaseName = () => "neuronet" } = {})
   function close(status = "completed") {
     if (root.hidden) return;
     clearTarget(); root.hidden = true; root.setAttribute("aria-hidden", "true"); writeState(status);
-    if (restoreFocus?.isConnected) restoreFocus.focus(); restoreFocus = null;
+    const focusTarget = visibleFocusTarget(restoreFocus) ? restoreFocus : document.getElementById("browseToolsBtn");
+    focusTarget?.focus(); restoreFocus = null;
   }
   function open({ force = false, returnFocus = null } = {}) {
     const state = readState();
     if (!force && ["completed", "skipped"].includes(state?.status)) return false;
     if (!root.isConnected) document.body.appendChild(root);
-    restoreFocus = returnFocus?.isConnected ? returnFocus : document.activeElement; index = 0; root.hidden = false; root.setAttribute("aria-hidden", "false"); render(); return true;
+    const preferredFocus = visibleFocusTarget(returnFocus) ? returnFocus : document.activeElement;
+    restoreFocus = visibleFocusTarget(preferredFocus) ? preferredFocus : document.getElementById("browseToolsBtn"); index = 0; root.hidden = false; root.setAttribute("aria-hidden", "false"); render(); return true;
   }
   function maybeOpen() { return open({ force: false }); }
   root.addEventListener("click", (event) => {
