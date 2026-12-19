@@ -1666,7 +1666,7 @@ async def test_scheduler_topic_assessment_and_retention(browser, base_url):
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
 
     evidence = await page.evaluate(
-        """async (cardId, topicId) => {
+        """async (cardId) => {
           const db = await import("/src/db.js");
           const assessments = await db.getAllAssessments();
           const revisions = await db.getAllSchedulerPlanRevisions();
@@ -1688,8 +1688,7 @@ async def test_scheduler_topic_assessment_and_retention(browser, base_url):
             retentionPolicyVersion: retentionDecision?.retentionRiskPolicyVersion ?? null
           };
         }""",
-        seeded["cardId"],
-        seeded["topicId"]
+        seeded["cardId"]
     )
     assert evidence["assessmentCount"] == 1, evidence
     assert evidence["topicIds"] == [seeded["topicId"]], evidence
