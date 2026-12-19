@@ -1,5 +1,7 @@
 import {
   normalizeSystemMessage,
+  SYSTEM_MESSAGE_DEFAULT_TTL_MS,
+  SYSTEM_MESSAGE_DEFAULT_COOLDOWN_MS,
   selectVisibleSystemMessages,
   shouldSuppressSystemMessage,
   systemMessageStorageKey
@@ -33,6 +35,16 @@ export async function run() {
   }, 1234);
   check("message content is trimmed and priority is bounded", normalized?.id === "scheduler-first-topic" && normalized.title === "Start with a topic" && normalized.priority === 5);
   check("expiry duration is bounded to a readable minimum", normalized?.ttlMs === 5_000);
+  const defaulted = normalizeSystemMessage({
+    id: "scheduler-default-lifetime",
+    source: "scheduler",
+    body: "Uses the shared expiry and cooldown defaults."
+  }, 1234);
+  check("default guidance lifetime is the shared 28-second default",
+    defaulted?.ttlMs === SYSTEM_MESSAGE_DEFAULT_TTL_MS && defaulted.ttlMs === 28_000);
+  check("default guidance cooldown is the shared 24-hour default",
+    defaulted?.cooldownMs === SYSTEM_MESSAGE_DEFAULT_COOLDOWN_MS
+      && defaulted.cooldownMs === 24 * 60 * 60 * 1000);
   check("malformed messages without an ID or body are rejected", !normalizeSystemMessage({ id: "missing-body" }) && !normalizeSystemMessage({ body: "missing id" }));
   check("HTML-like text remains plain message text", normalizeSystemMessage({ id: "literal", body: "<img src=x>" })?.body === "<img src=x>");
   check("workspace preferences are scoped and safely encoded", systemMessageStorageKey("neuronet-account/a") !== systemMessageStorageKey("neuronet") && systemMessageStorageKey("account/a").includes("account%2Fa"));

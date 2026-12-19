@@ -3583,7 +3583,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? "This subject has no active Topics yet, so there is no topic revision history to use for its rolling recommendations."
           : "Your workspace has subjects but no active Topics. Topic revision can be recorded independently of Memory cards and Exam Questions.",
         cooldownMs: 24 * 60 * 60 * 1000,
-        ttlMs: 30_000,
         action: {
           label: subject ? "Add your first topic" : "Choose a subject",
           onClick: () => {
