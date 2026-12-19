@@ -8,9 +8,8 @@ import { estimateCardsMs } from "./sessionEta.js";
 import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
 
 export const MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION = 2;
-// Shadow mode: keep recording forecasts and outcomes, but do not let this
-// experimental model reorder live Memory candidates until held-out results
-// consistently beat simpler fixed-interval and pooled-evidence baselines.
+// Shadow mode: retain forecasts and outcomes for evaluation, but do not allow
+// an unvalidated predictor to reorder live Memory candidates by default.
 export const DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 0;
 
 function finite(value) {
