@@ -1,4 +1,4 @@
-import { createExamQuestionAttemptEvidence, createExamQuestionMarkingRevisionEvidence } from "./examQuestionEvidence.js";
+import { createExamQuestionAttemptEvidence, createExamQuestionMarkingRevisionEvidence, LOST_MARK_REASON_CODES } from "./examQuestionEvidence.js";
 import { getExamQuestionContentVersion } from "./examQuestionModel.js";
 import { buildExamQuestionCandidates } from "./examQuestionSelectionPolicy.js";
 import { estimateQuestionDurationMs } from "./attemptTimingPolicy.js";
@@ -884,10 +884,13 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               '<span>' + esc(part.label || "Part " + (index + 1)) + (part.marks == null ? "" : " / " + esc(part.marks)) + '</span>' +
               '<input type="number" step="0.5" min="0" max="' + (part.marks == null ? "" : esc(part.marks)) + '" data-attempt-part="' + esc(part.id) + '" placeholder="Awarded" ' + (part.marks == null ? "disabled" : "") + '>' +
               '<div class="eq-lost-reason-pills">' +
-                [['K','Knowledge gap'],['C','Misunderstood concept'],['M','Calculation, units or conversions'],['A','Could not apply knowledge'],['P','Practical / data interpretation'],['Q','Misread the question'],['T','Imprecise terminology']].map(([code,label]) =>
-                  '<label class="eq-lost-reason-pill"><input type="checkbox" data-attempt-reason-code="' + esc(part.id) + '" value="' + code + '"><span><strong>' + code + '</strong> ' + label + '</span></label>'
+                Object.keys(LOST_MARK_REASON_CODES).map((code) =>
+                  '<label class="eq-lost-reason-pill"><input type="checkbox" data-attempt-reason-code="' + esc(part.id) + '" value="' + code + '" aria-label="' + esc(LOST_MARK_REASON_CODES[code]) + '"><span><strong>' + code + '</strong></span></label>'
                 ).join("") +
               '</div>' +
+              '<details class="eq-lost-reason-help"><summary>Show error-code definitions</summary><p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p><table><tbody>' +
+                Object.entries(LOST_MARK_REASON_CODES).map(([code,label]) => '<tr><th scope="row">' + code + '</th><td>' + esc(label) + '</td></tr>').join("") +
+              '</tbody></table></details>' +
               '<input type="text" data-attempt-reason-note="' + esc(part.id) + '" placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail for ' + esc(part.label || "part " + (index + 1)) + '">' +
             '</div>'
           ).join("") + "</div>" : ""}
