@@ -455,11 +455,10 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert await page.locator("#schedulerSubject").input_value() == chemistry_id
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        """async (subjectId) => {
+        f"""async () => {{
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).some(revision => revision.subjectId === subjectId);
-        }""",
-        arg=chemistry_id,
+          return (await db.getAllSchedulerPlanRevisions()).some(revision => revision.subjectId === {chemistry_id!r});
+        }}""",
         timeout=45_000
     )
     all_plan_revisions = await page.evaluate(
@@ -470,6 +469,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         key=lambda revision: revision.get("createdAt") or 0,
         reverse=True,
     )[0] if any(revision.get("subjectId") == chemistry_id for revision in all_plan_revisions) else None
+    await page.wait_for_function(
+        f"""async () => (await (await import("/src/db.js")).getAllLearningSessions()).some(session =>
+          session.context?.planning?.horizonPlanRevisionRef?.id === {chemistry_revision["id"]!r} &&
+          session.items?.some(item => item.activity === "topic")
+        )""",
+        timeout=45_000
+    )
     assert chemistry_revision, {
         "chemistry_id": chemistry_id,
         "selected_subject": await page.locator("#schedulerSubject").input_value(),
