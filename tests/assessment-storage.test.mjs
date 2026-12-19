@@ -214,6 +214,66 @@ test.before(async () => {
   subject = await db.addSubject("Biology");
 });
 
+test("version-30 databases also remove leftover target stores and migrate session metadata", async () => {
+  db.closeDB();
+  const name = "neuronet-assessment-storage-v30-migration-tests";
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 30);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+        database.createObjectStore(store, { keyPath: "id" });
+      }
+      database.createObjectStore("syncOutbox", { keyPath: "key" });
+      const sessions = database.createObjectStore("learningSessions", { keyPath: "id" });
+      sessions.put({
+        schemaVersion: 1,
+        id: "session-before-v31",
+        status: "stopped",
+        phase: "stopped",
+        createdAt: 100,
+        updatedAt: 120,
+        items: [{ id: "memory:card-a", targetId: "card-a", activity: "memory", estimatedDurationMs: 60000 }],
+        events: [{ type: "session-stopped", at: 120 }],
+        repairQueue: [],
+        futureObligations: [{
+          itemId: "memory:card-a",
+          activity: "memory",
+          reason: "unfinished",
+          createdAt: 120,
+          learningTargetId: "biology:osmosis",
+          reactivationTriggerId: "trigger-a",
+          dimension: "retrieval"
+        }]
+      });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+
+  const upgraded = await db.initDB(name);
+  for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+    assert.equal(upgraded.objectStoreNames.contains(store), false, store + " is removed from v30 databases");
+  }
+  const migrated = await db.getLearningSession("session-before-v31");
+  assert.equal(migrated.schemaVersion, 2);
+  assert.deepEqual(migrated.futureObligations, [{
+    itemId: "memory:card-a",
+    activity: "memory",
+    reason: "unfinished",
+    createdAt: 120
+  }]);
+  assert.ok((await db.getSyncOutbox(100)).some((row) =>
+    row.collection === "learningSessions" &&
+    row.recordId === "session-before-v31" &&
+    row.type === "upsert" &&
+    row.payload.schemaVersion === 2
+  ));
+
+  db.closeDB();
+  await db.initDB("neuronet-assessment-storage-tests");
+});
+
 test.beforeEach(async () => {
   await db.clearAssessments();
   await db.saveTopic({
