@@ -280,7 +280,9 @@ async def open_tool(page, tool_id: str):
 async def open_scheduler(page, *, planning=False):
     await open_tool(page, "scheduler")
     if planning:
-        await page.locator("#schedulerPlanningControls > summary").click()
+        planning_panel = page.locator("#schedulerPlanningControls")
+        if not await planning_panel.evaluate("(node) => node.open"):
+            await page.locator("#schedulerPlanningControls > summary").click()
 
 
 async def test_account_activation(browser, base_url):
