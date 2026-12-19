@@ -6,6 +6,10 @@ Target: PR #86, branch `integration/learning-loop-stack`.
 Baseline checked: `460395cf4895b6aa7103bf933ec25fe2d13c0340` (2026-12-19).
 PR #86 is open and unmerged. Do not merge, deploy, tag or release without explicit user authorisation.
 
+## Documentation visibility constraint
+
+The repository README says documentation and architecture notes are kept private outside this public repository. This Phase 2 plan is currently stored on the PR branch to provide durable execution continuity, as explicitly requested, but that conflicts with the repository's stated documentation policy. Keep PR #86 unmerged; before any merge/release, either move this plan and its progress ledger to a private durable location or obtain the user's explicit decision to retain it in the public repository. Do not silently change the README policy.
+
 ## Purpose
 
 Phase 1 assembled a large learning-loop implementation. Phase 2 is the deliberate repair campaign: correct user-visible defects, remove unnecessary complexity, and identify logical errors that ordinary tests and clean console output do not catch.
