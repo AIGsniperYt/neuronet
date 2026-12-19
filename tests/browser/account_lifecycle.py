@@ -656,7 +656,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_decision["attemptHistoryReferences"][0]["id"] == history["attempts"][0]["id"], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["questionVersion"] == 1, exam_decision
 
-    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.locator('#schedulerSavedSessions [data-action="resume"][data-session-id="' + exam_session["id"] + '"]').click()
     await page.locator('#schedulerRunner [data-action="open-activity"]').click()
     await page.locator("#eqAttemptForm").wait_for(state="visible", timeout=15_000)
     await page.locator('#eqAttemptForm textarea[name="responseText"]').fill(
