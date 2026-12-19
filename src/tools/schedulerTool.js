@@ -2985,7 +2985,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           todayDateKey: day.dateKey
         });
         const dayTopicBudgetMs = Math.max(0,
-          Math.min(dayAvailableMs, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || dayAvailableMs)) -
+          Math.min(dayAvailableMs, availableMinutes * 60000, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || availableMinutes * 60000)) -
           Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
         );
         const dayTopicSessionPlan = buildTopicStudySessions({
