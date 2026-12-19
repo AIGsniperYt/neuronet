@@ -533,9 +533,9 @@ async function resetScratchPreviewWorkspace(){
   try{
     await resetScratchWorkspace();
     try{localStorage.removeItem("neuronet:onboarding:v1:"+encodeURIComponent(getCurrentDBName()));}catch{}
-    await refreshAfterWorkspaceSwitch();
-    await onboardingController?.open({fresh:true});
-    toast("The learner workspace is blank again. You can repeat the first-use journey.");
+    // Reload through the normal startup path so the exact first-use gate is
+    // exercised again, rather than opening a special reset-only onboarding path.
+    window.location.reload();
   }catch(error){toast(error.message||"Could not reset the learner workspace.");}
 }
 async function enterOnboardingDemoWorkspace(){
