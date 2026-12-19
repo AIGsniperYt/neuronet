@@ -1051,9 +1051,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderSubjects();
     if (el.calendarEmpty && !state.latestPlan) {
       const selectedSubject = state.subjects.find((subject) => subject.id === state.selectedSubjectId);
-      el.calendarEmpty.textContent = selectedSubject
-        ? "Build a learning plan for " + (selectedSubject.name || selectedSubject.key) + " to see today's sessions and the coming week."
-        : "Choose a subject and build a learning plan to see what NeuroNet recommends studying today and over the coming week.";
+      el.calendarEmpty.textContent = !state.subjects.length
+        ? "Add a subject in Topics & curriculum below, then build a learning plan."
+        : selectedSubject
+          ? "Build a learning plan for " + (selectedSubject.name || selectedSubject.key) + " to see today's sessions and the coming week."
+          : "Choose a subject and build a learning plan to see what NeuroNet recommends studying today and over the coming week.";
     }
     renderTopicPanel();
     renderPlanningFilters();
@@ -1691,7 +1693,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? item.reason || "Not enough remaining time in this planning horizon."
         : "Add weekly availability to place this Topic on the calendar. " + (item.reason || "");
       return '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(reason) + '</small></article>';
-    }).join("") : '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>';
+    }).join("") : state.topics.some((topic) => topic.subjectId === plan.subjectId)
+      ? '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>'
+      : '<p class="scheduler-agenda-empty">No Topics are available for this subject yet. Add a Topic below or create learning material first.</p>';
     if (el.calendarEmpty) el.calendarEmpty.hidden = true;
     el.calendarView.hidden = false;
   }
