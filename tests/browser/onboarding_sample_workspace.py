@@ -139,12 +139,20 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
-          await db.addNode({
-            id: "onboarding-real-workspace-record",
-            type: "definition",
-            text: "This belongs only to the authenticated workspace",
-            subject: "Chemistry"
-          });
+          // Keep this fixture local and deterministic: it is the real account's
+          // pending cloud record, not a request for this test to exercise sync.
+          const wasReady = window.neuronetAccountReady;
+          window.neuronetAccountReady = false;
+          try {
+            await db.addNode({
+              id: "onboarding-real-workspace-record",
+              type: "definition",
+              text: "This belongs only to the authenticated workspace",
+              subject: "Chemistry"
+            });
+          } finally {
+            window.neuronetAccountReady = wasReady;
+          }
         }"""
     )
     real_database = "neuronet-account-" + ACCOUNT_ID
