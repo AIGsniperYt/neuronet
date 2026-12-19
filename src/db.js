@@ -25,16 +25,16 @@ import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycl
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 1;
-const LEGACY_DB_NAME = "neuronet-v2";
-export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v2";
+export const DB_VERSION = 32;
+const LEGACY_DB_NAME = "neuronet";
+export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 export const ONBOARDING_DEMO_DB_NAME = "neuronet-onboarding-demo-v1";
 function getDBName() {
   if (window.DEMO_MODE) return `neuronet-${window.APP_VERSION}`;
   try {
     const remembered = window.localStorage.getItem(ACTIVE_DB_NAME_KEY);
     if (typeof remembered === "string" &&
-        /^(?:neuronet-v2|neuronet-v2-account-[A-Za-z0-9_-]{1,128}|neuronet-v2-guest-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
+        /^(?:neuronet|neuronet-account-[A-Za-z0-9_-]{1,128}|neuronet-guest-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
       return remembered;
     }
   } catch {}
@@ -46,7 +46,7 @@ export function getAccountDatabaseName(accountId) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
     throw new Error("A valid stable NeuroNet account ID is required for its local workspace.");
   }
-  return `neuronet-v2-account-${id}`;
+  return `neuronet-account-${id}`;
 }
 
 export function getCurrentDBName() {
@@ -296,7 +296,7 @@ export async function deleteCurrentAccountDatabase(accountId) {
   }
   let deviceId = "local";
   try { deviceId = window.localStorage.getItem("neuronet.device-id.v1") || "local"; } catch {}
-  const guestName = `neuronet-v2-guest-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
+  const guestName = `neuronet-guest-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
   persistActiveDBName(guestName);
   await initDB(guestName);
   return { deleted: expectedName, guestDatabase: guestName };
@@ -515,6 +515,12 @@ export function initDB(nameOverride = null) {
     request.onupgradeneeded = (e) => {
       db = e.target.result;
       const tx = e.target.transaction;
+      // Existing local data is intentionally disposable at this pre-release stage.
+      // Start from the current schema instead of carrying historical migrations.
+      if (e.oldVersion > 0) {
+        for (const storeName of Array.from(db.objectStoreNames)) db.deleteObjectStore(storeName);
+      }
+
       const ensureNodeIndexes = (nodeStore) => {
         if (!nodeStore.indexNames.contains("type")) {
           nodeStore.createIndex("type", "type", { unique: false });
