@@ -401,6 +401,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # sessions and show a legible agenda, not only disconnected suggestions.
     await open_tool(page, "scheduler")
     await page.wait_for_selector("#schedulerCalendarView:not([hidden])", timeout=45_000)
+    assert "AQA AS Biology and Chemistry" in await page.locator("#schedulerDemoAvailabilityNote").inner_text()
     scheduler_agenda = await page.locator("#schedulerCalendarView").inner_text()
     assert "Today" in scheduler_agenda and "Coming up" in scheduler_agenda, scheduler_agenda
     scheduled_topic_sessions = await page.evaluate(
