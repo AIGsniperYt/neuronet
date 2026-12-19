@@ -336,6 +336,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const biology = await db.addSubject({ name: "Biology", level: "A-level" });
+          const membranesTopic = await db.saveTopic({
+            id: "biology-membranes-topic",
+            subjectId: biology.id,
+            title: "Cell membranes"
+          });
           await db.addCard({
             id: "mixed-preview-biology-card",
             front: "What is active transport?",
@@ -360,7 +365,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
             subjectId: biology.id,
             meta: { nextReview: 0, U: 0.75, S: 1, D: 2, reviewCount: 1 }
           });
-          return { id: biology.id, key: biology.key };
+          return { id: biology.id, key: biology.key, topicId: membranesTopic.id };
         }"""
     )
 
@@ -384,7 +389,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator('input[name="qualification"]').fill("A-level")
     await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
     await page.locator('input[name="paperNumber"]').fill("1")
-    await page.locator('input[name="topicIds"]').fill("membranes")
+    await page.locator("#eqTopicIds").select_option(subject["topicId"])
     await page.locator('input[name="questionNumber"]').fill("4")
     await page.locator('input[name="questionSourceLabel"]').fill("Official question paper")
     await page.locator('input[name="markSchemeSourceLabel"]').fill("Official mark scheme")
@@ -399,6 +404,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "ATP hydrolysis releases energy."
     )
     await page.locator("#eqParts [data-part-skills]").fill("explanation")
+    await page.locator("#eqParts [data-part-topics]").select_option(subject["topicId"])
     await page.locator("#eqSaveStartCold").click()
     await page.locator("#eqDetail .eq-content-block").wait_for(state="visible")
     assert await page.locator("#eqAttemptMode").input_value() == "cold-first-attempt"

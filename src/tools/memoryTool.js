@@ -51,7 +51,7 @@ export async function initMemoryTool(deps, context = {}) {
     getCue,
     getQuote,
     getSubjects,
-    getAllTopics,
+    getAllTopics = async () => [],
     getFormattedQuote,
     resolveQuoteInSource,
     escapeHtml,
