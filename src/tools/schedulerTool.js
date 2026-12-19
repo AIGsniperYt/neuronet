@@ -1405,6 +1405,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function revisionDiffItemLabel(itemId) {
     const id = String(itemId || "");
+    if (id.startsWith("topic:")) {
+      const targetId = id.slice("topic:".length);
+      const topic = state.topics.find((record) => String(record.id) === targetId);
+      return topic ? String(topic.title || "Topic") : "Topic (" + targetId + ")";
+    }
     if (id.startsWith("exam-question:")) {
       const targetId = id.slice("exam-question:".length);
       const question = state.questions.find((record) => String(record.id) === targetId);
