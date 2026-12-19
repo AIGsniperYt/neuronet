@@ -938,43 +938,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       "Assessment cancelled; its urgency contribution is removed.");
   }
 
-  function questionDurationEstimates(subjectId) {
-    const attempts = state.questionAttempts;
-    const allSamples = attempts
-      .map((attempt) => attempt.timing?.answeringTimeMs)
-      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-    const subjectAttempts = attempts.filter((attempt) =>
-      attempt.context?.subjectId === subjectId
-    );
-    const subjectSamples = subjectAttempts
-      .map((attempt) => attempt.timing?.answeringTimeMs)
-      .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-    const result = {};
-
-    for (const question of state.questions) {
-      if (question.context?.subjectId !== subjectId) continue;
-      const exact = attempts.filter((attempt) => attempt.target?.id === question.id);
-      const questionSamples = exact
-        .map((attempt) => attempt.timing?.answeringTimeMs)
-        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-      const skills = new Set(question.context?.skillIds || []);
-      const related = subjectAttempts.filter((attempt) =>
-        (attempt.context?.skillIds || []).some((skill) => skills.has(skill))
-      );
-      const relatedSamples = related
-        .map((attempt) => attempt.timing?.answeringTimeMs)
-        .filter((value) => Number.isFinite(Number(value)) && Number(value) > 0);
-      const estimate = estimateQuestionDurationMs({
-        questionSamples,
-        relatedSamples,
-        subjectSamples,
-        globalSamples: allSamples
-      });
-      if (estimate.estimatedMs != null) result[question.id] = estimate.estimatedMs;
-    }
-    return result;
-  }
-
   async function loadData() {
     const [
       subjects, topics, topicRevisionEvents, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
