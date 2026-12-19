@@ -263,15 +263,30 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
 
     # Reset clears only scratch data and restarts onboarding from the beginning.
     await page.locator("#resetScratchWorkspaceBtn").wait_for(state="visible", timeout=10_000)
-    async def accept_scratch_reset(dialog):
-        await dialog.accept()
-    page.once("dialog", accept_scratch_reset)
-    await page.locator("#resetScratchWorkspaceBtn").click()
-    await page.wait_for_function(
-        """(oldName) => localStorage.getItem("neuronet.scratch-database-name.v1") !== oldName""",
-        arg=scratch_name,
-        timeout=15_000,
-    )
+    async with page.expect_event("dialog") as reset_dialog:
+        await page.locator("#resetScratchWorkspaceBtn").click()
+    await (await reset_dialog.value).accept()
+    try:
+        await page.wait_for_function(
+            """(oldName) => localStorage.getItem("neuronet.scratch-database-name.v1") !== oldName""",
+            arg=scratch_name,
+            timeout=15_000,
+        )
+    except Exception as error:
+        diagnostics = await page.evaluate(
+            """() => ({
+              scratchMode: localStorage.getItem("neuronet.scratch-preview-mode.v1"),
+              scratchName: localStorage.getItem("neuronet.scratch-database-name.v1"),
+              activeName: localStorage.getItem("neuronet.active-db-name.v1"),
+              currentUser: window.currentUser,
+              accountReady: window.neuronetAccountReady,
+              bannerHidden: document.querySelector("#scratchWorkspaceBanner")?.hidden
+            })"""
+        )
+        raise AssertionError(
+            "Scratch reset did not switch database after confirmation: "
+            + JSON.stringify(diagnostics)
+        ) from error
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
     reset_scratch = await current_workspace(page)
     assert reset_scratch["name"].startswith("neuronet-scratch-"), reset_scratch["name"]
