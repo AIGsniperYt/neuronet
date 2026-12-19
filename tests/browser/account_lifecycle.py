@@ -643,6 +643,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
           return db.getAllLearningSessions();
         }"""
     )
+    assert all(item["activity"] != "topic" for record in scheduled for item in record["items"]), scheduled
     exam_session = next((record for record in scheduled if record["status"] == "ready"), None)
     assert exam_session is not None, scheduled
     assert len(exam_session["items"]) == 1, exam_session
