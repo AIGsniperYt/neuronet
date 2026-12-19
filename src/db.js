@@ -2802,7 +2802,25 @@ export async function renameSubject(idOrKey, newNameOrOptions) {
 export async function setSubjectLevel(id, level) { const subject = await getSubject(id); return subject ? renameSubject(id, { name: subject.name, level }) : null; }
 export async function deleteSubject(idOrKey) {
   const subject = await resolveSubject(idOrKey); if (!subject) return null; const key = subject.key;
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, questions, attempts, markingRevisions, assessments] = await Promise.all([
+    getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(),
+    getAllExamQuestions(), getAllExamQuestionAttempts(), getAllExamQuestionMarkingRevisions(), getAllAssessments()
+  ]);
+  const removedQuestionIds = new Set(
+    questions.filter((question) => question.context?.subjectId === subject.id).map((question) => question.id)
+  );
+  // Remove records that own Topic references before deleting the Topics and
+  // subject. Historical attempt/revision events are removed with their question.
+  await Promise.all([
+    replaceExamQuestionData({
+      questions: questions.filter((question) => !removedQuestionIds.has(question.id)),
+      attempts: attempts.filter((attempt) => !removedQuestionIds.has(attempt.target?.id)),
+      markingRevisions: markingRevisions.filter((revision) => !removedQuestionIds.has(revision.target?.id))
+    }),
+    replaceAssessmentData({
+      assessments: assessments.filter((assessment) => assessment.subjectId !== subject.id)
+    })
+  ]);
   await deleteTopicsForSubject(subject.id);
   await Promise.all([
     ...cards.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.deck, key))).map((r) => deleteCard(r.id)),
