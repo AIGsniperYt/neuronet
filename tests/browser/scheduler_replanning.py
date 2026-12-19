@@ -17,9 +17,13 @@ from account_lifecycle import (
 async def open_scheduler(page, *, planning=False, assessment=False):
     await open_tool(page, "scheduler")
     if planning:
-        await page.locator("#schedulerPlanningControls > summary").click()
+        planning_panel = page.locator("#schedulerPlanningControls")
+        if not await planning_panel.evaluate("(node) => node.open"):
+            await page.locator("#schedulerPlanningControls > summary").click()
     if assessment:
-        await page.locator("#schedulerAssessmentPanel > summary").click()
+        assessment_panel = page.locator("#schedulerAssessmentPanel")
+        if not await assessment_panel.evaluate("(node) => node.open"):
+            await page.locator("#schedulerAssessmentPanel > summary").click()
 
 
 
