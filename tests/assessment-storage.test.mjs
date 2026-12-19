@@ -46,20 +46,20 @@ test.before(async () => {
         request.result.createObjectStore(store, { keyPath: "id" });
       }
       request.result.createObjectStore("syncOutbox", { keyPath: "key" }).put({
-        key: "learningTargets\\u001ftarget-a", collection: "learningTargets", recordId: "target-a",
+        key: "learningTargets" + String.fromCharCode(31) + "target-a", collection: "learningTargets", recordId: "target-a",
         operationId: "op-target-a", type: "upsert", payload: { id: "target-a" }, queuedAt: 110
       });
       request.result.createObjectStore("syncMeta", { keyPath: "key" }).put({
-        key: "learningTargetLinks\\u001flink-a", serverVersion: 3
+        key: "learningTargetLinks" + String.fromCharCode(31) + "link-a", serverVersion: 3
       });
       request.result.createObjectStore("syncConflicts", { keyPath: "key" }).put({
-        key: "learningTargetPrerequisites\\u001fprereq-a", collection: "learningTargetPrerequisites",
+        key: "learningTargetPrerequisites" + String.fromCharCode(31) + "prereq-a", collection: "learningTargetPrerequisites",
         recordId: "prereq-a", updatedAt: 115
       });
       const snapshotRecords = request.result.createObjectStore("syncSnapshotRecords", { keyPath: "key" });
       snapshotRecords.createIndex("snapshotId", "snapshotId", { unique: false });
       snapshotRecords.put({
-        key: "snapshot-a\\u001flearningTargets\\u001ftarget-a",
+        key: ["snapshot-a", "learningTargets", "target-a"].join(String.fromCharCode(31)),
         snapshotId: "snapshot-a", collection: "learningTargets", recordId: "target-a",
         payload: { id: "target-a" }, version: 1
       });
@@ -126,7 +126,7 @@ test.before(async () => {
     request.onsuccess = () => resolve(request.result || []);
     request.onerror = () => reject(request.error);
   });
-  assert.equal(syncMetaRows.some((row) => String(row.key).startsWith("learningTargetLinks\\u001f")), false);
+  assert.equal(syncMetaRows.some((row) => String(row.key).startsWith("learningTargetLinks" + String.fromCharCode(31))), false);
   const snapshotRows = await new Promise((resolve, reject) => {
     const tx = upgraded.transaction("syncSnapshotRecords", "readonly");
     const request = tx.objectStore("syncSnapshotRecords").getAll();
