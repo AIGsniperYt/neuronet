@@ -510,9 +510,10 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#eqAwardedMarks").fill("2")
     await page.locator("#eqMarkingSource").select_option("official-mark-scheme")
     await page.locator("#eqAttemptForm [data-attempt-part]").fill("1")
-    reason_code_inputs = page.locator("#eqAttemptForm [data-attempt-reason-code]")
+    first_part_row = page.locator("#eqAttemptForm .eq-part-mark-row").first
+    reason_code_inputs = first_part_row.locator("[data-attempt-reason-code]")
     await expect(reason_code_inputs).to_have_count(7)
-    reason_letters = await page.locator("#eqAttemptForm .eq-lost-reason-pill span").all_inner_texts()
+    reason_letters = await first_part_row.locator(".eq-lost-reason-pill span").all_inner_texts()
     assert [letter.strip() for letter in reason_letters] == list("KCMAPQT"), reason_letters
     assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await page.locator("#eqAttemptForm .eq-lost-reason-explainer").inner_text()
     await reason_code_inputs.first.check()
