@@ -2102,6 +2102,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function evidenceFor(item, session) {
+    if (item.activity === "topic") return [];
     const source = item.activity === "exam-question"
       ? state.questionAttempts
       : state.memoryEvidence;
@@ -2128,6 +2129,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function itemContent(item) {
+    if (item.activity === "topic") {
+      const topic = state.topics.find((record) => String(record.id) === String(item.targetId));
+      return {
+        title: topic?.title || item.topicTitle || "Topic revision",
+        body: topic?.description || "Work through this Topic using your own notes and learning materials.",
+        extra: "This is a focused revision session. Completing it records revision activity, not mastery."
+      };
+    }
     if (item.activity === "exam-question") {
       const question = state.questions.find((record) => record.id === item.targetId);
       return {
@@ -2254,14 +2263,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const repairEvidence = current.firstPass
       ? attempts.find((record) => Number(record.occurredAt || 0) > Number(current.firstPass.occurredAt || 0)) || null
       : null;
-    const canRecordFirst = Boolean(firstEvidence);
+    const canRecordFirst = current.activity === "topic" || Boolean(firstEvidence);
     const canRecordRepair = Boolean(repairEvidence);
-    const activityLabel = current.activity === "exam-question"
+    const activityLabel = current.activity === "topic" ? "Topic revision" : current.activity === "exam-question"
       ? "Open in Exam Questions"
       : current.kind === "flashcard" ? "Open this card in Memory" : "Open Memory";
-    const openContext = current.activity === "exam-question"
-      ? "exam"
-      : "memory";
+    const openContext = current.activity === "exam-question" ? "exam" : "memory";
+    const openActivityButton = current.activity === "topic" ? "" : '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' + escapeHtml(current.id) + '" data-tool="' + openContext + '">' + activityLabel + "</button>";
     const selectedOutcome = canRecordFirst ? evidenceOutcome(current, firstEvidence) : "unknown";
     const confidenceRaw = firstEvidence?.outcome?.confidence ?? firstEvidence?.confidence;
     const confidenceValue = confidenceRaw == null ? null : Number(confidenceRaw);
@@ -2277,15 +2285,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       '<p class="scheduler-note">Priority: ' + escapeHtml(Number(current.priorityScore || 0).toFixed(2)) +
       ' from the saved planning decision; native activity score ' + escapeHtml(current.nativePriorityScore == null ? "unavailable" : Number(current.nativePriorityScore).toFixed(2)) +
       ".</p>" + renderDecisionTrace(current) + "</div>" +
-      '<div class="scheduler-actions">' +
-      '<button type="button" class="scheduler-btn primary" data-action="open-activity" data-item-id="' +
-      escapeHtml(current.id) + '" data-tool="' + openContext + '">' + activityLabel + "</button>" +
+      '<div class="scheduler-actions">' + openActivityButton +
       '<button type="button" class="scheduler-btn" data-action="pause">Pause session</button>' +
       '<button type="button" class="scheduler-btn subtle" data-action="stop">Stop and defer unfinished work</button>' +
       "</div>" +
       (session.phase === "first-pass"
         ? '<section class="scheduler-current-item"><h3>Record this activity</h3>' +
-          (canRecordFirst
+          (current.activity === "topic"
+            ? '<p class="scheduler-note">Work through the Topic now. When you finish, record the revision session; this records activity only, not mastery.</p>' +
+              '<div class="scheduler-actions"><button type="button" class="scheduler-btn primary" data-action="record-topic-session-complete">Mark topic session complete</button></div>'
+            : (canRecordFirst
             ? '<p class="scheduler-note">NeuroNet found a saved attempt in this session. Confirm how it went before the controller moves on.</p>' +
               '<div class="scheduler-evidence">' +
               '<label class="scheduler-field">Outcome<select id="schedulerOutcome">' +
@@ -2304,7 +2313,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               (current.activity === "exam-question" && selectedOutcome === "partial" ? "" : "") +
               '><span>Worth revisiting</span></label></div>' +
               '<div class="scheduler-actions"><button type="button" class="scheduler-btn primary" data-action="record-first-pass">Save first-pass result</button></div>'
-            : '<p class="scheduler-note">Open the activity and complete its normal retrieval/attempt workflow. Once its result is saved with this session ID, you can record the outcome here.</p>') +
+            : '<p class="scheduler-note">Open the activity and complete its normal retrieval/attempt workflow. Once its result is saved with this session ID, you can record the outcome here.</p>')) +
           "</section>"
         : '<section class="scheduler-current-item"><h3>Repair sweep</h3>' +
           (canRecordRepair
@@ -3815,6 +3824,31 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   }
 
+  async function recordCurrentTopicSession() {
+    const session = sessionFor(state.currentSessionId);
+    const item = session && getNextLearningSessionItem(session);
+    if (!session || !item || item.activity !== "topic") return;
+    const topic = state.topics.find((record) => String(record.id) === String(item.targetId));
+    if (!topic) throw new Error("This Topic is no longer available. Refresh the Scheduler before continuing.");
+    const event = await recordTopicRevision(topic.id);
+    const next = recordFirstPassOutcome(session, {
+      itemId: item.id,
+      outcome: "unknown",
+      confidence: null,
+      uncertainty: null,
+      needsRepair: false,
+      reason: "Topic revision session completed; no mastery judgement was recorded.",
+      now: event.occurredAt
+    });
+    await saveLearningSession(next);
+    state.topicRevisionEvents = typeof getAllTopicRevisionEvents === "function"
+      ? await getAllTopicRevisionEvents()
+      : [...state.topicRevisionEvents, event];
+    await refreshEvidenceAndSessions();
+    renderTopicPanel();
+    setStatus("Topic revision recorded. This confirms activity, not mastery.");
+  }
+
   async function recordCurrentFirstPass() {
     // Preserve learner-entered session interpretation before refreshing the
     // source evidence; refresh re-renders the runner controls.
@@ -4001,6 +4035,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         setStatus("Topic archived. Its revision history has been preserved.");
         return;
       }
+      if (action === "record-topic-session-complete") await recordCurrentTopicSession();
       if (action === "record-first-pass") await recordCurrentFirstPass();
       if (action === "record-repair") await recordCurrentRepair();
     } catch (error) {
