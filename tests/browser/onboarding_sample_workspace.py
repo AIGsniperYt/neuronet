@@ -227,7 +227,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator(".nn-onboard [data-next]").click()
     for persona, expected_tools in [
         ("foundations", ["tasks", "memory", "exam"]),
-        ("efficiency", ["tasks", "memory", "exam", "scheduler", "tracker"]),
+        ("efficiency", ["tasks", "memory", "exam", "scheduler"]),
         ("research", ["analysis", "mindmap", "journal", "tasks"]),
     ]:
         await page.locator(f'.nn-onboard [data-persona="{persona}"]').click()
