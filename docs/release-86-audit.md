@@ -148,16 +148,16 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
 | `src/db.js` | modified | 2515 | 44 | omitted | PENDING |
-| `src/interfaceTour.js` | added | 70 | 0 | available | **INVESTIGATE** — partial browser coverage only; replay, complete path, keyboard and fallback states unverified. |
+| `src/interfaceTour.js` | added | 71 | 0 | available | **INVESTIGATE** — real tour step/skip UI exists, but full completion, replay, persistence, keyboard/focus and missing-target paths still lack end-to-end verification. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
 | `src/main.js` | modified | 491 | 79 | available | PENDING |
-| `src/onboarding.js` | added | 236 | 0 | available | **SIMPLIFY** — removed unreachable per-tool selection handler and orphan styles on audit branch; see Batch A. |
+| `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable individual-pin handler and orphan tool-card CSS; persona presets/catalogue flows preserved. |
 | `src/schema.js` | modified | 8 | 2 | available | PENDING |
 | `src/sync.js` | modified | 19 | 5 | available | PENDING |
 | `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
 | `src/tools/assessmentModel.js` | added | 128 | 0 | available | PENDING |
 | `src/tools/assessmentPriorityPolicy.js` | added | 103 | 0 | available | PENDING |
-| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler for question-time estimates, and by Scheduler for repeated exact-item Analysis duration estimates; JSDoc corrected on audit branch. |
+| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler; moved hierarchy JSDoc to the question estimator. |
 | `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; test suite covers its contract. |
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
@@ -191,7 +191,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | PENDING |
 | `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | PENDING |
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
-| `src/tools/schedulerTool.js` | added | 4123 | 0 | omitted | **SIMPLIFY** — removed a 37-line duplicate `questionDurationEstimates()` declaration shadowed by the later declaration in the same scope; sole call site remains. |
+| `src/tools/schedulerTool.js` | added | 4310 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler summary change preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | PENDING |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
@@ -209,7 +209,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/assessmentModel.mjs` | added | 101 | 0 | available | PENDING |
 | `tests/assessmentPriorityPolicy.mjs` | added | 129 | 0 | available | PENDING |
 | `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | PENDING |
-| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | PENDING |
+| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — test helper now dismisses asynchronously launched first-use tour before opening tools; prevents pointer interception in unrelated flows. |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
 | `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / REVIEW** — end-to-end account/scratch/demo isolation and onboarding; assess scenario duplication and expand tour assertions. |
@@ -252,7 +252,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | PENDING |
 | `tests/retentionPredictionModel.mjs` | added | 310 | 0 | available | PENDING |
 | `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | PENDING |
-| `tests/run.mjs` | modified | 107 | 10 | available | **SIMPLIFY / FIX** — runner now imports and invokes the missing `learningCoverageBreadthPolicy` suite; documented in Batch D. |
+| `tests/run.mjs` | modified | 109 | 10 | available | **FIX** — added missing coverage-breadth suite; runner now reports 1,331 assertions passing. |
 | `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | PENDING |
 | `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | PENDING |
 | `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | PENDING |
@@ -361,3 +361,14 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - `tests/learningCoverageBreadthPolicy.mjs` includes distinct tests for equal-priority breadth, genuine priority advantages, protected work, multi-group candidates, ungrouped neutrality, deterministic ordering/non-mutation and malformed input.
 - The suite's `run()` export was not imported or registered by `tests/run.mjs`. Workflow `.github/workflows/sync-js-check.yml` invokes `node tests/run.mjs`; it does not separately execute this file. The test file has a direct-execution guard, but no evidence showed a workflow calling it directly. Therefore the README's claim that this policy is covered by the maintained runner was false at the release baseline.
 - Audit-branch fix: added one import and one suite entry to `tests/run.mjs`. No policy logic changed. Verification awaits exact-head CI.
+
+
+## Batch E — CI diagnosis and fresh-workspace tour handling (reviewed 2026-12-19T22:56:56.157Z)
+
+- Release PR #86 head used for this review snapshot: `6d43a04b9fec96c87818bc2dadd8df4ae3f75b1a`; PR aggregate: 149 files, +45769 / -564. Audit PR #87 head before this note: `852ad52bd4f04829b29a906622d62cd1e74aa31a`.
+- The standard policy runner now includes `learningCoverageBreadthPolicy.mjs`; in workflow run `50550434005` it reports **1,331 assertions passed, 0 failed** (9 more than the prior 1,322-assertion run).
+- The browser workflow then failed in `tests/browser/account_lifecycle.py`: the first-use tour is launched asynchronously in the `finally()` after account activation, after `assert_ready()` can already return. The earlier dismissal placed directly after `assert_ready()` ran too early; the test log still showed the tour panel intercepting the Exam Questions save button.
+- Corrected the test setup by moving the dismissal into the shared `open_tool()` helper, after its onboarding-skip handling and initial workspace settling. When the non-hidden tour exists, the helper clicks its explicit Skip control and waits for the tour root to become `aria-hidden=true` before clicking a tool. This keeps the first-use tour intact and lets unrelated account-lifecycle scenarios proceed through the intended UI.
+- This is a browser-test setup repair, not proof that the tour is flawless. `src/interfaceTour.js` remains INVESTIGATE until the tour itself is tested end-to-end for all five steps, back/finish, replay after completion, persistence, Escape/focus restoration and missing-target fallback.
+- The fresh test workflow from the corrected helper must pass on the latest audit head before browser coverage can be signed off. Earlier CI failures remain documented as historical evidence; do not report the browser suite as green until the latest run completes.
+- The audit branch is kept on the exact release head via merge-preserving sync commits. The audit PR diff should contain only this ledger and the explicitly listed six file-level audit changes; verify with compare before each new batch.
