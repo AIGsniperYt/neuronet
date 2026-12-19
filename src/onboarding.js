@@ -83,7 +83,7 @@ export function createOnboarding({
     const groups=[
       {title:"Study and practise",note:"Retrieve knowledge and test yourself with real questions.",ids:["memory","exam","tracker"]},
       {title:"Plan and organise",note:"Keep commitments, sessions and thoughts in order.",ids:["tasks","scheduler","timer","journal"]},
-      {title:"Explore and connect",note:"Additional and more specialised tools for working with information and relationships.",ids:["analysis","mindmap","scraper","observatory","learningTargets"]}
+      {title:"Explore and connect",note:"Additional and more specialised tools for working with information and relationships.",ids:["analysis","mindmap","scraper","observatory"]}
     ];
     return groups.map(group=>{
       const cards=group.ids.filter(id=>toolDefinitions[id]).map(id=>{
