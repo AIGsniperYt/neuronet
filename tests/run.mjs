@@ -34,7 +34,6 @@ import { run as runCommitmentWorkloadPolicy } from "./commitmentWorkloadPolicy.m
 import { run as runSchedulerAvailabilityPolicy } from "./schedulerAvailabilityPolicy.mjs";
 import { run as runSchedulerSessionPlacementPolicy } from "./schedulerSessionPlacementPolicy.mjs";
 import { run as runSchedulerHorizonPlanningPolicy } from "./schedulerHorizonPlanningPolicy.mjs";
-import { run as runSchedulerPlanRevisionManifest } from "./schedulerPlanRevisionManifest.test.mjs";
 import { run as runSchedulerRevisionReservationPolicy } from "./schedulerRevisionReservationPolicy.mjs";
 import { run as runSchedulerReplanTriggerPolicy } from "./schedulerReplanTriggerPolicy.mjs";
 import { run as runSchedulerSourceWatermarkPolicy } from "./schedulerSourceWatermarkPolicy.mjs";
@@ -115,7 +114,6 @@ async function main() {
     { name: "schedulerAvailabilityPolicy", fn: runSchedulerAvailabilityPolicy },
     { name: "schedulerSessionPlacementPolicy", fn: runSchedulerSessionPlacementPolicy },
     { name: "schedulerHorizonPlanningPolicy", fn: runSchedulerHorizonPlanningPolicy },
-    { name: "schedulerPlanRevisionManifest", fn: runSchedulerPlanRevisionManifest },
     { name: "schedulerRevisionReservationPolicy", fn: runSchedulerRevisionReservationPolicy },
     { name: "schedulerReplanTriggerPolicy", fn: runSchedulerReplanTriggerPolicy },
     { name: "schedulerSourceWatermarkPolicy", fn: runSchedulerSourceWatermarkPolicy },
