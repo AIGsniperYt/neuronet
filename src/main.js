@@ -3883,6 +3883,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("workspaceSetupBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);await onboardingController.open();
   });
+  document.getElementById("workspaceTourBtn")?.addEventListener("click",(event)=>{
+    event.stopPropagation();setProfileDropdown(false);onboardingController.openTour();
+  });
   document.getElementById("workspacePreviewBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
     if(isScratchPreviewMode()){returnFromScratchPreview();return;}
