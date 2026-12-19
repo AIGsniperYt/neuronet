@@ -47,12 +47,19 @@ export async function run() {
     occurredAt: now - 250,
     context: { topicIds: [] },
     outcome: { scoreRatio: null },
-    parts: [{ topicIds: ["a2"], awardedMarks: 1, availableMarks: 2 }]
+    parts: [{ topicIds: ["a2", "unknown"], awardedMarks: 1, availableMarks: 2 }]
   }];
   const projected = summarizeTopicEvidence(topics, memoryEvidence, examEvidence);
   const a2Evidence = projected.find((item) => item.topicId === "a2");
   check("Topic projection combines direct Memory and question-part associations", a2Evidence?.memoryReviewCount === 2 && a2Evidence?.examAttemptCount === 1);
   check("Topic projection preserves source-specific observations", a2Evidence?.latestMemoryGrade === "easy" && a2Evidence?.latestExamScoreRatio === 0.5);
+  const unmarked = summarizeTopicEvidence(topics, [], [{
+    occurredAt: now,
+    context: { topicIds: ["a1"] },
+    outcome: { scoreRatio: null },
+    parts: []
+  }]).find((item) => item.topicId === "a1");
+  check("unmarked exam attempts do not become zero-mark outcomes", unmarked?.latestExamScoreRatio === null);
   check("Topic projection ignores unknown IDs", !projected.some((item) => item.topicId === "unknown"));
   const evidenceRanked = recommendTopicRevisions(topics, events, {
     now, limit: 5, memoryEvidence, examEvidence

@@ -16,7 +16,8 @@ function ensureSummary(topicId, subjectId, summaries) {
       lastExamAttemptAt: null,
       lastEvidenceAt: null,
       latestMemoryGrade: null,
-      latestExamScoreRatio: null
+      latestExamScoreRatio: null,
+      latestExamOutcomeAt: null
     });
   }
   return summaries.get(topicId);
@@ -70,14 +71,21 @@ export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvi
       updateLatest(summary, "lastExamAttemptAt", timestamp, null, null);
       summary.lastEvidenceAt = Math.max(summary.lastEvidenceAt ?? 0, timestamp);
 
-      if (questionTopicIds.includes(topicId) && Number.isFinite(Number(event?.outcome?.scoreRatio))) {
+      if (questionTopicIds.includes(topicId) &&
+          event?.outcome?.scoreRatio != null &&
+          Number.isFinite(Number(event.outcome.scoreRatio)) &&
+          (summary.latestExamOutcomeAt == null || timestamp >= summary.latestExamOutcomeAt)) {
+        summary.latestExamOutcomeAt = timestamp;
         summary.latestExamScoreRatio = Number(event.outcome.scoreRatio);
       }
       for (const part of event?.parts || []) {
         if (!uniqueIds(part?.topicIds).includes(topicId)) continue;
         if (part.awardedMarks == null || part.availableMarks == null || Number(part.availableMarks) <= 0) continue;
         summary.examPartOutcomeCount += 1;
-        summary.latestExamScoreRatio = Number(part.awardedMarks) / Number(part.availableMarks);
+        if (summary.latestExamOutcomeAt == null || timestamp >= summary.latestExamOutcomeAt) {
+          summary.latestExamOutcomeAt = timestamp;
+          summary.latestExamScoreRatio = Number(part.awardedMarks) / Number(part.availableMarks);
+        }
       }
     }
   }
@@ -92,6 +100,7 @@ export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvi
     lastExamAttemptAt: null,
     lastEvidenceAt: null,
     latestMemoryGrade: null,
-    latestExamScoreRatio: null
+    latestExamScoreRatio: null,
+    latestExamOutcomeAt: null
   });
 }
