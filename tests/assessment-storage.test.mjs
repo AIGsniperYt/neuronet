@@ -14,7 +14,7 @@ const events = [];
 globalThis.document = { dispatchEvent(event) { events.push(event); } };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 31);
+assert.equal(db.DB_VERSION, 32);
 let subject;
 
 function assessment(overrides = {}) {
