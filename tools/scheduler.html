@@ -122,14 +122,26 @@
   <header class="scheduler-header">
     <div>
       <h1>Scheduler</h1>
-      <p>Choose what to study and how much time you have. Scheduler combines Memory reviews and exam-question practice, then shows what it plans to fit into your available time.</p>
+      <p>Scheduler turns your Topics, Memory reviews and exam-question practice into manageable learning sessions, then shows what is planned today and across the coming week.</p>
     </div>
   </header>
 
   <section class="scheduler-panel scheduler-overview" id="schedulerOverviewPanel">
-    <div class="scheduler-overview-heading"><div><h2>Your learning overview</h2>
-      <p id="schedulerEngineStatus" class="scheduler-note">Topic suggestions are recalculated across your subjects from recorded revision, learner priorities, weak-area flags and explicitly mapped assessment dates. Focused Memory and Exam Question sessions can be customised below.</p>
+    <div class="scheduler-overview-heading"><div><h2>Your learning plan</h2>
+      <p id="schedulerEngineStatus" class="scheduler-note">NeuroNet chooses useful Topics and practice from your learning evidence, then fits finite sessions around the availability you declare. You can inspect why each item was selected.</p>
     </div><button type="button" class="scheduler-btn subtle" id="schedulerExport">Export decision history</button></div>
+    <div class="scheduler-plan-start">
+      <label class="scheduler-field">Plan for
+        <select id="schedulerSubject"><option value="">Choose a subject</option></select>
+      </label>
+      <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build learning plan</button>
+    </div>
+    <div id="schedulerCalendarEmpty" class="scheduler-empty">Choose a subject and build a plan to see what NeuroNet recommends studying today and over the coming week.</div>
+    <section id="schedulerCalendarView" class="scheduler-calendar-view" hidden>
+      <div class="scheduler-calendar-column"><h3>Today</h3><div id="schedulerTodayAgenda" class="scheduler-agenda-list"></div></div>
+      <div class="scheduler-calendar-column"><h3>Coming up</h3><div id="schedulerWeekAgenda" class="scheduler-agenda-list"></div></div>
+      <div class="scheduler-calendar-column scheduler-unscheduled"><h3>Not yet scheduled</h3><div id="schedulerUnscheduledTopics" class="scheduler-agenda-list"></div></div>
+    </section>
     <div class="scheduler-overview-grid">
       <section class="scheduler-overview-card"><h3>Topics to revisit</h3>
         <p class="scheduler-note">A balanced selection across your subjects, with a reason for each suggestion.</p>
@@ -150,7 +162,7 @@
     <section id="schedulerReplanNotice" class="scheduler-replan-notice" role="status" aria-live="polite" hidden>
     <strong>Your prepared focused sessions reflect earlier source information.</strong>
     <p id="schedulerReplanReasons"></p>
-    <p>This affects the manually prepared subject-specific session set, not the cross-subject Topic suggestions above. Refresh it when you want a newly assembled set of practice sessions.</p>
+    <p>New learning evidence, changed Topics or availability can alter what should be studied. Refresh the plan to rebuild its Topic and practice sessions.</p>
     <div class="scheduler-actions"><button type="button" class="scheduler-btn primary" id="schedulerReplanBuild">Refresh focused sessions</button></div>
   </section>
     <section id="schedulerRunnerPanel" hidden><div id="schedulerRunner"></div></section>
@@ -160,9 +172,6 @@
     <h2>Organise your subjects and Topics</h2>
     <p class="scheduler-note">Organise each subject into Topics. Record revision here even when you study elsewhere; a revision entry records activity, not mastery.</p>
     <div class="scheduler-topic-form">
-      <label>Subject
-        <select id="schedulerSubject"><option value="">Choose a subject</option></select>
-      </label>
       <label>New topic
         <input id="schedulerTopicTitle" type="text" maxlength="160" placeholder="e.g. Membrane transport">
       </label>
@@ -247,7 +256,7 @@
     </label>
     <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Future dates are independently planned from their own due work, learning evidence and daily capacity history. Prepared focused sessions are a snapshot; refresh this set after material source or availability changes. This does not affect the Topic recommendations above.</p>
     <div class="scheduler-actions">
-      <button type="button" class="scheduler-btn primary" id="schedulerBuild">Prepare focused sessions</button>
+
       <button type="button" class="scheduler-btn subtle" id="schedulerRefresh">Refresh session list</button>
     </div>
     <p class="scheduler-note">The audit export contains saved planning inputs, model versions, score factors, evidence references and session outcomes. It does not copy question prompts, mark schemes or Memory card answers.</p>
