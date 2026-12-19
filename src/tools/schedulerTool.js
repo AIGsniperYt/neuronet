@@ -1602,21 +1602,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const subject = state.subjects.find((record) => record.id === plan.subjectId);
       const start = placement ? localClockLabel(placement.startAt, timeZone) : "";
       const end = placement ? localClockLabel(placement.endAt, timeZone) : "";
+      const dateLabel = dateKey === todayKey ? "Today" : new Intl.DateTimeFormat("en-GB", {
+        timeZone, weekday: "short", day: "numeric", month: "short"
+      }).format(new Date(dateKey + "T12:00:00Z"));
       return {
         dateKey,
         startAt: placement?.startAt ?? Number.MAX_SAFE_INTEGER,
         title: items.map(itemLabel).join(" · "),
         detail: [subject?.name || "Subject", activities.join(" + ")].join(" · "),
-        time: placement ? start + "–" + end : "Time not assigned",
+        time: placement ? (dateKey === todayKey ? start + "–" + end : dateLabel + " · " + start + "–" + end) : "Time not assigned",
         duration: durationLabel(session.estimatedStudyMs),
         reason: items.map((entry) => String(entry.selectionReason || "")).filter(Boolean).join(" · "),
         placed: Boolean(placement),
         topicId: item.activity === "topic" ? item.targetId : null
       };
     }).sort((left, right) => left.dateKey.localeCompare(right.dateKey) || left.startAt - right.startAt || left.title.localeCompare(right.title));
+    const availabilityDeclared = plan.availabilitySnapshot?.today?.availabilityDeclared === true;
+    const emptyMessage = availabilityDeclared
+      ? "No sessions are placed in this part of the week."
+      : "No clock times are assigned yet. Add weekly availability so NeuroNet can place sessions on your calendar.";
     const renderRows = (items) => items.length ? items.map((item) =>
       '<article class="scheduler-agenda-entry"><span class="scheduler-agenda-time">' + escapeHtml(item.time) + ' · ' + escapeHtml(item.duration) + '</span><strong>' + escapeHtml(item.title) + '</strong><small>' + escapeHtml(item.detail) + (item.reason ? ' · ' + escapeHtml(item.reason) : '') + '</small></article>'
-    ).join("") : '<p class="scheduler-agenda-empty">No sessions assigned here in this plan.</p>';
+    ).join("") : '<p class="scheduler-agenda-empty">' + escapeHtml(emptyMessage) + '</p>';
     const todayRows = rows.filter((item) => item.placed && item.dateKey === todayKey);
     const futureRows = rows.filter((item) => item.placed && item.dateKey > todayKey);
     el.todayAgenda.innerHTML = renderRows(todayRows);
@@ -1631,9 +1638,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       }
     }
     const unscheduled = [...unscheduledById.values()];
-    el.unscheduledTopics.innerHTML = unscheduled.length ? unscheduled.map((item) =>
-      '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(item.reason || "Not enough remaining time in this planning horizon.") + '</small></article>'
-    ).join("") : '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>';
+    el.unscheduledTopics.innerHTML = unscheduled.length ? unscheduled.map((item) => {
+      const reason = availabilityDeclared
+        ? item.reason || "Not enough remaining time in this planning horizon."
+        : "Add weekly availability to place this Topic on the calendar. " + (item.reason || "");
+      return '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(reason) + '</small></article>';
+    }).join("") : '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>';
     if (el.calendarEmpty) el.calendarEmpty.hidden = true;
     el.calendarView.hidden = false;
   }
