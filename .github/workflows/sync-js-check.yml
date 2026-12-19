@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
+    branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack, feature/memory-topic-associations]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
