@@ -531,8 +531,11 @@ async function resetScratchPreviewWorkspace(){
   if(!isScratchPreviewMode()||!isScratchWorkspaceActive())return;
   if(!window.confirm("Reset this blank learner workspace? All work created in this preview will be deleted. Your previous account or local workspace will remain untouched."))return;
   try{
-    await resetScratchWorkspace();
-    try{localStorage.removeItem("neuronet:onboarding:v1:"+encodeURIComponent(getCurrentDBName()));}catch{}
+    const reset=await resetScratchWorkspace();
+    try{
+      localStorage.removeItem("neuronet:onboarding:v1:"+encodeURIComponent(reset.previousDatabaseName));
+      localStorage.removeItem("neuronet:onboarding:v1:"+encodeURIComponent(getCurrentDBName()));
+    }catch{}
     // Reload through the normal startup path so the exact first-use gate is
     // exercised again, rather than opening a special reset-only onboarding path.
     window.location.reload();

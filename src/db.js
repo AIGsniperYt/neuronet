@@ -91,12 +91,42 @@ export async function openScratchWorkspace() {
   return { databaseName: name };
 }
 export async function resetScratchWorkspace() {
-  const name = getScratchDatabaseName();
-  if (activeDBName === name) closeDB();
-  await deleteDatabase(name);
-  persistActiveDBName(name);
-  await initDB(name);
-  return { databaseName: name };
+  const previousName = getScratchDatabaseName();
+  const storageKey = "neuronet.scratch-database-name.v1";
+  const orphanKey = "neuronet.scratch-orphan-databases.v1";
+  const suffix = previousName.replace(/^neuronet-scratch-/, "");
+  const unique = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID().slice(0, 8)
+    : Date.now().toString(36);
+  const nextName = `neuronet-scratch-${(suffix + "-" + unique).slice(0, 128)}`;
+  let orphans = [];
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(orphanKey) || "[]");
+    if (Array.isArray(stored)) orphans = stored.filter((name) =>
+      typeof name === "string" && /^neuronet-scratch-[A-Za-z0-9_-]{1,128}$/.test(name)
+    );
+    window.localStorage.setItem(storageKey, nextName);
+  } catch {
+    throw new Error("NeuroNet could not prepare a fresh scratch workspace safely.");
+  }
+  closeDB();
+  persistActiveDBName(nextName);
+  try {
+    await initDB(nextName);
+  } catch (error) {
+    try { window.localStorage.setItem(storageKey, previousName); } catch {}
+    persistActiveDBName(previousName);
+    await initDB(previousName).catch(() => {});
+    throw error;
+  }
+  const pending = [...new Set([...orphans, previousName])];
+  const remaining = [];
+  for (const oldName of pending) {
+    if (oldName === nextName) continue;
+    try { await deleteDatabase(oldName); } catch { remaining.push(oldName); }
+  }
+  try { window.localStorage.setItem(orphanKey, JSON.stringify(remaining)); } catch {}
+  return { databaseName: nextName, previousDatabaseName: previousName };
 }
 
 export function closeDB() {

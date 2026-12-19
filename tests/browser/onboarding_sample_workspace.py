@@ -269,7 +269,11 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator("#resetScratchWorkspaceBtn").click()
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
     reset_scratch = await current_workspace(page)
-    assert reset_scratch["name"] == scratch_name
+    assert reset_scratch["name"].startswith("neuronet-scratch-"), reset_scratch["name"]
+    assert reset_scratch["name"] != scratch_name, reset_scratch["name"]
+    assert await page.evaluate(
+        """async () => (await import("/src/db.js")).isScratchWorkspaceActive()"""
+    ) is True
     assert reset_scratch["nodes"] == [], reset_scratch["nodes"]
     assert await page.evaluate(
         """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
