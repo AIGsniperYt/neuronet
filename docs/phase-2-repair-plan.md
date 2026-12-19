@@ -1,0 +1,174 @@
+# Phase 2 — Repair, simplification and intent audit
+
+Status: **ACTIVE — repair work; not release approval.**
+
+Target: PR #86, branch `integration/learning-loop-stack`.
+Baseline checked: `460395cf4895b6aa7103bf933ec25fe2d13c0340` (2026-12-19).
+PR #86 is open and unmerged. Do not merge, deploy, tag or release without explicit user authorisation.
+
+## Purpose
+
+Phase 1 assembled a large learning-loop implementation. Phase 2 is the deliberate repair campaign: correct user-visible defects, remove unnecessary complexity, and identify logical errors that ordinary tests and clean console output do not catch.
+
+The user's observed behaviour and intended product semantics are the acceptance authority. A passing test is evidence about the tested case, not proof that the feature is correct. Code is not justified merely because it exists, is covered by tests, or arrived in an earlier merged change.
+
+This phase must correct both:
+1. **Functional defects:** features that fail, mislead, or behave differently from their intended purpose.
+2. **Implementation bloat and drift:** unnecessary abstractions, duplicated state/policies, speculative infrastructure, excessive UI, redundant compatibility paths, dead code and complexity that does not earn its maintenance cost.
+
+## Non-negotiable working rules
+
+1. **Stay inside the reported scope.** No unrelated features, opportunistic redesigns, speculative enhancements, journal integration, decorative dashboards or checklist expansion.
+2. **One bounded issue at a time.** State the observed defect, trace the responsible code/data flow, define the intended behaviour, make the smallest coherent repair, add a regression test, verify, and close the item.
+3. **Trace semantics, not just syntax.** Follow data from creation through persistence, scheduling, rendering and user action. Inspect assumptions, defaults, state transitions, time zones, empty states and failure paths.
+4. **Tests are necessary, not sufficient.** Challenge whether tests encode the correct user intent. Add scenario/browser tests for semantic behaviour and manually inspect rendered interaction where possible.
+5. **Do not invent UX or policy.** Preserve established user decisions. Ask one focused question only when a material product decision cannot be derived from prior instructions.
+6. **No silent scope changes.** If investigation uncovers adjacent work, record it as deferred unless it blocks the current acceptance condition.
+7. **No claims without evidence.** Distinguish implemented, test-passed, browser-verified, manually inspected and unresolved. Do not claim local execution when only remote GitHub evidence is available.
+8. **Keep durable records.** Update this document as work progresses and maintain the separate file-by-file audit in `docs/release-86-audit.md`.
+9. **Preserve user control.** PR #86 remains unmerged and unreleased until explicit approval.
+
+## Fixed repair sequence
+
+### 0. Establish and preserve the baseline
+
+- [x] Re-fetch PR #86 and record its current head and status.
+- [ ] Re-fetch before each write batch; never edit against a stale head.
+- [ ] Map each reported issue to the responsible implementation and existing tests.
+- [ ] Record existing CI state and known failures before attributing later results to repairs.
+
+### 1. Fresh-learner onboarding and tool discovery
+
+**Observed defect:** setup screens explain concepts but then leave the learner to discover the interface alone. Current starter-tool selection is not deliberate.
+
+Required behaviour:
+- Replace the inadequate static explanation with a real, dismissible guided tour of the actual workspace and navigation.
+- Tour must work for ordinary account workspaces, scratch preview and sample/demo workspace.
+- Support skip, dismissal, completion, replay and reload without blocking normal use.
+- Preserve the three learner approaches: foundations, efficiency/cognitive offload, research/deep work. They change examples and suggested pins, never engine/tool access.
+- Choose a minimal, defensible starter pin set. All tools remain accessible in the catalogue.
+- Explain only what is useful; avoid another large setup questionnaire.
+
+Acceptance:
+- A fresh learner can locate the main navigation, catalogue and relevant tools after one guided pass.
+- Tour dismissal/replay is reliable and does not repeatedly interrupt returning users.
+- All three paths retain the same complete tool catalogue and core capabilities.
+- Existing account state and demo/scratch state remain isolated.
+
+### 2. Compact lost-mark / error classification
+
+**Observed defect:** classification is an oversized, visually broken modal that adds friction to routine review.
+
+Required behaviour:
+- Replace it with compact letter-only controls for the existing codes: K, C, M, A, P, Q, T.
+- Keep selection fast and close to review controls; optional expansion reveals the full descriptions.
+- Do not change code meanings, persisted values or validation semantics.
+- Keep the one-sentence explanation:
+  > Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.
+- Preserve the existing seven-row description table and do not add verbose explanations of self-evident labels.
+- Remove the oversized modal interaction rather than merely restyling it if the modal is no longer needed.
+- Fix sizing, positioning, opacity and responsive behaviour in the replacement.
+
+Acceptance:
+- Each existing code can be selected, persisted, reopened and inspected correctly.
+- Routine classification takes minimal interaction and remains optional where it is optional today.
+- Expanded definitions are available on demand.
+- No oversized, translucent, top-left modal remains in the review path.
+
+### 3. Scheduler: make the learning plan real and legible
+
+**Observed defect:** Topic recommendations and timed practice sessions are separate systems. Sample Biology data does not produce an understandable, actionable time-based plan. The current interface foregrounds configuration rather than the plan.
+
+Required investigation before implementation:
+- Trace subject/Topic schema and persistence.
+- Trace demo import and scratch-workspace isolation.
+- Trace all Scheduler candidate sources, eligibility rules, planner constraints, availability and session lifecycle.
+- Identify precisely why existing sample Biology records do not yield a useful schedule.
+- Separate actual architectural causes from presentation defects.
+
+Required behaviour:
+- Connect Topic-based revision directly to time-slotted learning sessions; learners must not need to create many cards or exam questions before Scheduler can plan Topic work.
+- Provide a prepared, clearly labelled illustrative demo curriculum for **AQA AS Biology and AQA AS Chemistry**, limited to approximately the first half of the academic year's content. Do not imply full-specification coverage or invent specification identifiers.
+- Demo Topics must be immediately usable as learning/revision targets.
+- Primary view: a clear **Today** agenda, an **upcoming week/calendar**, and Topics/work that remain **unscheduled**.
+- Planned entries show understandable times, subjects, Topics and reasons.
+- Show what NeuroNet proposes and why; let the learner inspect and adjust the plan.
+- No graphs or decorative metrics.
+- Availability, assessment dates, filters and detailed constraints remain secondary controls, not the main experience.
+- Never fabricate availability for a real account. If demo availability is required, keep it explicitly within the isolated demo workspace.
+- Empty or blocked states must explain the specific missing input and how to resolve it.
+
+Acceptance:
+- A first-time learner opening Scheduler can immediately understand what to study, when and why.
+- A demo learner can start work from the prepared AS Biology/Chemistry Topics without first creating cards or questions.
+- Topic candidates appear in the actual time-based plan, not only in a disconnected recommendation list.
+- The agenda, week view, unscheduled work, replanning and session lifecycle remain consistent after edits, completion, skip, reset and reload.
+- Real-user availability and demo defaults never leak across workspaces.
+
+### 4. Relocate the scratch/Playground entry point
+
+**Observed defect:** the profile menu permanently foregrounds a rarely used, one-time testing feature.
+
+Required behaviour:
+- Move “Try as a new learner” one or two interaction layers deeper (for example, workspace settings/advanced preview), not remove it.
+- Preserve authenticated account session, scratch isolation, sync suppression, reset and exact return-to-account behaviour.
+- Preserve discoverability for deliberate onboarding testing.
+
+Acceptance:
+- It no longer dominates the profile menu.
+- Preview, reset, onboarding and return all continue to work without contaminating account data or cloud outbox.
+
+### 5. Phase-wide logical and bloat audit
+
+After the user-reported repairs, inspect the PR #86 implementation for drift and complexity that undermine the intended product. This is not permission for indiscriminate refactoring.
+
+For each changed file, use the ledger in `docs/release-86-audit.md`. In particular:
+- Verify that each policy/model is actually needed by a user-visible behaviour.
+- Find duplicated rules, competing sources of truth, unnecessary adapters and overlapping state machines.
+- Inspect compatibility and migration paths for real supported data requirements; remove speculative legacy support where safe.
+- Challenge tests that merely mirror implementation assumptions.
+- Look for features that technically pass tests but produce semantically wrong or confusing results.
+- Prefer consolidation/removal over adding another abstraction to patch an abstraction.
+- Preserve explainability and user-visible provenance where it is part of the product intent; do not add audit machinery that does not help learners or maintainers.
+
+This audit must not delay the four explicit repairs above with unrelated cleanup. Record non-blocking findings and resolve them in bounded batches after the learner-facing path works.
+
+## Verification standard
+
+For each repair, record:
+- Observed behaviour and reproduction conditions.
+- Intended behaviour in plain language.
+- Root cause and relevant data/control flow.
+- Files changed and why each change is necessary.
+- Regression tests added/changed.
+- Exact CI workflow/run and head SHA tested.
+- Browser/manual verification, if available.
+- Remaining limitations and whether the issue is actually closed.
+
+A green unit suite alone does not close a user-visible issue. Where browser/manual testing is unavailable, say so explicitly and leave the relevant acceptance item open.
+
+## Progress ledger
+
+| Sequence | Status | Evidence / next action |
+|---|---|---|
+| Baseline | IN PROGRESS | PR #86 re-fetched at `460395cf4895b6aa7103bf933ec25fe2d13c0340`; revalidate before edits. |
+| Onboarding / starter tools | NOT STARTED | Trace implementation and tests; then repair guided tour and starter pins. |
+| Compact error classification | NOT STARTED | Trace review entry points and existing modal; preserve seven-code contract. |
+| Scheduler | NOT STARTED | Trace model → candidate → placement → session → UI before designing implementation. |
+| Playground relocation | NOT STARTED | Preserve scratch lifecycle and isolation tests. |
+| Logical/bloat audit | NOT STARTED | Reconcile all 145 changed files with release audit. |
+| Release decision | BLOCKED | Requires all critical acceptance items and explicit user authorisation. |
+
+## Deferred / out of scope
+
+- New product capabilities not required by the listed repairs.
+- Full A-level specifications or additional subjects in demo curriculum.
+- Maths demo curriculum.
+- Journal integrations or new capture workflows.
+- Graphs, vanity metrics, decorative dashboards.
+- Rebuilding unrelated subsystems merely for architectural neatness.
+- Merge, deployment, release and tagging.
+
+## Completion definition
+
+Phase 2 is complete only when the four explicit learner-facing repairs satisfy their acceptance conditions, the relevant exact-head tests and browser journeys pass, the release audit has a defensible KEEP/SIMPLIFY/MERGE/REMOVE/INVESTIGATE verdict for every changed file, and unresolved defects/limitations are reported plainly. Completion of this phase is not itself permission to merge or release.
