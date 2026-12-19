@@ -23,7 +23,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 29);
+assert.equal(db.DB_VERSION, 32);
 
 function session(overrides = {}) {
   return {
@@ -56,7 +56,10 @@ function session(overrides = {}) {
       firstPass: null,
       repairAttempts: 0,
       repairStatus: "not-assessed",
-      repairReasons: []
+      repairReasons: [],
+      // Older sessions may still contain this retired optional field. The
+      // Topic-first lifecycle ignores it without invalidating useful progress.
+      reactivationObligations: [{ targetId: "retired-target", triggerId: "old-trigger" }]
     }],
     repairQueue: [],
     repairCursor: 0,

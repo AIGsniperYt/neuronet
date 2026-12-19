@@ -14,29 +14,18 @@ import {
   EXAM_QUESTION_MARKING_REVISION_MODEL,
   examQuestionEvidenceEqual
 } from "./tools/examQuestionEvidence.js";
-import {
-  createLearningTargetRecord,
-  createPracticeTargetLink,
-  indexLearningTargets,
-  getLinksForPracticeItem,
-  getLinksForExamQuestion,
-  getTargetsForPracticeItem,
-  practiceItemRefKey
-} from "./tools/learningTargetModel.js";
-import { projectLearningTargetEvidence } from "./tools/learningTargetEvidence.js";
-import { assessLearningTargetLifecycle } from "./tools/learningTargetLifecyclePolicy.js";
 import { canCompleteTask, normalizeTaskChecklist } from "./tools/taskChecklistModel.js";
 import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tasksModel.js";
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 import { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
-import { createLearningTargetPrerequisite, indexLearningTargetPrerequisites } from "./tools/learningTargetPrerequisitePolicy.js";
 import { createAssessmentRecord } from "./tools/assessmentModel.js";
+import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycle.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 29;
+export const DB_VERSION = 32;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 export const ONBOARDING_DEMO_DB_NAME = "neuronet-onboarding-demo-v1";
@@ -324,7 +313,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","topics","topicRevisionEvents","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","learningTargets","learningTargetLinks","learningTargetPrerequisites","assessments"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","topics","topicRevisionEvents","tasks","commitments","learnerProfiles","learningEvidence","examQuestions","examQuestionAttempts","learningSessions","schedulerPlanRevisions","assessments"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -339,9 +328,6 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
   "upsert-learning-session", "bulk-upsert-learning-session",
   "upsert-scheduler-plan-revision", "bulk-upsert-scheduler-plan-revision",
-  "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
-  "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
-  "upsert-learning-target-prerequisite", "bulk-upsert-learning-target-prerequisite", "delete-learning-target-prerequisite",
   "upsert-topic", "bulk-upsert-topic", "delete-topic", "upsert-topic-revision-event", "bulk-upsert-topic-revision-event", "delete-topic-revision-event",
   "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
   "sync-conflict-resolved"
@@ -529,7 +515,6 @@ export function initDB(nameOverride = null) {
     request.onupgradeneeded = (e) => {
       db = e.target.result;
       const tx = e.target.transaction;
-
       const ensureNodeIndexes = (nodeStore) => {
         if (!nodeStore.indexNames.contains("type")) {
           nodeStore.createIndex("type", "type", { unique: false });
@@ -745,29 +730,6 @@ export function initDB(nameOverride = null) {
         eventStore.createIndex("subjectId", "subjectId", { unique: false });
         eventStore.createIndex("occurredAt", "occurredAt", { unique: false });
         eventStore.createIndex("topicOccurredAt", ["topicId", "occurredAt"], { unique: false });
-      }
-      if (!db.objectStoreNames.contains("learningTargets")) {
-        const targetStore = db.createObjectStore("learningTargets", { keyPath: "id" });
-        targetStore.createIndex("subjectId", "subjectId", { unique: false });
-        targetStore.createIndex("kind", "kind", { unique: false });
-        targetStore.createIndex("status", "status", { unique: false });
-        targetStore.createIndex("updatedAt", "updatedAt", { unique: false });
-      }
-      if (!db.objectStoreNames.contains("learningTargetLinks")) {
-        const linkStore = db.createObjectStore("learningTargetLinks", { keyPath: "id" });
-        linkStore.createIndex("targetId", "targetId", { unique: false });
-        linkStore.createIndex("practiceItemKey", "practiceItemKey", { unique: false });
-        linkStore.createIndex("relationship", "relationship", { unique: false });
-        linkStore.createIndex("dimension", "dimension", { unique: false });
-        linkStore.createIndex("createdAt", "createdAt", { unique: false });
-      }
-      if (!db.objectStoreNames.contains("learningTargetPrerequisites")) {
-        const prerequisiteStore = db.createObjectStore("learningTargetPrerequisites", { keyPath: "id" });
-        prerequisiteStore.createIndex("subjectId", "subjectId", { unique: false });
-        prerequisiteStore.createIndex("prerequisiteTargetId", "prerequisiteTargetId", { unique: false });
-        prerequisiteStore.createIndex("dependentTargetId", "dependentTargetId", { unique: false });
-        prerequisiteStore.createIndex("status", "status", { unique: false });
-        prerequisiteStore.createIndex("updatedAt", "updatedAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("assessments")) {
         const assessmentStore = db.createObjectStore("assessments", { keyPath: "id" });
@@ -1756,6 +1718,11 @@ function normalizeCardRecord(card = {}) {
     ...(Array.isArray(card.tags) ? card.tags : []),
     ...(Array.isArray(card.meta?.tags) ? card.meta.tags : [])
   ]);
+  const topicIds = [...new Set(
+    (Array.isArray(card.topicIds) ? card.topicIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  )];
 
   const links = {};
   if (card.links && typeof card.links === "object") {
@@ -1776,6 +1743,7 @@ function normalizeCardRecord(card = {}) {
     deckId: card.deckId ? String(card.deckId) : null,
     deckPath,
     tags,
+    topicIds,
     priority,
     order,
     meta,
@@ -1784,6 +1752,22 @@ function normalizeCardRecord(card = {}) {
     createdAt: Number(card.createdAt) || now,
     updatedAt: Number(card.updatedAt) || now
   };
+}
+
+async function validateCardTopicAssociations(record) {
+  const topicIds = Array.isArray(record?.topicIds) ? record.topicIds : [];
+  if (!topicIds.length) return;
+  const subjectId = String(record.subjectId || "").trim();
+  if (!subjectId) throw new Error("Topic-linked Memory cards must belong to a subject.");
+  const topics = await getAllTopics();
+  const byId = new Map(topics.map((topic) => [String(topic.id), topic]));
+  for (const topicId of topicIds) {
+    const topic = byId.get(String(topicId));
+    if (!topic) throw new Error(`Memory card references missing topic: ${topicId}`);
+    if (String(topic.subjectId) !== subjectId) {
+      throw new Error(`Memory card topic ${topicId} belongs to a different subject.`);
+    }
+  }
 }
 
 export async function addCard(card, options = {}) {
@@ -1796,6 +1780,7 @@ export async function addCard(card, options = {}) {
     throw new Error("Card requires both a front and a back");
   }
   await assignDeckIdsToCards([record]);
+  await validateCardTopicAssociations(record);
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("cards");
@@ -1831,6 +1816,7 @@ export async function addCards(cards) {
     return [];
   }
   await assignDeckIdsToCards(records);
+  await Promise.all(records.map(validateCardTopicAssociations));
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("cards");
@@ -2816,7 +2802,25 @@ export async function renameSubject(idOrKey, newNameOrOptions) {
 export async function setSubjectLevel(id, level) { const subject = await getSubject(id); return subject ? renameSubject(id, { name: subject.name, level }) : null; }
 export async function deleteSubject(idOrKey) {
   const subject = await resolveSubject(idOrKey); if (!subject) return null; const key = subject.key;
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, questions, attempts, markingRevisions, assessments] = await Promise.all([
+    getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(),
+    getAllExamQuestions(), getAllExamQuestionAttempts(), getAllExamQuestionMarkingRevisions(), getAllAssessments()
+  ]);
+  const removedQuestionIds = new Set(
+    questions.filter((question) => question.context?.subjectId === subject.id).map((question) => question.id)
+  );
+  // Remove records that own Topic references before deleting the Topics and
+  // subject. Historical attempt/revision events are removed with their question.
+  await Promise.all([
+    replaceExamQuestionData({
+      questions: questions.filter((question) => !removedQuestionIds.has(question.id)),
+      attempts: attempts.filter((attempt) => !removedQuestionIds.has(attempt.target?.id)),
+      markingRevisions: markingRevisions.filter((revision) => !removedQuestionIds.has(revision.target?.id))
+    }),
+    replaceAssessmentData({
+      assessments: assessments.filter((assessment) => assessment.subjectId !== subject.id)
+    })
+  ]);
   await deleteTopicsForSubject(subject.id);
   await Promise.all([
     ...cards.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.deck, key))).map((r) => deleteCard(r.id)),
@@ -2840,9 +2844,15 @@ export async function deleteSubject(idOrKey) {
 }
 export async function mergeSubjects(sourceId, targetId) {
   const source = await resolveSubject(sourceId); const target = await resolveSubject(targetId); if (!source || !target || source.id === target.id) return target;
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, questions, assessments] = await Promise.all([
+    getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(),
+    getAllExamQuestions(), getAllAssessments()
+  ]);
   const sourceUnsorted = decks.find((d) => d.subjectId === source.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
   const targetUnsorted = decks.find((d) => d.subjectId === target.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
+  // Move canonical Topics first so every following Topic-linked record is
+  // validated against its new owner. Historical revision events keep provenance.
+  await moveTopicsForSubjectMerge(source.id, target.id);
   await Promise.all([
     addNodes(nodes.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => {
       const subjectNode = r.type === "subject";
@@ -2856,10 +2866,15 @@ export async function mergeSubjects(sourceId, targetId) {
     })),
     addQuotes(quotes.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key, meta: r.meta?.hierarchyPath ? { ...r.meta, hierarchyPath: [target.key, ...r.meta.hierarchyPath.slice(1)] } : r.meta }))),
     addCues(cues.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key }))),
-    addCards(cards.filter((r) => r.subjectId === source.id || (!r.subjectId && r.deck === source.key)).map((r) => ({ ...r, subjectId: target.id, deck: target.key, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === source.key ? target.key : v) }))),
-    addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key })))
+    addCards(cards.filter((r) => r.subjectId === source.id || (!r.subjectId && subjectKeyMatches(r.deck, source.key))).map((r) => ({ ...r, subjectId: target.id, deck: target.key, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === source.key ? target.key : v) }))),
+    addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && subjectKeyMatches(r.subject, source.key))).map((r) => ({ ...r, subjectId: target.id, subject: target.key }))),
+    ...questions.filter((r) => r.context?.subjectId === source.id).map((r) =>
+      saveExamQuestion({ ...r, context: { ...r.context, subjectId: target.id } })
+    ),
+    ...assessments.filter((r) => r.subjectId === source.id).map((r) =>
+      saveAssessment({ ...r, subjectId: target.id })
+    )
   ]);
-  await moveTopicsForSubjectMerge(source.id, target.id);
   // Both subjects usually have a root "Unsorted" deck. After the move they
   // would appear as two identical roots in Memory, so fold the source one into
   // the target's deck and keep every card.
@@ -3950,7 +3965,10 @@ export function getSyncOutbox(limit = 100) {
     let operations = [];
     request.onsuccess = () => {
       operations = (request.result || [])
-        .filter((operation) => !operation.blocked)
+        // Old builds may leave outbox entries for collections this build has
+        // retired. Keep those bytes untouched locally, but never send them to
+        // a Worker that correctly rejects the retired collection.
+        .filter((operation) => !operation.blocked && SYNC_COLLECTIONS.has(String(operation.collection || "")))
         .sort((a, b) => Number(a.queuedAt || 0) - Number(b.queuedAt || 0))
         .slice(0, Math.max(1, Math.min(100, Number(limit) || 100)));
       for (const operation of operations) {
@@ -3998,6 +4016,7 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
       const metaByKey = new Map(rows.meta.map((entry) => [entry.key, entry]));
       const conflictKeys = new Set(rows.conflicts.map((entry) => entry.key));
       const allPending = rows.outbox
+        .filter((operation) => SYNC_COLLECTIONS.has(String(operation.collection || "")))
         .map((operation) => {
           const meta = metaByKey.get(operation.key);
           const blocked = !!operation.blocked || conflictKeys.has(operation.key);
@@ -4017,7 +4036,7 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
 
       const pendingKeys = new Set(allPending.map((entry) => entry.collection + "\u001f" + entry.recordId));
       const recentlySynced = rows.meta
-        .filter((entry) => entry && entry.collection && entry.recordId &&
+        .filter((entry) => entry && SYNC_COLLECTIONS.has(String(entry.collection || "")) && entry.recordId &&
           !pendingKeys.has(String(entry.collection) + "\u001f" + String(entry.recordId)))
         .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
         .map((entry) => ({
@@ -4029,6 +4048,9 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
           updatedAt: Number(entry.updatedAt) || 0
         }));
 
+      const visibleConflicts = rows.conflicts.filter((entry) =>
+        SYNC_COLLECTIONS.has(String(entry.collection || ""))
+      );
       resolve({
         pending: allPending.slice(0, Math.max(1, Math.min(200, Number(pendingLimit) || 100))),
         pendingCount: allPending.length,
@@ -4036,8 +4058,8 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
         blockedCount: allPending.filter((entry) => entry.blocked).length,
         acknowledgedCount: recentlySynced.length,
         recentlySynced: recentlySynced.slice(0, Math.max(1, Math.min(100, Number(recentLimit) || 40))),
-        conflictCount: rows.conflicts.length,
-        conflicts: rows.conflicts.map((entry) => ({
+        conflictCount: visibleConflicts.length,
+        conflicts: visibleConflicts.map((entry) => ({
           collection: String(entry.collection || ""),
           recordId: String(entry.recordId || ""),
           updatedAt: Number(entry.updatedAt) || 0
@@ -5539,7 +5561,33 @@ export function getExamQuestionsForSubject(subjectId, { includeArchived = false 
  * prompt, mark scheme, marks or part assessment content changes; taxonomy and
  * display metadata edits do not invalidate existing attempt references.
  */
-export function saveExamQuestion(question = {}) {
+async function validateExamQuestionTopicAssociations(candidate) {
+  const subjectId = String(candidate?.context?.subjectId || "").trim();
+  const candidateIds = new Set([
+    ...(candidate?.context?.topicIds || []),
+    ...(candidate?.parts || []).flatMap((part) => part.topicIds || [])
+  ].map((value) => String(value || "").trim()).filter(Boolean));
+  if (!candidateIds.size) return;
+
+  const topics = await getAllTopics();
+  const byId = new Map(topics.map((topic) => [String(topic.id), topic]));
+  for (const topicId of candidateIds) {
+    const topic = byId.get(topicId);
+    if (!topic) {
+      throw new Error("Exam question references a missing Topic: " + topicId);
+    }
+    if (!subjectId || String(topic.subjectId) !== subjectId) {
+      throw new Error("Exam question Topic " + topicId + " must belong to its question's subject.");
+    }
+  }
+}
+
+/**
+ * Save one editable question record. The content version increments only when
+ * prompt, mark scheme, marks or part assessment content changes; taxonomy and
+ * display metadata edits do not invalidate existing attempt references.
+ */
+export async function saveExamQuestion(question = {}) {
   const id = String(question?.id || "").trim() || crypto.randomUUID();
   const now = Date.now();
   let candidate;
@@ -5549,10 +5597,12 @@ export function saveExamQuestion(question = {}) {
     return Promise.reject(error);
   }
 
+  if (!db || !db.objectStoreNames.contains("examQuestions")) {
+    throw new Error("Exam-question storage is unavailable.");
+  }
+  await validateExamQuestionTopicAssociations(candidate);
+
   return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("examQuestions")) {
-      return reject(new Error("Exam-question storage is unavailable."));
-    }
     const tx = mutationTransaction("examQuestions");
     const store = tx.objectStore("examQuestions");
     const request = store.get(id);
@@ -5917,7 +5967,7 @@ export function persistExamQuestionMarkingRevision(revisionInput) {
  * are editable, but an existing attempt ID remains immutable. Attempts must
  * point to an included question and matching contentVersion.
  */
-export function replaceExamQuestionData({ questions = [], attempts = [], markingRevisions = [] } = {}) {
+export async function replaceExamQuestionData({ questions = [], attempts = [], markingRevisions = [] } = {}) {
   let questionRows;
   let attemptRows;
   let revisionRows;
@@ -5961,6 +6011,12 @@ export function replaceExamQuestionData({ questions = [], attempts = [], marking
     for (const [attemptId, revisions] of revisionsByAttempt) {
       validateExamQuestionMarkingRevisionChain(attemptById.get(attemptId), revisions);
     }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  try {
+    await Promise.all(questionRows.map(validateExamQuestionTopicAssociations));
   } catch (error) {
     return Promise.reject(error);
   }
@@ -6098,7 +6154,7 @@ export function clearExamQuestionData() {
 // Resumable learning-session snapshots
 // ---------------------------------------------------------------------------
 
-const LEARNING_SESSION_STORE_SCHEMA = 1;
+const LEARNING_SESSION_STORE_SCHEMA = LEARNING_SESSION_SCHEMA_VERSION;
 const LEARNING_SESSION_TERMINAL_STATUSES = new Set(["completed", "stopped"]);
 const MAX_LEARNING_SESSION_RECORD_BYTES = 320 * 1024;
 
@@ -6657,63 +6713,27 @@ export function clearSchedulerPlanRevisions() {
 }
 
 // ---------------------------------------------------------------------------
-// Shared learning targets and canonical practice-item associations
+// Canonical assessment calendar records
 // ---------------------------------------------------------------------------
 
-function normalizeStoredLearningTarget(input, { now = Date.now() } = {}) {
-  return createLearningTargetRecord(input, { now });
+function normalizeStoredAssessment(input, { now = Date.now() } = {}) {
+  return createAssessmentRecord(input, { now });
 }
 
-function normalizeStoredLearningTargetPrerequisite(input, { now = Date.now() } = {}) {
-  const edge = createLearningTargetPrerequisite(input, { now });
-  if (input?.id != null && String(input.id) !== edge.id) {
-    throw new TypeError("A learning-target prerequisite ID must match its stable relationship identity.");
-  }
-  return edge;
-}
-
-function normalizeStoredPracticeTargetLink(input, { now = Date.now() } = {}) {
-  const link = createPracticeTargetLink(input, { now });
-  if (input?.id != null && String(input.id) !== link.id) {
-    throw new TypeError("A practice-to-target link ID must match its stable association identity.");
-  }
-  return {
-    ...link,
-    practiceItemKey: practiceItemRefKey(link.practiceItem)
-  };
-}
-
-function practiceItemStoreName(reference) {
-  switch (reference?.kind) {
-    case "memory-card": return "cards";
-    case "memory-quote": return "quotes";
-    case "memory-analysis": return "nodes";
-    case "exam-question": return "examQuestions";
-    default: throw new TypeError("Unsupported canonical practice-item kind.");
-  }
-}
-
-function validatePracticeItemSource(reference, sourceRecord) {
-  if (!sourceRecord) {
-    throw new Error("The canonical practice item must exist before it can be linked to a learning target.");
-  }
-  if (reference.kind === "memory-analysis" && sourceRecord.type !== "analysis") {
-    throw new Error("A Memory analysis link must reference a canonical analysis record.");
-  }
-  if (reference.kind === "exam-question") {
-    const version = reference.contentVersion == null
-      ? Math.max(1, Math.floor(Number(sourceRecord.contentVersion) || 1))
-      : reference.contentVersion;
-    const content = getExamQuestionContentVersion(sourceRecord, version);
-    if (!content) {
-      throw new Error("The practice link references an exam-question content version that does not exist.");
+function validateAssessmentAssociations(records, subjects, topics = []) {
+  const subjectById = new Map((subjects || []).map((row) => [String(row.id), row]));
+  const topicById = new Map((topics || []).map((row) => [String(row.id), row]));
+  for (const record of records) {
+    if (!subjectById.has(record.subjectId)) {
+      throw new Error("Assessment " + record.id + " references a subject that does not exist.");
     }
-    if (reference.partId && !(Array.isArray(content.parts) ? content.parts : [])
-      .some((part) => String(part?.id || "") === reference.partId)) {
-      throw new Error("The practice link references a question part that does not exist in that content version.");
+    for (const topicId of record.topicIds || []) {
+      const topic = topicById.get(topicId);
+      if (!topic || String(topic.subjectId) !== record.subjectId) {
+        throw new Error("Assessment " + record.id + " must reference existing Topics in the same subject.");
+      }
     }
   }
-  return true;
 }
 
 export async function getAllTopics() {
@@ -6744,6 +6764,9 @@ export async function saveTopic(input = {}) {
     order: input.order ?? existing.filter((topic) => topic.subjectId === subjectId).length
   });
   const previous = existing.find((topic) => topic.id === candidate.id);
+  if (previous && previous.subjectId !== candidate.subjectId) {
+    throw new Error("A Topic cannot change subject ownership directly; use the subject merge operation.");
+  }
   const duplicate = existing.find((topic) =>
     topic.id !== candidate.id &&
     topic.subjectId === subjectId &&
@@ -6837,6 +6860,14 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
       "topic revision event"
     );
     const topicIds = new Set(topicRows.map((topic) => topic.id));
+    const topicNames = new Set();
+    for (const topic of topicRows) {
+      const key = String(topic.subjectId) + ":" + topic.title.trim().toLocaleLowerCase();
+      if (topicNames.has(key)) {
+        throw new Error("Topic backup contains duplicate names within a subject: " + topic.title);
+      }
+      topicNames.add(key);
+    }
     for (const event of eventRows) {
       if (!topicIds.has(event.topicId)) {
         throw new Error("Topic revision " + event.id + " references a missing topic.");
@@ -6953,16 +6984,26 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
 }
 
 async function moveTopicsForSubjectMerge(sourceSubjectId, targetSubjectId) {
-  const topics = (await getAllTopics()).filter((topic) => topic.subjectId === sourceSubjectId);
-  if (!topics.length) return 0;
+  const allTopics = await getAllTopics();
+  const moving = allTopics.filter((topic) => topic.subjectId === sourceSubjectId);
+  if (!moving.length) return 0;
+  const targetNames = new Set(allTopics
+    .filter((topic) => topic.subjectId === targetSubjectId)
+    .map((topic) => topic.title.trim().toLocaleLowerCase()));
+  const collision = moving.find((topic) => targetNames.has(topic.title.trim().toLocaleLowerCase()));
+  if (collision) {
+    throw new Error(
+      `Cannot merge subjects while both contain a Topic named "${collision.title}". Rename one first.`
+    );
+  }
   // Revision events retain the subject that owned the topic when the learner
   // reported that revision. Topic ownership moves; historical provenance does not.
-  await writeRows("topics", topics.map((topic) => ({
+  await writeRows("topics", moving.map((topic) => ({
     ...topic,
     subjectId: targetSubjectId,
     updatedAt: Date.now()
   })));
-  return topics.length;
+  return moving.length;
 }
 
 async function deleteTopicsForSubject(subjectId) {
@@ -7028,827 +7069,6 @@ export async function clearTopicData() {
   }
 }
 
-export function getAllLearningTargets() {
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets")) return resolve([]);
-    const tx = db.transaction("learningTargets", "readonly");
-    const request = tx.objectStore("learningTargets").getAll();
-    request.onsuccess = () => {
-      const rows = request.result || [];
-      rows.sort((left, right) =>
-        String(left.subjectId).localeCompare(String(right.subjectId)) ||
-        String(left.title).localeCompare(String(right.title)) ||
-        String(left.id).localeCompare(String(right.id))
-      );
-      resolve(rows);
-    };
-    request.onerror = () => reject(request.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export function getLearningTarget(id) {
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets")) return resolve(null);
-    const tx = db.transaction("learningTargets", "readonly");
-    const request = tx.objectStore("learningTargets").get(String(id || ""));
-    request.onsuccess = () => resolve(request.result || null);
-    request.onerror = () => reject(request.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export function getAllLearningTargetPrerequisites() {
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve([]);
-    const tx = db.transaction("learningTargetPrerequisites", "readonly");
-    const request = tx.objectStore("learningTargetPrerequisites").getAll();
-    request.onsuccess = () => {
-      const rows = request.result || [];
-      rows.sort((left, right) =>
-        String(left.subjectId).localeCompare(String(right.subjectId)) ||
-        String(left.dependentTargetId).localeCompare(String(right.dependentTargetId)) ||
-        String(left.id).localeCompare(String(right.id))
-      );
-      resolve(rows);
-    };
-    request.onerror = () => reject(request.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export async function getLearningTargetPrerequisitesForTarget(targetId) {
-  const id = String(targetId || "").trim();
-  if (!id) return [];
-  const rows = await getAllLearningTargetPrerequisites();
-  return rows.filter((edge) =>
-    edge.prerequisiteTargetId === id || edge.dependentTargetId === id
-  );
-}
-
-/** Save a learner-confirmed edge only after validating the complete subject DAG. */
-export function saveLearningTargetPrerequisite(input = {}) {
-  const now = Date.now();
-  let candidate;
-  try { candidate = normalizeStoredLearningTargetPrerequisite(input, { now }); }
-  catch (error) { return Promise.reject(error); }
-
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetPrerequisites")) {
-      return reject(new Error("Learning-target prerequisite storage is unavailable."));
-    }
-    const tx = mutationTransaction(["learningTargets", "learningTargetPrerequisites"]);
-    const targetsStore = tx.objectStore("learningTargets");
-    const prerequisitesStore = tx.objectStore("learningTargetPrerequisites");
-    const targetsRequest = targetsStore.getAll();
-    const prerequisitesRequest = prerequisitesStore.getAll();
-    let targetsReady = false;
-    let prerequisitesReady = false;
-    let previous = null;
-    let saved = null;
-    let changed = false;
-    let failure = null;
-
-    const commitWhenReady = () => {
-      if (!targetsReady || !prerequisitesReady || failure) return;
-      try {
-        const targetRows = targetsRequest.result || [];
-        previous = (prerequisitesRequest.result || []).find((edge) => edge.id === candidate.id) || null;
-        saved = normalizeStoredLearningTargetPrerequisite({
-          ...candidate,
-          createdAt: previous?.createdAt ?? candidate.createdAt,
-          updatedAt: now
-        }, { now });
-        const nextEdges = (prerequisitesRequest.result || [])
-          .filter((edge) => edge.id !== saved.id);
-        indexLearningTargetPrerequisites(targetRows, [...nextEdges, saved]);
-      } catch (error) {
-        failure = error;
-        try { tx.abort(); } catch {}
-        return;
-      }
-      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
-          JSON.stringify({ ...saved, updatedAt: null })) {
-        saved = previous;
-        return;
-      }
-      prerequisitesStore.put(saved);
-      queueSyncUpsert(tx, "learningTargetPrerequisites", saved);
-      changed = true;
-    };
-
-    targetsRequest.onsuccess = () => { targetsReady = true; commitWhenReady(); };
-    prerequisitesRequest.onsuccess = () => { prerequisitesReady = true; commitWhenReady(); };
-    targetsRequest.onerror = prerequisitesRequest.onerror = () => {
-      failure = targetsRequest.error || prerequisitesRequest.error ||
-        new Error("Unable to validate learning-target prerequisite endpoints.");
-      try { tx.abort(); } catch {}
-    };
-    tx.oncomplete = () => {
-      if (changed) emitDBChange({
-        type: "upsert-learning-target-prerequisite",
-        store: "learningTargetPrerequisites",
-        ids: [saved.id]
-      });
-      resolve(saved);
-    };
-    tx.onerror = () => reject(failure || tx.error);
-    tx.onabort = () => reject(failure || tx.error ||
-      new Error("Learning-target prerequisite save was aborted."));
-  });
-}
-
-/** Remove an edge explicitly; archive is preferable when preserving learner history. */
-export function deleteLearningTargetPrerequisite(id) {
-  const edgeId = String(id || "").trim();
-  if (!edgeId) return Promise.resolve(false);
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve(false);
-    const tx = mutationTransaction("learningTargetPrerequisites");
-    const store = tx.objectStore("learningTargetPrerequisites");
-    const request = store.get(edgeId);
-    let removed = false;
-    request.onsuccess = () => {
-      if (!request.result) return;
-      store.delete(edgeId);
-      queueSyncDelete(tx, "learningTargetPrerequisites", edgeId);
-      removed = true;
-    };
-    request.onerror = () => { try { tx.abort(); } catch {} };
-    tx.oncomplete = () => {
-      if (removed) emitDBChange({
-        type: "delete-learning-target-prerequisite",
-        store: "learningTargetPrerequisites",
-        ids: [edgeId]
-      });
-      resolve(removed);
-    };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Learning-target prerequisite deletion was aborted."));
-  });
-}
-
-/** Atomically replace the prerequisite collection after validating all endpoints and DAG constraints. */
-export function replaceLearningTargetPrerequisiteData(prerequisites = []) {
-  let rows;
-  try {
-    rows = uniqueRecordsById(
-      prerequisites,
-      (record) => normalizeStoredLearningTargetPrerequisite(record, { now: record?.createdAt ?? 0 }),
-      "learning-target prerequisite"
-    );
-  } catch (error) { return Promise.reject(error); }
-
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetPrerequisites")) {
-      return reject(new Error("Learning-target prerequisite backup storage is unavailable."));
-    }
-    const tx = mutationTransaction(["learningTargets", "learningTargetPrerequisites"]);
-    const targetsRequest = tx.objectStore("learningTargets").getAll();
-    const store = tx.objectStore("learningTargetPrerequisites");
-    const existingRequest = store.getAll();
-    let targetsReady = false;
-    let existingReady = false;
-    let failure = null;
-    const changedIds = [];
-    const deletedIds = [];
-
-    const reconcile = () => {
-      if (!targetsReady || !existingReady || failure) return;
-      try { indexLearningTargetPrerequisites(targetsRequest.result || [], rows); }
-      catch (error) { failure = error; try { tx.abort(); } catch {} return; }
-      const existing = new Map((existingRequest.result || []).map((row) => [row.id, row]));
-      const next = new Map(rows.map((row) => [row.id, row]));
-      for (const [id] of existing) {
-        if (next.has(id)) continue;
-        store.delete(id);
-        queueSyncDelete(tx, "learningTargetPrerequisites", id);
-        deletedIds.push(id);
-      }
-      for (const [id, row] of next) {
-        if (existing.has(id) && JSON.stringify(existing.get(id)) === JSON.stringify(row)) continue;
-        store.put(row);
-        queueSyncUpsert(tx, "learningTargetPrerequisites", row);
-        changedIds.push(id);
-      }
-    };
-    targetsRequest.onsuccess = () => { targetsReady = true; reconcile(); };
-    existingRequest.onsuccess = () => { existingReady = true; reconcile(); };
-    targetsRequest.onerror = existingRequest.onerror = () => {
-      failure = targetsRequest.error || existingRequest.error ||
-        new Error("Unable to inspect prerequisite backup endpoints.");
-      try { tx.abort(); } catch {}
-    };
-    tx.oncomplete = () => {
-      if (changedIds.length) emitDBChange({
-        type: "bulk-upsert-learning-target-prerequisite",
-        store: "learningTargetPrerequisites",
-        ids: [...new Set(changedIds)]
-      });
-      if (deletedIds.length) emitDBChange({
-        type: "delete-learning-target-prerequisite",
-        store: "learningTargetPrerequisites",
-        ids: [...new Set(deletedIds)]
-      });
-      resolve({
-        prerequisiteCount: rows.length,
-        changedPrerequisiteCount: new Set(changedIds).size,
-        deletedPrerequisiteCount: new Set(deletedIds).size
-      });
-    };
-    tx.onerror = () => reject(failure || tx.error);
-    tx.onabort = () => reject(failure || tx.error ||
-      new Error("Learning-target prerequisite backup replacement was aborted."));
-  });
-}
-
-/** Archive an edge without deleting its confirmation/provenance history. */
-export async function archiveLearningTargetPrerequisite(id) {
-  const edgeId = String(id || "").trim();
-  if (!edgeId) return null;
-  const existing = (await getAllLearningTargetPrerequisites()).find((edge) => edge.id === edgeId);
-  if (!existing) return null;
-  return saveLearningTargetPrerequisite({ ...existing, status: "archived" });
-}
-
-export function getAllPracticeTargetLinks() {
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve([]);
-    const tx = db.transaction("learningTargetLinks", "readonly");
-    const request = tx.objectStore("learningTargetLinks").getAll();
-    request.onsuccess = () => {
-      const rows = request.result || [];
-      rows.sort((left, right) => String(left.id).localeCompare(String(right.id)));
-      resolve(rows);
-    };
-    request.onerror = () => reject(request.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export function getPracticeTargetLinksForTarget(targetId) {
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve([]);
-    const tx = db.transaction("learningTargetLinks", "readonly");
-    const request = tx.objectStore("learningTargetLinks").index("targetId").getAll(String(targetId || ""));
-    request.onsuccess = () => {
-      const rows = request.result || [];
-      rows.sort((left, right) => String(left.id).localeCompare(String(right.id)));
-      resolve(rows);
-    };
-    request.onerror = () => reject(request.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-/**
- * Return applicable whole-question/part associations. The pure model handles
- * exact, version-independent and whole-question-to-part fallback semantics.
- */
-export async function getPracticeTargetLinksForItem(practiceItem) {
-  const [targets, links] = await Promise.all([
-    getAllLearningTargets(),
-    getAllPracticeTargetLinks()
-  ]);
-  const graph = indexLearningTargets(targets, links);
-  const matchingIds = new Set(getLinksForPracticeItem(graph, practiceItem).map((link) => link.id));
-  return links.filter((link) => matchingIds.has(link.id));
-}
-
-export async function getPracticeTargetsForItem(practiceItem) {
-  const [targets, links] = await Promise.all([
-    getAllLearningTargets(),
-    getAllPracticeTargetLinks()
-  ]);
-  const graph = indexLearningTargets(targets, links);
-  return getTargetsForPracticeItem(graph, practiceItem);
-}
-
-/**
- * Rebuild shared target evidence from canonical event stores on demand.
- * No derived profile is persisted, so source history remains authoritative.
- */
-export async function getLearningTargetEvidenceProjection() {
-  const [targets, links, memoryEvidence, examEvidence] = await Promise.all([
-    getAllLearningTargets(),
-    getAllPracticeTargetLinks(),
-    getAllLearningEvidence(),
-    getAllExamQuestionAttempts()
-  ]);
-  return projectLearningTargetEvidence({
-    targets,
-    links,
-    memoryEvidence,
-    examEvidence
-  });
-}
-
-/**
- * Rebuild the diagnostic lifecycle view from canonical targets and attempts.
- * No phase is persisted and this does not change scheduling or live SRS.
- */
-export async function getLearningTargetLifecycleProjection({
-  reactivationSignals = [],
-  thresholds = {}
-} = {}) {
-  const [targets, links, evidenceProjection] = await Promise.all([
-    getAllLearningTargets(),
-    getAllPracticeTargetLinks(),
-    getLearningTargetEvidenceProjection()
-  ]);
-  return assessLearningTargetLifecycle({
-    targets,
-    links,
-    evidenceProjection,
-    reactivationSignals,
-    thresholds
-  });
-}
-
-export async function getPracticeTargetLinksForExamQuestion(questionId, contentVersion = null) {
-  const [targets, links] = await Promise.all([
-    getAllLearningTargets(),
-    getAllPracticeTargetLinks()
-  ]);
-  const graph = indexLearningTargets(targets, links);
-  const matchingIds = new Set(
-    getLinksForExamQuestion(graph, { id: questionId, contentVersion }).map((link) => link.id)
-  );
-  return links.filter((link) => matchingIds.has(link.id));
-}
-
-/** Save or update one canonical learning target. Its identity never changes. */
-export function saveLearningTarget(input = {}) {
-  const id = String(input?.id || "").trim();
-  if (!id) return Promise.reject(new TypeError("A learning target requires a stable ID."));
-  const now = Date.now();
-
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets")) {
-      return reject(new Error("Learning-target storage is unavailable."));
-    }
-    const tx = mutationTransaction("learningTargets");
-    const store = tx.objectStore("learningTargets");
-    const request = store.get(id);
-    let saved = null;
-    let failure = null;
-    request.onsuccess = () => {
-      const previous = request.result || null;
-      try {
-        saved = normalizeStoredLearningTarget({
-          ...input,
-          id,
-          createdAt: previous?.createdAt ?? input.createdAt ?? now,
-          updatedAt: now
-        }, { now });
-      } catch (error) {
-        failure = error;
-        try { tx.abort(); } catch {}
-        return;
-      }
-      if (previous && JSON.stringify({ ...previous, updatedAt: null }) ===
-          JSON.stringify({ ...saved, updatedAt: null })) {
-        saved = previous;
-        return;
-      }
-      store.put(saved);
-      queueSyncUpsert(tx, "learningTargets", saved);
-    };
-    request.onerror = () => {
-      failure = request.error || new Error("Unable to inspect the existing learning target.");
-      try { tx.abort(); } catch {}
-    };
-    tx.oncomplete = () => {
-      if (saved && (!request.result || saved !== request.result)) {
-        emitDBChange({ type: "upsert-learning-target", store: "learningTargets", ids: [id] });
-      }
-      resolve(saved);
-    };
-    tx.onerror = () => reject(failure || tx.error);
-    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target save was aborted."));
-  });
-}
-
-/** Create or update one explicit mapping after validating both canonical endpoints. */
-export function savePracticeTargetLink(input = {}) {
-  let link;
-  try {
-    link = normalizeStoredPracticeTargetLink(input);
-  } catch (error) {
-    return Promise.reject(error);
-  }
-
-  const sourceStoreName = practiceItemStoreName(link.practiceItem);
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks") ||
-        !db.objectStoreNames.contains(sourceStoreName)) {
-      return reject(new Error("Learning-target association storage is unavailable."));
-    }
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", sourceStoreName]);
-    const targetRequest = tx.objectStore("learningTargets").get(link.targetId);
-    const sourceRequest = tx.objectStore(sourceStoreName).get(link.practiceItem.id);
-    const existingRequest = tx.objectStore("learningTargetLinks").get(link.id);
-    let targetReady = false;
-    let sourceReady = false;
-    let existingReady = false;
-    let target = null;
-    let source = null;
-    let previous = null;
-    let saved = null;
-    let changed = false;
-    let failure = null;
-
-    const commitWhenReady = () => {
-      if (!targetReady || !sourceReady || !existingReady || failure) return;
-      if (!target) {
-        failure = new Error("The learning target must be saved before adding a practice association.");
-        try { tx.abort(); } catch {}
-        return;
-      }
-      if (target.status !== "active") {
-        failure = new Error("Archived learning targets cannot receive new practice associations. Reactivate the target first.");
-        try { tx.abort(); } catch {}
-        return;
-      }
-      try {
-        validatePracticeItemSource(link.practiceItem, source);
-        saved = normalizeStoredPracticeTargetLink({
-          ...link,
-          createdAt: previous?.createdAt ?? link.createdAt
-        });
-      } catch (error) {
-        failure = error;
-        try { tx.abort(); } catch {}
-        return;
-      }
-      if (previous && JSON.stringify(previous) === JSON.stringify(saved)) {
-        saved = previous;
-        return;
-      }
-      tx.objectStore("learningTargetLinks").put(saved);
-      queueSyncUpsert(tx, "learningTargetLinks", saved);
-      changed = true;
-    };
-
-    targetRequest.onsuccess = () => {
-      target = targetRequest.result || null;
-      targetReady = true;
-      commitWhenReady();
-    };
-    sourceRequest.onsuccess = () => {
-      source = sourceRequest.result || null;
-      sourceReady = true;
-      commitWhenReady();
-    };
-    existingRequest.onsuccess = () => {
-      previous = existingRequest.result || null;
-      existingReady = true;
-      commitWhenReady();
-    };
-    for (const [request, message] of [
-      [targetRequest, "Unable to read the learning target."],
-      [sourceRequest, "Unable to read the canonical practice item."],
-      [existingRequest, "Unable to inspect the existing practice association."]
-    ]) {
-      request.onerror = () => {
-        failure = request.error || new Error(message);
-        try { tx.abort(); } catch {}
-      };
-    }
-
-    tx.oncomplete = () => {
-      if (changed) emitDBChange({
-        type: "upsert-learning-target-link",
-        store: "learningTargetLinks",
-        ids: [saved.id]
-      });
-      resolve(saved);
-    };
-    tx.onerror = () => reject(failure || tx.error);
-    tx.onabort = () => reject(failure || tx.error || new Error("Practice-to-target association save was aborted."));
-  });
-}
-
-export function deletePracticeTargetLink(id) {
-  const linkId = String(id || "").trim();
-  if (!linkId) return Promise.resolve(false);
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargetLinks")) return resolve(false);
-    const tx = mutationTransaction("learningTargetLinks");
-    const store = tx.objectStore("learningTargetLinks");
-    const request = store.get(linkId);
-    let removed = false;
-    request.onsuccess = () => {
-      if (!request.result) return;
-      store.delete(linkId);
-      queueSyncDelete(tx, "learningTargetLinks", linkId);
-      removed = true;
-    };
-    request.onerror = () => {
-      try { tx.abort(); } catch {}
-    };
-    tx.oncomplete = () => {
-      if (removed) emitDBChange({
-        type: "delete-learning-target-link",
-        store: "learningTargetLinks",
-        ids: [linkId]
-      });
-      resolve(removed);
-    };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Practice-to-target association deletion was aborted."));
-  });
-}
-
-/** Delete a target and all its links atomically; source learning evidence remains untouched. */
-export function deleteLearningTarget(id) {
-  const targetId = String(id || "").trim();
-  if (!targetId) return Promise.resolve(false);
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks") ||
-        !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve(false);
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]);
-    const targets = tx.objectStore("learningTargets");
-    const links = tx.objectStore("learningTargetLinks");
-    const prerequisites = tx.objectStore("learningTargetPrerequisites");
-    const targetRequest = targets.get(targetId);
-    const linkRequest = links.index("targetId").getAll(targetId);
-    const prerequisiteRequest = prerequisites.getAll();
-    let targetReady = false;
-    let linksReady = false;
-    let prerequisitesReady = false;
-    let exists = false;
-    let failure = null;
-
-    const removeWhenReady = () => {
-      if (!targetReady || !linksReady || !prerequisitesReady || failure || !exists) return;
-      const dependentEdges = (prerequisiteRequest.result || []).filter((edge) =>
-        edge.prerequisiteTargetId === targetId || edge.dependentTargetId === targetId
-      );
-      if (dependentEdges.length) {
-        failure = new Error("Cannot delete a learning target while prerequisite relationships reference it. Remove those relationships first to preserve graph integrity.");
-        try { tx.abort(); } catch {}
-        return;
-      }
-      targets.delete(targetId);
-      queueSyncDelete(tx, "learningTargets", targetId);
-      for (const link of linkRequest.result || []) {
-        links.delete(link.id);
-        queueSyncDelete(tx, "learningTargetLinks", link.id);
-      }
-    };
-    targetRequest.onsuccess = () => {
-      exists = !!targetRequest.result;
-      targetReady = true;
-      removeWhenReady();
-    };
-    linkRequest.onsuccess = () => { linksReady = true; removeWhenReady(); };
-    prerequisiteRequest.onsuccess = () => { prerequisitesReady = true; removeWhenReady(); };
-    targetRequest.onerror = linkRequest.onerror = prerequisiteRequest.onerror = () => {
-      failure = targetRequest.error || linkRequest.error || prerequisiteRequest.error ||
-        new Error("Unable to inspect learning-target records.");
-      try { tx.abort(); } catch {}
-    };
-    tx.oncomplete = () => {
-      if (exists) {
-        emitDBChange({ type: "delete-learning-target", store: "learningTargets", ids: [targetId] });
-        const linkIds = (linkRequest.result || []).map((link) => link.id);
-        if (linkIds.length) emitDBChange({
-          type: "delete-learning-target-link",
-          store: "learningTargetLinks",
-          ids: linkIds
-        });
-      }
-      resolve(exists);
-    };
-    tx.onerror = () => reject(failure || tx.error);
-    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target deletion was aborted."));
-  });
-}
-
-/**
- * Atomically replace the target/link portion of a full backup. Canonical
- * Memory and exam records remain in their own collections. Links are checked
- * against targets, but historical links to now-deleted practice records are
- * retained as references rather than silently discarded.
- */
-export function replaceLearningTargetData({ targets = [], links = [], prerequisites = null } = {}) {
-  let targetRows;
-  let linkRows;
-  let prerequisiteRows = null;
-  try {
-    targetRows = uniqueRecordsById(
-      targets,
-      (record) => normalizeStoredLearningTarget(record, { now: record?.createdAt ?? 0 }),
-      "learning target"
-    );
-    linkRows = uniqueRecordsById(
-      links,
-      (record) => normalizeStoredPracticeTargetLink(record, { now: record?.createdAt ?? 0 }),
-      "learning-target link"
-    );
-    indexLearningTargets(targetRows, linkRows);
-    if (prerequisites !== null) {
-      prerequisiteRows = uniqueRecordsById(
-        prerequisites,
-        (record) => normalizeStoredLearningTargetPrerequisite(record, { now: record?.createdAt ?? 0 }),
-        "learning-target prerequisite"
-      );
-      indexLearningTargetPrerequisites(targetRows, prerequisiteRows);
-    }
-  } catch (error) {
-    return Promise.reject(error);
-  }
-
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks") ||
-        !db.objectStoreNames.contains("learningTargetPrerequisites")) {
-      return reject(new Error("Learning-target backup storage is unavailable."));
-    }
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]);
-    const targetStore = tx.objectStore("learningTargets");
-    const linkStore = tx.objectStore("learningTargetLinks");
-    const prerequisiteStore = tx.objectStore("learningTargetPrerequisites");
-    const targetRead = targetStore.getAll();
-    const linkRead = linkStore.getAll();
-    const prerequisiteRead = prerequisiteStore.getAll();
-    let targetsReady = false;
-    let linksReady = false;
-    let prerequisitesReady = false;
-    let failure = null;
-    const changedTargetIds = [];
-    const changedLinkIds = [];
-    const changedPrerequisiteIds = [];
-    const deletedPrerequisiteIds = [];
-
-    const reconcile = () => {
-      if (!targetsReady || !linksReady || !prerequisitesReady || failure) return;
-      const existingTargets = new Map((targetRead.result || []).map((row) => [row.id, row]));
-      const existingLinks = new Map((linkRead.result || []).map((row) => [row.id, row]));
-      const nextPrerequisiteRows = prerequisiteRows === null
-        ? (prerequisiteRead.result || [])
-        : prerequisiteRows;
-      try { indexLearningTargetPrerequisites(targetRows, nextPrerequisiteRows); }
-      catch (error) { failure = error; try { tx.abort(); } catch {} return; }
-      const nextTargets = new Map(targetRows.map((row) => [row.id, row]));
-      const nextLinks = new Map(linkRows.map((row) => [row.id, row]));
-      const existingPrerequisites = new Map((prerequisiteRead.result || []).map((row) => [row.id, row]));
-      const nextPrerequisites = new Map(nextPrerequisiteRows.map((row) => [row.id, row]));
-
-      for (const [id] of existingLinks) {
-        if (nextLinks.has(id)) continue;
-        linkStore.delete(id);
-        queueSyncDelete(tx, "learningTargetLinks", id);
-        changedLinkIds.push(id);
-      }
-      for (const [id, row] of nextLinks) {
-        const previous = existingLinks.get(id);
-        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
-        linkStore.put(row);
-        queueSyncUpsert(tx, "learningTargetLinks", row);
-        changedLinkIds.push(id);
-      }
-      if (prerequisiteRows !== null) {
-        for (const [id] of existingPrerequisites) {
-          if (nextPrerequisites.has(id)) continue;
-          prerequisiteStore.delete(id);
-          queueSyncDelete(tx, "learningTargetPrerequisites", id);
-          deletedPrerequisiteIds.push(id);
-        }
-        for (const [id, row] of nextPrerequisites) {
-          if (existingPrerequisites.has(id) && JSON.stringify(existingPrerequisites.get(id)) === JSON.stringify(row)) continue;
-          prerequisiteStore.put(row);
-          queueSyncUpsert(tx, "learningTargetPrerequisites", row);
-          changedPrerequisiteIds.push(id);
-        }
-      }
-      for (const [id] of existingTargets) {
-        if (nextTargets.has(id)) continue;
-        targetStore.delete(id);
-        queueSyncDelete(tx, "learningTargets", id);
-        changedTargetIds.push(id);
-      }
-      for (const [id, row] of nextTargets) {
-        const previous = existingTargets.get(id);
-        if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
-        targetStore.put(row);
-        queueSyncUpsert(tx, "learningTargets", row);
-        changedTargetIds.push(id);
-      }
-    };
-
-    targetRead.onsuccess = () => { targetsReady = true; reconcile(); };
-    linkRead.onsuccess = () => { linksReady = true; reconcile(); };
-    prerequisiteRead.onsuccess = () => { prerequisitesReady = true; reconcile(); };
-    targetRead.onerror = () => {
-      failure = targetRead.error || new Error("Unable to inspect existing learning targets.");
-      try { tx.abort(); } catch {}
-    };
-    prerequisiteRead.onerror = () => {
-      failure = prerequisiteRead.error || new Error("Unable to inspect existing learning-target prerequisites.");
-      try { tx.abort(); } catch {}
-    };
-    linkRead.onerror = () => {
-      failure = linkRead.error || new Error("Unable to inspect existing practice-to-target links.");
-      try { tx.abort(); } catch {}
-    };
-
-    tx.oncomplete = () => {
-      if (changedTargetIds.length) emitDBChange({
-        type: "bulk-upsert-learning-target",
-        store: "learningTargets",
-        ids: [...new Set(changedTargetIds)]
-      });
-      if (changedLinkIds.length) emitDBChange({
-        type: "bulk-upsert-learning-target-link",
-        store: "learningTargetLinks",
-        ids: [...new Set(changedLinkIds)]
-      });
-      if (changedPrerequisiteIds.length) emitDBChange({
-        type: "bulk-upsert-learning-target-prerequisite",
-        store: "learningTargetPrerequisites",
-        ids: [...new Set(changedPrerequisiteIds)]
-      });
-      if (deletedPrerequisiteIds.length) emitDBChange({
-        type: "delete-learning-target-prerequisite",
-        store: "learningTargetPrerequisites",
-        ids: [...new Set(deletedPrerequisiteIds)]
-      });
-      resolve({
-        targetCount: targetRows.length,
-        linkCount: linkRows.length,
-        prerequisiteCount: prerequisiteRows === null ? (prerequisiteRead.result || []).length : prerequisiteRows.length,
-        changedTargetCount: new Set(changedTargetIds).size,
-        changedLinkCount: new Set(changedLinkIds).size
-      });
-    };
-    tx.onerror = () => reject(failure || tx.error);
-    tx.onabort = () => reject(failure || tx.error || new Error("Learning-target backup replacement was aborted."));
-  });
-}
-
-export function clearLearningTargetData() {
-  return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("learningTargets") ||
-        !db.objectStoreNames.contains("learningTargetLinks") ||
-        !db.objectStoreNames.contains("learningTargetPrerequisites")) return resolve(0);
-    const tx = mutationTransaction(["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]);
-    const targets = tx.objectStore("learningTargets");
-    const links = tx.objectStore("learningTargetLinks");
-    const prerequisites = tx.objectStore("learningTargetPrerequisites");
-    queueSyncClear(tx, "learningTargets", targets);
-    queueSyncClear(tx, "learningTargetLinks", links);
-    queueSyncClear(tx, "learningTargetPrerequisites", prerequisites);
-    targets.clear();
-    links.clear();
-    prerequisites.clear();
-    tx.oncomplete = () => {
-      emitDBChange({ type: "clear", store: "learningTargets" });
-      emitDBChange({ type: "clear", store: "learningTargetLinks" });
-      emitDBChange({ type: "clear", store: "learningTargetPrerequisites" });
-      resolve(true);
-    };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Learning-target data clear was aborted."));
-  });
-}
-
-
-// ---------------------------------------------------------------------------
-// Canonical assessment calendar records
-// ---------------------------------------------------------------------------
-
-function normalizeStoredAssessment(input, { now = Date.now() } = {}) {
-  return createAssessmentRecord(input, { now });
-}
-
-function validateAssessmentAssociations(records, subjects, targets, topics = []) {
-  const subjectById = new Map((subjects || []).map((row) => [String(row.id), row]));
-  const targetById = new Map((targets || []).map((row) => [String(row.id), row]));
-  const topicById = new Map((topics || []).map((row) => [String(row.id), row]));
-  for (const record of records) {
-    if (!subjectById.has(record.subjectId)) {
-      throw new Error("Assessment " + record.id + " references a subject that does not exist.");
-    }
-    for (const targetId of record.targetIds) {
-      const target = targetById.get(targetId);
-      if (!target || String(target.subjectId) !== record.subjectId) {
-        throw new Error("Assessment " + record.id + " must reference existing legacy learning targets in the same subject.");
-      }
-    }
-    for (const topicId of record.topicIds || []) {
-      const topic = topicById.get(topicId);
-      if (!topic || String(topic.subjectId) !== record.subjectId) {
-        throw new Error("Assessment " + record.id + " must reference existing Topics in the same subject.");
-      }
-    }
-  }
-}
 
 export function getAllAssessments() {
   return new Promise((resolve, reject) => {
@@ -7881,7 +7101,7 @@ export function getAssessment(id) {
   });
 }
 
-/** Save a confirmed assessment and validate subject, Topic and legacy target endpoints atomically. */
+/** Save a confirmed assessment and validate its subject and Topic associations atomically. */
 export function saveAssessment(input = {}) {
   const now = Date.now();
   let candidate;
@@ -7891,31 +7111,27 @@ export function saveAssessment(input = {}) {
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("assessments") ||
         !db.objectStoreNames.contains("subjects") ||
-        !db.objectStoreNames.contains("topics") ||
-        !db.objectStoreNames.contains("learningTargets")) {
+        !db.objectStoreNames.contains("topics")) {
       return reject(new Error("Assessment calendar storage is unavailable."));
     }
-    const tx = mutationTransaction(["assessments", "subjects", "topics", "learningTargets"]);
+    const tx = mutationTransaction(["assessments", "subjects", "topics"]);
     const store = tx.objectStore("assessments");
     const existingRequest = store.get(candidate.id);
     const subjectRequest = tx.objectStore("subjects").get(candidate.subjectId);
-    const targetRequests = candidate.targetIds.map((id) => tx.objectStore("learningTargets").get(id));
     const topicRequests = (candidate.topicIds || []).map((id) => tx.objectStore("topics").get(id));
     let existingReady = false;
     let subjectReady = false;
-    let targetsReady = targetRequests.length === 0;
     let topicsReady = topicRequests.length === 0;
     let previous = null;
     let saved = null;
     let failure = null;
 
     const finish = () => {
-      if (!existingReady || !subjectReady || !targetsReady || !topicsReady || failure) return;
+      if (!existingReady || !subjectReady || !topicsReady || failure) return;
       try {
         validateAssessmentAssociations(
           [candidate],
           subjectRequest.result ? [subjectRequest.result] : [],
-          targetRequests.map((request) => request.result).filter(Boolean),
           topicRequests.map((request) => request.result).filter(Boolean)
         );
         saved = normalizeStoredAssessment({
@@ -7946,15 +7162,6 @@ export function saveAssessment(input = {}) {
       subjectReady = true;
       finish();
     };
-    targetRequests.forEach((request) => {
-      request.onsuccess = () => {
-        request.ready = true;
-        if (targetRequests.every((item) => item.ready)) {
-          targetsReady = true;
-          finish();
-        }
-      };
-    });
     topicRequests.forEach((request) => {
       request.onsuccess = () => {
         request.ready = true;
@@ -7965,7 +7172,7 @@ export function saveAssessment(input = {}) {
       };
     });
 
-    for (const request of [existingRequest, subjectRequest, ...targetRequests, ...topicRequests]) {
+    for (const request of [existingRequest, subjectRequest, ...topicRequests]) {
       request.onerror = () => {
         failure = request.error || new Error("Unable to validate assessment calendar associations.");
         try { tx.abort(); } catch {}
@@ -8018,10 +7225,10 @@ export async function replaceAssessmentData({ assessments = [] } = {}) {
       (record) => normalizeStoredAssessment(record, { now: record?.createdAt ?? 0 }),
       "assessment"
     );
-    const [subjects, targets, topics] = await Promise.all([
-      getAllSubjects(), getAllLearningTargets(), getAllTopics()
+    const [subjects, topics] = await Promise.all([
+      getAllSubjects(), getAllTopics()
     ]);
-    validateAssessmentAssociations(rows, subjects, targets, topics);
+    validateAssessmentAssociations(rows, subjects, topics);
   } catch (error) {
     throw error;
   }

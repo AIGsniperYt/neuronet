@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, integration/learning-loop-stack, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates, test/session-outcome-feedback-acceptance, test/future-obligation-requeue-retirement, test/future-obligation-priority-workload]
+    branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -31,12 +31,8 @@ on:
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
+      - "src/tools/learningSessionLifecycle.js"
       - "src/tools/schedulerSourceWatermarkPolicy.js"
-      - "src/tools/learningTargetModel.js"
-      - "src/tools/learningTargetEvidence.js"
-      - "src/tools/learningTargetPriorityPolicy.js"
-      - "src/tools/learningTargetLifecyclePolicy.js"
-      - "src/tools/learningTargetPrerequisitePolicy.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
@@ -45,22 +41,24 @@ on:
       - "tests/**"
       - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
+      - "src/onboarding.js"
+      - "src/tools/topicEvidencePolicy.js"
+      - "src/tools/learningCoverageBreadthPolicy.js"
+      - "src/tools/topicModel.js"
+      - "src/tools/topicRevisionPolicy.js"
+      - "src/tools/assessmentModel.js"
+      - "src/tools/assessmentPriorityPolicy.js"
   pull_request:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, integration/learning-loop-stack, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, test/future-obligation-requeue-retirement]
+    branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
-      - "src/tools/schedulerTool.js"
-      - "src/tools/schedulerRevisionDiffPolicy.js"
-      - "src/tools/learningTargetPrerequisitePolicy.js"
-      - "tests/**"
-      - ".github/workflows/sync-js-check.yml"
-      - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/db.js"
       - "src/learningEvidence.js"
       - "src/schema.js"
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
-      - "src/onboarding.js"
+      - "src/tools/schedulerTool.js"
+      - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/tools/dialog.js"
       - "src/dataInsights.js"
       - "src/tools/memoryTool.js"
@@ -71,23 +69,32 @@ on:
       - "src/tools/examQuestionModel.js"
       - "src/tools/examQuestionSelectionPolicy.js"
       - "src/tools/examQuestionTool.js"
+      - "src/tools/examQuestionTrackerAnalytics.js"
+      - "src/tools/trackerTool.js"
+      - "tools/tracker.html"
       - "tools/exam.html"
       - "src/tools/attemptTimingPolicy.js"
       - "src/tools/sessionRepairPolicy.js"
       - "src/tools/microSessionPolicy.js"
       - "src/tools/memoryCandidatePolicy.js"
       - "src/tools/mixedLearningSessionPolicy.js"
-      - "src/tools/learningTargetModel.js"
-      - "src/tools/learningTargetEvidence.js"
-      - "src/tools/learningTargetPriorityPolicy.js"
-      - "src/tools/learningTargetLifecyclePolicy.js"
+      - "src/tools/learningSessionLifecycle.js"
+      - "src/tools/schedulerSourceWatermarkPolicy.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
       - "tools/observatory.html"
       - "index.html"
       - "tests/**"
+      - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
+      - "src/onboarding.js"
+      - "src/tools/topicEvidencePolicy.js"
+      - "src/tools/learningCoverageBreadthPolicy.js"
+      - "src/tools/topicModel.js"
+      - "src/tools/topicRevisionPolicy.js"
+      - "src/tools/assessmentModel.js"
+      - "src/tools/assessmentPriorityPolicy.js"
 
 jobs:
   syntax:
@@ -115,20 +122,6 @@ jobs:
           node --input-type=module --check < src/tools/assessmentPriorityPolicy.js
           node --input-type=module --check < tests/assessmentModel.mjs
           node --input-type=module --check < tests/assessmentPriorityPolicy.mjs
-          node --input-type=module --check < tests/assessmentPrioritySimulation.mjs
-          node --input-type=module --check < src/tools/learningTargetModel.js
-          node --input-type=module --check < tests/learningTargetModel.mjs
-          node --input-type=module --check < src/tools/learningTargetEvidence.js
-          node --input-type=module --check < tests/learningTargetEvidence.mjs
-          node --input-type=module --check < src/tools/learningTargetPriorityPolicy.js
-          node --input-type=module --check < tests/learningTargetPriorityPolicy.mjs
-          node --input-type=module --check < tests/learningTargetPrioritySimulation.mjs
-          node --input-type=module --check < src/tools/learningTargetLifecyclePolicy.js
-          node --input-type=module --check < src/tools/learningTargetPrerequisitePolicy.js
-          node --input-type=module --check < tests/learningTargetLifecyclePolicy.mjs
-          node --input-type=module --check < tests/learningTargetPrerequisitePolicy.mjs
-          node --input-type=module --check < tests/learningTargetPrerequisiteEligibility.mjs
-          node --check tests/learning-target-prerequisite-storage.test.mjs
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           python -m py_compile tests/browser/onboarding_sample_workspace.py

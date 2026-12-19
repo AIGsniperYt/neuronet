@@ -13,6 +13,9 @@ function check(name, fn) {
 }
 
 export async function run() {
+  check("Topic metadata and revision history are included in source watermarks", () => {
+    assert.equal(SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, 5);
+  });
   check("source watermarks are stable across record ordering and redact study content", () => {
     const first = createSchedulerSourceWatermarks({
       subjectId: "biology",
@@ -39,39 +42,13 @@ export async function run() {
     assert.equal(JSON.stringify(first).includes("Private task title"), false);
   });
 
-  check("learner-set target importance changes the Scheduler source watermark without capturing private content", () => {
-    const watermark = (importance, title = "Private target title") =>
-      createSchedulerSourceWatermarks({
-        subjectId: "biology",
-        sources: {
-          learningTargets: [{
-            id: "biology:osmosis",
-            subjectId: "biology",
-            title,
-            description: "Private target description",
-            importance
-          }]
-        }
-      });
-    const low = watermark("low");
-    const privateEdit = watermark("low", "Different private title");
-    const high = watermark("high");
-    assert.deepEqual(compareSchedulerSourceWatermarks(low, privateEdit), []);
-    assert.deepEqual(compareSchedulerSourceWatermarks(low, high), [
-      { store: "learningTargets", previousRecordCount: 1, currentRecordCount: 1 }
-    ]);
-    assert.equal(JSON.stringify(low).includes("Private target"), false);
-    assert.equal(JSON.stringify(low).includes("importance"), false);
-  });
-
-  check("assessment watermarks track dates, status, Topic mappings and legacy target mappings while redacting title and notes", () => {
+  check("assessment watermarks track dates, status and Topic mappings while redacting title and notes", () => {
     const assessment = {
       id: "assessment-1",
       subjectId: "biology",
       title: "Private assessment title",
       assessmentDate: "2027-01-20",
       status: "active",
-      targetIds: ["biology:osmosis"],
       topicIds: ["topic-membranes"],
       notes: "Private assessment notes",
       provenance: { sourceType: "learner-confirmed", confirmed: true }
@@ -87,14 +64,81 @@ export async function run() {
       ...assessment, assessmentDate: "2027-01-21"
     })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
     assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
-      ...assessment, targetIds: []
-    })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
-    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
       ...assessment, topicIds: []
     })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
     assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
       ...assessment, status: "completed"
     })), [{ store: "assessments", previousRecordCount: 1, currentRecordCount: 1 }]);
+  });
+
+  check("Topic priority and lifecycle changes are detected while labels and revision notes stay private", () => {
+    const topic = {
+      id: "topic-membranes",
+      subjectId: "biology",
+      title: "Cell membranes",
+      priority: 3,
+      weakness: false,
+      status: "active"
+    };
+    const watermark = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology", sources: { topics: [record] }
+    });
+    const original = watermark(topic);
+    const renamed = watermark({ ...topic, title: "Different private Topic label" });
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, renamed), [
+      { store: "topics", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+    assert.equal(JSON.stringify(original).includes("Cell membranes"), false);
+    assert.equal(JSON.stringify(renamed).includes("Different private Topic label"), false);
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
+      ...topic, priority: 5
+    })), [{ store: "topics", previousRecordCount: 1, currentRecordCount: 1 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
+      ...topic, status: "archived"
+    })), [{ store: "topics", previousRecordCount: 1, currentRecordCount: 1 }]);
+
+    const event = {
+      id: "topic-revision-1",
+      topicId: topic.id,
+      subjectId: topic.subjectId,
+      occurredAt: 100,
+      source: "learner-reported",
+      provenance: "self-reported",
+      note: "Private revision note"
+    };
+    const eventWatermark = (record) => createSchedulerSourceWatermarks({
+      subjectId: "biology", sources: { topicRevisionEvents: [record] }
+    });
+    const eventOriginal = eventWatermark(event);
+    assert.deepEqual(compareSchedulerSourceWatermarks(eventOriginal, eventWatermark({
+      ...event, note: "Different private note"
+    })), []);
+    assert.deepEqual(compareSchedulerSourceWatermarks(eventOriginal, eventWatermark({
+      ...event, occurredAt: 200
+    })), [{ store: "topicRevisionEvents", previousRecordCount: 1, currentRecordCount: 1 }]);
+    assert.equal(JSON.stringify(eventOriginal).includes("Private revision note"), false);
+  });
+
+  check("older saved plans become stale when Topic watermark categories are first introduced", () => {
+    const previous = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { tasks: [{ id: "task-a", dueDate: "2027-01-20" }] }
+    });
+    previous.sources = previous.sources.filter((row) =>
+      row.store !== "topics" && row.store !== "topicRevisionEvents"
+    );
+    const current = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: {
+        tasks: [{ id: "task-a", dueDate: "2027-01-20" }],
+        topics: [{ id: "topic-a", subjectId: "biology", title: "Cell membranes", priority: 3 }],
+        topicRevisionEvents: [{ id: "revision-a", topicId: "topic-a", subjectId: "biology", occurredAt: 100 }]
+      }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(previous, current), [
+      { store: "topicRevisionEvents", previousRecordCount: 0, currentRecordCount: 1 },
+      { store: "topics", previousRecordCount: 0, currentRecordCount: 1 }
+    ]);
   });
 
   check("learner-profile watermark ignores unrelated profile timestamps but tracks actual availability", () => {

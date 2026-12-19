@@ -45,10 +45,40 @@ export async function run() {
     }
   });
 
-  check("learning content and shared-target mapping changes request a fresh decision", () => {
-    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "learningTargets", "learningTargetLinks", "subjects"]) {
+  check("learning content and canonical Topic associations request a fresh decision", () => {
+    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "subjects", "topics"]) {
       assert.ok(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 300 }));
     }
+  });
+
+  check("Topic revision events infer their collection and explain the new evidence", () => {
+    const trigger = classifySchedulerReplanTrigger({
+      type: "upsert-topic-revision-event",
+      ids: ["topic-revision-1"]
+    }, { now: 251 });
+    assert.equal(trigger.store, "topicRevisionEvents");
+    assert.equal(trigger.reason, "A Topic revision was recorded.");
+  });
+
+  check("Topic replacement and deletion events infer their collections", () => {
+    const topic = classifySchedulerReplanTrigger({
+      type: "bulk-upsert-topic",
+      ids: ["topic-a"]
+    }, { now: 252 });
+    assert.equal(topic.store, "topics");
+    assert.equal(topic.reason, "Topic priority, weakness or ownership changed.");
+
+    const deleted = classifySchedulerReplanTrigger({
+      type: "delete-topic",
+      ids: ["topic-a"]
+    }, { now: 253 });
+    assert.equal(deleted.store, "topics");
+
+    const revisions = classifySchedulerReplanTrigger({
+      type: "bulk-upsert-topic-revision-event",
+      ids: ["revision-a"]
+    }, { now: 254 });
+    assert.equal(revisions.store, "topicRevisionEvents");
   });
 
   check("assessment database events infer their collection when store is omitted", () => {
@@ -116,8 +146,8 @@ export async function run() {
       ["learningEvidence", "bulk-upsert-learning-evidence"],
       ["examQuestionAttempts", "bulk-upsert-exam-question-attempt"],
       ["examQuestions", "upsert-exam-question"],
-      ["learningTargets", "bulk-upsert-learning-target"],
-      ["learningTargetLinks", "bulk-upsert-learning-target-link"],
+      ["topics", "bulk-upsert-topic"],
+      ["topicRevisionEvents", "bulk-upsert-topic-revision-event"],
       ["learnerProfiles", "upsert-learner-profile"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],

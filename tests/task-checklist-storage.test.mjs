@@ -33,7 +33,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 29);
+assert.equal(db.DB_VERSION, 32);
 
 const DB_NAME = "neuronet-task-checklist-storage-tests";
 const BASE = 1_700_000_000_000;

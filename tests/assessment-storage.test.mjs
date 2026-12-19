@@ -14,7 +14,7 @@ const events = [];
 globalThis.document = { dispatchEvent(event) { events.push(event); } };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 29);
+assert.equal(db.DB_VERSION, 32);
 let subject;
 
 function assessment(overrides = {}) {
@@ -25,7 +25,6 @@ function assessment(overrides = {}) {
     title: "End of topic test",
     assessmentDate: "2027-01-20",
     status: "active",
-    targetIds: ["biology:osmosis"],
     topicIds: ["topic-membranes"],
     notes: "",
     provenance: {
@@ -38,42 +37,49 @@ function assessment(overrides = {}) {
   };
 }
 
-async function seedTarget() {
-  await db.saveLearningTarget({
-    id: "biology:osmosis",
-    subjectId: subject.id,
-    kind: "concept",
-    title: "Osmosis",
-    status: "active"
-  });
-}
-
 test.before(async () => {
-  await db.initDB("neuronet-assessment-storage-tests");
-  subject = await db.addSubject("Biology");
-});
-
-test.beforeEach(async () => {
-  await db.clearAssessments();
-  await db.clearLearningTargetData();
-  await seedTarget();
-  await db.saveTopic({
-    id: "topic-membranes",
-    subjectId: subject.id,
-    title: "Membranes",
-    priority: 3,
-    status: "active"
+  const name = "neuronet-assessment-storage-tests";
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 31);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      const fixtures = [
+        ["learningTargets", { id: "old-target", title: "Retired experiment record" }],
+        ["learningTargetLinks", { id: "old-link", targetId: "old-target" }],
+        ["learningTargetPrerequisites", { id: "old-edge", dependentTargetId: "old-target" }]
+      ];
+      for (const [storeName, record] of fixtures) {
+        database.createObjectStore(storeName, { keyPath: "id" }).put(record);
+      }
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
   });
-  events.length = 0;
+
+  const database = await db.initDB(name);
+  const retiredStores = ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"];
+  assert.ok(retiredStores.every((storeName) => database.objectStoreNames.contains(storeName)));
+  const preserved = await new Promise((resolve, reject) => {
+    const transaction = database.transaction(retiredStores, "readonly");
+    const requests = retiredStores.map((storeName) => transaction.objectStore(storeName).getAll());
+    transaction.oncomplete = () => resolve(requests.map((request) => request.result));
+    transaction.onerror = () => reject(transaction.error);
+  });
+  assert.deepEqual(preserved, [
+    [{ id: "old-target", title: "Retired experiment record" }],
+    [{ id: "old-link", targetId: "old-target" }],
+    [{ id: "old-edge", dependentTargetId: "old-target" }]
+  ]);
+  assert.equal(database.objectStoreNames.contains("topics"), true);
+  assert.equal(database.objectStoreNames.contains("topicRevisionEvents"), true);
+  assert.equal(database.objectStoreNames.contains("syncState"), true);
+  subject = await db.addSubject("Biology");
+  await db.saveTopic({ id: "topic-membranes", subjectId: subject.id, title: "Membranes" });
 });
-
-test.after(() => db.closeDB());
-
-test("assessments persist with explicit target mapping and queue sync upserts", async () => {
+test("assessments persist with canonical Topic mapping and queue sync upserts", async () => {
   const saved = await db.saveAssessment(assessment());
   assert.equal(saved.id, "assessment-biology-1");
   assert.equal(saved.subjectId, subject.id);
-  assert.deepEqual(saved.targetIds, ["biology:osmosis"]);
   assert.deepEqual(saved.topicIds, ["topic-membranes"]);
   assert.equal(saved.provenance.confirmed, true);
   assert.deepEqual(await db.getAssessment(saved.id), saved);
@@ -95,9 +101,8 @@ test("assessment updates preserve identity and timestamps while allowing lifecyc
   assert.ok(updated.updatedAt >= created.updatedAt);
 });
 
-test("assessment subject and target endpoints are validated", async () => {
+test("assessment subject endpoints are validated", async () => {
   await assert.rejects(db.saveAssessment(assessment({ subjectId: "missing-subject" })), /subject that does not exist/);
-  await assert.rejects(db.saveAssessment(assessment({ targetIds: ["missing-target"] })), /existing legacy learning targets in the same subject/);
 });
 
 test("assessment Topic endpoints must exist and belong to the same subject while archived history remains valid", async () => {

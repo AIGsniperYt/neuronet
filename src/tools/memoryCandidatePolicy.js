@@ -134,6 +134,9 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
 
   return {
     id,
+    coverageTopicIds: kind === "card"
+      ? [...new Set((Array.isArray(record.topicIds) ? record.topicIds : []).map(String).map((value) => value.trim()).filter(Boolean))].sort()
+      : [],
     kind: kind === "card" ? "flashcard" : "analysis",
     priorityScore,
     dueAt,

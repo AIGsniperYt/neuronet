@@ -336,6 +336,11 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const biology = await db.addSubject({ name: "Biology", level: "A-level" });
+          const membranesTopic = await db.saveTopic({
+            id: "biology-membranes-topic",
+            subjectId: biology.id,
+            title: "Cell membranes"
+          });
           await db.addCard({
             id: "mixed-preview-biology-card",
             front: "What is active transport?",
@@ -360,7 +365,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
             subjectId: biology.id,
             meta: { nextReview: 0, U: 0.75, S: 1, D: 2, reviewCount: 1 }
           });
-          return { id: biology.id, key: biology.key };
+          return { id: biology.id, key: biology.key, topicId: membranesTopic.id };
         }"""
     )
 
@@ -384,7 +389,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator('input[name="qualification"]').fill("A-level")
     await page.locator('input[name="paperId"]').fill("aqa-biology-2025-paper-1")
     await page.locator('input[name="paperNumber"]').fill("1")
-    await page.locator('input[name="topicIds"]').fill("membranes")
+    await page.locator("#eqTopicIds").select_option(subject["topicId"])
     await page.locator('input[name="questionNumber"]').fill("4")
     await page.locator('input[name="questionSourceLabel"]').fill("Official question paper")
     await page.locator('input[name="markSchemeSourceLabel"]').fill("Official mark scheme")
@@ -399,6 +404,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         "ATP hydrolysis releases energy."
     )
     await page.locator("#eqParts [data-part-skills]").fill("explanation")
+    await page.locator("#eqParts [data-part-topics]").select_option(subject["topicId"])
     await page.locator("#eqSaveStartCold").click()
     await page.locator("#eqDetail .eq-content-block").wait_for(state="visible")
     assert await page.locator("#eqAttemptMode").input_value() == "cold-first-attempt"
@@ -585,15 +591,31 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("exam-only")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds").fill("membranes")
+    await page.locator("#schedulerTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    scope_topic_options = await page.locator("#schedulerTopicIds option").evaluate_all(
+        "(options) => options.map((option) => option.value)"
+    )
+    assert subject["topicId"] in scope_topic_options, scope_topic_options
+    await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
+    selected_scope_topics = await page.locator("#schedulerTopicIds").evaluate(
+        "(select) => Array.from(select.selectedOptions).map((option) => option.value)"
+    )
+    assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
+    previous_scheduler_status = await page.locator("#schedulerStatus").inner_text()
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        "() => document.querySelector('#schedulerStatus')?.textContent.startsWith('Prepared and saved')",
+        """(previous) => {
+            const status = document.querySelector("#schedulerStatus")?.textContent.trim() || "";
+            return status !== previous && status.length > 0 && !status.startsWith("Refreshing source evidence");
+        }""",
+        arg=previous_scheduler_status,
         timeout=15_000
     )
+    scheduler_status = await page.locator("#schedulerStatus").inner_text()
+    assert scheduler_status.startswith("Prepared and saved"), scheduler_status
     scheduler_plan = await page.locator("#schedulerPlanList").inner_text()
     assert "Describe how ATP provides energy for active transport" in scheduler_plan, scheduler_plan
 
@@ -612,7 +634,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_decision["model"] == "exam-question-selection", exam_decision
     assert exam_decision["mode"] == "coverage", exam_decision
     assert exam_decision["questionVersion"] == 2, exam_decision
-    assert exam_decision["scope"]["topicIds"] == ["membranes"], exam_decision
+    assert exam_decision["scope"]["topicIds"] == [subject["topicId"]], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["id"] == history["attempts"][0]["id"], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["questionVersion"] == 1, exam_decision
 
@@ -669,6 +691,15 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     )
     assert exam_completed["items"][0]["firstPass"]["outcome"] == "correct", exam_completed
 
+    # Scheduler should show source-native Topic evidence separately from
+    # self-reported revision sessions after returning from the Exam Questions tool.
+    await page.locator("#schedulerRefresh").click()
+    topic_row = page.locator(".scheduler-topic-row").filter(has_text="Cell membranes")
+    await topic_row.wait_for(state="visible", timeout=15_000)
+    topic_row_text = await topic_row.inner_text()
+    assert "Practice evidence:" in topic_row_text and "exam attempt(s)" in topic_row_text, topic_row_text
+    assert "self-reported revision session(s)" in topic_row_text, topic_row_text
+
     async with page.expect_download() as download_info:
         await page.locator("#schedulerExport").click()
     download = await download_info.value
@@ -714,7 +745,16 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("mixed")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds").fill("membranes")
+    await page.locator("#schedulerTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    scope_topic_options = await page.locator("#schedulerTopicIds option").evaluate_all(
+        "(options) => options.map((option) => option.value)"
+    )
+    assert subject["topicId"] in scope_topic_options, scope_topic_options
+    await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
+    selected_scope_topics = await page.locator("#schedulerTopicIds").evaluate(
+        "(select) => Array.from(select.selectedOptions).map((option) => option.value)"
+    )
+    assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")

@@ -257,7 +257,8 @@
               <option value="coverage">Untouched coverage</option>
               <option value="weakness">Recent weaknesses</option>
             </select>
-            <input id="eqScopeTopics" class="eq-field" placeholder="Topic IDs, comma-separated" aria-label="Topic scope">
+            <select id="eqScopeTopics" class="eq-field" multiple size="4" aria-describedby="eqScopeTopicsHelp" aria-label="Topic scope"></select>
+            <small id="eqScopeTopicsHelp" class="eq-helper">Choose a subject filter first.</small>
             <input id="eqScopeSpecs" class="eq-field" placeholder="Specification refs, comma-separated" aria-label="Specification scope">
             <input id="eqScopePaperId" class="eq-field" placeholder="Paper ID (optional)" aria-label="Paper scope">
             <div class="eq-form-grid">
@@ -356,7 +357,7 @@
               <label>Qualification<input name="qualification" placeholder="A-level"></label>
               <label>Exam board<input name="examBoard" placeholder="AQA"></label>
               <label>Specification references<input name="specificationRefs" placeholder="e.g. 3.1.4, 3.1.5"></label>
-              <label>Topic IDs<input name="topicIds" placeholder="e.g. membranes, transport"></label>
+              <label>Topics<select id="eqTopicIds" name="topicIds" multiple size="4" aria-describedby="eqTopicHint" aria-label="Topics associated with this question"></select><small id="eqTopicHint" class="eq-helper">Choose canonical Topics for this subject. A question can cover more than one.</small></label>
               <label>Skill IDs<input name="skillIds" placeholder="e.g. explanation, calculation"></label>
               <label>Paper ID<input name="paperId" placeholder="Stable paper identifier"></label>
               <label>Paper year<input name="paperYear" placeholder="e.g. 2025"></label>

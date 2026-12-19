@@ -126,13 +126,87 @@ async def test_topic_revision_workflow(browser, base_url):
     assert len(assessment_history) == 1, assessment_history
     assert assessment_history[0]["topicIds"] == [topic["id"]], assessment_history
 
+    # The same canonical Topic must be selectable from both existing Memory
+    # capture paths; no second curriculum taxonomy is introduced.
+    subject_key = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSubjects()).find((row) => row.id === subjectId)?.key || "";
+        }""",
+        subject_id,
+    )
+    await open_tool(page, "memory")
+    await page.locator("#quickAddHeaderBtn").click()
+    # The header click starts an async modal setup (fresh Topic/subject read and
+    # deck-option population). Wait until the sheet is actually interactive.
+    await page.locator("#quickAddModal").wait_for(state="visible", timeout=15_000)
+    await page.locator("#quickAddDeckInput").fill(subject_key + " / Topic association acceptance")
+    await page.locator("#quickAddDeckInput").dispatch_event("change")
+    quick_add_state = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const select = document.querySelector("#quickAddTopicIds");
+          return {
+            deckValue: document.querySelector("#quickAddDeckInput")?.value || "",
+            hint: document.querySelector("#quickAddTopicHint")?.textContent || "",
+            disabled: Boolean(select?.disabled),
+            options: Array.from(select?.options || []).map((option) => ({
+              value: option.value, label: option.textContent
+            })),
+            subjects: (await db.getAllSubjects()).map((row) => ({ id: row.id, key: row.key, name: row.name })),
+            topics: (await db.getAllTopics()).map((row) => ({ id: row.id, subjectId: row.subjectId, title: row.title }))
+          };
+        }"""
+    )
+    quick_add_topics = quick_add_state["options"]
+    assert any(option["value"] == topic["id"] for option in quick_add_topics), quick_add_state
+    await page.locator("#quickAddTopicIds").select_option(topic["id"])
+    assert await page.locator("#quickAddTopicIds option:checked").get_attribute("value") == topic["id"]
+
+    await page.locator("#closeQuickAddBtn").click()
+    await page.locator("#createDeckBtn").click()
+    await page.locator("#deckBuilderModal").wait_for(state="visible", timeout=15_000)
+    await page.locator("#deckSubjectInput").fill(subject_key)
+    await page.locator("#deckNameInput").fill("Topic association acceptance")
+    await page.locator("#nextToDeckBtn").click()
+    await page.locator("#cardTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    deck_topics = await page.locator("#cardTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in deck_topics), deck_topics
+    await page.locator("#cardTopicIds").select_option(topic["id"])
+    assert await page.locator("#cardTopicIds option:checked").get_attribute("value") == topic["id"]
+    await page.locator("#closeDeckBuilderBtn").click()
+
+    await open_tool(page, "exam")
+    await page.locator("#eqAddQuestion").click()
+    await page.locator("#eqSubject").select_option(subject_id)
+    await page.locator("#eqSubject").dispatch_event("change")
+    await page.locator("#eqTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    exam_topics = await page.locator("#eqTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in exam_topics), exam_topics
+    await page.locator("#eqTopicIds").select_option(topic["id"])
+    await page.locator("[data-add-part]").click()
+    await page.locator("#eqParts [data-part-topics] option").first.wait_for(state="attached", timeout=15_000)
+    await page.locator("#eqParts [data-part-topics]").select_option(topic["id"])
+    assert await page.locator("#eqParts [data-part-topics] option:checked").get_attribute("value") == topic["id"]
+    await page.locator("#eqEditor > .eq-editor-heading [data-cancel-editor]").click()
+
+    await page.locator("#eqSubjectFilter").select_option(subject_id)
+    await page.locator("#eqPracticePanel > summary").click()
+    await page.locator("#eqScopeTopics option").first.wait_for(state="attached", timeout=15_000)
+    await page.locator("#eqScopeTopics").select_option(topic["id"])
+    assert await page.locator("#eqScopeTopics option:checked").get_attribute("value") == topic["id"]
+
     await page.reload()
     await assert_ready(page, account_id)
     await open_tool(page, "scheduler")
     await page.locator("#schedulerTopicsPanel").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject_id)
     await page.wait_for_function(
-        """() => document.querySelector("#schedulerTopicList")?.innerText.includes("1 session(s) across 1 day(s)")""",
+        """() => document.querySelector("#schedulerTopicList")?.innerText.includes("1 self-reported revision session(s) across 1 day(s)")""",
         timeout=15_000
     )
     await page.locator("#schedulerAssessmentList").get_by_text("Biology mock").wait_for(

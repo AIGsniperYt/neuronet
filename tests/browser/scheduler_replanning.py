@@ -554,8 +554,8 @@ async def test_scheduler_replan_prompt(browser, base_url):
               futureFlags: (session.items || []).map((item) => item.futureObligation === true),
               futurePriorityFactors: (session.items || []).map((item) => ({
                 id: item.id,
-                factor: (item.decisionInputs?.learningTargetPriority?.factors || [])
-                  .find((factor) => factor.name === "futureObligation") || null
+                factor: item.decisionInputs?.crossActivity?.futureObligationBonus ??
+                  item.futureObligationAdjustment ?? null
               })),
               workloadEssentialCandidateIds: session.context?.planning?.horizonDayPlanning
                 ?.essentialCandidateIds || [],
@@ -590,7 +590,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 assert future_flag, requeued
         for trace in session["futurePriorityFactors"]:
             if trace["id"] == "memory:future-obligation-card":
-                assert trace["factor"] is not None and trace["factor"]["value"] is True, requeued
+                assert trace["factor"] is not None and trace["factor"] > 0, requeued
         assert "memory:future-obligation-card" in session["workloadEssentialCandidateIds"], requeued
     assert requeued["unresolvedCount"] == 2, requeued
     assert set(requeued["sourceSessionIds"]) == {
@@ -729,6 +729,11 @@ async def test_scheduler_replan_prompt(browser, base_url):
         """async (subjectId) => {
           const db = await import("/src/db.js");
           const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          await db.saveTopic({
+            id: "cell-membranes",
+            subjectId,
+            title: "Cell membranes"
+          });
           const question = await db.saveExamQuestion({
             id: "future-obligation-exam-question",
             prompt: "Explain how active transport moves substances across a membrane.",
@@ -1015,6 +1020,11 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          const topic = await db.saveTopic({
+            id: "active-transport",
+            subjectId: subject.id,
+            title: "Active transport"
+          });
           const question = await db.saveExamQuestion({
             id: "scheduler-roundtrip-question",
             prompt: "Explain how active transport moves substances against a concentration gradient.",
@@ -1026,11 +1036,12 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
               label: "(a)",
               prompt: "Explain the energy source.",
               marks: 2,
-              skillIds: ["application"]
+              skillIds: ["application"],
+              topicIds: [topic.id]
             }],
             context: {
               subjectId: subject.id,
-              topicIds: ["active-transport"],
+              topicIds: [topic.id],
               skillIds: ["application"]
             }
           });
@@ -1053,20 +1064,6 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
             context: question.context
           });
           await db.persistExamQuestionAttempt(priorAttempt);
-          await db.saveLearningTarget({
-            id: "scheduler-roundtrip-target",
-            subjectId: subject.id,
-            kind: "concept",
-            title: "Active transport",
-            status: "active"
-          });
-          await db.savePracticeTargetLink({
-            targetId: "scheduler-roundtrip-target",
-            practiceItem: { kind: "exam-question", id: question.id },
-            relationship: "assesses",
-            dimension: "application",
-            provenance: { kind: "manual" }
-          });
           return { subjectId: subject.id, questionId: question.id };
         }"""
     )
@@ -1142,9 +1139,6 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     await page.locator("#eqReturnScheduler").click()
     await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerRunner")).to_be_visible()
-    await expect(page.locator("#schedulerRunner #schedulerOutcome")).to_have_value("incorrect")
-    await page.locator("#schedulerRunner #schedulerConfidence").select_option("0.25")
-    await page.locator("#schedulerRunner [data-action='record-first-pass']").click()
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=20_000)
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
         "A new exam-question attempt or mark"
@@ -1156,15 +1150,19 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     result = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
-          const projection = await db.getLearningTargetEvidenceProjection();
+          const topicPolicy = await import("/src/tools/topicEvidencePolicy.js");
+          const topics = await db.getAllTopics();
+          const memoryEvidence = await db.getAllLearningEvidence();
+          const attempts = await db.getAllExamQuestionAttempts();
+          const summaries = topicPolicy.summarizeTopicEvidence(topics, memoryEvidence, attempts);
+          const topicEvidence = summaries.find((item) => item.topicId === "active-transport") || null;
           const revisions = await db.getAllSchedulerPlanRevisions();
           const sessions = await db.getAllLearningSessions();
           const latest = revisions.slice().sort((a, b) =>
             Number(b.createdAt || 0) - Number(a.createdAt || 0)
           )[0];
-          const attempts = await db.getAllExamQuestionAttempts();
-          const attempt = attempts.find((item) => item.target?.id === "scheduler-roundtrip-question");
-          const profile = projection.profilesByTargetId.get("scheduler-roundtrip-target") || null;
+          const attempt = attempts.find((item) => item.target?.id === "scheduler-roundtrip-question" &&
+            item.outcome?.awardedMarks === 0);
           const planned = sessions.filter((session) =>
             session.id !== attempt?.sessionId &&
             session.status === "ready" &&
@@ -1173,9 +1171,10 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
             )
           );
           return {
-            profile: profile ? {
-              sourceEvidenceCount: profile.sourceEvidenceCount,
-              applicationEvidenceCount: profile.byDimension?.application?.length || 0
+            topicEvidence: topicEvidence ? {
+              examAttemptCount: topicEvidence.examAttemptCount,
+              latestExamScoreRatio: topicEvidence.latestExamScoreRatio,
+              memoryReviewCount: topicEvidence.memoryReviewCount
             } : null,
             revisionId: latest?.id || null,
             planned: planned.map((session) => ({
@@ -1190,7 +1189,11 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     )
     assert result["revisionId"], result
     assert result["attemptCount"] == 2, result
-    assert result["profile"] == {"sourceEvidenceCount": 2, "applicationEvidenceCount": 2}, result
+    assert result["topicEvidence"] == {
+        "examAttemptCount": 2,
+        "latestExamScoreRatio": 0,
+        "memoryReviewCount": 0
+    }, result
     assert result["planned"], result
     decision = result["planned"][0]["item"]
     assert decision["decisionInputs"]["recentScoreRatio"] == 0.25, decision
@@ -1203,7 +1206,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     severe = [error for error in browser_errors
               if "TypeError" in error or "ReferenceError" in error or "SyntaxError" in error]
     assert severe == [], severe[:5]
-    print("PASS: Scheduler launches the canonical Exam question, records its session-linked attempt, and reprioritises from the saved outcome")
+    print("PASS: Scheduler launches the canonical Exam question, snapshots Topic evidence, and reprioritises from the saved outcome")
     await context.close()
 
 
@@ -1396,7 +1399,7 @@ async def test_scheduler_memory_retention_feedback(browser, base_url):
     await context.close()
 
 
-async def test_scheduler_deleted_memory_target(browser, base_url):
+async def test_scheduler_deleted_memory_source(browser, base_url):
     account_id = "browser-e2e-scheduler-deleted-memory-target"
     backend = BackendMock({
         TOKEN_A: {
@@ -1552,17 +1555,17 @@ async def test_scheduler_deleted_memory_target(browser, base_url):
     assert by_id["scheduler-second-prepared-session"]["itemIds"] == [
         "memory:scheduler-second-prepared-card"
     ], prepared
-    print("PASS: deleted Scheduler targets fail closed, restore the exact source session and preserve a separate prepared session")
+    print("PASS: deleted Memory sources fail closed, restore the exact planned session and preserve a separate prepared session")
     await context.close()
 
 
-async def test_scheduler_prerequisite_gates(browser, base_url):
-    account_id = "browser-e2e-scheduler-prerequisite-gates"
+async def test_scheduler_topic_assessment_and_retention(browser, base_url):
+    account_id = "browser-e2e-scheduler-topic-assessment"
     backend = BackendMock({
         TOKEN_A: {
             "id": account_id,
-            "email": "scheduler-prerequisites@example.test",
-            "name": "Scheduler Prerequisite Test",
+            "email": "scheduler-topic-assessment@example.test",
+            "name": "Scheduler Topic Assessment Test",
             "picture": ""
         }
     })
@@ -1580,72 +1583,30 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const subject = await db.addSubject({ name: "Biology", level: "A-level" });
-          const cardMeta = {
-            nextReview: 0, U: 0.7, S: 0.5, D: 2,
-            reviewCount: 0, recentGrades: []
-          };
-          await db.addCard({
-            id: "prerequisite-blocked-card",
-            front: "BLOCKED GATE CANDIDATE",
-            back: "This should not be scheduled for the gated target.",
-            deck: subject.key,
-            tags: [],
-            meta: { ...cardMeta }
-          });
-          await db.addCard({
-            id: "prerequisite-shared-card",
-            front: "SHARED ELIGIBLE CANDIDATE",
-            back: "This remains useful through its other eligible target.",
-            deck: subject.key,
-            tags: [],
-            meta: { ...cardMeta }
-          });
-
-          await db.saveTopic({
-            id: "topic-prerequisite-eligible",
+          const topic = await db.saveTopic({
+            id: "scheduler-topic-assessment",
             subjectId: subject.id,
-            title: "Eligible topic",
+            title: "Membrane transport",
             status: "active"
           });
-          const targets = [
-            { id: "prerequisite-foundation", subjectId: subject.id, kind: "concept", title: "Foundation", status: "active" },
-            { id: "prerequisite-blocked", subjectId: subject.id, kind: "concept", title: "Gated target", status: "active" },
-            { id: "prerequisite-eligible", subjectId: subject.id, kind: "concept", title: "Eligible target", status: "active" }
-          ];
-          for (const target of targets) await db.saveLearningTarget(target);
-          await db.savePracticeTargetLink({
-            targetId: "prerequisite-blocked",
-            practiceItem: { kind: "memory-card", id: "prerequisite-blocked-card" },
-            relationship: "practises",
-            dimension: "retrieval",
-            provenance: { kind: "manual" }
-          });
-          await db.savePracticeTargetLink({
-            targetId: "prerequisite-blocked",
-            practiceItem: { kind: "memory-card", id: "prerequisite-shared-card" },
-            relationship: "practises",
-            dimension: "retrieval",
-            provenance: { kind: "manual" }
-          });
-          await db.savePracticeTargetLink({
-            targetId: "prerequisite-eligible",
-            practiceItem: { kind: "memory-card", id: "prerequisite-shared-card" },
-            relationship: "practises",
-            dimension: "retrieval",
-            provenance: { kind: "manual" }
-          });
-          await db.saveLearningTargetPrerequisite({
+          const card = await db.addCard({
+            id: "scheduler-topic-linked-card",
+            front: "What is active transport?",
+            back: "Movement against a concentration gradient using energy.",
+            deck: subject.key,
             subjectId: subject.id,
-            prerequisiteTargetId: "prerequisite-foundation",
-            dependentTargetId: "prerequisite-blocked",
-            dimension: "retrieval",
-            minimumPhase: "consolidation",
-            enforcement: "gate",
-            learnerConfirmed: true,
-            status: "active",
-            provenance: { kind: "manual" }
+            topicIds: [topic.id],
+            tags: [],
+            meta: {
+              nextReview: 0,
+              reviewCount: 0,
+              U: 0.7,
+              S: 0.5,
+              D: 2,
+              recentGrades: []
+            }
           });
-          return { subjectId: subject.id };
+          return { subjectId: subject.id, topicId: topic.id, cardId: card.id };
         }"""
     )
 
@@ -1657,15 +1618,10 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     await page.locator("#schedulerTarget").fill("15")
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
-    await expect(page.locator("#schedulerPlanSummary")).to_contain_text(
-        "1 candidate(s) held back by confirmed learning prerequisites"
-    )
     plan_text = await page.locator("#schedulerPlanList").inner_text()
-    assert "SHARED ELIGIBLE CANDIDATE" in plan_text, plan_text
-    assert "BLOCKED GATE CANDIDATE" not in plan_text, plan_text
+    assert "What is active transport?" in plan_text, plan_text
 
-    # A change to the learner's same-day readiness invalidates the old plan
-    # and requires an explicit rebuild; the new decision is then explained.
+    # A change to same-day readiness invalidates the old immutable plan.
     await page.locator("#schedulerReadiness").select_option("low")
     await expect(page.locator("#schedulerReplanNotice")).to_be_visible()
     await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
@@ -1675,6 +1631,7 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
     await expect(page.locator("#schedulerPlanPanel")).to_contain_text("Reported readiness today: low")
+
     readiness_replan = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
@@ -1692,11 +1649,10 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     assert "Today's reported study readiness changed." in readiness_replan["reasons"], readiness_replan
     assert readiness_replan["readiness"] == "low", readiness_replan
 
-    # The calendar is a real persisted Scheduler source: a confirmed date with
-    # an explicit Topic mapping must stale the plan and affect Topic recommendations.
+    # Assessments map directly to canonical Topics; no separate target taxonomy.
     await page.locator("#schedulerAssessmentTitle").fill("Biology end-of-topic assessment")
     await page.locator("#schedulerAssessmentDate").fill("2027-01-01")
-    await page.locator("#schedulerAssessmentTopics").select_option("topic-prerequisite-eligible")
+    await page.locator("#schedulerAssessmentTopics").select_option(seeded["topicId"])
     await page.locator("#schedulerAssessmentSave").click()
     await expect(page.locator("#schedulerAssessmentList")).to_contain_text(
         "Biology end-of-topic assessment"
@@ -1708,8 +1664,9 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
     await expect(page.locator("#schedulerPlanPanel")).to_be_hidden()
     await page.locator("#schedulerReplanBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
-    assessment_evidence = await page.evaluate(
-        """async () => {
+
+    evidence = await page.evaluate(
+        """async (cardId) => {
           const db = await import("/src/db.js");
           const assessments = await db.getAllAssessments();
           const revisions = await db.getAllSchedulerPlanRevisions();
@@ -1718,30 +1675,38 @@ async def test_scheduler_prerequisite_gates(browser, base_url):
           )[0];
           const retentionDecision = revisions.flatMap((revision) =>
             (revision.dayPlans || []).flatMap((day) => day.memoryRetentionDecisions || [])
-          ).find((decision) => decision.itemId === "prerequisite-shared-card");
+          ).find((decision) => decision.itemId === cardId);
+          const card = await db.getCard(cardId);
           return {
             assessmentCount: assessments.length,
             topicIds: assessments[0]?.topicIds || [],
-            sourceWatermarkCount: latest?.sourceWatermarks?.sources?.find((item) => item.store === "assessments")?.recordCount ?? null,
+            sourceWatermarkCount: latest?.sourceWatermarks?.sources?.find((item) =>
+              item.store === "assessments"
+            )?.recordCount ?? null,
+            cardTopicIds: card?.topicIds || [],
             retentionDecision: retentionDecision || null,
             retentionPolicyVersion: retentionDecision?.retentionRiskPolicyVersion ?? null
           };
-        }"""
+        }""",
+        seeded["cardId"]
     )
-    assert assessment_evidence["assessmentCount"] == 1, assessment_evidence
-    assert assessment_evidence["topicIds"] == ["topic-prerequisite-eligible"], assessment_evidence
-    assert assessment_evidence["sourceWatermarkCount"] == 1, assessment_evidence
+    assert evidence["assessmentCount"] == 1, evidence
+    assert evidence["topicIds"] == [seeded["topicId"]], evidence
+    assert evidence["sourceWatermarkCount"] == 1, evidence
+    assert evidence["cardTopicIds"] == [seeded["topicId"]], evidence
     assert "Biology end-of-topic assessment" in await page.locator("#schedulerTopicRecommendations").inner_text()
-    assert assessment_evidence["retentionDecision"] is not None, assessment_evidence
-    assert assessment_evidence["retentionDecision"]["doesNotModifyLiveMemorySrs"] is True, assessment_evidence
-    assert assessment_evidence["retentionDecision"]["forecastReason"] == "no-confident-retrieval-anchor", assessment_evidence
-    assert assessment_evidence["retentionDecision"]["retentionRiskContribution"] == 0, assessment_evidence
-    assert assessment_evidence["retentionPolicyVersion"] == 1, assessment_evidence
+    assert evidence["retentionDecision"] is not None, evidence
+    assert evidence["retentionDecision"]["doesNotModifyLiveMemorySrs"] is True, evidence
+    assert evidence["retentionDecision"]["forecastReason"] == "no-confident-retrieval-anchor", evidence
+    assert evidence["retentionDecision"]["retentionRiskContribution"] == 0, evidence
+    assert evidence["retentionPolicyVersion"] == 1, evidence
 
     severe = [error for error in browser_errors if "TypeError" in error or "ReferenceError" in error]
     assert severe == [], f"Browser errors: {severe[:5]}"
-    print("PASS: Scheduler enforces confirmed prerequisite gates while preserving shared-target practice")
+    print("PASS: Scheduler uses direct Topic associations, explicit assessment mappings and source-watermarked replanning")
+    print("PASS: Topic-linked Memory remains eligible and retention diagnostics do not modify live SRS")
     await context.close()
+
 
 async def main():
     server, base_url = start_static_server()
@@ -1752,8 +1717,8 @@ async def main():
                 await test_scheduler_replan_prompt(browser, base_url)
                 await test_scheduler_exam_attempt_roundtrip(browser, base_url)
                 await test_scheduler_memory_retention_feedback(browser, base_url)
-                await test_scheduler_deleted_memory_target(browser, base_url)
-                await test_scheduler_prerequisite_gates(browser, base_url)
+                await test_scheduler_deleted_memory_source(browser, base_url)
+                await test_scheduler_topic_assessment_and_retention(browser, base_url)
                 print("scheduler_replanning.py: PASS")
             finally:
                 await browser.close()

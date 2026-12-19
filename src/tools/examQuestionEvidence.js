@@ -116,6 +116,7 @@ function normalizePart(part, index) {
     awardedMarks: marks.awarded,
     availableMarks: marks.available,
     skillIds: Array.isArray(part.skillIds) ? [...new Set(part.skillIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
+    topicIds: Array.isArray(part.topicIds) ? [...new Set(part.topicIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
     // Legacy free-text reason values remain readable; new structured codes and
     // optional explanatory notes are stored separately.
     lostMarkReasons: Array.isArray(part.lostMarkReasons)

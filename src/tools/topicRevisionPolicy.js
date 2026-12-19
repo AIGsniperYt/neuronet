@@ -1,5 +1,6 @@
 import { buildTopicRevisionSummary } from "./topicModel.js";
 import { calculateAssessmentPrioritySignal } from "./assessmentPriorityPolicy.js";
+import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -8,6 +9,8 @@ export function recommendTopicRevisions(topics = [], events = [], {
   limit = 5,
   subjectIds = null,
   assessments = [],
+  memoryEvidence = [],
+  examEvidence = [],
   todayDateKey = null,
   assessmentProfile = { leadWindowDays: 28, maximumContribution: 8 }
 } = {}) {
@@ -16,8 +19,12 @@ export function recommendTopicRevisions(topics = [], events = [], {
     topic?.status !== "archived" && (!allowed || allowed.has(String(topic.subjectId)))
   );
   const summaries = new Map(buildTopicRevisionSummary(active, events).map((item) => [item.topicId, item]));
+  const evidenceByTopic = new Map(
+    summarizeTopicEvidence(active, memoryEvidence, examEvidence).map((item) => [item.topicId, item])
+  );
   const candidates = active.map((topic) => {
     const summary = summaries.get(topic.id);
+    const evidence = evidenceByTopic.get(topic.id);
     const elapsedDays = summary?.lastRevisedAt == null
       ? null
       : Math.max(0, (now - summary.lastRevisedAt) / DAY);
@@ -39,10 +46,18 @@ export function recommendTopicRevisions(topics = [], events = [], {
       : elapsedDays < 1
         ? "Revised today"
         : `Last revised ${Math.floor(elapsedDays)} day(s) ago`;
-    const reason = assessmentSignal?.selectedAssessment
-      ? baseReason + "; " + assessmentSignal.reason
-      : baseReason;
-    return { topic, summary, elapsedDays, score, reason, assessmentSignal };
+    const evidenceParts = [];
+    if (evidence?.memoryReviewCount) evidenceParts.push(evidence.memoryReviewCount + " Memory retrieval(s)");
+    if (evidence?.examAttemptCount) evidenceParts.push(evidence.examAttemptCount + " exam attempt(s)");
+    const evidenceReason = evidenceParts.length
+      ? "Linked practice evidence: " + evidenceParts.join(" · ") + " (activity, not mastery)"
+      : "";
+    const reason = [
+      baseReason,
+      assessmentSignal?.selectedAssessment ? assessmentSignal.reason : "",
+      evidenceReason
+    ].filter(Boolean).join("; ");
+    return { topic, summary, evidence, elapsedDays, score, reason, assessmentSignal };
   }).sort((a, b) =>
     b.score - a.score ||
     String(a.topic.subjectId).localeCompare(String(b.topic.subjectId)) ||
@@ -69,6 +84,7 @@ export function recommendTopicRevisions(topics = [], events = [], {
       score: next.score,
       reason: next.reason,
       assessmentSignal: next.assessmentSignal,
+      evidenceSummary: next.evidence,
       lastRevisedAt: next.summary?.lastRevisedAt ?? null,
       revisionCount: next.summary?.revisionCount ?? 0
     });

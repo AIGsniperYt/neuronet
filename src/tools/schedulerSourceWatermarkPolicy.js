@@ -2,15 +2,15 @@ import { normalizeEssentialOverride } from "./tasksModel.js";
 
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 3;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 5;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
   "learningEvidence",
   "examQuestionAttempts",
   "examQuestions",
-  "learningTargets",
-  "learningTargetLinks",
+  "topics",
+  "topicRevisionEvents",
   "assessments",
   "learnerProfiles",
   "subjects",
@@ -36,7 +36,7 @@ const CONTENT_KEYS = new Set([
   "responseText", "reviewNotes", "markingNotes", "transcript",
   "sourceText", "sourceExcerpt", "html", "markdown", "email", "phone",
   "address", "picture", "avatar", "token", "secret", "password",
-  "events", "workIntervals", "history", "auditTrail", "syncMetadata"
+  "events", "event", "note", "workIntervals", "history", "auditTrail", "syncMetadata"
 ]);
 
 function sanitizeMetadata(value, key = "", depth = 0) {
@@ -87,11 +87,6 @@ function projectSession(session) {
       itemId: String(item?.itemId || item?.id || ""),
       activity: String(item?.activity || item?.source || ""),
       reasonCode: safePolicyCode(item?.reason),
-      targetId: String(item?.learningTargetId || ""),
-      triggerId: String(item?.reactivationTriggerId || ""),
-      obligationId: String(item?.reactivationObligationId || ""),
-      dimension: safePolicyCode(item?.dimension),
-      source: safePolicyCode(item?.source)
     })).sort((left, right) =>
       left.itemId.localeCompare(right.itemId) ||
       left.obligationId.localeCompare(right.obligationId) ||
@@ -246,8 +241,21 @@ function projectLearnerProfile(record) {
   };
 }
 
+function projectTopic(topic) {
+  return {
+    id: String(topic?.id || ""),
+    subjectId: String(topic?.subjectId || ""),
+    titleFingerprint: fnv1a64(String(topic?.title || "")),
+    priority: Number(topic?.priority) || 0,
+    weakness: topic?.weakness === true,
+    status: String(topic?.status || ""),
+    order: Number(topic?.order) || 0
+  };
+}
+
 function markerFor(store, record) {
   if (store === "learningSessions") return projectSession(record);
+  if (store === "topics") return projectTopic(record);
   if (store === "learnerProfiles") return projectLearnerProfile(record);
   if (store === "tasks") return projectTask(record);
   if (store === "commitments") return projectCommitment(record);

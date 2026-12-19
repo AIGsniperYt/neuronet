@@ -246,6 +246,14 @@ export async function run() {
     assert.equal(result.counts.retentionAdjustedCandidates, 0);
   });
 
+  check("Memory candidates retain canonical Topic coverage for mixed-session balancing", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{ id: "topic-card", topicIds: ["topic-b", "topic-a", "topic-a"], meta: {} }],
+      now
+    });
+    assert.deepEqual(result.candidates[0].coverageTopicIds, ["topic-a", "topic-b"]);
+  });
+
   check("new cards without a review date remain eligible and use the existing cold-start prior", () => {
     const result = buildMemoryReviewCandidates({
       cards: [{ id: "new-card", meta: {} }],

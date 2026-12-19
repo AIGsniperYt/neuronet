@@ -41,6 +41,11 @@ async def main():
               const db = await import("/src/db.js");
               const evidence = await import("/src/tools/examQuestionEvidence.js");
               await db.initDB();
+              await db.addSubjects([
+                { id: "biology", key: "Biology", name: "Biology", level: "A-level", order: 0 }
+              ]);
+              await db.saveTopic({ id: "membranes", subjectId: "biology", title: "Membranes" });
+              await db.saveTopic({ id: "transport", subjectId: "biology", title: "Transport" });
 
               const questions = [
                 { id: "tracker-q1", prompt: "Explain active transport", totalMarks: 4,
@@ -141,8 +146,8 @@ async def main():
             )
 
             overview = await page.locator("#trackerQuestionOverview").inner_text()
-            subjects = await page.locator("#trackerQuestionSubjects").inner_text()
-            topics = await page.locator("#trackerQuestionTopics").inner_text()
+            subjects = (await page.locator("#trackerQuestionSubjects").inner_text()).lower()
+            topics = (await page.locator("#trackerQuestionTopics").inner_text()).lower()
             questions = await page.locator("#trackerQuestionRows").inner_text()
             criteria = await page.locator("#trackerQuestionCriteria").inner_text()
             lost_reasons = await page.locator("#trackerQuestionLostReasons").inner_text()

@@ -83,7 +83,7 @@
 
   <section class="scheduler-panel" id="schedulerTopicsPanel">
     <h2>Subjects and topics</h2>
-    <p class="scheduler-note">Topics organise your subject material. Learning Targets remain the finer-grained knowledge and skills linked to practice evidence. Record what you study here even when revision happens outside NeuroNet; a revision entry records activity, not mastery.</p>
+    <p class="scheduler-note">Topics organise your subject material and connect Memory and Exam practice to the curriculum. Record what you study here even when revision happens outside NeuroNet; a revision entry records activity, not mastery.</p>
     <div class="scheduler-topic-form">
       <label>Subject
         <select id="schedulerSubject"><option value="">Choose a subject</option></select>
@@ -122,8 +122,9 @@
           <option value="weakness">Recent weaknesses</option>
         </select>
       </label>
-      <label class="scheduler-field">Topic IDs (optional)
-        <input id="schedulerTopicIds" type="text" placeholder="e.g. membranes, transport">
+      <label class="scheduler-field">Topics (optional)
+        <select id="schedulerTopicIds" multiple size="4" aria-describedby="schedulerTopicScopeHelp"></select>
+        <small id="schedulerTopicScopeHelp">Choose a subject first.</small>
       </label>
       <label class="scheduler-field">Specification references (optional)
         <input id="schedulerSpecificationRefs" type="text" placeholder="e.g. 3.1.4, 3.1.5">

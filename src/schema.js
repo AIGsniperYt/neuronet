@@ -7,12 +7,12 @@
  * loads it exactly as written.
  */
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 // journals: personal reflective entries (STUB — IndexedDB today, planned
 // migration to user-owned PC/file storage later). Exported with the dataset so
 // they survive browser resets and travel with the user's JSON backup.
-const COLLECTIONS = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "topics", "topicRevisionEvents", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions", "learningTargets", "learningTargetLinks", "learningTargetPrerequisites", "assessments"];
+const COLLECTIONS = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "topics", "topicRevisionEvents", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence", "examQuestions", "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions", "assessments"];
 
 export function assertCurrentDataset(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
@@ -28,6 +28,12 @@ export function assertCurrentDataset(payload) {
       `This export uses schema ${version}, but this build expects schema ${SCHEMA_VERSION}. ` +
       "Re-export it from an up-to-date NeuroNet build."
     );
+  }
+
+  for (const retiredKey of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+    if (Object.prototype.hasOwnProperty.call(payload, retiredKey)) {
+      throw new Error(`Invalid NeuroNet export: "${retiredKey}" is a retired collection and is not accepted by schema ${SCHEMA_VERSION}.`);
+    }
   }
 
   const dataset = { ...payload };
