@@ -267,6 +267,11 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         await dialog.accept()
     page.once("dialog", accept_scratch_reset)
     await page.locator("#resetScratchWorkspaceBtn").click()
+    await page.wait_for_function(
+        """(oldName) => localStorage.getItem("neuronet.scratch-database-name.v1") !== oldName""",
+        arg=scratch_name,
+        timeout=15_000,
+    )
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
     reset_scratch = await current_workspace(page)
     assert reset_scratch["name"].startswith("neuronet-scratch-"), reset_scratch["name"]
