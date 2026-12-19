@@ -3856,12 +3856,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(isScratchPreviewMode()){returnFromScratchPreview();return;}
     try{await enterScratchPreviewWorkspace();}catch(error){toast(error.message||"Could not open a new-learner workspace.");}
   });
-  document.getElementById("resetScratchWorkspaceBtn")?.addEventListener("click",async(event)=>{
-    event.stopPropagation();await resetScratchPreviewWorkspace();
-  });
-  document.getElementById("scratchReturnBtn")?.addEventListener("click",(event)=>{
-    event.stopPropagation();returnFromScratchPreview();
-  });
+  // Delegate the preview controls from document so they remain reliable if
+  // the banner is replaced during workspace/UI refreshes.
+  document.addEventListener("click", async (event) => {
+    const target = event.target?.closest?.("#resetScratchWorkspaceBtn, #scratchReturnBtn");
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (target.id === "resetScratchWorkspaceBtn") {
+      await resetScratchPreviewWorkspace();
+    } else {
+      returnFromScratchPreview();
+    }
+  }, true);
   document.body.dataset.scratchControlsReady = "true";
   document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
