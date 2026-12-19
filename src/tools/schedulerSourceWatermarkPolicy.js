@@ -2,13 +2,15 @@ import { normalizeEssentialOverride } from "./tasksModel.js";
 
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 5;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 6;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
   "learningEvidence",
   "examQuestionAttempts",
   "examQuestions",
+  "topics",
+  "topicRevisionEvents",
   "assessments",
   "learnerProfiles",
   "subjects",
@@ -34,7 +36,7 @@ const CONTENT_KEYS = new Set([
   "responseText", "reviewNotes", "markingNotes", "transcript",
   "sourceText", "sourceExcerpt", "html", "markdown", "email", "phone",
   "address", "picture", "avatar", "token", "secret", "password",
-  "events", "workIntervals", "history", "auditTrail", "syncMetadata"
+  "events", "event", "note", "workIntervals", "history", "auditTrail", "syncMetadata"
 ]);
 
 function sanitizeMetadata(value, key = "", depth = 0) {
