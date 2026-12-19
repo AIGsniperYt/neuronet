@@ -1677,7 +1677,7 @@ export async function initMemoryTool(deps, context = {}) {
     state.session.lastGradeReaction = grade;
     // Always trigger reactive thought/impulse on grade
     updateSystemThought(grade);
-    if (grade !== "easy" && typeof saveErrorLogEntry === "function") {
+    if (grade !== "easy" && !contextSessionId && typeof saveErrorLogEntry === "function") {
       try {
         const mistake = await collectMemoryMistake();
         if (mistake && (mistake.codes.length || mistake.description)) {
