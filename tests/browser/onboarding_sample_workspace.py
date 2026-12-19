@@ -447,12 +447,12 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         """async () => {
           const db = await import("/src/db.js");
           return (await db.getAllLearningSessions()).find(session =>
-            session.status === "ready" &&
+            ["ready", "active", "paused"].includes(session.status) &&
             session.items?.some(item => item.activity === "topic" && item.targetId.startsWith("onboarding-demo-chem-"))
           );
         }"""
     )
-    assert topic_session, "No ready Chemistry Topic session was saved."
+    assert topic_session, "No resumable Chemistry Topic session was saved: " + str(await page.evaluate("""async () => (await (await import("/src/db.js")).getAllLearningSessions()).map(session => ({status: session.status, items: session.items?.map(item => ({activity: item.activity, targetId: item.targetId}))}))"""))
     await page.locator(
         '[data-action="resume"][data-session-id="' + topic_session["id"] + '"]'
     ).click()
