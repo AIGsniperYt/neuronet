@@ -60,6 +60,8 @@ async def current_workspace(page):
                 cards: await db.getAllCards(),
                 subjects: await db.getAllSubjects(),
                 topics: await db.getAllTopics(),
+                topicRevisionEvents: await db.getAllTopicRevisionEvents(),
+                sessions: await db.getAllLearningSessions(),
                 tasks: await db.getAllTasks()
               };
             } catch (error) {
@@ -441,6 +443,37 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         timeout=45_000
     ), scheduled_topic_sessions
 
+    topic_session = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllLearningSessions()).find(session =>
+            session.status === "ready" &&
+            session.items?.some(item => item.activity === "topic" && item.targetId.startsWith("onboarding-demo-chem-"))
+          );
+        }"""
+    )
+    assert topic_session, "No ready Chemistry Topic session was saved."
+    await page.locator(
+        '[data-action="resume"][data-session-id="' + topic_session["id"] + '"]'
+    ).click()
+    await page.wait_for_selector("#schedulerRunnerPanel:not([hidden])", timeout=15_000)
+    await page.locator('#schedulerRunner [data-action="record-topic-session-complete"]').click()
+    await page.wait_for_function(
+        """async (topicId) => {
+          const db = await import("/src/db.js");
+          return (await db.getAllTopicRevisionEvents()).some(event => event.topicId === topicId);
+        }""",
+        arg=topic_session["items"][0]["targetId"],
+        timeout=15_000
+    )
+    completed_topic_session = await page.evaluate(
+        """async (sessionId) => (await (await import("/src/db.js")).getAllLearningSessions())
+          .find(session => session.id === sessionId)""",
+        topic_session["id"]
+    )
+    assert completed_topic_session["status"] == "completed", completed_topic_session
+    assert completed_topic_session["items"][0]["firstPass"]["outcome"] == "unknown", completed_topic_session
+
     # Mutations in the sample are local to its separate IndexedDB database.
     await page.evaluate(
         """async () => {
@@ -566,6 +599,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert reset_state["name"] == DEMO_DB, reset_state
     assert len(reset_state["cards"]) == 3, reset_state["cardIds"]
     assert len(reset_state["topics"]) == 21, reset_state["topics"]
+    assert reset_state["topicRevisionEvents"] == [], reset_state["topicRevisionEvents"]
+    assert reset_state["sessions"] == [], reset_state["sessions"]
 
     # Exit restores the authenticated workspace without copying sample records.
     await page.locator(".nn-demo-banner [data-demo-exit]").click()
