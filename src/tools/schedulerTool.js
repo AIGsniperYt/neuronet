@@ -216,6 +216,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     replanReasons: $("schedulerReplanReasons"),
     replanBuild: $("schedulerReplanBuild"),
     planPanel: $("schedulerPlanPanel"),
+    calendarEmpty: $("schedulerCalendarEmpty"),
+    calendarView: $("schedulerCalendarView"),
+    todayAgenda: $("schedulerTodayAgenda"),
+    weekAgenda: $("schedulerWeekAgenda"),
+    unscheduledTopics: $("schedulerUnscheduledTopics"),
     planSummary: $("schedulerPlanSummary"),
     revisionDiff: $("schedulerRevisionDiff"),
     revisionDiffSummary: $("schedulerRevisionDiffSummary"),
@@ -1532,6 +1537,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function itemLabel(item) {
+    if (item.activity === "topic") {
+      const topic = state.topics.find((record) => record.id === item.targetId);
+      return topic?.title || item.topicTitle || "Topic revision";
+    }
     if (item.activity === "exam-question") {
       const question = state.questions.find((record) => record.id === item.targetId);
       return question
@@ -1606,10 +1615,51 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }).join("");
   }
 
+  function renderLearningCalendar(plan, savedSessions) {
+    if (!el.calendarView || !el.todayAgenda || !el.weekAgenda || !el.unscheduledTopics) return;
+    const todayKey = plan.availabilitySnapshot?.today?.dateKey || schedulerLocalDateKeyAt(Date.now(), plan.availabilitySnapshot?.timeZone || "Europe/London");
+    const timeZone = plan.sessionPlacement?.timeZone || plan.availabilitySnapshot?.timeZone || "Europe/London";
+    const placements = new Map((plan.sessionPlacement?.placements || []).map((item) => [item.sessionIndex, item]));
+    const savedByIndex = new Map((savedSessions || []).map((session) => [session.planSessionIndex, session]));
+    const rows = (plan.sessions || []).map((session) => {
+      const item = session.items?.[0] || {};
+      const placement = placements.get(session.index) || null;
+      const saved = savedByIndex.get(session.index) || null;
+      const dateKey = placement?.dateKey || saved?.context?.planning?.planningInputs?.plannedDateKey || todayKey;
+      const topic = item.activity === "topic" ? state.topics.find((record) => record.id === item.targetId) : null;
+      const subject = state.subjects.find((record) => record.id === plan.subjectId);
+      const start = placement ? localClockLabel(placement.startAt, timeZone) : "";
+      const end = placement ? localClockLabel(placement.endAt, timeZone) : "";
+      return {
+        dateKey,
+        startAt: placement?.startAt ?? Number.MAX_SAFE_INTEGER,
+        title: itemLabel(item),
+        detail: [subject?.name || "Subject", topic ? "Topic revision" : item.activity === "exam-question" ? "Exam practice" : "Memory review"].join(" · "),
+        time: placement ? start + "–" + end : "Time not assigned",
+        duration: durationLabel(session.estimatedStudyMs),
+        reason: String(item.selectionReason || "")
+      };
+    }).sort((left, right) => left.dateKey.localeCompare(right.dateKey) || left.startAt - right.startAt || left.title.localeCompare(right.title));
+    const renderRows = (items) => items.length ? items.map((item) =>
+      '<article class="scheduler-agenda-entry"><span class="scheduler-agenda-time">' + escapeHtml(item.time) + ' · ' + escapeHtml(item.duration) + '</span><strong>' + escapeHtml(item.title) + '</strong><small>' + escapeHtml(item.detail) + (item.reason ? ' · ' + escapeHtml(item.reason) : '') + '</small></article>'
+    ).join("") : '<p class="scheduler-agenda-empty">No sessions assigned here in this plan.</p>';
+    const todayRows = rows.filter((item) => item.dateKey === todayKey);
+    const futureRows = rows.filter((item) => item.dateKey > todayKey);
+    el.todayAgenda.innerHTML = renderRows(todayRows);
+    el.weekAgenda.innerHTML = renderRows(futureRows);
+    const unscheduled = Array.isArray(plan.unscheduledTopics) ? plan.unscheduledTopics : [];
+    el.unscheduledTopics.innerHTML = unscheduled.length ? unscheduled.map((item) =>
+      '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(item.reason || "Not enough remaining time in this planning horizon.") + '</small></article>'
+    ).join("") : '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>';
+    if (el.calendarEmpty) el.calendarEmpty.hidden = true;
+    el.calendarView.hidden = false;
+  }
+
   function renderPlan(plan, savedSessions) {
     renderRevisionDiff(plan.revisionDiff);
     if (!el.planPanel || !el.planSummary || !el.planList) return;
     el.planPanel.hidden = false;
+    renderLearningCalendar(plan, savedSessions);
     const parts = [
       ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
