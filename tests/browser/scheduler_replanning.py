@@ -729,6 +729,11 @@ async def test_scheduler_replan_prompt(browser, base_url):
         """async (subjectId) => {
           const db = await import("/src/db.js");
           const lifecycle = await import("/src/tools/learningSessionLifecycle.js");
+          await db.saveTopic({
+            id: "cell-membranes",
+            subjectId,
+            title: "Cell membranes"
+          });
           const question = await db.saveExamQuestion({
             id: "future-obligation-exam-question",
             prompt: "Explain how active transport moves substances across a membrane.",
