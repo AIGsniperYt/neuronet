@@ -168,7 +168,7 @@ export function createOnboarding({
   }
   async function tryDemo(){
     if(busy||!(await finish("completed","",{offerTour:false})))return;
-    try{await enterDemoWorkspace?.();interfaceTour.maybeOpen();}
+    try{await enterDemoWorkspace?.();}
     catch(error){await open();setGlobalError(error?.message||"The sample workspace could not be opened.");}
   }
   async function renderCatalogue(query=""){
