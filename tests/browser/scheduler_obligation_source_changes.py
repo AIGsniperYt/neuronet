@@ -15,6 +15,11 @@ from account_lifecycle import (
     open_tool,
 )
 
+async def open_scheduler(page):
+    await open_tool(page, "scheduler")
+    await page.locator("#schedulerPlanningControls > summary").click()
+
+
 
 async def revisions(page):
     return await page.evaluate(
@@ -110,7 +115,7 @@ async def test_todo_and_commitment_source_lifecycle_replanning(browser, base_url
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page)
     await expect(page.locator("#schedulerBuild")).to_be_visible()
     subject_select = page.locator("#schedulerSubject")
     if await subject_select.count():
