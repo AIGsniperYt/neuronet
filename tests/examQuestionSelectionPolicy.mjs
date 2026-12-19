@@ -194,6 +194,38 @@ export async function run() {
     assert.deepEqual(result, []);
   });
 
+  check("same-time attempt evidence is ordered by stable ID, not input array order", () => {
+    const earlierId = attempt({
+      id: "attempt-a",
+      questionId: "same-time",
+      occurredAt: 3000,
+      awardedMarks: 1,
+      availableMarks: 3,
+      confidence: 0.2
+    });
+    const laterId = attempt({
+      id: "attempt-z",
+      questionId: "same-time",
+      occurredAt: 3000,
+      awardedMarks: 3,
+      availableMarks: 3,
+      confidence: 0.9
+    });
+    const build = (attempts) => buildExamQuestionCandidates({
+      questions: [question("same-time")],
+      attempts,
+      scope: { subjectId: "biology" },
+      mode: "weakness",
+      recentAttemptLimit: 1
+    })[0];
+    const forward = build([earlierId, laterId]);
+    const reversed = build([laterId, earlierId]);
+    assert.deepEqual(forward, reversed);
+    assert.equal(forward.decisionInputs.evidenceReferences[0].id, "attempt-a");
+    assert.equal(forward.recentScoreRatio, 1 / 3);
+    assert.equal(forward.recentConfidence, 0.2);
+  });
+
   check("a new content version returns to coverage without misclassifying previous exposure", () => {
     const edited = question("edited", { contentVersion: 2 });
     const result = buildExamQuestionCandidates({
