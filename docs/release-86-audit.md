@@ -191,7 +191,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | PENDING |
 | `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | PENDING |
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
-| `src/tools/schedulerTool.js` | added | 4123 | 0 | omitted | PENDING |
+| `src/tools/schedulerTool.js` | added | 4123 | 0 | omitted | **SIMPLIFY** — removed a 37-line duplicate `questionDurationEstimates()` declaration shadowed by the later declaration in the same scope; sole call site remains. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | PENDING |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
@@ -343,3 +343,12 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - `src/tools/attemptTimingPolicy.js` is not orphaned: `src/tools/examQuestionTool.js` imports `estimateQuestionDurationMs` for the question practice queue, while `src/tools/schedulerTool.js` imports that estimator and `estimateMemoryActivityDurations`. Scheduler calls the question estimator in its question-duration pipeline and analysis-duration estimates in two planning paths. The policy bridges actual evidence to estimated workload.
 - `src/tools/commitmentWorkloadPolicy.js` is imported by `schedulerTool.js`; the shared seven-day lookahead is used by availability horizon, recurring commitment projection, upcoming-commitment UI and session metadata. It deliberately leaves unknown duration/time unknown, so it does not duplicate Todo timed placement.
 - No runtime simplification is justified yet for the system-message controller, timing estimator, or commitment projector. Keep their behaviours while checking parameter semantics and tests; do not merge modules solely to reduce file count.
+
+
+## Batch C — Scheduler duplicate-definition audit (reviewed 2026-12-19T22:48:59.539Z)
+
+- Release head at batch start: `bb5b3c2aa0bd12268d361b9875bea00e29be18aa`; audit head before sync: `5a07937f1e5ea44bf4100b2eca69d596d0149300`.
+- `src/tools/schedulerTool.js` originally contained two same-scope function declarations named `questionDurationEstimates(subjectId)` at lines 940 and 3716. The function is called once from the plan-building path (original line 2776). In JavaScript's function declaration instantiation, the later same-scope declaration supplies the binding; the earlier 37-line implementation was unreachable and could never be selected by that call.
+- Removed only the earlier 37-line declaration from the audit branch. The later implementation and the call site are unchanged. This eliminates dead code without changing runtime behaviour or the selected implementation.
+- Re-scanned all function declarations in the resulting `schedulerTool.js`: no duplicate named function declarations remain.
+- Verification still required: exact-head syntax/CI plus Scheduler scenario/browser suite. This is not yet a behaviour sign-off.
