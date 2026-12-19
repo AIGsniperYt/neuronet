@@ -258,6 +258,25 @@ async def assert_ready(page, account_id):
     )
 
 
+async def open_tool(page, tool_id: str):
+    """Open a tool through the real catalogue when it is not already pinned."""
+    await page.locator("#browseToolsBtn").wait_for(state="visible", timeout=15_000)
+    await page.wait_for_timeout(250)
+    onboarding = page.locator(".nn-onboard:not([hidden])")
+    if await onboarding.count():
+        await onboarding.locator("[data-skip]").click()
+
+    pinned = page.locator(f'.tool-btn[data-tool="{tool_id}"]')
+    if await pinned.count():
+        await pinned.click()
+        return
+
+    await page.locator("#browseToolsBtn").click()
+    direct_open = page.locator(f'.nn-catalogue [data-open="{tool_id}"]')
+    await direct_open.wait_for(state="visible", timeout=15_000)
+    await direct_open.click()
+
+
 async def test_account_activation(browser, base_url):
     account_id = "browser-e2e-activation"
     backend = BackendMock({
@@ -345,7 +364,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="exam"]').click()
+    await open_tool(page, "exam")
     await page.locator("#eqAddQuestion").wait_for(state="visible", timeout=15_000)
     await page.locator("#eqSubjectFilter").select_option(subject["id"])
     await page.locator("#eqAddQuestion").click()
@@ -561,7 +580,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
 
     # Exercise an actual Scheduler-led exam attempt. The saved question has a
     # new content version, so coverage mode should select that current version.
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("exam-only")
@@ -669,7 +688,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     # one unseen exam question must be planned and completed through the same
     # finite-session controller, even if allocation places them in separate
     # prepared sessions.
-    await page.locator('.tool-btn[data-tool="exam"]').click()
+    await open_tool(page, "exam")
     await page.locator("#eqCount").wait_for(state="visible", timeout=15_000)
     mixed_question = await page.evaluate(
         """async (originalQuestionId) => {
@@ -690,7 +709,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         }""",
         arg=question_id
     )
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("mixed")
@@ -965,7 +984,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.reload()
     await assert_ready(page, account_id)
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("memory-only")
@@ -1066,7 +1085,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     # A page reload must restore the in-flight session from account-owned storage.
     await page.reload()
     await assert_ready(page, account_id)
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     runner_text = await page.locator("#schedulerRunner").inner_text()
     assert "first-pass" in runner_text, runner_text
@@ -1166,7 +1185,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         timeout=15_000
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator('#schedulerRunner [data-action="record-first-pass"]').wait_for(
         state="visible", timeout=15_000
     )
@@ -1257,7 +1276,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         }"""
     )
 
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("memory-only")
