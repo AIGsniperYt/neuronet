@@ -414,6 +414,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert len(biology_topics) == 9, biology_topics
     assert len(chemistry_topics) == 12, chemistry_topics
     assert all(topic.get("description") for topic in biology_topics + chemistry_topics)
+    assert all(window["source"] == "demo-default" for window in sample_state["profile"]["profile"]["schedulerAvailability"]["weeklyWindows"]), sample_state["profile"]
 
     # A cold-start Scheduler must turn the seeded Topics into real learning
     # sessions and show a legible agenda, not only disconnected suggestions.
