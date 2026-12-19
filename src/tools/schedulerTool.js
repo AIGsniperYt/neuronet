@@ -1709,7 +1709,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderLearningCalendar(plan, savedSessions);
     const parts = [
       ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
-      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) added today"] : []),
+      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) proposed for today"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
@@ -2914,7 +2914,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // Without declared clock windows, retain the legacy study-minute plan as
     // usable but explicitly unslotted work. Never invent start times.
     const todayClockAvailabilityUnknown = todayPlacement.status === "availability-unknown";
-    const todaySessionsToSave = todayClockAvailabilityUnknown ? plan.sessions : todayPlacedSessions;
+    const todaySessionsToSave = todayClockAvailabilityUnknown
+      ? plan.sessions.filter((session) => !session.items.some((item) => item.activity === "topic"))
+      : todayPlacedSessions;
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
     );
