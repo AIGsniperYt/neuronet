@@ -461,16 +461,22 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         arg=chemistry_id,
         timeout=45_000
     )
-    chemistry_revision = await page.evaluate(
-        """async (subjectId) => {
-          const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions())
-            .filter(revision => revision.subjectId === subjectId)
-            .sort((a, b) => b.createdAt - a.createdAt)[0] || null;
-        }""",
-        chemistry_id
+    all_plan_revisions = await page.evaluate(
+        """async () => (await (await import("/src/db.js")).getAllSchedulerPlanRevisions())"""
     )
-    assert chemistry_revision, "No Chemistry plan revision was saved."
+    chemistry_revision = sorted(
+        [revision for revision in all_plan_revisions if revision.get("subjectId") == chemistry_id],
+        key=lambda revision: revision.get("createdAt") or 0,
+        reverse=True,
+    )[0] if any(revision.get("subjectId") == chemistry_id for revision in all_plan_revisions) else None
+    assert chemistry_revision, {
+        "chemistry_id": chemistry_id,
+        "selected_subject": await page.locator("#schedulerSubject").input_value(),
+        "subjects": await page.evaluate("""async () => (await (await import("/src/db.js")).getAllSubjects()).map(subject => ({id: subject.id, name: subject.name}))"""),
+        "revisions": all_plan_revisions,
+        "scheduler_status": await page.locator("#schedulerStatus").inner_text(),
+        "scheduler_summary": await page.locator("#schedulerPlanSummary").inner_text()
+    }
     chemistry_sessions = await page.evaluate(
         """async (revisionId) => {
           const db = await import("/src/db.js");
