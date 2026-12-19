@@ -469,13 +469,6 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         key=lambda revision: revision.get("createdAt") or 0,
         reverse=True,
     )[0] if any(revision.get("subjectId") == chemistry_id for revision in all_plan_revisions) else None
-    await page.wait_for_function(
-        f"""async () => (await (await import("/src/db.js")).getAllLearningSessions()).some(session =>
-          session.context?.planning?.horizonPlanRevisionRef?.id === {chemistry_revision["id"]!r} &&
-          session.items?.some(item => item.activity === "topic")
-        )""",
-        timeout=45_000
-    )
     assert chemistry_revision, {
         "chemistry_id": chemistry_id,
         "selected_subject": await page.locator("#schedulerSubject").input_value(),
@@ -484,6 +477,14 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         "scheduler_status": await page.locator("#schedulerStatus").inner_text(),
         "scheduler_summary": await page.locator("#schedulerPlanSummary").inner_text()
     }
+    chemistry_revision_id = chemistry_revision["id"]
+    await page.wait_for_function(
+        f"""async () => (await (await import("/src/db.js")).getAllLearningSessions()).some(session =>
+          session.context?.planning?.horizonPlanRevisionRef?.id === {chemistry_revision_id!r} &&
+          session.items?.some(item => item.activity === "topic")
+        )""",
+        timeout=45_000
+    )
     chemistry_sessions = await page.evaluate(
         """async (revisionId) => {
           const db = await import("/src/db.js");
