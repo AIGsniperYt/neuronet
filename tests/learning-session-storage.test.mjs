@@ -27,7 +27,7 @@ assert.equal(db.DB_VERSION, 30);
 
 function session(overrides = {}) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: "session-biology-1",
     planId: "daily-plan-1",
     planSessionIndex: 1,
