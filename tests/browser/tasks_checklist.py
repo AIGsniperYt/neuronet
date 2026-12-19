@@ -11,11 +11,12 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
 async def open_tasks(page):
-    await page.locator('.tool-btn[data-tool="tasks"]').click()
+    await open_tool(page, "tasks")
     await expect(page.locator("#tasksTool")).to_be_visible()
 
 
@@ -290,6 +291,35 @@ async def test_tasks_checklist_flow(browser, base_url):
     content = await triage_list.text_content()
     assert "No reliably estimated" not in (content or "")
     assert "Small step" in (content or "") or "Triage parent" in (content or "")
+
+    # 9) Learner workload overrides are editable, persisted and visible on the task.
+    parent = await task_row(page, "task-parent")
+    await parent.locator('[data-action="edit"]').first.click()
+    edit_form = page.locator('.task-edit-form[data-task-id="task-parent"]')
+    await expect(edit_form).to_be_visible()
+    await edit_form.locator('[name="essentialOverride"]').select_option("essential")
+    await edit_form.locator('button[type="submit"]').click()
+    await expect(await task_row(page, "task-parent")).to_contain_text("Essential override")
+    state = await get_task(page, "task-parent")
+    assert state["essentialOverride"] == "essential"
+
+    parent = await task_row(page, "task-parent")
+    await parent.locator('[data-action="edit"]').first.click()
+    edit_form = page.locator('.task-edit-form[data-task-id="task-parent"]')
+    await expect(edit_form).to_be_visible()
+    await edit_form.locator('[name="essentialOverride"]').select_option("discretionary")
+    await edit_form.locator('button[type="submit"]').click()
+    await expect(await task_row(page, "task-parent")).to_contain_text("Discretionary override")
+    state = await get_task(page, "task-parent")
+    assert state["essentialOverride"] == "discretionary"
+
+    parent = await task_row(page, "task-parent")
+    await parent.locator('[data-action="edit"]').first.click()
+    edit_form = page.locator('.task-edit-form[data-task-id="task-parent"]')
+    await edit_form.locator('[name="essentialOverride"]').select_option("")
+    await edit_form.locator('button[type="submit"]').click()
+    state = await get_task(page, "task-parent")
+    assert state["essentialOverride"] is None
 
     # No critical page errors.
     severe = [e for e in browser_errors if e.startswith("[pageerror]") or "TypeError" in e or "ReferenceError" in e]

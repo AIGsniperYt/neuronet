@@ -28,6 +28,14 @@ export function normalizeTaskImportance(value) {
   return Number(normalized);
 }
 
+// A learner may explicitly promote a task into, or exclude it from, the
+// Scheduler's essential-work floor. Null keeps the normal policy automatic.
+export function normalizeEssentialOverride(value) {
+  if (value === "essential" || value === true) return "essential";
+  if (value === "discretionary" || value === false) return "discretionary";
+  return null;
+}
+
 export function taskBucket(task, todayKey = toDateKey()) {
   if (task?.done) return "done";
   const dueDate = String(task?.dueDate || "");

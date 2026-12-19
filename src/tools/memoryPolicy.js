@@ -200,8 +200,10 @@ export function selectLearningRoutePolicy({ systemState = {}, startType = "cold_
 
 export function shouldReinsertReviewedCard(card, grade, route, { focusedBlockComplete = false } = {}) {
   if (!card?.memoryState) return false;
-  // Manual heaps are studied once, in the exact saved order.
-  if (route?.mode === "manual_heap") return false;
+  // Manual heaps and Scheduler-scoped activities are finite by contract.
+  // The Scheduler owns bounded repair/requeueing for its item; Memory must not
+  // silently turn one scheduled item into an unbounded standalone SRS queue.
+  if (route?.mode === "manual_heap" || route?.schedulerScopedItem === true) return false;
   if (grade === "didnt_know") return true;
   if (route?.mode === "rapid_sweep") return grade !== "easy" || Number(card.memoryState.U ?? 1) > 0.65;
   if (route?.mode === "repair_cycle") return grade !== "easy" || Number(card.memoryState.U ?? 1) > 0.42;

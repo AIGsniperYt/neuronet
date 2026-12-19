@@ -23,7 +23,7 @@ globalThis.document = {
 };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 26);
+assert.equal(db.DB_VERSION, 33);
 
 function session(overrides = {}) {
   return {
@@ -56,7 +56,10 @@ function session(overrides = {}) {
       firstPass: null,
       repairAttempts: 0,
       repairStatus: "not-assessed",
-      repairReasons: []
+      repairReasons: [],
+      // Older sessions may still contain this retired optional field. The
+      // Topic-first lifecycle ignores it without invalidating useful progress.
+      reactivationObligations: [{ targetId: "retired-target", triggerId: "old-trigger" }]
     }],
     repairQueue: [],
     repairCursor: 0,
@@ -392,4 +395,53 @@ test("learning sessions remain isolated between independent local workspaces", a
   db.closeDB();
   await db.initDB("neuronet-learning-session-storage-tests");
   assert.deepEqual(await db.getLearningSession(saved.id), saved);
+});
+
+test("an interrupted session/outbox transaction rolls back the whole snapshot", async () => {
+  const original = session();
+  await db.saveLearningSession(original);
+  const outboxBefore = await db.getSyncOutbox(100);
+  const next = {
+    ...original,
+    updatedAt: 200,
+    currentItemId: "exam-question:question-1",
+    events: [...original.events, {
+      type: "first-pass-outcome-recorded",
+      at: 200,
+      itemId: "exam-question:question-1",
+      outcome: "partial"
+    }]
+  };
+
+  const probeRequest = indexedDB.open("neuronet-learning-session-storage-tests");
+  const probeDb = await new Promise((resolve, reject) => {
+    probeRequest.onsuccess = () => resolve(probeRequest.result);
+    probeRequest.onerror = () => reject(probeRequest.error);
+  });
+  const probeTransaction = probeDb.transaction(["syncOutbox"], "readwrite");
+  const objectStorePrototype = Object.getPrototypeOf(probeTransaction.objectStore("syncOutbox"));
+  probeTransaction.abort();
+
+  const originalPut = objectStorePrototype.put;
+  let interrupted = false;
+  objectStorePrototype.put = function (value, ...args) {
+    const request = originalPut.call(this, value, ...args);
+    if (!interrupted && value?.collection === "learningSessions" &&
+        value?.recordId === original.id) {
+      interrupted = true;
+      this.transaction.abort();
+    }
+    return request;
+  };
+
+  try {
+    await assert.rejects(db.saveLearningSession(next));
+  } finally {
+    objectStorePrototype.put = originalPut;
+    probeDb.close();
+  }
+
+  assert.equal(interrupted, true, "the test must interrupt the actual session sync write");
+  assert.deepEqual(await db.getLearningSession(original.id), original);
+  assert.deepEqual(await db.getSyncOutbox(100), outboxBefore);
 });

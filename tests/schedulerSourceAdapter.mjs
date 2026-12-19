@@ -21,7 +21,7 @@ export async function run() {
     { id: "task-overdue", title: "Finish notes", dueDate: "2026-12-15", importance: 5, subjectId: "biology" },
     { id: "task-today", title: "Submit worksheet", dueDate: todayKey, subject: "Biology" },
     { id: "task-future", title: "Read chapter", dueDate: tomorrowKey, importance: 7, subject: "biology" },
-    { id: "task-unscheduled", title: "Organise folder", subject: "" },
+    { id: "task-unscheduled", title: "Organise folder", subject: "", essentialOverride: "essential" },
     { id: "task-invalid-date", title: "Check date", dueDate: "tomorrow" },
     { id: "task-completed", title: "Already done", dueDate: todayKey, done: true, subject: "biology" },
     { id: "task-other-subject", title: "Chemistry", dueDate: todayKey, subjectId: "chemistry" }
@@ -45,6 +45,7 @@ export async function run() {
     assert.equal(byId.get("task-today").dueState, "today");
     assert.equal(byId.get("task-future").dueState, "upcoming");
     assert.equal(byId.get("task-unscheduled").dueState, "unscheduled");
+    assert.equal(byId.get("task-unscheduled").essentialOverride, "essential");
     assert.equal(byId.get("task-invalid-date").dueState, "unknown-date");
     assert.equal(byId.get("task-overdue").temporalMeaning, "date-only-deadline");
     assert.equal(byId.get("task-overdue").estimatedDurationMs, null);
@@ -220,7 +221,7 @@ export async function run() {
       todayKey,
       endDateKey: tomorrowKey
     });
-    assert.equal(result.policyVersion, 2);
+    assert.equal(result.policyVersion, 3);
     assert.equal(result.todo.tasks[0].source, "todo-task");
     assert.equal(result.commitments.occurrences[0].source, "recurring-commitment");
     assert.equal(result.timer.days[0].source, "timer-daily-aggregate");

@@ -61,6 +61,50 @@ function normalizePart(part, index, { historical = false } = {}) {
   return normalized;
 }
 
+const CRITERION_GROUP_TYPES = new Set([
+  "independent", "alternative", "conditional", "grouped", "holistic"
+]);
+
+function normalizeMarkSchemeCriteria(criteria, parts = [], label = "markSchemeCriteria") {
+  const partIds = new Set(parts.map((part) => part.id));
+  const normalized = (Array.isArray(criteria) ? criteria : []).map((criterion, index) => {
+    if (!criterion || typeof criterion !== "object" || Array.isArray(criterion)) {
+      throw new TypeError(label + "[" + index + "] must be an object.");
+    }
+    const id = text(criterion.id).trim();
+    const criterionText = text(criterion.text).trim();
+    if (!id) throw new TypeError(label + "[" + index + "].id is required.");
+    if (!criterionText) throw new TypeError(label + "[" + index + "].text is required.");
+    const groupType = text(criterion.groupType || "independent");
+    if (!CRITERION_GROUP_TYPES.has(groupType)) {
+      throw new TypeError(label + "[" + index + "].groupType is unsupported.");
+    }
+    const groupId = text(criterion.groupId).trim();
+    if (["alternative", "conditional", "grouped"].includes(groupType) && !groupId) {
+      throw new TypeError(label + "[" + index + "].groupId is required for " + groupType + " criteria.");
+    }
+    const partId = text(criterion.partId).trim();
+    if (partId && !partIds.has(partId)) {
+      throw new TypeError(label + "[" + index + "].partId must reference an existing question part.");
+    }
+    return {
+      id,
+      text: criterionText,
+      marks: optionalNonNegative(criterion.marks, label + "[" + index + "].marks"),
+      partId,
+      category: text(criterion.category).trim(),
+      groupId,
+      groupType,
+      ruleText: text(criterion.ruleText).trim()
+    };
+  });
+  const ids = normalized.map((criterion) => criterion.id);
+  if (new Set(ids).size !== ids.length) {
+    throw new TypeError(label + " IDs must be unique.");
+  }
+  return normalized;
+}
+
 function normalizeParts(parts, label = "parts", options = {}) {
   const normalized = (Array.isArray(parts) ? parts : []).map((part, index) =>
     normalizePart(part, index, options)
@@ -88,12 +132,16 @@ export function createExamQuestionContentSnapshot(question, version = question?.
     throw new TypeError("A question record is required to create a content snapshot.");
   }
   const parts = normalizeParts(question.parts, "historical part", { historical: true });
+  const markSchemeCriteria = normalizeMarkSchemeCriteria(
+    question.markSchemeCriteria, parts, "content snapshot markSchemeCriteria"
+  );
   return {
     version: positiveVersion(version, "content snapshot version"),
     prompt: text(question.prompt),
     markScheme: text(question.markScheme),
     totalMarks: optionalNonNegative(question.totalMarks, "totalMarks"),
     parts,
+    markSchemeCriteria,
     provenance: normalizeProvenance(question.provenance)
   };
 }
@@ -115,6 +163,7 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
   const contentVersion = positiveVersion(input.contentVersion, "contentVersion");
   const totalMarks = optionalNonNegative(input.totalMarks, "totalMarks");
   const parts = normalizeParts(input.parts);
+  const markSchemeCriteria = normalizeMarkSchemeCriteria(input.markSchemeCriteria, parts);
   const contentHistory = (Array.isArray(input.contentHistory) ? input.contentHistory : [])
     .map((snapshot, index) => {
       if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
@@ -134,6 +183,10 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
         markScheme: text(snapshot.markScheme),
         totalMarks: optionalNonNegative(snapshot.totalMarks, "contentHistory[" + index + "].totalMarks"),
         parts: normalizeParts(snapshot.parts, "contentHistory[" + index + "].parts", { historical: true }),
+        markSchemeCriteria: normalizeMarkSchemeCriteria(
+          snapshot.markSchemeCriteria, normalizeParts(snapshot.parts, "contentHistory[" + index + "].parts", { historical: true }),
+          "contentHistory[" + index + "].markSchemeCriteria"
+        ),
         provenance: normalizeProvenance(snapshot.provenance)
       };
     });
@@ -168,6 +221,7 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
     markScheme: text(input.markScheme),
     totalMarks,
     parts,
+    markSchemeCriteria,
     context: {
       subjectId: text(context.subjectId).trim(),
       qualification: text(context.qualification).trim(),
@@ -213,7 +267,18 @@ export function examQuestionContentSignature(question) {
       prompt: text(part?.prompt),
       marks: part?.marks == null ? null : Number(part.marks),
       markScheme: text(part?.markScheme)
-    }))
+    })),
+    markSchemeCriteria: (Array.isArray(question?.markSchemeCriteria) ? question.markSchemeCriteria : [])
+      .map((criterion) => ({
+        id: text(criterion?.id),
+        text: text(criterion?.text),
+        marks: criterion?.marks == null ? null : Number(criterion.marks),
+        partId: text(criterion?.partId),
+        category: text(criterion?.category),
+        groupId: text(criterion?.groupId),
+        groupType: text(criterion?.groupType || "independent"),
+        ruleText: text(criterion?.ruleText)
+      }))
   });
 }
 

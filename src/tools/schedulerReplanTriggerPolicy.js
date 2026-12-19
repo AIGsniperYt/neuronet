@@ -1,13 +1,14 @@
 // Classify durable source changes that can make a saved Scheduler plan stale.
-export const SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION = 1;
+export const SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION = 2;
 
 const STORE_REASONS = Object.freeze({
   learningSessions: "A learning session changed or produced a new outcome.",
   learningEvidence: "New Memory learning evidence was recorded.",
   examQuestionAttempts: "A new exam-question attempt or mark was recorded.",
   examQuestions: "Exam-question content or scope changed.",
-  learningTargets: "A learning target changed.",
-  learningTargetLinks: "A learning-target association changed.",
+  assessments: "An assessment date, status or Topic mapping changed.",
+  topics: "Topic priority, weakness or ownership changed.",
+  topicRevisionEvents: "A Topic revision was recorded.",
   learnerProfiles: "Availability or learner settings changed.",
   subjects: "Subject organisation or identity changed.",
   tasks: "A Todo task, checklist or deadline changed.",
@@ -31,7 +32,10 @@ const STORE_BY_CHANGE_TYPE = Object.freeze({
   "upsert-tag": "tags", "delete-tag": "tags",
   "upsert-task": "tasks", "bulk-upsert-task": "tasks", "delete-task": "tasks",
   "upsert-commitment": "commitments", "bulk-upsert-commitment": "commitments", "delete-commitment": "commitments",
-  "upsert-journal": "journals", "bulk-upsert-journal": "journals", "delete-journal": "journals"
+  "upsert-journal": "journals", "bulk-upsert-journal": "journals", "delete-journal": "journals",
+  "upsert-assessment": "assessments", "bulk-upsert-assessment": "assessments", "delete-assessment": "assessments",
+  "upsert-topic": "topics", "bulk-upsert-topic": "topics", "delete-topic": "topics",
+  "upsert-topic-revision-event": "topicRevisionEvents", "bulk-upsert-topic-revision-event": "topicRevisionEvents", "delete-topic-revision-event": "topicRevisionEvents"
 });
 
 const SUPPORTED_CHANGE_TYPES = new Set([
@@ -43,8 +47,9 @@ const SUPPORTED_CHANGE_TYPES = new Set([
   "upsert-learning-evidence", "bulk-upsert-learning-evidence",
   "upsert-exam-question", "bulk-upsert-exam-question", "delete-exam-question",
   "upsert-exam-question-attempt", "bulk-upsert-exam-question-attempt",
-  "upsert-learning-target", "bulk-upsert-learning-target", "delete-learning-target",
-  "upsert-learning-target-link", "bulk-upsert-learning-target-link", "delete-learning-target-link",
+  "upsert-assessment", "bulk-upsert-assessment", "delete-assessment",
+  "upsert-topic", "bulk-upsert-topic", "delete-topic",
+  "upsert-topic-revision-event", "bulk-upsert-topic-revision-event", "delete-topic-revision-event",
   "upsert-card", "bulk-upsert-card", "delete-card",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
   "upsert-cue", "bulk-upsert-cue", "delete-cue",

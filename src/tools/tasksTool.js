@@ -8,7 +8,8 @@ import {
   groupTasks,
   taskBucket,
   toDateKey,
-  normalizeTaskImportance
+  normalizeTaskImportance,
+  normalizeEssentialOverride
 } from "./tasksModel.js";
 import {
   addTaskChecklistItem,
@@ -440,6 +441,19 @@ export async function initTasksTool(deps, context = {}) {
     }).join("");
   }
 
+  function taskEssentialOverrideOptions(value) {
+    const current = normalizeEssentialOverride(value) || "";
+    return [
+      ["", "Automatic"],
+      ["essential", "Always essential"],
+      ["discretionary", "Keep discretionary"]
+    ].map(([raw, label]) => {
+      const selected = raw === current;
+      return '<option value="' + raw + '"' + (selected ? " selected" : "") + '>' +
+        escapeHtml(label) + '</option>';
+    }).join("");
+  }
+
   function renderTask(task, todayKey) {
     if (state.editingTaskId === task.id) {
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
@@ -449,9 +463,11 @@ export async function initTasksTool(deps, context = {}) {
             <input class="tasks-field" name="dueDate" type="date" value="${escapeHtml(task.dueDate || "")}" aria-label="Due date">
             <select class="tasks-field" name="importance" aria-label="Task importance">${taskImportanceOptions(task.importance)}</select>
             <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(task.subject)}</select>
+            <select class="tasks-field" name="essentialOverride" aria-label="Scheduler workload override">${taskEssentialOverrideOptions(task.essentialOverride)}</select>
             <button type="submit" class="tasks-add-btn">Save</button>
             <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
           </div>
+          <small class="task-edit-hint">Automatic follows the normal policy. Overrides affect the Scheduler's essential-work floor, not the task's duration or completion state.</small>
         </form>
       </article>`;
     }
@@ -464,6 +480,8 @@ export async function initTasksTool(deps, context = {}) {
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
       importance == null ? "" : `<span class="task-chip">Importance ${importance}/5</span>`,
+      normalizeEssentialOverride(task.essentialOverride) === "essential" ? `<span class="task-chip">Essential override</span>` : "",
+      normalizeEssentialOverride(task.essentialOverride) === "discretionary" ? `<span class="task-chip">Discretionary override</span>` : "",
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
     ].filter(Boolean).join("");
 
@@ -968,6 +986,7 @@ export async function initTasksTool(deps, context = {}) {
         title,
         dueDate: String(data.get("dueDate") || ""),
         importance: normalizeTaskImportance(data.get("importance")),
+        essentialOverride: normalizeEssentialOverride(data.get("essentialOverride")),
         subject,
         subjectId: record?.id || ""
       });

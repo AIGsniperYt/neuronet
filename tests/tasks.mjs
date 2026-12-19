@@ -6,7 +6,8 @@ import {
   groupTasks,
   taskBucket,
   toDateKey,
-  normalizeTaskImportance
+  normalizeTaskImportance,
+  normalizeEssentialOverride
 } from "../src/tools/tasksModel.js";
 
 let passed = 0;
@@ -45,6 +46,13 @@ eq("fractional importance is rejected", normalizeTaskImportance(3.5), null);
 eq("non-numeric importance is rejected", normalizeTaskImportance("urgent"), null);
 eq("boolean values are not coerced into importance", normalizeTaskImportance(true), null);
 eq("padded numeric choice is normalised", normalizeTaskImportance(" 5 "), 5);
+eq("blank essential override stays automatic", normalizeEssentialOverride(""), null);
+eq("essential override is retained", normalizeEssentialOverride("essential"), "essential");
+eq("discretionary override is retained", normalizeEssentialOverride("discretionary"), "discretionary");
+eq("legacy true override normalises to essential", normalizeEssentialOverride(true), "essential");
+eq("legacy false override normalises to discretionary", normalizeEssentialOverride(false), "discretionary");
+eq("unknown override stays automatic", normalizeEssentialOverride("maybe"), null);
+
 
 // ---- Buckets ---------------------------------------------------------------
 eq("past date is overdue", taskBucket(tasks[3], today), "overdue");

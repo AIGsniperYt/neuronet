@@ -1,4 +1,11 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
+import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
+import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
+import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
+import {
+  DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
+  MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
+} from "./memoryCandidatePolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
 import { estimateCardsMs } from "./sessionEta.js";
 import {
@@ -11,8 +18,13 @@ import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
 import { collectSchedulerRevisionReservations, findSchedulerRevisionSequenceConflicts } from "./schedulerRevisionReservationPolicy.js";
-import { classifySchedulerReplanTrigger, consumeExpectedSchedulerSessionSave, isSchedulerRemoteSourceRefresh } from "./schedulerReplanTriggerPolicy.js";
-import { createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
+import {
+  SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
+  classifySchedulerReplanTrigger,
+  consumeExpectedSchedulerSessionSave,
+  isSchedulerRemoteSourceRefresh
+} from "./schedulerReplanTriggerPolicy.js";
+import { SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { diffSchedulerPlanRevisions } from "./schedulerRevisionDiffPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
@@ -28,8 +40,6 @@ import {
   createSchedulerPlanRevisionManifest
 } from "./schedulerHorizonPlanningPolicy.js";
 import { appendTaskSuggestionResponseEvent } from "./taskSuggestionResponseModel.js";
-import { projectLearningTargetEvidence } from "./learningTargetEvidence.js";
-import { assessLearningTargetLifecycle } from "./learningTargetLifecyclePolicy.js";
 import {
   createLearningSession,
   startLearningSession,
@@ -49,6 +59,9 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
   const mindmap = snapshot.mindmap || {};
   const count = (rows, key, value) => rows.filter((row) => row[key] === value).length;
   const todoEssentialWorkload = projectTodoEssentialWorkCandidates(tasks);
+  const todoEssentialCount = todoEssentialWorkload.candidates.filter(
+    (candidate) => candidate.essentialOverride !== "discretionary"
+  ).length;
   const commitmentWorkload = projectCommitmentWorkload({
     occurrences,
     todayKey: snapshot.commitments?.startDateKey || snapshot.todo?.todayKey
@@ -64,8 +77,8 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
       unscheduledCount: count(tasks, "dueState", "unscheduled"),
       unknownDateCount: count(tasks, "dueState", "unknown-date"),
       excludedCount: snapshot.todo?.exclusions?.length || 0,
-      essentialWorkloadCandidateCount: todoEssentialWorkload.candidateCount,
-      contributesToEssentialWorkloadFloor: todoEssentialWorkload.candidateCount > 0,
+      essentialWorkloadCandidateCount: todoEssentialCount,
+      contributesToEssentialWorkloadFloor: todoEssentialCount > 0,
       affectsLearningCandidateOrdering: false,
       affectsTimedPlacement: false
     },
@@ -104,42 +117,14 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
   };
 }
 
-function summarizeTargetPriorityAction(action) {
-  if (!action) return null;
-  return {
-    candidateId: action.candidateId,
-    practiceItem: { ...action.practiceItem },
-    activity: action.activity,
-    fit: action.fit,
-    fitReason: action.fitReason,
-    fitRank: action.fitRank,
-    linkedDimensions: [...action.linkedDimensions],
-    lifecycleStage: action.lifecycleStage ?? null,
-    lifecycleDimensionStages: { ...(action.lifecycleDimensionStages || {}) },
-    reactivationRecommended: action.reactivationRecommended === true,
-    reactivationReasons: (action.reactivationReasons || []).map((reason) => ({ ...reason })),
-    associations: (action.associations || []).map((association) => ({
-      id: association.id,
-      relationship: association.relationship,
-      dimension: association.dimension ?? null,
-      practiceItem: association.practiceItem ? { ...association.practiceItem } : null,
-      provenance: association.provenance || "unknown"
-    })),
-    linkIds: [...action.linkIds],
-    dueAt: action.dueAt ?? null,
-    isDue: action.isDue === true,
-    futureObligation: action.futureObligation === true,
-    userSelected: action.userSelected === true,
-    sourceSelectionReason: action.sourceSelectionReason ?? null,
-    sourcePriorityScore: Number.isFinite(action.sourcePriorityScore)
-      ? action.sourcePriorityScore
-      : null
-  };
-}
-
 export async function initSchedulerTool(deps = {}, context = {}) {
   const {
     getSubjects,
+    getAllTopics,
+    saveTopic,
+    archiveTopic,
+    getAllTopicRevisionEvents,
+    recordTopicRevision,
     getDueCardsForDeck,
     getDueAnalysisNodesForSubject,
     getAllCards,
@@ -160,8 +145,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getAllLearningSessions,
     getAllSchedulerPlanRevisions,
     saveSchedulerPlanRevision,
-    getAllLearningTargets,
-    getAllPracticeTargetLinks,
+    getAllAssessments,
+    saveAssessment: saveAssessmentRecord,
     saveLearningSession,
     getLearnerProfile,
     saveLearnerProfile,
@@ -177,17 +162,37 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   const $ = (id) => root.querySelector("#" + id);
   const el = {
     subject: $("schedulerSubject"),
+    topicSubject: $("schedulerSubject"),
+    topicTitle: $("schedulerTopicTitle"),
+    topicWeakness: $("schedulerTopicWeakness"),
+    topicAdd: $("schedulerTopicAdd"),
+    topicList: $("schedulerTopicList"),
+    topicRecommendations: $("schedulerTopicRecommendations"),
+    topicFilterSearch: $("schedulerTopicFilterSearch"),
+    specificationFilterSearch: $("schedulerSpecificationFilterSearch"),
     activities: $("schedulerActivities"),
     examMode: $("schedulerExamMode"),
     topicIds: $("schedulerTopicIds"),
     specificationRefs: $("schedulerSpecificationRefs"),
+    specificationRefsCustom: $("schedulerSpecificationRefsCustom"),
     paperId: $("schedulerPaperId"),
+    paperIdCustom: $("schedulerPaperIdCustom"),
     available: $("schedulerAvailable"),
     target: $("schedulerTarget"),
+    readiness: $("schedulerReadiness"),
+    assessmentTitle: $("schedulerAssessmentTitle"),
+    assessmentDate: $("schedulerAssessmentDate"),
+    assessmentTopics: $("schedulerAssessmentTopics"),
+    assessmentNotes: $("schedulerAssessmentNotes"),
+    assessmentSave: $("schedulerAssessmentSave"),
+    assessmentCancelEdit: $("schedulerAssessmentCancelEdit"),
+    assessmentList: $("schedulerAssessmentList"),
     breakAfter: $("schedulerBreakAfter"),
     breakLength: $("schedulerBreakLength"),
     includeStretch: $("schedulerIncludeStretch"),
     availabilityTimeZone: $("schedulerAvailabilityTimeZone"),
+    availabilityTimeZoneSummary: $("schedulerAvailabilityTimeZoneSummary"),
+    manualTimeZoneDetails: $("schedulerManualTimeZone"),
     availabilitySaveTimeZone: $("schedulerAvailabilitySaveTimeZone"),
     availabilityWeekday: $("schedulerAvailabilityWeekday"),
     availabilityWindowDisambiguation: $("schedulerAvailabilityWindowDisambiguation"),
@@ -222,6 +227,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   const state = {
     subjects: [],
+    topics: [],
+    topicRevisionEvents: [],
     cards: [],
     nodes: [],
     decks: [],
@@ -235,8 +242,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     questions: [],
     questionAttempts: [],
     memoryEvidence: [],
-    learningTargets: [],
-    learningTargetLinks: [],
+    assessments: [],
+    editingAssessmentId: null,
     sessions: [],
     planRevisions: [],
     retentionCalibrationStates: new Map(),
@@ -270,6 +277,42 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     .map((part) => part.trim())
     .filter(Boolean);
 
+  function selectedFilterValues(container) {
+    return Array.from(container?.querySelectorAll('input[type="checkbox"]:checked') || [])
+      .map((input) => String(input.value || "").trim())
+      .filter(Boolean);
+  }
+
+  function renderFilterOptions(container, records, selectedValues, emptyMessage) {
+    if (!container) return;
+    const selected = new Set(selectedValues || []);
+    if (!records.length) {
+      container.innerHTML = '<p class="scheduler-empty">' + escapeHtml(emptyMessage) + '</p>';
+      return;
+    }
+
+    container.innerHTML = records.map((record) => {
+      const id = String(record.id || "");
+      const label = String(record.label || id);
+      return '<label class="scheduler-filter-option" data-filter-option data-filter-text="' +
+        escapeHtml(label.toLocaleLowerCase()) + '">' +
+        '<input type="checkbox" value="' + escapeHtml(id) + '"' +
+        (selected.has(id) ? " checked" : "") + '>' +
+        '<span>' + escapeHtml(label) + '</span></label>';
+    }).join("");
+  }
+
+  function applyFilterSearch(container, searchInput) {
+    const query = String(searchInput?.value || "").trim().toLocaleLowerCase();
+    for (const row of container?.querySelectorAll("[data-filter-option]") || []) {
+      row.hidden = Boolean(query) && !String(row.dataset.filterText || "").includes(query);
+    }
+  }
+
+  const selectedValues = (select) => select
+    ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
+    : [];
+
   const weekdayLabels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   function defaultSchedulerAvailability() {
     let timeZone = "UTC";
@@ -285,7 +328,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function renderSchedulerAvailability() {
     const settings = state.schedulerAvailability || defaultSchedulerAvailability();
+    let deviceTimeZone = "UTC";
+    try {
+      deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch {}
     if (el.availabilityTimeZone) el.availabilityTimeZone.value = settings.timeZone;
+    if (el.availabilityTimeZoneSummary) {
+      el.availabilityTimeZoneSummary.textContent = settings.timeZone === deviceTimeZone
+        ? "Using your device time zone: " + deviceTimeZone + "."
+        : "Using your saved custom time zone: " + settings.timeZone + ".";
+    }
+    if (el.manualTimeZoneDetails) el.manualTimeZoneDetails.open = settings.timeZone !== deviceTimeZone;
     const todayKey = schedulerLocalDateKeyAt(Date.now(), settings.timeZone);
     if (el.fixedEventDate && !el.fixedEventDate.value) el.fixedEventDate.value = todayKey;
     const resolution = buildSchedulerAvailabilitySnapshot({
@@ -484,8 +537,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
     const isReplan = state.pendingReplanTriggers.length > 0;
     setStatus(isReplan
-      ? "Refreshing source evidence and preparing a new immutable plan revision…"
-      : "Refreshing source evidence and preparing today's learning plan…");
+      ? "Refreshing source evidence and updating focused practice sessions…"
+      : "Refreshing source evidence and preparing the requested focused sessions…");
     try {
       // Reload canonical records first: a plan requested after new evidence,
       // changed deadlines or availability must use the latest persisted data.
@@ -584,6 +637,106 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return state.subjects.find((subject) => subject.id === id) || null;
   }
 
+  function renderTopicPanel() {
+    if (el.topicRecommendations) {
+      const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+        now: Date.now(),
+        limit: 5,
+        assessments: state.assessments,
+        memoryEvidence: state.memoryEvidence,
+        examEvidence: state.questionAttempts,
+        todayDateKey: toDateKey(Date.now())
+      });
+      el.topicRecommendations.innerHTML = recommendations.length
+        ? recommendations.map((item) => {
+          const subject = state.subjects.find((record) => record.id === item.subjectId);
+          return '<div class="scheduler-topic-recommendation"><span><strong>' +
+            escapeHtml(item.title) + '</strong><small>' +
+            escapeHtml(subject?.name || "Subject") + ' · ' + escapeHtml(item.reason) +
+            '</small></span><button type="button" class="scheduler-btn subtle" data-action="record-topic-revision" data-topic-id="' +
+            escapeHtml(item.topicId) + '">Revised</button></div>';
+        }).join("")
+        : '<div class="scheduler-empty">Add topics to start building a rolling revision history.</div>';
+    }
+    if (!el.topicSubject || !el.topicList) return;
+    const selectedId = String(el.topicSubject.value || "");
+    const subjectTopics = state.topics.filter((topic) =>
+      topic.subjectId === selectedId && topic.status !== "archived"
+    );
+    const topicEvidenceById = new Map(
+      summarizeTopicEvidence(state.topics, state.memoryEvidence, state.questionAttempts)
+        .map((item) => [item.topicId, item])
+    );
+    const latestByTopic = new Map();
+    for (const event of state.topicRevisionEvents) {
+      const previous = latestByTopic.get(event.topicId);
+      if (!previous || Number(event.occurredAt) > Number(previous.occurredAt)) {
+        latestByTopic.set(event.topicId, event);
+      }
+    }
+    el.topicList.innerHTML = subjectTopics.length ? subjectTopics.map((topic) => {
+      const latest = latestByTopic.get(topic.id);
+      const last = latest ? new Date(Number(latest.occurredAt)).toLocaleDateString() : "Not recorded yet";
+      const topicEvents = state.topicRevisionEvents.filter((event) => event.topicId === topic.id);
+      const count = topicEvents.length;
+      const days = new Set(topicEvents.map((event) =>
+        new Date(Number(event.occurredAt)).toLocaleDateString()
+      )).size;
+      const evidence = topicEvidenceById.get(topic.id);
+      const evidenceParts = [];
+      if (evidence?.memoryReviewCount) evidenceParts.push(evidence.memoryReviewCount + ' Memory retrieval(s)');
+      if (evidence?.examAttemptCount) evidenceParts.push(evidence.examAttemptCount + ' exam attempt(s)');
+      const evidenceLabel = evidenceParts.length
+        ? ' · Practice evidence: ' + evidenceParts.join(' · ') + ' (not a mastery rating)'
+        : '';
+      return '<article class="scheduler-topic-row"><div><strong>' + escapeHtml(topic.title) +
+        '</strong><small>' + escapeHtml(last) + ' · ' + count + ' self-reported revision session(s) across ' + days + ' day(s)' + evidenceLabel + ' · Priority ' +
+        Number(topic.priority || 3) + '/5' + (topic.weakness ? ' · Weak area' : '') +
+        '</small></div><div class="scheduler-actions">' +
+        '<button type="button" class="scheduler-btn primary" data-action="record-topic-revision" data-topic-id="' +
+        escapeHtml(topic.id) + '">I\'ve revised this today</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="toggle-topic-weakness" data-topic-id="' +
+        escapeHtml(topic.id) + '">' + (topic.weakness ? 'Clear weak flag' : 'Flag weak') + '</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="topic-priority-up" data-topic-id="' +
+        escapeHtml(topic.id) + '">More</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="topic-priority-down" data-topic-id="' +
+        escapeHtml(topic.id) + '">Less</button>' +
+        '<button type="button" class="scheduler-btn subtle" data-action="archive-topic" data-topic-id="' +
+        escapeHtml(topic.id) + '">Archive</button></div></article>';
+    }).join("") : '<div class="scheduler-empty">No topics yet. Add one above; you can record revision without creating flashcards or exam questions.</div>';
+
+  }
+
+
+  async function addTopicFromForm() {
+    const title = String(el.topicTitle?.value || "").trim();
+    const subjectId = String(el.topicSubject?.value || "");
+    if (!subjectId || !title) {
+      setStatus("Choose a subject and enter a topic name.", true);
+      return;
+    }
+    const topic = await saveTopic({
+      subjectId,
+      title,
+      weakness: Boolean(el.topicWeakness?.checked),
+      priority: el.topicWeakness?.checked ? 4 : 3
+    });
+    state.topics = await getAllTopics();
+    if (el.topicTitle) el.topicTitle.value = "";
+    if (el.topicWeakness) el.topicWeakness.checked = false;
+    renderPlanningFilters();
+    renderTopicPanel();
+    renderAssessmentCalendar();
+    setStatus('Added "' + topic.title + '" to your topics.');
+  }
+
+  async function recordTopicRevisionFromAction(topicId) {
+    const event = await recordTopicRevision(topicId);
+    state.topicRevisionEvents = [...state.topicRevisionEvents, event];
+    renderTopicPanel();
+    setStatus("Revision recorded. This confirms activity, not mastery.");
+  }
+
   function renderSubjects() {
     if (!el.subject) return;
     el.subject.innerHTML = [
@@ -595,6 +748,186 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       )
     ].join("");
     el.subject.value = state.selectedSubjectId;
+    renderPlanningFilters();
+  }
+
+  function renderPlanningFilters() {
+    const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
+    const selectedTopicIds = selectedFilterValues(el.topicIds);
+    const selectedSpecificationRefs = selectedFilterValues(el.specificationRefs);
+    const selectedPaperId = String(el.paperId?.value || "");
+
+    if (!subjectId) {
+      renderFilterOptions(el.topicIds, [], [], "Choose a subject above to see its Topics.");
+      renderFilterOptions(el.specificationRefs, [], [], "Choose a subject above to see available references.");
+      if (el.paperId) el.paperId.innerHTML = '<option value="">Any available paper</option>';
+      return;
+    }
+
+    const subjectTopics = state.topics.filter((topic) =>
+      String(topic.subjectId) === subjectId && topic.status !== "archived"
+    );
+    const subjectQuestions = state.questions.filter((question) =>
+      String(question.context?.subjectId || "") === subjectId && question.status !== "archived"
+    );
+
+    const topicOptions = subjectTopics
+      .map((topic) => ({ id: topic.id, label: topic.title || topic.id }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+    renderFilterOptions(
+      el.topicIds,
+      topicOptions,
+      selectedTopicIds.filter((id) => subjectTopics.some((topic) => String(topic.id) === id)),
+      "No active Topics are available for this subject. Add Topics above to use Topic-scoped exam practice."
+    );
+
+    const references = [...new Set(subjectQuestions.flatMap((question) =>
+      (question.context?.specificationRefs || [])
+        .map((value) => String(value).trim())
+        .filter(Boolean)
+    ))].sort((left, right) => left.localeCompare(right));
+    renderFilterOptions(
+      el.specificationRefs,
+      references.map((id) => ({ id, label: id })),
+      selectedSpecificationRefs.filter((id) => references.includes(id)),
+      "No specification references have been recorded for this subject."
+    );
+
+    if (el.paperId) {
+      const papers = new Map();
+      for (const question of subjectQuestions) {
+        const context = question.context || {};
+        const id = String(context.paperId || "").trim();
+        if (!id) continue;
+        const label = [
+          context.paperYear,
+          context.paperSeries,
+          context.paperNumber ? "Paper " + context.paperNumber : "",
+          id
+        ].map((part) => String(part || "").trim()).filter(Boolean).join(" · ");
+        if (!papers.has(id)) papers.set(id, label);
+      }
+
+      el.paperId.innerHTML = '<option value="">Any available paper</option>' +
+        [...papers].sort((left, right) => left[1].localeCompare(right[1])).map(([id, label]) =>
+          '<option value="' + escapeHtml(id) + '">' + escapeHtml(label) + '</option>'
+        ).join("");
+      el.paperId.value = papers.has(selectedPaperId) ? selectedPaperId : "";
+    }
+
+    applyFilterSearch(el.topicIds, el.topicFilterSearch);
+    applyFilterSearch(el.specificationRefs, el.specificationFilterSearch);
+  }
+
+  function renderAssessmentCalendar() {
+    if (!el.assessmentList) return;
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    const editing = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
+    const selectedTopicIds = new Set(editing
+      ? (editing.topicIds || [])
+      : [...(el.assessmentTopics?.selectedOptions || [])].map((option) => option.value));
+    const topics = subject
+      ? state.topics.filter((topic) =>
+          String(topic.subjectId) === String(subject.id)
+        ).sort((left, right) => String(left.title).localeCompare(String(right.title)))
+      : [];
+    if (el.assessmentTopics) {
+      el.assessmentTopics.innerHTML = topics.length
+        ? topics.map((topic) =>
+            '<option value="' + escapeHtml(topic.id) + '"' +
+            (selectedTopicIds.has(String(topic.id)) ? " selected" : "") +
+            (topic.status === "archived" ? " disabled" : "") + ">" +
+            escapeHtml((topic.title || topic.id) + (topic.status === "archived" ? " (archived)" : "")) + "</option>"
+          ).join("")
+        : '<option value="" disabled>Add active Topics above; archived mappings remain preserved</option>';
+      el.assessmentTopics.disabled = !subject || !topics.length;
+    }
+    if (el.assessmentSave) {
+      el.assessmentSave.disabled = !subject;
+      el.assessmentSave.textContent = editing ? "Update assessment" : "Save assessment";
+    }
+    if (el.assessmentCancelEdit) el.assessmentCancelEdit.hidden = !editing;
+    if (!subject) {
+      el.assessmentList.innerHTML = '<div class="scheduler-empty">Choose a subject to view or add assessments.</div>';
+      return;
+    }
+    const records = state.assessments.filter((record) => String(record.subjectId) === String(subject.id));
+    if (!records.length) {
+      el.assessmentList.innerHTML = '<div class="scheduler-empty">No assessments recorded for this subject yet.</div>';
+      return;
+    }
+    el.assessmentList.innerHTML = records.map((record) => {
+      const mapped = (record.topicIds || []).map((id) =>
+        state.topics.find((topic) => String(topic.id) === String(id))?.title || id
+      );
+      const status = record.status === "active" ? "Active" :
+        record.status === "completed" ? "Completed" : "Cancelled";
+      const actions = [
+        '<button type="button" class="scheduler-btn subtle" data-assessment-action="edit" data-assessment-id="' + escapeHtml(record.id) + '">Edit</button>',
+        ...(record.status === "active" ? [
+          '<button type="button" class="scheduler-btn subtle" data-assessment-action="complete" data-assessment-id="' + escapeHtml(record.id) + '">Mark completed</button>',
+          '<button type="button" class="scheduler-btn subtle" data-assessment-action="cancel" data-assessment-id="' + escapeHtml(record.id) + '">Cancel</button>'
+        ] : [])
+      ].join("");
+      return '<article class="scheduler-session-card">' +
+        '<div class="scheduler-session-head"><strong>' + escapeHtml(record.assessmentDate) +
+        ' · ' + escapeHtml(record.title) + '</strong><span>' + status + '</span></div>' +
+        '<div class="scheduler-assessment-meta">' +
+        (mapped.length
+          ? "Topics assessed: " + escapeHtml(mapped.join(", "))
+          : "No Topics mapped — date is recorded, but topic-specific urgency is not applied.") +
+        '</div><div class="scheduler-actions">' + actions + '</div></article>';
+    }).join("");
+  }
+
+  async function saveAssessmentFromCalendar() {
+    const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
+    if (!subject) throw new Error("Choose a subject before adding an assessment.");
+    const title = String(el.assessmentTitle?.value || "").trim();
+    const assessmentDate = String(el.assessmentDate?.value || "").trim();
+    if (!title) throw new Error("Enter an assessment title.");
+    if (!assessmentDate) throw new Error("Choose a confirmed assessment date.");
+    if (typeof saveAssessmentRecord !== "function") throw new Error("Assessment storage is unavailable.");
+    const previous = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
+    const id = previous?.id || "assessment-" + crypto.randomUUID();
+    const now = Date.now();
+    const topicIds = [...(el.assessmentTopics?.selectedOptions || [])]
+      .map((option) => String(option.value || "").trim()).filter(Boolean);
+    await saveAssessmentRecord({
+      ...(previous || {}),
+      id,
+      subjectId: subject.id,
+      title,
+      assessmentDate,
+      status: previous?.status || "active",
+      topicIds,
+      notes: String(el.assessmentNotes?.value || ""),
+      provenance: previous?.provenance || {
+        sourceType: "learner-confirmed",
+        sourceId: "learner-confirmed:" + id,
+        confirmed: true,
+        confirmedAt: now
+      }
+    });
+    state.editingAssessmentId = null;
+    if (el.assessmentTitle) el.assessmentTitle.value = "";
+    if (el.assessmentDate) el.assessmentDate.value = "";
+    if (el.assessmentNotes) el.assessmentNotes.value = "";
+    if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
+    state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
+    renderAssessmentCalendar();
+    renderTopicPanel();
+    setStatus("Assessment saved. Its confirmed date and mapped Topics can inform revision priority.");
+  }
+
+  async function updateAssessmentStatus(record, status) {
+    if (typeof saveAssessmentRecord !== "function") throw new Error("Assessment storage is unavailable.");
+    await saveAssessmentRecord({ ...record, status });
+    state.assessments = typeof getAllAssessments === "function" ? await getAllAssessments() : state.assessments;
+    renderAssessmentCalendar();
+    renderTopicPanel();
+    setStatus(status === "completed" ? "Assessment marked completed; its urgency contribution is removed." :
+      "Assessment cancelled; its urgency contribution is removed.");
   }
 
   function questionDurationEstimates(subjectId) {
@@ -636,11 +969,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   async function loadData() {
     const [
-      subjects, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
-      questions, questionAttempts, memoryEvidence, sessions, planRevisions, learningTargets, learningTargetLinks,
+      subjects, topics, topicRevisionEvents, cards, nodes, decks, heaps, tags, quotes, cues, tasks, commitments, timerHistory,
+      questions, questionAttempts, memoryEvidence, sessions, planRevisions, assessments,
       learnerProfile
     ] = await Promise.all([
       getSubjects(),
+      typeof getAllTopics === "function" ? getAllTopics() : Promise.resolve([]),
+      typeof getAllTopicRevisionEvents === "function" ? getAllTopicRevisionEvents() : Promise.resolve([]),
       getAllCards(),
       getAllNodes(),
       typeof getAllDecks === "function" ? getAllDecks() : Promise.resolve([]),
@@ -656,11 +991,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       getAllLearningEvidence(),
       getAllLearningSessions(),
       typeof getAllSchedulerPlanRevisions === "function" ? getAllSchedulerPlanRevisions() : Promise.resolve([]),
-      getAllLearningTargets(),
-      getAllPracticeTargetLinks(),
+      typeof getAllAssessments === "function" ? getAllAssessments() : Promise.resolve([]),
       typeof getLearnerProfile === "function" ? getLearnerProfile() : Promise.resolve(null)
     ]);
     state.subjects = subjects || [];
+    state.topics = topics || [];
+    state.topicRevisionEvents = topicRevisionEvents || [];
     state.cards = cards || [];
     state.nodes = nodes || [];
     state.decks = decks || [];
@@ -674,9 +1010,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.questions = questions || [];
     state.questionAttempts = questionAttempts || [];
     state.memoryEvidence = memoryEvidence || [];
-    state.learningTargets = learningTargets || [];
-    state.learningTargetLinks = learningTargetLinks || [];
+    state.assessments = assessments || [];
     state.sessions = sessions || [];
+    if (context.sessionId && state.sessions.some((session) =>
+      String(session.id) === String(context.sessionId))) {
+      state.currentSessionId = String(context.sessionId);
+    }
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
     try {
@@ -698,6 +1037,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
+    renderTopicPanel();
+    renderPlanningFilters();
+    renderAssessmentCalendar();
     renderSchedulerAvailability();
     if (el.availabilityWeekday && !el.availabilityWeekday.value) {
       el.availabilityWeekday.value = String(new Date().getDay());
@@ -777,10 +1119,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         repairResolvedAt: null
       }))
     })).filter((session) => session.id && session.items.length);
+    const subjectTopics = scoped(state.topics);
+    const subjectTopicIds = new Set(subjectTopics.map((topic) => String(topic.id)));
+    const subjectTopicRevisionEvents = (state.topicRevisionEvents || []).filter((event) =>
+      subjectTopicIds.has(String(event?.topicId || ""))
+    );
     const subjectQuestions = scoped(state.questions);
     const subjectQuestionIds = new Set(subjectQuestions.map((question) => String(question.id)));
-    const subjectTargets = scoped(state.learningTargets);
-    const subjectTargetIds = new Set(subjectTargets.map((target) => String(target.id)));
     const subjectSessionsById = new Set(subjectSessions.map((session) => String(session.id)));
     const deckIds = new Set(scoped(state.decks).map((deck) => String(deck.id)));
     const availability = state.schedulerAvailability || defaultSchedulerAvailability();
@@ -825,10 +1170,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       if (evidence?.sessionId) return subjectSessionsById.has(String(evidence.sessionId));
       return sourceBelongsToSubject(evidence, subject);
     });
-    const links = (state.learningTargetLinks || []).filter((link) =>
-      subjectTargetIds.has(String(link?.targetId || "")) ||
-      sourceBelongsToSubject(link, subject)
-    );
     const timerHistory = Array.isArray(state.timerHistory)
       ? state.timerHistory
       : state.timerHistory ? [state.timerHistory] : [];
@@ -841,8 +1182,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         learningEvidence,
         examQuestionAttempts: questionAttempts,
         examQuestions: subjectQuestions,
-        learningTargets: subjectTargets,
-        learningTargetLinks: links,
+        topics: subjectTopics,
+        topicRevisionEvents: subjectTopicRevisionEvents,
+        assessments: scoped(state.assessments),
         learnerProfiles: profileWatermark,
         subjects: [subject],
         decks: scoped(state.decks),
@@ -953,7 +1295,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // notifications from re-opening a prompt after a successful rebuild,
     // while retaining any source change that arrived during the build.
     state.pendingReplanTriggers = state.pendingReplanTriggers.filter((trigger) =>
-      changedStores.has(trigger.store)
+      trigger.store === "scheduler-input" || changedStores.has(trigger.store)
     );
     renderReplanNotice();
   }
@@ -1012,17 +1354,25 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   function renderDecisionTrace(item) {
     const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons :
       Array.isArray(item?.reasons) ? item.reasons : [];
+    const factors = normalizeSchedulerDecisionFactors(reasons);
     const inputs = item?.decisionInputs;
-    if (!reasons.length && !inputs) return "";
-    const rows = reasons.map((reason) =>
-      '<div class="scheduler-note"><strong>' + escapeHtml(reason.label || reason.code || "Factor") +
-      "</strong> · contribution " +
-      escapeHtml(reason.contribution == null ? "not quantified" : Number(reason.contribution).toFixed(4)) +
-      (reason.rawContribution == null ? "" : " · raw " + escapeHtml(Number(reason.rawContribution).toFixed(4))) +
-      "</div>"
-    ).join("");
+    if (!factors.length && !inputs) return "";
+    const rows = factors.length
+      ? '<details class="scheduler-note"><summary>Why NeuroNet selected this</summary>' +
+        '<div class="scheduler-decision-table-wrap"><table class="scheduler-decision-table">' +
+        '<thead><tr><th>Factor</th><th>Effect</th><th>Contribution</th></tr></thead><tbody>' +
+        factors.map((factor) =>
+          '<tr><th scope="row">' + escapeHtml(factor.label) + '</th><td>' +
+          escapeHtml(factor.effect) + '</td><td>' +
+          escapeHtml(factor.contribution === null ? "Not quantified" : factor.contribution.toFixed(3)) +
+          (factor.rawContribution === null ? "" : '<small>Raw: ' +
+            escapeHtml(factor.rawContribution.toFixed(3)) + '</small>') +
+          '</td></tr>'
+        ).join("") +
+        '</tbody></table></div></details>'
+      : "";
     const snapshot = inputs
-      ? '<details class="scheduler-note"><summary>Inspect numerical decision trace</summary>' +
+      ? '<details class="scheduler-note"><summary>Inspect full numerical decision inputs</summary>' +
         '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:320px;overflow:auto">' +
         escapeHtml(JSON.stringify(inputs, null, 2)) + "</pre></details>"
       : "";
@@ -1204,7 +1554,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
       .slice(0, 16);
     if (!visible.length) {
-      el.saved.innerHTML = '<div class="scheduler-empty">No saved sessions yet. Build a learning plan above to prepare your next sessions.</div>';
+      el.saved.innerHTML = '<div class="scheduler-empty">No prepared sessions yet. Open focused practice controls when you want to assemble subject-specific Memory or Exam Question work.</div>';
       return;
     }
     el.saved.innerHTML = visible.map((session) => {
@@ -1262,7 +1612,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!el.planPanel || !el.planSummary || !el.planList) return;
     el.planPanel.hidden = false;
     const parts = [
-      ...(plan.planRevision ? ["plan revision #" + plan.planRevision.revisionNumber + " saved · append-only snapshot"] : []),
+      ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
@@ -1273,7 +1623,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ] : []),
       ...(plan.revisionSequenceConflicts?.length ? [
         "warning: " + plan.revisionSequenceConflicts.length +
-        " concurrent revision-number conflict(s) from another device; all immutable plans preserved"
+        " concurrent planning-record conflict(s) from another device; prior decision records were retained"
       ] : []),
       ...(plan.replanTriggers?.length ? [
         "new revision requested after: " + [...new Set(plan.replanTriggers.map((trigger) => trigger.reason))].join(" ")
@@ -1317,7 +1667,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         parts.push(
           "source context: " + sourceSummary.todo.openTaskCount + " Todo tasks · " +
           sourceSummary.todo.essentialWorkloadCandidateCount +
-          " high-importance due/overdue Todo obligation(s) in the essential check (duration unknown, not timed) · " +
+          " Todo task signal(s) assessed under the essential-work rules or a learner override (duration unknown, not timed) · " +
           sourceSummary.commitments.dueTodayUnestimatedCount + " due commitment(s) today · " +
         sourceSummary.commitments.upcomingCount + " upcoming commitment occurrence(s) in " +
         COMMITMENT_LOOKAHEAD_DAYS + " days · " +
@@ -1329,7 +1679,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (plan.candidateCounts.unestimated) parts.push(plan.candidateCounts.unestimated + " without an estimate");
     if (plan.candidateCounts.todoEssentialSignals) {
       parts.push(plan.candidateCounts.todoEssentialSignals +
-        " urgent high-importance Todo obligation(s) shown as unestimated essentials; not timed");
+        " Todo task signal(s) assessed against the essential floor; " +
+        plan.candidateCounts.todoEssentialUnestimated +
+        " remain essential but unestimated, and none are timed");
     }
     if (plan.candidateCounts.commitmentOccurrencesDueToday) {
       parts.push(plan.candidateCounts.commitmentOccurrencesDueToday +
@@ -1499,7 +1851,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         (plan.revisionSequenceConflicts?.length
           ? '<div class="scheduler-note">Concurrent device revisions share sequence numbers: '+
             escapeHtml(plan.revisionSequenceConflicts.map((item) => "#"+item.revisionNumber+
-              " ("+item.revisionIds.length+" immutable plans)").join(", "))+
+              " ("+item.revisionIds.length+" historical planning records)").join(", "))+
             '. These plans are all retained; revision IDs distinguish them.</div>'
           : "") +
         revisionRows +
@@ -1523,6 +1875,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? envelope.reasons.join(" ")
         : envelope.note || "The recommended target remains the default.";
       blocks.push(
+        '<div class="scheduler-note"><strong>Reported readiness today:</strong> ' +
+        escapeHtml(envelope.readiness) +
+        '. This informs optional stretch only; the observed capacity anchor and recommended baseline remain separate.</div>' +
         '<div class="scheduler-workload-bands" aria-label="Daily workload bands">' +
         '<article class="scheduler-workload-band' +
           (plan.selectedWorkloadBand === "essential" ? " is-selected" : "") + '">' +
@@ -1587,13 +1942,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           kind: item.kind,
           targetId: item.id.startsWith("memory:") ? item.id.slice(7) : item.id.slice(14)
         });
-        const decision = item.decisionInputs?.learningTargetPriority || null;
-        const priority = decision
-          ? (decision.mode === "operational" ? "Shared priority " : "Fallback priority ") +
-            Number(decision.score).toFixed(0)
-          : Number.isFinite(Number(item.relativePriority))
-            ? "Relative priority " + Number(item.relativePriority).toFixed(2)
-            : "Fallback priority " + Number(item.priorityScore || 0).toFixed(2);
+        const priority = Number.isFinite(Number(item.relativePriority))
+          ? "Relative priority " + Number(item.relativePriority).toFixed(2)
+          : "Priority " + Number(item.priorityScore || 0).toFixed(2);
         return '<div class="scheduler-session-item"><strong>' + escapeHtml(title) +
           '</strong><span>' + escapeHtml(item.kind) + " · ~" +
           escapeHtml(durationLabel(item.estimatedDurationMs)) + " · " +
@@ -1992,7 +2343,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const createdAt = Math.max(0, Number(obligation.createdAt) || 0);
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
-        if (attempt.target?.id !== targetId || Number(attempt.occurredAt || 0) <= createdAt) return false;
+        if (String(attempt.target?.id || "") !== String(targetId) ||
+            Number(attempt.occurredAt || 0) <= createdAt) return false;
         const outcome = attempt.outcome || {};
         const awarded = Number(outcome.awardedMarks);
         const available = Number(outcome.availableMarks);
@@ -2003,12 +2355,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             ? awarded / available
             : null;
         const confidence = Number(outcome.confidence ?? attempt.confidence);
-        return ratio !== null && ratio >= 1 &&
+        return ratio !== null && ratio >= 1 && ratio <= 1 &&
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
     return state.memoryEvidence.some((attempt) =>
-      attempt.target?.id === targetId &&
+      String(attempt.target?.id || "") === String(targetId) &&
       Number(attempt.occurredAt || 0) > createdAt &&
       attempt.outcome?.grade === "easy"
     );
@@ -2016,31 +2368,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function collectUnresolvedFutureObligations(subject, activityMode, examScope) {
     const includeMemory = activityMode !== "exam-only";
-    const lifecycleProjection = state.learningTargets.length
-      ? projectLearningTargetEvidence({
-          targets: state.learningTargets,
-          links: state.learningTargetLinks,
-          memoryEvidence: state.memoryEvidence,
-          examEvidence: state.questionAttempts
-        })
-      : null;
-    const lifecycleSnapshot = lifecycleProjection
-      ? assessLearningTargetLifecycle({
-          targets: state.learningTargets,
-          links: state.learningTargetLinks,
-          evidenceProjection: lifecycleProjection,
-          now: Date.now()
-        })
-      : null;
-    const activeReactivationTriggerIds = new Set(
-      (lifecycleSnapshot?.results || []).flatMap((profile) =>
-        (profile.reactivation?.triggers || []).map((trigger) => String(trigger.id))
-      )
-    );
     const includeExam = activityMode !== "memory-only";
     const obligationsById = new Map();
+    const satisfiedObligationKeys = new Set();
     let satisfiedCount = 0;
     let outOfScopeCount = 0;
+    const countSatisfiedObligation = (obligation, itemId) => {
+      const key = "item:" + itemId;
+      if (satisfiedObligationKeys.has(key)) return;
+      satisfiedObligationKeys.add(key);
+      satisfiedCount += 1;
+    };
 
     for (const session of state.sessions) {
       for (const obligation of session.futureObligations || []) {
@@ -2054,13 +2392,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           prefix === "memory" ? (obligation.activity || "memory") : null;
         if (!activity) continue;
 
-        if (obligation.reactivationTriggerId) {
-          if (!activeReactivationTriggerIds.has(String(obligation.reactivationTriggerId))) {
-            satisfiedCount += 1;
-            continue;
-          }
-        } else if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
-          satisfiedCount += 1;
+        if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
+          countSatisfiedObligation(obligation, itemId);
           continue;
         }
 
@@ -2104,40 +2437,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           reason: String(obligation.reason || "Unresolved work from an earlier session."),
           createdAt: Number(obligation.createdAt) || 0,
           sourceSessionId: session.id,
-          reactivationTriggerId: obligation.reactivationTriggerId ?? null,
-          reactivationObligationId: obligation.reactivationObligationId ?? null,
-          learningTargetId: obligation.learningTargetId ?? null,
-          dimension: obligation.dimension ?? null,
-          source: obligation.source ?? null,
-          practiceItem: obligation.practiceItem ? { ...obligation.practiceItem } : null,
-          sourceEvidenceReferences: Array.isArray(obligation.sourceEvidenceReferences)
-            ? JSON.parse(JSON.stringify(obligation.sourceEvidenceReferences))
-            : []
         };
-        const reactivationRecord = source.reactivationTriggerId ? {
-          id: source.reactivationObligationId || source.reactivationTriggerId,
-          targetId: source.learningTargetId,
-          triggerId: source.reactivationTriggerId,
-          dimension: source.dimension,
-          source: source.source,
-          practiceItem: source.practiceItem,
-          reason: source.reason,
-          evidenceReferences: source.sourceEvidenceReferences
-        } : null;
         if (!existing) {
           obligationsById.set(itemId, {
             ...source,
-            sourceSessionIds: [session.id],
-            reactivationObligations: reactivationRecord ? [reactivationRecord] : []
+            sourceSessionIds: [session.id]
           });
         } else {
           existing.sourceSessionIds = [...new Set([...existing.sourceSessionIds, session.id])];
-          if (reactivationRecord) {
-            const previous = existing.reactivationObligations || [];
-            existing.reactivationObligations = [...new Map(
-              [...previous, reactivationRecord].map((item) => [item.id, item])
-            ).values()];
-          }
           if (source.createdAt > existing.createdAt) {
             existing.createdAt = source.createdAt;
             existing.reason = source.reason;
@@ -2178,9 +2485,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         futureObligation: true,
         futureObligationSources: [
           ...obligation.sourceSessionIds,
-          ...(obligation.reactivationObligations || []).map((item) => item.triggerId)
         ],
-        reactivationObligations: obligation.reactivationObligations || [],
         reasons: [{
           code: "future-obligation",
           label: "Unresolved work carried forward from an earlier learning session",
@@ -2310,9 +2615,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const revisionSeriesKey = ["scheduler", subject.id, activityMode, examMode].join(":");
     const examScope = {
       subjectId: subject.id,
-      topicIds: list(el.topicIds?.value),
-      specificationRefs: list(el.specificationRefs?.value),
-      paperId: String(el.paperId?.value || "").trim()
+      topicIds: selectedFilterValues(el.topicIds),
+      specificationRefs: [...new Set([...selectedFilterValues(el.specificationRefs), ...list(el.specificationRefsCustom?.value)])],
+      paperId: String(el.paperIdCustom?.value || el.paperId?.value || "").trim()
     };
     const availableMinutes = Number(el.available?.value);
     const sessionMinutes = Number(el.target?.value);
@@ -2428,6 +2733,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
+      memoryRetentionCalibrationStates: state.retentionCalibrationStates,
+      memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
       todoTasks: sourceSnapshot.todo.tasks || [],
       commitmentOccurrences: sourceSnapshot.commitments.occurrences || [],
       todayKey,
@@ -2441,8 +2748,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             (record.subjectId === subject.id || String(record.subject || "") === subject.key) &&
             !isReservedItem("memory:", record.id))
         : [],
-      learningTargets: state.learningTargets,
-      learningTargetLinks: state.learningTargetLinks,
+      assessmentRecords: state.assessments,
       questions: eligibleQuestions,
       attempts: includeExam ? state.questionAttempts : [],
       examScope: includeExam ? examScope : {},
@@ -2451,6 +2757,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       durationEstimateByQuestionId: durationEstimates,
       selfReportedAvailableMs: effectiveAvailableMs,
       historicalDailySamples,
+      dailyWorkloadReadiness: ["low", "normal", "good"].includes(String(el.readiness?.value || ""))
+        ? String(el.readiness.value)
+        : "unknown",
       includeOptionalStretch,
       sessionTargetMs: effectiveSessionTargetMs,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
@@ -2561,14 +2870,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
           memoryDurationEstimateByItemId: memoryDurationEstimates,
           memoryEvidence: includeMemory ? state.memoryEvidence : [],
+          memoryRetentionCalibrationStates: state.retentionCalibrationStates,
+          memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
           todoTasks: daySourceSnapshot.todo.tasks || [],
           commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
           todayKey: day.dateKey,
           additionalMemoryCandidates: dayMemoryObligations,
           allMemoryCards: dayMemoryCards,
           allMemoryAnalyses: dayMemoryAnalyses,
-          learningTargets: state.learningTargets,
-          learningTargetLinks: state.learningTargetLinks,
+          assessmentRecords: state.assessments,
           questions: dayQuestions,
           attempts: includeExam ? state.questionAttempts : [],
           examScope: includeExam ? examScope : {},
@@ -2758,6 +3068,33 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       plannedSessionEntries: sessionSaveEntries,
       capturedAt: now
     });
+    const summarizeMemoryRetentionDecisions = (sessions) => (sessions || [])
+      .flatMap((session) => session.items || [])
+      .filter((item) => item.decisionInputs?.retentionForecast)
+      .map((item) => {
+        const forecast = item.decisionInputs.retentionForecast;
+        return {
+          itemId: String(item.sourceId || item.targetId || item.id || ""),
+          forecastAvailable: forecast.available === true,
+          forecastReason: forecast.reason || null,
+          modelVersion: forecast.modelVersion || null,
+          retentionRiskPolicyVersion: item.decisionInputs.retentionRiskPolicyVersion ?? null,
+          predictedRecallProbability: forecast.predictedRecallProbability ?? null,
+          predictedForgettingRisk: forecast.predictedForgettingRisk ?? null,
+          intervalMultiplier: forecast.intervalMultiplier ?? 1,
+          calibrationObservationCount: forecast.calibrationObservationCount ?? 0,
+          retentionRiskContribution: item.decisionInputs.retentionRiskContribution ?? 0,
+          basePriorityScore: item.decisionInputs.basePriorityScore ?? null,
+          effectivePriorityScore: item.priorityScore ?? null,
+          lastConfidentRecallAt: forecast.lastConfidentRecallAt ?? null,
+          halfLifeMs: forecast.halfLifeMs ?? null,
+          evidenceReferences: [...(forecast.evidenceReferences || [])],
+          selectionReason: String(item.selectionReason || ""),
+          doesNotModifyLiveMemorySrs: true,
+          modelIsProvisional: true
+        };
+      });
+
     const buildRevisionManifest = (planRevisionNumber) => createSchedulerPlanRevisionManifest({
           id: planId,
           revisionNumber: planRevisionNumber,
@@ -2777,13 +3114,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           revisionReservations,
           replanTriggers,
           sourceWatermarks,
-          policyVersions: { schedulerReplanTrigger: 1, schedulerSourceWatermark: 1 },
+          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION },
           dayPlans: [
             {
               dateKey: todayKey,
               sourceAdapterSummary,
               candidateCounts: { ...plan.candidateCounts },
               selectedItemIds: plan.sessions.flatMap((session) => session.items.map((item) => String(item.id))),
+              futureObligationSummary: {
+                unresolved: futureWork.unresolved.map((item) => ({ ...item })),
+                satisfiedCount: futureWork.satisfiedCount,
+                outOfScopeCount: futureWork.outOfScopeCount
+              },
+              futureObligationItemIds: plan.sessions.flatMap((session) =>
+                session.items.filter((item) => item.futureObligation === true).map((item) => String(item.id))),
               excludedItemIds: [...revisionReservations.reservedItemIds],
               revisionReservationSummary: {
                 policyVersion: revisionReservations.policyVersion,
@@ -2793,14 +3137,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               },
               deferredItemIds: plan.deferred.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: plan.unestimated.map((item) => String(item.id || item.sourceId || "")).filter(Boolean),
+              memoryRetentionDecisions: summarizeMemoryRetentionDecisions(plan.sessions),
               workload: {
                 selectedBand: plan.selectedWorkloadBand,
                 selectedTargetMs: plan.selectedWorkloadTargetMs,
                 dailyStudyBudgetMs: plan.dailyStudyBudgetMs,
+                readiness: plan.workloadEnvelope?.readiness ?? "unknown",
+                capacityTargetBeforeReadinessMs: plan.workloadEnvelope?.capacityTargetBeforeReadinessMs ?? null,
+                readinessTargetFactor: plan.workloadEnvelope?.readinessTargetFactor ?? 1,
+                readinessAdjustedCapacityTargetMs: plan.workloadEnvelope?.readinessAdjustedCapacityTargetMs ?? null,
+                capacityAnchorMs: plan.workloadEnvelope?.capacityAnchorMs ?? null,
+                capacityBasis: plan.workloadEnvelope?.capacityBasis ?? null,
+                capacityVariabilityRatio: plan.workloadEnvelope?.capacityVariabilityRatio ?? null,
+                capacityStabilityFactor: plan.workloadEnvelope?.capacityStabilityFactor ?? null,
                 essentialFloorMs: plan.workloadEnvelope?.essentialFloorMs ?? 0,
                 recommendedTargetMs: plan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchMs: plan.workloadEnvelope?.optionalStretchMs ?? 0,
                 optionalStretchTargetMs: plan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
-                unmetEssentialMs: plan.workloadEnvelope?.unmetEssentialMs ?? 0
+                optionalStretchAvailable: plan.workloadEnvelope?.optionalStretchAvailable === true,
+                unmetEssentialMs: plan.workloadEnvelope?.unmetEssentialMs ?? 0,
+                reasons: [...(plan.workloadEnvelope?.reasons || [])]
               },
               availability: {
                 declared: availabilitySnapshot.today.availabilityDeclared,
@@ -2819,19 +3175,38 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(dayPlan.candidateCounts || {}) },
               selectedItemIds: (dayPlan.sessions || []).flatMap((session) =>
                 session.items.map((item) => String(item.id))),
+              futureObligationSummary: {
+                unresolved: (dayPlan.futureWork?.unresolved || []).map((item) => ({ ...item })),
+                satisfiedCount: dayPlan.futureWork?.satisfiedCount ?? 0,
+                outOfScopeCount: dayPlan.futureWork?.outOfScopeCount ?? 0
+              },
+              futureObligationItemIds: (dayPlan.sessions || []).flatMap((session) =>
+                session.items.filter((item) => item.futureObligation === true).map((item) => String(item.id))),
               excludedItemIds: [...(dayPlan.horizonExcludedItemIds || [])],
               deferredItemIds: (dayPlan.deferred || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
               unestimatedItemIds: (dayPlan.unestimated || []).map((item) =>
                 String(item.id || item.sourceId || "")).filter(Boolean),
+              memoryRetentionDecisions: summarizeMemoryRetentionDecisions(dayPlan.sessions),
               workload: {
                 selectedBand: dayPlan.selectedWorkloadBand,
                 selectedTargetMs: dayPlan.selectedWorkloadTargetMs,
                 dailyStudyBudgetMs: dayPlan.dailyStudyBudgetMs,
+                readiness: dayPlan.workloadEnvelope?.readiness ?? "unknown",
+                capacityTargetBeforeReadinessMs: dayPlan.workloadEnvelope?.capacityTargetBeforeReadinessMs ?? null,
+                readinessTargetFactor: dayPlan.workloadEnvelope?.readinessTargetFactor ?? 1,
+                readinessAdjustedCapacityTargetMs: dayPlan.workloadEnvelope?.readinessAdjustedCapacityTargetMs ?? null,
+                capacityAnchorMs: dayPlan.workloadEnvelope?.capacityAnchorMs ?? null,
+                capacityBasis: dayPlan.workloadEnvelope?.capacityBasis ?? null,
+                capacityVariabilityRatio: dayPlan.workloadEnvelope?.capacityVariabilityRatio ?? null,
+                capacityStabilityFactor: dayPlan.workloadEnvelope?.capacityStabilityFactor ?? null,
                 essentialFloorMs: dayPlan.workloadEnvelope?.essentialFloorMs ?? 0,
                 recommendedTargetMs: dayPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchMs: dayPlan.workloadEnvelope?.optionalStretchMs ?? 0,
                 optionalStretchTargetMs: dayPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
-                unmetEssentialMs: dayPlan.workloadEnvelope?.unmetEssentialMs ?? 0
+                optionalStretchAvailable: dayPlan.workloadEnvelope?.optionalStretchAvailable === true,
+                unmetEssentialMs: dayPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
+                reasons: [...(dayPlan.workloadEnvelope?.reasons || [])]
               },
               availability: {
                 declared: day.availabilityDeclared,
@@ -2970,9 +3345,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               crossActivityPriority: sessionPlan.priorityResolution.version,
               memoryPriority: 1,
               examQuestionSelection: 1,
-              learningTargetPriority: sessionPlan.targetPriority?.policyVersion ?? null,
-              learningTargetLifecycle: sessionPlan.targetLifecycleShadow?.policyVersion ?? null,
-              learningTargetObligation: sessionPlan.reactivationObligationPolicy?.policyVersion ?? null,
               microSessionAllocation: 1,
               dailyCapacityEstimation: sessionPlan.budget.capacityPolicyVersion ?? null,
               dailyWorkloadEnvelope: sessionPlan.workloadEnvelope?.policyVersion ?? null,
@@ -2985,6 +3357,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               memoryRetentionPrediction: 1,
               retentionCalibrationPolicy: 1,
               retentionCalibrationHistory: 1,
+              memoryRetentionRiskPriority: MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION,
               schedulerSourceAdapters: sessionSourceSnapshot.policyVersion,
               schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
               schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
@@ -3005,6 +3378,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               candidateCounts: { ...(sessionPlan.candidateCounts || {}) },
               essentialDemandMs: sessionPlan.workloadEnvelope?.essentialDemandMs ?? 0,
               essentialFloorMs: sessionPlan.workloadEnvelope?.essentialFloorMs ?? 0,
+              essentialCandidateIds: [...(sessionPlan.workloadEnvelope?.essentialCandidateIds || [])],
+              unestimatedEssentialIds: [...(sessionPlan.workloadEnvelope?.unestimatedEssentialIds || [])],
               unmetEssentialMs: sessionPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
               recommendedTargetMs: sessionPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
               optionalStretchTargetMs: sessionPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
@@ -3103,6 +3478,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             },
             budgetSnapshot: { ...sessionPlan.budget },
             workloadSelection: {
+              readiness: sessionDateKey === todayKey
+                ? (["low", "normal", "good"].includes(String(el.readiness?.value || "")) ? String(el.readiness.value) : "unknown")
+                : "unknown",
               requestedOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
               selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
               selectedTargetMs: sessionPlan.selectedWorkloadTargetMs,
@@ -3118,63 +3496,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
             policyVersion: sessionPlan.policyVersion,
             priorityResolution: { ...sessionPlan.priorityResolution },
-            targetPriority: sessionPlan.targetPriority ? {
-              policyVersion: sessionPlan.targetPriority.policyVersion,
-              executionMode: sessionPlan.targetPriority.executionMode,
-              affectsSessionOrdering: sessionPlan.targetPriority.affectsSessionOrdering,
-              scoreMeaning: sessionPlan.targetPriority.scoreMeaning,
-              weights: { ...sessionPlan.targetPriority.weights },
-              thresholds: { ...sessionPlan.targetPriority.thresholds },
-              note: sessionPlan.targetPriority.note,
-              candidateCount: sessionPlan.targetPriority.candidateCount,
-              targetCount: sessionPlan.targetPriority.targetCount,
-              actionableTargetCount: sessionPlan.targetPriority.actionableTargetCount,
-              unmappedCandidateCount: sessionPlan.targetPriority.unmappedCandidateCount,
-              inactiveTargetCount: sessionPlan.targetPriority.inactiveTargetCount,
-              decisions: sessionPlan.targetPriority.decisions.map((decision) => ({
-                targetId: decision.targetId,
-                subjectId: decision.subjectId,
-                title: decision.title,
-                priorityScore: decision.priorityScore,
-                factors: decision.factors.map((factor) => ({ ...factor })),
-                evidenceSignals: JSON.parse(JSON.stringify(decision.evidenceSignals)),
-                lifecycle: decision.lifecycle ? JSON.parse(JSON.stringify(decision.lifecycle)) : null,
-                availableActionSignals: { ...decision.availableActionSignals },
-                candidateCount: decision.candidateCount,
-                recommendedAction: summarizeTargetPriorityAction(decision.recommendedAction),
-                alternatives: decision.alternatives.map(summarizeTargetPriorityAction)
-              }))
-            } : null,
-            targetLifecycleShadow: sessionPlan.targetLifecycleShadow ? {
-              policyVersion: sessionPlan.targetLifecycleShadow.policyVersion,
-              executionMode: sessionPlan.targetLifecycleShadow.executionMode,
-              affectsLiveScheduling: sessionPlan.targetLifecycleShadow.affectsLiveScheduling,
-              feedsReactivationObligations: sessionPlan.targetLifecycleShadow.feedsReactivationObligations === true,
-              thresholds: { ...sessionPlan.targetLifecycleShadow.thresholds },
-              note: sessionPlan.targetLifecycleShadow.note,
-              targetCount: sessionPlan.targetLifecycleShadow.targetCount,
-              reactivationTargetCount: sessionPlan.targetLifecycleShadow.reactivationTargetCount,
-              rejectedSignalCount: sessionPlan.targetLifecycleShadow.rejectedSignalCount,
-              rejectedSignals: sessionPlan.targetLifecycleShadow.rejectedSignals.map((signal) => ({ ...signal })),
-              profiles: sessionPlan.targetLifecycleShadow.profiles.map((profile) => ({
-                targetId: profile.targetId,
-                subjectId: profile.subjectId,
-                title: profile.title,
-                phase: profile.phase,
-                phaseReason: profile.phaseReason,
-                dimensions: [...profile.dimensions],
-                dimensionProfiles: JSON.parse(JSON.stringify(profile.dimensionProfiles)),
-                reactivation: JSON.parse(JSON.stringify(profile.reactivation))
-              }))
-            } : null,
-            reactivationObligationPolicy: sessionPlan.reactivationObligationPolicy ? {
-              policyVersion: sessionPlan.reactivationObligationPolicy.policyVersion,
-              targetCount: sessionPlan.reactivationObligationPolicy.targetCount,
-              triggerCount: sessionPlan.reactivationObligationPolicy.triggerCount,
-              obligationCount: sessionPlan.reactivationObligationPolicy.obligationCount,
-              obligations: JSON.parse(JSON.stringify(sessionPlan.reactivationObligationPolicy.obligations)),
-              exclusions: JSON.parse(JSON.stringify(sessionPlan.reactivationObligationPolicy.exclusions))
-            } : null,
             essentialWorkPolicy: sessionPlan.essentialWorkPolicy ? {
               policyVersion: sessionPlan.essentialWorkPolicy.policyVersion,
               method: sessionPlan.essentialWorkPolicy.method,
@@ -3202,6 +3523,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               policyVersion: sessionPlan.workloadEnvelope.policyVersion,
               settings: { ...sessionPlan.workloadEnvelope.settings },
               readiness: sessionPlan.workloadEnvelope.readiness,
+              capacityTargetBeforeReadinessMs: sessionPlan.workloadEnvelope.capacityTargetBeforeReadinessMs,
+              readinessTargetFactor: sessionPlan.workloadEnvelope.readinessTargetFactor,
+              readinessAdjustedCapacityTargetMs: sessionPlan.workloadEnvelope.readinessAdjustedCapacityTargetMs,
               hardAvailableMs: sessionPlan.workloadEnvelope.hardAvailableMs,
               capacityAnchorMs: sessionPlan.workloadEnvelope.capacityAnchorMs,
               capacityBasis: sessionPlan.workloadEnvelope.capacityBasis,
@@ -3233,12 +3557,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
               unresolved: (sessionPlan.futureWork || futureWork).unresolved.map((item) => ({ ...item })),
               satisfiedCount: (sessionPlan.futureWork || futureWork).satisfiedCount,
               outOfScopeCount: (sessionPlan.futureWork || futureWork).outOfScopeCount
-            },
-            reactivationObligationSummary: {
-              policyVersion: sessionPlan.reactivationObligationPolicy?.policyVersion ?? null,
-              triggerCount: sessionPlan.reactivationObligationPolicy?.triggerCount ?? 0,
-              obligationCount: sessionPlan.reactivationObligationPolicy?.obligationCount ?? 0,
-              exclusionCount: sessionPlan.reactivationObligationPolicy?.exclusions?.length ?? 0
             },
             recoveryBreaks: sessionPlan.breaks.map((item) => ({ ...item })),
             unestimated: sessionPlan.unestimated.map((item) => ({ ...item })),
@@ -3402,6 +3720,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (session.context?.subjectId) {
       state.selectedSubjectId = session.context.subjectId;
       if (el.subject) el.subject.value = state.selectedSubjectId;
+      renderPlanningFilters();
     }
     if (start && session.status === "ready") {
       session = startLearningSession(session);
@@ -3592,6 +3911,38 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         await refreshEvidenceAndSessions();
         setStatus("Session stopped. Unfinished work has been preserved as future obligations.");
       }
+      if (action === "record-topic-revision") {
+        await recordTopicRevisionFromAction(String(button.dataset.topicId || ""));
+        return;
+      }
+      if (["toggle-topic-weakness", "topic-priority-up", "topic-priority-down"].includes(action)) {
+        const topic = state.topics.find((row) => row.id === String(button.dataset.topicId || ""));
+        if (!topic) {
+          setStatus("That topic is no longer available.", true);
+          return;
+        }
+        const priorityDelta = action === "topic-priority-up" ? 1 : action === "topic-priority-down" ? -1 : 0;
+        await saveTopic({
+          ...topic,
+          weakness: action === "toggle-topic-weakness" ? !topic.weakness : topic.weakness,
+          priority: Math.max(1, Math.min(5, Number(topic.priority || 3) + priorityDelta))
+        });
+        state.topics = await getAllTopics();
+        renderTopicPanel();
+        renderPlanningFilters();
+        setStatus(action === "toggle-topic-weakness"
+          ? "Topic weakness flag updated."
+          : "Topic priority updated.");
+        return;
+      }
+      if (action === "archive-topic") {
+        await archiveTopic(String(button.dataset.topicId || ""));
+        state.topics = await getAllTopics();
+        renderTopicPanel();
+        renderPlanningFilters();
+        setStatus("Topic archived. Its revision history has been preserved.");
+        return;
+      }
       if (action === "record-first-pass") await recordCurrentFirstPass();
       if (action === "record-repair") await recordCurrentRepair();
     } catch (error) {
@@ -3599,8 +3950,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   });
 
+  el.topicFilterSearch?.addEventListener("input", () =>
+    applyFilterSearch(el.topicIds, el.topicFilterSearch)
+  );
+  el.specificationFilterSearch?.addEventListener("input", () =>
+    applyFilterSearch(el.specificationRefs, el.specificationFilterSearch)
+  );
+
+  el.topicAdd?.addEventListener("click", async () => {
+    try { await addTopicFromForm(); }
+    catch (error) { setStatus(error.message || "Topic could not be added.", true); }
+  });
+
   el.subject?.addEventListener("change", async () => {
     state.selectedSubjectId = el.subject.value;
+    renderPlanningFilters();
+    renderTopicPanel();
+    state.editingAssessmentId = null;
+    if (el.assessmentTitle) el.assessmentTitle.value = "";
+    if (el.assessmentDate) el.assessmentDate.value = "";
+    if (el.assessmentNotes) el.assessmentNotes.value = "";
+    if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
+    renderAssessmentCalendar();
     try {
       await detectSavedPlanSourceChanges();
     } catch (error) {
@@ -3646,6 +4017,56 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     } catch (error) {
       setStatus(error.message || "Could not add the fixed event.", true);
     }
+  });
+  el.assessmentSave?.addEventListener("click", async () => {
+    try {
+      await saveAssessmentFromCalendar();
+    } catch (error) {
+      setStatus(error.message || "Could not save the assessment.", true);
+    }
+  });
+  el.assessmentCancelEdit?.addEventListener("click", () => {
+    state.editingAssessmentId = null;
+    if (el.assessmentTitle) el.assessmentTitle.value = "";
+    if (el.assessmentDate) el.assessmentDate.value = "";
+    if (el.assessmentNotes) el.assessmentNotes.value = "";
+    if (el.assessmentTopics) el.assessmentTopics.selectedIndex = -1;
+    renderAssessmentCalendar();
+  });
+  el.assessmentList?.addEventListener("click", async (event) => {
+    const button = event.target?.closest?.("button[data-assessment-action]");
+    if (!button) return;
+    const record = state.assessments.find((item) => item.id === button.dataset.assessmentId);
+    if (!record) return;
+    try {
+      const action = button.dataset.assessmentAction;
+      if (action === "edit") {
+        state.editingAssessmentId = record.id;
+        if (el.assessmentTitle) el.assessmentTitle.value = record.title;
+        if (el.assessmentDate) el.assessmentDate.value = record.assessmentDate;
+        if (el.assessmentNotes) el.assessmentNotes.value = record.notes || "";
+        renderAssessmentCalendar();
+      } else if (action === "complete") {
+        await updateAssessmentStatus(record, "completed");
+      } else if (action === "cancel") {
+        await updateAssessmentStatus(record, "cancelled");
+      }
+    } catch (error) {
+      setStatus(error.message || "Could not update the assessment.", true);
+    }
+  });
+  el.readiness?.addEventListener("change", () => {
+    const subjectId = String(el.subject?.value || state.selectedSubjectId || "");
+    if (!subjectId || state.latestPlan?.subjectId !== subjectId) return;
+    queueSchedulerReplanTrigger({
+      policyVersion: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
+      store: "scheduler-input",
+      type: "manual-input-changed",
+      reason: "Today's reported study readiness changed.",
+      recordIds: ["daily-readiness"],
+      remote: false,
+      occurredAt: Date.now()
+    });
   });
   el.build?.addEventListener("click", async () => {
     try {

@@ -1,29 +1,30 @@
 # Adaptive learning implementation handoff
 
-**Last updated:** 17 December 2026 — trusted Todo deadline edits and cross-source Scheduler stale-plan acceptance verified; documentation and CI heads reconciled
-**Repository:** `AIGsniperYt/neuronet`  
-**Working branch:** `test/memory-policy-regression-baseline`  
-**Frontend vehicle:** draft PR #24 — `feat(learning): establish exam-first learning allocation foundations`  
-**Companion backend:** draft PR #10  
-**Live delivery ledger:** https://github.com/AIGsniperYt/neuronet/issues/27 — exhaustive atomic checklist and progress record.  
-**Safety boundary:** do not merge, deploy, rebase, force-push or change `main` without explicit owner approval.
+**Last updated:** 18 December 2026 — integrated Scheduler/learning-loop candidate verified through 1,477 assertions, browser acceptance and Qt packaging
+**Repository:** `AIGsniperYt/neuronet`
+**Working branch:** `integration/learning-loop-stack`
+**Integration vehicle:** draft PR [#76](https://github.com/AIGsniperYt/neuronet/pull/76), stacked directly on the exact current head of PR #24
+**Frontend release vehicle:** draft PR [#24](https://github.com/AIGsniperYt/neuronet/pull/24)
+**Companion backend:** draft PR [#10](https://github.com/AIGsniperYt/neuronet-backend/pull/10)
+**Live delivery ledger:** [issue #27](https://github.com/AIGsniperYt/neuronet/issues/27) — exhaustive atomic checklist and progress record
+**Safety boundary:** do not merge, deploy, alter `main`, or migrate user data without explicit owner approval.
 
-This file is the active session handoff. The roadmap remains the detailed temporary implementation scaffold; the architecture documents retain the durable design. Update this file after each substantial implementation slice and keep the code/test/documentation heads distinct.
+This file is the active session handoff. The older dated checkpoints below are historical records; use the current checkpoint here and the live ledger for present status. Update this file after each substantial implementation slice and keep application/test, documentation and PR heads distinct.
 
-## Current checkpoint — dependency audit and integration blockers
+## Current checkpoint — integrated Scheduler and adaptive learning stack
 
-**Checkpoint date:** 17 December 2026.
+**Checkpoint date:** 18 December 2026.
 
-- **Latest frontend branch head:** `d774fb87eed3df75ca16966a90f65edd3f751792` on `test/memory-policy-regression-baseline`; PR #24 remains open/draft/unmerged and `main` is unchanged.
-- **Latest frontend code changes in this checkpoint:** `src/tools/schedulerRevisionDiffPolicy.js` now classifies a newly represented deferred or unestimated item by its actual status instead of misclassifying a first-time unestimated item as an ordinary addition. `tests/schedulerRevisionDiffPolicy.mjs` now changes `seriesKey` together with `activityMode`, matching the revision identity contract.
-- **CI finding:** frontend run [#50115603552](https://github.com/AIGsniperYt/neuronet/actions/runs/50115603552) on the previous branch head failed the zero-dependency suite at two `schedulerRevisionDiffPolicy.mjs` assertions (first-time unestimated classification; selection-mode fixture did not change its series key). Both are addressed in the new head, but **post-fix verification has not run**. The workflow path filters do not currently trigger for these changed files on the feature-branch push or PR #24 target; this validation-routing gap must be solved without pushing to `main`.
-- **Typed prerequisites:** PR #57 now validates `minimumPhase` as consolidation/maintenance and `enforcement` as advisory/gate in `createLearningTargetPrerequisite()` (commit `f2d3a8c10fb25a6125ec4565099807c5edfa71d2`). Its focused and full suites remain unrun; do not approve or integrate until executable evidence exists.
-- **PR #51 review correction:** its terminal `console.log("\\\\n...")` is valid JavaScript syntax, not the syntax error initially suspected; it would print a literal backslash-n. The real blocker remains that the focused and full suites have not been run. A clarification is recorded in the PR discussion.
-- **PR #52:** the two-file test-only packet is genuinely tied to issue #50 and its scope is appropriate. Its Python compile, browser acceptance and full suite remain unrun. The workflow currently does not exercise its branch/base automatically.
-- **Outstanding PR bases:** PRs #51 and #52 were opened against an earlier feature-branch base; PR #57 was opened against the prior #24 head. Rebase each onto the latest feature head before admission, preserving their isolated diffs and agent branches. No PR is approved or merged.
-- **Ledger audit:** 234 checked / 302 unchecked / 536 total remains the last verified count; no checkbox is ticked by this audit. Independent bounded work: Tracker analytics (#58) and retention-baseline benchmarking (#59) do not depend on Scheduler/prerequisite implementation if they keep their file boundaries. Core dependency sequence: (1) canonical evidence/history and target projections; (2) lifecycle/obligation semantics and typed prerequisite contract; (3) validated shared priority factors (scope, breadth, importance, urgency, prerequisite and retention signals); (4) workload envelope/capacity/diminishing returns; (5) rolling-horizon eligibility and immutable plan placement; (6) source-triggered replanning and learner overrides; (7) controller outcome transitions and targeted repair; (8) integrated multi-learner simulations, baseline comparisons and policy evaluation; (9) paired cloud round-trip, account isolation and owner-approved release.
-- **Delegation rule:** only send isolated test/analytics/benchmark slices when the task has a clear ledger mapping, no shared production-policy files, and a runnable acceptance path. Keep core policy integration and end-to-end evaluation with the orchestrator. #58 and #59 are available packets, not yet assigned.
-- **Release boundary:** do not merge PR #24/#10, deploy, alter `main`, or claim cloud release completion without owner approval.
+- **Current integration branch head:** `8c7df9fd8203d63df009d98d5450ce5f0f9af310` (benchmark/test-only follow-up; no production code changed). Latest verified application/test head: `8c7df9fd8203d63df009d98d5450ce5f0f9af310`.
+- **Branch relationship:** PR #76 targets PR #24's exact head `c12d99a1b26c424e8070257f31d35c3ce3a5ae1a`; comparison is **242 commits ahead, 0 behind**. PR #24 itself remains open/draft. No rebase or merge has been performed.
+- **Latest exact-head verification:** frontend/browser workflow [#50334289992](https://github.com/AIGsniperYt/neuronet/actions/runs/50334289992) on the latest test head passed **1,483 assertions, 0 failures**, IndexedDB recovery/cross-tab tests and all configured browser journeys. Qt build [#50328574909](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574909) passed. Qt package workflow [#50328574951](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574951) built, installed and smoke-tested packages on Ubuntu 24.04 and 26.04, including Scheduler navigation.
+- **Integrated capabilities represented in this candidate:** explicit Learning Targets and practice mappings; typed, learner-confirmed prerequisites and Scheduler gates; mixed Memory/Exam finite sessions; first-pass and repair outcomes; future-obligation re-entry/retirement; shared target/action priority; daily workload bands and readiness; rolling-horizon planning, immutable revisions and source-watermark-triggered replanning; Todo and recurring-commitment lifecycle handling; assessment calendar and target mapping; structured mark-scheme criteria and marking corrections; read-only Tracker exam analytics; Scheduler-to-activity return and exact target scoping.
+- **Retention integration:** Memory retrieval forecasts/evaluations are stored in append-only LearningSession events, calibration is replayed in observation chronology, and the reconstructed target-local multiplier reaches Memory candidate priority. The regression verifies the forecast and priority change while live Memory SRS dates remain untouched.
+- **Retention limitation:** the experimental exponential predictor still underperforms fixed three-day and empirical pooled baselines on the current synthetic rolling-origin benchmark (Brier and MAE). Treat it as provisional research/decision-trace input, not a validated personal predictor. Do not alter live SRS intervals until richer time-ordered evidence and baseline comparisons justify it.
+- **Remaining high-value work:** broaden integrated learner/workload scenario evaluation and policy ablations; improve/validate the retention model; complete official assessment timetable ingestion; complete owner-operated first-use/persistence/restart acceptance on the owner's Kubuntu 26.04 machine; and, only after coordinated owner-approved release, verify live Worker round-trips, cross-device sync and account isolation.
+- **Release boundary:** PR #76, PR #24 and backend PR #10 remain drafts/unmerged. No deployment, main-branch change, live cloud round-trip or data migration is claimed.
+
+**Next implementation focus:** test model robustness under non-exponential, changing and mixed learner patterns; compare survival curves and empirical baselines across broader chronological scenarios; and expand integrated learner/workload evaluation. The predictor remains out of live SRS.
 
 ## Latest checkpoint — trusted Todo deadline edits trigger immutable replanning
 
@@ -487,3 +488,84 @@ Remaining gaps are not the original flat-task design: direct storage/reopen/outb
 - The criterion editor now preserves empty draft rows while adding more criteria; ordinary persistence still omits blank criteria. The browser test explicitly opens the correction disclosure before editing.
 - The first two reruns failed at those precise points. A new exact-head workflow is running; do not mark PR #66 validated until the full browser workflow passes.
 
+## 18 December 2026 — retention calibration reaches Memory priority (verified)
+
+- Added a cross-policy regression scenario: repeated Memory retrieval outcomes pass through the retention session adapter, update the target-local interval multiplier, and feed the calibrated forecast into Memory candidate priority. The test verifies that the calibrated forecast lowers predicted recall, increases retention-risk contribution and priority relative to the uncalibrated baseline, while leaving live SRS scheduling untouched.
+- The first run exposed an incorrect test assumption: the adapter evaluates its actual saved forecast, not the fixture's nominal probability. The assertion now compares the observed error against the prediction that was actually evaluated. No production behavior was changed to satisfy the test.
+- Exact integration head: `27a0082dcaa73c1500823f9f0102eb538e8142fe`.
+- Frontend/browser workflow [#50328074435](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074435): **1,477 assertions passed, 0 failed**; IndexedDB recovery/cross-tab and all configured real-browser acceptance journeys passed.
+- Qt desktop build [#50328074394](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074394): passed. Qt Debian packages [#50328074419](https://github.com/AIGsniperYt/neuronet/actions/runs/50328074419): Ubuntu 24.04 and 26.04 build, install and native Scheduler-navigation smoke tests passed.
+- Important model limitation remains: the synthetic rolling-origin benchmark still shows the experimental exponential predictor behind the fixed three-day and empirical pooled baselines on Brier score and MAE. Keep it provisional and explainable; do not treat it as validated personal prediction or modify live SRS dates.
+- PR #76 remains draft/unmerged. PR #24 and backend PR #10 remain separate release vehicles. No merge, deployment, main-branch change, live cloud round-trip or data migration has been performed.
+
+## 18 December 2026 — calibration replay is now part of the priority regression (verified)
+
+- Strengthened the previous integration test to persist each adapter evaluation in the same append-only first-pass event shape used by LearningSession, replay those events through `rebuildRetentionCalibrationStates`, and pass the reconstructed Scheduler-facing target state into Memory candidate selection.
+- The regression now checks replay count, zero parameter-snapshot mismatches, exact agreement between live transition state and replayed state, lower predicted recall, higher retention-risk contribution and priority, and no change to live SRS dates.
+- Exact code/test head: `a927321048b51e66d56dd58d2fd5d739e599b59b`.
+- Frontend/browser workflow [#50328574947](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574947): **1,477 assertions passed, 0 failed**; IndexedDB recovery/cross-tab and all configured real-browser journeys passed.
+- Qt desktop build [#50328574909](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574909): passed. Qt Debian package workflow [#50328574951](https://github.com/AIGsniperYt/neuronet/actions/runs/50328574951): Ubuntu 24.04 and 26.04 package build, install and native Scheduler-navigation smoke tests passed.
+- The experimental predictor remains provisional because the current synthetic rolling-origin benchmark still trails the fixed-interval and empirical pooled baselines on Brier score and MAE. Calibration changes only its forecast scale; live Memory SRS dates remain untouched.
+- PR #76 remains draft/unmerged. No merge, deployment, main-branch change, live cloud round-trip or data migration has been performed.
+
+## 18 December 2026 — Scheduler-launched Memory retention feedback verified in a real browser
+
+- Added a browser acceptance journey that seeds a pending item-local retention forecast and a prepared Scheduler session, launches the exact Memory card, records an actual `didnt_know` retrieval grade, returns to the originating Scheduler session, and records the first-pass outcome.
+- The browser then reads the saved LearningSession event and independently rebuilds calibration from persisted session history. It verifies that the pending forecast was evaluated against the actual retrieval, the prediction error is negative, the Memory evidence retains the originating Scheduler session ID, and replay reproduces the saved calibration state without snapshot mismatch.
+- Exact test head: `f0d395cc710e3e7005d6e9e41a3b6a910d7977c4` (test-only; production code unchanged).
+- Frontend workflow [#50329622154](https://github.com/AIGsniperYt/neuronet/actions/runs/50329622154): **1,477 assertions passed, 0 failed**; IndexedDB recovery/cross-tab and all configured browser journeys passed. The new Scheduler-launched Memory retention journey passed explicitly.
+- The previously verified Qt build/package results remain applicable because this follow-up changes only browser acceptance tests, not application or native code.
+- Next: investigate the experimental exponential predictor's weaker benchmark performance and extend integrated evaluation; do not change live Memory SRS on the strength of this synthetic benchmark.
+
+## 18 December 2026 — known-truth retention benchmark added and passed
+
+- Added deterministic rolling-origin simulations where the data is actually generated from known exponential forgetting curves: (1) homogeneous three-day half-life and (2) heterogeneous per-target half-lives of one, two, four and eight days. Each forecast uses only its chronological evidence prefix; paired rows are shared by the model, fixed three-day and empirical pooled baselines.
+- Homogeneous scenario: 162/168 available forecasts (96.4% coverage). Brier: exponential model **0.1718**, fixed three-day **0.1650**, empirical pooled **0.3120**. MAE: **0.3179**, **0.3206**, **0.5209**, respectively.
+- Heterogeneous scenario: 155/168 available forecasts (92.3% coverage). Brier: exponential model **0.1357**, fixed three-day **0.1354**, empirical pooled **0.3483**. MAE: **0.2665**, **0.2753**, **0.5390**, respectively.
+- Interpretation: the predictor behaves sensibly when the data follows its exponential assumption and is much better than this simple empirical baseline in those simulations. It does not materially beat the fixed baseline, and the earlier hand-authored irregular-pattern fixture still shows it losing. The likely issue is model-family/learner-pattern fit, not evidence that the implementation is universally accurate. This is synthetic evidence only.
+- Exact test head: `0c2ad1ed90994e390bf1323135bcbfe79524a8ae`. Frontend/browser workflow [#50330317841](https://github.com/AIGsniperYt/neuronet/actions/runs/50330317841): **1,478 assertions passed, 0 failed**, IndexedDB recovery/cross-tab and all configured browser journeys passed. Qt build [#50330317877](https://github.com/AIGsniperYt/neuronet/actions/runs/50330317877) and Ubuntu 24.04/26.04 package/install/native Scheduler smoke tests [#50330317831](https://github.com/AIGsniperYt/neuronet/actions/runs/50330317831) passed.
+- No production prediction policy or live SRS behaviour changed. Next research: test non-exponential and changing retention patterns, learner heterogeneity, and more flexible curves against the same chronological baselines.
+
+## 18 December 2026 — non-exponential retention-shape benchmark completed
+
+- Extended the known-truth simulator to Weibull survival curves with shape 0.65 (decreasing hazard) and 1.6 (increasing hazard), keeping the same three-day median recall time and chronological rolling-origin comparisons.
+- Decreasing-hazard Weibull: 164/168 forecasts available (97.6%). Exponential model vs fixed-3d vs empirical pooled: Brier **0.2229/0.2201/0.2991**; MAE **0.3913/0.4004/0.5067**.
+- Increasing-hazard Weibull: 156/168 available (92.9%). Brier **0.0829/0.0666/0.4528**; MAE **0.1898/0.1667/0.6362**.
+- The exponential model remains close to the fixed baseline and beats this simple empirical baseline, but does not beat fixed-3d on Brier in these cases. It can have slightly lower MAE while having worse Brier; retain both metrics rather than declaring a winner from one score. The results support investigating a shape-flexible survival family, not switching production behaviour.
+- Exact test head: `3185dc5f80c749dcd2cfcb068978d14e71b4be4e`. Frontend/browser workflow [#50331019228](https://github.com/AIGsniperYt/neuronet/actions/runs/50331019228): **1,478 assertions passed, 0 failed**, all configured browser journeys including Scheduler-launched Memory retention feedback. Qt build [#50331019331](https://github.com/AIGsniperYt/neuronet/actions/runs/50331019331) and Ubuntu 24.04/26.04 package/install/native Scheduler smoke tests [#50331019520](https://github.com/AIGsniperYt/neuronet/actions/runs/50331019520) passed.
+- No production predictor or live SRS behaviour changed. Next: evaluate a Weibull or piecewise-hazard candidate against the same fixtures, ablations and chronological baselines before considering any product integration.
+
+## 18 December 2026 — test-only Weibull candidate evaluated; not promoted
+
+- Added a bounded two-parameter Weibull likelihood grid as a test-only candidate, fitted from the same right-censored and interval-censored observations. It is compared on exactly the same paired chronological rows as the exponential model, fixed three-day baseline and empirical baseline.
+- Decreasing-hazard Weibull data (shape 0.65): Brier exponential/Weibull/fixed/empirical **0.2229/0.2223/0.2201/0.2991**; MAE **0.3913/0.4187/0.4004/0.5067**.
+- Increasing-hazard Weibull data (shape 1.6): Brier **0.0829/0.0817/0.0666/0.4528**; MAE **0.1898/0.1867/0.1667/0.6362**.
+- The Weibull candidate gives only a marginal Brier improvement over exponential and worsens MAE in the decreasing-hazard case; fixed-3d remains best on Brier and MAE in these fixtures. **Do not promote the Weibull candidate into production.** More parameters alone are not an improvement.
+- Exact test head: `4bde6db6538d8e74c609565222deaccdad4faaf2`. Frontend/browser workflow [#50331699375](https://github.com/AIGsniperYt/neuronet/actions/runs/50331699375): **1,479 assertions passed, 0 failed**, all configured browser journeys including Scheduler-launched Memory retention feedback. Qt build [#50331699390](https://github.com/AIGsniperYt/neuronet/actions/runs/50331699390) and Ubuntu 24.04/26.04 package/install/native Scheduler smoke tests [#50331699468](https://github.com/AIGsniperYt/neuronet/actions/runs/50331699468) passed.
+- No production predictor or live SRS behaviour changed. Next research should focus on calibrated simple baselines, context pooling and uncertainty/abstention rather than adding curve parameters without a demonstrated win.
+
+## 18 December 2026 — online calibration compared on paired learner outcomes
+
+- Added a chronological online-calibration simulation over twelve targets with heterogeneous true half-lives (1, 2, 4 and 8 days). Each target maintains its own calibration state; each prediction is made before its held-out outcome and then updates that target's state.
+- Fixed three-day baseline + item-local calibration (168 outcomes): Brier **0.1301 → 0.1275**; MAE **0.2705 → 0.2668**. All 12 targets received adjustments; mean final interval multiplier **1.0510**.
+- Exponential fitted baseline + item-local calibration (155 available outcomes): Brier **0.1357 → 0.1356**; MAE **0.2665 → 0.2648**. All 12 targets received adjustments; mean final multiplier **1.0133**.
+- Paired comparison on the same 155 outcomes: fixed baseline Brier **0.1354 → 0.1332**, MAE **0.2753 → 0.2722**; exponential Brier **0.1357 → 0.1356**, MAE **0.2665 → 0.2648**. Fixed + calibration has the lower Brier; exponential + calibration has the lower MAE. There is no single winner across both metrics.
+- Interpretation: item-local feedback can improve both simple and fitted baselines in this controlled heterogeneous scenario, while the exponential fit needs less interval adjustment. This is synthetic evidence, not learner validation. Keep both metrics, retain uncertainty/abstention, and do not alter live SRS.
+- Exact test head: `6c1ea7f5fcf0fc4ede7f079fd1ba505761dc450a`. Frontend/browser workflow [#50332929747](https://github.com/AIGsniperYt/neuronet/actions/runs/50332929747): **1,481 assertions passed, 0 failed**, all configured browser journeys including Scheduler-launched Memory retention feedback. Qt build [#50332929670](https://github.com/AIGsniperYt/neuronet/actions/runs/50332929670) and Ubuntu 24.04/26.04 package/install/native Scheduler smoke tests [#50332929809](https://github.com/AIGsniperYt/neuronet/actions/runs/50332929809) passed.
+- No production predictor or live SRS behaviour changed. Next: test calibration under non-exponential patterns, noisy/partial outcomes, changing learner rates and timing drift; examine uncertainty before any interval decision.
+
+## 18 December 2026 — partial-confidence retrieval outcomes
+
+- Extended the synthetic chronological fixture with a controlled share of partial-confidence (`kinda`) retrieval outcomes. These are scored as probability 0.5 and contribute evidence weight 0.5, rather than being silently converted into full recall or full failure.
+- In the 12-target heterogeneous 1/2/4/8-day half-life fixture, 34 partial outcomes were generated. Fixed-3d item-local calibration Brier improved **0.1417 → 0.1383**; exponential item-local calibration Brier changed **0.1285 → 0.1284**. All 12 targets received updates in both paths.
+- This is a narrow synthetic robustness check, not proof that the calibration rule is optimal for real learners. It tests that partial evidence is represented proportionally and does not cause a catastrophic calibration shift. More realistic confidence noise, missing outcomes, changing retention rates and timing drift remain untested.
+- Exact test head: `f2fe4f5dd5de5fc91cf969c25c343221a41d93d2`. Frontend/browser workflow [#50333603114](https://github.com/AIGsniperYt/neuronet/actions/runs/50333603114): **1,482 assertions passed, 0 failed**, all configured browser journeys including Scheduler evidence-triggered replanning, durable source watermarks, and Todo/commitment lifecycle replanning. Qt build [#50333603143](https://github.com/AIGsniperYt/neuronet/actions/runs/50333603143) and Ubuntu 24.04/26.04 package/install/native Scheduler smoke tests [#50333603160](https://github.com/AIGsniperYt/neuronet/actions/runs/50333603160) passed.
+- No production predictor or live SRS behaviour changed. Next: test noisy confidence reports, missing outcomes, changing learner rates and timing drift; explicitly evaluate uncertainty/abstention before considering any live scheduling effect.
+
+## 18 December 2026 — noisy reports and missing outcomes
+
+- Added a deterministic stress case combining omitted outcomes (every fifth event) and noisy reports (every seventh report flips a confident `easy`/`didnt_know` label; `kinda` remains partial). Calibration updates use the reported label, while evaluation scores forecasts against the underlying simulated outcome.
+- 135 of 168 potential events remained scorable after omissions. Compared with the clean partial-outcome fixture, fixed-3d item-local calibration Brier was **0.1383 clean / 0.1379 noisy+missing** and MAE **0.2980 / 0.2963**. Mean final interval multiplier was **1.0840 / 1.0833**.
+- The noisy/missing case did not destabilise the bounded interval multiplier in this fixture. The slightly better scores are not evidence that noise helps; they reflect this deterministic sample and must not be over-interpreted. This is synthetic robustness evidence only, not real-learner validation.
+- Exact test head: `8c7df9fd8203d63df009d98d5450ce5f0f9af310`. Frontend/browser workflows [#50334289992](https://github.com/AIGsniperYt/neuronet/actions/runs/50334289992) and [#50334296123](https://github.com/AIGsniperYt/neuronet/actions/runs/50334296123) each passed **1,483 assertions, 0 failures**, all configured browser journeys. Qt build [#50334295827](https://github.com/AIGsniperYt/neuronet/actions/runs/50334295827) and Ubuntu 24.04/26.04 package/install/native Scheduler smoke tests [#50334295739](https://github.com/AIGsniperYt/neuronet/actions/runs/50334295739) passed.
+- No production predictor or live SRS behaviour changed. Next: test time-varying retention rates and delayed retrievals; add confidence intervals/abstention and evaluate whether the policy should ever defer a prediction rather than force an interval.

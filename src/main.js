@@ -1,5 +1,7 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
-import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
+import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
+import { createOnboarding } from "./onboarding.js";
+import { createSystemMessages } from "./systemMessages.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
@@ -12,8 +14,8 @@ import { install as installDiag } from "./tools/diag.js";
 import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
 import { initExamQuestionTool } from "./tools/examQuestionTool.js";
+import { initErrorLogTool } from "./tools/errorLogTool.js";
 import { initSchedulerTool } from "./tools/schedulerTool.js";
-import { initLearningTargetsTool } from "./tools/learningTargetsTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
@@ -76,6 +78,7 @@ window.__neuronetTimerStore = timerStore;
 
 // The sidebar layout is a device preference shared by the shell and the timer.
 let sidebarModeController = null;
+let systemMessages = null;
 
 // A completed timer answers with a pulse across the neural background, so the
 // app feels like it noticed. Decorative only: respect reduced-motion and the
@@ -161,6 +164,7 @@ const tools = {
       getCue,
       getQuote,
       getSubjects,
+      getAllTopics,
       getFormattedQuote,
       resolveQuoteInSource,
       escapeHtml,
@@ -170,6 +174,7 @@ const tools = {
       getLearnerProfile,
       saveLearnerProfile,
       persistMemoryAttempt,
+      saveErrorLogEntry,
       getCard,
       getCardsForDeck,
       getCardsForDeckId,
@@ -235,6 +240,9 @@ const tools = {
       deleteNode,
       getSubjects,
       setSubjectLevel,
+      getAllExamQuestions,
+      getAllExamQuestionAttempts,
+      getAllExamQuestionMarkingRevisions,
       escapeHtml,
       activityToast
     }, context)
@@ -269,33 +277,17 @@ const tools = {
     init: (context) => initExamQuestionTool({
       getAllExamQuestions,
       getAllExamQuestionAttempts,
+      getAllExamQuestionMarkingRevisions,
       saveExamQuestion,
       archiveExamQuestion,
       persistExamQuestionAttempt,
+      persistExamQuestionMarkingRevision,
       getSubjects,
+      getAllTopics,
       getDueCardsForDeck,
       getDueAnalysisNodesForSubject,
       getLearnerProfile,
       getMemoryEtaHistory: () => readEtaHistory()
-    }, context)
-  },
-  learningTargets: {
-    name: "Learning Targets",
-    file: "targets.html",
-    init: (context) => initLearningTargetsTool({
-      getSubjects,
-      getAllNodes,
-      getAllQuotes,
-      getAllCards,
-      getAllExamQuestions,
-      getAllLearningTargets,
-      getAllPracticeTargetLinks,
-      getLearningTargetEvidenceProjection,
-      getLearningTargetLifecycleProjection,
-      saveLearningTarget,
-      savePracticeTargetLink,
-      deleteLearningTarget,
-      deletePracticeTargetLink
     }, context)
   },
   scheduler: {
@@ -303,6 +295,11 @@ const tools = {
     file: "scheduler.html",
     init: (context) => initSchedulerTool({
       getSubjects,
+      getAllTopics,
+      saveTopic,
+      archiveTopic,
+      getAllTopicRevisionEvents,
+      recordTopicRevision,
       getDueCardsForDeck,
       getDueAnalysisNodesForSubject,
       getAllCards,
@@ -323,8 +320,8 @@ const tools = {
       getAllLearningSessions,
       getAllSchedulerPlanRevisions,
       saveSchedulerPlanRevision,
-      getAllLearningTargets,
-      getAllPracticeTargetLinks,
+      getAllAssessments,
+      saveAssessment,
       getLearningSession,
       saveLearningSession,
       getLearnerProfile,
@@ -356,6 +353,11 @@ const tools = {
       toast
     })
   },
+  errorLog: {
+    name: "Error Log",
+    file: "error-log.html",
+    init: () => initErrorLogTool({ getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, getAllSubjects, getAllTopics, dialog })
+  },
   observatory: {
     name: "Cloud Sync",
     file: "observatory.html",
@@ -364,18 +366,18 @@ const tools = {
 };
 
 const toolDefinitions = {
-  analysis: { name: "Analysis", file: "analysis.html", icon: "fa-solid fa-pen-clip", desc: "Create source-linked analysis nodes and analyse a source text" },
-  memory: { name: "Memory", file: "memory.html", icon: "fa-solid fa-brain", desc: "Retrieve and strengthen concepts, explanations and linked knowledge" },
-  mindmap: { name: "Mindmap", file: "mindmap.html", icon: "fa-solid fa-diagram-project", desc: "Visual database overview for establishing connections" },
-  tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track study progress with past paper data" },
+  analysis: { name: "Analysis", file: "analysis.html", icon: "fa-solid fa-pen-clip", desc: "Break a source into linked ideas and notes" },
+  memory: { name: "Memory", file: "memory.html", icon: "fa-solid fa-brain", desc: "Practise recalling cards and ideas; your results guide future reviews" },
+  mindmap: { name: "Mindmap", file: "mindmap.html", icon: "fa-solid fa-diagram-project", desc: "See your learning material as a map and connect related ideas" },
+  tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track full past-paper sittings and review exam-practice progress" },
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
-  exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Build a question bank and record exam-practice attempts separately from flashcards" },
-  learningTargets: { name: "Learning Targets", file: "targets.html", icon: "fa-solid fa-bullseye", desc: "Connect canonical Memory and exam practice items to shared learning objectives" },
-  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Allocate learning priorities into manageable, resumable sessions across the day" },
+  exam: { name: "Exam Questions", file: "exam.html", icon: "fa-solid fa-file-circle-question", desc: "Save exam questions, practise them and record where marks were lost" },
+  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-days", desc: "Choose what to study and prepare sessions that fit your available time" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
-  observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
+  errorLog: { name: "Error Log", file: "error-log.html", icon: "fa-solid fa-list-check", desc: "Review mistakes from Memory and exam practice; edit entries and open their original attempts" },
+  observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "See what has synced, what is waiting, and resolve conflicts" }
 };
 
 // ========== AUTH & API ==========
@@ -437,8 +439,104 @@ async function fetchUser() {
   }
 }
 
+
+const ONBOARDING_SAMPLE_TOOLS=["tasks","memory","exam","scheduler"];
+const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v1";
+let onboardingController=null,demoReturnDatabaseName="",demoPreviousAccountReady=false;
+async function seedOnboardingDemoWorkspace(){
+  let previouslySeeded=false;
+  try{previouslySeeded=localStorage.getItem(ONBOARDING_DEMO_SEEDED_KEY)==="1";}catch{}
+  const existingData=await hasCurrentWorkspaceData();
+  if(previouslySeeded&&existingData)return;
+  // A crash during first seeding must not leave a half-populated example.
+  if(existingData){await deleteOnboardingDemoWorkspace();await initDB("neuronet-onboarding-demo-v1");DB_READY=true;}
+  const subject=await addSubject({name:"Biology",level:"A-level"});
+  const deck=await addDeck({name:"Cell membranes",subject:subject.key,subjectId:subject.id,parentId:null});
+  await addCards([
+    {id:"onboarding-demo-osmosis",front:"What is osmosis?",back:"The net movement of water molecules from higher to lower water potential through a partially permeable membrane.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Osmosis","Cell membranes"]},
+    {id:"onboarding-demo-active-transport",front:"Why does active transport require energy?",back:"It moves substances against their concentration gradient, so energy from ATP is required to drive the transport proteins.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Active transport","Cell membranes"]},
+    {id:"onboarding-demo-diffusion",front:"What determines the net direction of diffusion?",back:"Particles move randomly in both directions, but the net movement is from higher to lower concentration.",deck:subject.key,deckId:deck.id,deckPath:[subject.key,deck.name],subjectId:subject.id,tags:["Diffusion","Cell membranes"]}
+  ]);
+  await addTask({id:"onboarding-demo-task",title:"Explain osmosis without looking at the definition",notes:"Try to reconstruct the definition, then check the Memory deck.",subject:subject.key,subjectId:subject.id,dueDate:"",done:false});
+  await saveExamQuestion({
+    id:"onboarding-demo-exam-question",
+    prompt:"Explain how osmosis can cause a plant cell to become turgid.",
+    markScheme:"Award up to four marks for: water enters by osmosis; water moves down a water-potential gradient; the cell vacuole expands; the contents press against the cell wall and create turgor.",
+    totalMarks:4,context:{subjectId:subject.id,qualification:"A-level",examBoard:"AQA",topicIds:[],skillIds:[]},
+    tags:["Osmosis","Plant cells"],captureExposure:"unknown"
+  });
+  for(const id of ONBOARDING_SAMPLE_TOOLS)await pinTool(id);
+  try{localStorage.setItem(ONBOARDING_DEMO_SEEDED_KEY,"1");}catch{}
+}
+async function refreshAfterWorkspaceSwitch(){
+  currentSubjectId=null;
+  returnToGlobalLaunchpad();
+  await initPinnedToolsSidebar();
+}
+async function enterOnboardingDemoWorkspace(){
+  if(isDemoWorkspaceActive()){toast("You are already in the sample workspace. Use Reset sample to start again.");return;}
+  if(isCloudSyncActive())throw new Error("Cloud sync is currently running. Open the sample workspace after it finishes so your real database is never switched underneath a sync.");
+  demoReturnDatabaseName=getCurrentDBName();
+  demoPreviousAccountReady=Boolean(window.neuronetAccountReady);
+  clearTimeout(syncDebounceTimer);
+  window.neuronetAccountReady=false;
+  closeDB();
+  try{
+    await initDB("neuronet-onboarding-demo-v1");
+    DB_READY=true;
+    await seedOnboardingDemoWorkspace();
+    await refreshAfterWorkspaceSwitch();
+    await onboardingController?.setDemoMode(true,{onExit:exitOnboardingDemoWorkspace,onReset:resetOnboardingDemoWorkspace});
+    toast("You are exploring an isolated sample workspace. Your own data has not been changed.");
+  }catch(error){
+    try{await deleteOnboardingDemoWorkspace();}catch(cleanupError){console.warn("[ONBOARDING] Sample cleanup is deferred until its other tabs close:",cleanupError);}
+    try{
+      if(isDemoWorkspaceActive())closeDB();
+      if(demoReturnDatabaseName)await initDB(demoReturnDatabaseName);
+      DB_READY=true;
+      window.neuronetAccountReady=demoPreviousAccountReady&&!!window.currentUser;
+      await refreshAfterWorkspaceSwitch();
+    }catch(restoreError){console.error("[ONBOARDING] Could not restore the original workspace:",restoreError);}
+    demoReturnDatabaseName="";
+    demoPreviousAccountReady=false;
+    throw error;
+  }
+}
+async function resetOnboardingDemoWorkspace(){
+  if(!isDemoWorkspaceActive())return enterOnboardingDemoWorkspace();
+  try{localStorage.removeItem(ONBOARDING_DEMO_SEEDED_KEY);}catch{}
+  await deleteOnboardingDemoWorkspace();
+  await initDB("neuronet-onboarding-demo-v1");
+  DB_READY=true;
+  await seedOnboardingDemoWorkspace();
+  await refreshAfterWorkspaceSwitch();
+  await onboardingController?.setDemoMode(true,{onExit:exitOnboardingDemoWorkspace,onReset:resetOnboardingDemoWorkspace});
+  toast("The sample workspace has been restored to its original state.");
+}
+async function exitOnboardingDemoWorkspace(){
+  if(!isDemoWorkspaceActive())return;
+  const target=demoReturnDatabaseName||"neuronet";
+  closeDB();
+  await initDB(target);
+  DB_READY=true;
+  window.neuronetAccountReady=demoPreviousAccountReady&&!!window.currentUser&&!!getAuthToken();
+  demoReturnDatabaseName="";
+  demoPreviousAccountReady=false;
+  await ensureSubjectIdentity();
+  await ensureDeckMembership();
+  await refreshAfterWorkspaceSwitch();
+  await onboardingController?.setDemoMode(false);
+  if(window.neuronetAccountReady)scheduleCloudSync();
+  toast("Back in your original NeuroNet workspace. Your sample is saved separately for another visit.");
+}
+async function discardOnboardingDemoWorkspace(){
+  if(isDemoWorkspaceActive())await exitOnboardingDemoWorkspace();
+  await deleteOnboardingDemoWorkspace();
+  try{localStorage.removeItem(ONBOARDING_DEMO_SEEDED_KEY);}catch{}
+  toast("The sample workspace has been permanently deleted.");
+}
 function scheduleCloudSync() {
-  if (!USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
+  if (isDemoWorkspaceActive() || !USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
   clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(() => {
     syncNow(window.currentUser).catch((error) => {
@@ -452,12 +550,14 @@ async function backupLocalNodesToCloud() {
 }
 
 async function syncAfterLogin() {
-  if (!USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return;
+  if (isDemoWorkspaceActive() || !USE_CLOUD_SYNC || !window.currentUser || !window.neuronetAccountReady) return null;
   try {
     const summary = await syncLocalWithCloud(window.currentUser);
     console.info("[SYNC] Initial synchronisation complete:", summary);
+    return summary;
   } catch (error) {
     console.warn("[SYNC] Initial synchronisation deferred:", error.message);
+    return null;
   }
 }
 
@@ -753,7 +853,10 @@ async function activateAuthenticatedAccount() {
     assertAuthSessionCurrent(session);
     window.neuronetAccountReady = true;
     if (USE_CLOUD_SYNC) {
-      syncAfterLogin();
+      const initialSync = await syncAfterLogin();
+      window.neuronetInitialSyncSucceeded = initialSync !== null;
+    } else {
+      window.neuronetInitialSyncSucceeded = true;
     }
   } catch (error) {
     window.neuronetAccountReady = false;
@@ -768,6 +871,7 @@ async function activateAuthenticatedAccount() {
 }
 
 function startGoogleLogin() {
+  if (isDemoWorkspaceActive()) { toast("Exit the sample workspace before changing Google accounts."); return; }
   if (!USE_AUTH) return;
   startGoogleOAuthLogin({
     onError: (message) => dialog.alert(message)
@@ -775,6 +879,7 @@ function startGoogleLogin() {
 }
 
 function setActiveTool(toolName) {
+  systemMessages?.syncScope();
   const wrappers = document.querySelectorAll(".tool-btn-wrapper");
   wrappers.forEach(w => w.classList.remove("active"));
   const activeWrapper = document.querySelector(`.tool-btn-wrapper[data-tool="${toolName}"]`);
@@ -1406,7 +1511,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, learningSessions, schedulerPlanRevisions, learningTargets, learningTargetLinks] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents, tasks, commitments, journals, learnerProfiles, learningEvidence, examQuestions, examQuestionAttempts, examQuestionMarkingRevisions, learningSessions, schedulerPlanRevisions, assessments, errorLogEntries] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1414,6 +1519,8 @@ async function exportDatabaseJson() {
     getAllHeaps(),
     getAllDecks(),
     getAllSubjects(),
+    getAllTopics(),
+    getAllTopicRevisionEvents(),
     getAllTasks(),
     getAllCommitments(),
     getAllJournals(),
@@ -1421,10 +1528,11 @@ async function exportDatabaseJson() {
     getAllLearningEvidence(),
     getAllExamQuestions(),
     getAllExamQuestionAttempts(),
+    getAllExamQuestionMarkingRevisions(),
     getAllLearningSessions(),
     getAllSchedulerPlanRevisions(),
-    getAllLearningTargets(),
-    getAllPracticeTargetLinks()
+    getAllAssessments(),
+    getAllErrorLogEntries()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1436,6 +1544,8 @@ async function exportDatabaseJson() {
     heaps,
     decks,
     subjects,
+    topics,
+    topicRevisionEvents,
     tasks,
     commitments,
     // STUB: personal reflections, exported so they survive the move to
@@ -1445,10 +1555,11 @@ async function exportDatabaseJson() {
     learningEvidence,
     examQuestions,
     examQuestionAttempts,
+    examQuestionMarkingRevisions,
     learningSessions,
     schedulerPlanRevisions,
-    learningTargets,
-    learningTargetLinks
+    assessments,
+    errorLogEntries
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1520,6 +1631,8 @@ async function importPayload(payload) {
   const cards = dataset.cards;
   const heaps = dataset.heaps;
   const decks = dataset.decks;
+  const topics = dataset.topics || [];
+  const topicRevisionEvents = dataset.topicRevisionEvents || [];
   const tasks = dataset.tasks;
   const commitments = dataset.commitments;
   const journals = dataset.journals || [];
@@ -1527,10 +1640,11 @@ async function importPayload(payload) {
   const learningEvidence = dataset.learningEvidence || [];
   const examQuestions = dataset.examQuestions || [];
   const examQuestionAttempts = dataset.examQuestionAttempts || [];
+  const examQuestionMarkingRevisions = dataset.examQuestionMarkingRevisions || [];
   const learningSessions = dataset.learningSessions || [];
   const schedulerPlanRevisions = dataset.schedulerPlanRevisions || [];
-  const learningTargets = dataset.learningTargets || [];
-  const learningTargetLinks = dataset.learningTargetLinks || [];
+  const assessments = dataset.assessments || [];
+  const errorLogEntries = dataset.errorLogEntries || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1541,14 +1655,18 @@ async function importPayload(payload) {
   await clearDecks();
   await clearTasks();
   await clearCommitments();
+  await clearTopicData();
   await clearJournals();
+  await clearSubjects();
+  await addSubjects(dataset.subjects || []);
   await addNodes(nodes);
   await addQuotes(quotes);
   await addCues(cues);
   await addDecks(decks);
+  await replaceTopicData({ topics, revisionEvents: topicRevisionEvents });
+  // Card Topic references are validated on write, so their owning subjects
+  // and Topics must exist before the imported cards are restored.
   await addCards(cards);
-  await clearSubjects();
-  await addSubjects(dataset.subjects || []);
   await addHeaps(heaps);
   await addTasks(tasks);
   await addCommitments(commitments);
@@ -1557,12 +1675,14 @@ async function importPayload(payload) {
   await replaceLearningEvidence(learningEvidence);
   await replaceExamQuestionData({
     questions: examQuestions,
-    attempts: examQuestionAttempts
+    attempts: examQuestionAttempts,
+    markingRevisions: examQuestionMarkingRevisions
   });
+  await replaceErrorLogEntries(errorLogEntries);
   await replaceLearningSessions(learningSessions);
   await replaceSchedulerPlanRevisions(schedulerPlanRevisions);
-  await replaceLearningTargetData({ targets: learningTargets, links: learningTargetLinks });
   await ensureSubjectIdentity();
+  await replaceAssessmentData({ assessments });
   await ensureDeckMembership();
   // Rebuild the derived tag index from the final imported records. This also
   // removes stale tags from the DB the import replaced.
@@ -1615,13 +1735,15 @@ async function importDemoData() {
 }
 
 async function deleteAllData() {
-  const [nodes, quotes, cues, cards] = await Promise.all([
+  const [nodes, quotes, cues, cards, assessments, errorLogEntries] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
-    getAllCards()
+    getAllCards(),
+    getAllAssessments(),
+    getAllErrorLogEntries()
   ]);
-  const isDemo = await isOnDemoData(nodes, quotes, cues, cards);
+  const isDemo = await isOnDemoData(nodes, quotes, cues, cards, assessments, errorLogEntries);
 
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
@@ -1638,7 +1760,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry and journal entry from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1679,7 +1801,7 @@ async function deleteAllData() {
   toast("All data deleted. Your database is now empty.");
 }
 
-async function isOnDemoData(nodes, quotes, cues, cards = []) {
+async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = [], errorLogEntries = []) {
   const dataset = await loadDemoDataset();
   if (!dataset) return false;
   if (
@@ -1692,7 +1814,9 @@ async function isOnDemoData(nodes, quotes, cues, cards = []) {
   const demoCards = dataset.cards || [];
   const expectedIds = new Set(demoCards.map((card) => card.id).filter(Boolean));
   return cards.length === expectedIds.size
-    && cards.every((card) => expectedIds.has(card.id));
+    && cards.every((card) => expectedIds.has(card.id))
+    && (assessments || []).length === 0
+    && (errorLogEntries || []).length === 0;
 }
 
 async function wipeDatabase() {
@@ -1706,10 +1830,13 @@ async function wipeDatabase() {
   await clearSubjects();
   await clearTasks();
   await clearCommitments();
+  await clearTopicData();
   await clearLearningEvidence();
   await clearLearnerProfiles();
   await clearLearningSessions();
   await clearSchedulerPlanRevisions();
+  await clearAssessments();
+  await clearErrorLogEntries();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
@@ -1841,6 +1968,7 @@ function readNextSessionFocus() {
 }
 
 function logActivity(subject, toolName, details = {}) {
+  if (isDemoWorkspaceActive()) return;
   try {
     localStorage.setItem(ACTIVITY_KEY, JSON.stringify({
       subject, tool: toolName, timestamp: Date.now(),
@@ -2907,17 +3035,8 @@ async function initPinnedToolsSidebar() {
   const container = document.getElementById("toolButtonsContainer");
   if (!container) return;
 
-  const pinnedTools = await getPinnedTools();
-  const pinnedIds = pinnedTools.map(t => t.toolId);
-
-  // Default: pin all tools initially, including Cloud Sync.
-  const toolsToShow = Object.keys(toolDefinitions);
-  for (const toolId of toolsToShow) {
-    if (!pinnedIds.includes(toolId)) {
-      await pinTool(toolId);
-    }
-  }
-
+  // An empty pin set is a valid first-use state. Onboarding offers a small
+  // optional starter selection; existing saved pins are never rewritten here.
   await renderPinnedToolsSidebar();
 }
 
@@ -3438,6 +3557,68 @@ document.addEventListener("DOMContentLoaded", async () => {
   toolContainer = document.getElementById("toolContainer");
   setProfileUI(null);
 
+  systemMessages = createSystemMessages({
+    root: document.getElementById("nnSystemMessageRoot"),
+    getScope: () => getCurrentDBName()
+  });
+  window.neuronetSystemMessages = systemMessages;
+
+  // Offer one concrete, evidence-based first step when Scheduler has no
+  // active Topic to work from. This is workspace-scoped and non-blocking.
+  document.addEventListener("neuronet-tool-changed", async (event) => {
+    if (event.detail?.tool !== "scheduler" || !systemMessages) return;
+    try {
+      const [subjects, topics] = await Promise.all([getAllSubjects(), getAllTopics()]);
+      if (!subjects.length) return;
+
+      const requestedSubjectId = currentSubjectId || null;
+      const subject = requestedSubjectId
+        ? subjects.find((record) => record.id === requestedSubjectId) || null
+        : subjects.length === 1 ? subjects[0] : null;
+      const activeTopics = topics.filter((topic) =>
+        topic.status !== "archived" &&
+        (!subject || topic.subjectId === subject.id) &&
+        (subject || !requestedSubjectId)
+      );
+      if (activeTopics.length) return;
+      if (!subject && topics.some((topic) => topic.status !== "archived")) return;
+
+      const subjectLabel = subject?.name || "";
+      systemMessages.publish({
+        id: "scheduler-topic-starter-v1:" + (subject?.id || "workspace"),
+        source: "scheduler",
+        sourceLabel: "Scheduler",
+        kind: "guidance",
+        priority: 2,
+        title: "Start with a topic",
+        body: subject
+          ? "There are no active Topics for " + subjectLabel + " yet. Add one here, then record revision even when you studied away from NeuroNet—no flashcards or exam questions needed."
+          : "Scheduler can suggest revision work before you add flashcards or exam questions. Choose a subject and add a Topic, then record revision even when you studied elsewhere.",
+        reason: subject
+          ? "This subject has no active Topics yet, so there is no topic revision history to use for its rolling recommendations."
+          : "Your workspace has subjects but no active Topics. Topic revision can be recorded independently of Memory cards and Exam Questions.",
+        cooldownMs: 24 * 60 * 60 * 1000,
+        action: {
+          label: subject ? "Add your first topic" : "Choose a subject",
+          onClick: () => {
+            const panel = document.getElementById("schedulerTopicsPanel");
+            const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+            panel?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+            const subjectSelect = document.getElementById("schedulerSubject");
+            const titleInput = document.getElementById("schedulerTopicTitle");
+            if (subject && subjectSelect && subjectSelect.value !== subject.id) {
+              subjectSelect.value = subject.id;
+              subjectSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            (subject ? titleInput : subjectSelect)?.focus({ preventScroll: true });
+          }
+        }
+      });
+    } catch (error) {
+      console.warn("[SYSTEM MESSAGES] Scheduler topic guidance was not evaluated:", error);
+    }
+  });
+
   sidebarModeController = initSidebarMode({ storage: window.localStorage });
   window.__neuronetSidebarMode = sidebarModeController;
 
@@ -3557,10 +3738,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("neuronet-open-tool", (e) => {
-    const { tool, nodeId, cardId, heapId, view, subject } = e.detail || {};
-    if (tool) {
-      loadTool(tool, { nodeId, cardId, heapId, view, subject });
-    }
+    const detail = e.detail || {};
+    if (detail.tool) loadTool(detail.tool, detail);
   });
 
   const profileElem = document.getElementById("sidebarProfile");
@@ -3592,6 +3771,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     dropdown.style.display = open ? "block" : "none";
     dropdown.classList.toggle("profile-menu-open", open);
   };
+
+  onboardingController=createOnboarding({
+    toolDefinitions,themes:THEMES,getDatabaseName:getCurrentDBName,
+    getPinnedTools,pinTool,unpinTool,setPinnedToolsOrder,renderPinnedToolsSidebar,
+    applyTheme,applyMode,getThemeId:getSavedThemeId,getMode:getSavedMode,
+    openTool:async(id)=>loadTool(id,{subject:currentSubject||""}),
+    enterDemoWorkspace:enterOnboardingDemoWorkspace
+  });
+  onboardingController.mount();
+  document.getElementById("workspaceSetupBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);await onboardingController.open();
+  });
+  document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);
+    try{await enterOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not open the sample workspace.");}
+  });
+  document.getElementById("deleteSampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
+    event.stopPropagation();setProfileDropdown(false);
+    if(!window.confirm("Delete the separate sample workspace and all changes made inside it? Your real workspace is not affected."))return;
+    try{await discardOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not delete the sample workspace.");}
+  });
+  document.getElementById("browseToolsBtn")?.addEventListener("click",()=>{
+    window.closeSubjectDrawer?.();onboardingController.openCatalogue();
+  });
 
   if (profileElem) {
     profileElem.addEventListener("click", (e) => {
@@ -3768,6 +3971,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
+      if (isDemoWorkspaceActive()) { toast("Exit the sample workspace before signing out."); return; }
       if (logoutBtn.disabled) return;
       logoutBtn.disabled = true;
 
@@ -3977,46 +4181,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Point first-time users and users with an empty database to profile data
-  // options. Demo data alone should not make the hint reappear.
-  try {
-    const visitedKey = "nn-first-visit";
-    const dismissedKey = "nn-data-hint-dismissed";
-    const visited = !!localStorage.getItem(visitedKey);
-    if (!visited) localStorage.setItem(visitedKey, "1");
-
-    const dismissed = !!localStorage.getItem(dismissedKey);
-    if (!dismissed) {
-      const [nodes, quotes, cues, cards] = await Promise.all([
-        getAllNodes(),
-        getAllQuotes(),
-        getAllCues(),
-        getAllCards()
-      ]);
-      const isEmpty = nodes.length === 0 && quotes.length === 0 && cues.length === 0 && cards.length === 0;
-
-      if (isEmpty || !visited) {
-        setTimeout(() => {
-          toast("Tap your profile card (bottom) for data options — import demo data or delete everything.", {
-            sticky: true,
-            action: {
-              label: "Open",
-              onClick: () => {
-                setProfileDropdown(true);
-              }
-            },
-            dismissAction: {
-              label: "Dismiss",
-              onClick: () => localStorage.setItem(dismissedKey, "1")
-            }
-          });
-        }, 1400);
-      }
-    }
-  } catch (e) { /* ignore */ }
-
   // Start account activation only after the interface and local database are
   // ready. This must never hold the app behind a cold backend or unavailable
   // network connection.
-  void activateAuthenticatedAccount();
+  void activateAuthenticatedAccount().finally(async()=>{
+    if(pendingRestoreAtStartup)return;
+    if(window.currentUser&&USE_CLOUD_SYNC&&window.neuronetInitialSyncSucceeded!==true)return;
+    try{
+      const [hasData,pinned]=await Promise.all([hasCurrentWorkspaceData(),getPinnedTools()]);
+      await onboardingController?.openForFreshWorkspace({hasData,pinnedCount:pinned.length});
+    }catch(error){console.warn("[ONBOARDING] Could not inspect the first-use workspace:",error);}
+  });
 });

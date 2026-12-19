@@ -234,7 +234,7 @@ export async function run() {
     assertHardInvariants(result, 20);
   });
 
-  check("low readiness blocks optional stretch without reducing the essential floor", () => {
+  check("low readiness reduces today's recommended work while preserving the essential floor", () => {
     const candidates = [
       memory("essential-today", 5, {
         importance: 5,
@@ -262,7 +262,10 @@ export async function run() {
     assert.equal(lowReadiness.workloadEnvelope.essentialFloorMs, 5 * minute);
     assert.equal(lowReadiness.workloadEnvelope.optionalStretchMs, 0);
     assert.ok(rested.workloadEnvelope.optionalStretchMs > 0);
+    assert.equal(lowReadiness.workloadEnvelope.capacityAnchorMs, 20 * minute);
     assert.equal(lowReadiness.workloadEnvelope.recommendedTargetMs,
+      Math.max(5 * minute, Math.round(rested.workloadEnvelope.recommendedTargetMs * 0.8)));
+    assert.ok(lowReadiness.workloadEnvelope.recommendedTargetMs <
       rested.workloadEnvelope.recommendedTargetMs);
     assert.ok(lowReadiness.workloadEnvelope.reasons.some((reason) =>
       /readiness is low/.test(reason)
@@ -582,7 +585,7 @@ export async function run() {
     assertHardInvariants(result, 30);
   });
 
-  check("readiness and stretch permission each change only optional stretch, not floor or recommended target", () => {
+  check("low readiness reduces today's discretionary target without changing the essential floor or historical anchor", () => {
     const candidates = [
       memory("readiness-essential", 5, {
         importance: 5,
@@ -621,16 +624,23 @@ export async function run() {
     results.readinessBaseline = baseline;
     results.readinessLow = lowReadiness;
     results.readinessStretchDeclined = stretchDeclined;
-    for (const result of [baseline, lowReadiness, stretchDeclined]) {
-      assert.equal(result.workloadEnvelope.essentialFloorMs, 5 * minute);
-      assert.equal(result.workloadEnvelope.recommendedTargetMs, 22 * minute);
-      assert.equal(result.dailyStudyBudgetMs, 22 * minute);
-    }
+    assert.equal(baseline.workloadEnvelope.essentialFloorMs, 5 * minute);
+    assert.equal(lowReadiness.workloadEnvelope.essentialFloorMs, 5 * minute);
+    assert.equal(stretchDeclined.workloadEnvelope.essentialFloorMs, 5 * minute);
+    assert.equal(baseline.workloadEnvelope.recommendedTargetMs, 22 * minute);
+    assert.equal(baseline.dailyStudyBudgetMs, 22 * minute);
+    assert.equal(lowReadiness.workloadEnvelope.capacityAnchorMs, 20 * minute);
+    assert.equal(lowReadiness.workloadEnvelope.capacityTargetBeforeReadinessMs, 22 * minute);
+    assert.equal(lowReadiness.workloadEnvelope.readinessTargetFactor, 0.8);
+    assert.equal(lowReadiness.workloadEnvelope.recommendedTargetMs, Math.round(17.6 * minute));
+    assert.equal(lowReadiness.dailyStudyBudgetMs, Math.round(17.6 * minute));
+    assert.equal(stretchDeclined.workloadEnvelope.recommendedTargetMs, 22 * minute);
+    assert.equal(stretchDeclined.dailyStudyBudgetMs, 22 * minute);
     assert.equal(baseline.workloadEnvelope.optionalStretchMs, 3 * minute);
     assert.equal(baseline.workloadEnvelope.optionalStretchTargetMs, 25 * minute);
     assert.equal(baseline.workloadEnvelope.optionalStretchAvailable, true);
     assert.equal(lowReadiness.workloadEnvelope.optionalStretchMs, 0);
-    assert.equal(lowReadiness.workloadEnvelope.optionalStretchTargetMs, 22 * minute);
+    assert.equal(lowReadiness.workloadEnvelope.optionalStretchTargetMs, Math.round(17.6 * minute));
     assert.equal(lowReadiness.workloadEnvelope.optionalStretchAvailable, false);
     assert.ok(lowReadiness.workloadEnvelope.reasons.includes(
       "Optional stretch is withheld because learner readiness is low."

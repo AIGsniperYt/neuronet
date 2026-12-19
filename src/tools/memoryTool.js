@@ -1,3 +1,4 @@
+import { scopeMemoryQueueToSchedulerItem } from "./memoryQueueScopePolicy.js";
 import { dialog } from "./dialog.js";
 import { createEditor, format as formatMarkdown, formatSafe } from "../vendor/md-format/mdeditor.js";
 import {
@@ -12,6 +13,8 @@ import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
 import { createMemoryAttemptEvidence } from "../learningEvidence.js";
+import { LOST_MARK_REASON_CODES } from "./examQuestionEvidence.js";
+import { createErrorLogEntry } from "./errorLogModel.js";
 import { updateCardMemoryState as updateMemoryStateFromPolicy } from "./memoryPolicy.js";
 import { createDefaultUserLearningProfile, normalizeUserLearningProfile, updateUserLearningModel } from "./learnerProfilePolicy.js";
 import { getMemorySessionProgress } from "./sessionProgressPolicy.js";
@@ -50,6 +53,7 @@ export async function initMemoryTool(deps, context = {}) {
     getCue,
     getQuote,
     getSubjects,
+    getAllTopics = async () => [],
     getFormattedQuote,
     resolveQuoteInSource,
     escapeHtml,
@@ -58,6 +62,7 @@ export async function initMemoryTool(deps, context = {}) {
     getAllCards,
     getLearnerProfile,
     persistMemoryAttempt,
+    saveErrorLogEntry,
     getCard,
     getCardsForDeck,
     getCardsForDeckId,
@@ -83,7 +88,7 @@ export async function initMemoryTool(deps, context = {}) {
     deleteHeap
   } = deps;
 
-  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
+  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, quoteId: contextQuoteId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
 
   const SIDEBAR_MODES = {
     FOCUS: "focus",
@@ -201,9 +206,63 @@ export async function initMemoryTool(deps, context = {}) {
 
   state.subjects = await getSubjects().catch(() => []);
   state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
+  state.topics = await getAllTopics().catch(() => []);
   function subjectDisplay(key) {
     const record = state.subjectByKey.get(String(key || ""));
     return record ? `${record.name}${record.level ? ` · ${record.level}` : ""}` : String(key || "");
+  }
+
+  function selectedTopicIds(select) {
+    return select
+      ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
+      : [];
+  }
+
+  // Topics can be created in Scheduler while Memory remains mounted.
+  // Refresh canonical records at capture entry instead of relying on the
+  // module's initial snapshot, which may predate those changes.
+  async function refreshTopicAssociationData() {
+    const [subjects, topics] = await Promise.all([
+      getSubjects().catch(() => state.subjects || []),
+      getAllTopics().catch(() => state.topics || [])
+    ]);
+    state.subjects = subjects || [];
+    state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
+    state.topics = topics || [];
+  }
+
+  function populateTopicSelect(select, subjectName, selectedIds = []) {
+    if (!select) return;
+    const subjectKey = String(subjectName || "").trim();
+    const subjectMatches = (state.subjects || []).filter((record) => (
+      String(record.key || "") === subjectKey ||
+      String(record.id || "") === subjectKey ||
+      String(record.name || "") === subjectKey
+    ));
+    const subject = state.subjectByKey.get(subjectKey)
+      || subjectMatches.find((record) => String(record.key || "") === subjectKey || String(record.id || "") === subjectKey)
+      || (subjectMatches.length === 1 ? subjectMatches[0] : null);
+    const subjectId = subject?.id || "";
+    const selected = new Set((selectedIds || []).map((id) => String(id)));
+    const topics = (state.topics || []).filter((topic) =>
+      topic.subjectId === subjectId &&
+      (topic.status !== "archived" || selected.has(String(topic.id)))
+    );
+    select.replaceChildren();
+    for (const topic of topics) {
+      const option = document.createElement("option");
+      option.value = topic.id;
+      option.textContent = topic.status === "archived" ? `${topic.title} (archived)` : topic.title;
+      option.selected = selected.has(String(topic.id));
+      select.appendChild(option);
+    }
+    select.disabled = !subjectId || topics.length === 0;
+    const hint = select.parentElement?.querySelector("[data-topic-association-hint]");
+    if (hint) hint.textContent = !subjectId
+      ? "Choose a subject to associate this card with Topics."
+      : topics.length
+        ? "Select one or more Topics. This links the card to the curriculum, not to mastery."
+        : "No Topics exist for this subject yet. You can create them in Scheduler.";
   }
 
   // ========== DECK SCOPE HELPERS ==========
@@ -273,7 +332,7 @@ export async function initMemoryTool(deps, context = {}) {
   let closeDeckDeleteBtn, cancelDeckDeleteBtn, confirmDeckDeleteBtn;
   let deckDeleteTargetId = "";
   let step1DeckInfo, step2Flashcards, step3Success;
-  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn;
+  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn, cardTopicIds;
   let nextToDeckBtn, addNewCardBtn, backToDeckInfoBtn, finishDeckBtn;
   let studyNewDeckBtn, backToLaunchpadBtn, flashcardList;
   let deckNameDisplay, cardCountDisplay, builderTitle;
@@ -284,9 +343,10 @@ export async function initMemoryTool(deps, context = {}) {
   // Quick Add elements
   let quickAddModal, quickAddOverlay, closeQuickAddBtn, quickAddDeckInput, quickAddDeckOptions;
   let quickAddSingleView, quickAddBulkView, quickAddFront, quickAddBack, quickAddPriorityPills;
-  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn;
+  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn, quickAddTopicIds;
   let quickAddTagChips, deckCardTagChips;
   let quickAddBulkInput, quickAddBulkStatus, quickAddBulkImportBtn, quickAddBulkConfidence, quickAddLaunchBtn, quickAddHeaderBtn;
+  let returnToSchedulerBtn;
   // Temporary card peek
   let cardPeekModal, closeCardPeekBtn, cardPeekOverlay, cardPeekSubject, cardPeekFront, cardPeekBack, cardPeekBackSection;
   // Middle UI elements
@@ -458,8 +518,10 @@ export async function initMemoryTool(deps, context = {}) {
     }
     quickAddPriorityPills = document.getElementById("quickAddPriorityPills");
     quickAddTags = document.getElementById("quickAddTags");
+    quickAddTopicIds = document.getElementById("quickAddTopicIds");
     quickAddTagChips = document.getElementById("quickAddTagChips");
     deckCardTagChips = document.getElementById("deckCardTagChips");
+    cardTopicIds = document.getElementById("cardTopicIds");
     quickAddStatus = document.getElementById("quickAddStatus");
     quickAddSaveCloseBtn = document.getElementById("quickAddSaveCloseBtn");
     quickAddSaveNextBtn = document.getElementById("quickAddSaveNextBtn");
@@ -469,6 +531,10 @@ export async function initMemoryTool(deps, context = {}) {
     quickAddBulkConfidence = document.getElementById("quickAddBulkConfidence");
     quickAddLaunchBtn = document.getElementById("quickAddLaunchBtn");
     quickAddHeaderBtn = document.getElementById("quickAddHeaderBtn");
+    returnToSchedulerBtn = document.getElementById("returnToSchedulerBtn");
+    if (returnToSchedulerBtn) {
+      returnToSchedulerBtn.hidden = !contextSessionId;
+    }
     // Temporary card peek
     cardPeekModal = document.getElementById("cardPeekModal");
     cardPeekOverlay = document.getElementById("cardPeekOverlay");
@@ -675,9 +741,19 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "analysis-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextAnalysisId });
-        } else if (state.currentSubject) {
+        } else if (state.currentSubject && !contextSessionId) {
           state.currentMode = "analysis-learning";
           await loadFlashcards();
+        }
+      } else if (contextQuoteId) {
+        const quote = await getQuote(contextQuoteId).catch(() => null);
+        if (quote) {
+          state.currentSubject = quote.subject || contextSubject || "";
+          state.currentSubjectId = quote.subjectId || state.currentSubjectId;
+          clearDeckScope();
+          state.currentMode = "quote-learning";
+          state.view = "study";
+          await loadFlashcards({ focusCardId: contextQuoteId });
         }
       } else if (contextCardId) {
         const card = await getCard(contextCardId).catch(() => null);
@@ -694,6 +770,11 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "card-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextCardId });
+        } else if (contextSessionId) {
+          // A Scheduler launch is bound to one canonical card. If that card
+          // was deleted after planning, keep the activity scoped and explain
+          // the stale reference instead of showing an empty generic queue.
+          state.session.schedulerTargetMissing = true;
         } else if (state.currentSubject) {
           await loadFlashcards();
         }
@@ -985,7 +1066,7 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (nextToDeckBtn) {
-      nextToDeckBtn.addEventListener("click", () => {
+      nextToDeckBtn.addEventListener("click", async () => {
         deckBuilderState.deckName = deckNameInput?.value?.trim() || "";
         deckBuilderState.deckSubject = deckSubjectInput?.value?.trim() || "";
         deckBuilderState.deckDescription = deckDescriptionInput?.value?.trim() || "";
@@ -999,7 +1080,16 @@ export async function initMemoryTool(deps, context = {}) {
           deckNameInput?.focus();
           return;
         }
-        showDeckBuilderStep(2);
+
+        // Topics may have changed since Memory was mounted. Refresh at the
+        // point the deck's Topic selector is populated, not just on modal open.
+        nextToDeckBtn.disabled = true;
+        try {
+          await refreshTopicAssociationData();
+          showDeckBuilderStep(2);
+        } finally {
+          nextToDeckBtn.disabled = false;
+        }
       });
     }
 
@@ -1157,6 +1247,17 @@ export async function initMemoryTool(deps, context = {}) {
     if (quickAddHeaderBtn) {
       quickAddHeaderBtn.addEventListener("click", () => openQuickAdd());
     }
+    if (returnToSchedulerBtn && contextSessionId) {
+      returnToSchedulerBtn.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: {
+            tool: "scheduler",
+            subject: contextSubject,
+            sessionId: contextSessionId
+          }
+        }));
+      });
+    }
     if (closeQuickAddBtn) {
       closeQuickAddBtn.addEventListener("click", closeQuickAdd);
     }
@@ -1195,8 +1296,14 @@ export async function initMemoryTool(deps, context = {}) {
       quickAddBulkImportBtn.addEventListener("click", quickAddBulkImport);
     }
     if (quickAddDeckInput) {
-      quickAddDeckInput.addEventListener("change", refreshQuickAddTagChips);
-      quickAddDeckInput.addEventListener("blur", refreshQuickAddTagChips);
+      quickAddDeckInput.addEventListener("change", () => {
+        refreshQuickAddTagChips();
+        refreshQuickAddTopicOptions();
+      });
+      quickAddDeckInput.addEventListener("blur", () => {
+        refreshQuickAddTagChips();
+        refreshQuickAddTopicOptions();
+      });
     }
     document.querySelectorAll("[data-quick-add-tab]").forEach((tab) => {
       tab.addEventListener("click", () => setQuickAddTab(tab.dataset.quickAddTab));
@@ -1379,6 +1486,51 @@ export async function initMemoryTool(deps, context = {}) {
     renderUI();
   }
 
+  async function collectMemoryMistake() {
+    const formDialog = document.createElement("dialog");
+    formDialog.setAttribute("aria-labelledby", "memoryMistakeTitle");
+    formDialog.style.cssText = "width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid var(--glass-border);border-radius:14px;background:var(--panel-surface);color:var(--text-main);padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.35)";
+    const options = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
+      '<label style="display:flex;gap:9px;align-items:flex-start;padding:7px 0"><input type="checkbox" name="reason" value="' + code + '"><span><strong>' + code + '</strong> — ' + label + '</span></label>'
+    ).join("");
+    formDialog.innerHTML = `
+      <form method="dialog" style="display:grid;gap:13px">
+        <div><h2 id="memoryMistakeTitle" style="margin:0 0 5px">Record this mistake?</h2>
+          <p style="margin:0;color:var(--text-muted)">Choose the reason or reasons that explain this review. You can skip this.</p></div>
+        <fieldset style="border:1px solid var(--glass-border);border-radius:10px;padding:10px 14px">
+          <legend>Reason</legend>${options}
+        </fieldset>
+        <label style="display:grid;gap:6px">What went wrong? <span style="color:var(--text-muted);font-size:var(--text-xs)">Optional</span>
+          <textarea name="description" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--glass-border);border-radius:9px;padding:9px;background:var(--field-surface);color:var(--text-main);font:inherit"></textarea>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+          <button type="button" data-skip class="memory-btn">Skip</button>
+          <button type="submit" class="memory-btn primary">Add to Error Log</button>
+        </div>
+      </form>`;
+    document.body.appendChild(formDialog);
+    return new Promise((resolve) => {
+      const finish = (value) => {
+        if (formDialog.open) formDialog.close();
+        formDialog.remove();
+        resolve(value);
+      };
+      formDialog.querySelector("[data-skip]").addEventListener("click", () => finish(null));
+      formDialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      formDialog.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const codes = [...formDialog.querySelectorAll('input[name="reason"]:checked')].map((input) => input.value);
+        const description = String(formDialog.querySelector('[name="description"]').value || "").trim();
+        finish({ codes, description });
+      });
+      formDialog.showModal();
+      formDialog.querySelector("input[name='reason']")?.focus();
+    });
+  }
+
   async function gradeCurrentCard(grade) {
     const currentCard = state.flashcards[state.currentIndex];
     if (!currentCard?.review?.required || currentCard.review.graded) return;
@@ -1462,6 +1614,7 @@ export async function initMemoryTool(deps, context = {}) {
       context: {
         subjectId: state.currentSubjectId,
         deckId: state.currentDeckId,
+        topicIds: persistKind === "card" ? (persistRecord.topicIds || []) : [],
         studyMode: state.currentMode,
         routeMode: state.session.learningRoute?.mode || "manual_heap",
         activeQueueSize: heapSize
@@ -1533,6 +1686,28 @@ export async function initMemoryTool(deps, context = {}) {
     state.session.lastGradeReaction = grade;
     // Always trigger reactive thought/impulse on grade
     updateSystemThought(grade);
+    if (grade !== "easy" && !contextSessionId && typeof saveErrorLogEntry === "function") {
+      try {
+        const mistake = await collectMemoryMistake();
+        if (mistake && (mistake.codes.length || mistake.description)) {
+          const codes = mistake.codes.length ? mistake.codes : [null];
+          const label = persistRecord.front || persistRecord.title || persistRecord.text || "Memory item";
+          for (const code of codes) {
+            await saveErrorLogEntry(createErrorLogEntry({
+              id: crypto.randomUUID(), occurredAt: evidence.occurredAt, createdAt: evidence.occurredAt,
+              updatedAt: Date.now(), sourceKind: "memory", sourceAttemptId: evidence.id,
+              sessionId: evidence.sessionId, targetKind: evidence.target.kind, targetId: evidence.target.id,
+              subjectId: evidence.context.subjectId, subjectLabel: state.currentSubject,
+              topicIds: evidence.context.topicIds, targetLabel: String(label).slice(0, 500),
+              categoryCode: code, description: mistake.description
+            }));
+          }
+        }
+      } catch (error) {
+        console.error("The Memory review was saved, but its Error Log entry could not be saved:", error);
+        await dialog.alert("The review was saved, but NeuroNet could not add the Error Log entry. You can continue studying; please try adding the mistake again from the Error Log if needed.");
+      }
+    }
     await navigateNext();
   }
 
@@ -1975,7 +2150,7 @@ export async function initMemoryTool(deps, context = {}) {
       await buildCardLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "quote-learning") {
-      await buildQuoteLearningQueue();
+      await buildQuoteLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "analysis-learning") {
       await buildAnalysisLearningQueue(focusCardId);
@@ -2848,7 +3023,18 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   function enqueueLearningCards(cards, nowMs, focusCardId = null) {
-    const allCards = Array.isArray(cards) ? cards : [];
+    const suppliedCards = Array.isArray(cards) ? cards : [];
+    // A Scheduler launch represents exactly one planned activity. The
+    // focus ID is not merely a first-card preference in this mode: unrelated
+    // cards must not leak into the Scheduler's finite session or be graded
+    // under its session ID.
+    // A Scheduler context must fail closed. If its exact target is missing,
+    // never widen the activity into the learner's full subject queue.
+    const schedulerScopedItem = Boolean(contextSessionId);
+    const allCards = scopeMemoryQueueToSchedulerItem(suppliedCards, {
+      sessionId: contextSessionId,
+      targetId: focusCardId
+    });
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
     state.session.systemState = buildLearningSystemState(allCards, state.userProfile);
@@ -2857,6 +3043,13 @@ export async function initMemoryTool(deps, context = {}) {
       sessionHistory: state.flashcards,
       systemState: state.session.systemState
     }, state.userProfile);
+    if (schedulerScopedItem) {
+      state.session.learningRoute = {
+        ...state.session.learningRoute,
+        schedulerScopedItem: true,
+        schedulerSessionId: String(contextSessionId)
+      };
+    }
     state.session.learningMode = state.session.learningRoute.mode;
 
     // Update router debug info
@@ -3127,7 +3320,7 @@ export async function initMemoryTool(deps, context = {}) {
   // Quotes are optional knowledge, not the study unit. This mode is a plain
   // recall pass over the deck's linked quotes; it never reads or writes the
   // legacy cue pair.
-  async function buildQuoteLearningQueue() {
+  async function buildQuoteLearningQueue(focusQuoteId = null) {
     const nowMs = Date.now();
     const [allQuotes, allSources] = await Promise.all([
       getQuotesForSubject(state.currentSubject),
@@ -3168,7 +3361,7 @@ export async function initMemoryTool(deps, context = {}) {
       filteredCards = cards.filter((card) => passesFilter(card, state.sessionFilter));
     }
 
-    enqueueLearningCards(filteredCards, nowMs);
+    enqueueLearningCards(filteredCards, nowMs, focusQuoteId);
   }
 
   async function buildAnalysisLearningQueue(focusAnalysisId = null) {
@@ -3692,6 +3885,14 @@ export async function initMemoryTool(deps, context = {}) {
     if (!state.currentSubject && state.currentMode !== "manual") {
       if (flashcardContent) flashcardContent.textContent = "Select a subject to start studying.";
       if (flashcardBackContent) flashcardBackContent.textContent = "Use the sidebar to enter a subject.";
+      return;
+    }
+
+    if (state.session.schedulerTargetMissing) {
+      if (flashcardContent) flashcardContent.textContent = "This planned Memory card is no longer available.";
+      if (flashcardBackContent) flashcardBackContent.textContent =
+        "Return to Scheduler to review the saved session. No other cards have been loaded.";
+      if (gradingControls) gradingControls.classList.remove("visible");
       return;
     }
 
@@ -5094,6 +5295,7 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   async function openDeckBuilder({ subject = "", parentId = null } = {}) {
+    await refreshTopicAssociationData();
     resetDeckBuilderState();
     deckBuilderState.deckSubject = String(subject || state.currentSubject || "").trim();
     deckBuilderState.parentId = parentId ? String(parentId) : null;
@@ -5167,7 +5369,8 @@ export async function initMemoryTool(deps, context = {}) {
         meta: card.meta || {},
         createdAt: card.createdAt,
         origin: card.origin,
-        links: card.links || {}
+        links: card.links || {},
+        topicIds: [...(card.topicIds || [])]
       });
     }
 
@@ -5291,6 +5494,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, card.front || "");
       if (quoteInput) setEditorMarkdown(quoteInput, card.back || "");
       if (deckCardTags) deckCardTags.value = (card.tags || []).join(", ");
+      populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, card.topicIds || []);
       renderTagChips(deckCardTagChips, deckCardTags);
       setPriorityPillSelection(card.priority || 3);
       if (deleteCardBtn) deleteCardBtn.style.display = "inline-block";
@@ -5300,6 +5504,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, "");
       if (quoteInput) setEditorMarkdown(quoteInput, "");
       if (deckCardTags) deckCardTags.value = "";
+      populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
       setPriorityPillSelection(3);
       if (deleteCardBtn) deleteCardBtn.style.display = "none";
       const formTitle = document.getElementById("formTitle");
@@ -5327,6 +5532,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (cueInput) setEditorMarkdown(cueInput, "");
     if (quoteInput) setEditorMarkdown(quoteInput, "");
     if (deckCardTags) deckCardTags.value = "";
+    populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
     renderTagChips(deckCardTagChips, deckCardTags);
     setPriorityPillSelection(3);
     if (deleteCardBtn) deleteCardBtn.style.display = "none";
@@ -5350,6 +5556,7 @@ export async function initMemoryTool(deps, context = {}) {
       back,
       priority,
       tags,
+      topicIds: selectedTopicIds(cardTopicIds),
       isExisting: !!existing?.isExisting,
       meta: existing?.meta,
       createdAt: existing?.createdAt,
@@ -5529,6 +5736,7 @@ export async function initMemoryTool(deps, context = {}) {
         deckId,
         deckPath,
         tags,
+        topicIds: [...new Set((card.topicIds || []).map((id) => String(id)))],
         priority: card.priority,
         order,
         meta: { ...(existingCard?.meta || card.meta || {}) },
@@ -5747,6 +5955,14 @@ export async function initMemoryTool(deps, context = {}) {
     return refreshTagChips(quickAddTagChips, quickAddTags, quickAddSubjectScope());
   }
 
+  function refreshQuickAddTopicOptions() {
+    populateTopicSelect(
+      quickAddTopicIds,
+      quickAddSubjectScope(),
+      selectedTopicIds(quickAddTopicIds)
+    );
+  }
+
   function refreshDeckCardTagChips() {
     const subject = String(
       deckBuilderState.deckSubject || state.currentSubject || contextSubject || ""
@@ -5875,6 +6091,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (!quickAddModal) getDOMElements();
     if (!quickAddModal) return;
 
+    await refreshTopicAssociationData();
     quickAddState.isOpen = true;
     quickAddState.saving = false;
     quickAddState.savedCount = 0;
@@ -5911,6 +6128,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (quickAddFront) setEditorMarkdown(quickAddFront, "");
     if (quickAddBack) setEditorMarkdown(quickAddBack, "");
     if (quickAddTags) quickAddTags.value = "";
+    populateTopicSelect(quickAddTopicIds, quickAddSubjectScope(), selectedTopicIds(quickAddTopicIds));
     if (quickAddBulkInput) quickAddBulkInput.value = "";
     setQuickAddStatus(quickAddStatus, "No cards added yet");
     setQuickAddStatus(quickAddBulkStatus, "Paste cards to import");
@@ -5965,7 +6183,7 @@ export async function initMemoryTool(deps, context = {}) {
     return nextOrder;
   }
 
-  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, initialConfidence = 0.8 }) {
+  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, topicIds = [], initialConfidence = 0.8 }) {
     // A card can always be saved. If the deck field is blank, it lands in the
     // current subject's Unsorted deck and can be organised later.
     const rawDeck = String(deck || "").trim();
@@ -5975,12 +6193,19 @@ export async function initMemoryTool(deps, context = {}) {
     const now = Date.now();
     const deckOrder = await getNextDeckOrder(target, rawDeck || UNSORTED_DECK_NAME);
     const confidence = clampNumber(Number(initialConfidence ?? 0.8), 0, 1);
+    const subjectRecord = state.subjectByKey.get(subject)
+      || (await getSubjects()).find((row) => row.key === subject || row.name === subject);
+    const subjectId = subjectRecord?.id || "";
 
     const card = {
       id: crypto.randomUUID(),
       front,
       back,
       deck: subject,
+      subjectId,
+      topicIds: subjectId
+        ? [...new Set((topicIds || []).map((id) => String(id || "").trim()).filter(Boolean))]
+        : [],
       deckId: target?.id || null,
       deckPath: target?.deckPath || [subject, deckName].filter(Boolean),
       tags: [...new Set((tags || []).filter(Boolean))],
@@ -6029,7 +6254,8 @@ export async function initMemoryTool(deps, context = {}) {
         front,
         back,
         priority: quickAddState.priority || 3,
-        tags: parseQuickAddTags(quickAddTags?.value)
+        tags: parseQuickAddTags(quickAddTags?.value),
+        topicIds: selectedTopicIds(quickAddTopicIds)
       });
 
       quickAddState.lastDeck = label;
@@ -6114,7 +6340,7 @@ export async function initMemoryTool(deps, context = {}) {
     const label = target?.label || deck || UNSORTED_DECK_NAME;
     for (const card of cards) {
       try {
-        await persistQuickAddCard({ deck, target, ...card, priority, tags, initialConfidence });
+        await persistQuickAddCard({ deck, target, ...card, priority, tags, topicIds: selectedTopicIds(quickAddTopicIds), initialConfidence });
         imported += 1;
       } catch (error) {
         failed += 1;

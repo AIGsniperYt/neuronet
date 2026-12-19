@@ -13,11 +13,15 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 
 async def open_scheduler(page):
-    await page.locator('.tool-btn[data-tool="scheduler"]').click()
+    await open_tool(page, "scheduler")
+    planning_panel = page.locator("#schedulerPlanningControls")
+    if not await planning_panel.evaluate("(node) => node.open"):
+        await page.locator("#schedulerPlanningControls > summary").click()
     await expect(page.locator("#schedulerBuild")).to_be_visible()
 
 

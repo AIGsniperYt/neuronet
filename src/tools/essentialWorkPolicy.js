@@ -8,7 +8,7 @@
  * promotes an item.
  */
 
-export const ESSENTIAL_WORK_POLICY_VERSION = 1;
+export const ESSENTIAL_WORK_POLICY_VERSION = 2;
 export const HIGH_IMPORTANCE_MINIMUM = 4;
 
 function localDateKey(date) {
@@ -54,9 +54,31 @@ function dateState(value, now) {
   return key < today ? "overdue" : key === today ? "today" : "upcoming";
 }
 
+function hasConfirmedAssessmentDateEvidence(evidence) {
+  if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) return false;
+  if (evidence.confirmed !== true) return false;
+  if (!["official", "learner-confirmed"].includes(evidence.sourceType)) return false;
+  return typeof evidence.sourceId === "string" && evidence.sourceId.trim().length > 0;
+}
+
 function readDeadline(candidate, now) {
-  const fields = ["assessmentDate", "deadlineAt", "deadlineDate"];
-  for (const field of fields) {
+  const assessmentDate = candidate?.assessmentDate;
+  if (assessmentDate != null && assessmentDate !== "" &&
+      hasConfirmedAssessmentDateEvidence(candidate?.assessmentDateEvidence)) {
+    // Assessment dates are calendar dates, not timestamps. Reject ambiguous
+    // values rather than silently shifting them across local timezones.
+    const key = typeof assessmentDate === "string" ? parseDateOnly(assessmentDate) : null;
+    return {
+      state: key ? dateState(key, now) : "unknown",
+      value: key,
+      source: "assessmentDate",
+      evidence: candidate.assessmentDateEvidence
+    };
+  }
+
+  // These fields are supplied by existing canonical task/deadline adapters.
+  // Assessment dates deliberately do not fall through to this generic path.
+  for (const field of ["deadlineAt", "deadlineDate"]) {
     const value = candidate?.[field];
     if (value == null || value === "") continue;
     return { state: dateState(value, now), value, source: field };
@@ -219,6 +241,7 @@ export function classifyEssentialWorkCandidate(candidate, { now = Date.now() } =
     deadlineState: deadline.state,
     deadlineSource: deadline.source,
     deadlineValue: deadline.value == null ? null : String(deadline.value),
+    deadlineEvidence: deadline.evidence || null,
     memoryReviewDueState: reviewDue.state,
     learnerOverride
   };

@@ -1,11 +1,37 @@
 import assert from "node:assert/strict";
 import { buildMemoryReviewCandidates } from "../src/tools/memoryCandidatePolicy.js";
+import { processMemoryRetentionAttempt } from "../src/tools/retentionSessionAdapter.js";
+import {
+  createRetentionCalibrationState,
+  createRetentionPrediction
+} from "../src/tools/retentionCalibrationPolicy.js";
+import { rebuildRetentionCalibrationStates } from "../src/tools/retentionCalibrationHistory.js";
 
 let passed = 0;
 let failed = 0;
 function check(name, fn) {
   try { fn(); passed += 1; console.log("[PASS] " + name); }
   catch (error) { failed += 1; console.error("[FAIL] " + name + ": " + error.message); }
+}
+
+function retentionHistory(targetId) {
+  const day = 86400000;
+  const row = (suffix, grade, occurredAt) => ({
+    id: targetId + "-" + suffix,
+    occurredAt,
+    sessionId: "session-" + targetId + "-" + suffix,
+    target: { kind: "card", id: targetId },
+    action: { type: "retrieval" },
+    outcome: { grade },
+    context: { subjectId: "biology", studyMode: "retrieval" }
+  });
+  return [
+    row("a", "easy", 1000),
+    row("b", "easy", day + 1000),
+    row("c", "didnt_know", 3 * day + 1000),
+    row("d", "easy", 10 * day + 1000),
+    row("e", "easy", 11 * day + 1000)
+  ];
 }
 
 export async function run() {
@@ -74,6 +100,158 @@ export async function run() {
     assert.match(result.candidates[0].selectionReason, /8 days overdue/);
     assert.match(result.candidates[0].selectionReason, /high uncertainty/);
     assert.equal(result.counts.dueCards, 2);
+  });
+
+  check("calibrated recall risk increases priority when the learned interval multiplier shortens", () => {
+    const retentionNow = 12 * day + 1000;
+    const cards = [{
+      id: "risk-card",
+      meta: { nextReview: retentionNow - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+    }];
+    const evidence = retentionHistory("risk-card");
+    const build = (intervalMultiplier) => buildMemoryReviewCandidates({
+      cards,
+      now: retentionNow,
+      evidence,
+      retentionRiskWeight: 15,
+      retentionCalibrationStates: new Map([[
+        "card:risk-card", { intervalMultiplier, effectiveObservationCount: 4 }
+      ]])
+    }).candidates[0];
+    const shortened = build(0.5);
+    const lengthened = build(2);
+    assert.equal(shortened.decisionInputs.retentionForecast.available, true);
+    assert.equal(shortened.decisionInputs.retentionForecast.intervalMultiplier, 0.5);
+    assert.equal(shortened.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+    assert.ok(shortened.decisionInputs.retentionRiskContribution > 0);
+    assert.ok(shortened.decisionInputs.retentionForecast.predictedRecallProbability <
+      lengthened.decisionInputs.retentionForecast.predictedRecallProbability);
+    assert.ok(shortened.priorityScore > lengthened.priorityScore);
+    assert.ok(shortened.selectionReason.includes("Retention forecast predicts"));
+  });
+
+  check("a recorded retrieval outcome calibrates the next Scheduler-facing Memory priority", () => {
+    const target = { kind: "card", id: "calibration-integration-card" };
+    const subjectId = "biology";
+    const evidence = retentionHistory(target.id);
+    let calibrationState = createRetentionCalibrationState({ target });
+    const calibrationEvents = [];
+    let previousPrediction = createRetentionPrediction({
+      id: "calibration-integration-pending-0",
+      target,
+      predictedRecallProbability: 0.9,
+      predictedAt: 11 * day,
+      scheduledFor: 12 * day,
+      modelVersion: "memory-exponential-survival-v1",
+      context: { subjectId },
+      assumptions: { contextSubjectId: subjectId, contextActionType: "retrieval" }
+    });
+    previousPrediction.available = true;
+
+    for (let index = 0; index < 3; index += 1) {
+      const occurredAt = (12 + index) * day;
+      const attempt = {
+        id: "calibration-integration-attempt-" + index,
+        sessionId: "calibration-integration-session-" + index,
+        occurredAt,
+        target,
+        action: { type: "retrieval" },
+        outcome: { grade: "didnt_know" },
+        memoryAfter: { nextReview: occurredAt + day },
+        context: { subjectId, studyMode: "retrieval" }
+      };
+      evidence.push(attempt);
+      const transition = processMemoryRetentionAttempt({
+        item: {
+          id: "memory:" + target.id,
+          targetId: target.id,
+          activity: "memory",
+          kind: "flashcard"
+        },
+        evidence: attempt,
+        memoryEvidence: evidence,
+        previousPrediction,
+        calibrationState
+      });
+      assert.equal(transition.retentionEvaluation?.comparable, true);
+      assert.equal(
+        transition.retentionEvaluation?.predictionError,
+        -previousPrediction.predictedRecallProbability
+      );
+      assert.ok(transition.retentionEvaluation.predictionError < 0,
+        "a failed retrieval must show that recall was overestimated");
+      calibrationEvents.push({
+        type: "first-pass-outcome-recorded",
+        at: occurredAt,
+        retentionEvaluation: transition.retentionEvaluation,
+        retentionCalibrationOptions: transition.retentionCalibrationOptions,
+        retentionCalibrationUpdate: transition.retentionCalibrationUpdate
+      });
+      calibrationState = transition.calibrationState;
+      previousPrediction = transition.retentionPrediction;
+    }
+
+    const replay = rebuildRetentionCalibrationStates([{ id: "calibration-integration-session", events: calibrationEvents }]);
+    const schedulerCalibrationState = replay.states.get("card:" + target.id);
+    assert.equal(replay.diagnostics.replayedEvaluations, 3);
+    assert.equal(replay.diagnostics.snapshotMismatches.length, 0);
+    assert.equal(schedulerCalibrationState.intervalMultiplier, calibrationState.intervalMultiplier);
+    assert.equal(schedulerCalibrationState.effectiveObservationCount, calibrationState.effectiveObservationCount);
+    assert.equal(calibrationState.effectiveObservationCount, 3);
+    assert.ok(calibrationState.intervalMultiplier < 1,
+      "repeated overestimated recall should shorten the forecast interval");
+
+    const now = 16 * day;
+    const cards = [{
+      id: target.id,
+      meta: { nextReview: now - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+    }];
+    const baseline = buildMemoryReviewCandidates({
+      cards,
+      now,
+      evidence,
+      retentionRiskWeight: 15
+    }).candidates[0];
+    const calibrated = buildMemoryReviewCandidates({
+      cards,
+      now,
+      evidence,
+      retentionRiskWeight: 15,
+      retentionCalibrationStates: new Map([["card:" + target.id, schedulerCalibrationState]])
+    }).candidates[0];
+
+    assert.equal(calibrated.decisionInputs.retentionForecast.available, true);
+    assert.equal(calibrated.decisionInputs.retentionForecast.intervalMultiplier,
+      schedulerCalibrationState.intervalMultiplier);
+    assert.ok(calibrated.decisionInputs.retentionForecast.predictedRecallProbability <
+      baseline.decisionInputs.retentionForecast.predictedRecallProbability);
+    assert.ok(calibrated.decisionInputs.retentionRiskContribution >
+      baseline.decisionInputs.retentionRiskContribution);
+    assert.ok(calibrated.priorityScore > baseline.priorityScore);
+    assert.equal(calibrated.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+  });
+
+  check("unavailable retention forecasts leave native Memory priority unchanged", () => {
+    const retentionNow = 12 * day + 1000;
+    const result = buildMemoryReviewCandidates({
+      cards: [{ id: "sparse-card", meta: { nextReview: retentionNow - 1000, U: 0.2 } }],
+      now: retentionNow,
+      evidence: [retentionHistory("sparse-card")[0]],
+      retentionRiskWeight: 15
+    });
+    const candidate = result.candidates[0];
+    assert.equal(candidate.decisionInputs.retentionForecast.available, false);
+    assert.equal(candidate.decisionInputs.retentionRiskContribution, 0);
+    assert.equal(candidate.priorityScore, candidate.decisionInputs.basePriorityScore);
+    assert.equal(result.counts.retentionAdjustedCandidates, 0);
+  });
+
+  check("Memory candidates retain canonical Topic coverage for mixed-session balancing", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{ id: "topic-card", topicIds: ["topic-b", "topic-a", "topic-a"], meta: {} }],
+      now
+    });
+    assert.deepEqual(result.candidates[0].coverageTopicIds, ["topic-a", "topic-b"]);
   });
 
   check("new cards without a review date remain eligible and use the existing cold-start prior", () => {
