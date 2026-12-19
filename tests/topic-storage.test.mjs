@@ -111,10 +111,30 @@ test("subject merges move topic ownership without rewriting revision provenance"
   const target = await db.addSubject({ name: "Chemistry", level: "A-level" });
   const topic = await db.saveTopic({ id: "merge-topic", subjectId: source.id, title: "Atomic structure" });
   const event = await db.recordTopicRevision(topic.id, { occurredAt: 500 });
+  const card = await db.addCard({
+    id: "merge-topic-card", front: "Define an atom.", back: "The smallest unit of an element.",
+    subjectId: source.id, deck: source.key, topicIds: [topic.id]
+  });
+  const question = await db.saveExamQuestion({
+    id: "merge-topic-question", prompt: "Explain atomic structure.", totalMarks: 2,
+    parts: [{ id: "part-a", prompt: "Describe the nucleus.", marks: 2, topicIds: [topic.id] }],
+    context: { subjectId: source.id, topicIds: [topic.id] }
+  });
+  const assessment = await db.saveAssessment({
+    id: "merge-topic-assessment", subjectId: source.id, title: "Atomic structure test",
+    assessmentDate: "2027-01-20", topicIds: [topic.id],
+    provenance: { sourceType: "learner-confirmed", sourceId: "learner-confirmed:merge-topic-assessment", confirmed: true, confirmedAt: 1766000000000 }
+  });
   await db.mergeSubjects(source.id, target.id);
   const moved = (await db.getAllTopics()).find((row) => row.id === topic.id);
   assert.equal(moved.subjectId, target.id);
   assert.equal((await db.getAllTopicRevisionEvents())[0].subjectId, source.id);
+  assert.equal((await db.getCard(card.id)).subjectId, target.id);
+  assert.deepEqual((await db.getCard(card.id)).topicIds, [topic.id]);
+  assert.equal((await db.getExamQuestion(question.id)).context.subjectId, target.id);
+  assert.equal((await db.getExamQuestion(question.id)).parts[0].topicIds[0], topic.id);
+  assert.equal((await db.getAssessment(assessment.id)).subjectId, target.id);
+  assert.deepEqual((await db.getAssessment(assessment.id)).topicIds, [topic.id]);
   const restored = await db.replaceTopicData({ topics: [moved], revisionEvents: [event] });
   assert.deepEqual(restored, { topics: 1, revisionEvents: 1, changedTopicCount: 0, changedRevisionEventCount: 0 });
   assert.equal((await db.getAllTopicRevisionEvents())[0].topicId, topic.id);
