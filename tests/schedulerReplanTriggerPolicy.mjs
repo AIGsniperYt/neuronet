@@ -60,6 +60,27 @@ export async function run() {
     assert.equal(trigger.reason, "A Topic revision was recorded.");
   });
 
+  check("Topic replacement and deletion events infer their collections", () => {
+    const topic = classifySchedulerReplanTrigger({
+      type: "bulk-upsert-topic",
+      ids: ["topic-a"]
+    }, { now: 252 });
+    assert.equal(topic.store, "topics");
+    assert.equal(topic.reason, "Topic priority, weakness or ownership changed.");
+
+    const deleted = classifySchedulerReplanTrigger({
+      type: "delete-topic",
+      ids: ["topic-a"]
+    }, { now: 253 });
+    assert.equal(deleted.store, "topics");
+
+    const revisions = classifySchedulerReplanTrigger({
+      type: "bulk-upsert-topic-revision-event",
+      ids: ["revision-a"]
+    }, { now: 254 });
+    assert.equal(revisions.store, "topicRevisionEvents");
+  });
+
   check("assessment database events infer their collection when store is omitted", () => {
     const trigger = classifySchedulerReplanTrigger({
       type: "upsert-assessment",
@@ -125,8 +146,8 @@ export async function run() {
       ["learningEvidence", "bulk-upsert-learning-evidence"],
       ["examQuestionAttempts", "bulk-upsert-exam-question-attempt"],
       ["examQuestions", "upsert-exam-question"],
-      ["topics", "bulk-upsert"],
-      ["topicRevisionEvents", "upsert-topic-revision-event"],
+      ["topics", "bulk-upsert-topic"],
+      ["topicRevisionEvents", "bulk-upsert-topic-revision-event"],
       ["learnerProfiles", "upsert-learner-profile"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],
