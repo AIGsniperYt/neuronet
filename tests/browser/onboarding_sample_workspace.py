@@ -229,44 +229,73 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
 
     # Reset recreates the original sample content and discards the user's sample edits.
     await page.locator(".nn-demo-banner [data-demo-reset]").click()
-    reset_snapshot = await page.wait_for_function(
+    reset_state = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
-          // Reset closes the old connection before opening the replacement.
-          // Do not query the module during that intentional transition.
-          if (db.getCurrentDBName() !== "neuronet-onboarding-demo-v1") return false;
-          // The marker is written only after every seed record and starter pin
-          // has committed, so this avoids racing the tail of the reset routine.
-          if (localStorage.getItem("neuronet:onboarding-demo-seeded:v1") !== "1") return false;
-          try {
-            const rows = await db.getAllNodes();
-            const cards = await db.getAllCards();
-            const tasks = await db.getAllTasks();
-            const expectedCardIds = [
-              "onboarding-demo-osmosis",
-              "onboarding-demo-active-transport",
-              "onboarding-demo-diffusion"
-            ];
-            const cardIds = cards.map(card => card.id);
-            const complete = expectedCardIds.every(id => cardIds.includes(id));
-            if (rows.some(row => row.id === "onboarding-sample-only-record")
-                || !complete
-                || !tasks.some(task => task.id === "onboarding-demo-task")) return false;
-            // Return the same snapshot that satisfied the wait. Do not issue a
-            // second read while the reset/navigation callbacks are settling.
-            return { name: db.getCurrentDBName(), cards, cardIds, tasks };
-          } catch (error) {
-            if (error?.name === "InvalidStateError"
-                && /version change transaction is running/i.test(String(error.message || ""))) {
-              return false;
+          const expectedCardIds = [
+            "onboarding-demo-osmosis",
+            "onboarding-demo-active-transport",
+            "onboarding-demo-diffusion"
+          ];
+          const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+          const deadline = Date.now() + 45_000;
+          let lastState = null;
+
+          while (Date.now() < deadline) {
+            try {
+              // Reset closes the previous connection before opening the
+              // replacement. Wait for the name and seed marker first.
+              if (db.getCurrentDBName() !== "neuronet-onboarding-demo-v1"
+                  || localStorage.getItem("neuronet:onboarding-demo-seeded:v1") !== "1") {
+                await delay(50);
+                continue;
+              }
+              const [rows, cards, tasks] = await Promise.all([
+                db.getAllNodes(),
+                db.getAllCards(),
+                db.getAllTasks()
+              ]);
+              const cardIds = cards.map(card => card.id).sort();
+              const expected = expectedCardIds.slice().sort();
+              lastState = {
+                name: db.getCurrentDBName(),
+                rows,
+                cards,
+                cardIds,
+                tasks
+              };
+              const complete = expected.every((id, index) => cardIds[index] === id)
+                && cardIds.length === expected.length;
+              const noSampleEdit = !rows.some(row => row.id === "onboarding-sample-only-record");
+              const hasDemoTask = tasks.some(task => task.id === "onboarding-demo-task");
+              if (complete && noSampleEdit && hasDemoTask) {
+                // Require the expected IDs in a second independent read so a
+                // partial seed or a database transition cannot satisfy this.
+                await delay(50);
+                const cardsAgain = await db.getAllCards();
+                const cardIdsAgain = cardsAgain.map(card => card.id).sort();
+                if (cardIdsAgain.length === expected.length
+                    && expected.every((id, index) => cardIdsAgain[index] === id)) {
+                  return {
+                    name: db.getCurrentDBName(),
+                    cards: cardsAgain,
+                    cardIds: cardIdsAgain
+                  };
+                }
+              }
+            } catch (error) {
+              if (error?.name !== "InvalidStateError"
+                  || !/version change transaction is running/i.test(String(error.message || ""))) {
+                throw error;
+              }
             }
-            throw error;
+            await delay(50);
           }
-        }""",
-        timeout=45_000,
+          throw new Error("Sample reset did not stabilise with all three starter cards: "
+            + JSON.stringify(lastState && { name: lastState.name, cardIds: lastState.cardIds }));
+        }"""
     )
-    reset_state = await reset_snapshot.json_value()
-    assert reset_state["name"] == DEMO_DB
+    assert reset_state["name"] == DEMO_DB, reset_state
     assert len(reset_state["cards"]) == 3, reset_state["cardIds"]
 
     # Exit restores the authenticated workspace without copying sample records.
