@@ -879,8 +879,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               <small>How sure did you feel when you finished answering? Record it before checking the mark scheme where possible; leave it unrecorded rather than guess.</small>
             </label>
           </div>
-          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks and lost-mark diagnosis</h4><p>Select the reason(s) that best explain marks lost. Add a short note only when the preset codes need clarification.</p>' +
-            '<details class="eq-lost-reason-help"><summary>Show error-code definitions</summary><p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p><table><tbody>' +
+          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks and lost-mark diagnosis</h4><p>Select the reason(s) that best explain marks lost. Add a short note only when the preset codes need clarification.</p><p class="eq-lost-reason-explainer">Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p>' +
+            '<details class="eq-lost-reason-help"><summary>Show error-code definitions</summary><table><tbody>' +
               Object.entries(LOST_MARK_REASON_CODES).map(([code,label]) => '<tr><th scope="row">' + code + '</th><td>' + esc(label) + '</td></tr>').join("") +
             '</tbody></table></details>' + parts.map((part, index) =>
             '<div class="eq-part-mark-row">' +
