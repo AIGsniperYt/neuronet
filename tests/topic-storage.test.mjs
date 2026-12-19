@@ -140,6 +140,17 @@ test("subject merges move topic ownership without rewriting revision provenance"
   assert.equal((await db.getAllTopicRevisionEvents())[0].topicId, topic.id);
 });
 
+test("subject merge refuses duplicate Topic names instead of creating ambiguous Topics", async () => {
+  const source = (await db.getAllSubjects())[0];
+  const target = await db.addSubject({ name: "Duplicate target", level: "A-level" });
+  await db.saveTopic({ id: "source-duplicate-topic", subjectId: source.id, title: "Cell membranes" });
+  await db.saveTopic({ id: "target-duplicate-topic", subjectId: target.id, title: "cell membranes" });
+  await assert.rejects(db.mergeSubjects(source.id, target.id), /both contain a Topic named/);
+  const topics = await db.getAllTopics();
+  assert.equal(topics.find((row) => row.id === "source-duplicate-topic").subjectId, source.id);
+  assert.equal(topics.find((row) => row.id === "target-duplicate-topic").subjectId, target.id);
+});
+
 test("deleting a subject removes its topics and their revision history", async () => {
   const subject = await db.addSubject({ name: "Physics", level: "A-level" });
   const topic = await db.saveTopic({ id: "delete-subject-topic", subjectId: subject.id, title: "Waves" });
