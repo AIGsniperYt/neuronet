@@ -1092,10 +1092,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .filter((record) => sourceBelongsToSubject(record, subject));
     const subjectSessions = (state.sessions || []).filter((session) =>
       String(session?.context?.subjectId || "") === String(subject.id) ||
-      String(session?.context?.subjectKey || "") === String(subject.key) ||
-      String((session?.context?.planning?.horizonPlanRevisionRef ||
-        session?.context?.planning?.horizonPlanRevision)?.seriesKey || "")
-        .startsWith("scheduler:" + subject.id + ":")
+      String(session?.context?.subjectKey || "") === String(subject.key)
     );
     const syntheticSessions = plannedSessionEntries.map((entry) => ({
       id: String(entry.sessionId || ""),
@@ -1821,12 +1818,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         '<div class="scheduler-note">Each date uses its own candidate selection and workload envelope. The current plan is a snapshot; later learning outcomes or availability changes require a new plan run.</div></article>'
       );
     }
-    const revisionHistory = [...new Map([
-      ...(state.planRevisions || []),
-      // Read embedded manifests from older sessions until legacy records are
-      // naturally superseded by new first-class revision snapshots.
-      ...(state.sessions || []).map((session) => session.context?.planning?.horizonPlanRevision)
-    ]
+    const revisionHistory = [...new Map((state.planRevisions || [])
       .filter((revision) => revision && revision.subjectId === plan.subjectId)
       .map((revision) => [revision.id, revision])).values()]
       .sort((left, right) => Number(right.createdAt) - Number(left.createdAt))

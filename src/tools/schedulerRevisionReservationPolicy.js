@@ -20,17 +20,9 @@ function validDateKey(value, field) {
   return key;
 }
 
-function sessionSeriesKey(session, planning) {
-  const reference = planning.horizonPlanRevisionRef || planning.horizonPlanRevision;
-  if (reference?.seriesKey) return String(reference.seriesKey);
-  // Older Scheduler sessions may predate the standalone revision reference.
-  // Reconstruct only when all three source fields are explicit.
-  const subjectId = String(session?.context?.subjectId || "").trim();
-  const activityMode = String(planning.activityMode || "").trim();
-  const examMode = String(planning.examMode || "").trim();
-  return subjectId && activityMode && examMode
-    ? ["scheduler", subjectId, activityMode, examMode].join(":")
-    : "";
+function sessionSeriesKey(planning) {
+  const seriesKey = planning.horizonPlanRevisionRef?.seriesKey;
+  return typeof seriesKey === "string" ? seriesKey : "";
 }
 
 function sessionDateKey(planning) {
@@ -79,7 +71,7 @@ export function collectSchedulerRevisionReservations({
   const reservations = [];
   for (const session of sessions) {
     const planning = session?.context?.planning || {};
-    if (sessionSeriesKey(session, planning) !== series) continue;
+    if (sessionSeriesKey(planning) !== series) continue;
 
     const status = String(session?.status || "");
     const dateKey = sessionDateKey(planning);
@@ -102,7 +94,7 @@ export function collectSchedulerRevisionReservations({
 
     const itemIds = stableItemIds(session);
     if (!itemIds.length) continue;
-    const reference = planning.horizonPlanRevisionRef || planning.horizonPlanRevision;
+    const reference = planning.horizonPlanRevisionRef;
     reservations.push({
       sessionId: requiredText(session?.id, "Reserved learning-session ID"),
       revisionId: reference?.id == null ? null : String(reference.id),

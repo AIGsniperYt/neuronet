@@ -109,7 +109,8 @@ export async function run() {
     ]);
   });
 
-  check("only the exact subject/activity series is reserved, including legacy sessions with explicit context", () => {
+  check("only sessions with an exact revision reference for this series are reserved", () => {
+    const matching = session("matching", "paused", "2026-12-18", ["memory:matching"]);
     const otherSeries = session("other-mode", "ready", "2026-12-18", ["memory:other"]);
     otherSeries.context.planning.activityMode = "exam-only";
     otherSeries.context.planning.horizonPlanRevisionRef.seriesKey =
@@ -118,17 +119,14 @@ export async function run() {
     otherSubject.context.subjectId = "subject-chemistry";
     otherSubject.context.planning.horizonPlanRevisionRef.seriesKey =
       "scheduler:subject-chemistry:both:mixed";
-    const legacy = session("legacy", "paused", "2026-12-10", ["memory:legacy"], {
-      context: { subjectId: "subject-biology", planning: {
-        activityMode: "both", examMode: "mixed"
-      } }
-    });
+    const noRevisionReference = session("unversioned", "paused", "2026-12-18", ["memory:unversioned"]);
+    delete noRevisionReference.context.planning.horizonPlanRevisionRef;
     const result = collectSchedulerRevisionReservations({
       seriesKey, todayDateKey, horizonEndDateKey, now,
-      sessions: [otherSeries, otherSubject, legacy]
+      sessions: [matching, otherSeries, otherSubject, noRevisionReference]
     });
-    assert.deepEqual(result.reservedItemIds, ["memory:legacy"]);
-    assert.equal(result.reservations[0].revisionId, null);
+    assert.deepEqual(result.reservedItemIds, ["memory:matching"]);
+    assert.deepEqual(result.reservations.map((row) => row.sessionId), ["matching"]);
   });
 
   check("duplicate committed items are reported and all implicated IDs are reserved", () => {
