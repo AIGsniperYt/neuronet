@@ -139,17 +139,24 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#quickAddHeaderBtn").click()
     await page.locator("#quickAddDeckInput").fill(subject_key + " / Topic association acceptance")
     await page.locator("#quickAddDeckInput").dispatch_event("change")
-    await page.wait_for_function(
-        """() => {
+    quick_add_state = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
           const select = document.querySelector("#quickAddTopicIds");
-          return Boolean(select && select.options.length > 0);
-        }""",
-        timeout=15_000
+          return {
+            deckValue: document.querySelector("#quickAddDeckInput")?.value || "",
+            hint: document.querySelector("#quickAddTopicHint")?.textContent || "",
+            disabled: Boolean(select?.disabled),
+            options: Array.from(select?.options || []).map((option) => ({
+              value: option.value, label: option.textContent
+            })),
+            subjects: (await db.getAllSubjects()).map((row) => ({ id: row.id, key: row.key, name: row.name })),
+            topics: (await db.getAllTopics()).map((row) => ({ id: row.id, subjectId: row.subjectId, title: row.title }))
+          };
+        }"""
     )
-    quick_add_topics = await page.locator("#quickAddTopicIds option").evaluate_all(
-        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
-    )
-    assert any(option["value"] == topic["id"] for option in quick_add_topics), quick_add_topics
+    quick_add_topics = quick_add_state["options"]
+    assert any(option["value"] == topic["id"] for option in quick_add_topics), quick_add_state
     await page.locator("#quickAddTopicIds").select_option(topic["id"])
     assert await page.locator("#quickAddTopicIds option:checked").get_attribute("value") == topic["id"]
 
