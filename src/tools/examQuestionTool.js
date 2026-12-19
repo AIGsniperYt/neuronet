@@ -163,6 +163,27 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     select.disabled = select.options.length === 0;
   }
 
+  function renderScopeTopicOptions(selectedIds = []) {
+    if (!el.scopeTopics) return;
+    const selected = new Set((selectedIds || []).map(String));
+    const topics = (state.topics || []).filter((topic) =>
+      String(topic.subjectId) === String(state.subjectFilter || "") &&
+      topic.status !== "archived"
+    ).sort((left, right) => String(left.title).localeCompare(String(right.title)));
+    el.scopeTopics.innerHTML = topics.map((topic) =>
+      '<option value="' + esc(topic.id) + '"' +
+      (selected.has(String(topic.id)) ? " selected" : "") + ">" +
+      esc(topic.title || topic.id) + "</option>"
+    ).join("");
+    el.scopeTopics.disabled = !state.subjectFilter || topics.length === 0;
+    const hint = document.getElementById("eqScopeTopicsHelp");
+    if (hint) hint.textContent = !state.subjectFilter
+      ? "Choose a subject filter first."
+      : topics.length
+        ? "Select one or more Topics to keep this practice list focused."
+        : "No active Topics exist for this subject yet.";
+  }
+
   const formatDate = (value) => {
     const date = new Date(Number(value));
     return Number.isNaN(date.getTime())
@@ -269,6 +290,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         )
       ].join("");
     }
+    renderScopeTopicOptions([]);
   }
 
   function visibleQuestions() {
@@ -445,7 +467,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     const selected = useStored && state.practiceConfig ? state.practiceConfig : {
       mode: el.practiceMode?.value || "mixed",
       subjectId: state.subjectFilter,
-      topicIds: list(el.scopeTopics?.value),
+      topicIds: selectedValues(el.scopeTopics),
       specificationRefs: list(el.scopeSpecs?.value),
       paperId: String(el.scopePaperId?.value || "").trim()
     };
@@ -1472,7 +1494,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     state.practiceConfig = null;
     clearMixedSessionPreview();
     renderPracticeQueue();
-    if (el.scopeTopics) el.scopeTopics.value = "";
+    if (el.scopeTopics) el.scopeTopics.selectedIndex = -1;
     if (el.scopeSpecs) el.scopeSpecs.value = "";
     if (el.scopePaperId) el.scopePaperId.value = "";
   });
@@ -1490,8 +1512,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   el.subjectFilter?.addEventListener("change", () => {
     state.subjectFilter = el.subjectFilter.value;
     state.selectedId = null;
+    renderScopeTopicOptions([]);
     if (state.practiceConfig) {
       state.practiceConfig.subjectId = state.subjectFilter;
+      state.practiceConfig.topicIds = [];
       buildPracticeQueue({ silent: true, useStored: true });
     }
     render();

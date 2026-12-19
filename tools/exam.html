@@ -257,7 +257,8 @@
               <option value="coverage">Untouched coverage</option>
               <option value="weakness">Recent weaknesses</option>
             </select>
-            <input id="eqScopeTopics" class="eq-field" placeholder="Topic IDs, comma-separated" aria-label="Topic scope">
+            <select id="eqScopeTopics" class="eq-field" multiple size="4" aria-describedby="eqScopeTopicsHelp" aria-label="Topic scope"></select>
+            <small id="eqScopeTopicsHelp" class="eq-helper">Choose a subject filter first.</small>
             <input id="eqScopeSpecs" class="eq-field" placeholder="Specification refs, comma-separated" aria-label="Specification scope">
             <input id="eqScopePaperId" class="eq-field" placeholder="Paper ID (optional)" aria-label="Paper scope">
             <div class="eq-form-grid">
