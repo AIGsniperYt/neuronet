@@ -515,10 +515,10 @@ export function initDB(nameOverride = null) {
     request.onupgradeneeded = (e) => {
       db = e.target.result;
       const tx = e.target.transaction;
-      if (e.oldVersion < 30) {
-        for (const storeName of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
-          if (db.objectStoreNames.contains(storeName)) db.deleteObjectStore(storeName);
-        }
+      // Retired stores are removed whenever present, including databases that
+      // reached v30 through an intermediate build without the cleanup.
+      for (const storeName of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+        if (db.objectStoreNames.contains(storeName)) db.deleteObjectStore(storeName);
       }
 
       const ensureNodeIndexes = (nodeStore) => {
@@ -829,7 +829,7 @@ export function initDB(nameOverride = null) {
       }
       // The session controller no longer stores Learning Target reactivation
       // metadata. Preserve session progress while migrating its record contract.
-      if (e.oldVersion < 30 && db.objectStoreNames.contains("learningSessions")) {
+      if (e.oldVersion < 31 && db.objectStoreNames.contains("learningSessions")) {
         const sessionCursor = tx.objectStore("learningSessions").openCursor();
         sessionCursor.onsuccess = () => {
           const cursor = sessionCursor.result;
