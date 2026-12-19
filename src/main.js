@@ -174,6 +174,7 @@ const tools = {
       getLearnerProfile,
       saveLearnerProfile,
       persistMemoryAttempt,
+      saveErrorLogEntry,
       getCard,
       getCardsForDeck,
       getCardsForDeckId,

@@ -13,7 +13,7 @@ const throws = (name, fn, pattern) => {
 };
 
 export async function run() {
-  check("current schema is version 19", SCHEMA_VERSION === 20);
+  check("current schema is version 20", SCHEMA_VERSION === 20);
   const minimal = assertCurrentDataset({ schemaVersion: 20 });
   const collections = [
     "nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects",
@@ -50,7 +50,7 @@ export async function run() {
   throws("missing schema version is rejected",
     () => assertCurrentDataset({ nodes: [] }), /missing schemaVersion/);
   throws("non-array current collections are rejected",
-    () => assertCurrentDataset({ schemaVersion: 19, topics: {} }), /must be an array/);
+    () => assertCurrentDataset({ schemaVersion: 20, topics: {} }), /must be an array/);
   throws("non-object payload is rejected",
     () => assertCurrentDataset([]), /expected a JSON object/);
   return { passed, failed };
