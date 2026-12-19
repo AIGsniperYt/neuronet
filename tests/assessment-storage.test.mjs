@@ -49,12 +49,33 @@ test.before(async () => {
         key: "learningTargets" + String.fromCharCode(31) + "target-a", collection: "learningTargets", recordId: "target-a",
         operationId: "op-target-a", type: "upsert", payload: { id: "target-a" }, queuedAt: 110
       });
+      request.result.transaction.objectStore("syncOutbox").put({
+        key: "assessments" + String.fromCharCode(31) + "assessment-before-v30",
+        collection: "assessments",
+        recordId: "assessment-before-v30",
+        operationId: "op-assessment-before-v30",
+        type: "upsert",
+        payload: {
+          id: "assessment-before-v30",
+          targetIds: ["biology:old-osmosis-target"],
+          topicIds: ["biology:membranes"]
+        },
+        queuedAt: 115
+      });
       request.result.createObjectStore("syncMeta", { keyPath: "key" }).put({
         key: "learningTargetLinks" + String.fromCharCode(31) + "link-a", serverVersion: 3
       });
       request.result.createObjectStore("syncConflicts", { keyPath: "key" }).put({
         key: "learningTargetPrerequisites" + String.fromCharCode(31) + "prereq-a", collection: "learningTargetPrerequisites",
         recordId: "prereq-a", updatedAt: 115
+      });
+      request.result.transaction.objectStore("syncConflicts").put({
+        key: "assessments" + String.fromCharCode(31) + "assessment-before-v30",
+        collection: "assessments",
+        recordId: "assessment-before-v30",
+        localOperation: { type: "upsert", payload: { id: "assessment-before-v30", targetIds: ["old"], topicIds: ["biology:membranes"] } },
+        remoteChange: { type: "upsert", payload: { id: "assessment-before-v30", targetIds: ["old"], topicIds: ["biology:membranes"] } },
+        updatedAt: 120
       });
       const snapshotRecords = request.result.createObjectStore("syncSnapshotRecords", { keyPath: "key" });
       snapshotRecords.createIndex("snapshotId", "snapshotId", { unique: false });
@@ -63,7 +84,32 @@ test.before(async () => {
         snapshotId: "snapshot-a", collection: "learningTargets", recordId: "target-a",
         payload: { id: "target-a" }, version: 1
       });
-      const sessions = request.result.createObjectStore("learningSessions", { keyPath: "id" });
+      snapshotRecords.put({
+        key: ["snapshot-a", "assessments", "assessment-before-v30"].join(String.fromCharCode(31)),
+        snapshotId: "snapshot-a", collection: "assessments", recordId: "assessment-before-v30",
+        payload: { id: "assessment-before-v30", targetIds: ["old"], topicIds: ["biology:membranes"] },
+        version: 1
+      });
+      const assessments = request.result.createObjectStore("assessments", { keyPath: "id" });
+      assessments.createIndex("subjectId", "subjectId", { unique: false });
+      assessments.createIndex("assessmentDate", "assessmentDate", { unique: false });
+      assessments.createIndex("status", "status", { unique: false });
+      assessments.createIndex("subjectDate", ["subjectId", "assessmentDate"], { unique: false });
+      assessments.put({
+        id: "assessment-before-v30",
+        schemaVersion: 2,
+        subjectId: "biology",
+        title: "Membranes assessment",
+        assessmentDate: "2027-01-20",
+        status: "active",
+        targetIds: ["biology:old-osmosis-target"],
+        topicIds: ["biology:membranes"],
+        notes: "Preserve this note.",
+        provenance: { sourceType: "learner-confirmed", sourceId: "learner-confirmed:assessment-before-v30", confirmed: true, confirmedAt: 105 },
+        createdAt: 100,
+        updatedAt: 110
+      });
+      const sessionStore = request.result.createObjectStore("learningSessions", { keyPath: "id" });
       sessions.put({
         schemaVersion: 1,
         id: "session-before-v30",
@@ -136,6 +182,25 @@ test.before(async () => {
   assert.equal(snapshotRows.some((row) =>
     ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"].includes(row.collection)
   ), false, "retired target snapshot records are purged");
+  const migratedAssessment = await db.getAssessment("assessment-before-v30");
+  assert.equal(Object.prototype.hasOwnProperty.call(migratedAssessment, "targetIds"), false);
+  assert.deepEqual(migratedAssessment.topicIds, ["biology:membranes"]);
+  assert.equal(migratedAssessment.notes, "Preserve this note.");
+  assert.equal(migratedAssessment.assessmentDate, "2027-01-20");
+  assert.equal(migratedAssessment.provenance.sourceId, "learner-confirmed:assessment-before-v30");
+  const migratedAssessmentOutbox = migrationOutbox.find((row) =>
+    row.collection === "assessments" && row.recordId === "assessment-before-v30"
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(migratedAssessmentOutbox.payload, "targetIds"), false);
+  assert.deepEqual(migratedAssessmentOutbox.payload.topicIds, ["biology:membranes"]);
+  const migratedConflict = (await db.getSyncConflicts()).find((row) => row.collection === "assessments");
+  assert.equal(Object.prototype.hasOwnProperty.call(migratedConflict.localOperation.payload, "targetIds"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(migratedConflict.remoteChange.payload, "targetIds"), false);
+  const migratedSnapshot = snapshotRows.find((row) =>
+    row.collection === "assessments" && row.recordId === "assessment-before-v30"
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(migratedSnapshot.payload, "targetIds"), false);
+  assert.deepEqual(migratedSnapshot.payload.topicIds, ["biology:membranes"]);
   subject = await db.addSubject("Biology");
 });
 
