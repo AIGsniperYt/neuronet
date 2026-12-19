@@ -524,7 +524,7 @@ async function seedOnboardingDemoWorkspace(){
   }else{
     const defaultWindows=new Map(ONBOARDING_DEMO_WEEKLY_WINDOWS.map(window=>[window.id,window]));
     let availabilityChanged=false;
-    const weeklyWindows=(profile.schedulerAvailability.weeklyWindows||[]).map(window=>{
+    const weeklyWindows=(Array.isArray(profile.schedulerAvailability.weeklyWindows)?profile.schedulerAvailability.weeklyWindows:[]).map(window=>{
       const expected=defaultWindows.get(window.id);
       const isUneditedDefault=expected&&window.weekday===expected.weekday&&window.startTime===expected.startTime&&window.endTime===expected.endTime;
       if(!isUneditedDefault||window.source==="demo-default")return window;
