@@ -498,6 +498,7 @@ export async function initMemoryTool(deps, context = {}) {
     quickAddTagChips = document.getElementById("quickAddTagChips");
     deckCardTagChips = document.getElementById("deckCardTagChips");
     cardTopicIds = document.getElementById("cardTopicIds");
+    quickAddTopicIds = document.getElementById("quickAddTopicIds");
     quickAddStatus = document.getElementById("quickAddStatus");
     quickAddSaveCloseBtn = document.getElementById("quickAddSaveCloseBtn");
     quickAddSaveNextBtn = document.getElementById("quickAddSaveNextBtn");
