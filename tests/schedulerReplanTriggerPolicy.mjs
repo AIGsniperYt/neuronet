@@ -46,9 +46,18 @@ export async function run() {
   });
 
   check("learning content and canonical Topic associations request a fresh decision", () => {
-    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "subjects"]) {
+    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "subjects", "topics"]) {
       assert.ok(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 300 }));
     }
+  });
+
+  check("Topic revision events infer their collection and explain the new evidence", () => {
+    const trigger = classifySchedulerReplanTrigger({
+      type: "upsert-topic-revision-event",
+      ids: ["topic-revision-1"]
+    }, { now: 251 });
+    assert.equal(trigger.store, "topicRevisionEvents");
+    assert.equal(trigger.reason, "A Topic revision was recorded.");
   });
 
   check("assessment database events infer their collection when store is omitted", () => {
@@ -116,6 +125,8 @@ export async function run() {
       ["learningEvidence", "bulk-upsert-learning-evidence"],
       ["examQuestionAttempts", "bulk-upsert-exam-question-attempt"],
       ["examQuestions", "upsert-exam-question"],
+      ["topics", "bulk-upsert"],
+      ["topicRevisionEvents", "upsert-topic-revision-event"],
       ["learnerProfiles", "upsert-learner-profile"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],
