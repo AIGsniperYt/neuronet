@@ -273,7 +273,7 @@ export function buildExamQuestionCandidates({
     const questionVersion = Math.max(1, Math.floor(Number(question.contentVersion) || 1));
     const questionAttempts = (attemptsByQuestion.get(id) || [])
       .slice()
-      .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
+      .sort(compareAttemptsNewestFirst);
     const signals = calculateRecentSignals(questionAttempts, questionVersion, limit);
     const hasAnyAttempt = questionAttempts.length > 0;
     const hasCurrentVersionAttempt = signals.currentVersionAttempts.length > 0;
