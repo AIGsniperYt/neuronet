@@ -28,6 +28,13 @@ assert.equal(db.DB_VERSION, 29);
 
 test.before(async () => {
   await db.initDB();
+  await db.clearTopicData();
+  await db.clearSubjects();
+  await db.addSubject({ id: "biology", name: "Biology" });
+  await db.saveTopic({ id: "membranes", subjectId: "biology", title: "Membranes" });
+  await db.saveTopic({ id: "transport-new", subjectId: "biology", title: "Transport" });
+  await db.addSubject({ id: "physics", name: "Physics" });
+  await db.saveTopic({ id: "physics-waves", subjectId: "physics", title: "Waves" });
 });
 
 function question(overrides = {}) {
@@ -144,6 +151,33 @@ test("question bank stores canonical content, metadata and a subject index", asy
     row.collection === "examQuestions" && row.recordId === saved.id && row.type === "upsert"
   ));
   assert.ok(dbEvents.some((event) => event.detail?.type === "upsert-exam-question"));
+});
+
+test("new question Topic links must exist in the same subject while unchanged legacy IDs remain editable", async () => {
+  await db.clearExamQuestionData();
+  await assert.rejects(db.saveExamQuestion(question({
+    id: "missing-topic-question",
+    context: { ...question().context, topicIds: ["not-a-topic"] }
+  })), /missing Topic/);
+  await assert.rejects(db.saveExamQuestion(question({
+    id: "cross-subject-topic-question",
+    parts: [{ id: "a", label: "(a)", prompt: "Define waves.", marks: 1, topicIds: ["physics-waves"] }],
+    context: { ...question().context, topicIds: [] }
+  })), /belong to its question's subject/);
+
+  const legacy = await db.saveExamQuestion(question({
+    id: "legacy-topic-question",
+    context: { ...question().context, topicIds: ["legacy-free-text-id"] },
+    parts: [{ id: "a", label: "(a)", prompt: "Define transport.", marks: 1, topicIds: ["legacy-part-id"] }]
+  }));
+  const edited = await db.saveExamQuestion({
+    ...legacy,
+    tags: ["legacy", "editable"],
+    context: { ...legacy.context, topicIds: [] },
+    parts: [{ ...legacy.parts[0], topicIds: [] }]
+  });
+  assert.deepEqual(edited.context.topicIds, []);
+  assert.deepEqual(edited.parts[0].topicIds, []);
 });
 
 test("metadata edits retain the content version while assessment edits create history", async () => {

@@ -5563,7 +5563,41 @@ export function getExamQuestionsForSubject(subjectId, { includeArchived = false 
  * prompt, mark scheme, marks or part assessment content changes; taxonomy and
  * display metadata edits do not invalidate existing attempt references.
  */
-export function saveExamQuestion(question = {}) {
+async function validateExamQuestionTopicAssociations(candidate, previous = null) {
+  const subjectId = String(candidate?.context?.subjectId || "").trim();
+  const previousIds = new Set([
+    ...(previous?.context?.topicIds || []),
+    ...(previous?.parts || []).flatMap((part) => part.topicIds || [])
+  ].map((value) => String(value || "").trim()).filter(Boolean));
+  const candidateIds = new Set([
+    ...(candidate?.context?.topicIds || []),
+    ...(candidate?.parts || []).flatMap((part) => part.topicIds || [])
+  ].map((value) => String(value || "").trim()).filter(Boolean));
+  if (!candidateIds.size) return;
+
+  const topics = await getAllTopics();
+  const byId = new Map(topics.map((topic) => [String(topic.id), topic]));
+  for (const topicId of candidateIds) {
+    const topic = byId.get(topicId);
+    if (!topic) {
+      // Older question records may contain free-text or otherwise unmapped
+      // IDs. Preserve an unchanged historical value so the learner can still
+      // see and remove it, but never accept it as a newly-created association.
+      if (previousIds.has(topicId)) continue;
+      throw new Error("Exam question references a missing Topic: " + topicId);
+    }
+    if (!subjectId || String(topic.subjectId) !== subjectId) {
+      throw new Error("Exam question Topic " + topicId + " must belong to its question's subject.");
+    }
+  }
+}
+
+/**
+ * Save one editable question record. The content version increments only when
+ * prompt, mark scheme, marks or part assessment content changes; taxonomy and
+ * display metadata edits do not invalidate existing attempt references.
+ */
+export async function saveExamQuestion(question = {}) {
   const id = String(question?.id || "").trim() || crypto.randomUUID();
   const now = Date.now();
   let candidate;
@@ -5573,10 +5607,13 @@ export function saveExamQuestion(question = {}) {
     return Promise.reject(error);
   }
 
+  if (!db || !db.objectStoreNames.contains("examQuestions")) {
+    throw new Error("Exam-question storage is unavailable.");
+  }
+  const previousRecord = await getExamQuestion(id);
+  await validateExamQuestionTopicAssociations(candidate, previousRecord);
+
   return new Promise((resolve, reject) => {
-    if (!db || !db.objectStoreNames.contains("examQuestions")) {
-      return reject(new Error("Exam-question storage is unavailable."));
-    }
     const tx = mutationTransaction("examQuestions");
     const store = tx.objectStore("examQuestions");
     const request = store.get(id);
