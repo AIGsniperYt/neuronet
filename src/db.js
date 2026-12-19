@@ -5689,6 +5689,12 @@ export function persistExamQuestionAttempt(attemptEvidence) {
     return Promise.reject(error);
   }
 
+  try {
+    await Promise.all(questionRows.map(validateExamQuestionTopicAssociations));
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("examQuestions") ||
         !db.objectStoreNames.contains("examQuestionAttempts")) {
@@ -5931,7 +5937,7 @@ export function persistExamQuestionMarkingRevision(revisionInput) {
  * are editable, but an existing attempt ID remains immutable. Attempts must
  * point to an included question and matching contentVersion.
  */
-export function replaceExamQuestionData({ questions = [], attempts = [], markingRevisions = [] } = {}) {
+export async function replaceExamQuestionData({ questions = [], attempts = [], markingRevisions = [] } = {}) {
   let questionRows;
   let attemptRows;
   let revisionRows;
