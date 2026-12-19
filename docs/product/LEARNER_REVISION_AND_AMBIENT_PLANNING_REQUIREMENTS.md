@@ -89,7 +89,7 @@ The current implementation includes:
 - Mixed-session Topic coverage balancing using direct Topic associations, without requiring a separate target/link graph.
 - Topic-only assessment mapping and Topic-based assessment urgency. Assessment records persist `topicIds`; there is no parallel target-ID mapping.
 
-The current persistence contract is IndexedDB v30 and JSON backup schema v19. The v30 upgrade deletes the three retired Learning Target stores. The current backup contract excludes their collections and rejects payloads that contain them; schema-v18 backups are not accepted by this build. No legacy target-ID assessment compatibility or automatic reassignment is retained.
+The current persistence contract is IndexedDB v31 and JSON backup schema v19. The v30 upgrade deletes the three retired Learning Target stores, and the v31 upgrade removes retired assessment targetIds from stored and queued records. The v30 upgrade the three retired Learning Target stores. The current backup contract excludes their collections and rejects payloads that contain them; schema-v18 backups are not accepted by this build. No legacy target-ID assessment compatibility or automatic reassignment is retained.
 
 The feature remains on draft PR #78, targeting `integration/learning-loop-stack`. It has not been merged into `main` or deployed. A successful Qt package workflow has verified that the native host can launch the integrated app, but the latest full frontend/IndexedDB verification is still being repaired and rerun. No live cloud round-trip or second-device acceptance is claimed.
 
