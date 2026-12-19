@@ -3965,7 +3965,10 @@ export function getSyncOutbox(limit = 100) {
     let operations = [];
     request.onsuccess = () => {
       operations = (request.result || [])
-        .filter((operation) => !operation.blocked)
+        // Old builds may leave outbox entries for collections this build has
+        // retired. Keep those bytes untouched locally, but never send them to
+        // a Worker that correctly rejects the retired collection.
+        .filter((operation) => !operation.blocked && SYNC_COLLECTIONS.has(String(operation.collection || "")))
         .sort((a, b) => Number(a.queuedAt || 0) - Number(b.queuedAt || 0))
         .slice(0, Math.max(1, Math.min(100, Number(limit) || 100)));
       for (const operation of operations) {
@@ -4013,6 +4016,7 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
       const metaByKey = new Map(rows.meta.map((entry) => [entry.key, entry]));
       const conflictKeys = new Set(rows.conflicts.map((entry) => entry.key));
       const allPending = rows.outbox
+        .filter((operation) => SYNC_COLLECTIONS.has(String(operation.collection || "")))
         .map((operation) => {
           const meta = metaByKey.get(operation.key);
           const blocked = !!operation.blocked || conflictKeys.has(operation.key);
@@ -4032,7 +4036,7 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
 
       const pendingKeys = new Set(allPending.map((entry) => entry.collection + "\u001f" + entry.recordId));
       const recentlySynced = rows.meta
-        .filter((entry) => entry && entry.collection && entry.recordId &&
+        .filter((entry) => entry && SYNC_COLLECTIONS.has(String(entry.collection || "")) && entry.recordId &&
           !pendingKeys.has(String(entry.collection) + "\u001f" + String(entry.recordId)))
         .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
         .map((entry) => ({
@@ -4044,6 +4048,9 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
           updatedAt: Number(entry.updatedAt) || 0
         }));
 
+      const visibleConflicts = rows.conflicts.filter((entry) =>
+        SYNC_COLLECTIONS.has(String(entry.collection || ""))
+      );
       resolve({
         pending: allPending.slice(0, Math.max(1, Math.min(200, Number(pendingLimit) || 100))),
         pendingCount: allPending.length,
@@ -4051,8 +4058,8 @@ export function getSyncQueueView({ pendingLimit = 100, recentLimit = 40 } = {}) 
         blockedCount: allPending.filter((entry) => entry.blocked).length,
         acknowledgedCount: recentlySynced.length,
         recentlySynced: recentlySynced.slice(0, Math.max(1, Math.min(100, Number(recentLimit) || 40))),
-        conflictCount: rows.conflicts.length,
-        conflicts: rows.conflicts.map((entry) => ({
+        conflictCount: visibleConflicts.length,
+        conflicts: visibleConflicts.map((entry) => ({
           collection: String(entry.collection || ""),
           recordId: String(entry.recordId || ""),
           updatedAt: Number(entry.updatedAt) || 0
