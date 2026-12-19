@@ -15,16 +15,16 @@ import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.
 import { createMemoryAttemptEvidence } from "../learningEvidence.js";
 import { LOST_MARK_REASON_CODES } from "./examQuestionEvidence.js";
 import { createErrorLogEntry } from "./errorLogModel.js";
-import { updateCardMemoryState as updateMemoryStateFromPolicy } from "./memoryPolicy.js";
-import { createDefaultUserLearningProfile, normalizeUserLearningProfile, updateUserLearningModel } from "./learnerProfilePolicy.js";
-import { getMemorySessionProgress } from "./sessionProgressPolicy.js";
 import {
+  updateCardMemoryState as updateMemoryStateFromPolicy,
   getUserLearningPhase as getMemoryLearningPhase,
   getAdaptiveWeights as calculateAdaptiveWeights,
   computeMemoryPriority,
   selectLearningRoutePolicy,
   shouldReinsertReviewedCard as shouldReinsertCardByPolicy
 } from "./memoryPolicy.js";
+import { createDefaultUserLearningProfile, normalizeUserLearningProfile, updateUserLearningModel } from "./learnerProfilePolicy.js";
+import { getMemorySessionProgress } from "./sessionProgressPolicy.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
