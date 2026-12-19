@@ -414,3 +414,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - Latest checked release head: `9bb0505c5637f5fa4775d7c87ce45ba98f610fd3`.
 - The release branch now contains both Topic activity persistence changes: the allow-list entry and Topic-session save/read/sync-upsert regression test. These were previously carried in the audit branch, but retaining them as duplicate audit diffs would be unnecessary baggage. The audit branch will now use the release versions of `src/db.js` and `tests/learning-session-storage.test.mjs` unchanged.
 - Latest Scheduler and account-browser changes were also rebased from the current release files before the audit overlay was refreshed. Only the shadowed 37-line Scheduler declaration and the targeted tour-dismissal helper are retained on the audit side.
+
+
+## Batch I — current Scheduler activity-mode changes preserved
+
+- Re-anchoring found eight subsequent release commits, including explicit Memory-only / Exam-only Scheduler mode handling and clearer combined-mode Topic explanations. These changes were preserved by rebuilding the Scheduler cleanup from the newest release file, not copying the older audit file.
+- On the newest checked Scheduler file, `questionDurationEstimates(subjectId)` still appeared twice in the same scope. The first 37-line declaration remained shadowed by the later declaration. Only that first block was removed; current explicit activity-mode filtering, Topic summaries and decision-detail copy remain from the release head.
+- The release branch also independently incorporated the `topic` persistence allow-list and Topic-session storage regression; PR #87 no longer carries duplicate changes to those files.
+- Reconfirm exact-head frontend CI after this sync; previous failed runs include the invalid historical-provenance rule that has since been removed. A failed prior run is not a pass for the current head.
