@@ -84,9 +84,12 @@ export async function run() {
       subjectId: "biology", sources: { topics: [record] }
     });
     const original = watermark(topic);
-    assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
-      ...topic, title: "Different private Topic label"
-    })), []);
+    const renamed = watermark({ ...topic, title: "Different private Topic label" });
+    assert.deepEqual(compareSchedulerSourceWatermarks(original, renamed), [
+      { store: "topics", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+    assert.equal(JSON.stringify(original).includes("Cell membranes"), false);
+    assert.equal(JSON.stringify(renamed).includes("Different private Topic label"), false);
     assert.deepEqual(compareSchedulerSourceWatermarks(original, watermark({
       ...topic, priority: 5
     })), [{ store: "topics", previousRecordCount: 1, currentRecordCount: 1 }]);
