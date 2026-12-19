@@ -94,7 +94,9 @@ on:
       - "src/tools/topicModel.js"
       - "src/tools/topicRevisionPolicy.js"
       - "src/tools/assessmentModel.js"
-      - "src/tools/assessmentPriorityPolicy.js"jobs:
+      - "src/tools/assessmentPriorityPolicy.js"
+
+jobs:
   syntax:
     runs-on: ubuntu-24.04
     steps:
