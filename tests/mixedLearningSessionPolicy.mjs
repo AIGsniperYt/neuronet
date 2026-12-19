@@ -425,6 +425,31 @@ export async function run() {
     assert.equal(result.targetPriority.candidateOrdering[0].candidateId, actualOrder[0]);
   });
 
+  check("Memory candidates carry direct Topic coverage into mixed-session balancing", () => {
+    const topic = createLearningTargetRecord({
+      id: "biology:topic-coverage-anchor",
+      subjectId: "biology",
+      kind: "concept",
+      title: "Topic coverage anchor"
+    }, { now: 1 });
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        { id: "memory-topic-a", kind: "flashcard", coverageTopicIds: ["topic-a"], estimatedDurationMs: minute, priorityScore: 30 },
+        { id: "memory-topic-b", kind: "flashcard", coverageTopicIds: ["topic-b"], estimatedDurationMs: minute, priorityScore: 30 },
+        { id: "memory-topic-a2", kind: "flashcard", coverageTopicIds: ["topic-a"], estimatedDurationMs: minute, priorityScore: 30 }
+      ],
+      learningTargets: [topic],
+      learningTargetLinks: [],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 3 * minute,
+      now: 5000
+    });
+    const rows = result.targetPriority.candidateOrdering;
+    assert.deepEqual(rows[0].coverageBreadth.groups, ["topic:topic-a"]);
+    assert.deepEqual(rows[1].coverageBreadth.groups, ["topic:topic-b"]);
+  });
+
   check("coverage breadth interleaves explicit exam topics without demoting essential or learner-selected work", () => {
     const topicA = createLearningTargetRecord({
       id: "biology:topic-a-target",

@@ -313,6 +313,9 @@ function targetPracticeCandidate(candidate, activity, now) {
   if (explicit && typeof explicit === "object") {
     return {
       id: candidate.id,
+      coverageTopicIds: Array.isArray(candidate.coverageTopicIds)
+        ? [...new Set(candidate.coverageTopicIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+        : [],
       practiceItem: explicit,
       dueAt,
       isDue,
@@ -342,6 +345,9 @@ function targetPracticeCandidate(candidate, activity, now) {
   if (!sourceId || !practiceKind) return null;
   return {
     id: candidate.id,
+    coverageTopicIds: Array.isArray(candidate.coverageTopicIds)
+      ? [...new Set(candidate.coverageTopicIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+      : [],
     practiceItem: { kind: practiceKind, id: sourceId },
     dueAt,
     isDue,
