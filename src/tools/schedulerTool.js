@@ -2867,7 +2867,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
       now
     });
-    const topicRecommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+    const topicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
       now,
       limit: state.topics.length,
       subjectIds: [subject.id],
@@ -2875,7 +2875,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryEvidence: state.memoryEvidence,
       examEvidence: state.questionAttempts,
       todayDateKey: todayKey
-    });
+    }) : [];
+    plan.topicSessionsExcluded = activityMode !== "mixed";
     const topicBudgetMs = Math.max(0,
       Math.min(effectiveAvailableMs, Number(plan.selectedWorkloadTargetMs || plan.dailyStudyBudgetMs || effectiveAvailableMs)) -
       Math.max(0, Number(plan.estimatedStudyMs) || 0)
@@ -3023,7 +3024,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
           now: dayNow
         });
-        const dayTopicRecommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+        const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
           now: dayNow,
           limit: state.topics.length,
           subjectIds: [subject.id],
@@ -3031,7 +3032,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           memoryEvidence: state.memoryEvidence,
           examEvidence: state.questionAttempts,
           todayDateKey: day.dateKey
-        });
+        }) : [];
         const dayTopicBudgetMs = Math.max(0,
           Math.min(dayAvailableMs, availableMinutes * 60000, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || availableMinutes * 60000)) -
           Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
