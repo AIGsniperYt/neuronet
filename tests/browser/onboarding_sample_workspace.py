@@ -408,7 +408,32 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }"""
     )
     assert scheduled_topic_sessions, scheduled_topic_sessions
-    assert all(row["topicIds"] for row in scheduled_topic_sessions), scheduled_topic_sessions
+    assert all(row["topicIds"] for row in scheduled_topic_sessions)
+    assert any(
+        session.get("context", {}).get("planning", {}).get("sessionPlacement", {}).get("status") == "placed"
+        and session.get("context", {}).get("planning", {}).get("sessionPlacement", {}).get("slot")
+        for session in await page.evaluate(
+            """async () => (await (await import("/src/db.js")).getAllLearningSessions())
+              .filter(session => session.items?.some(item => item.activity === "topic"))"""
+        )
+    ), "Sample Topic sessions were not placed into declared demo availability"
+
+    # Chemistry is independently selectable and produces its own Topic sessions.
+    chemistry_id = await page.evaluate(
+        """async () => (await (await import("/src/db.js")).getAllSubjects())
+          .find(subject => subject.name === "Chemistry")?.id"""
+    )
+    await page.locator("#schedulerSubject").select_option(chemistry_id)
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllLearningSessions()).some(session =>
+            session.items?.some(item => item.activity === "topic" && item.targetId.startsWith("onboarding-demo-chem-"))
+          );
+        }""",
+        timeout=45_000
+    ), scheduled_topic_sessions
 
     # Mutations in the sample are local to its separate IndexedDB database.
     await page.evaluate(
