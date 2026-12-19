@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { createMemoryAttemptEvidence } from "../src/learningEvidence.js";
+import { createErrorLogEntry } from "../src/tools/errorLogModel.js";
 
 const dbEvents = [];
 globalThis.window = {
@@ -85,7 +86,7 @@ async function waitForDelete(name) {
 
 test("the completed attempt atomically persists current card, profile, evidence and sync operations", async () => {
   await db.initDB();
-  assert.equal(DB_VERSION, 32);
+  assert.equal(DB_VERSION, 33);
 
   const evidence = evidenceRecord();
   const targetRecord = cardRecord();
@@ -125,6 +126,45 @@ test("the completed attempt atomically persists current card, profile, evidence 
   // study prompt or answer text. The content remains on the canonical card.
   assert.equal(JSON.stringify(attempts[0]).includes("A private prompt"), false);
   assert.equal(JSON.stringify(attempts[0]).includes("A private answer"), false);
+});
+
+test("Error Log entries can be edited, restored and deleted", async () => {
+  const entry = createErrorLogEntry({
+    id: "error-log-storage-1",
+    sourceKind: "memory",
+    sourceAttemptId: "memory-attempt-storage-1",
+    sessionId: "session-storage-1",
+    targetKind: "card",
+    targetId: "card-evidence-1",
+    subjectId: "biology",
+    topicIds: ["topic-membranes"],
+    categoryCode: "K",
+    description: "I could not recall the definition.",
+    occurredAt: 2000
+  });
+  await db.saveErrorLogEntry(entry);
+  assert.equal((await db.getAllErrorLogEntries()).length, 1);
+  assert.ok((await db.getSyncOutbox(100)).some((row) =>
+    row.collection === "errorLogEntries" && row.recordId === entry.id && row.type === "upsert"
+  ));
+
+  await db.saveErrorLogEntry({
+    ...entry,
+    categoryCode: "C",
+    notes: "Corrected after reviewing the explanation.",
+    updatedAt: 3000
+  });
+  const edited = (await db.getAllErrorLogEntries())[0];
+  assert.equal(edited.categoryCode, "C");
+  assert.match(edited.notes, /Corrected/);
+
+  await db.replaceErrorLogEntries([{ ...edited, description: "Updated wording." }]);
+  assert.equal((await db.getAllErrorLogEntries())[0].description, "Updated wording.");
+  await db.deleteErrorLogEntry(entry.id);
+  assert.deepEqual(await db.getAllErrorLogEntries(), []);
+  assert.ok((await db.getSyncOutbox(100)).some((row) =>
+    row.collection === "errorLogEntries" && row.recordId === entry.id && row.type === "delete"
+  ));
 });
 
 test("Scheduler availability settings persist in the account profile and ordinary sync payload", async () => {
