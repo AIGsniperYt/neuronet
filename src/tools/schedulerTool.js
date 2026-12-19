@@ -1639,12 +1639,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const subject = state.subjects.find((record) => record.id === plan.subjectId);
       const start = placement ? localClockLabel(placement.startAt, timeZone) : "";
       const end = placement ? localClockLabel(placement.endAt, timeZone) : "";
+      const dateLabel = dateKey === todayKey ? "Today" : new Intl.DateTimeFormat("en-GB", {
+        timeZone, weekday: "short", day: "numeric", month: "short"
+      }).format(new Date(dateKey + "T12:00:00Z"));
       return {
         dateKey,
         startAt: placement?.startAt ?? Number.MAX_SAFE_INTEGER,
         title: items.map(itemLabel).join(" · "),
         detail: [subject?.name || "Subject", activities.join(" + ")].join(" · "),
-        time: placement ? start + "–" + end : "Time not assigned",
+        time: placement ? (dateKey === todayKey ? start + "–" + end : dateLabel + " · " + start + "–" + end) : "Time not assigned",
         duration: durationLabel(session.estimatedStudyMs),
         reason: items.map((entry) => String(entry.selectionReason || "")).filter(Boolean).join(" · "),
         placed: Boolean(placement),
