@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildMemoryReviewCandidates } from "../src/tools/memoryCandidatePolicy.js";
+import { DEFAULT_MEMORY_RETENTION_RISK_WEIGHT, buildMemoryReviewCandidates } from "../src/tools/memoryCandidatePolicy.js";
 import { processMemoryRetentionAttempt } from "../src/tools/retentionSessionAdapter.js";
 import {
   createRetentionCalibrationState,
@@ -102,7 +102,7 @@ export async function run() {
     assert.equal(result.counts.dueCards, 2);
   });
 
-  check("calibrated recall risk increases priority when the learned interval multiplier shortens", () => {
+  check("explicitly enabled calibrated recall risk increases priority when the learned interval multiplier shortens", () => {
     const retentionNow = 12 * day + 1000;
     const cards = [{
       id: "risk-card",
@@ -130,7 +130,7 @@ export async function run() {
     assert.ok(shortened.selectionReason.includes("Retention forecast predicts"));
   });
 
-  check("a recorded retrieval outcome calibrates the next Scheduler-facing Memory priority", () => {
+  check("an opt-in retrieval outcome calibrates Memory priority when the risk weight is enabled", () => {
     const target = { kind: "card", id: "calibration-integration-card" };
     const subjectId = "biology";
     const evidence = retentionHistory(target.id);
@@ -229,6 +229,26 @@ export async function run() {
       baseline.decisionInputs.retentionRiskContribution);
     assert.ok(calibrated.priorityScore > baseline.priorityScore);
     assert.equal(calibrated.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+  });
+
+  check("retention forecasts remain shadow-only in the default Scheduler policy", () => {
+    const retentionNow = 12 * day + 1000;
+    const result = buildMemoryReviewCandidates({
+      cards: [{
+        id: "shadow-card",
+        meta: { nextReview: retentionNow - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+      }],
+      now: retentionNow,
+      evidence: retentionHistory("shadow-card"),
+      retentionCalibrationStates: new Map([[
+        "card:shadow-card", { intervalMultiplier: 0.5, effectiveObservationCount: 4 }
+      ]])
+    });
+    const candidate = result.candidates[0];
+    assert.equal(DEFAULT_MEMORY_RETENTION_RISK_WEIGHT, 0);
+    assert.equal(candidate.decisionInputs.retentionForecast.available, true);
+    assert.equal(candidate.decisionInputs.retentionRiskContribution, 0);
+    assert.equal(candidate.priorityScore, candidate.decisionInputs.basePriorityScore);
   });
 
   check("unavailable retention forecasts leave native Memory priority unchanged", () => {
