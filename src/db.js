@@ -7113,7 +7113,7 @@ export function getAssessment(id) {
   });
 }
 
-/** Save a confirmed assessment and validate subject, Topic and legacy target endpoints atomically. */
+/** Save a confirmed assessment and validate its subject and Topic associations atomically. */
 export function saveAssessment(input = {}) {
   const now = Date.now();
   let candidate;
