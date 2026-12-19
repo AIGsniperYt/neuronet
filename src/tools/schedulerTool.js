@@ -23,7 +23,7 @@ import {
   consumeExpectedSchedulerSessionSave,
   isSchedulerRemoteSourceRefresh
 } from "./schedulerReplanTriggerPolicy.js";
-import { createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
+import { SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { diffSchedulerPlanRevisions } from "./schedulerRevisionDiffPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
 import { toDateKey } from "./tasksModel.js";
@@ -1022,6 +1022,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         repairResolvedAt: null
       }))
     })).filter((session) => session.id && session.items.length);
+    const subjectTopics = scoped(state.topics);
+    const subjectTopicIds = new Set(subjectTopics.map((topic) => String(topic.id)));
+    const subjectTopicRevisionEvents = (state.topicRevisionEvents || []).filter((event) =>
+      subjectTopicIds.has(String(event?.topicId || ""))
+    );
     const subjectQuestions = scoped(state.questions);
     const subjectQuestionIds = new Set(subjectQuestions.map((question) => String(question.id)));
     const subjectSessionsById = new Set(subjectSessions.map((session) => String(session.id)));
@@ -1080,6 +1085,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         learningEvidence,
         examQuestionAttempts: questionAttempts,
         examQuestions: subjectQuestions,
+        topics: subjectTopics,
+        topicRevisionEvents: subjectTopicRevisionEvents,
         assessments: scoped(state.assessments),
         learnerProfiles: profileWatermark,
         subjects: [subject],
@@ -3002,7 +3009,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           revisionReservations,
           replanTriggers,
           sourceWatermarks,
-          policyVersions: { schedulerReplanTrigger: 1, schedulerSourceWatermark: 1 },
+          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION },
           dayPlans: [
             {
               dateKey: todayKey,
