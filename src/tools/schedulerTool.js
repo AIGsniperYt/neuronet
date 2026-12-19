@@ -217,6 +217,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     replanBuild: $("schedulerReplanBuild"),
     planPanel: $("schedulerPlanPanel"),
     calendarEmpty: $("schedulerCalendarEmpty"),
+    demoAvailabilityNote: $("schedulerDemoAvailabilityNote"),
     calendarView: $("schedulerCalendarView"),
     todayAgenda: $("schedulerTodayAgenda"),
     weekAgenda: $("schedulerWeekAgenda"),
@@ -1025,6 +1026,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
+    if (el.demoAvailabilityNote) el.demoAvailabilityNote.hidden = !(typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive());
     try {
       const storedAvailability = learnerProfile?.profile?.schedulerAvailability;
       state.schedulerAvailability = storedAvailability
