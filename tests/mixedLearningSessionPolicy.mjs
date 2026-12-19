@@ -426,19 +426,15 @@ export async function run() {
   });
 
   check("Memory candidates carry direct Topic coverage into mixed-session balancing", () => {
-    const topic = createLearningTargetRecord({
-      id: "biology:topic-coverage-anchor",
-      subjectId: "biology",
-      kind: "concept",
-      title: "Topic coverage anchor"
-    }, { now: 1 });
     const result = buildMixedLearningSessionPlan({
       memoryCandidates: [
         { id: "memory-topic-a", kind: "flashcard", coverageTopicIds: ["topic-a"], estimatedDurationMs: minute, priorityScore: 30 },
         { id: "memory-topic-b", kind: "flashcard", coverageTopicIds: ["topic-b"], estimatedDurationMs: minute, priorityScore: 30 },
         { id: "memory-topic-a2", kind: "flashcard", coverageTopicIds: ["topic-a"], estimatedDurationMs: minute, priorityScore: 30 }
       ],
-      learningTargets: [topic],
+      // No Learning Targets or links: canonical Topic IDs alone must provide
+      // coverage groups for the Topic-first learner workflow.
+      learningTargets: [],
       learningTargetLinks: [],
       selfReportedAvailableMs: availability,
       historicalDailySamples: history,
