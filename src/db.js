@@ -19,22 +19,22 @@ import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tas
 import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionResponseModel.js";
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 import { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
-import { ASSESSMENT_RECORD_SCHEMA_VERSION, createAssessmentRecord } from "./tools/assessmentModel.js";
+import { createAssessmentRecord } from "./tools/assessmentModel.js";
 import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycle.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 31;
-const LEGACY_DB_NAME = "neuronet";
-export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
+export const DB_VERSION = 1;
+const LEGACY_DB_NAME = "neuronet-v2";
+export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v2";
 export const ONBOARDING_DEMO_DB_NAME = "neuronet-onboarding-demo-v1";
 function getDBName() {
   if (window.DEMO_MODE) return `neuronet-${window.APP_VERSION}`;
   try {
     const remembered = window.localStorage.getItem(ACTIVE_DB_NAME_KEY);
     if (typeof remembered === "string" &&
-        /^(?:neuronet|neuronet-account-[A-Za-z0-9_-]{1,128}|neuronet-guest-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
+        /^(?:neuronet-v2|neuronet-v2-account-[A-Za-z0-9_-]{1,128}|neuronet-v2-guest-[A-Za-z0-9_-]{1,128})$/.test(remembered)) {
       return remembered;
     }
   } catch {}
@@ -46,7 +46,7 @@ export function getAccountDatabaseName(accountId) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
     throw new Error("A valid stable NeuroNet account ID is required for its local workspace.");
   }
-  return `neuronet-account-${id}`;
+  return `neuronet-v2-account-${id}`;
 }
 
 export function getCurrentDBName() {
@@ -296,7 +296,7 @@ export async function deleteCurrentAccountDatabase(accountId) {
   }
   let deviceId = "local";
   try { deviceId = window.localStorage.getItem("neuronet.device-id.v1") || "local"; } catch {}
-  const guestName = `neuronet-guest-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
+  const guestName = `neuronet-v2-guest-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
   persistActiveDBName(guestName);
   await initDB(guestName);
   return { deleted: expectedName, guestDatabase: guestName };
@@ -515,12 +515,6 @@ export function initDB(nameOverride = null) {
     request.onupgradeneeded = (e) => {
       db = e.target.result;
       const tx = e.target.transaction;
-      // Retired stores are removed whenever present, including databases that
-      // reached v30 through an intermediate build without the cleanup.
-      for (const storeName of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
-        if (db.objectStoreNames.contains(storeName)) db.deleteObjectStore(storeName);
-      }
-
       const ensureNodeIndexes = (nodeStore) => {
         if (!nodeStore.indexNames.contains("type")) {
           nodeStore.createIndex("type", "type", { unique: false });
@@ -751,116 +745,6 @@ export function initDB(nameOverride = null) {
       if (!db.objectStoreNames.contains("syncSnapshotRecords")) {
         const snapshotStore = db.createObjectStore("syncSnapshotRecords", { keyPath: "key" });
         snapshotStore.createIndex("snapshotId", "snapshotId", { unique: false });
-      }
-      // Retired target collections must not remain queued for upload, block
-      // sync through stale conflicts, or survive in an interrupted snapshot.
-      const retiredTargetCollections = new Set([
-        "learningTargets",
-        "learningTargetLinks",
-        "learningTargetPrerequisites"
-      ]);
-      for (const storeName of ["syncOutbox", "syncMeta", "syncConflicts", "syncSnapshotRecords"]) {
-        if (!db.objectStoreNames.contains(storeName)) continue;
-        const retiredCursor = tx.objectStore(storeName).openCursor();
-        retiredCursor.onsuccess = () => {
-          const cursor = retiredCursor.result;
-          if (!cursor) return;
-          const record = cursor.value || {};
-          const collection = String(record.collection || "");
-          const key = String(record.key || "");
-          const retiredKey = [...retiredTargetCollections].some((name) =>
-            key.startsWith(name + "\u001f")
-          );
-          if (retiredTargetCollections.has(collection) || retiredKey) cursor.delete();
-          cursor.continue();
-        };
-      }
-      if (e.oldVersion < 31) {
-        // Assessments now associate with canonical Topics only. Strip the
-        // retired targetIds field from local records and any queued/snapshotted
-        // assessment payloads without touching dates, notes or provenance.
-        const migrateAssessmentRecord = (value) => {
-          if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-          const { targetIds, ...canonical } = value;
-          const schemaVersion = Number(canonical.schemaVersion) || 0;
-          if (!Object.prototype.hasOwnProperty.call(value, "targetIds") &&
-              schemaVersion >= ASSESSMENT_RECORD_SCHEMA_VERSION) return value;
-          return {
-            ...canonical,
-            schemaVersion: ASSESSMENT_RECORD_SCHEMA_VERSION
-          };
-        };
-        for (const storeName of ["assessments", "syncOutbox", "syncConflicts", "syncSnapshotRecords"]) {
-          if (!db.objectStoreNames.contains(storeName)) continue;
-          const assessmentCursor = tx.objectStore(storeName).openCursor();
-          assessmentCursor.onsuccess = () => {
-            const cursor = assessmentCursor.result;
-            if (!cursor) return;
-            const record = cursor.value || {};
-            let migrated = record;
-            if (storeName === "assessments") {
-              migrated = migrateAssessmentRecord(record);
-            } else if (record.collection === "assessments" && storeName === "syncOutbox") {
-              const payload = migrateAssessmentRecord(record.payload);
-              if (payload !== record.payload) migrated = { ...record, payload };
-            } else if (record.collection === "assessments" && storeName === "syncSnapshotRecords") {
-              const payload = migrateAssessmentRecord(record.payload);
-              if (payload !== record.payload) migrated = { ...record, payload };
-            } else if (record.collection === "assessments" && storeName === "syncConflicts") {
-              const localPayload = migrateAssessmentRecord(record.localOperation?.payload);
-              const remotePayload = migrateAssessmentRecord(record.remoteChange?.payload);
-              if (localPayload !== record.localOperation?.payload ||
-                  remotePayload !== record.remoteChange?.payload) {
-                migrated = {
-                  ...record,
-                  localOperation: record.localOperation
-                    ? { ...record.localOperation, payload: localPayload }
-                    : record.localOperation,
-                  remoteChange: record.remoteChange
-                    ? { ...record.remoteChange, payload: remotePayload }
-                    : record.remoteChange
-                };
-              }
-            }
-            if (migrated !== record) cursor.update(migrated);
-            cursor.continue();
-          };
-        }
-      }
-      // The session controller no longer stores Learning Target reactivation
-      // metadata. Preserve session progress while migrating its record contract.
-      if (e.oldVersion < 31 && db.objectStoreNames.contains("learningSessions")) {
-        const sessionCursor = tx.objectStore("learningSessions").openCursor();
-        sessionCursor.onsuccess = () => {
-          const cursor = sessionCursor.result;
-          if (!cursor) return;
-          const previous = cursor.value;
-          if (Number(previous?.schemaVersion) === 1) {
-            const futureObligations = (Array.isArray(previous.futureObligations)
-              ? previous.futureObligations
-              : []).map((obligation) => {
-                const {
-                  learningTargetId,
-                  reactivationTriggerId,
-                  reactivationObligationId,
-                  dimension,
-                  source,
-                  practiceItem,
-                  sourceEvidenceReferences,
-                  ...sessionObligation
-                } = obligation || {};
-                return sessionObligation;
-              });
-            const migrated = {
-              ...previous,
-              schemaVersion: 2,
-              futureObligations
-            };
-            cursor.update(migrated);
-            queueSyncUpsert(tx, "learningSessions", migrated);
-          }
-          cursor.continue();
-        };
       }
     };
 
