@@ -3,6 +3,8 @@ name: Frontend sync syntax checks
 on:
   push:
     branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
+  pull_request:
+    branches: [integration/learning-loop-stack]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
