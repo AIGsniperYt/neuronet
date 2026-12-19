@@ -255,6 +255,10 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }""",
         timeout=45_000,
     )
+    # The seed marker is written before the UI finishes refreshing its
+    # pinned-tool state. Wait for the reset action's completion toast as well
+    # before reading the replacement workspace.
+    await page.get_by_text("The sample workspace has been restored to its original state.", exact=True).wait_for(timeout=15_000)
     reset_state = await current_workspace(page)
     assert reset_state["name"] == DEMO_DB
     assert len(reset_state["cards"]) == 3
