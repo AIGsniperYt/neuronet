@@ -277,6 +277,12 @@ async def open_tool(page, tool_id: str):
     await direct_open.click()
 
 
+async def open_scheduler(page, *, planning=False):
+    await open_tool(page, "scheduler")
+    if planning:
+        await page.locator("#schedulerPlanningControls > summary").click()
+
+
 async def test_account_activation(browser, base_url):
     account_id = "browser-e2e-activation"
     backend = BackendMock({
@@ -586,22 +592,21 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
 
     # Exercise an actual Scheduler-led exam attempt. The saved question has a
     # new content version, so coverage mode should select that current version.
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("exam-only")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds option").first.wait_for(state="attached", timeout=15_000)
-    scope_topic_options = await page.locator("#schedulerTopicIds option").evaluate_all(
-        "(options) => options.map((option) => option.value)"
+    topic_checkbox = page.locator(
+        '#schedulerTopicIds input[type="checkbox"][value="' + subject["topicId"] + '"]'
     )
-    assert subject["topicId"] in scope_topic_options, scope_topic_options
-    await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
-    selected_scope_topics = await page.locator("#schedulerTopicIds").evaluate(
-        "(select) => Array.from(select.selectedOptions).map((option) => option.value)"
-    )
+    await topic_checkbox.wait_for(state="visible", timeout=15_000)
+    await topic_checkbox.check()
+    selected_scope_topics = await page.locator(
+        '#schedulerTopicIds input[type="checkbox"]:checked'
+    ).evaluate_all("(inputs) => inputs.map((input) => input.value)")
     assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
-    await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
+    await page.locator("#schedulerPaperId").select_option("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
     previous_scheduler_status = await page.locator("#schedulerStatus").inner_text()
@@ -740,22 +745,21 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         }""",
         arg=question_id
     )
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("mixed")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds option").first.wait_for(state="attached", timeout=15_000)
-    scope_topic_options = await page.locator("#schedulerTopicIds option").evaluate_all(
-        "(options) => options.map((option) => option.value)"
+    topic_checkbox = page.locator(
+        '#schedulerTopicIds input[type="checkbox"][value="' + subject["topicId"] + '"]'
     )
-    assert subject["topicId"] in scope_topic_options, scope_topic_options
-    await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
-    selected_scope_topics = await page.locator("#schedulerTopicIds").evaluate(
-        "(select) => Array.from(select.selectedOptions).map((option) => option.value)"
-    )
+    await topic_checkbox.wait_for(state="visible", timeout=15_000)
+    await topic_checkbox.check()
+    selected_scope_topics = await page.locator(
+        '#schedulerTopicIds input[type="checkbox"]:checked'
+    ).evaluate_all("(inputs) => inputs.map((input) => input.value)")
     assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
-    await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
+    await page.locator("#schedulerPaperId").select_option("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
     await page.locator("#schedulerBuild").click()
@@ -1024,7 +1028,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     await page.reload()
     await assert_ready(page, account_id)
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("memory-only")
@@ -1316,7 +1320,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         }"""
     )
 
-    await open_tool(page, "scheduler")
+    await open_scheduler(page, planning=True)
     await page.locator("#schedulerBuild").wait_for(state="visible", timeout=15_000)
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("memory-only")
