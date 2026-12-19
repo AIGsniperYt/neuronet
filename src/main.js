@@ -456,6 +456,15 @@ async function fetchUser() {
 
 const ONBOARDING_SAMPLE_TOOLS=["tasks","memory","exam","scheduler"];
 const ONBOARDING_DEMO_SEEDED_KEY="neuronet:onboarding-demo-seeded:v3";
+const ONBOARDING_DEMO_WEEKLY_WINDOWS=[
+  {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+  {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+  {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+  {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+  {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00",source:"demo-default"},
+  {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00",source:"demo-default"},
+  {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00",source:"demo-default"}
+];
 let onboardingController=null,demoReturnDatabaseName="",demoPreviousAccountReady=false;
 async function seedOnboardingDemoWorkspace(){
   let previouslySeeded=false;
@@ -509,17 +518,25 @@ async function seedOnboardingDemoWorkspace(){
       ...profile,
       schedulerAvailability:{
         timeZone:"Europe/London",
-        weeklyWindows:[
-          {id:"demo-weekday-monday",weekday:1,startTime:"16:00",endTime:"21:00",source:"demo-default"},
-          {id:"demo-weekday-tuesday",weekday:2,startTime:"16:00",endTime:"21:00",source:"demo-default"},
-          {id:"demo-weekday-wednesday",weekday:3,startTime:"16:00",endTime:"21:00",source:"demo-default"},
-          {id:"demo-weekday-thursday",weekday:4,startTime:"16:00",endTime:"21:00",source:"demo-default"},
-          {id:"demo-weekday-friday",weekday:5,startTime:"16:00",endTime:"21:00",source:"demo-default"},
-          {id:"demo-weekend-saturday",weekday:6,startTime:"10:00",endTime:"18:00",source:"demo-default"},
-          {id:"demo-weekend-sunday",weekday:0,startTime:"10:00",endTime:"18:00",source:"demo-default"}
-        ]
+        weeklyWindows:ONBOARDING_DEMO_WEEKLY_WINDOWS.map(window=>({...window}))
       }
     });
+  }else{
+    const defaultWindows=new Map(ONBOARDING_DEMO_WEEKLY_WINDOWS.map(window=>[window.id,window]));
+    let availabilityChanged=false;
+    const weeklyWindows=(profile.schedulerAvailability.weeklyWindows||[]).map(window=>{
+      const expected=defaultWindows.get(window.id);
+      const isUneditedDefault=expected&&window.weekday===expected.weekday&&window.startTime===expected.startTime&&window.endTime===expected.endTime;
+      if(!isUneditedDefault||window.source==="demo-default")return window;
+      availabilityChanged=true;
+      return {...window,source:"demo-default"};
+    });
+    if(availabilityChanged){
+      await saveLearnerProfile({
+        ...profile,
+        schedulerAvailability:{...profile.schedulerAvailability,weeklyWindows}
+      });
+    }
   }
 
   const existingDecks=await getAllDecks();
