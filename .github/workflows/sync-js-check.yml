@@ -10,6 +10,8 @@ on:
       - "src/sync.js"
       - "src/auth.js"
       - "src/main.js"
+      - "src/systemMessages.js"
+      - "src/tools/schedulerDecisionExplanation.js"
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/tools/dialog.js"
@@ -116,6 +118,10 @@ jobs:
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
           node --input-type=module --check < src/onboarding.js
+          node --input-type=module --check < src/systemMessages.js
+          node --input-type=module --check < tests/systemMessages.mjs
+          node --input-type=module --check < src/tools/schedulerDecisionExplanation.js
+          node --input-type=module --check < tests/schedulerDecisionExplanation.mjs
           node --input-type=module --check < src/tools/dialog.js
           node --input-type=module --check < src/tools/memoryTool.js
           node --input-type=module --check < src/tools/assessmentModel.js
@@ -125,6 +131,7 @@ jobs:
           node --input-type=module --check < src/tools/dailyWorkloadEnvelopePolicy.js
           node --input-type=module --check < tests/dailyWorkloadEnvelopePolicy.mjs
           python -m py_compile tests/browser/onboarding_sample_workspace.py
+          python -m py_compile tests/browser/system_messages.py
           python -m py_compile tests/browser/topic_revision.py
           python -m py_compile tests/browser/tracker_question_analytics.py
           python -m py_compile tests/browser/exam_question_mark_scheme_criteria.py
@@ -202,6 +209,8 @@ jobs:
         run: python tests/browser/account_lifecycle.py
       - name: Exercise onboarding and sample-workspace isolation in a real browser
         run: python tests/browser/onboarding_sample_workspace.py
+      - name: Exercise contextual system messages in a real browser
+        run: python tests/browser/system_messages.py
       - name: Exercise Tracker exam-question analytics in a real browser
         run: python tests/browser/tracker_question_analytics.py
       - name: Exercise topic revision workflow in a real browser
