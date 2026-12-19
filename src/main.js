@@ -330,6 +330,7 @@ const tools = {
       getLearnerProfile,
       saveLearnerProfile,
       getMemoryEtaHistory: () => readEtaHistory(),
+      isDemoWorkspaceActive,
       openTool: (toolName, toolContext) => loadTool(toolName, toolContext)
     }, context)
   },
