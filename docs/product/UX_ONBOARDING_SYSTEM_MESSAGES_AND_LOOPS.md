@@ -1,14 +1,14 @@
 # NeuroNet product direction: usability, onboarding, system messages and behavioural loops
 
-**Status:** The first onboarding slice (workspace setup, starter-tool selection/catalogue and isolated sample workspace) is implemented on this workstream and undergoing verification. The shared contextual system-message surface, full tool-by-tool contextual tutorials and wider everyday-usability audit remain outstanding.
+**Status:** Onboarding, the first contextual system-message slice and the Scheduler control-room UX are consolidated into one UX workstream and one pull request. The unified branch adds a bounded in-app guidance surface, message controls, an evidence-based Scheduler topic prompt, and the Scheduler overview/disclosure improvements. Broader trigger coverage, tool-by-tool contextual tutorials and the wider everyday-usability audit remain outstanding.
 
-**Workstream branch:** `product/ux-onboarding-and-system-messages`
+**Unified UX branch:** `ux/scheduler-control-room-overhaul` · **PR:** [#80](https://github.com/AIGsniperYt/neuronet/pull/80)
 
 ## Why this work exists
 
 NeuroNet has accumulated substantial functionality and capable tools, but that creates a new risk: feature overhead. A user should not need to understand the internals of every tool to benefit from the system. This is especially important because the developer himself currently feels overwhelmed by the number of unfamiliar screens, their responsibilities and the workflows connecting them.
 
-Usability is therefore a first-class engineering workstream, not a final coat of polish. It should proceed independently from the core learning-system integration work, with its own branch and PR, so it can improve navigation, comprehension and interaction without destabilising the learning loop.
+Usability is therefore a first-class engineering workstream, not a final coat of polish. It proceeds as one coherent UX workstream, independently from the core learning-system implementation, so it can improve navigation, comprehension and interaction without destabilising the learning loop. Onboarding, contextual guidance and tool usability are sub-areas of this single UX stream, not separate parallel UX PRs.
 
 The developer intends to use NeuroNet seriously and provide live feedback from real use. A dedicated UX/onboarding work session should walk through the application, explain what each screen and capability does, show how workflows fit together, and identify confusion or friction. Improvements should then be designed and implemented from observed use rather than speculative redesign.
 
@@ -18,7 +18,7 @@ The author's game-development background has also informed the way this problem 
 
 That is a useful design influence for NeuroNet: it is a large and interconnected product, so trying to explain the whole system upfront would be overwhelming. Teach the essential concepts in context, let the learner experiment safely, and allow deeper understanding to develop through use. This is an instructional/design influence, not a request to turn NeuroNet into a game, add artificial progression, or lock capabilities behind tutorial stages.
 
-## Workstream A: onboarding and everyday usability
+## UX capability A: onboarding and everyday usability
 
 ### Goals
 
@@ -64,7 +64,7 @@ The principle is to change the exposure and organisation of complexity, not remo
 
 ### Initial implementation status
 
-The first onboarding slice has now been implemented in the application and is being aligned with the current learning-loop integration branch:
+The onboarding foundation is implemented in the application and is retained in the current learning-loop integration base:
 
 - A first-use setup flow composes the existing Appearance/theme and pinned-tool preference systems rather than introducing duplicate settings.
 - The starter-tool chooser groups capabilities by purpose (study/practise, plan/organise, explore/connect); the complete set remains accessible through a searchable **Browse all tools** surface, with direct open and pin/unpin actions. An empty pinned set is valid.
@@ -73,7 +73,7 @@ The first onboarding slice has now been implemented in the application and is be
 - Setup state is keyed by the active local database, so separate guest/account workspaces can complete setup independently.
 - The flow is offered automatically only for an empty workspace with no pinned tools, after account activation selects the correct database. It can also be reopened explicitly from the profile menu.
 
-This is the first usable onboarding slice, not completion of the full UX workstream. The contextual system-message layer, richer in-context tool tutorials and the wider everyday-usability audit remain outstanding. The onboarding flow must still be exercised in the browser against a fresh guest profile, an existing local profile, and an authenticated account before it is considered release-ready.
+This is a first usable onboarding foundation, not completion of the full UX workstream. The unified UX PR adds a bounded contextual message surface and one concrete Scheduler topic-first prompt. Browser acceptance covers fresh/sample and authenticated workspace journeys; a learner-operated first-use and restart/persistence walkthrough remains a release-acceptance task. A broader set of useful triggers, richer in-context tool tutorials and the wider everyday-usability audit remain outstanding.
 
 ### Expected deliverables
 
@@ -83,12 +83,14 @@ This is the first usable onboarding slice, not completion of the full UX workstr
 4. A safe, isolated, disposable demo workspace that can be reset and revisited.
 5. A workflow guide showing how common activities connect (capture, triage, learning, review, exam practice, scheduling and reflection).
 6. A usability audit based on developer/user walkthroughs and live feedback.
-7. A prioritised set of concrete UX changes, implemented in this separate workstream and tested against both new and existing profiles.
+7. A prioritised set of concrete UX changes, implemented in this single UX workstream and tested against both new and existing profiles.
 8. Durable documentation updated as the UI and workflows change.
 
 Do not write a speculative manual from PR descriptions alone. Inspect the actual screens and behaviour, then verify the guide against the running application.
 
-## Workstream B: NeuroNet system messages
+## UX capability B: NeuroNet system messages
+
+This is part of the same unified UX workstream and PR as onboarding and Scheduler usability. It is not a separate implementation stream or branch.
 
 ### Product concept
 
@@ -107,6 +109,19 @@ When more than one message is present, the **newest message sits at the bottom**
 This is a compact message surface, not a notification feed. NeuroNet should usually have no more than one relevant system message to show at a time. A small number may occasionally coincide, but the visible stack must be strictly bounded: **no more than four messages concurrently**. Do not accumulate an unlimited backlog or let routine system activity produce a wall of notifications. When the limit is reached, suppress, expire or replace lower-priority messages according to explicit priority and relevance rules rather than growing the stack or flooding the user. Dismissal and expiry should behave predictably.
 
 The existing ordinary toast/activity-progress UI is useful infrastructure, but it should not automatically be treated as the completed contextual system-message experience. The contextual layer needs its own message semantics, prioritisation, lifecycle and user controls while fitting coherently into the established interface.
+
+### First implementation slice — 19 December 2026
+
+The follow-on implementation adds a separate contextual guidance surface without changing the existing activity toasts:
+
+- A fixed bottom-right stack shows the newest message nearest the anchor and never displays more than four messages concurrently.
+- Messages have stable IDs, source labels, priorities, bounded lifetimes and per-message/source frequency limits. A new message can replace an older one only when it has strictly higher priority; otherwise it is suppressed rather than queued.
+- Dismissals and message cooldowns are scoped to the active local workspace. Messages do not carry over between guest/account workspaces.
+- Each message can explain why it appeared, offer one direct action, and be dismissed. Users can pause guidance for an hour or turn it off; the paused/off state provides an explicit way to resume.
+- The first live trigger is deliberately narrow and evidence-based: opening Scheduler in a workspace that has subjects but no active Topics produces a single prompt explaining that topic revision works without Memory cards or Exam Questions. Its action takes the learner to the subject/topic form.
+- No attempt is made to infer procrastination, emotion, attention or intent from time spent on a screen. No operating-system notification channel is included.
+
+This is infrastructure plus one validated product trigger, not a complete tutor-message catalogue. Further triggers should be added only when their source evidence, reason, action and suppression behaviour are clear.
 
 ### Candidate message triggers
 
@@ -131,7 +146,7 @@ Silence is preferable to an unnecessary message. Copy quality, evidence, context
 - Explain why a message appeared when useful, and let users correct or disable a trigger.
 - Do not infer emotional states as facts.
 
-## Workstream C: Todos as connected first-class nodes
+## UX capability C: Todos as connected first-class nodes
 
 The developer wants Todos to become first-class database entities, conceptually closer to GitHub issues than disposable checklist entries.
 
@@ -147,7 +162,7 @@ Candidate capabilities:
 
 This requires a deliberate data-model and migration design. Do not casually retrofit relationships into ad-hoc text fields.
 
-## Workstream D: hierarchical Tree view
+## UX capability D: hierarchical Tree view
 
 Add a distinct hierarchical visualisation alongside the existing free-force-directed graph/mindmap.
 
@@ -187,7 +202,7 @@ Keep the workstreams separate enough to develop safely, but design their interfa
 
 ## Working method
 
-1. Keep this branch and its PR separate from the current learning-loop integration PR, while keeping its implementation based on the current integration candidate rather than an out-of-date default branch.
+1. Keep this unified UX branch and PR separate from the main learning-engine implementation PR, while keeping its implementation based on the current integration candidate rather than an out-of-date default branch.
 2. Begin with a guided walkthrough and verified feature inventory, not an immediate redesign.
 3. Capture the developer's live observations while using the application.
 4. Ask targeted questions only where observed behaviour or product intent is genuinely ambiguous.
