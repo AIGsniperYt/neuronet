@@ -119,6 +119,28 @@ export async function run() {
     assert.equal(JSON.stringify(eventOriginal).includes("Private revision note"), false);
   });
 
+  check("older saved plans become stale when Topic watermark categories are first introduced", () => {
+    const previous = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { tasks: [{ id: "task-a", dueDate: "2027-01-20" }] }
+    });
+    previous.sources = previous.sources.filter((row) =>
+      row.store !== "topics" && row.store !== "topicRevisionEvents"
+    );
+    const current = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: {
+        tasks: [{ id: "task-a", dueDate: "2027-01-20" }],
+        topics: [{ id: "topic-a", subjectId: "biology", title: "Cell membranes", priority: 3 }],
+        topicRevisionEvents: [{ id: "revision-a", topicId: "topic-a", subjectId: "biology", occurredAt: 100 }]
+      }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(previous, current), [
+      { store: "topicRevisionEvents", previousRecordCount: 0, currentRecordCount: 1 },
+      { store: "topics", previousRecordCount: 0, currentRecordCount: 1 }
+    ]);
+  });
+
   check("learner-profile watermark ignores unrelated profile timestamps but tracks actual availability", () => {
     const snapshot = (updatedAt, startTime = "16:00", extraSetting = "light") =>
       createSchedulerSourceWatermarks({
