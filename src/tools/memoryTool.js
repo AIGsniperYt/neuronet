@@ -51,6 +51,7 @@ export async function initMemoryTool(deps, context = {}) {
     getCue,
     getQuote,
     getSubjects,
+    getAllTopics,
     getFormattedQuote,
     resolveQuoteInSource,
     escapeHtml,
@@ -202,9 +203,42 @@ export async function initMemoryTool(deps, context = {}) {
 
   state.subjects = await getSubjects().catch(() => []);
   state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
+  state.topics = await getAllTopics().catch(() => []);
   function subjectDisplay(key) {
     const record = state.subjectByKey.get(String(key || ""));
     return record ? `${record.name}${record.level ? ` · ${record.level}` : ""}` : String(key || "");
+  }
+
+  function selectedTopicIds(select) {
+    return select
+      ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
+      : [];
+  }
+
+  function populateTopicSelect(select, subjectName, selectedIds = []) {
+    if (!select) return;
+    const subject = state.subjectByKey.get(String(subjectName || "").trim());
+    const subjectId = subject?.id || "";
+    const selected = new Set((selectedIds || []).map((id) => String(id)));
+    const topics = (state.topics || []).filter((topic) =>
+      topic.subjectId === subjectId &&
+      (topic.status !== "archived" || selected.has(String(topic.id)))
+    );
+    select.replaceChildren();
+    for (const topic of topics) {
+      const option = document.createElement("option");
+      option.value = topic.id;
+      option.textContent = topic.status === "archived" ? `${topic.title} (archived)` : topic.title;
+      option.selected = selected.has(String(topic.id));
+      select.appendChild(option);
+    }
+    select.disabled = !subjectId || topics.length === 0;
+    const hint = select.parentElement?.querySelector("[data-topic-association-hint]");
+    if (hint) hint.textContent = !subjectId
+      ? "Choose a subject to associate this card with Topics."
+      : topics.length
+        ? "Select one or more Topics. This links the card to the curriculum, not to mastery."
+        : "No Topics exist for this subject yet. You can create them in Scheduler.";
   }
 
   // ========== DECK SCOPE HELPERS ==========
@@ -274,7 +308,7 @@ export async function initMemoryTool(deps, context = {}) {
   let closeDeckDeleteBtn, cancelDeckDeleteBtn, confirmDeckDeleteBtn;
   let deckDeleteTargetId = "";
   let step1DeckInfo, step2Flashcards, step3Success;
-  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn;
+  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn, cardTopicIds;
   let nextToDeckBtn, addNewCardBtn, backToDeckInfoBtn, finishDeckBtn;
   let studyNewDeckBtn, backToLaunchpadBtn, flashcardList;
   let deckNameDisplay, cardCountDisplay, builderTitle;
@@ -285,7 +319,7 @@ export async function initMemoryTool(deps, context = {}) {
   // Quick Add elements
   let quickAddModal, quickAddOverlay, closeQuickAddBtn, quickAddDeckInput, quickAddDeckOptions;
   let quickAddSingleView, quickAddBulkView, quickAddFront, quickAddBack, quickAddPriorityPills;
-  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn;
+  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn, quickAddTopicIds;
   let quickAddTagChips, deckCardTagChips;
   let quickAddBulkInput, quickAddBulkStatus, quickAddBulkImportBtn, quickAddBulkConfidence, quickAddLaunchBtn, quickAddHeaderBtn;
   let returnToSchedulerBtn;
@@ -460,8 +494,11 @@ export async function initMemoryTool(deps, context = {}) {
     }
     quickAddPriorityPills = document.getElementById("quickAddPriorityPills");
     quickAddTags = document.getElementById("quickAddTags");
+    quickAddTopicIds = document.getElementById("quickAddTopicIds");
     quickAddTagChips = document.getElementById("quickAddTagChips");
     deckCardTagChips = document.getElementById("deckCardTagChips");
+    cardTopicIds = document.getElementById("cardTopicIds");
+    quickAddTopicIds = document.getElementById("quickAddTopicIds");
     quickAddStatus = document.getElementById("quickAddStatus");
     quickAddSaveCloseBtn = document.getElementById("quickAddSaveCloseBtn");
     quickAddSaveNextBtn = document.getElementById("quickAddSaveNextBtn");
@@ -5215,7 +5252,8 @@ export async function initMemoryTool(deps, context = {}) {
         meta: card.meta || {},
         createdAt: card.createdAt,
         origin: card.origin,
-        links: card.links || {}
+        links: card.links || {},
+        topicIds: [...(card.topicIds || [])]
       });
     }
 
@@ -5339,6 +5377,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, card.front || "");
       if (quoteInput) setEditorMarkdown(quoteInput, card.back || "");
       if (deckCardTags) deckCardTags.value = (card.tags || []).join(", ");
+      populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, card.topicIds || []);
       renderTagChips(deckCardTagChips, deckCardTags);
       setPriorityPillSelection(card.priority || 3);
       if (deleteCardBtn) deleteCardBtn.style.display = "inline-block";
@@ -5348,6 +5387,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, "");
       if (quoteInput) setEditorMarkdown(quoteInput, "");
       if (deckCardTags) deckCardTags.value = "";
+      populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
       setPriorityPillSelection(3);
       if (deleteCardBtn) deleteCardBtn.style.display = "none";
       const formTitle = document.getElementById("formTitle");
@@ -5375,6 +5415,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (cueInput) setEditorMarkdown(cueInput, "");
     if (quoteInput) setEditorMarkdown(quoteInput, "");
     if (deckCardTags) deckCardTags.value = "";
+    populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
     renderTagChips(deckCardTagChips, deckCardTags);
     setPriorityPillSelection(3);
     if (deleteCardBtn) deleteCardBtn.style.display = "none";
@@ -5398,6 +5439,7 @@ export async function initMemoryTool(deps, context = {}) {
       back,
       priority,
       tags,
+      topicIds: selectedTopicIds(cardTopicIds),
       isExisting: !!existing?.isExisting,
       meta: existing?.meta,
       createdAt: existing?.createdAt,
@@ -5577,6 +5619,7 @@ export async function initMemoryTool(deps, context = {}) {
         deckId,
         deckPath,
         tags,
+        topicIds: [...new Set((card.topicIds || []).map((id) => String(id)))],
         priority: card.priority,
         order,
         meta: { ...(existingCard?.meta || card.meta || {}) },
@@ -5959,6 +6002,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (quickAddFront) setEditorMarkdown(quickAddFront, "");
     if (quickAddBack) setEditorMarkdown(quickAddBack, "");
     if (quickAddTags) quickAddTags.value = "";
+    populateTopicSelect(quickAddTopicIds, quickAddSubjectScope(), selectedTopicIds(quickAddTopicIds));
     if (quickAddBulkInput) quickAddBulkInput.value = "";
     setQuickAddStatus(quickAddStatus, "No cards added yet");
     setQuickAddStatus(quickAddBulkStatus, "Paste cards to import");
@@ -6013,7 +6057,7 @@ export async function initMemoryTool(deps, context = {}) {
     return nextOrder;
   }
 
-  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, initialConfidence = 0.8 }) {
+  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, topicIds = [], initialConfidence = 0.8 }) {
     // A card can always be saved. If the deck field is blank, it lands in the
     // current subject's Unsorted deck and can be organised later.
     const rawDeck = String(deck || "").trim();
@@ -6023,12 +6067,19 @@ export async function initMemoryTool(deps, context = {}) {
     const now = Date.now();
     const deckOrder = await getNextDeckOrder(target, rawDeck || UNSORTED_DECK_NAME);
     const confidence = clampNumber(Number(initialConfidence ?? 0.8), 0, 1);
+    const subjectRecord = state.subjectByKey.get(subject)
+      || (await getSubjects()).find((row) => row.key === subject || row.name === subject);
+    const subjectId = subjectRecord?.id || "";
 
     const card = {
       id: crypto.randomUUID(),
       front,
       back,
       deck: subject,
+      subjectId,
+      topicIds: subjectId
+        ? [...new Set((topicIds || []).map((id) => String(id || "").trim()).filter(Boolean))]
+        : [],
       deckId: target?.id || null,
       deckPath: target?.deckPath || [subject, deckName].filter(Boolean),
       tags: [...new Set((tags || []).filter(Boolean))],
@@ -6077,7 +6128,8 @@ export async function initMemoryTool(deps, context = {}) {
         front,
         back,
         priority: quickAddState.priority || 3,
-        tags: parseQuickAddTags(quickAddTags?.value)
+        tags: parseQuickAddTags(quickAddTags?.value),
+        topicIds: selectedTopicIds(quickAddTopicIds)
       });
 
       quickAddState.lastDeck = label;
@@ -6162,7 +6214,7 @@ export async function initMemoryTool(deps, context = {}) {
     const label = target?.label || deck || UNSORTED_DECK_NAME;
     for (const card of cards) {
       try {
-        await persistQuickAddCard({ deck, target, ...card, priority, tags, initialConfidence });
+        await persistQuickAddCard({ deck, target, ...card, priority, tags, topicIds: selectedTopicIds(quickAddTopicIds), initialConfidence });
         imported += 1;
       } catch (error) {
         failed += 1;

@@ -124,6 +124,11 @@
                     <input id="deckCardTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
                     <div id="deckCardTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
                   </div>
+                  <div class="form-group">
+                    <label for="cardTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+                    <select id="cardTopicIds" class="builder-select" multiple size="4" aria-describedby="cardTopicHint"></select>
+                    <small id="cardTopicHint" data-topic-association-hint>Select Topics to connect this card to the curriculum.</small>
+                  </div>
                 </div>
                 <div class="builder-sticky-actions">
                   <div>
@@ -271,6 +276,11 @@
               <label for="quickAddTags">Tags <span class="quick-add-optional">optional</span></label>
               <input id="quickAddTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
               <div id="quickAddTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
+            </div>
+            <div class="form-group">
+              <label for="quickAddTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+              <select id="quickAddTopicIds" class="builder-select" multiple size="3" aria-describedby="quickAddTopicHint"></select>
+              <small id="quickAddTopicHint" data-topic-association-hint>Connect this card to one or more Topics.</small>
             </div>
           </div>
           <div class="quick-add-footer">

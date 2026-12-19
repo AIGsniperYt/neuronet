@@ -42,6 +42,31 @@ test("topic names are unique within a subject and subject endpoints are validate
   await assert.rejects(db.saveTopic({ id: "topic-3", subjectId: "missing", title: "Transport" }), /existing subject/);
 });
 
+test("Memory cards persist Topic associations and reject missing or cross-subject Topics", async () => {
+  const subject = (await db.getAllSubjects())[0];
+  const otherSubject = await db.addSubject({ name: "Physics", level: "A-level" });
+  const topic = await db.saveTopic({ id: "memory-topic", subjectId: subject.id, title: "Membranes" });
+  const otherTopic = await db.saveTopic({ id: "physics-topic", subjectId: otherSubject.id, title: "Waves" });
+  const saved = await db.addCard({
+    id: "topic-linked-card",
+    front: "What is a membrane?",
+    back: "A selectively permeable boundary.",
+    subjectId: subject.id,
+    deck: subject.key,
+    topicIds: [topic.id, topic.id]
+  });
+  assert.deepEqual(saved.topicIds, [topic.id]);
+  assert.deepEqual((await db.getCard(saved.id)).topicIds, [topic.id]);
+  await assert.rejects(db.addCard({
+    id: "missing-topic-card", front: "Q", back: "A", subjectId: subject.id,
+    topicIds: ["does-not-exist"]
+  }), /missing topic/);
+  await assert.rejects(db.addCard({
+    id: "cross-subject-topic-card", front: "Q", back: "A", subjectId: subject.id,
+    topicIds: [otherTopic.id]
+  }), /different subject/);
+});
+
 test("one-action revision capture is timestamped, append-only and queryable", async () => {
   const subject = (await db.getAllSubjects())[0];
   const topic = await db.saveTopic({ id: "revision-topic", subjectId: subject.id, title: "Transport" });

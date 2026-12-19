@@ -161,6 +161,7 @@ const tools = {
       getCue,
       getQuote,
       getSubjects,
+      getAllTopics,
       getFormattedQuote,
       resolveQuoteInSource,
       escapeHtml,

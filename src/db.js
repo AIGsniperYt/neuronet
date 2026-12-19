@@ -1756,6 +1756,11 @@ function normalizeCardRecord(card = {}) {
     ...(Array.isArray(card.tags) ? card.tags : []),
     ...(Array.isArray(card.meta?.tags) ? card.meta.tags : [])
   ]);
+  const topicIds = [...new Set(
+    (Array.isArray(card.topicIds) ? card.topicIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  )];
 
   const links = {};
   if (card.links && typeof card.links === "object") {
@@ -1776,6 +1781,7 @@ function normalizeCardRecord(card = {}) {
     deckId: card.deckId ? String(card.deckId) : null,
     deckPath,
     tags,
+    topicIds,
     priority,
     order,
     meta,
@@ -1784,6 +1790,22 @@ function normalizeCardRecord(card = {}) {
     createdAt: Number(card.createdAt) || now,
     updatedAt: Number(card.updatedAt) || now
   };
+}
+
+async function validateCardTopicAssociations(record) {
+  const topicIds = Array.isArray(record?.topicIds) ? record.topicIds : [];
+  if (!topicIds.length) return;
+  const subjectId = String(record.subjectId || "").trim();
+  if (!subjectId) throw new Error("Topic-linked Memory cards must belong to a subject.");
+  const topics = await getAllTopics();
+  const byId = new Map(topics.map((topic) => [String(topic.id), topic]));
+  for (const topicId of topicIds) {
+    const topic = byId.get(String(topicId));
+    if (!topic) throw new Error(`Memory card references missing topic: ${topicId}`);
+    if (String(topic.subjectId) !== subjectId) {
+      throw new Error(`Memory card topic ${topicId} belongs to a different subject.`);
+    }
+  }
 }
 
 export async function addCard(card, options = {}) {
@@ -1796,6 +1818,7 @@ export async function addCard(card, options = {}) {
     throw new Error("Card requires both a front and a back");
   }
   await assignDeckIdsToCards([record]);
+  await validateCardTopicAssociations(record);
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("cards");
@@ -1831,6 +1854,7 @@ export async function addCards(cards) {
     return [];
   }
   await assignDeckIdsToCards(records);
+  await Promise.all(records.map(validateCardTopicAssociations));
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("cards");
