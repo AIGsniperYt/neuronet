@@ -433,27 +433,49 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           .find(subject => subject.name === "Chemistry")?.id"""
     )
     await page.locator("#schedulerSubject").select_option(chemistry_id)
+    assert await page.locator("#schedulerSubject").input_value() == chemistry_id
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        """async () => {
+        """async (subjectId) => {
           const db = await import("/src/db.js");
-          return (await db.getAllLearningSessions()).some(session =>
-            session.items?.some(item => item.activity === "topic" && item.targetId.startsWith("onboarding-demo-chem-"))
+          return (await db.getAllSchedulerPlanRevisions()).some(revision => revision.subjectId === subjectId);
+        }""",
+        arg=chemistry_id,
+        timeout=45_000
+    )
+    chemistry_revision = await page.evaluate(
+        """async (subjectId) => {
+          const db = await import("/src/db.js");
+          return (await db.getAllSchedulerPlanRevisions())
+            .filter(revision => revision.subjectId === subjectId)
+            .sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+        }""",
+        chemistry_id
+    )
+    assert chemistry_revision, "No Chemistry plan revision was saved."
+    chemistry_sessions = await page.evaluate(
+        """async (revisionId) => {
+          const db = await import("/src/db.js");
+          return (await db.getAllLearningSessions()).filter(session =>
+            session.context?.planning?.horizonPlanRevisionRef?.id === revisionId &&
+            session.items?.some(item => item.activity === "topic")
           );
         }""",
-        timeout=45_000
-    ), scheduled_topic_sessions
-
-    topic_session = await page.evaluate(
-        """async () => {
-          const db = await import("/src/db.js");
-          return (await db.getAllLearningSessions()).find(session =>
-            ["ready", "active", "paused"].includes(session.status) &&
-            session.items?.some(item => item.activity === "topic" && item.targetId.startsWith("onboarding-demo-chem-"))
-          );
-        }"""
+        chemistry_revision["id"]
     )
-    assert topic_session, "No resumable Chemistry Topic session was saved: " + str(await page.evaluate("""async () => (await (await import("/src/db.js")).getAllLearningSessions()).map(session => ({status: session.status, items: session.items?.map(item => ({activity: item.activity, targetId: item.targetId}))}))"""))
+    topic_session = next((
+        session for session in chemistry_sessions
+        if session["status"] in ["ready", "active", "paused"]
+        and any(item["activity"] == "topic" and item["targetId"].startswith("onboarding-demo-chem-") for item in session["items"])
+    ), None)
+    assert topic_session, {
+        "revision": chemistry_revision,
+        "sessions": chemistry_sessions,
+        "allSessions": await page.evaluate(
+            """async () => (await (await import("/src/db.js")).getAllLearningSessions())
+              .map(session => ({status: session.status, subjectId: session.context?.subjectId, revision: session.context?.planning?.horizonPlanRevisionRef?.id, items: session.items?.map(item => ({activity: item.activity, targetId: item.targetId}))}))"""
+        )
+    }
     await page.locator(
         '[data-action="resume"][data-session-id="' + topic_session["id"] + '"]'
     ).click()
