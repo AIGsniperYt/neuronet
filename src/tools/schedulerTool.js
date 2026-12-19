@@ -279,22 +279,36 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function selectedFilterValues(container) {
     return Array.from(container?.querySelectorAll('input[type="checkbox"]:checked') || [])
-      .map((input) => String(input.value || "").trim()).filter(Boolean);
+      .map((input) => String(input.value || "").trim())
+      .filter(Boolean);
   }
+
   function renderFilterOptions(container, records, selectedValues, emptyMessage) {
     if (!container) return;
     const selected = new Set(selectedValues || []);
-    if (!records.length) { container.innerHTML = '<p class="scheduler-empty">' + escapeHtml(emptyMessage) + '</p>'; return; }
+    if (!records.length) {
+      container.innerHTML = '<p class="scheduler-empty">' + escapeHtml(emptyMessage) + '</p>';
+      return;
+    }
+
     container.innerHTML = records.map((record) => {
-      const id = String(record.id || ""), label = String(record.label || id);
-      return '<label class="scheduler-filter-option" data-filter-option data-filter-text="' + escapeHtml(label.toLocaleLowerCase()) + '">' +
-        '<input type="checkbox" value="' + escapeHtml(id) + '"' + (selected.has(id) ? " checked" : "") + '><span>' + escapeHtml(label) + '</span></label>';
+      const id = String(record.id || "");
+      const label = String(record.label || id);
+      return '<label class="scheduler-filter-option" data-filter-option data-filter-text="' +
+        escapeHtml(label.toLocaleLowerCase()) + '">' +
+        '<input type="checkbox" value="' + escapeHtml(id) + '"' +
+        (selected.has(id) ? " checked" : "") + '>' +
+        '<span>' + escapeHtml(label) + '</span></label>';
     }).join("");
   }
+
   function applyFilterSearch(container, searchInput) {
     const query = String(searchInput?.value || "").trim().toLocaleLowerCase();
-    for (const row of container?.querySelectorAll("[data-filter-option]") || []) row.hidden = Boolean(query) && !String(row.dataset.filterText || "").includes(query);
+    for (const row of container?.querySelectorAll("[data-filter-option]") || []) {
+      row.hidden = Boolean(query) && !String(row.dataset.filterText || "").includes(query);
+    }
   }
+
   const selectedValues = (select) => select
     ? [...select.selectedOptions].map((option) => String(option.value || "")).filter(Boolean)
     : [];
@@ -742,24 +756,67 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const selectedTopicIds = selectedFilterValues(el.topicIds);
     const selectedSpecificationRefs = selectedFilterValues(el.specificationRefs);
     const selectedPaperId = String(el.paperId?.value || "");
+
     if (!subjectId) {
       renderFilterOptions(el.topicIds, [], [], "Choose a subject above to see its Topics.");
       renderFilterOptions(el.specificationRefs, [], [], "Choose a subject above to see available references.");
       if (el.paperId) el.paperId.innerHTML = '<option value="">Any available paper</option>';
       return;
     }
-    const subjectTopics = state.topics.filter((topic) => String(topic.subjectId) === subjectId && topic.status !== "archived");
-    const subjectQuestions = state.questions.filter((question) => String(question.context?.subjectId || "") === subjectId && question.status !== "archived");
-    renderFilterOptions(el.topicIds, subjectTopics.map((topic) => ({id:topic.id,label:topic.title||topic.id})).sort((a,b)=>a.label.localeCompare(b.label)),
-      selectedTopicIds.filter((id)=>subjectTopics.some((topic)=>String(topic.id)===id)),
-      "No active Topics are available for this subject. Add Topics above to use Topic-scoped exam practice.");
-    const references=[...new Set(subjectQuestions.flatMap((question)=>(question.context?.specificationRefs||[]).map((value)=>String(value).trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b));
-    renderFilterOptions(el.specificationRefs,references.map((id)=>({id,label:id})),selectedSpecificationRefs.filter((id)=>references.includes(id)),
-      "No specification references have been recorded for this subject.");
-    if(el.paperId){const papers=new Map();for(const question of subjectQuestions){const context=question.context||{},id=String(context.paperId||"").trim();if(!id)continue;const label=[context.paperYear,context.paperSeries,context.paperNumber?"Paper "+context.paperNumber:"",id].map((part)=>String(part||"").trim()).filter(Boolean).join(" · ");if(!papers.has(id))papers.set(id,label);}
-      el.paperId.innerHTML='<option value="">Any available paper</option>'+[...papers].sort((a,b)=>a[1].localeCompare(b[1])).map(([id,label])=>'<option value="'+escapeHtml(id)+'">'+escapeHtml(label)+'</option>').join("");
-      el.paperId.value=papers.has(selectedPaperId)?selectedPaperId:"";}
-    applyFilterSearch(el.topicIds,el.topicFilterSearch);applyFilterSearch(el.specificationRefs,el.specificationFilterSearch);
+
+    const subjectTopics = state.topics.filter((topic) =>
+      String(topic.subjectId) === subjectId && topic.status !== "archived"
+    );
+    const subjectQuestions = state.questions.filter((question) =>
+      String(question.context?.subjectId || "") === subjectId && question.status !== "archived"
+    );
+
+    const topicOptions = subjectTopics
+      .map((topic) => ({ id: topic.id, label: topic.title || topic.id }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+    renderFilterOptions(
+      el.topicIds,
+      topicOptions,
+      selectedTopicIds.filter((id) => subjectTopics.some((topic) => String(topic.id) === id)),
+      "No active Topics are available for this subject. Add Topics above to use Topic-scoped exam practice."
+    );
+
+    const references = [...new Set(subjectQuestions.flatMap((question) =>
+      (question.context?.specificationRefs || [])
+        .map((value) => String(value).trim())
+        .filter(Boolean)
+    ))].sort((left, right) => left.localeCompare(right));
+    renderFilterOptions(
+      el.specificationRefs,
+      references.map((id) => ({ id, label: id })),
+      selectedSpecificationRefs.filter((id) => references.includes(id)),
+      "No specification references have been recorded for this subject."
+    );
+
+    if (el.paperId) {
+      const papers = new Map();
+      for (const question of subjectQuestions) {
+        const context = question.context || {};
+        const id = String(context.paperId || "").trim();
+        if (!id) continue;
+        const label = [
+          context.paperYear,
+          context.paperSeries,
+          context.paperNumber ? "Paper " + context.paperNumber : "",
+          id
+        ].map((part) => String(part || "").trim()).filter(Boolean).join(" · ");
+        if (!papers.has(id)) papers.set(id, label);
+      }
+
+      el.paperId.innerHTML = '<option value="">Any available paper</option>' +
+        [...papers].sort((left, right) => left[1].localeCompare(right[1])).map(([id, label]) =>
+          '<option value="' + escapeHtml(id) + '">' + escapeHtml(label) + '</option>'
+        ).join("");
+      el.paperId.value = papers.has(selectedPaperId) ? selectedPaperId : "";
+    }
+
+    applyFilterSearch(el.topicIds, el.topicFilterSearch);
+    applyFilterSearch(el.specificationRefs, el.specificationFilterSearch);
   }
 
   function renderAssessmentCalendar() {
