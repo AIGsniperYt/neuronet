@@ -13,6 +13,8 @@ import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
 import { createMemoryAttemptEvidence } from "../learningEvidence.js";
+import { LOST_MARK_REASON_CODES } from "./examQuestionEvidence.js";
+import { createErrorLogEntry } from "./errorLogModel.js";
 import { updateCardMemoryState as updateMemoryStateFromPolicy } from "./memoryPolicy.js";
 import { createDefaultUserLearningProfile, normalizeUserLearningProfile, updateUserLearningModel } from "./learnerProfilePolicy.js";
 import { getMemorySessionProgress } from "./sessionProgressPolicy.js";
@@ -60,6 +62,7 @@ export async function initMemoryTool(deps, context = {}) {
     getAllCards,
     getLearnerProfile,
     persistMemoryAttempt,
+    saveErrorLogEntry,
     getCard,
     getCardsForDeck,
     getCardsForDeckId,
@@ -85,7 +88,7 @@ export async function initMemoryTool(deps, context = {}) {
     deleteHeap
   } = deps;
 
-  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
+  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, quoteId: contextQuoteId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
 
   const SIDEBAR_MODES = {
     FOCUS: "focus",
@@ -741,6 +744,16 @@ export async function initMemoryTool(deps, context = {}) {
         } else if (state.currentSubject && !contextSessionId) {
           state.currentMode = "analysis-learning";
           await loadFlashcards();
+        }
+      } else if (contextQuoteId) {
+        const quote = await getQuote(contextQuoteId).catch(() => null);
+        if (quote) {
+          state.currentSubject = quote.subject || contextSubject || "";
+          state.currentSubjectId = quote.subjectId || state.currentSubjectId;
+          clearDeckScope();
+          state.currentMode = "quote-learning";
+          state.view = "study";
+          await loadFlashcards({ focusCardId: contextQuoteId });
         }
       } else if (contextCardId) {
         const card = await getCard(contextCardId).catch(() => null);
@@ -1464,6 +1477,51 @@ export async function initMemoryTool(deps, context = {}) {
     renderUI();
   }
 
+  async function collectMemoryMistake() {
+    const formDialog = document.createElement("dialog");
+    formDialog.setAttribute("aria-labelledby", "memoryMistakeTitle");
+    formDialog.style.cssText = "width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid var(--glass-border);border-radius:14px;background:var(--panel-surface);color:var(--text-main);padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.35)";
+    const options = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
+      '<label style="display:flex;gap:9px;align-items:flex-start;padding:7px 0"><input type="checkbox" name="reason" value="' + code + '"><span><strong>' + code + '</strong> — ' + label + '</span></label>'
+    ).join("");
+    formDialog.innerHTML = `
+      <form method="dialog" style="display:grid;gap:13px">
+        <div><h2 id="memoryMistakeTitle" style="margin:0 0 5px">Record this mistake?</h2>
+          <p style="margin:0;color:var(--text-muted)">Choose the reason or reasons that explain this review. You can skip this.</p></div>
+        <fieldset style="border:1px solid var(--glass-border);border-radius:10px;padding:10px 14px">
+          <legend>Reason</legend>${options}
+        </fieldset>
+        <label style="display:grid;gap:6px">What went wrong? <span style="color:var(--text-muted);font-size:var(--text-xs)">Optional</span>
+          <textarea name="description" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--glass-border);border-radius:9px;padding:9px;background:var(--field-surface);color:var(--text-main);font:inherit"></textarea>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+          <button type="button" data-skip class="memory-btn">Skip</button>
+          <button type="submit" class="memory-btn primary">Add to Error Log</button>
+        </div>
+      </form>`;
+    document.body.appendChild(formDialog);
+    return new Promise((resolve) => {
+      const finish = (value) => {
+        if (formDialog.open) formDialog.close();
+        formDialog.remove();
+        resolve(value);
+      };
+      formDialog.querySelector("[data-skip]").addEventListener("click", () => finish(null));
+      formDialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      formDialog.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const codes = [...formDialog.querySelectorAll('input[name="reason"]:checked')].map((input) => input.value);
+        const description = String(formDialog.querySelector('[name="description"]').value || "").trim();
+        finish({ codes, description });
+      });
+      formDialog.showModal();
+      formDialog.querySelector("input[name='reason']")?.focus();
+    });
+  }
+
   async function gradeCurrentCard(grade) {
     const currentCard = state.flashcards[state.currentIndex];
     if (!currentCard?.review?.required || currentCard.review.graded) return;
@@ -1619,6 +1677,28 @@ export async function initMemoryTool(deps, context = {}) {
     state.session.lastGradeReaction = grade;
     // Always trigger reactive thought/impulse on grade
     updateSystemThought(grade);
+    if (grade !== "easy" && !contextSessionId && typeof saveErrorLogEntry === "function") {
+      try {
+        const mistake = await collectMemoryMistake();
+        if (mistake && (mistake.codes.length || mistake.description)) {
+          const codes = mistake.codes.length ? mistake.codes : [null];
+          const label = persistRecord.front || persistRecord.title || persistRecord.text || "Memory item";
+          for (const code of codes) {
+            await saveErrorLogEntry(createErrorLogEntry({
+              id: crypto.randomUUID(), occurredAt: evidence.occurredAt, createdAt: evidence.occurredAt,
+              updatedAt: Date.now(), sourceKind: "memory", sourceAttemptId: evidence.id,
+              sessionId: evidence.sessionId, targetKind: evidence.target.kind, targetId: evidence.target.id,
+              subjectId: evidence.context.subjectId, subjectLabel: state.currentSubject,
+              topicIds: evidence.context.topicIds, targetLabel: String(label).slice(0, 500),
+              categoryCode: code, description: mistake.description
+            }));
+          }
+        }
+      } catch (error) {
+        console.error("The Memory review was saved, but its Error Log entry could not be saved:", error);
+        await dialog.alert("The review was saved, but NeuroNet could not add the Error Log entry. You can continue studying; please try adding the mistake again from the Error Log if needed.");
+      }
+    }
     await navigateNext();
   }
 
@@ -2061,7 +2141,7 @@ export async function initMemoryTool(deps, context = {}) {
       await buildCardLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "quote-learning") {
-      await buildQuoteLearningQueue();
+      await buildQuoteLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "analysis-learning") {
       await buildAnalysisLearningQueue(focusCardId);
@@ -3231,7 +3311,7 @@ export async function initMemoryTool(deps, context = {}) {
   // Quotes are optional knowledge, not the study unit. This mode is a plain
   // recall pass over the deck's linked quotes; it never reads or writes the
   // legacy cue pair.
-  async function buildQuoteLearningQueue() {
+  async function buildQuoteLearningQueue(focusQuoteId = null) {
     const nowMs = Date.now();
     const [allQuotes, allSources] = await Promise.all([
       getQuotesForSubject(state.currentSubject),
@@ -3272,7 +3352,7 @@ export async function initMemoryTool(deps, context = {}) {
       filteredCards = cards.filter((card) => passesFilter(card, state.sessionFilter));
     }
 
-    enqueueLearningCards(filteredCards, nowMs);
+    enqueueLearningCards(filteredCards, nowMs, focusQuoteId);
   }
 
   async function buildAnalysisLearningQueue(focusAnalysisId = null) {

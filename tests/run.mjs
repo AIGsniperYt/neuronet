@@ -48,6 +48,7 @@ import { run as runMemoryQueueScopePolicy } from "./memoryQueueScopePolicy.mjs";
 import { run as runLearnerProfilePolicy } from "./learnerProfilePolicy.mjs";
 import { run as runSessionProgressPolicy } from "./sessionProgressPolicy.mjs";
 import { run as runLearningEvidence } from "./learningEvidence.mjs";
+import { run as runErrorLogModel } from "./errorLogModel.mjs";
 import { run as runExamQuestionEvidence } from "./examQuestionEvidence.mjs";
 import { run as runExamQuestionMarkingRevision } from "./examQuestionMarkingRevision.mjs";
 import { run as runExamQuestionModel } from "./examQuestionModel.mjs";
@@ -126,6 +127,7 @@ async function main() {
     { name: "learnerProfilePolicy", fn: runLearnerProfilePolicy },
     { name: "sessionProgressPolicy", fn: runSessionProgressPolicy },
     { name: "learningEvidence", fn: runLearningEvidence },
+    { name: "errorLogModel", fn: runErrorLogModel },
     { name: "examQuestionEvidence", fn: runExamQuestionEvidence },
     { name: "examQuestionMarkingRevision", fn: runExamQuestionMarkingRevision },
     { name: "examQuestionModel", fn: runExamQuestionModel },

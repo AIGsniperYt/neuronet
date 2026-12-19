@@ -36,6 +36,7 @@
       margin: 0;
     }
 
+    #trackerIntro { margin: 5px 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.4; max-width: 560px; }
     #trackerControls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
     .tracker-btn {
@@ -510,7 +511,7 @@
   </style>
 
   <div id="trackerHeader">
-    <h1>Past Papers <span class="tool-reference" title="Tracker tool"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><code>Tracker</code></span></h1>
+    <div><h1>Past Papers <span class="tool-reference" title="Tracker tool"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><code>Tracker</code></span></h1><p id="trackerIntro">Track full paper sittings here. For individual exam questions and reasons you lost marks, use Exam Questions and the Error Log.</p></div>
     <div id="trackerControls">
       <button id="trackerPapersBtn" class="tracker-btn active">Papers</button>
       <button id="trackerStatsBtn" class="tracker-btn">Stats</button>
