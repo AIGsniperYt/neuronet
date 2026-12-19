@@ -45,8 +45,8 @@ export async function run() {
     }
   });
 
-  check("learning content and shared-target mapping changes request a fresh decision", () => {
-    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "learningTargets", "learningTargetLinks", "subjects"]) {
+  check("learning content and canonical Topic associations request a fresh decision", () => {
+    for (const store of ["cards", "nodes", "quotes", "cues", "examQuestions", "subjects"]) {
       assert.ok(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 300 }));
     }
   });
@@ -116,8 +116,6 @@ export async function run() {
       ["learningEvidence", "bulk-upsert-learning-evidence"],
       ["examQuestionAttempts", "bulk-upsert-exam-question-attempt"],
       ["examQuestions", "upsert-exam-question"],
-      ["learningTargets", "bulk-upsert-learning-target"],
-      ["learningTargetLinks", "bulk-upsert-learning-target-link"],
       ["learnerProfiles", "upsert-learner-profile"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],
