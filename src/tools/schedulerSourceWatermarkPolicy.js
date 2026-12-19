@@ -241,8 +241,21 @@ function projectLearnerProfile(record) {
   };
 }
 
+function projectTopic(topic) {
+  return {
+    id: String(topic?.id || ""),
+    subjectId: String(topic?.subjectId || ""),
+    titleFingerprint: fnv1a64(String(topic?.title || "")),
+    priority: Number(topic?.priority) || 0,
+    weakness: topic?.weakness === true,
+    status: String(topic?.status || ""),
+    order: Number(topic?.order) || 0
+  };
+}
+
 function markerFor(store, record) {
   if (store === "learningSessions") return projectSession(record);
+  if (store === "topics") return projectTopic(record);
   if (store === "learnerProfiles") return projectLearnerProfile(record);
   if (store === "tasks") return projectTask(record);
   if (store === "commitments") return projectCommitment(record);
