@@ -155,9 +155,21 @@ test("deleting a subject removes its topics and their revision history", async (
   const subject = await db.addSubject({ name: "Physics", level: "A-level" });
   const topic = await db.saveTopic({ id: "delete-subject-topic", subjectId: subject.id, title: "Waves" });
   const event = await db.recordTopicRevision(topic.id);
+  const question = await db.saveExamQuestion({
+    id: "delete-subject-question", prompt: "Explain wave behaviour.", totalMarks: 2,
+    parts: [{ id: "part-a", prompt: "Describe a wave.", marks: 2, topicIds: [topic.id] }],
+    context: { subjectId: subject.id, topicIds: [topic.id] }
+  });
+  const assessment = await db.saveAssessment({
+    id: "delete-subject-assessment", subjectId: subject.id, title: "Waves test",
+    assessmentDate: "2027-01-20", topicIds: [topic.id],
+    provenance: { sourceType: "learner-confirmed", sourceId: "learner-confirmed:delete-subject-assessment", confirmed: true, confirmedAt: 1766000000000 }
+  });
   await db.deleteSubject(subject.id);
   assert.equal((await db.getAllTopics()).some((row) => row.id === topic.id), false);
   assert.equal((await db.getAllTopicRevisionEvents()).some((row) => row.id === event.id), false);
+  assert.equal(await db.getExamQuestion(question.id), null);
+  assert.equal(await db.getAssessment(assessment.id), null);
   const outbox = await db.getSyncOutbox(200);
   assert.ok(outbox.some((row) => row.collection === "topics" && row.recordId === topic.id && row.type === "delete"));
   assert.ok(outbox.some((row) => row.collection === "topicRevisionEvents" && row.recordId === event.id && row.type === "delete"));
