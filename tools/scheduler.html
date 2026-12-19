@@ -147,6 +147,12 @@
       <span class="scheduler-overview-audit-note">Decision-history export is available for reviewing and improving NeuroNet's recommendations.</span>
     </div>
     <div id="schedulerStatus" class="scheduler-status" role="status" aria-live="polite"></div>
+    <section id="schedulerReplanNotice" class="scheduler-replan-notice" role="status" aria-live="polite" hidden>
+    <strong>Your prepared focused sessions reflect earlier source information.</strong>
+    <p id="schedulerReplanReasons"></p>
+    <p>This affects the manually prepared subject-specific session set, not the cross-subject Topic suggestions above. Refresh it when you want a newly assembled set of practice sessions.</p>
+    <div class="scheduler-actions"><button type="button" class="scheduler-btn primary" id="schedulerReplanBuild">Refresh focused sessions</button></div>
+  </section>
     <section id="schedulerRunnerPanel" hidden><div id="schedulerRunner"></div></section>
   </section>
 
@@ -247,12 +253,6 @@
     <p class="scheduler-note">The audit export contains saved planning inputs, model versions, score factors, evidence references and session outcomes. It does not copy question prompts, mark schemes or Memory card answers.</p>
 
 
-<section id="schedulerReplanNotice" class="scheduler-replan-notice" role="status" aria-live="polite" hidden>
-    <strong>Your prepared focused sessions reflect earlier source information.</strong>
-    <p id="schedulerReplanReasons"></p>
-    <p>This affects the manually prepared subject-specific session set, not the cross-subject Topic suggestions above. Refresh it when you want a newly assembled set of practice sessions.</p>
-    <div class="scheduler-actions"><button type="button" class="scheduler-btn primary" id="schedulerReplanBuild">Refresh focused sessions</button></div>
-  </section>
   <section class="scheduler-panel" id="schedulerPlanPanel" hidden>
     <h2>Prepared micro-sessions</h2>
     <div id="schedulerPlanSummary" class="scheduler-summary"></div>
