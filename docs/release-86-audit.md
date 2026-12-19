@@ -145,19 +145,19 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | PENDING |
 | `demo-data.json` | modified | 3 | 2 | available | PENDING |
 | `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
-| `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | PENDING |
+| `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
 | `src/db.js` | modified | 2515 | 44 | omitted | PENDING |
-| `src/interfaceTour.js` | added | 70 | 0 | available | PENDING |
+| `src/interfaceTour.js` | added | 70 | 0 | available | **INVESTIGATE** — partial browser coverage only; replay, complete path, keyboard and fallback states unverified. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
 | `src/main.js` | modified | 491 | 79 | available | PENDING |
-| `src/onboarding.js` | added | 236 | 0 | available | PENDING |
+| `src/onboarding.js` | added | 236 | 0 | available | **SIMPLIFY** — removed unreachable per-tool selection handler and orphan styles on audit branch; see Batch A. |
 | `src/schema.js` | modified | 8 | 2 | available | PENDING |
 | `src/sync.js` | modified | 19 | 5 | available | PENDING |
 | `src/systemMessages.js` | added | 548 | 0 | available | PENDING |
 | `src/tools/assessmentModel.js` | added | 128 | 0 | available | PENDING |
 | `src/tools/assessmentPriorityPolicy.js` | added | 103 | 0 | available | PENDING |
-| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | PENDING |
+| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — question timing and exact-item activity estimates have distinct callers; moved misplaced hierarchy JSDoc on audit branch. |
 | `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | PENDING |
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
@@ -212,7 +212,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | PENDING |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
-| `tests/browser/onboarding_sample_workspace.py` | added | 566 | 0 | available | PENDING |
+| `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / REVIEW** — end-to-end account/scratch/demo isolation and onboarding; assess scenario duplication and expand tour assertions. |
 | `tests/browser/scheduler_obligation_source_changes.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_revision_history.py` | added | 0 | 0 | omitted | PENDING |
@@ -246,7 +246,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/memoryQueueScopePolicy.mjs` | added | 49 | 0 | available | PENDING |
 | `tests/microSessionPolicy.mjs` | added | 273 | 0 | available | PENDING |
 | `tests/mixedLearningSessionPolicy.mjs` | added | 533 | 0 | available | PENDING |
-| `tests/onboarding.mjs` | added | 22 | 0 | available | PENDING |
+| `tests/onboarding.mjs` | added | 22 | 0 | available | **KEEP** — deterministic coverage of persona pin defaults, validation and first-use gating; limited to pure helpers. |
 | `tests/retentionCalibrationHistory.mjs` | added | 199 | 0 | available | PENDING |
 | `tests/retentionCalibrationPolicy.mjs` | added | 266 | 0 | available | PENDING |
 | `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | PENDING |
@@ -298,3 +298,38 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 5. Large or patch-omitted files must be fetched by exact path and inspected in numbered chunks. Missing patch data is not a pass.
 6. Record exact file/line references, findings, decisions, and verification in the ledger. Update the target SHA whenever the release branch advances.
 7. Do not edit PR #86, merge/deploy/tag it, or touch historical/showcase branches during this audit.
+
+
+## Batch A — onboarding, guidance and timing (reviewed 2026-12-19T22:47:37.073Z)
+
+### Release snapshot
+- PR #86 head at the start of this batch: `fd5ea64e39f00e002d1afa74ddb77f67ef64f4c9` (re-fetch before the next write; the branch is moving).
+- PR #86 API aggregate at this snapshot: 149 files, +45524 / -564.
+- Audit PR #87 head before this batch: `cbba76c84aa692c28b27bdb6f80669b80c0e57cb`.
+- Source edits in this batch exist only on `audit/release-86-complete-file-inventory`; PR #86 was not modified.
+
+### File verdicts
+
+| File | Verdict | Evidence and decision |
+|---|---|---|
+| `src/onboarding.js` | **SIMPLIFY** | The setup UI emits persona buttons with `data-persona`, tool launch buttons with `data-open-tool`, and theme/mode controls. It does not emit any `data-select` control or individual `.nn-onboard-tool` cards. The `data-select` click branch and its tool-grid/tool-card CSS were unreachable. Removed those remnants only; kept persona selection, path-specific starter pins, theme controls, finish/skip flow, sample workspace, catalogue, and tool-open/pin/unpin behaviour. Browser tests exercise persona-specific pins and full catalogue availability. Exact-head CI is still required after the audit branch change. |
+| `src/interfaceTour.js` | **INVESTIGATE** | Five steps target `#sidebar`, `#browseToolsBtn`, `#sidebarQuickSubjects`, `#toolContainer`, `#sidebarProfile`; missing targets show a fallback. Per-database localStorage state supports skip/completion/replay. Existing browser coverage only demonstrates open → next once → dismiss (and another dismissal later in the journey). It does not establish full completion, replay, persistence after reload, Escape, focus restoration, or missing-target behaviour. The component is instantiated once by the onboarding controller and mounted from `mount()`; assess whether its global key listener needs lifecycle teardown. The tour is an interface orientation, not a guided task walkthrough. |
+| `tests/onboarding.mjs` | **KEEP** | Pure-helper tests cover database-scoped setup state, starter pins, all three persona paths, unknown/missing tool filtering, malformed selection, and whether first-use setup should interrupt an existing workspace. They do not exercise DOM rendering or tour lifecycle. |
+| `tests/browser/onboarding_sample_workspace.py` | **KEEP / REVIEW** | Covers guest skip, local-profile non-interruption, authenticated scratch entry, persona selection, catalogue availability, scratch reset and return/account/sample isolation. This is valuable end-to-end coverage for a high-risk workspace boundary. It is 557 lines; review for duplicate setup/fixtures and split only if doing so reduces duplication rather than adding harness layers. |
+| `src/tools/attemptTimingPolicy.js` | **KEEP / TIDY** | Exports trustworthy timing validation, robust history summaries, hierarchical question-duration estimation, memory-analysis activity estimates and score-aware timing interpretation. The hierarchy JSDoc was incorrectly attached to `estimateMemoryActivityDurations`; moved it to `estimateQuestionDurationMs` on the audit branch. No runtime behaviour changed. Caller/test review remains open. |
+| `src/systemMessages.js` | **INVESTIGATE** | Separate bounded guidance controller owns priority, expiry, per-scope preferences, cooldown/frequency limits, quiet mode, accessibility rendering and action handling. Pure tests cover normalisation, capacity, suppression and priority. Additional DOM/lifecycle evidence is needed before treating the full 549-line controller as necessary in its current shape. |
+| `tests/systemMessages.mjs` | **KEEP / EXTEND** | Distinct pure-policy tests cover limits, invalid input, stable-ID refresh, cooldown, source frequency and priority eviction. Add/locate browser coverage for action failure, pause/resume, database switching and timer expiry before sign-off. |
+| `docs/phase-2-repair-plan.md` | **INVESTIGATE** | Contains useful bounded repair scope and observed root causes, but cites a stale baseline SHA and stale checkboxes (tour code/tests are now present). Root README says documentation/architecture notes are deliberately kept private. User explicitly requested durable audit records in this repository, so `docs/release-86-audit.md` is a deliberate exception; do not assume that request makes every internal planning document suitable for the release tree. Refresh, relocate or remove this file after checking whether its work remains active. |
+
+### Cleanup applied on the audit branch
+
+- `src/onboarding.js`: deleted the unused `data-select` event path, unused `.nn-onboard-tool`/tool-group styling and now-unreferenced tool-grid responsive selector. No rendered user control was removed because none existed.
+- `src/tools/attemptTimingPolicy.js`: corrected the misplaced JSDoc attachment. No executable statements changed.
+- These edits are not yet considered verified until the audit PR's exact-head workflow results are inspected.
+
+### Remaining evidence gaps from this batch
+
+- Tour lifecycle/keyboard/replay/fallback behaviour needs browser tests or a deliberate decision to keep the tour minimal.
+- The claim that system guidance is useful must be validated against actual callers and user experience; a large controller is not justified by policy tests alone.
+- Check whether the onboarding wizard's persona/tool selection wording accurately describes the control the learner actually receives.
+- Inspect `src/main.js` call sites that construct/publish system messages and the demo/scratch scope transitions before final verdict.
