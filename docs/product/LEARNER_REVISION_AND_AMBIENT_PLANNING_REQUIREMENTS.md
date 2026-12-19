@@ -72,53 +72,63 @@ Prioritise the smallest complete topic → revision event → rolling recommenda
 
 Validate the real end-to-end learner journey, including a learner who uses only topic organisation and self-reported revision. Tests of isolated helpers or a written plan do not establish that the workflow is usable in the application.
 
-## 7. Implementation status — 18 December 2026
+## 7. Implementation status — 19 December 2026
 
-The integration-branch audit found no canonical Topic entity. Memory decks are organisational folders, while Learning Targets represent finer-grained knowledge/skills and evidence relationships; neither is a safe substitute for subject Topics. The implementation therefore adds a distinct subject-owned Topic record rather than overloading either model. No standalone Learning Tool is introduced.
+The current curricular model is **Topic-first**. The standalone Learning Targets architecture has been retired; it is not a hidden compatibility layer or a second source of curricular identity.
 
-The first usable slice now includes:
+The current implementation includes:
 
-- Stable Topic IDs scoped to existing Subject IDs, with title, description, learner priority (1–5), weak-area flag, active/archive state and ordering.
-- A separate append-only topicRevisionEvents collection. Each event records the Topic ID, subject-at-the-time, timestamp, optional note and explicit self-reported provenance. It does not claim mastery or fabricate structured evidence.
-- A Scheduler-integrated subject topic list. Learners can add a Topic, flag it as weak, adjust priority, archive it, and record a revision session with one action even when the work happened outside NeuroNet.
-- Last-revised date, total reported sessions and distinct local study days, plus a small explainable revisit ranking that balances subject coverage and exposes its reason.
-- IndexedDB DB_VERSION 29 migration, account-workspace isolation, atomic backup replacement, schema-v18 JSON export/import, full-workspace deletion, subject merge/deletion handling, local sync accounting and paired Worker allowlist support.
+- Stable, subject-owned canonical Topics with title, description, learner priority, weak-area flag, active/archive state and ordering.
+- Append-only `topicRevisionEvents`: a learner can record that they revised a Topic, including work completed outside NeuroNet. Timestamp and provenance are captured automatically; an optional note does not turn the event into demonstrated mastery.
+- Scheduler-visible Topic revision history and explainable revisit recommendations, including last-revised date, reported session count and distinct local study days.
+- Optional, multiple canonical Topic associations on Memory cards through the existing deck-builder and Quick Add flows.
+- Canonical Topic associations on Exam Questions at both question and individual-part level.
+- Immutable Topic-association snapshots in Memory review evidence and Exam Question attempt evidence. Editing a card or question later does not rewrite the historical association for an earlier attempt.
+- Topic evidence summaries that keep Memory retrievals, Exam attempts and learner-reported revision events separate. These are activity counts and source-specific observations, not a universal Topic mastery score.
+- Mixed-session Topic coverage balancing using direct Topic associations, without requiring a separate target/link graph.
+- Topic-only assessment mapping and Topic-based assessment urgency. Assessment records persist `topicIds`; there is no parallel target-ID mapping.
 
-The initial acceptance includes model/policy/schema tests, IndexedDB persistence/backup/subject-lifecycle tests and a real-browser learner journey. The exact-head frontend and Qt workflows must pass before the packaged candidate is considered verified.
+The current persistence contract is IndexedDB v30 and JSON backup schema v19. The v30 upgrade deletes the three retired Learning Target stores. The current backup contract excludes their collections and rejects payloads that contain them; schema-v18 backups are not accepted by this build. No legacy target-ID assessment compatibility or automatic reassignment is retained.
 
-### Explicit remaining integration gaps
+The feature remains on draft PR #78, targeting `integration/learning-loop-stack`. It has not been merged into `main` or deployed. A successful Qt package workflow has verified that the native host can launch the integrated app, but the latest full frontend/IndexedDB verification is still being repaired and rerun. No live cloud round-trip or second-device acceptance is claimed.
 
-- Topic revision recommendations are Scheduler-visible and direct Topic associations now contribute to mixed-session coverage balancing, but Topic-level revision obligations are not yet a complete replacement for the internal Learning Target lifecycle and prerequisite engine.
-- Memory cards now expose canonical Topic associations in both existing capture workflows. Exam Questions expose question-level and per-part Topic selectors. Historical attempts snapshot those associations; unmapped legacy IDs remain visible rather than being silently reassigned.
-- The paired Worker allowlist is present in backend PR #10, but the deployed Worker remains on its existing contract. No live remote round-trip or second-device acceptance is claimed.
-- A fresh packaged build still needs learner-operated installation, topic creation, revision capture and restart/persistence acceptance on the target Kubuntu machine.
-- Onboarding, contextual system messages, Todo hierarchy and broader workflow simplification remain in the separate UX workstream; this implementation does not claim those features are complete.
+### Explicit architecture boundaries
 
-## 8. Product decision — Learning Targets interface retired
+- Canonical Topics are the only curricular structure. Do not reintroduce Learning Target records, links, CRUD, sync collections or target-priority policies as a parallel layer.
+- There is no separate Topic prerequisite graph, target lifecycle engine or reactivation engine in the current product. The earlier experimental implementations did not have a complete learner-facing workflow and have been removed.
+- The generic finite-session controller remains. It records first-pass outcomes, bounded repair and session-level future obligations for unfinished work. Those obligations are tied to actual Memory/Exam activity references; they are not Learning Target lifecycle obligations and do not assert Topic mastery.
+- Topic revision self-reports remain distinct from Memory retrieval and Exam Question attempt evidence. A card review is not a full-Topic revision, and an attempted question is not automatically proof of mastery.
+- The initial assessment urgency and Topic revisit weights remain provisional. They are transparent scheduling signals, not validated learning science.
+- Cloud deployment and cross-device sync remain separate release gates. The paired backend contract must be reviewed and verified before claiming remote persistence.
 
-The standalone Learning Targets screen has been removed from navigation, and its dedicated UI module and browser test have been deleted. It introduced a second, poorly explained planning vocabulary and required students to maintain a separate objective graph before its value was visible. That is not an acceptable core workflow.
+## 8. Product decision — Learning Targets retired
 
-The underlying capabilities are not all worthless. The mixed-session Scheduler still uses the internal target model for legacy explicit links, fine-grained evidence dimensions, prerequisite gates and unresolved/evidence-backed lifecycle obligations. That legacy engine remains in place for compatibility, but new practice-to-Topic associations no longer require Learning Target links for source-native Topic evidence or coverage balancing.
+The standalone Learning Targets screen created a second planning vocabulary and required learners to maintain a separate objective graph before seeing a clear benefit. That was the wrong abstraction for the core workflow.
 
-However, the internal model still depends on manually created Learning Targets, and the retired screen was the only general-purpose way to create those associations. The engine is therefore not yet a satisfactory student-facing workflow.
+The cleanup removes the entire duplicate architecture rather than merely hiding its screen: the model, practice links, target-specific evidence projection, priority/lifecycle/prerequisite/obligation policies, CRUD and Scheduler plumbing, associated tests, database stores, and sync/backup collections.
 
-The replacement is **not another standalone tool or a cosmetic rename**. Topics are the student-facing curricular organisation point. Existing Memory and Exam Questions workflows now support direct Topic association, and Scheduler projects source-native evidence onto Topics while keeping self-reported revision separate. The remaining migration is to move lifecycle, prerequisite and reactivation decisions off manually maintained Learning Targets where the same value can be represented cleanly through Topics or other existing records. Fine-grained evidence dimensions and confirmed prerequisites should remain optional internal capabilities only where they produce demonstrable scheduling value; they must not become mandatory student administration.
+The useful behaviour was not the target entity itself. It was the ability to:
 
-Existing Learning Target records, links, prerequisites, assessment associations and sync data are preserved for now. No destructive schema migration or automatic reassignment has been performed.
+1. organise revision around stable subject Topics;
+2. record a revision session with minimal effort, even when study happened elsewhere;
+3. associate existing Memory and Exam Question practice with the relevant Topics;
+4. preserve which Topics a historical attempt was associated with; and
+5. use those associations to improve coverage and explain recommendations without conflating evidence types.
+
+Those behaviours now use canonical Topics and the source-native records that already own the underlying practice.
+
+A separate prerequisite/reactivation model should only be reconsidered if a concrete learner-facing workflow and acceptance criteria demonstrate a need. It must not be resurrected simply because an earlier internal policy existed.
 
 ## 9. Topic-linked assessment urgency
 
-The Scheduler assessment calendar is Topic-native. Assessment records persist topicIds only; storage validates that each referenced Topic exists in the same subject. There is no parallel Learning Target association or legacy target-ID contract.
+Assessment records are Topic-native. They persist `topicIds` only, and storage validates that every referenced Topic belongs to the same subject. Explicit assessment dates and provenance remain intact.
 
-Confirmed, active upcoming assessments now influence the rolling Topic revisit recommendations only for explicitly mapped Topics. The current transparent provisional rule uses a 28-day preparation window and a capped contribution of up to 8 points, added to the existing elapsed-time, learner-priority and weak-area signals. Completed, cancelled, past, unconfirmed, out-of-window and unmapped assessments contribute zero. Editing, completing or cancelling an assessment refreshes the recommendations immediately.
-
-Model, storage, policy and browser acceptance have been added for normalization, same-subject Topic validation, preservation of archived links, urgency ranking and persistence across reload. This is a Topic-level recommendation signal. Memory cards and Exam Questions now support canonical Topic associations, including per-question-part links; their captured practice evidence is projected separately from self-reported revision. The assessment-allocation policy remains provisional and is not claimed to be fully validated.
-
+Confirmed, active upcoming assessments influence revisit recommendations only for explicitly mapped Topics. The current transparent provisional rule uses a 28-day preparation window and a capped contribution of up to 8 points, alongside elapsed time, learner priority and weak-area signals. Completed, cancelled, past, unconfirmed, out-of-window and unmapped assessments contribute zero. This signal remains provisional and is not claimed to be a validated allocation policy.
 
 ## 10. Topic-native practice associations and evidence
 
 - Memory cards store zero or more canonical `topicIds`. The existing deck-builder and Quick Add flows expose the same subject-filtered Topic selector. Storage rejects missing or cross-subject Topic links; archived Topics remain valid for historical associations.
-- Exam Questions store question-level `context.topicIds` and per-part `topicIds`. The existing editor and practice-scope filter use canonical Topic selectors. Unmapped legacy IDs remain visible and removable; they are not silently converted into Topic records.
-- When a Memory review or Exam Question attempt is recorded, the associated Topic IDs are copied into that immutable evidence event. Later edits to a card or question therefore do not rewrite which Topics the earlier attempt was associated with.
-- Scheduler's Topic view reports Memory retrievals and Exam Question attempts separately from learner-reported revision sessions. These are activity/evidence counts, not a mastery estimate. A card review does not count as a full-topic revision, and a self-reported revision does not become demonstrated retrieval.
-- Mixed-session coverage balancing can use direct Topic IDs on Memory and Exam Question candidates without requiring a Learning Target link. Legacy Learning Target priority, prerequisite and lifecycle paths remain intact during migration; this implementation does not delete or rewrite their records.
+- Exam Questions store question-level `context.topicIds` and per-part `topicIds`. The existing editor and practice-scope filter use canonical Topic selectors.
+- When a Memory review or Exam Question attempt is recorded, its Topic IDs are copied into that immutable evidence event. Later edits to a card or question do not rewrite the earlier association.
+- Scheduler's Topic view reports Memory retrievals and Exam Question attempts separately from learner-reported revision sessions. These are source-specific observations and activity counts, not a mastery estimate.
+- Mixed-session coverage balancing can use direct Topic IDs on Memory and Exam Question candidates. It does not require a Learning Target record or link.
