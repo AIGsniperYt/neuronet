@@ -591,7 +591,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("exam-only")
     await page.locator("#schedulerExamMode").select_option("coverage")
-    await page.locator("#schedulerTopicIds").fill("membranes")
+    await page.locator("#schedulerTopicIds").fill(subject["topicId"])
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
@@ -618,7 +618,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     assert exam_decision["model"] == "exam-question-selection", exam_decision
     assert exam_decision["mode"] == "coverage", exam_decision
     assert exam_decision["questionVersion"] == 2, exam_decision
-    assert exam_decision["scope"]["topicIds"] == ["membranes"], exam_decision
+    assert exam_decision["scope"]["topicIds"] == [subject["topicId"]], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["id"] == history["attempts"][0]["id"], exam_decision
     assert exam_decision["attemptHistoryReferences"][0]["questionVersion"] == 1, exam_decision
 
