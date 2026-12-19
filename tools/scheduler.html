@@ -136,7 +136,7 @@
   <header class="scheduler-header">
     <div>
       <h1>Scheduler</h1>
-      <p>Scheduler turns your Topics, Memory reviews and exam-question practice into manageable learning sessions, then shows what is planned today and across the coming week.</p>
+      <p>Choose a subject and the time you have. NeuroNet turns relevant Topics and practice into manageable sessions, then shows what is planned today and across the coming week.</p>
     </div>
   </header>
 
@@ -147,6 +147,9 @@
     <div class="scheduler-plan-start">
       <label class="scheduler-field">Plan for
         <select id="schedulerSubject"><option value="">Choose a subject</option></select>
+      </label>
+      <label class="scheduler-field">Time available today (minutes)
+        <input id="schedulerAvailable" type="number" min="1" step="1" value="45">
       </label>
       <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build learning plan</button>
     </div>
@@ -249,9 +252,6 @@
           </label>
         </details>
       </div>
-      <label class="scheduler-field">Study time available (minutes)
-        <input id="schedulerAvailable" type="number" min="1" step="1" value="45">
-      </label>
       <label class="scheduler-field">Soft session target (minutes)
         <input id="schedulerTarget" type="number" min="1" step="1" value="15">
       </label>
