@@ -149,7 +149,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
-| `src/db.js` | modified | 2515 | 44 | omitted | **FIX** — persistence activity allow-list omitted `topic` despite a live Scheduler producer and lifecycle contract; now accepts `topic` while still rejecting unknown values. |
+| `src/db.js` | modified | 2515 | 44 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — Topic activity allow-list now includes `topic` on the current integration head; no duplicate audit-branch edit retained. |
 | `src/interfaceTour.js` | added | 71 | 0 | available | **INVESTIGATE** — real tour step/skip UI exists, but full completion, replay, persistence, keyboard/focus and missing-target paths still lack end-to-end verification. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
 | `src/main.js` | modified | 491 | 79 | available | PENDING |
@@ -238,7 +238,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/learnerProfilePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learning-evidence-profile-merge.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learning-evidence-storage.test.mjs` | modified | 0 | 0 | omitted | PENDING |
-| `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | **FIX** — added 35-line regression: Topic activity persists and syncs; unsupported activity values remain rejected. |
+| `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — current integration already includes Topic-session save/read and sync-upsert coverage; audit branch no longer duplicates it. |
 | `tests/learningAllocationSimulation.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learningCoverageBreadthPolicy.mjs` | added | 120 | 0 | omitted | **KEEP / FIXED** — meaningful coverage cases; was absent from `tests/run.mjs`, now wired into the standard harness on the audit branch. |
 | `tests/learningEvidence.mjs` | modified | 0 | 0 | omitted | PENDING |
@@ -385,7 +385,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
   - `schedulerTool.js` appends those Topic sessions to the daily plan, renders a Topic-specific runner action, records a Topic revision event and submits a first-pass outcome of `unknown` without claiming mastery.
   - `learningSessionLifecycle.js` accepts explicit Topic activities, excludes them from retrieval repair and does not turn unfinished Topic work into Memory reactivation obligations. Its existing pure tests cover completion and stopping.
   - `db.js::normalizeLearningSessionRecord` contradicted this contract: its allow-list accepted only `memory` and `exam-question`, rejecting a valid planner-produced Topic activity.
-- Audit fix: extended that allow-list to include `topic` only. Arbitrary activity strings remain rejected. Added `tests/learning-session-storage.test.mjs` coverage for save/read/sync-upsert of a Topic session and rejection of an unsupported activity.
+- Audit finding was subsequently incorporated into the moving release branch itself: current integration now allows `activity: "topic"` in the persistence normalizer and its `tests/learning-session-storage.test.mjs` contains Topic session save/read/sync-upsert coverage. Those two changes are therefore not duplicated in PR #87; the ledger records them as resolved in the release base. Unknown activity types remain rejected.
 - This is an integration-contract defect, not justified complexity. The Topic planner and lifecycle module have real callers and explicit semantics; the persistence validator had simply not kept up with the new activity.
 - Exact-head CI is still required to verify the storage regression and full browser journey. Do not mark this issue resolved until the latest frontend workflow passes.
 - Audit branch sync commits preserve this review as an overlay on the moving release head. Continue comparing the PR diff to the release base before each batch.
@@ -407,3 +407,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - CI run `50551577803` passed the 1,332-assertion pure policy runner but failed IndexedDB subtest 107: `subject merges move topic ownership without rewriting revision provenance`. The failure was caused by the audit's temporary event-subject/current-owner equality rule, not by the Topic feature.
 - Reverted that rule and removed its incorrect regression assertion. The valid storage contract remains: a revision event must reference an existing Topic; its `subjectId` is historical provenance and can differ from the Topic's current subject after an explicit subject merge.
 - Kept the separate persistence fix that accepts `activity: "topic"` in learning sessions. That allow-list change does not rewrite Topic event provenance.
+
+
+### Batch H — release-base reconciliation
+
+- Latest checked release head: `9bb0505c5637f5fa4775d7c87ce45ba98f610fd3`.
+- The release branch now contains both Topic activity persistence changes: the allow-list entry and Topic-session save/read/sync-upsert regression test. These were previously carried in the audit branch, but retaining them as duplicate audit diffs would be unnecessary baggage. The audit branch will now use the release versions of `src/db.js` and `tests/learning-session-storage.test.mjs` unchanged.
+- Latest Scheduler and account-browser changes were also rebased from the current release files before the audit overlay was refreshed. Only the shadowed 37-line Scheduler declaration and the targeted tour-dismissal helper are retained on the audit side.
