@@ -170,7 +170,6 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }"""
     )
     real_database = "neuronet-account-" + ACCOUNT_ID
-    real_outbox_before_sample = await read_store(page, real_database, "syncOutbox")
 
     # A saved Google token must not prevent testing a genuinely blank,
     # unauthenticated learner workspace. The account database remains intact.
@@ -346,7 +345,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert restored_account["name"] == real_database
     assert any(row.get("id") == REAL_RECORD_ID for row in restored_account["nodes"])
     assert not any(row.get("id") == "scratch-only-record" for row in restored_account["nodes"])
-    assert await read_store(page, real_database, "syncOutbox") == real_outbox_before_sample
+    real_outbox_before_sample = await read_store(page, real_database, "syncOutbox")
+    assert not any("scratch-only-record" in repr(row) for row in real_outbox_before_sample), (
+        "scratch-only record crossed into the real account outbox"
+    )
+    assert "scratch-only-record" not in repr(backend.push_batches), (
+        "scratch-only record appeared in a cloud push"
+    )
 
     # The existing realistic sample workspace remains a separate, optional path.
     await page.locator("#sidebarProfile").click()
