@@ -3,8 +3,7 @@ import {
   getAllDecks, getAllSubjects, getAllTopics, getAllTopicRevisionEvents, getAllTasks, getAllCommitments,
   getAllLearningEvidence, getAllLearnerProfiles,
   getAllExamQuestions, getAllExamQuestionAttempts, getAllExamQuestionMarkingRevisions,
-  getAllLearningSessions, getAllSchedulerPlanRevisions, getAllLearningTargets,
-  getAllPracticeTargetLinks, getAllLearningTargetPrerequisites, getAllAssessments,
+  getAllLearningSessions, getAllSchedulerPlanRevisions, getAllAssessments,
   getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
@@ -360,8 +359,7 @@ export async function getLocalSyncRecordCount() {
     getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTopics(), getAllTopicRevisionEvents(), getAllTasks(), getAllCommitments(),
     getAllLearnerProfiles(), getAllLearningEvidence(),
     getAllExamQuestions(), getAllExamQuestionAttempts(), getAllExamQuestionMarkingRevisions(),
-    getAllLearningSessions(), getAllSchedulerPlanRevisions(), getAllLearningTargets(),
-    getAllPracticeTargetLinks(), getAllLearningTargetPrerequisites(), getAllAssessments()
+    getAllLearningSessions(), getAllSchedulerPlanRevisions(), getAllAssessments()
   ]);
   return collections.reduce((count, rows) => count + (rows || []).length, 0);
 }

@@ -3,10 +3,10 @@
  *
  * Assessments are distinct from Todo deadlines, availability events and study
  * sessions. Their Topic associations are explicit; subject membership alone
- * never implies that a Topic is assessed. Legacy target IDs remain readable.
+ * never implies that a Topic is assessed. 
  */
 
-export const ASSESSMENT_RECORD_SCHEMA_VERSION = 2;
+export const ASSESSMENT_RECORD_SCHEMA_VERSION = 3;
 export const ASSESSMENT_STATUSES = Object.freeze(["active", "completed", "cancelled"]);
 export const ASSESSMENT_SOURCE_TYPES = Object.freeze(["learner-confirmed", "official"]);
 
@@ -34,12 +34,6 @@ export function parseAssessmentDate(value) {
       date.getUTCMonth() !== month - 1 ||
       date.getUTCDate() !== day) return null;
   return value;
-}
-
-function normalizeTargetIds(value) {
-  if (value == null) return [];
-  if (!Array.isArray(value)) throw new TypeError("Assessment targetIds must be an array.");
-  return [...new Set(value.map((id) => requiredText(id, "Assessment target ID", 256)))].sort();
 }
 
 function normalizeTopicIds(value) {
@@ -115,9 +109,7 @@ export function createAssessmentRecord(input = {}, { now = Date.now() } = {}) {
     title,
     assessmentDate,
     status,
-    topicIds: normalizeTopicIds(input.topicIds),
-    // Retain legacy associations for imported records; new UI uses Topic IDs.
-    targetIds: normalizeTargetIds(input.targetIds),
+    topicIds: normalizeTopicIds(input.topicIds)
     notes,
     provenance: normalizeProvenance(input.provenance, id, timestamp),
     createdAt,
@@ -134,9 +126,3 @@ export function assessmentDateEvidence(record) {
   };
 }
 
-export function isActiveAssessmentForTarget(record, { subjectId, targetId } = {}) {
-  return record?.status === "active" &&
-    String(record?.subjectId || "") === String(subjectId || "") &&
-    Array.isArray(record?.targetIds) &&
-    record.targetIds.includes(String(targetId || ""));
-}

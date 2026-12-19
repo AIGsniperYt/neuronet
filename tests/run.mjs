@@ -19,18 +19,9 @@ import { run as runSessionEta } from "./sessionEta.mjs";
 import { run as runSchema } from "./schema.mjs";
 import { run as runAssessmentModel } from "./assessmentModel.mjs";
 import { run as runAssessmentPriorityPolicy } from "./assessmentPriorityPolicy.mjs";
-import { run as runAssessmentPrioritySimulation } from "./assessmentPrioritySimulation.mjs";
 import { run as runStudyItem } from "./studyItem.mjs";
 import { run as runTopicModel } from "./topicModel.mjs";
 import { run as runTopicRevisionPolicy } from "./topicRevisionPolicy.mjs";
-import { run as runLearningTargetModel } from "./learningTargetModel.mjs";
-import { run as runLearningTargetEvidence } from "./learningTargetEvidence.mjs";
-import { run as runLearningTargetPriorityPolicy } from "./learningTargetPriorityPolicy.mjs";
-import { run as runLearningTargetPrioritySimulation } from "./learningTargetPrioritySimulation.mjs";
-import { run as runLearningTargetLifecyclePolicy } from "./learningTargetLifecyclePolicy.mjs";
-import { run as runLearningTargetPrerequisitePolicy } from "./learningTargetPrerequisitePolicy.mjs";
-import { run as runLearningTargetPrerequisiteEligibility } from "./learningTargetPrerequisiteEligibility.mjs";
-import { run as runLearningTargetObligationPolicy } from "./learningTargetObligationPolicy.mjs";
 import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.mjs";
 import { run as runDailyWorkloadScenarioMatrix } from "./dailyWorkloadScenarioMatrix.mjs";
 import { run as runDailyWorkloadSelectionPolicy } from "./dailyWorkloadSelectionPolicy.mjs";
@@ -106,18 +97,9 @@ async function main() {
     { name: "schema", fn: runSchema },
     { name: "assessmentModel", fn: runAssessmentModel },
     { name: "assessmentPriorityPolicy", fn: runAssessmentPriorityPolicy },
-    { name: "assessmentPrioritySimulation", fn: runAssessmentPrioritySimulation },
     { name: "studyItem", fn: runStudyItem },
     { name: "topicModel", fn: runTopicModel },
     { name: "topicRevisionPolicy", fn: runTopicRevisionPolicy },
-    { name: "learningTargetModel", fn: runLearningTargetModel },
-    { name: "learningTargetEvidence", fn: runLearningTargetEvidence },
-    { name: "learningTargetPriorityPolicy", fn: runLearningTargetPriorityPolicy },
-    { name: "learningTargetPrioritySimulation", fn: runLearningTargetPrioritySimulation },
-    { name: "learningTargetLifecyclePolicy", fn: runLearningTargetLifecyclePolicy },
-    { name: "learningTargetPrerequisitePolicy", fn: runLearningTargetPrerequisitePolicy },
-    { name: "learningTargetPrerequisiteEligibility", fn: runLearningTargetPrerequisiteEligibility },
-    { name: "learningTargetObligationPolicy", fn: runLearningTargetObligationPolicy },
     { name: "dailyWorkloadEnvelope", fn: runDailyWorkloadEnvelope },
     { name: "dailyWorkloadScenarioMatrix", fn: runDailyWorkloadScenarioMatrix },
     { name: "dailyWorkloadSelectionPolicy", fn: runDailyWorkloadSelectionPolicy },

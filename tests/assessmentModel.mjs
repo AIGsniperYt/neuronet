@@ -3,8 +3,7 @@ import {
   ASSESSMENT_RECORD_SCHEMA_VERSION,
   createAssessmentRecord,
   parseAssessmentDate,
-  assessmentDateEvidence,
-  isActiveAssessmentForTarget
+  assessmentDateEvidence
 } from "../src/tools/assessmentModel.js";
 
 let passed = 0;
@@ -22,7 +21,6 @@ function assessment(overrides = {}) {
     title: "Biology mock examination",
     assessmentDate: "2027-01-15",
     status: "active",
-    targetIds: ["biology:osmosis", "biology:transport"],
     topicIds: ["topic-transport", "topic-membrane"],
     provenance: { confirmed: true, sourceType: "learner-confirmed" },
     ...overrides
@@ -35,7 +33,6 @@ export async function run() {
     assert.equal(result.schemaVersion, ASSESSMENT_RECORD_SCHEMA_VERSION);
     assert.equal(result.assessmentDate, "2027-01-15");
     assert.equal(result.subjectId, "biology");
-    assert.deepEqual(result.targetIds, ["biology:osmosis", "biology:transport"]);
     assert.deepEqual(result.topicIds, ["topic-membrane", "topic-transport"]);
     assert.deepEqual(assessmentDateEvidence(result), {
       confirmed: true,
@@ -58,41 +55,11 @@ export async function run() {
     assert.throws(() => assessment({ status: "postponed" }), /status must be active, completed or cancelled/);
   });
 
-  check("target associations are explicit, deduplicated and never inferred from subject", () => {
-    const empty = assessment({ targetIds: [] });
-    assert.deepEqual(empty.targetIds, []);
-    const deduplicated = assessment({ targetIds: ["biology:osmosis", "biology:osmosis"] });
-    assert.deepEqual(deduplicated.targetIds, ["biology:osmosis"]);
-    assert.equal(isActiveAssessmentForTarget(deduplicated, {
-      subjectId: "biology",
-      targetId: "biology:osmosis"
-    }), true);
-    assert.equal(isActiveAssessmentForTarget(deduplicated, {
-      subjectId: "biology",
-      targetId: "biology:transport"
-    }), false);
-    assert.equal(isActiveAssessmentForTarget(deduplicated, {
-      subjectId: "chemistry",
-      targetId: "biology:osmosis"
-    }), false);
-  });
-
-  check("Topic associations are explicit, deduplicated and validated independently of legacy targets", () => {
+  check("Topic associations are explicit, deduplicated and validated without inferring associations from subject membership", () => {
     const result = assessment({ topicIds: ["topic-b", "topic-a", "topic-b"] });
     assert.deepEqual(result.topicIds, ["topic-a", "topic-b"]);
-    assert.deepEqual(result.targetIds, ["biology:osmosis", "biology:transport"]);
     assert.deepEqual(assessment({ topicIds: [] }).topicIds, []);
     assert.throws(() => assessment({ topicIds: "topic-a" }), /topicIds must be an array/);
-  });
-
-  check("completed and cancelled assessments are excluded from active target associations", () => {
-    for (const status of ["completed", "cancelled"]) {
-      const result = assessment({ status });
-      assert.equal(isActiveAssessmentForTarget(result, {
-        subjectId: "biology",
-        targetId: "biology:osmosis"
-      }), false);
-    }
   });
 
   check("official provenance requires an HTTPS source and explicit verification timestamp", () => {
@@ -127,7 +94,6 @@ export async function run() {
 
   check("unconfirmed assessment dates and malformed target collections are rejected", () => {
     assert.throws(() => assessment({ provenance: { confirmed: false, sourceType: "learner-confirmed" } }), /explicitly confirmed/);
-    assert.throws(() => assessment({ targetIds: "biology:osmosis" }), /targetIds must be an array/);
     assert.throws(() => assessment({ notes: "x".repeat(4001) }), /notes must be 4000/);
   });
 

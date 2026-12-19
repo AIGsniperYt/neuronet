@@ -1,6 +1,6 @@
 import { assessmentDateEvidence, parseAssessmentDate } from "./assessmentModel.js";
 
-export const ASSESSMENT_PRIORITY_POLICY_VERSION = 2;
+export const ASSESSMENT_PRIORITY_POLICY_VERSION = 3;
 // Provisional, transparent defaults constrained by the synthetic scenario matrix
 // below; they are not yet calibrated against observed learner outcomes.
 export const DEFAULT_ASSESSMENT_PRIORITY_PROFILE = Object.freeze({
@@ -29,24 +29,22 @@ function normalizeProfile(input = {}) {
 
 /**
  * Return the strongest explicit upcoming-assessment signal for one Topic or
- * legacy learning target. No association is inferred from subject membership:
- * the corresponding topicIds/targetIds must contain the exact ID. Completed,
+ * Topic. No association is inferred from subject membership: topicIds must
+ * contain the exact ID. Completed,
  * cancelled, past, unconfirmed and out-of-window assessments contribute zero.
  */
 export function calculateAssessmentPrioritySignal({
   assessments = [],
   subjectId,
-  targetId = null,
   topicId = null,
   todayDateKey,
   profile = {}
 } = {}) {
   if (!Array.isArray(assessments)) throw new TypeError("assessments must be an array.");
   const subject = String(subjectId || "").trim();
-  const target = String(targetId || "").trim();
   const topic = String(topicId || "").trim();
-  if (!subject || (!target && !topic)) {
-    throw new TypeError("subjectId and either targetId or topicId are required.");
+  if (!subject || !topic) {
+    throw new TypeError("subjectId and topicId are required.");
   }
   const settings = normalizeProfile(profile);
   const today = dateOrdinal(todayDateKey, "todayDateKey");
@@ -56,8 +54,8 @@ export function calculateAssessmentPrioritySignal({
     if (!assessment || typeof assessment !== "object" || Array.isArray(assessment)) continue;
     if (assessment.status !== "active" ||
         String(assessment.subjectId || "") !== subject) continue;
-    const associations = topic ? assessment.topicIds : assessment.targetIds;
-    if (!Array.isArray(associations) || !associations.includes(topic || target)) continue;
+    const associations = assessment.topicIds;
+    if (!Array.isArray(associations) || !associations.includes(topic)) continue;
     const evidence = assessmentDateEvidence(assessment);
     if (evidence.confirmed !== true ||
         !["official", "learner-confirmed"].includes(evidence.sourceType) ||
@@ -90,7 +88,6 @@ export function calculateAssessmentPrioritySignal({
   return {
     policyVersion: ASSESSMENT_PRIORITY_POLICY_VERSION,
     subjectId: subject,
-    targetId: target || null,
     topicId: topic || null,
     leadWindowDays: settings.leadWindowDays,
     maximumContribution: settings.maximumContribution,

@@ -49,7 +49,21 @@ async function seedTarget() {
 }
 
 test.before(async () => {
-  await db.initDB("neuronet-assessment-storage-tests");
+  const name = "neuronet-assessment-storage-tests";
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 29);
+    request.onupgradeneeded = () => {
+      for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+        request.result.createObjectStore(store, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+  const upgraded = await db.initDB(name);
+  for (const store of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+    assert.equal(upgraded.objectStoreNames.contains(store), false, store + " is removed on DB upgrade");
+  }
   subject = await db.addSubject("Biology");
 });
 

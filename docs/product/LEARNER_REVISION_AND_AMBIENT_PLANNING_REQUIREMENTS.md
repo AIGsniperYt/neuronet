@@ -108,7 +108,7 @@ Existing Learning Target records, links, prerequisites, assessment associations 
 
 ## 9. Topic-linked assessment urgency
 
-The Scheduler assessment calendar now selects Topics rather than Learning Targets. Assessment records persist topicIds; storage validates that each referenced Topic exists in the same subject, while retaining legacy targetIds unchanged for old records. Archiving a Topic does not invalidate historical assessment associations or make backup restore fail.
+The Scheduler assessment calendar is Topic-native. Assessment records persist topicIds only; storage validates that each referenced Topic exists in the same subject. There is no parallel Learning Target association or legacy target-ID contract.
 
 Confirmed, active upcoming assessments now influence the rolling Topic revisit recommendations only for explicitly mapped Topics. The current transparent provisional rule uses a 28-day preparation window and a capped contribution of up to 8 points, added to the existing elapsed-time, learner-priority and weak-area signals. Completed, cancelled, past, unconfirmed, out-of-window and unmapped assessments contribute zero. Editing, completing or cancelling an assessment refreshes the recommendations immediately.
 

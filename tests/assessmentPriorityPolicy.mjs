@@ -21,7 +21,7 @@ function record(id, assessmentDate, overrides = {}) {
     title: id,
     assessmentDate,
     status: "active",
-    targetIds: ["biology:osmosis"],
+    topicIds: ["topic-membranes"],
     provenance: { confirmed: true, sourceType: "learner-confirmed" },
     ...overrides
   }, { now });
@@ -30,25 +30,15 @@ function signal(assessments, overrides = {}) {
   return calculateAssessmentPrioritySignal({
     assessments,
     subjectId: "biology",
-    targetId: "biology:osmosis",
-    todayDateKey,
-    ...overrides
-  });
-}
-
-function topicSignal(assessments, overrides = {}) {
-  return calculateAssessmentPrioritySignal({
-    assessments,
-    subjectId: "biology",
     topicId: "topic-membranes",
     todayDateKey,
-    profile: { maximumContribution: 8 },
     ...overrides
   });
 }
 
+
 export async function run() {
-  check("explicitly linked upcoming assessment produces a transparent signal", () => {
+  check("explicitly Topic-linked upcoming assessment produces a transparent signal", () => {
     const result = signal([record("mock", "2027-01-01")]);
     assert.equal(result.urgency, 0.5);
     assert.equal(result.contribution, 40);
@@ -73,8 +63,8 @@ export async function run() {
     }
   });
 
-  check("same-subject assessments do not affect targets without an explicit target association", () => {
-    const unlinked = record("unlinked", "2026-12-19", { targetIds: [] });
+  check("same-subject assessments do not affect Topics without an explicit Topic association", () => {
+    const unlinked = record("unlinked", "2026-12-19", { topicIds: [] });
     const result = signal([unlinked]);
     assert.equal(result.urgency, 0);
     assert.equal(result.contribution, 0);
@@ -83,15 +73,13 @@ export async function run() {
 
   check("explicit Topic associations produce a bounded assessment urgency signal", () => {
     const linked = record("topic-mock", "2026-12-25", {
-      targetIds: [],
       topicIds: ["topic-membranes"]
     });
-    const result = topicSignal([linked]);
+    const result = signal([linked], { profile: { maximumContribution: 8 } });
     assert.equal(result.topicId, "topic-membranes");
-    assert.equal(result.targetId, null);
     assert.equal(result.urgency, 0.75);
     assert.equal(result.contribution, 6);
-    assert.equal(topicSignal([linked], { topicId: "topic-transport" }).contribution, 0);
+    assert.equal(signal([linked], { topicId: "topic-transport", profile: { maximumContribution: 8 } }).contribution, 0);
   });
 
   check("subject mismatch, completed, cancelled, past and unconfirmed assessments contribute zero", () => {
@@ -110,7 +98,7 @@ export async function run() {
     assert.equal(result.selectedAssessment, null);
   });
 
-  check("nearest active assessment wins when several assessments map to the same target", () => {
+  check("nearest active assessment wins when several assessments map to the same Topic", () => {
     const result = signal([
       record("farther", "2027-01-01"),
       record("nearer", "2026-12-25"),
