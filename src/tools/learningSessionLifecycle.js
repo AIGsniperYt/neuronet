@@ -45,6 +45,15 @@ function activityFromId(id, explicitActivity) {
   throw new TypeError("A session item must identify its learning activity.");
 }
 
+function futureObligationForItem(item, reason, at) {
+  return {
+    itemId: item.id,
+    activity: item.activity,
+    reason,
+    createdAt: at
+  };
+}
+
 function normalizePlanItem(item, index) {
   if (!item || typeof item !== "object" || Array.isArray(item)) {
     throw new TypeError("Every planned session item must be an object.");
