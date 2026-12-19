@@ -159,7 +159,7 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
               title: "Stack " + i,
               body: "Older low-priority message " + i,
               priority: 1,
-              cooldownMs: 0,
+              cooldownMs: i === 2 ? 60000 : 0,
               ttlMs: 60000
             }));
           }
@@ -186,7 +186,7 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
             title: "Updated stack copy",
             body: "This is the refreshed version of the same message ID.",
             priority: 1,
-            cooldownMs: 0,
+            cooldownMs: 60000,
             ttlMs: 60000
           });
           const ids = [...root.querySelectorAll(".nn-system-message")]
@@ -204,6 +204,7 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
     assert stack_result["replacement"]["evictedId"] == "stack-1", stack_result
     assert stack_result["count"] == 4, stack_result
     assert stack_result["refreshFirst"]["shown"] is True, stack_result
+    assert stack_result["refreshFirst"]["updated"] is True, stack_result
     assert stack_result["firstBody"] == "This is the refreshed version of the same message ID.", stack_result
     assert stack_result["ids"] == ["stack-3", "stack-4", "stack-high", "stack-2"], stack_result
 
