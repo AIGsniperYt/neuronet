@@ -233,5 +233,5 @@ export function createOnboarding({
     interfaceTour.mount();
     if(!document.getElementById("nnOnboardingStyles")){const s=document.createElement("style");s.id="nnOnboardingStyles";s.textContent=CSS;document.head.appendChild(s);}
   }
-  return {mount,open,openForFreshWorkspace,openCatalogue,closeCatalogue,setDemoMode,openTour:()=>interfaceTour.open({force:true}),getTourState:interfaceTour.getState,getState:state};
+  return {mount,open,openForFreshWorkspace,openCatalogue,closeCatalogue,setDemoMode,openTour:({returnFocus=null}={})=>interfaceTour.open({force:true,returnFocus}),getTourState:interfaceTour.getState,getState:state};
 }
