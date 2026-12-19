@@ -11,6 +11,7 @@ from account_lifecycle import (
     configure_context,
     seed_account,
     start_static_server,
+    open_tool,
 )
 
 DEMO_DB = "neuronet-onboarding-demo-v1"
@@ -380,6 +381,27 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert len(biology_topics) == 9, biology_topics
     assert len(chemistry_topics) == 12, chemistry_topics
     assert all(topic.get("description") for topic in biology_topics + chemistry_topics)
+
+    # A cold-start Scheduler must turn the seeded Topics into real learning
+    # sessions and show a legible agenda, not only disconnected suggestions.
+    await open_tool(page, "scheduler")
+    await page.wait_for_selector("#schedulerCalendarView:not([hidden])", timeout=45_000)
+    scheduler_agenda = await page.locator("#schedulerCalendarView").inner_text()
+    assert "Today" in scheduler_agenda and "Coming up" in scheduler_agenda, scheduler_agenda
+    scheduled_topic_sessions = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllLearningSessions()).filter(session =>
+            session.items?.some(item => item.activity === "topic")
+          ).map(session => ({
+            status: session.status,
+            dateKey: session.context?.planning?.planningInputs?.plannedDateKey,
+            topicIds: session.items.filter(item => item.activity === "topic").map(item => item.targetId)
+          }));
+        }"""
+    )
+    assert scheduled_topic_sessions, scheduled_topic_sessions
+    assert all(row["topicIds"] for row in scheduled_topic_sessions), scheduled_topic_sessions
 
     # Mutations in the sample are local to its separate IndexedDB database.
     await page.evaluate(
