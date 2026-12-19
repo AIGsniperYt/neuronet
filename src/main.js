@@ -390,7 +390,7 @@ function setProfileUI(user) {
   const authActionBtn = document.getElementById("authActionBtn");
   const logoutBtn = document.getElementById("logoutBtn");
   const workspacePreviewBtn = document.getElementById("workspacePreviewBtn");
-  const resetScratchWorkspaceBtn = document.getElementById("resetScratchWorkspaceBtn");
+  const scratchWorkspaceBanner = document.getElementById("scratchWorkspaceBanner");
   const scratchPreview = isScratchPreviewMode();
   const activeUser = user || DEFAULT_PROFILE;
 
@@ -405,7 +405,7 @@ function setProfileUI(user) {
     workspacePreviewBtn.style.display = "block";
     workspacePreviewBtn.textContent = scratchPreview ? "Return to previous workspace" : "Try as a new learner";
   }
-  if (resetScratchWorkspaceBtn) resetScratchWorkspaceBtn.style.display = scratchPreview ? "block" : "none";
+  if (scratchWorkspaceBanner) scratchWorkspaceBanner.hidden = !scratchPreview;
 }
 
 async function fetchUser() {
@@ -3851,7 +3851,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     try{await enterScratchPreviewWorkspace();}catch(error){toast(error.message||"Could not open a new-learner workspace.");}
   });
   document.getElementById("resetScratchWorkspaceBtn")?.addEventListener("click",async(event)=>{
-    event.stopPropagation();setProfileDropdown(false);await resetScratchPreviewWorkspace();
+    event.stopPropagation();await resetScratchPreviewWorkspace();
+  });
+  document.getElementById("scratchReturnBtn")?.addEventListener("click",(event)=>{
+    event.stopPropagation();returnFromScratchPreview();
   });
   document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);

@@ -255,11 +255,6 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert any(row.get("id") == "scratch-only-record" for row in reloaded_scratch["nodes"])
 
     # Reset clears only scratch data and restarts onboarding from the beginning.
-    dropdown_open = await page.locator("#dropdown").evaluate(
-        "(el) => getComputedStyle(el).display !== 'none'"
-    )
-    if not dropdown_open:
-        await page.locator("#sidebarProfile").click()
     await page.locator("#resetScratchWorkspaceBtn").wait_for(state="visible", timeout=10_000)
     async def accept_scratch_reset(dialog):
         await dialog.accept()
@@ -276,8 +271,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
 
     # Returning restores the exact account workspace; the token was never
     # cleared and no scratch records or outbox operations cross the boundary.
-    await page.locator("#sidebarProfile").click()
-    await page.locator("#workspacePreviewBtn").click()
+    await page.locator("#scratchReturnBtn").click()
     await assert_ready(page, ACCOUNT_ID)
     restored_account = await current_workspace(page)
     assert restored_account["name"] == real_database
