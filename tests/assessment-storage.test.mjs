@@ -50,7 +50,14 @@ test.before(async () => {
   });
 
   const database = await db.initDB(name);
-  assert.equal(database.objectStoreNames.contains("preReleaseRecords"), false);
+  assert.equal(database.objectStoreNames.contains("preReleaseRecords"), true);
+  const preserved = await new Promise((resolve, reject) => {
+    const transaction = database.transaction("preReleaseRecords", "readonly");
+    const request = transaction.objectStore("preReleaseRecords").getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  assert.deepEqual(preserved, [{ id: "discard-me", value: "pre-release data" }]);
   assert.equal(database.objectStoreNames.contains("topics"), true);
   assert.equal(database.objectStoreNames.contains("topicRevisionEvents"), true);
   assert.equal(database.objectStoreNames.contains("syncState"), true);
