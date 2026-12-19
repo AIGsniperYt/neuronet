@@ -6419,7 +6419,7 @@ function normalizeLearningSessionRecord(record) {
     }
     if (itemIds.has(item.id)) throw new TypeError("Duplicate learning-session item ID: " + item.id);
     itemIds.add(item.id);
-    if (!["memory", "exam-question"].includes(item.activity)) {
+    if (!["memory", "exam-question", "topic"].includes(item.activity)) {
       throw new TypeError("Unsupported learning-session activity: " + item.activity);
     }
     if (!Number.isFinite(Number(item.estimatedDurationMs)) || Number(item.estimatedDurationMs) <= 0) {
@@ -7091,7 +7091,7 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
       },
       "topic revision event"
     );
-    const topicIds = new Set(topicRows.map((topic) => topic.id));
+    const topicById = new Map(topicRows.map((topic) => [topic.id, topic]));
     const topicNames = new Set();
     for (const topic of topicRows) {
       const key = String(topic.subjectId) + ":" + topic.title.trim().toLocaleLowerCase();
@@ -7101,8 +7101,12 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
       topicNames.add(key);
     }
     for (const event of eventRows) {
-      if (!topicIds.has(event.topicId)) {
+      const topic = topicById.get(event.topicId);
+      if (!topic) {
         throw new Error("Topic revision " + event.id + " references a missing topic.");
+      }
+      if (String(event.subjectId) !== String(topic.subjectId)) {
+        throw new Error("Topic revision " + event.id + " references a different subject than its topic.");
       }
     }
   } catch (error) {
