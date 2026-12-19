@@ -591,7 +591,16 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("exam-only")
     await page.locator("#schedulerExamMode").select_option("coverage")
+    await page.locator("#schedulerTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    scope_topic_options = await page.locator("#schedulerTopicIds option").evaluate_all(
+        "(options) => options.map((option) => option.value)"
+    )
+    assert subject["topicId"] in scope_topic_options, scope_topic_options
     await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
+    selected_scope_topics = await page.locator("#schedulerTopicIds").evaluate(
+        "(select) => Array.from(select.selectedOptions).map((option) => option.value)"
+    )
+    assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
@@ -720,7 +729,16 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.locator("#schedulerSubject").select_option(subject["id"])
     await page.locator("#schedulerActivities").select_option("mixed")
     await page.locator("#schedulerExamMode").select_option("coverage")
+    await page.locator("#schedulerTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    scope_topic_options = await page.locator("#schedulerTopicIds option").evaluate_all(
+        "(options) => options.map((option) => option.value)"
+    )
+    assert subject["topicId"] in scope_topic_options, scope_topic_options
     await page.locator("#schedulerTopicIds").select_option(subject["topicId"])
+    selected_scope_topics = await page.locator("#schedulerTopicIds").evaluate(
+        "(select) => Array.from(select.selectedOptions).map((option) => option.value)"
+    )
+    assert selected_scope_topics == [subject["topicId"]], selected_scope_topics
     await page.locator("#schedulerPaperId").fill("aqa-biology-2025-paper-1")
     await page.locator("#schedulerAvailable").fill("25")
     await page.locator("#schedulerTarget").fill("10")
