@@ -6710,6 +6710,319 @@ function validateAssessmentAssociations(records, subjects, topics = []) {
   }
 }
 
+export async function getAllTopics() {
+  const rows = await readAll("topics");
+  return rows.sort((a, b) =>
+    String(a.subjectId).localeCompare(String(b.subjectId)) ||
+    Number(a.order || 0) - Number(b.order || 0) ||
+    String(a.title).localeCompare(String(b.title)) ||
+    String(a.id).localeCompare(String(b.id))
+  );
+}
+
+export async function getTopicsForSubject(subjectId, { includeArchived = false } = {}) {
+  const id = String(subjectId || "");
+  return (await getAllTopics()).filter((topic) =>
+    topic.subjectId === id && (includeArchived || topic.status !== "archived")
+  );
+}
+
+export async function saveTopic(input = {}) {
+  const subjectId = String(input.subjectId || "").trim();
+  const subject = await getSubject(subjectId);
+  if (!subject) throw new Error("Choose an existing subject for this topic.");
+  const existing = await getAllTopics();
+  const candidate = normalizeTopic({
+    ...input,
+    subjectId,
+    order: input.order ?? existing.filter((topic) => topic.subjectId === subjectId).length
+  });
+  const previous = existing.find((topic) => topic.id === candidate.id);
+  const duplicate = existing.find((topic) =>
+    topic.id !== candidate.id &&
+    topic.subjectId === subjectId &&
+    topic.title.toLocaleLowerCase() === candidate.title.toLocaleLowerCase() &&
+    (!previous || topic.title.toLocaleLowerCase() !== previous.title.toLocaleLowerCase())
+  );
+  if (duplicate) throw new Error("A topic with this name already exists in the subject.");
+  const saved = { ...candidate, createdAt: previous?.createdAt ?? candidate.createdAt, updatedAt: Date.now() };
+  await writeRows("topics", [saved]);
+  return saved;
+}
+
+export async function archiveTopic(topicId) {
+  const topic = (await getAllTopics()).find((row) => row.id === String(topicId || ""));
+  if (!topic) return null;
+  return saveTopic({ ...topic, status: "archived" });
+}
+
+export async function getAllTopicRevisionEvents() {
+  const rows = await readAll("topicRevisionEvents");
+  return rows.sort((a, b) =>
+    Number(a.occurredAt) - Number(b.occurredAt) ||
+    String(a.id).localeCompare(String(b.id))
+  );
+}
+
+export async function recordTopicRevision(topicId, details = {}) {
+  const id = String(topicId || "").trim();
+  if (!id) throw new Error("Choose a topic before recording revision.");
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("topics") ||
+        !db.objectStoreNames.contains("topicRevisionEvents")) {
+      return reject(new Error("Topic revision storage is unavailable."));
+    }
+    const tx = mutationTransaction(["topics", "topicRevisionEvents"]);
+    const topicRequest = tx.objectStore("topics").get(id);
+    let event = null;
+    let failure = null;
+    topicRequest.onsuccess = () => {
+      const topic = topicRequest.result;
+      if (!topic || topic.status === "archived") {
+        failure = new Error("This topic is unavailable or archived.");
+        try { tx.abort(); } catch {}
+        return;
+      }
+      try {
+        event = createTopicRevisionEvent({
+          topicId: topic.id,
+          subjectId: topic.subjectId,
+          occurredAt: details.occurredAt,
+          note: details.note
+        });
+        tx.objectStore("topicRevisionEvents").add(event);
+        queueSyncUpsert(tx, "topicRevisionEvents", event);
+      } catch (error) {
+        failure = error;
+        try { tx.abort(); } catch {}
+      }
+    };
+    topicRequest.onerror = () => {
+      failure = topicRequest.error || new Error("Unable to load the selected topic.");
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-topic-revision-event", store: "topicRevisionEvents", ids: [event.id] });
+      resolve(event);
+    };
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error("Topic revision could not be recorded."));
+  });
+}
+
+export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}) {
+  let topicRows;
+  let eventRows;
+  try {
+    topicRows = uniqueRecordsById(
+      topics,
+      (record) => {
+        if (!record?.id) throw new Error("Topic backup records must have stable IDs.");
+        return normalizeTopic(record, { now: Number(record?.createdAt) || 0 });
+      },
+      "topic"
+    );
+    eventRows = uniqueRecordsById(
+      revisionEvents,
+      (record) => {
+        if (!record?.id) throw new Error("Topic revision backup records must have stable IDs.");
+        return createTopicRevisionEvent(record, { now: Number(record?.createdAt) || 0 });
+      },
+      "topic revision event"
+    );
+    const topicIds = new Set(topicRows.map((topic) => topic.id));
+    for (const event of eventRows) {
+      if (!topicIds.has(event.topicId)) {
+        throw new Error("Topic revision " + event.id + " references a missing topic.");
+      }
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+
+  return (async () => {
+    const subjectIds = new Set((await getAllSubjects()).map((subject) => subject.id));
+    for (const topic of topicRows) {
+      if (!subjectIds.has(topic.subjectId)) {
+        throw new Error("Topic " + topic.id + " references a missing subject.");
+      }
+    }
+
+    return new Promise((resolve, reject) => {
+      if (!db || !db.objectStoreNames.contains("topics") ||
+          !db.objectStoreNames.contains("topicRevisionEvents")) {
+        return reject(new Error("Topic backup storage is unavailable."));
+      }
+      const tx = mutationTransaction(["topics", "topicRevisionEvents"]);
+      const topicStore = tx.objectStore("topics");
+      const eventStore = tx.objectStore("topicRevisionEvents");
+      const topicRead = topicStore.getAll();
+      const eventRead = eventStore.getAll();
+      let topicsReady = false;
+      let eventsReady = false;
+      let failure = null;
+      const changedTopicIds = [];
+      const deletedTopicIds = [];
+      const changedEventIds = [];
+      const deletedEventIds = [];
+
+      const reconcile = () => {
+        if (!topicsReady || !eventsReady || failure) return;
+        const existingTopics = new Map((topicRead.result || []).map((row) => [row.id, row]));
+        const existingEvents = new Map((eventRead.result || []).map((row) => [row.id, row]));
+        const nextTopics = new Map(topicRows.map((row) => [row.id, row]));
+        const nextEvents = new Map(eventRows.map((row) => [row.id, row]));
+
+        for (const [id] of existingEvents) {
+          if (nextEvents.has(id)) continue;
+          eventStore.delete(id);
+          queueSyncDelete(tx, "topicRevisionEvents", id);
+          deletedEventIds.push(id);
+        }
+        for (const [id, row] of nextEvents) {
+          const previous = existingEvents.get(id);
+          if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+          eventStore.put(row);
+          queueSyncUpsert(tx, "topicRevisionEvents", row);
+          changedEventIds.push(id);
+        }
+        for (const [id] of existingTopics) {
+          if (nextTopics.has(id)) continue;
+          topicStore.delete(id);
+          queueSyncDelete(tx, "topics", id);
+          deletedTopicIds.push(id);
+        }
+        for (const [id, row] of nextTopics) {
+          const previous = existingTopics.get(id);
+          if (previous && JSON.stringify(previous) === JSON.stringify(row)) continue;
+          topicStore.put(row);
+          queueSyncUpsert(tx, "topics", row);
+          changedTopicIds.push(id);
+        }
+      };
+
+      topicRead.onsuccess = () => { topicsReady = true; reconcile(); };
+      eventRead.onsuccess = () => { eventsReady = true; reconcile(); };
+      topicRead.onerror = () => {
+        failure = topicRead.error || new Error("Unable to inspect existing topics.");
+        try { tx.abort(); } catch {}
+      };
+      eventRead.onerror = () => {
+        failure = eventRead.error || new Error("Unable to inspect existing topic revision history.");
+        try { tx.abort(); } catch {}
+      };
+
+      tx.oncomplete = () => {
+        if (changedTopicIds.length) emitDBChange({
+          type: "bulk-upsert-topic",
+          store: "topics",
+          ids: [...new Set(changedTopicIds)]
+        });
+        if (deletedTopicIds.length) emitDBChange({
+          type: "delete-topic",
+          store: "topics",
+          ids: [...new Set(deletedTopicIds)]
+        });
+        if (changedEventIds.length) emitDBChange({
+          type: "bulk-upsert-topic-revision-event",
+          store: "topicRevisionEvents",
+          ids: [...new Set(changedEventIds)]
+        });
+        if (deletedEventIds.length) emitDBChange({
+          type: "delete-topic-revision-event",
+          store: "topicRevisionEvents",
+          ids: [...new Set(deletedEventIds)]
+        });
+        resolve({
+          topics: topicRows.length,
+          revisionEvents: eventRows.length,
+          changedTopicCount: new Set(changedTopicIds).size,
+          changedRevisionEventCount: new Set(changedEventIds).size
+        });
+      };
+      tx.onerror = () => reject(failure || tx.error);
+      tx.onabort = () => reject(failure || tx.error || new Error("Topic backup replacement was aborted."));
+    });
+  })();
+}
+
+async function moveTopicsForSubjectMerge(sourceSubjectId, targetSubjectId) {
+  const topics = (await getAllTopics()).filter((topic) => topic.subjectId === sourceSubjectId);
+  if (!topics.length) return 0;
+  // Revision events retain the subject that owned the topic when the learner
+  // reported that revision. Topic ownership moves; historical provenance does not.
+  await writeRows("topics", topics.map((topic) => ({
+    ...topic,
+    subjectId: targetSubjectId,
+    updatedAt: Date.now()
+  })));
+  return topics.length;
+}
+
+async function deleteTopicsForSubject(subjectId) {
+  return new Promise((resolve, reject) => {
+    if (!db || !db.objectStoreNames.contains("topics") ||
+        !db.objectStoreNames.contains("topicRevisionEvents")) return resolve(0);
+    const tx = mutationTransaction(["topics", "topicRevisionEvents"]);
+    const topicsStore = tx.objectStore("topics");
+    const eventsStore = tx.objectStore("topicRevisionEvents");
+    const topicsRequest = topicsStore.index("subjectId").getAll(subjectId);
+    const eventsRequest = eventsStore.getAll();
+    let topicsReady = false;
+    let eventsReady = false;
+    let count = 0;
+    const apply = () => {
+      if (!topicsReady || !eventsReady) return;
+      const topics = topicsRequest.result || [];
+      const events = eventsRequest.result || [];
+      const topicIds = new Set(topics.map((topic) => topic.id));
+      for (const event of events) {
+        if (!topicIds.has(event.topicId)) continue;
+        eventsStore.delete(event.id);
+        queueSyncDelete(tx, "topicRevisionEvents", event.id);
+      }
+      for (const topic of topics) {
+        topicsStore.delete(topic.id);
+        queueSyncDelete(tx, "topics", topic.id);
+      }
+      count = topics.length;
+    };
+    topicsRequest.onsuccess = () => { topicsReady = true; apply(); };
+    eventsRequest.onsuccess = () => { eventsReady = true; apply(); };
+    topicsRequest.onerror = eventsRequest.onerror = () => {
+      try { tx.abort(); } catch {}
+    };
+    tx.oncomplete = () => {
+      if (count) {
+        emitDBChange({ type: "clear", store: "topics" });
+        emitDBChange({ type: "clear", store: "topicRevisionEvents" });
+      }
+      resolve(count);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to remove the subject's topics."));
+  });
+}
+
+export async function clearTopicData() {
+  for (const storeName of ["topicRevisionEvents", "topics"]) {
+    await new Promise((resolve, reject) => {
+      if (!db || !db.objectStoreNames.contains(storeName)) return resolve();
+      const tx = mutationTransaction(storeName);
+      const store = tx.objectStore(storeName);
+      queueSyncClear(tx, storeName, store);
+      store.clear();
+      tx.oncomplete = () => {
+        emitDBChange({ type: "clear", store: storeName });
+        resolve();
+      };
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+}
+
+
 export function getAllAssessments() {
   return new Promise((resolve, reject) => {
     if (!db || !db.objectStoreNames.contains("assessments")) return resolve([]);
