@@ -58,12 +58,25 @@ export function isDemoWorkspaceActive() {
 }
 
 export function getScratchDatabaseName() {
-  let deviceId = "local";
-  try { deviceId = window.localStorage.getItem("neuronet.device-id.v1") || "local"; } catch {}
-  return `neuronet-scratch-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
+  const storageKey = "neuronet.scratch-database-name.v1";
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    if (stored && /^neuronet-scratch-[A-Za-z0-9_-]{1,128}$/.test(stored)) return stored;
+    const activeName = activeDBName || getDBName();
+    if (/^neuronet-scratch-[A-Za-z0-9_-]{1,128}$/.test(activeName)) {
+      window.localStorage.setItem(storageKey, activeName);
+      return activeName;
+    }
+    const deviceId = window.localStorage.getItem("neuronet.device-id.v1") || "local";
+    const name = `neuronet-scratch-${String(deviceId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) || "local"}`;
+    window.localStorage.setItem(storageKey, name);
+    return name;
+  } catch {
+    return "neuronet-scratch-local";
+  }
 }
 export function isScratchWorkspaceActive() {
-  return activeDBName === getScratchDatabaseName();
+  return (activeDBName || getDBName()) === getScratchDatabaseName();
 }
 export function isIsolatedWorkspaceActive() {
   return isDemoWorkspaceActive() || isScratchWorkspaceActive();

@@ -253,6 +253,12 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     )
     reloaded_scratch = await current_workspace(page)
     assert reloaded_scratch["name"] == scratch_name
+    assert await page.evaluate(
+        """async () => (await import("/src/db.js")).isScratchWorkspaceActive()"""
+    ) is True
+    assert await page.evaluate(
+        """async () => (await import("/src/db.js")).getScratchDatabaseName()"""
+    ) == scratch_name
     assert any(row.get("id") == "scratch-only-record" for row in reloaded_scratch["nodes"])
 
     # Reset clears only scratch data and restarts onboarding from the beginning.
