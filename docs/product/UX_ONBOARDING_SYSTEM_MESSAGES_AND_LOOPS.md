@@ -1,6 +1,6 @@
 # NeuroNet product direction: usability, onboarding, system messages and behavioural loops
 
-**Status:** The first onboarding slice (workspace setup, starter-tool selection/catalogue and isolated sample workspace) is implemented on this workstream and undergoing verification. The shared contextual system-message surface, full tool-by-tool contextual tutorials and wider everyday-usability audit remain outstanding.
+**Status:** The onboarding slice (workspace setup, starter-tool selection/catalogue and isolated sample workspace) has merged into the integration branch and passed its browser/native CI. A first contextual system-message slice is now being added on a follow-on branch: a separate bounded in-app surface, message controls and an evidence-based Scheduler topic prompt. Broader trigger coverage, tool-by-tool contextual tutorials and the wider everyday-usability audit remain outstanding.
 
 **Workstream branch:** `product/ux-onboarding-and-system-messages`
 
@@ -73,7 +73,7 @@ The first onboarding slice has now been implemented in the application and is be
 - Setup state is keyed by the active local database, so separate guest/account workspaces can complete setup independently.
 - The flow is offered automatically only for an empty workspace with no pinned tools, after account activation selects the correct database. It can also be reopened explicitly from the profile menu.
 
-This is the first usable onboarding slice, not completion of the full UX workstream. The contextual system-message layer, richer in-context tool tutorials and the wider everyday-usability audit remain outstanding. The onboarding flow must still be exercised in the browser against a fresh guest profile, an existing local profile, and an authenticated account before it is considered release-ready.
+This is the first usable onboarding slice, not completion of the full UX workstream. The contextual message layer now has a bounded in-app surface and one concrete Scheduler topic-first prompt. A broader set of useful triggers, richer in-context tool tutorials and the wider everyday-usability audit remain outstanding. The onboarding flow must still be exercised in the browser against a fresh guest profile, an existing local profile, and an authenticated account before it is considered release-ready.
 
 ### Expected deliverables
 
@@ -107,6 +107,19 @@ When more than one message is present, the **newest message sits at the bottom**
 This is a compact message surface, not a notification feed. NeuroNet should usually have no more than one relevant system message to show at a time. A small number may occasionally coincide, but the visible stack must be strictly bounded: **no more than four messages concurrently**. Do not accumulate an unlimited backlog or let routine system activity produce a wall of notifications. When the limit is reached, suppress, expire or replace lower-priority messages according to explicit priority and relevance rules rather than growing the stack or flooding the user. Dismissal and expiry should behave predictably.
 
 The existing ordinary toast/activity-progress UI is useful infrastructure, but it should not automatically be treated as the completed contextual system-message experience. The contextual layer needs its own message semantics, prioritisation, lifecycle and user controls while fitting coherently into the established interface.
+
+### First implementation slice — 19 December 2026
+
+The follow-on implementation adds a separate contextual guidance surface without changing the existing activity toasts:
+
+- A fixed bottom-right stack shows the newest message nearest the anchor and never displays more than four messages concurrently.
+- Messages have stable IDs, source labels, priorities, bounded lifetimes and per-message/source frequency limits. A new message can replace an older one only when it has strictly higher priority; otherwise it is suppressed rather than queued.
+- Dismissals and message cooldowns are scoped to the active local workspace. Messages do not carry over between guest/account workspaces.
+- Each message can explain why it appeared, offer one direct action, and be dismissed. Users can pause guidance for an hour or turn it off; the paused/off state provides an explicit way to resume.
+- The first live trigger is deliberately narrow and evidence-based: opening Scheduler in a workspace that has subjects but no active Topics produces a single prompt explaining that topic revision works without Memory cards or Exam Questions. Its action takes the learner to the subject/topic form.
+- No attempt is made to infer procrastination, emotion, attention or intent from time spent on a screen. No operating-system notification channel is included.
+
+This is infrastructure plus one validated product trigger, not a complete tutor-message catalogue. Further triggers should be added only when their source evidence, reason, action and suppression behaviour are clear.
 
 ### Candidate message triggers
 
