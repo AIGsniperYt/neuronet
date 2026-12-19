@@ -147,7 +147,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
-| `src/db.js` | modified | 2515 | 44 | omitted | PENDING |
+| `src/db.js` | modified | 2515 | 44 | omitted | **FIX** — persistence allow-list accepted only `memory` and `exam-question`, contradicting Topic session producer/lifecycle; now accepts `topic` while still rejecting unknown types. |
 | `src/interfaceTour.js` | added | 71 | 0 | available | **INVESTIGATE** — real tour step/skip UI exists, but full completion, replay, persistence, keyboard/focus and missing-target paths still lack end-to-end verification. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
 | `src/main.js` | modified | 491 | 79 | available | PENDING |
@@ -170,7 +170,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
 | `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | PENDING |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
-| `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | PENDING |
+| `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — supports Topic activity without mastery claims, excludes it from retrieval repair and Memory obligations; dedicated lifecycle tests exist. |
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
 | `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | PENDING |
@@ -191,7 +191,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | PENDING |
 | `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | PENDING |
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
-| `src/tools/schedulerTool.js` | added | 4310 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler summary change preserved. |
+| `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | PENDING |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
@@ -209,7 +209,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/assessmentModel.mjs` | added | 101 | 0 | available | PENDING |
 | `tests/assessmentPriorityPolicy.mjs` | added | 129 | 0 | available | PENDING |
 | `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | PENDING |
-| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — test helper now dismisses asynchronously launched first-use tour before opening tools; prevents pointer interception in unrelated flows. |
+| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
 | `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / REVIEW** — end-to-end account/scratch/demo isolation and onboarding; assess scenario duplication and expand tour assertions. |
@@ -236,11 +236,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/learnerProfilePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learning-evidence-profile-merge.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learning-evidence-storage.test.mjs` | modified | 0 | 0 | omitted | PENDING |
-| `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | **FIX** — added 35-line regression: Topic activity persists and syncs; unsupported activity values remain rejected. |
 | `tests/learningAllocationSimulation.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learningCoverageBreadthPolicy.mjs` | added | 120 | 0 | omitted | **KEEP / FIXED** — meaningful coverage cases; was absent from `tests/run.mjs`, now wired into the standard harness on the audit branch. |
 | `tests/learningEvidence.mjs` | modified | 0 | 0 | omitted | PENDING |
-| `tests/learningSessionLifecycle.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learningSessionLifecycle.mjs` | added | 0 | 0 | omitted | **KEEP** — lifecycle tests include Topic completion without mastery/retrieval repair and stopping without a Memory obligation. |
 | `tests/memoryCandidatePolicy.mjs` | added | 360 | 0 | available | PENDING |
 | `tests/memoryPolicy.mjs` | added | 239 | 0 | available | PENDING |
 | `tests/memoryQueueScopePolicy.mjs` | added | 49 | 0 | available | PENDING |
@@ -372,3 +372,18 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - This is a browser-test setup repair, not proof that the tour is flawless. `src/interfaceTour.js` remains INVESTIGATE until the tour itself is tested end-to-end for all five steps, back/finish, replay after completion, persistence, Escape/focus restoration and missing-target fallback.
 - The fresh test workflow from the corrected helper must pass on the latest audit head before browser coverage can be signed off. Earlier CI failures remain documented as historical evidence; do not report the browser suite as green until the latest run completes.
 - The audit branch is kept on the exact release head via merge-preserving sync commits. The audit PR diff should contain only this ledger and the explicitly listed six file-level audit changes; verify with compare before each new batch.
+
+
+## Batch F — Topic session persistence contract (reviewed 2026-12-19)
+
+- Release PR #86 snapshot: `e3810b4fe036694769d92a80f381b1b141beed9f`; aggregate 149 changed files, +45840 / -564.
+- CI progressed after the delayed-tour helper was moved: the browser test no longer failed on the Exam Questions button. It reached Scheduler planning and failed with `Unsupported learning-session activity: topic` when the session snapshot was persisted.
+- Root cause was verified across producer, lifecycle and storage:
+  - `topicSessionPlanningPolicy.js` emits stable `topic:<id>` items with `activity: "topic"`, bounded duration and explicit Topic revision metadata.
+  - `schedulerTool.js` appends those Topic sessions to the daily plan, renders a Topic-specific runner action, records a Topic revision event and submits a first-pass outcome of `unknown` without claiming mastery.
+  - `learningSessionLifecycle.js` accepts explicit Topic activities, excludes them from retrieval repair and does not turn unfinished Topic work into Memory reactivation obligations. Its existing pure tests cover completion and stopping.
+  - `db.js::normalizeLearningSessionRecord` contradicted this contract: its allow-list accepted only `memory` and `exam-question`, rejecting a valid planner-produced Topic activity.
+- Audit fix: extended that allow-list to include `topic` only. Arbitrary activity strings remain rejected. Added `tests/learning-session-storage.test.mjs` coverage for save/read/sync-upsert of a Topic session and rejection of an unsupported activity.
+- This is an integration-contract defect, not justified complexity. The Topic planner and lifecycle module have real callers and explicit semantics; the persistence validator had simply not kept up with the new activity.
+- Exact-head CI is still required to verify the storage regression and full browser journey. Do not mark this issue resolved until the latest frontend workflow passes.
+- Audit branch sync commits preserve this review as an overlay on the moving release head. Continue comparing the PR diff to the release base before each batch.
