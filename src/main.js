@@ -508,7 +508,7 @@ async function seedOnboardingDemoWorkspace(){
   ];
   for(const id of retiredDemoTopicIds){
     const topic=existingTopics.get(id);
-    if(topic&&topic.status!=="archived")await saveTopic({...topic,status:"archived"});
+    if(topic&&topic.status!=="archived")await saveTopic({...topic,status:"archived",updatedAt:Date.now()});
   }
 
   const existingProfile=await getLearnerProfile();
