@@ -152,6 +152,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     getLearnerProfile,
     saveLearnerProfile,
     getMemoryEtaHistory,
+    isDemoWorkspaceActive,
     openTool
   } = deps;
   const root = document.getElementById("schedulerTool");
@@ -1034,7 +1035,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (!state.selectedSubjectId && context.subject) {
       state.selectedSubjectId = state.subjects.find((subject) => subject.key === context.subject)?.id || "";
     }
-    if (!state.selectedSubjectId && state.subjects.length === 1) {
+    if (!state.selectedSubjectId && state.subjects.length > 0) {
       state.selectedSubjectId = state.subjects[0].id;
     }
     renderSubjects();
@@ -4203,6 +4204,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     } else {
       const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
       if (resumable) await selectSession(resumable.id);
+      else if (typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive() &&
+          state.topics.length && !state.sessions.length) {
+        await runPlanBuild();
+      }
     }
   } catch (error) {
     setStatus(error.message || "Could not load Scheduler.", true);
