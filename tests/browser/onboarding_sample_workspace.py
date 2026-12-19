@@ -216,7 +216,11 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # remains identical, including advanced tools, in every learner path.
     await page.locator("#browseToolsBtn").click()
     await page.wait_for_selector(".nn-catalogue:not([hidden])", timeout=15_000)
-    catalogue_text = await page.locator(".nn-catalogue").inner_text()
+    await page.wait_for_function(
+        "() => document.querySelectorAll('.nn-catalogue-card').length >= 10",
+        timeout=15_000,
+    )
+    catalogue_text = await page.locator(".nn-catalogue-dialog").inner_text()
     for tool_name in ["Analysis", "Mindmap", "Journal", "Error Log", "Cloud Sync", "Scraper"]:
         assert tool_name in catalogue_text, tool_name
     await page.locator(".nn-catalogue-close").click()
