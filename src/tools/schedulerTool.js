@@ -1014,9 +1014,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderSubjects();
     if (el.calendarEmpty && !state.latestPlan) {
       const selectedSubject = state.subjects.find((subject) => subject.id === state.selectedSubjectId);
-      el.calendarEmpty.textContent = selectedSubject
-        ? "Build a learning plan for " + (selectedSubject.name || selectedSubject.key) + " to see today's sessions and the coming week."
-        : "Choose a subject and build a learning plan to see what NeuroNet recommends studying today and over the coming week.";
+      el.calendarEmpty.textContent = !state.subjects.length
+        ? "Add a subject in Topics & curriculum below, then build a learning plan."
+        : selectedSubject
+          ? "Build a learning plan for " + (selectedSubject.name || selectedSubject.key) + " to see today's sessions and the coming week."
+          : "Choose a subject and build a learning plan to see what NeuroNet recommends studying today and over the coming week.";
     }
     renderTopicPanel();
     renderPlanningFilters();
@@ -1368,6 +1370,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function revisionDiffItemLabel(itemId) {
     const id = String(itemId || "");
+    if (id.startsWith("topic:")) {
+      const targetId = id.slice("topic:".length);
+      const topic = state.topics.find((record) => String(record.id) === targetId);
+      return topic ? String(topic.title || "Topic") : "Topic (" + targetId + ")";
+    }
     if (id.startsWith("exam-question:")) {
       const targetId = id.slice("exam-question:".length);
       const question = state.questions.find((record) => String(record.id) === targetId);
@@ -1649,7 +1656,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? item.reason || "Not enough remaining time in this planning horizon."
         : "Add weekly availability to place this Topic on the calendar. " + (item.reason || "");
       return '<article class="scheduler-agenda-entry"><strong>' + escapeHtml(item.title || "Topic") + '</strong><small>' + escapeHtml(reason) + '</small></article>';
-    }).join("") : '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>';
+    }).join("") : state.topics.some((topic) => topic.subjectId === plan.subjectId && topic.status !== "archived")
+      ? '<p class="scheduler-agenda-empty">All recommended Topics fit within this plan.</p>'
+      : '<p class="scheduler-agenda-empty">No Topics are available for this subject yet. Add a Topic below or create learning material first.</p>';
     if (el.calendarEmpty) el.calendarEmpty.hidden = true;
     el.calendarView.hidden = false;
   }
@@ -1661,7 +1670,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderLearningCalendar(plan, savedSessions);
     const parts = [
       ...(plan.planRevision ? ["planning record #" + plan.planRevision.revisionNumber + " saved"] : []),
-      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) included"] : []),
+      ...(plan.topicSessionPlanning?.sessions?.length ? [plan.topicSessionPlanning.sessions.length + " Topic revision session(s) added today"] : []),
       ...(plan.revisionReservations?.reservedItemCount ? [
         plan.revisionReservations.reservedItemCount + " item(s) preserved from " +
         plan.revisionReservations.reservedSessionCount + " earlier ready/active/paused/completed session(s)"
@@ -1981,10 +1990,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           localClockLabel(slot.startAt, slot.timeZone) + "–" + localClockLabel(slot.endAt, slot.timeZone)
         : "";
       const rows = session.items.map((item) => {
+        const isTopic = item.activity === "topic" || String(item.id).startsWith("topic:");
+        const isExam = item.activity === "exam-question" || String(item.id).startsWith("exam-question:");
         const title = itemLabel({
-          activity: item.id.startsWith("exam-question:") ? "exam-question" : "memory",
+          activity: isTopic ? "topic" : isExam ? "exam-question" : "memory",
           kind: item.kind,
-          targetId: item.id.startsWith("memory:") ? item.id.slice(7) : item.id.slice(14)
+          targetId: item.targetId || (isTopic ? String(item.id).slice(6) : isExam ? String(item.id).slice(14) : String(item.id).slice(7))
         });
         const priority = Number.isFinite(Number(item.relativePriority))
           ? "Relative priority " + Number(item.relativePriority).toFixed(2)
