@@ -6853,6 +6853,14 @@ export async function replaceTopicData({ topics = [], revisionEvents = [] } = {}
       "topic revision event"
     );
     const topicIds = new Set(topicRows.map((topic) => topic.id));
+    const topicNames = new Set();
+    for (const topic of topicRows) {
+      const key = String(topic.subjectId) + ":" + topic.title.trim().toLocaleLowerCase();
+      if (topicNames.has(key)) {
+        throw new Error("Topic backup contains duplicate names within a subject: " + topic.title);
+      }
+      topicNames.add(key);
+    }
     for (const event of eventRows) {
       if (!topicIds.has(event.topicId)) {
         throw new Error("Topic revision " + event.id + " references a missing topic.");
