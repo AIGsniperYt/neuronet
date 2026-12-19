@@ -130,6 +130,8 @@ test("question bank stores canonical content, metadata and a subject index", asy
   assert.equal(saved.prompt, question().prompt);
   assert.equal(saved.markScheme, question().markScheme);
   assert.equal(saved.parts.length, 2);
+  assert.deepEqual(saved.parts[0].topicIds, ["membranes"]);
+  assert.deepEqual(saved.context.topicIds, ["membranes"]);
   assert.equal(saved.context.paperId, "aqa-bio-paper-1");
   assert.deepEqual(saved.contentHistory, []);
 

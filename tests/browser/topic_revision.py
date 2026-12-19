@@ -161,6 +161,22 @@ async def test_topic_revision_workflow(browser, base_url):
     assert await page.locator("#cardTopicIds option:checked").get_attribute("value") == topic["id"]
     await page.locator("#closeDeckBuilderBtn").click()
 
+    await open_tool(page, "exam")
+    await page.locator("#eqAddQuestion").click()
+    await page.locator("#eqSubject").select_option(subject_id)
+    await page.locator("#eqSubject").dispatch_event("change")
+    await page.locator("#eqTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    exam_topics = await page.locator("#eqTopicIds option").evaluate_all(
+        "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
+    )
+    assert any(option["value"] == topic["id"] for option in exam_topics), exam_topics
+    await page.locator("#eqTopicIds").select_option(topic["id"])
+    await page.locator("[data-add-part]").click()
+    await page.locator("#eqParts [data-part-topics] option").first.wait_for(state="attached", timeout=15_000)
+    await page.locator("#eqParts [data-part-topics]").select_option(topic["id"])
+    assert await page.locator("#eqParts [data-part-topics] option:checked").get_attribute("value") == topic["id"]
+    await page.locator("[data-cancel-editor]").click()
+
     await page.reload()
     await assert_ready(page, account_id)
     await open_tool(page, "scheduler")

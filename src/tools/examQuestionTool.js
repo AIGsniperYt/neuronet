@@ -147,11 +147,11 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       (selected.has(String(topic.id)) ? " selected" : "") + ">" +
       esc(topic.title) + (topic.status === "archived" ? " (archived)" : "") + "</option>"
     );
-    const knownIds = new Set((state.topics || []).map((topic) => String(topic.id)));
-    // Older question records used free-text Topic IDs. Keep those visible and
-    // removable until the learner replaces them with canonical Topic links.
+    const availableIds = new Set(activeTopics.map((topic) => String(topic.id)));
+    // Older question records used free-text Topic IDs or links from a
+    // different subject. Keep those visible and removable until corrected.
     for (const id of selected) {
-      if (knownIds.has(id)) continue;
+      if (availableIds.has(id)) continue;
       options.push('<option value="' + esc(id) + '" selected>Unmapped legacy ID: ' + esc(id) + "</option>");
     }
     return options.join("");
@@ -160,7 +160,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   function renderTopicSelect(select, subjectId, selectedIds = []) {
     if (!select) return;
     select.innerHTML = topicOptionsHtml(subjectId, selectedIds);
-    select.disabled = !subjectId || select.options.length === 0;
+    select.disabled = select.options.length === 0;
   }
 
   const formatDate = (value) => {
