@@ -156,6 +156,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # Dismiss the account's own first-use setup; the scratch workspace must
     # independently offer the complete first-use journey.
     await page.locator(".nn-onboard [data-skip]").click()
+    await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
+    await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
 
     # Create a real account record before switching workspaces.
     await page.evaluate(
@@ -182,6 +184,11 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # A saved Google token must not prevent testing a genuinely blank,
     # unauthenticated learner workspace. The account database remains intact.
     await page.locator("#sidebarProfile").click()
+    await page.wait_for_selector("#dropdown", state="visible")
+    assert await page.locator("#dropdown > #workspacePreviewBtn").count() == 0
+    await page.locator(".workspace-advanced-actions summary").click()
+    await page.wait_for_selector(".workspace-advanced-actions #workspacePreviewBtn", state="visible")
+    assert await page.locator("#dropdown").is_visible()
     await page.locator("#workspacePreviewBtn").click()
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
     scratch_state = await current_workspace(page)
