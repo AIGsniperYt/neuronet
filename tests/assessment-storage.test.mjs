@@ -186,6 +186,7 @@ test.before(async () => {
   ), false, "retired target snapshot records are purged");
   const migratedAssessment = await db.getAssessment("assessment-before-v30");
   assert.equal(Object.prototype.hasOwnProperty.call(migratedAssessment, "targetIds"), false);
+  assert.equal(migratedAssessment.schemaVersion, 3);
   assert.deepEqual(migratedAssessment.topicIds, ["biology:membranes"]);
   assert.equal(migratedAssessment.notes, "Preserve this note.");
   assert.equal(migratedAssessment.assessmentDate, "2027-01-20");
@@ -194,14 +195,18 @@ test.before(async () => {
     row.collection === "assessments" && row.recordId === "assessment-before-v30"
   );
   assert.equal(Object.prototype.hasOwnProperty.call(migratedAssessmentOutbox.payload, "targetIds"), false);
+  assert.equal(migratedAssessmentOutbox.payload.schemaVersion, 3);
   assert.deepEqual(migratedAssessmentOutbox.payload.topicIds, ["biology:membranes"]);
   const migratedConflict = (await db.getSyncConflicts()).find((row) => row.collection === "assessments");
   assert.equal(Object.prototype.hasOwnProperty.call(migratedConflict.localOperation.payload, "targetIds"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(migratedConflict.remoteChange.payload, "targetIds"), false);
+  assert.equal(migratedConflict.localOperation.payload.schemaVersion, 3);
+  assert.equal(migratedConflict.remoteChange.payload.schemaVersion, 3);
   const migratedSnapshot = snapshotRows.find((row) =>
     row.collection === "assessments" && row.recordId === "assessment-before-v30"
   );
   assert.equal(Object.prototype.hasOwnProperty.call(migratedSnapshot.payload, "targetIds"), false);
+  assert.equal(migratedSnapshot.payload.schemaVersion, 3);
   assert.deepEqual(migratedSnapshot.payload.topicIds, ["biology:membranes"]);
   subject = await db.addSubject("Biology");
 });
