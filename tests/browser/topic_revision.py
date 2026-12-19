@@ -80,6 +80,42 @@ async def test_topic_revision_workflow(browser, base_url):
         state="visible", timeout=15_000
     )
     await page.locator("#schedulerSubject").select_option(subject_id)
+
+    # Once the learner explicitly declares availability, the previously
+    # unscheduled Topic must become a placed session on the next plan.
+    topic_id = await page.evaluate(
+        """async () => (await (await import("/src/db.js")).getAllTopics())
+          .find(topic => topic.title === "Membrane transport")?.id"""
+    )
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const existing = await db.getLearnerProfile();
+          const profile = existing?.profile || {};
+          await db.saveLearnerProfile({
+            ...profile,
+            schedulerAvailability: {
+              timeZone: "Europe/London",
+              weeklyWindows: Array.from({ length: 7 }, (_, weekday) => ({
+                id: "topic-availability-" + weekday,
+                weekday,
+                startTime: "00:00",
+                endTime: "23:59"
+              }))
+            }
+          });
+        }"""
+    )
+    await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        """async (topicId) => (await (await import("/src/db.js")).getAllLearningSessions()).some(session =>
+          session.items?.some(item => item.activity === "topic" && item.targetId === topicId) &&
+          session.context?.planning?.sessionPlacement?.status === "placed"
+        )""",
+        arg=topic_id,
+        timeout=45_000
+    )
+
     await page.locator("#schedulerPlanningControls > summary").click()
     assert await page.locator("#schedulerTopicIds input[type='checkbox']").count() >= 1
 
