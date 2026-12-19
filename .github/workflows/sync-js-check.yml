@@ -2,7 +2,7 @@ name: Frontend sync syntax checks
 
 on:
   push:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, integration/learning-loop-stack, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, feature/scheduler-prerequisite-gates, test/session-outcome-feedback-acceptance, test/future-obligation-requeue-retirement, test/future-obligation-priority-workload]
+    branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
       - "src/db.js"
       - "src/learningEvidence.js"
@@ -33,7 +33,6 @@ on:
       - "src/tools/mixedLearningSessionPolicy.js"
       - "src/tools/learningSessionLifecycle.js"
       - "src/tools/schedulerSourceWatermarkPolicy.js"
-      - "src/tools/learningSessionLifecycle.js"
       - "src/tools/dailyWorkloadEnvelopePolicy.js"
       - "src/tools/dataObservatory.js"
       - "scripts/build-showcase.mjs"
@@ -43,13 +42,12 @@ on:
       - "tests/schedulerSourceWatermarkMateriality.mjs"
       - ".github/workflows/sync-js-check.yml"
   pull_request:
-    branches: [main, feature/qt-desktop-host, test/memory-policy-regression-baseline, integration/learning-loop-stack, feature/typed-prerequisite-persistence, fix/prerequisite-unknown-evidence, feature/prerequisite-learner-management, test/future-obligation-requeue-retirement]
+    branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
       - "src/tools/schedulerTool.js"
       - "src/tools/schedulerRevisionDiffPolicy.js"
       - "tests/**"
       - ".github/workflows/sync-js-check.yml"
-      - "src/tools/schedulerRevisionDiffPolicy.js"
       - "src/db.js"
       - "src/learningEvidence.js"
       - "src/schema.js"
