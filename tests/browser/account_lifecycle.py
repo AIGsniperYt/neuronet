@@ -607,10 +607,10 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     previous_scheduler_status = await page.locator("#schedulerStatus").inner_text()
     await page.locator("#schedulerBuild").click()
     await page.wait_for_function(
-        (previous) => {
+        """(previous) => {
             const status = document.querySelector("#schedulerStatus")?.textContent.trim() || "";
             return status !== previous && status.length > 0;
-        },
+        }""",
         arg=previous_scheduler_status,
         timeout=15_000
     )
