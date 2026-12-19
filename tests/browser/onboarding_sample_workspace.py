@@ -86,6 +86,12 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
     await guest_page.wait_for_function(
         "() => document.querySelector('.nn-onboard')?.hidden === true"
     )
+    await guest_page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
+    await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
+    await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour-meta')?.textContent.includes('2 OF')")
+    await guest_page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
+    await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour')?.hidden === true")
+
     guest_pins = await guest_page.evaluate(
         """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
     )
@@ -358,6 +364,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator("#sidebarProfile").click()
     await page.locator("#sampleWorkspaceBtn").click()
     await page.wait_for_selector(".nn-demo-banner:not([hidden])", timeout=45_000)
+
+    await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
+    await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
 
     sample_state = await current_workspace(page)
     assert sample_state["name"] == DEMO_DB, sample_state["name"]
