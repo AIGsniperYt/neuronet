@@ -253,7 +253,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     )
     # The banner becomes visible before the rest of startup binds its controls.
     await page.wait_for_function(
-        """() => document.querySelector("#loadingOverlay")?.style.display === "none" """,
+        """() => document.body.dataset.scratchControlsReady === "true" """,
         timeout=45_000,
     )
     reloaded_scratch = await current_workspace(page)

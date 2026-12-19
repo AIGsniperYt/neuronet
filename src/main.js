@@ -3862,6 +3862,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("scratchReturnBtn")?.addEventListener("click",(event)=>{
     event.stopPropagation();returnFromScratchPreview();
   });
+  document.body.dataset.scratchControlsReady = "true";
   document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
     try{await enterOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not open the sample workspace.");}
