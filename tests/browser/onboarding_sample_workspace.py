@@ -58,6 +58,7 @@ async def current_workspace(page):
                 nodes: await db.getAllNodes(),
                 cards: await db.getAllCards(),
                 subjects: await db.getAllSubjects(),
+                topics: await db.getAllTopics(),
                 tasks: await db.getAllTasks()
               };
             } catch (error) {
@@ -364,6 +365,12 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert any(row.get("id") == "onboarding-demo-task" for row in sample_state["tasks"])
     assert len(sample_state["cards"]) == 3, len(sample_state["cards"])
     assert any(subject.get("name") == "Biology" for subject in sample_state["subjects"])
+    assert any(subject.get("name") == "Chemistry" for subject in sample_state["subjects"])
+    biology_topics = [topic for topic in sample_state["topics"] if topic["id"].startswith("onboarding-demo-bio-")]
+    chemistry_topics = [topic for topic in sample_state["topics"] if topic["id"].startswith("onboarding-demo-chem-")]
+    assert len(biology_topics) == 9, biology_topics
+    assert len(chemistry_topics) == 12, chemistry_topics
+    assert all(topic.get("description") for topic in biology_topics + chemistry_topics)
 
     # Mutations in the sample are local to its separate IndexedDB database.
     await page.evaluate(
@@ -430,14 +437,15 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
               // Reset closes the previous connection before opening the
               // replacement. Wait for the name and seed marker first.
               if (db.getCurrentDBName() !== "neuronet-onboarding-demo-v1"
-                  || localStorage.getItem("neuronet:onboarding-demo-seeded:v1") !== "1") {
+                  || localStorage.getItem("neuronet:onboarding-demo-seeded:v2") !== "1") {
                 await delay(50);
                 continue;
               }
-              const [rows, cards, tasks] = await Promise.all([
+              const [rows, cards, tasks, topics] = await Promise.all([
                 db.getAllNodes(),
                 db.getAllCards(),
-                db.getAllTasks()
+                db.getAllTasks(),
+                db.getAllTopics()
               ]);
               const cardIds = cards.map(card => card.id).sort();
               const expected = expectedCardIds.slice().sort();
@@ -446,24 +454,31 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
                 rows,
                 cards,
                 cardIds,
-                tasks
+                tasks,
+                topics
               };
               const complete = expected.every((id, index) => cardIds[index] === id)
                 && cardIds.length === expected.length;
               const noSampleEdit = !rows.some(row => row.id === "onboarding-sample-only-record");
               const hasDemoTask = tasks.some(task => task.id === "onboarding-demo-task");
-              if (complete && noSampleEdit && hasDemoTask) {
+              const hasCurriculum = topics.filter(topic => topic.id.startsWith("onboarding-demo-bio-")).length === 9
+                && topics.filter(topic => topic.id.startsWith("onboarding-demo-chem-")).length === 12;
+              if (complete && noSampleEdit && hasDemoTask && hasCurriculum) {
                 // Require the expected IDs in a second independent read so a
                 // partial seed or a database transition cannot satisfy this.
                 await delay(50);
-                const cardsAgain = await db.getAllCards();
+                const [cardsAgain, topicsAgain] = await Promise.all([db.getAllCards(), db.getAllTopics()]);
                 const cardIdsAgain = cardsAgain.map(card => card.id).sort();
+                const curriculumAgain = topicsAgain.filter(topic => topic.id.startsWith("onboarding-demo-bio-")).length === 9
+                  && topicsAgain.filter(topic => topic.id.startsWith("onboarding-demo-chem-")).length === 12;
                 if (cardIdsAgain.length === expected.length
-                    && expected.every((id, index) => cardIdsAgain[index] === id)) {
+                    && expected.every((id, index) => cardIdsAgain[index] === id)
+                    && curriculumAgain) {
                   return {
                     name: db.getCurrentDBName(),
                     cards: cardsAgain,
-                    cardIds: cardIdsAgain
+                    cardIds: cardIdsAgain,
+                    topics: topicsAgain
                   };
                 }
               }
@@ -481,6 +496,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     )
     assert reset_state["name"] == DEMO_DB, reset_state
     assert len(reset_state["cards"]) == 3, reset_state["cardIds"]
+    assert len(reset_state["topics"]) == 21, reset_state["topics"]
 
     # Exit restores the authenticated workspace without copying sample records.
     await page.locator(".nn-demo-banner [data-demo-exit]").click()
