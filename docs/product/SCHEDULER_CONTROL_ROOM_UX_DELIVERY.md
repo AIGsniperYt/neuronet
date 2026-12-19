@@ -14,6 +14,7 @@ The system should be proactive and educationally purposeful: recommend worthwhil
 - Surfaces the existing decision-history export from the planning form.
 - Moves daily readiness to a lightweight landing-view control.
 - Places focused Memory/Exam Question session construction in a named, initially collapsed disclosure.
+- Keeps saved-plan freshness notices and their explicit refresh action visible in the overview, even while focused planning controls are collapsed.
 - Replaces manually typed Topic IDs with searchable checkboxes labelled by canonical active Topic names. There is no unmapped-ID fallback or arbitrary Topic-ID override; question practice filters only use valid Topics belonging to the selected subject.
 - Replaces free-typed specification references with searchable values populated from the selected subject's actual question records; exact comma-separated entry remains available.
 - Replaces free-typed paper ID with a selector populated from existing paper metadata while retaining an exact custom-ID override.
@@ -36,11 +37,11 @@ The current code carries per-item reason labels, priority contributions and deta
 
 - First open presents Topic recommendations, saved sessions and decision export before detailed configuration.
 - Focused planning, availability and assessment controls remain one disclosure click away.
-- Exact Topic IDs, specification references and paper IDs remain the values passed to the existing planning scope filter.
+- Only canonical Topic IDs belonging to the selected subject can be selected; specification references and paper IDs remain the values passed to the existing planning scope filter.
 - Historical export and existing session lifecycle behaviour are unchanged.
 - Existing browser tests continue exercising planning, revision, availability, assessment and session paths through the disclosed controls.
 - Exact-head frontend/browser and Qt packaging checks pass for the implementation commit.
 
 ## Integration boundary
 
-This is the single UX branch, consolidated with the former contextual-guidance branch. It is based directly on `integration/learning-loop-stack` and contains no missing base commits. It has not been merged. The main agent owns the review and merge decision. The session-quota and adaptive-timing model is a documented product contract for coordinated engine work, not a claim of implementation in this UX PR.
+This is the single UX branch, consolidated with the former contextual-guidance branch. It was rebased onto `integration/learning-loop-stack` after Topic-first PR #78 merged; it contains no missing base commits and does not restore the retired Learning Target architecture. It has not been merged. The main agent owns the review and merge decision. The session-quota and adaptive-timing model is a documented product contract for coordinated engine work, not a claim of implementation in this UX PR.
