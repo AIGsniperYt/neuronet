@@ -155,7 +155,7 @@ test("question bank stores canonical content, metadata and a subject index", asy
   assert.ok(dbEvents.some((event) => event.detail?.type === "upsert-exam-question"));
 });
 
-test("new question Topic links must exist in the same subject while unchanged legacy IDs remain editable", async () => {
+test("question Topic links must exist in the same subject, including on edits", async () => {
   await db.clearExamQuestionData();
   await assert.rejects(db.saveExamQuestion(question({
     id: "missing-topic-question",
@@ -177,6 +177,11 @@ test("new question Topic links must exist in the same subject while unchanged le
   });
   assert.deepEqual(edited.context.topicIds, []);
   assert.deepEqual(edited.parts[0].topicIds, []);
+
+  await assert.rejects(db.saveExamQuestion({
+    ...edited,
+    context: { ...edited.context, topicIds: ["not-a-topic"] }
+  }), /missing Topic/);
 });
 
 test("metadata edits retain the content version while assessment edits create history", async () => {
