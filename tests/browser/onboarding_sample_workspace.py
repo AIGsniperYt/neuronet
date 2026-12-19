@@ -263,9 +263,25 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
 
     # Reset clears only scratch data and restarts onboarding from the beginning.
     await page.locator("#resetScratchWorkspaceBtn").wait_for(state="visible", timeout=10_000)
-    async with page.expect_event("dialog") as reset_dialog:
-        await page.locator("#resetScratchWorkspaceBtn").click()
-    await (await reset_dialog.value).accept()
+    reset_state = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return {
+            previewMode: localStorage.getItem("neuronet.scratch-preview-mode.v1"),
+            currentName: db.getCurrentDBName(),
+            scratchName: db.getScratchDatabaseName(),
+            scratchActive: db.isScratchWorkspaceActive(),
+            buttonVisible: !!document.querySelector("#resetScratchWorkspaceBtn")
+          };
+        }"""
+    )
+    assert reset_state["previewMode"] == "1" and reset_state["scratchActive"], reset_state
+    try:
+        async with page.expect_event("dialog", timeout=5_000) as reset_dialog:
+            await page.locator("#resetScratchWorkspaceBtn").click()
+        await (await reset_dialog.value).accept()
+    except Exception as error:
+        raise AssertionError("Scratch reset did not reach confirmation: " + repr(reset_state)) from error
     try:
         await page.wait_for_function(
             """(oldName) => localStorage.getItem("neuronet.scratch-database-name.v1") !== oldName""",
