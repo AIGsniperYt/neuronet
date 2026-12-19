@@ -2828,7 +2828,7 @@ export async function mergeSubjects(sourceId, targetId) {
   const source = await resolveSubject(sourceId); const target = await resolveSubject(targetId); if (!source || !target || source.id === target.id) return target;
   const [nodes, quotes, cues, cards, decks, questions, assessments] = await Promise.all([
     getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(),
-    getAllExamQuestions({ includeArchived: true }), getAllAssessments()
+    getAllExamQuestions(), getAllAssessments()
   ]);
   const sourceUnsorted = decks.find((d) => d.subjectId === source.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
   const targetUnsorted = decks.find((d) => d.subjectId === target.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
