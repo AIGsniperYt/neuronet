@@ -2727,6 +2727,30 @@ export async function isToolPinned(toolId) {
   });
 }
 
+export async function replacePinnedTools(toolIds) {
+  const ids = [...new Set((Array.isArray(toolIds) ? toolIds : [])
+    .map((value) => String(value || "").trim())
+    .filter(Boolean))];
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      reject(new Error("IndexedDB is not initialized"));
+      return;
+    }
+    const tx = db.transaction("pinnedTools", "readwrite");
+    const store = tx.objectStore("pinnedTools");
+    store.clear();
+    const createdAt = Date.now();
+    ids.forEach((toolId, index) => store.put({
+      toolId,
+      position: index + 1,
+      createdAt
+    }));
+    tx.oncomplete = () => resolve(ids);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Unable to save the selected starting tools."));
+  });
+}
+
 export async function setPinnedToolsOrder(toolIds) {
   return new Promise((resolve, reject) => {
     if (!db) {

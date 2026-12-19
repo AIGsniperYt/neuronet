@@ -73,7 +73,7 @@ const CSS=[
 ].join("\n");
 
 export function createOnboarding({
-  toolDefinitions={},themes=[],getDatabaseName=()=> "neuronet",getPinnedTools,pinTool,unpinTool,
+  toolDefinitions={},themes=[],getDatabaseName=()=> "neuronet",getPinnedTools,pinTool,unpinTool,replacePinnedTools,
   setPinnedToolsOrder,renderPinnedToolsSidebar,applyTheme,applyMode,getThemeId,getMode,openTool,enterDemoWorkspace
 }={}) {
   const root=document.createElement("div");root.className="nn-onboard";root.hidden=true;root.setAttribute("aria-hidden","true");
@@ -90,10 +90,16 @@ export function createOnboarding({
     if(nextMode==="light"||nextMode==="dark"){mode=nextMode;applyMode?.(mode);}
   }
   async function setPins(){
-    const ids=normalizeToolSelection([...selected],toolDefinitions),current=await getPinnedTools(),known=new Set(current.map(x=>x.toolId));
-    for(const item of current)if(!ids.includes(item.toolId))await unpinTool(item.toolId);
-    for(const id of ids)if(!known.has(id))await pinTool(id);
-    await setPinnedToolsOrder?.(ids);await renderPinnedToolsSidebar?.();
+    const ids=normalizeToolSelection([...selected],toolDefinitions);
+    if(typeof replacePinnedTools==="function"){
+      await replacePinnedTools(ids);
+    }else{
+      const current=await getPinnedTools(),known=new Set(current.map(x=>x.toolId));
+      for(const item of current)if(!ids.includes(item.toolId))await unpinTool(item.toolId);
+      for(const id of ids)if(!known.has(id))await pinTool(id);
+      await setPinnedToolsOrder?.(ids);
+    }
+    await renderPinnedToolsSidebar?.();
   }
   function hide(){root.hidden=true;root.setAttribute("aria-hidden","true");document.body.classList.remove("nn-onboarding-open");if(restoreFocus?.isConnected)restoreFocus.focus();}
   async function finish(status="completed",launch=""){
