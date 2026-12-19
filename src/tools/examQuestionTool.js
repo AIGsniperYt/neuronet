@@ -147,13 +147,6 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
       (selected.has(String(topic.id)) ? " selected" : "") + ">" +
       esc(topic.title) + (topic.status === "archived" ? " (archived)" : "") + "</option>"
     );
-    const availableIds = new Set(activeTopics.map((topic) => String(topic.id)));
-    // Older question records used free-text Topic IDs or links from a
-    // different subject. Keep those visible and removable until corrected.
-    for (const id of selected) {
-      if (availableIds.has(id)) continue;
-      options.push('<option value="' + esc(id) + '" selected>Unmapped legacy ID: ' + esc(id) + "</option>");
-    }
     return options.join("");
   }
 
