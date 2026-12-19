@@ -266,6 +266,14 @@ async def open_tool(page, tool_id: str):
     if await onboarding.count():
         await onboarding.locator("[data-skip]").click()
 
+    # First-use onboarding can open the separate interface tour after the
+    # workspace becomes ready. Dismiss it here before this helper interacts
+    # with any underlying tool so each account-lifecycle scenario stays focused.
+    tour_dismiss = page.locator('.nn-interface-tour[aria-hidden="false"] [data-tour-dismiss]')
+    if await tour_dismiss.count():
+        await tour_dismiss.click()
+        await page.locator('.nn-interface-tour[aria-hidden="true"]').wait_for(state="attached")
+
     pinned = page.locator(f'.tool-btn[data-tool="{tool_id}"]')
     if await pinned.count():
         await pinned.click()
@@ -340,11 +348,6 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await seed_account(page, base_url, account_id, TOKEN_A)
     await page.goto(base_url + "/")
     await assert_ready(page, account_id)
-    # Fresh workspaces can show the one-time interface tour. This test is
-    # about Exam Questions, so explicitly dismiss the guide before using the UI.
-    tour_dismiss = page.locator('.nn-interface-tour[aria-hidden="false"] [data-tour-dismiss]')
-    if await tour_dismiss.count():
-        await tour_dismiss.click()
     subject = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
