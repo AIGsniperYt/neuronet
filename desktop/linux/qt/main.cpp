@@ -630,17 +630,59 @@ int main(int argc, char *argv[]) {
                 probeInFlight = true;
                 const QString expression = schedulerClickIssued
                     ? QStringLiteral("Boolean(document.querySelector('#schedulerTool'))")
-                    : QStringLiteral("Boolean(document.querySelector('.tool-btn[data-tool=scheduler]'))");
+                    : QStringLiteral(R"JS(
+                        (() => {
+                            const visible = (element) => Boolean(element && !element.hidden);
+                            if (document.querySelector("#schedulerTool")) return "ready";
+
+                            // A fresh workspace may be showing optional onboarding.
+                            // Dismiss it through its normal UI before continuing.
+                            const onboarding = document.querySelector(".nn-onboard");
+                            if (visible(onboarding)) {
+                                const skip = onboarding.querySelector("[data-skip]");
+                                if (skip) {
+                                    skip.click();
+                                    return "onboarding-dismissed";
+                                }
+                                return "waiting";
+                            }
+
+                            // Scheduler is no longer guaranteed to be pinned on a
+                            // fresh profile. Open it through the same full tool
+                            // catalogue available to a user instead.
+                            const catalogue = document.querySelector(".nn-catalogue");
+                            if (visible(catalogue)) {
+                                const scheduler = catalogue.querySelector('button[data-open="scheduler"]');
+                                if (scheduler) {
+                                    scheduler.click();
+                                    return "opened";
+                                }
+                                return "waiting";
+                            }
+
+                            const pinned = document.querySelector('.tool-btn[data-tool="scheduler"]');
+                            if (pinned) {
+                                pinned.click();
+                                return "opened";
+                            }
+
+                            const browse = document.querySelector("#browseToolsBtn");
+                            if (browse) {
+                                browse.click();
+                                return "catalogue";
+                            }
+                            return "waiting";
+                        })()
+                    )JS");
 
                 page->runJavaScript(expression,
-                    [&app, page, smokeTimer, &probeInFlight,
+                    [&app, smokeTimer, &probeInFlight,
                      &schedulerClickIssued](const QVariant &result) {
-                        if (!result.toBool()) {
-                            probeInFlight = false;
-                            return;
-                        }
-
                         if (schedulerClickIssued) {
+                            if (!result.toBool()) {
+                                probeInFlight = false;
+                                return;
+                            }
                             qInfo("NeuroNet Scheduler opened successfully in native smoke-test mode.");
                             smokeTimer->stop();
                             app.exit(0);
@@ -648,21 +690,20 @@ int main(int argc, char *argv[]) {
                             return;
                         }
 
-                        schedulerClickIssued = true;
-                        page->runJavaScript(
-                            QStringLiteral(
-                                "(() => { const button = document.querySelector("
-                                "'.tool-btn[data-tool=scheduler]'); "
-                                "if (!button) return false; button.click(); return true; })()"
-                            ),
-                            [&app, smokeTimer, &probeInFlight,
-                             &schedulerClickIssued](const QVariant &clicked) {
-                                if (!clicked.toBool()) {
-                                    schedulerClickIssued = false;
-                                }
-                                probeInFlight = false;
-                            }
-                        );
+                        const QString action = result.toString();
+                        if (action == QStringLiteral("ready")) {
+                            qInfo("NeuroNet Scheduler opened successfully in native smoke-test mode.");
+                            smokeTimer->stop();
+                            app.exit(0);
+                        } else if (action == QStringLiteral("opened")) {
+                            schedulerClickIssued = true;
+                            qInfo("NeuroNet smoke test opened Scheduler through the available tool navigation.");
+                        } else if (action == QStringLiteral("catalogue")) {
+                            qInfo("NeuroNet smoke test opened the full tool catalogue.");
+                        } else if (action == QStringLiteral("onboarding-dismissed")) {
+                            qInfo("NeuroNet smoke test dismissed optional first-run onboarding.");
+                        }
+                        probeInFlight = false;
                     }
                 );
             }
