@@ -186,17 +186,23 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # Choose the research/deep-work path. It changes suggested pins, not the
     # tool catalogue or the underlying feature set.
     await page.locator(".nn-onboard [data-next]").click()
-    await page.locator('.nn-onboard [data-persona="research"]').click()
-    selected = await page.evaluate(
-        """() => JSON.parse(localStorage.getItem(
-          "neuronet:onboarding:v1:" + encodeURIComponent(
-            window.__NEURONET_SCRATCH_DB_NAME__ || "neuronet-scratch-" +
-            (localStorage.getItem("neuronet.device-id.v1") || "local")
-          )
-        ) || "null")"""
-    )
-    assert selected["learnerPath"] == "research", selected
-    assert "analysis" in selected["selectedTools"] and "journal" in selected["selectedTools"], selected
+    for persona, expected_tools in [
+        ("foundations", ["tasks", "memory", "exam", "scheduler"]),
+        ("efficiency", ["scheduler", "tasks", "memory", "exam", "tracker", "errorLog", "analysis"]),
+        ("research", ["analysis", "mindmap", "journal", "tasks", "scheduler", "memory", "exam", "tracker", "errorLog"]),
+    ]:
+        await page.locator(f'.nn-onboard [data-persona="{persona}"]').click()
+        selected = await page.evaluate(
+            """() => {
+              const key = Object.keys(localStorage).find(name =>
+                name.startsWith("neuronet:onboarding:v1:neuronet-scratch-")
+              );
+              return key ? JSON.parse(localStorage.getItem(key)) : null;
+            }"""
+        )
+        assert selected["learnerPath"] == persona, selected
+        assert selected["selectedTools"] == expected_tools, selected
+
     await page.locator(".nn-onboard [data-next]").click()
     await page.locator(".nn-onboard [data-next]").click()
     await page.locator(".nn-onboard .nn-onboard-footer [data-finish]").click()
@@ -205,6 +211,15 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         """async () => (await (await import("/src/db.js")).getPinnedTools()).map(row => row.toolId)"""
     )
     assert "analysis" in scratch_pins and "journal" in scratch_pins, scratch_pins
+
+    # Persona choices only organise the starting workspace. The full catalogue
+    # remains identical, including advanced tools, in every learner path.
+    await page.locator("#browseToolsBtn").click()
+    await page.wait_for_selector(".nn-catalogue:not([hidden])", timeout=15_000)
+    catalogue_text = await page.locator(".nn-catalogue").inner_text()
+    for tool_name in ["Analysis", "Mindmap", "Journal", "Error Log", "Cloud Sync", "Scraper"]:
+        assert tool_name in catalogue_text, tool_name
+    await page.locator(".nn-catalogue-close").click()
 
     await page.evaluate(
         """async () => {
