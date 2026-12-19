@@ -1,25 +1,25 @@
 const STORAGE_PREFIX="neuronet:onboarding:v1:";
-const STARTER_TOOLS=["tasks","memory","exam","scheduler"];
+const STARTER_TOOLS=["tasks","memory","exam"];
 export const LEARNER_PATHS={
  foundations:{
   title:"Build strong study foundations",
   summary:"A clear, guided route from schoolwork to durable understanding and exam practice.",
   guidance:"Start with one real commitment, practise retrieving what you learn, attempt exam questions and let Scheduler help organise the next useful session.",
-  tools:["tasks","memory","exam","scheduler"],
+  tools:["tasks","memory","exam"],
   firstAction:"Add one assignment or topic you want to understand, then practise recalling it."
  },
  efficiency:{
   title:"Work efficiently and offload the admin",
   summary:"Connect your workload, evidence and revision so less mental effort goes into managing the system.",
   guidance:"Use Tasks and Scheduler to hold the plan, Memory and Exam Questions to generate learning evidence, and Tracker/Error Log to see where effort is paying off or marks are being lost. Inspect and override decisions whenever needed.",
-  tools:["scheduler","tasks","memory","exam","tracker","errorLog","analysis"],
+  tools:["tasks","memory","exam","scheduler","tracker"],
   firstAction:"Capture your current commitments, then inspect what Scheduler proposes and why."
  },
  research:{
   title:"Research and deep work",
   summary:"Work with sources, connected ideas, questions and long-form thinking without losing the learning loop.",
   guidance:"Use Analysis to work through sources, Mindmap to connect concepts, Journal to develop your thinking, and Tasks/Scheduler to protect and revisit important work. Memory and Exam Questions remain available when retrieval or formal assessment matters.",
-  tools:["analysis","mindmap","journal","tasks","scheduler","memory","exam","tracker","errorLog"],
+  tools:["analysis","mindmap","journal","tasks"],
   firstAction:"Bring one source or research question into Analysis, then link the ideas you want to revisit."
  }
 };
@@ -58,7 +58,8 @@ const CSS=[
 ".nn-onboard-swatches{display:flex;gap:3px;flex:none}.nn-onboard-swatches i{width:12px;height:36px;border-radius:4px;display:block}.nn-onboard-copy{display:grid;gap:4px;min-width:0}.nn-onboard-copy strong{font-size:13px}.nn-onboard-copy small{font-size:11px;line-height:1.4;color:var(--text-muted)}",
 ".nn-onboard-mode{display:flex;gap:8px;margin-top:16px}.nn-onboard-mode button{border:1px solid var(--glass-border);border-radius:9px;padding:8px 12px;background:transparent;color:var(--text-main);cursor:pointer}.nn-onboard-mode button[aria-pressed=true]{border-color:var(--accent);background:rgba(var(--overlay-rgb),.08)}",
 ".nn-onboard-path-picker{margin:0 0 18px}.nn-onboard-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nn-onboard-path{display:flex;flex-direction:column;gap:7px;text-align:left;border:1px solid var(--glass-border);border-radius:12px;padding:12px;background:rgba(var(--overlay-rgb),.035);color:var(--text-main);cursor:pointer;min-width:0}.nn-onboard-path[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.nn-onboard-path strong{font-size:12px}.nn-onboard-path span{font-size:10.5px;line-height:1.45;color:var(--text-muted)}.nn-onboard-path small{font-size:9.5px;line-height:1.45;color:var(--accent)}.nn-onboard-path-intro{grid-column:1/-1;border:1px solid var(--accent);border-radius:13px;padding:14px;margin-bottom:10px;background:rgba(var(--overlay-rgb),.035)}.nn-onboard-path-intro b{font-size:10px;letter-spacing:.12em;color:var(--accent)}.nn-onboard-path-intro h4{font-size:15px;margin:7px 0}.nn-onboard-path-intro p{font-size:11px;line-height:1.55;color:var(--text-muted);margin:6px 0}.nn-onboard-tool-group{margin:0 0 15px}.nn-onboard-tool-group h4{font-size:13px;margin:0 0 4px}.nn-onboard-tool-group>p{font-size:10.5px;color:var(--text-muted);margin:0 0 8px}.nn-onboard-tool-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--overlay-rgb),.09);color:var(--accent);flex:none}.nn-onboard-note{font-size:11px;line-height:1.55;color:var(--text-muted);margin:12px 0 0}",
-".nn-onboard-flow article,.nn-onboard-demo-card{border:1px solid var(--glass-border);border-radius:13px;padding:14px;background:rgba(var(--overlay-rgb),.035)}.nn-onboard-flow article b{font-size:10px;letter-spacing:.12em;color:var(--accent)}.nn-onboard-flow h4{font-size:14px;margin:8px 0 6px}",
+".nn-onboard-flow article,.nn-onboard-demo-card{border:1px solid var(--glass-border);border-radius:13px;padding:14px;background:rgba(var(--overlay-rgb),.035)}
+".nn-onboard-starter-set{border:1px solid var(--glass-border);border-radius:12px;padding:14px;background:rgba(var(--overlay-rgb),.025)}.nn-onboard-starter-set h4{margin:0 0 9px;font-size:13px}.nn-onboard-starter-set>div{display:flex;gap:7px;flex-wrap:wrap}.nn-onboard-starter-chip{border:1px solid var(--accent);border-radius:8px;padding:6px 9px;font-size:11px;color:var(--text-main)}",.nn-onboard-flow article b{font-size:10px;letter-spacing:.12em;color:var(--accent)}.nn-onboard-flow h4{font-size:14px;margin:8px 0 6px}",
 ".nn-onboard-flow p,.nn-onboard-demo-card p{font-size:11px;line-height:1.55;color:var(--text-muted);margin:0 0 10px}.nn-onboard-flow-tools{display:flex;gap:5px;flex-wrap:wrap}.nn-onboard-flow-tools button{border:1px solid var(--glass-border);border-radius:7px;background:transparent;color:var(--text-main);padding:6px 8px;font-size:10px;cursor:pointer}",
 ".nn-onboard-demo-badge{font-size:10px;font-weight:800;color:var(--accent);letter-spacing:.13em}.nn-onboard-demo-card h4{font-size:20px;margin:9px 0}.nn-onboard-demo-points{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 17px}.nn-onboard-demo-points span{border:1px solid var(--glass-border);border-radius:24px;padding:5px 8px;font-size:10px;color:var(--text-muted)}.nn-onboard-error{font-size:11px;color:var(--danger,#e66);margin-top:10px}",
 ".nn-catalogue-dialog{padding:26px;width:min(100%,920px)}.nn-catalogue-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.nn-catalogue-head h3{font-size:25px;margin:0;letter-spacing:-.035em}.nn-catalogue-head p{font-size:12px;line-height:1.5;color:var(--text-muted);margin:6px 0 16px}",
@@ -113,19 +114,9 @@ export function createOnboarding({
     return '<div class="nn-onboard-theme-grid">'+themes.map(t=>'<button type="button" class="nn-onboard-theme" data-theme="'+esc(t.id)+'" aria-pressed="'+(t.id===themeId)+'"><span class="nn-onboard-swatches">'+(t.swatches?.[mode]||t.swatches?.dark||[]).map(c=>'<i style="background:'+esc(c)+'"></i>').join("")+'</span><span class="nn-onboard-copy"><strong>'+esc(t.name)+'</strong><small>'+esc(t.desc||"")+'</small></span></button>').join("")+'</div><div class="nn-onboard-mode" role="group" aria-label="Surface brightness"><button type="button" data-mode="dark" aria-pressed="'+(mode==="dark")+'">Dark surface</button><button type="button" data-mode="light" aria-pressed="'+(mode==="light")+'">Light surface</button></div><p class="nn-onboard-note">You can change these settings later in Appearance. Palette and surface choices are kept on this device; they do not alter your learning data.</p>';
   }
   function toolPicker(){
-    const pathCards=Object.entries(LEARNER_PATHS).map(([id,path])=>'<button type="button" class="nn-onboard-path" data-persona="'+esc(id)+'" aria-pressed="'+(learnerPath===id)+'"><strong>'+esc(path.title)+'</strong><span>'+esc(path.summary)+'</span><small>Suggested starting tools: '+esc(path.tools.map(tool=>toolDefinitions[tool]?.name||tool).join(", "))+'</small></button>').join("");
-    const groups=[
-      {title:"Study and practise",note:"Retrieve knowledge and test yourself with real questions.",ids:["memory","exam","tracker"]},
-      {title:"Plan and organise",note:"Keep commitments, sessions and thoughts in order.",ids:["tasks","scheduler","timer","journal"]},
-      {title:"Explore and connect",note:"Additional and more specialised tools for working with information and relationships.",ids:["analysis","mindmap","scraper","observatory"]}
-    ];
-    return '<section class="nn-onboard-path-picker"><div class="nn-onboard-path-grid">'+pathCards+'</div><p class="nn-onboard-note">These are starting approaches, not separate editions. Every tool and the full learning engine remain available in every workspace; this only suggests what to pin and what to explore first.</p></section>'+groups.map(group=>{
-      const cards=group.ids.filter(id=>toolDefinitions[id]).map(id=>{
-        const t=toolDefinitions[id];
-        return '<button type="button" class="nn-onboard-tool" data-select="'+esc(id)+'" aria-pressed="'+selected.has(id)+'"><span class="nn-onboard-tool-icon"><i class="'+esc(t.icon||"fa-solid fa-cube")+'" aria-hidden="true"></i></span><span class="nn-onboard-copy"><strong>'+esc(t.name||id)+'</strong><small>'+esc(t.desc||"")+'</small></span></button>';
-      }).join("");
-      return '<section class="nn-onboard-tool-group"><h4>'+esc(group.title)+'</h4><p>'+esc(group.note)+'</p><div class="nn-onboard-tool-grid">'+cards+'</div></section>';
-    }).join("")+'<p class="nn-onboard-note">Start with a few tools you expect to use. You can pin more later, and everything remains available in Browse all tools. Leaving the sidebar empty is also fine.</p>';
+    const pathCards=Object.entries(LEARNER_PATHS).map(([id,path])=>'<button type="button" class="nn-onboard-path" data-persona="'+esc(id)+'" aria-pressed="'+(learnerPath===id)+'"><strong>'+esc(path.title)+'</strong><span>'+esc(path.summary)+'</span><small>Suggested pins: '+esc(path.tools.map(tool=>toolDefinitions[tool]?.name||tool).join(", "))+'</small></button>').join("");
+    const pins=[...selected].filter(id=>toolDefinitions[id]).map(id=>'<span class="nn-onboard-starter-chip">'+esc(toolDefinitions[id].name||id)+'</span>').join("");
+    return '<section class="nn-onboard-path-picker"><div class="nn-onboard-path-grid">'+pathCards+'</div><p class="nn-onboard-note">Choose the approach that best describes your work. These paths suggest a small set of starting pins; they never restrict tools or engine capabilities.</p></section><section class="nn-onboard-starter-set"><h4>Starting pins</h4><div>'+(pins||'<span class="nn-onboard-note">No tools pinned yet.</span>')+'</div><p class="nn-onboard-note">Start with the tools you need now. Browse all tools remains available for everything else, and you can change your pins at any time.</p></section>';
   }
   function workflow(){
     const path=LEARNER_PATHS[learnerPath]||LEARNER_PATHS.foundations;
