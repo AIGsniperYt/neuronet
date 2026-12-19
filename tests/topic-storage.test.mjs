@@ -42,6 +42,17 @@ test("topic names are unique within a subject and subject endpoints are validate
   await assert.rejects(db.saveTopic({ id: "topic-3", subjectId: "missing", title: "Transport" }), /existing subject/);
 });
 
+test("a Topic cannot be reassigned to another subject outside a subject merge", async () => {
+  const source = (await db.getAllSubjects())[0];
+  const target = await db.addSubject({ name: "Topic ownership target", level: "A-level" });
+  const topic = await db.saveTopic({ id: "owned-topic", subjectId: source.id, title: "Cell division" });
+  await assert.rejects(
+    db.saveTopic({ ...topic, subjectId: target.id }),
+    /cannot change subject ownership directly/
+  );
+  assert.equal((await db.getAllTopics()).find((row) => row.id === topic.id).subjectId, source.id);
+});
+
 test("Memory cards persist Topic associations and reject missing or cross-subject Topics", async () => {
   const subject = (await db.getAllSubjects())[0];
   const otherSubject = await db.addSubject({ name: "Physics", level: "A-level" });
