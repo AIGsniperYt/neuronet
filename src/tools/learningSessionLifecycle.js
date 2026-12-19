@@ -466,6 +466,7 @@ export function stopLearningSession(session, {
   const timestamp = finiteTime(now, Date.now());
   let futureObligations = session.futureObligations.slice();
   for (const item of session.items) {
+    if (item.activity === "topic") continue;
     let reason = null;
     if (item.firstPass === null) {
       reason = "first-pass-not-completed";
