@@ -30,6 +30,12 @@ export function assertCurrentDataset(payload) {
     );
   }
 
+  for (const retiredKey of ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"]) {
+    if (Object.prototype.hasOwnProperty.call(payload, retiredKey)) {
+      throw new Error(`Invalid NeuroNet export: "${retiredKey}" is a retired collection and is not accepted by schema ${SCHEMA_VERSION}.`);
+    }
+  }
+
   const dataset = { ...payload };
   for (const key of COLLECTIONS) {
     if (payload[key] !== undefined && !Array.isArray(payload[key])) {
