@@ -154,11 +154,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/onboarding.js` | added | 236 | 0 | available | **SIMPLIFY** — removed unreachable per-tool selection handler and orphan styles on audit branch; see Batch A. |
 | `src/schema.js` | modified | 8 | 2 | available | PENDING |
 | `src/sync.js` | modified | 19 | 5 | available | PENDING |
-| `src/systemMessages.js` | added | 548 | 0 | available | PENDING |
+| `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
 | `src/tools/assessmentModel.js` | added | 128 | 0 | available | PENDING |
 | `src/tools/assessmentPriorityPolicy.js` | added | 103 | 0 | available | PENDING |
-| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — question timing and exact-item activity estimates have distinct callers; moved misplaced hierarchy JSDoc on audit branch. |
-| `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | PENDING |
+| `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler for question-time estimates, and by Scheduler for repeated exact-item Analysis duration estimates; JSDoc corrected on audit branch. |
+| `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; test suite covers its contract. |
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
 | `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
@@ -217,11 +217,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_revision_history.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_source_watermark.py` | added | 0 | 0 | omitted | PENDING |
-| `tests/browser/system_messages.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/system_messages.py` | added | 0 | 0 | omitted | **KEEP** — verifies actionable Topic guidance, persistent dismissal, pause/resume, auto-expiry, disable/enable, safe text rendering and bounded stack; 278 lines fetched. |
 | `tests/browser/tasks_checklist.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/tracker_question_analytics.py` | added | 0 | 0 | omitted | PENDING |
-| `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — distinct tests for due, completed, skipped, future, past, malformed and duplicate commitment occurrences; 155 lines fetched. |
 | `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
@@ -271,7 +271,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | PENDING |
 | `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | PENDING |
 | `tests/sync-recovery.test.mjs` | modified | 64 | 0 | available | PENDING |
-| `tests/systemMessages.mjs` | added | 76 | 0 | available | PENDING |
+| `tests/systemMessages.mjs` | added | 76 | 0 | available | **KEEP** — pure message validation, priority, cooldown and rate-limit tests; browser integration is in `tests/browser/system_messages.py`. |
 | `tests/task-checklist-storage.test.mjs` | added | 454 | 0 | available | PENDING |
 | `tests/task-suggestion-response-storage.test.mjs` | added | 168 | 0 | available | PENDING |
 | `tests/taskChecklistModel.mjs` | added | 271 | 0 | available | PENDING |
@@ -333,3 +333,13 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - The claim that system guidance is useful must be validated against actual callers and user experience; a large controller is not justified by policy tests alone.
 - Check whether the onboarding wizard's persona/tool selection wording accurately describes the control the learner actually receives.
 - Inspect `src/main.js` call sites that construct/publish system messages and the demo/scratch scope transitions before final verdict.
+
+
+## Batch B — contextual guidance, obligations and timing call graph (reviewed 2026-12-19T22:48:09.535Z)
+
+- Release head at batch start: `81fa61056a7b6a061b208843f753bc278edaba21`; aggregate PR totals: 149 files, +45547 / -564. Audit head before batch: `0daa7d87193c1d67fc82574218a2f61633e8f75b`.
+- `src/main.js` constructs the guidance controller once on DOMContentLoaded (around line 3675), exposes it for browser integration, and triggers one evidence-based Scheduler Topic starter message when the selected workspace has subjects but no active Topic. The message action scrolls to and focuses the relevant Topic field.
+- `tests/browser/system_messages.py` is substantial integration coverage, not just a smoke check: it tests Scheduler guidance and action focus, workspace-persistent dismissal, pause/resume, pause auto-expiry under a controlled timer, disable/enable, plain-text rendering, max-four stack, priority eviction and stable-ID refresh. This supports KEEP for the controller; its 549-line size is not automatically bloat when its behaviours are actually called and verified.
+- `src/tools/attemptTimingPolicy.js` is not orphaned: `src/tools/examQuestionTool.js` imports `estimateQuestionDurationMs` for the question practice queue, while `src/tools/schedulerTool.js` imports that estimator and `estimateMemoryActivityDurations`. Scheduler calls the question estimator in its question-duration pipeline and analysis-duration estimates in two planning paths. The policy bridges actual evidence to estimated workload.
+- `src/tools/commitmentWorkloadPolicy.js` is imported by `schedulerTool.js`; the shared seven-day lookahead is used by availability horizon, recurring commitment projection, upcoming-commitment UI and session metadata. It deliberately leaves unknown duration/time unknown, so it does not duplicate Todo timed placement.
+- No runtime simplification is justified yet for the system-message controller, timing estimator, or commitment projector. Keep their behaviours while checking parameter semantics and tests; do not merge modules solely to reduce file count.
