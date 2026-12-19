@@ -13,8 +13,8 @@ export const LEARNER_PATHS={
  efficiency:{
   title:"Work efficiently and offload the admin",
   summary:"Connect your workload, evidence and revision so less mental effort goes into managing the system.",
-  guidance:"Use Tasks and Scheduler to hold the plan, Memory and Exam Questions to generate learning evidence, and Tracker/Error Log to see where effort is paying off or marks are being lost. Inspect and override decisions whenever needed.",
-  tools:["tasks","memory","exam","scheduler","tracker"],
+  guidance:"Use Tasks and Scheduler to hold the plan, and Memory and Exam Questions to generate learning evidence. Tracker and Error Log remain available in the catalogue for deeper analysis. Inspect and override decisions whenever needed.",
+  tools:["tasks","memory","exam","scheduler"],
   firstAction:"Capture your current commitments, then inspect what Scheduler proposes and why."
  },
  research:{
@@ -232,5 +232,5 @@ export function createOnboarding({
     interfaceTour.mount();
     if(!document.getElementById("nnOnboardingStyles")){const s=document.createElement("style");s.id="nnOnboardingStyles";s.textContent=CSS;document.head.appendChild(s);}
   }
-  return {mount,open,openForFreshWorkspace,openCatalogue,closeCatalogue,setDemoMode,openTour:()=>interfaceTour.open({force:true}),getTourState:interfaceTour.getState,getState:state};
+  return {mount,open,openForFreshWorkspace,openCatalogue,closeCatalogue,setDemoMode,openTour:({returnFocus=null}={})=>interfaceTour.open({force:true,returnFocus}),getTourState:interfaceTour.getState,getState:state};
 }
