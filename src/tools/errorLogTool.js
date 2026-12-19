@@ -71,6 +71,8 @@ export async function initErrorLogTool(deps = {}) {
     el.category.value = categoryValue;
   }
 
+  function render() { renderList(); }
+
   function renderList() {
     const entries = filteredEntries();
     if (state.selectedId && !entries.some((entry) => entry.id === state.selectedId)) state.selectedId = null;
