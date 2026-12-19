@@ -155,6 +155,7 @@ export async function initErrorLogTool(deps = {}) {
             tool: "memory",
             ...(entry.targetKind === "card" ? { cardId: entry.targetId } : {}),
             ...(entry.targetKind === "analysis" ? { analysisId: entry.targetId } : {}),
+            ...(entry.targetKind === "quote" ? { quoteId: entry.targetId } : {}),
             subject: entry.subjectLabel,
             sessionId: entry.sessionId
           };

@@ -88,7 +88,7 @@ export async function initMemoryTool(deps, context = {}) {
     deleteHeap
   } = deps;
 
-  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
+  const { subject: contextSubject, cardId: contextCardId, analysisId: contextAnalysisId, quoteId: contextQuoteId, heapId: contextHeapId, sessionId: contextSessionId, createDeck, quickAdd } = context;
 
   const SIDEBAR_MODES = {
     FOCUS: "focus",
@@ -744,6 +744,16 @@ export async function initMemoryTool(deps, context = {}) {
         } else if (state.currentSubject && !contextSessionId) {
           state.currentMode = "analysis-learning";
           await loadFlashcards();
+        }
+      } else if (contextQuoteId) {
+        const quote = await getQuote(contextQuoteId).catch(() => null);
+        if (quote) {
+          state.currentSubject = quote.subject || contextSubject || "";
+          state.currentSubjectId = quote.subjectId || state.currentSubjectId;
+          clearDeckScope();
+          state.currentMode = "quote-learning";
+          state.view = "study";
+          await loadFlashcards({ focusCardId: contextQuoteId });
         }
       } else if (contextCardId) {
         const card = await getCard(contextCardId).catch(() => null);
@@ -2131,7 +2141,7 @@ export async function initMemoryTool(deps, context = {}) {
       await buildCardLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "quote-learning") {
-      await buildQuoteLearningQueue();
+      await buildQuoteLearningQueue(focusCardId);
       drawNextCardFromHeap();
     } else if (state.currentMode === "analysis-learning") {
       await buildAnalysisLearningQueue(focusCardId);
@@ -3301,7 +3311,7 @@ export async function initMemoryTool(deps, context = {}) {
   // Quotes are optional knowledge, not the study unit. This mode is a plain
   // recall pass over the deck's linked quotes; it never reads or writes the
   // legacy cue pair.
-  async function buildQuoteLearningQueue() {
+  async function buildQuoteLearningQueue(focusQuoteId = null) {
     const nowMs = Date.now();
     const [allQuotes, allSources] = await Promise.all([
       getQuotesForSubject(state.currentSubject),
@@ -3342,7 +3352,7 @@ export async function initMemoryTool(deps, context = {}) {
       filteredCards = cards.filter((card) => passesFilter(card, state.sessionFilter));
     }
 
-    enqueueLearningCards(filteredCards, nowMs);
+    enqueueLearningCards(filteredCards, nowMs, focusQuoteId);
   }
 
   async function buildAnalysisLearningQueue(focusAnalysisId = null) {
