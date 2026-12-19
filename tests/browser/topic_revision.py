@@ -73,6 +73,7 @@ async def test_topic_revision_workflow(browser, base_url):
           .filter(session => session.items?.some(item => item.activity === "topic"))"""
     )
     assert unslotted_topic_sessions == [], unslotted_topic_sessions
+    await page.wait_for_function("() => document.querySelector('#schedulerBuild') && !document.querySelector('#schedulerBuild').disabled", timeout=15_000)
     # Cross-subject suggestions must remain useful even with no management
     # subject selected, as they live on the default control-room overview.
     await page.locator("#schedulerSubject").select_option("")
