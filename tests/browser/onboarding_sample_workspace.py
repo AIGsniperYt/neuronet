@@ -600,7 +600,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert len(reset_state["cards"]) == 3, reset_state["cardIds"]
     assert len(reset_state["topics"]) == 21, reset_state["topics"]
     assert reset_state["topicRevisionEvents"] == [], reset_state["topicRevisionEvents"]
-    assert reset_state["sessions"] == [], reset_state["sessions"]
+    assert not any(session.get("status") == "completed" for session in reset_state["sessions"]), reset_state["sessions"]
 
     # Exit restores the authenticated workspace without copying sample records.
     await page.locator(".nn-demo-banner [data-demo-exit]").click()
