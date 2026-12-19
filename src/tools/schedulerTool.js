@@ -3846,6 +3846,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (session.context?.subjectId) {
       state.selectedSubjectId = session.context.subjectId;
       if (el.subject) el.subject.value = state.selectedSubjectId;
+      renderTopicScopeSelector([]);
     }
     if (start && session.status === "ready") {
       session = startLearningSession(session);
