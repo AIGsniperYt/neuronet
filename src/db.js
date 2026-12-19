@@ -6419,7 +6419,7 @@ function normalizeLearningSessionRecord(record) {
     }
     if (itemIds.has(item.id)) throw new TypeError("Duplicate learning-session item ID: " + item.id);
     itemIds.add(item.id);
-    if (!["memory", "exam-question"].includes(item.activity)) {
+    if (!["memory", "exam-question", "topic"].includes(item.activity)) {
       throw new TypeError("Unsupported learning-session activity: " + item.activity);
     }
     if (!Number.isFinite(Number(item.estimatedDurationMs)) || Number(item.estimatedDurationMs) <= 0) {
