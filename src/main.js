@@ -1,6 +1,7 @@
 import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllLearningTargets, getLearningTarget, getAllPracticeTargetLinks, getAllLearningTargetPrerequisites, saveLearningTargetPrerequisite, deleteLearningTargetPrerequisite, getPracticeTargetLinksForTarget, getPracticeTargetLinksForItem, getPracticeTargetsForItem, getPracticeTargetLinksForExamQuestion, getLearningTargetEvidenceProjection, getLearningTargetLifecycleProjection, saveLearningTarget, savePracticeTargetLink, deleteLearningTarget, deletePracticeTargetLink, replaceLearningTargetData, clearLearningTargetData, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
 import { createOnboarding } from "./onboarding.js";
+import { createSystemMessages } from "./systemMessages.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
 import { initAnalysisToolV2 } from "./tools/analysisTool.js";
@@ -76,6 +77,7 @@ window.__neuronetTimerStore = timerStore;
 
 // The sidebar layout is a device preference shared by the shell and the timer.
 let sidebarModeController = null;
+let systemMessages = null;
 
 // A completed timer answers with a pulse across the neural background, so the
 // app feels like it noticed. Decorative only: respect reduced-motion and the
@@ -870,6 +872,7 @@ function startGoogleLogin() {
 }
 
 function setActiveTool(toolName) {
+  systemMessages?.syncScope();
   const wrappers = document.querySelectorAll(".tool-btn-wrapper");
   wrappers.forEach(w => w.classList.remove("active"));
   const activeWrapper = document.querySelector(`.tool-btn-wrapper[data-tool="${toolName}"]`);
@@ -3552,6 +3555,70 @@ document.addEventListener("DOMContentLoaded", async () => {
   installDiag();
   toolContainer = document.getElementById("toolContainer");
   setProfileUI(null);
+
+  systemMessages = createSystemMessages({
+    root: document.getElementById("nnSystemMessageRoot"),
+    getScope: () => getCurrentDBName()
+  });
+  window.neuronetSystemMessages = systemMessages;
+
+  // This is a concrete, observable onboarding moment: a learner has opened
+  // Scheduler, has a subject, but has not yet created a Topic. It does not
+  // infer motivation or interrupt ordinary pauses.
+  document.addEventListener("neuronet-tool-changed", async (event) => {
+    if (event.detail?.tool !== "scheduler" || !systemMessages) return;
+    try {
+      const [subjects, topics] = await Promise.all([getAllSubjects(), getAllTopics()]);
+      if (!subjects.length) return;
+
+      const requestedSubjectId = currentSubjectId || null;
+      const subject = requestedSubjectId
+        ? subjects.find((record) => record.id === requestedSubjectId) || null
+        : subjects.length === 1 ? subjects[0] : null;
+      const activeTopics = topics.filter((topic) =>
+        topic.status !== "archived" &&
+        (!subject || topic.subjectId === subject.id) &&
+        (subject || !requestedSubjectId)
+      );
+      if (activeTopics.length) return;
+      if (!subject && topics.some((topic) => topic.status !== "archived")) return;
+
+      const subjectLabel = subject?.name || "";
+      systemMessages.publish({
+        id: "scheduler-topic-starter-v1:" + (subject?.id || "workspace"),
+        source: "scheduler",
+        sourceLabel: "Scheduler",
+        kind: "guidance",
+        priority: 2,
+        title: "Start with a topic",
+        body: subject
+          ? "There are no active Topics for " + subjectLabel + " yet. Add one here, then record revision even when you studied away from NeuroNet."
+          : "Scheduler can suggest revision work before you add flashcards or exam questions. Choose a subject and add a Topic, then record revision even when you studied elsewhere.",
+        reason: subject
+          ? "This subject has no active Topics yet, so there is no topic revision history to use for its rolling recommendations."
+          : "Your workspace has subjects but no active Topics. Topic revision can be recorded independently of Memory cards and Exam Questions.",
+        cooldownMs: 24 * 60 * 60 * 1000,
+        ttlMs: 30_000,
+        action: {
+          label: subject ? "Add your first topic" : "Choose a subject",
+          onClick: () => {
+            const panel = document.getElementById("schedulerTopicsPanel");
+            const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+            panel?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+            const subjectSelect = document.getElementById("schedulerSubject");
+            const titleInput = document.getElementById("schedulerTopicTitle");
+            if (subject && subjectSelect && subjectSelect.value !== subject.id) {
+              subjectSelect.value = subject.id;
+              subjectSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            (subject ? titleInput : subjectSelect)?.focus({ preventScroll: true });
+          }
+        }
+      });
+    } catch (error) {
+      console.warn("[SYSTEM MESSAGES] Scheduler topic guidance was not evaluated:", error);
+    }
+  });
 
   sidebarModeController = initSidebarMode({ storage: window.localStorage });
   window.__neuronetSidebarMode = sidebarModeController;
