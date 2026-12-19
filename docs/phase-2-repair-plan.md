@@ -147,6 +147,32 @@ For each repair, record:
 
 A green unit suite alone does not close a user-visible issue. Where browser/manual testing is unavailable, say so explicitly and leave the relevant acceptance item open.
 
+## Initial forensic findings (baseline `460395cf4895b6aa7103bf933ec25fe2d13c0340`)
+
+These are confirmed source/data observations, not inferred fixes:
+
+- `src/onboarding.js` implements a four-step setup wizard (appearance, path/tool selection, static learning-loop explanation, optional demo). It does **not** implement an interactive workspace tour. The static step links to tools but does not point out live interface controls.
+- The starter pins are hard-coded as Tasks, Memory, Exam Questions and Scheduler, while each persona preselects a much larger, inconsistent set. The tool catalogue remains available to all paths. The starter selection therefore needs simplification and a clear rationale, not capability restrictions.
+- `src/main.js` currently seeds the onboarding demo with one Biology subject, three Memory cards, one task and one exam question. It creates no Topics. The separate imported `demo-data.json` is a different, broad dataset (12 subjects, 112 nodes, 14 cards) dominated by Macbeth/English and other unrelated records; do not confuse that import with the isolated onboarding demo.
+- `src/tools/schedulerTool.js` loads Topics and renders recommendations, but `buildPlan()` selects a single subject and builds candidates from due Memory cards, Analysis nodes, exam questions and obligations. Topic recommendations are not candidate items in the timed planner. The default availability has no declared weekly windows, so the current engine explicitly refuses to infer clock-time slots. The existing UI shows this distinction in a technically accurate but user-hostile way.
+- `tools/scheduler.html` places Topic recommendations and saved sessions side by side, then hides the focused planner and the availability/assessment controls in disclosures. There is no primary Today agenda or calendar/week view for Topic sessions.
+- Memory review opens a dynamically generated `<dialog>` up to 560px wide with seven full-text checkbox rows, a description textarea and a second submit action after the learner has already graded the card. This is the intrusive interaction the user reported.
+- Exam Question attempt entry repeats the seven full labels beside every question part, producing a large repeated form. The stored reason codes are the same K/C/M/A/P/Q/T contract.
+- `index.html` places “Try as a new learner” directly in the always-used profile dropdown. `src/main.js` wires it to the scratch-workspace lifecycle; relocation must preserve this handler and lifecycle.
+- Scratch preview and sample demo are separate workspace mechanisms. Their isolation/reset/return behaviour is already covered by browser tests and must be preserved while first-use guidance is added.
+
+### Current repair state
+
+- [x] Durable Phase 2 plan created and committed.
+- [x] PR #86 re-fetched; initial baseline recorded.
+- [x] Root causes identified for the missing Scheduler output and intrusive Memory error prompt.
+- [ ] Guided tour implementation and tests.
+- [ ] Minimal persona-specific starter pins.
+- [ ] Compact shared error-code interaction across Memory and Exam Questions.
+- [ ] Topic-first Scheduler plan and curated AS demo curriculum.
+- [ ] Playground entry-point relocation.
+- [ ] Exact-head browser/CI verification and complete file audit.
+
 ## Progress ledger
 
 | Sequence | Status | Evidence / next action |
