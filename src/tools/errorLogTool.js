@@ -152,14 +152,13 @@ export async function initErrorLogTool(deps = {}) {
     });
     el.editor.querySelector("[data-open-source]").addEventListener("click", () => {
       const detail = entry.sourceKind === "exam-question"
-        ? { tool: "exam", questionId: entry.targetId, subjectId: entry.subjectId, sessionId: entry.sessionId }
+        ? { tool: "exam", questionId: entry.targetId, subjectId: entry.subjectId }
         : {
             tool: "memory",
             ...(entry.targetKind === "card" ? { cardId: entry.targetId } : {}),
             ...(entry.targetKind === "analysis" ? { analysisId: entry.targetId } : {}),
             ...(entry.targetKind === "quote" ? { quoteId: entry.targetId } : {}),
-            subject: entry.subjectLabel,
-            sessionId: entry.sessionId
+            subject: entry.subjectLabel
           };
       window.dispatchEvent(new CustomEvent("neuronet-open-tool", { detail }));
     });

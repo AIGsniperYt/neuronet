@@ -124,7 +124,7 @@ async def main():
             source = await page.evaluate("() => window.__openedErrorLogSource")
             assert source["tool"] == "memory", source
             assert source["cardId"] == "card-browser", source
-            assert source["sessionId"] == "memory-session-browser", source
+            assert "sessionId" not in source, source
 
             await page.locator("[data-delete-entry]").click()
             await expect(page.locator("#errorLogStatus")).to_contain_text("Entry deleted.")
