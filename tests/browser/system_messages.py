@@ -100,6 +100,48 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
     await status.get_by_role("button", name="Resume now").click()
     await expect(status).to_have_count(0)
 
+    # The paused banner must clear itself when the pause expires, without
+    # requiring a manual resume or another message to trigger a render.
+    pause_expiry = await page.evaluate("""async () => {
+      const { createSystemMessages } = await import("/src/systemMessages.js");
+      const root = document.createElement("div");
+      document.body.appendChild(root);
+      let clock = 1000;
+      let nextTimer = 1;
+      const timers = new Map();
+      const originalSetTimeout = globalThis.setTimeout;
+      const originalClearTimeout = globalThis.clearTimeout;
+      globalThis.setTimeout = (callback, delay) => {
+        const id = nextTimer++;
+        timers.set(id, { callback, delay });
+        return id;
+      };
+      globalThis.clearTimeout = id => timers.delete(id);
+      try {
+        const controller = createSystemMessages({
+          root,
+          getScope: () => "browser-pause-expiry",
+          storage: null,
+          now: () => clock
+        });
+        controller.pauseFor(60000);
+        const shownWhilePaused = root.textContent.includes("System guidance is paused.");
+        const timer = [...timers.values()][0];
+        clock += 60000;
+        timer.callback();
+        const clearedAutomatically = !root.textContent.includes("System guidance is paused.");
+        controller.destroy();
+        return { shownWhilePaused, clearedAutomatically, scheduledDelay: timer.delay };
+      } finally {
+        globalThis.setTimeout = originalSetTimeout;
+        globalThis.clearTimeout = originalClearTimeout;
+        root.remove();
+      }
+    }""")
+    assert pause_expiry["shownWhilePaused"] is True, pause_expiry
+    assert pause_expiry["clearedAutomatically"] is True, pause_expiry
+    assert pause_expiry["scheduledDelay"] == 60000, pause_expiry
+
     await page.evaluate(
         """() => window.neuronetSystemMessages.publish({
           id: "system-message-disable-control-test",
