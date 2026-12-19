@@ -175,15 +175,34 @@ These are confirmed source/data observations, not inferred fixes:
 - [ ] Playground entry-point relocation.
 - [ ] Exact-head browser/CI verification and complete file audit.
 
+## Phase 2 implementation log (2026-12-19)
+
+The following implementation work is now present on the PR #86 branch. It is **not yet closed** until exact-head CI and browser verification succeed.
+
+- **Onboarding:** added `src/interfaceTour.js`, a five-step, dismissible, replayable tour keyed to the active workspace database. It highlights the workspace navigation, catalogue, subject control, active tool area and profile/settings. It is offered after onboarding or on first entry to an existing workspace; scratch and sample workspaces keep independent tour state. The tour is non-modal and does not block tools.
+- **Starter pins:** foundations now starts with Tasks, Memory and Exam Questions; efficiency adds Scheduler and Tracker; research starts with Analysis, Mindmap, Journal and Tasks. The onboarding picker shows only that path's curated starter pins, lets the learner toggle them, and states that the full catalogue remains available. Tests were updated for these defaults.
+- **Playground:** moved “Try as a new learner” into an expandable “Advanced workspace actions” section and added a direct “Replay interface tour” entry. The summary click is prevented from closing the profile menu before the nested action can be used. A browser assertion now checks the nested placement and menu behaviour.
+- **Demo curriculum:** corrected the actual seed in `src/main.js`, not the legacy import file. The isolated sample now seeds Biology and Chemistry subjects, 9 Biology Topics and 12 Chemistry Topics, stable Topic IDs/descriptions, the existing three Biology Memory cards/task/question, and explicit sample-only Europe/London availability windows (weekdays 16:00–21:00, weekends 10:00–18:00). Seed marker advanced to v2 so stale sample databases are rebuilt.
+- **Topic planning:** added `topicSessionPlanningPolicy.js` with finite-budget, deduplicated, stable Topic session candidates. Scheduler now adds Topic sessions to today's plan and future-day horizon, renders Topic session content in its runner, and records completion as a Topic revision event without claiming mastery. Stopped unfinished Topic sessions are not misclassified as Memory future obligations. A lifecycle regression test and policy test were added.
+- **Scheduler presentation:** promoted subject, daily time budget and the plan action to the primary view. Added Today, Coming up and Not yet scheduled columns, plus a visible disclosure explaining the sample-only availability. The Scheduler automatically builds an initial plan when opened in a fresh sample workspace. Real workspaces do not receive fabricated availability or automatic plans.
+- **Error classification:** Memory's oversized mistake dialog is replaced with a compact, opaque, centred letter-only selector with optional expanded definitions and optional notes. Exam-question reason controls now show only the letter tags and one shared expandable definition table per attempt form. Existing K/C/M/A/P/Q/T meanings and stored codes are unchanged.
+
+### Verification state
+
+- Browser coverage was extended for first-use tour progression/dismissal, sample Topic seed/reset, Scheduler cold-start Topic sessions, and nested Playground placement.
+- `tests/topicSessionPlanningPolicy.mjs` was added to the zero-dependency test runner.
+- The latest exact-head CI run is pending at the time of this log. No browser pass or full release verification is claimed yet.
+- Remaining work: fix any CI/browser failures; inspect actual Scheduler output and time placement; verify all three learner paths, tour replay, error-code persistence, sample reset/isolation and real-account empty states; then complete the file-by-file logical/bloat audit.
+
 ## Progress ledger
 
 | Sequence | Status | Evidence / next action |
 |---|---|---|
 | Baseline | IN PROGRESS | PR #86 re-fetched at `460395cf4895b6aa7103bf933ec25fe2d13c0340`; revalidate before edits. |
-| Onboarding / starter tools | NOT STARTED | Trace implementation and tests; then repair guided tour and starter pins. |
-| Compact error classification | NOT STARTED | Trace review entry points and existing modal; preserve seven-code contract. |
-| Scheduler | NOT STARTED | Trace model → candidate → placement → session → UI before designing implementation. |
-| Playground relocation | NOT STARTED | Preserve scratch lifecycle and isolation tests. |
+| Onboarding / starter tools | IMPLEMENTED — VERIFY | Guided tour and curated pins are in place; exact-head browser journey pending. |
+| Compact error classification | IMPLEMENTED — VERIFY | Memory and Exam Question selectors are compact; persistence/browser verification pending. |
+| Scheduler | IMPLEMENTED — VERIFY | Topic sessions, sample availability, primary agenda and cold-start build are in place; planner/browser verification pending. |
+| Playground relocation | IMPLEMENTED — VERIFY | Preview is nested under advanced actions; browser isolation and menu test pending. |
 | Logical/bloat audit | NOT STARTED | Reconcile all 145 changed files with release audit. |
 | Release decision | BLOCKED | Requires all critical acceptance items and explicit user authorisation. |
 
