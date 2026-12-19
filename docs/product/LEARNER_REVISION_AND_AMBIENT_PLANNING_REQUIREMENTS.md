@@ -84,6 +84,7 @@ The current implementation includes:
 - Optional, multiple canonical Topic associations on Memory cards through the existing deck-builder and Quick Add flows.
 - Canonical Topic associations on Exam Questions at both question and individual-part level.
 - Immutable Topic-association snapshots in Memory review evidence and Exam Question attempt evidence. Editing a card or question later does not rewrite the historical association for an earlier attempt.
+- **Known association gap:** direct Topic selectors currently cover Memory cards and Exam Questions/parts. Reviewable Memory analyses and quotes do not yet have equivalent Topic associations or Topic evidence attribution. Analysis candidates therefore do not contribute to Topic coverage balancing. Their original content remains intact, but retired target-link records are not migrated; this needs a deliberate Topic-native capture workflow rather than reviving the old link graph.
 - Topic evidence summaries that keep Memory retrievals, Exam attempts and learner-reported revision events separate. These are activity counts and source-specific observations, not a universal Topic mastery score.
 - Mixed-session Topic coverage balancing using direct Topic associations, without requiring a separate target/link graph.
 - Topic-only assessment mapping and Topic-based assessment urgency. Assessment records persist `topicIds`; there is no parallel target-ID mapping.
