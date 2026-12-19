@@ -516,7 +516,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     reason_letters = await first_part_row.locator(".eq-lost-reason-pill span").all_inner_texts()
     assert [letter.strip() for letter in reason_letters] == list("KCMAPQT"), reason_letters
     assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await page.locator("#eqAttemptForm .eq-lost-reason-explainer").inner_text()
-    await reason_code_inputs.first.check()
+    await first_part_row.locator(".eq-lost-reason-pill").first.click()
+    assert await reason_code_inputs.first.is_checked()
     await page.locator("#eqAttemptForm .eq-lost-reason-help summary").click()
     await expect(page.locator("#eqAttemptForm .eq-lost-reason-help table tbody tr")).to_have_count(7)
     await page.locator('#eqAttemptForm button[type="submit"]').click()
