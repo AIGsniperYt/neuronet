@@ -879,7 +879,10 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
               <small>How sure did you feel when you finished answering? Record it before checking the mark scheme where possible; leave it unrecorded rather than guess.</small>
             </label>
           </div>
-          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks and lost-mark diagnosis</h4><p>Select the reason(s) that best explain marks lost. Add a short note only when the preset codes need clarification.</p>' + parts.map((part, index) =>
+          ${parts.length ? '<div class="eq-attempt-parts"><h4>Optional part marks and lost-mark diagnosis</h4><p>Select the reason(s) that best explain marks lost. Add a short note only when the preset codes need clarification.</p>' +
+            '<details class="eq-lost-reason-help"><summary>Show error-code definitions</summary><p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p><table><tbody>' +
+              Object.entries(LOST_MARK_REASON_CODES).map(([code,label]) => '<tr><th scope="row">' + code + '</th><td>' + esc(label) + '</td></tr>').join("") +
+            '</tbody></table></details>' + parts.map((part, index) =>
             '<div class="eq-part-mark-row">' +
               '<span>' + esc(part.label || "Part " + (index + 1)) + (part.marks == null ? "" : " / " + esc(part.marks)) + '</span>' +
               '<input type="number" step="0.5" min="0" max="' + (part.marks == null ? "" : esc(part.marks)) + '" data-attempt-part="' + esc(part.id) + '" placeholder="Awarded" ' + (part.marks == null ? "disabled" : "") + '>' +
@@ -888,9 +891,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
                   '<label class="eq-lost-reason-pill"><input type="checkbox" data-attempt-reason-code="' + esc(part.id) + '" value="' + code + '" aria-label="' + esc(LOST_MARK_REASON_CODES[code]) + '"><span><strong>' + code + '</strong></span></label>'
                 ).join("") +
               '</div>' +
-              '<details class="eq-lost-reason-help"><summary>Show error-code definitions</summary><p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p><table><tbody>' +
-                Object.entries(LOST_MARK_REASON_CODES).map(([code,label]) => '<tr><th scope="row">' + code + '</th><td>' + esc(label) + '</td></tr>').join("") +
-              '</tbody></table></details>' +
+
               '<input type="text" data-attempt-reason-note="' + esc(part.id) + '" placeholder="Additional detail (optional)" aria-label="Additional lost-mark detail for ' + esc(part.label || "part " + (index + 1)) + '">' +
             '</div>'
           ).join("") + "</div>" : ""}
