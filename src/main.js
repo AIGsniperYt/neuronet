@@ -3922,7 +3922,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   document.querySelector(".workspace-advanced-actions summary")?.addEventListener("click",(event)=>event.stopPropagation());
   document.getElementById("workspaceTourBtn")?.addEventListener("click",(event)=>{
-    event.stopPropagation();setProfileDropdown(false);onboardingController.openTour();
+    event.stopPropagation();setProfileDropdown(false);onboardingController.openTour({returnFocus:document.getElementById("sidebarProfile")});
   });
   document.getElementById("workspacePreviewBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
