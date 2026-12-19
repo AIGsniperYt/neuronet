@@ -1,0 +1,84 @@
+// Topic work is planned as explicit, finite learning sessions. Durations are
+// workload estimates, not claims about how long mastery takes.
+export const TOPIC_SESSION_PLANNING_POLICY_VERSION = 1;
+export const DEFAULT_TOPIC_SESSION_TARGET_MS = 15 * 60 * 1000;
+export const MIN_TOPIC_SESSION_MS = 5 * 60 * 1000;
+
+export function buildTopicStudySessions({
+  recommendations = [],
+  existingItemIds = [],
+  availableMs = 0,
+  sessionTargetMs = DEFAULT_TOPIC_SESSION_TARGET_MS,
+  startSessionIndex = 0
+} = {}) {
+  if (!Array.isArray(recommendations)) throw new TypeError("Topic recommendations must be an array.");
+  const budget = Number(availableMs);
+  const target = Number(sessionTargetMs);
+  const start = Number(startSessionIndex);
+  if (!Number.isFinite(budget) || budget < 0) throw new RangeError("Topic session budget must be non-negative.");
+  if (!Number.isFinite(target) || target <= 0) throw new RangeError("Topic session target must be positive.");
+  if (!Number.isSafeInteger(start) || start < 0) throw new RangeError("Topic session index must be a non-negative integer.");
+  const excluded = new Set((existingItemIds || []).map((value) => String(value || "")));
+  const seen = new Set();
+  const candidates = [];
+  for (const recommendation of recommendations) {
+    const topic = recommendation?.topic || recommendation;
+    const topicId = String(recommendation?.topicId || topic?.id || "").trim();
+    if (!topicId) continue;
+    const itemId = "topic:" + topicId;
+    if (excluded.has(itemId) || seen.has(topicId)) continue;
+    seen.add(topicId);
+    candidates.push({ recommendation, topic, topicId, itemId });
+  }
+  let remainingMs = budget;
+  let allocatedMs = 0;
+  const sessions = [];
+  for (const candidate of candidates) {
+    if (remainingMs < MIN_TOPIC_SESSION_MS) break;
+    const durationMs = Math.min(target, remainingMs);
+    const topic = candidate.topic;
+    const recommendation = candidate.recommendation;
+    const score = Number.isFinite(Number(recommendation.score)) ? Number(recommendation.score) : 0;
+    const reason = String(recommendation.reason || "Topic has not yet been recorded as revised.");
+    const item = {
+      id: candidate.itemId,
+      targetId: candidate.topicId,
+      activity: "topic",
+      kind: "topic",
+      estimatedDurationMs: durationMs,
+      priorityScore: score,
+      nativePriorityScore: score,
+      selectionReason: reason,
+      topicTitle: String(topic.title || topic.name || "Topic"),
+      decisionInputs: {
+        policyVersion: TOPIC_SESSION_PLANNING_POLICY_VERSION,
+        topicId: candidate.topicId,
+        priority: Number(topic.priority || 3),
+        weakness: topic.weakness === true,
+        revisionCount: Number(recommendation.summary?.revisionCount || 0),
+        lastRevisedAt: recommendation.summary?.lastRevisedAt ?? null,
+        durationBasis: "learner session target, capped by remaining daily workload budget",
+        estimatedDurationMs: durationMs
+      }
+    };
+    sessions.push({
+      index: start + sessions.length,
+      items: [item],
+      estimatedStudyMs: durationMs,
+      selectedWorkloadBand: "topic-revision",
+      sessionTargetMs: durationMs,
+      activityMode: "topic-revision"
+    });
+    remainingMs -= durationMs;
+    allocatedMs += durationMs;
+  }
+  const scheduledIds = new Set(sessions.map((session) => session.items[0].targetId));
+  return {
+    policyVersion: TOPIC_SESSION_PLANNING_POLICY_VERSION,
+    sessions,
+    allocatedMs,
+    remainingMs,
+    scheduledTopicIds: [...scheduledIds],
+    unscheduledTopicIds: candidates.filter((item) => !scheduledIds.has(item.topicId)).map((item) => item.topicId)
+  };
+}
