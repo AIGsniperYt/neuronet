@@ -45,11 +45,11 @@ export function createInterfaceTour({ getDatabaseName = () => "neuronet" } = {})
     clearTarget(); root.hidden = true; root.setAttribute("aria-hidden", "true"); writeState(status);
     if (restoreFocus?.isConnected) restoreFocus.focus(); restoreFocus = null;
   }
-  function open({ force = false } = {}) {
+  function open({ force = false, returnFocus = null } = {}) {
     const state = readState();
     if (!force && ["completed", "skipped"].includes(state?.status)) return false;
     if (!root.isConnected) document.body.appendChild(root);
-    restoreFocus = document.activeElement; index = 0; root.hidden = false; root.setAttribute("aria-hidden", "false"); render(); return true;
+    restoreFocus = returnFocus?.isConnected ? returnFocus : document.activeElement; index = 0; root.hidden = false; root.setAttribute("aria-hidden", "false"); render(); return true;
   }
   function maybeOpen() { return open({ force: false }); }
   root.addEventListener("click", (event) => {
