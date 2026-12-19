@@ -424,6 +424,68 @@ test("question bank and attempt history follow account workspace isolation", asy
   assert.equal((await db.getAllExamQuestionAttempts())[0].id, "account-attempt");
 });
 
+test("saving an exam attempt creates separate linked Error Log entries exactly once", async () => {
+  await db.clearExamQuestionData();
+  await db.clearErrorLogEntries();
+  const saved = await db.saveExamQuestion(question());
+  const evidence = createExamQuestionAttemptEvidence({
+    attemptId: "error-log-linked-attempt",
+    occurredAt: 9000,
+    sessionId: "error-log-linked-session",
+    questionId: saved.id,
+    questionVersion: saved.contentVersion,
+    mode: "topic-practice",
+    exposure: "previously-seen",
+    answeringTimeMs: 120000,
+    markingDwellMs: 15000,
+    confidence: 0.7,
+    awardedMarks: 0,
+    availableMarks: 3,
+    parts: [
+      {
+        partId: "a", awardedMarks: 0, availableMarks: 1,
+        topicIds: ["membranes"], lostMarkReasonCodes: ["K", "M"],
+        lostMarkReasonNote: "I could not recall the mechanism or calculate the units."
+      },
+      {
+        partId: "b", awardedMarks: 0, availableMarks: 2,
+        lostMarkReasonCodes: ["Q"], lostMarkReasonNote: "I missed what the question asked."
+      }
+    ],
+    markingStatus: "self-marked",
+    markingSource: "learner",
+    context: { subjectId: "biology", topicIds: ["membranes"] },
+    provenance: { questionSource: "uploaded-paper", markSchemeSource: "official-mark-scheme" }
+  });
+
+  const first = await db.persistExamQuestionAttempt(evidence);
+  assert.equal(first.duplicate, false);
+  const entries = await db.getAllErrorLogEntries();
+  assert.equal(entries.length, 3);
+  const knowledge = entries.find((entry) => entry.categoryCode === "K");
+  const calculation = entries.find((entry) => entry.categoryCode === "M");
+  const misread = entries.find((entry) => entry.categoryCode === "Q");
+  assert.ok(knowledge && calculation && misread);
+  assert.notEqual(knowledge.id, calculation.id);
+  assert.equal(knowledge.sourceAttemptId, evidence.id);
+  assert.equal(knowledge.sessionId, evidence.sessionId);
+  assert.equal(knowledge.targetId, saved.id);
+  assert.equal(knowledge.partLabel, "(a)");
+  assert.deepEqual(knowledge.topicIds, ["membranes"]);
+  assert.match(calculation.description, /calculate the units/);
+  assert.equal(misread.partLabel, "(b)");
+  assert.match(misread.description, /what the question asked/);
+  const errorOutbox = (await db.getSyncOutbox(200)).filter((row) =>
+    row.collection === "errorLogEntries" && row.recordId && row.type === "upsert"
+  );
+  assert.equal(errorOutbox.filter((row) => row.recordId.startsWith("exam-") && row.recordId.includes("error-log-linked-attempt")).length, 3);
+
+  const replay = await db.persistExamQuestionAttempt(evidence);
+  assert.equal(replay.duplicate, true);
+  assert.equal((await db.getAllErrorLogEntries()).length, 3);
+  await db.clearErrorLogEntries();
+});
+
 test("clearing question data queues cloud tombstones for both collections", async () => {
   await db.clearExamQuestionData();
   const outbox = await db.getSyncOutbox(100);
