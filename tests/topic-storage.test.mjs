@@ -145,16 +145,4 @@ test("topic records and revision history remain isolated between local workspace
   assert.equal((await db.getAllTopics())[0].id, topic.id);
 });
 
-      }
-    };
-    request.onsuccess = () => { request.result.close(); resolve(); };
-    request.onerror = () => reject(request.error);
-  });
-  await db.initDB(name);
-  const subject = await db.addSubject({ name: "Migration Biology", level: "A-level" });
-  const topic = await db.saveTopic({ id: "migrated-topic", subjectId: subject.id, title: "Genetics" });
-  const event = await db.recordTopicRevision(topic.id);
-  assert.equal((await db.getAllTopics())[0].id, topic.id);
-  assert.equal((await db.getAllTopicRevisionEvents())[0].id, event.id);
-});
 
