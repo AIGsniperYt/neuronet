@@ -39,7 +39,7 @@ export async function run() {
     imported.assessments.length === 1 && imported.learningEvidence.length === 1 &&
     imported.examQuestionAttempts.length === 1);
   check("Error Log is included in the current backup", Array.isArray(imported.errorLogEntries));
-  throws("legacy schema 18 exports are rejected",
+  throws("legacy schema 19 exports are rejected",
     () => assertCurrentDataset({ schemaVersion: 19 }), /expects schema 20/);
   throws("retired Learning Target records are rejected",
     () => assertCurrentDataset({ schemaVersion: 20, learningTargets: [] }), /retired collection/);
