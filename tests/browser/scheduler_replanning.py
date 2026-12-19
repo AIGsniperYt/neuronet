@@ -1020,7 +1020,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const subject = await db.addSubject({ name: "Biology", level: "A-level" });
-          await db.saveTopic({
+          const topic = await db.saveTopic({
             id: "active-transport",
             subjectId: subject.id,
             title: "Active transport"
@@ -1036,7 +1036,8 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
               label: "(a)",
               prompt: "Explain the energy source.",
               marks: 2,
-              skillIds: ["application"]
+              skillIds: ["application"],
+              topicIds: [topic.id]
             }],
             context: {
               subjectId: subject.id,
