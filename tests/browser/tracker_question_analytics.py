@@ -41,6 +41,11 @@ async def main():
               const db = await import("/src/db.js");
               const evidence = await import("/src/tools/examQuestionEvidence.js");
               await db.initDB();
+              await db.addSubjects([
+                { id: "biology", key: "Biology", name: "Biology", level: "A-level", order: 0 }
+              ]);
+              await db.saveTopic({ id: "membranes", subjectId: "biology", title: "Membranes" });
+              await db.saveTopic({ id: "transport", subjectId: "biology", title: "Transport" });
 
               const questions = [
                 { id: "tracker-q1", prompt: "Explain active transport", totalMarks: 4,
