@@ -19,6 +19,7 @@ from account_lifecycle import (
 
 async def open_scheduler(page):
     await open_tool(page, "scheduler")
+    await page.locator("#schedulerPlanningControls > summary").click()
     await expect(page.locator("#schedulerBuild")).to_be_visible()
 
 
