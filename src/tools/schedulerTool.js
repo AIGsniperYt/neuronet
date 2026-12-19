@@ -2837,7 +2837,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       existingItemIds: [...reservedItemIds],
       availableMs: topicBudgetMs,
       sessionTargetMs: effectiveSessionTargetMs,
-      startSessionIndex: Math.max(-1, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1
+      startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1
     });
     plan.sessions = [...plan.sessions, ...topicSessionPlan.sessions];
     plan.estimatedStudyMs = Math.max(0, Number(plan.estimatedStudyMs) || 0) + topicSessionPlan.allocatedMs;
@@ -2993,7 +2993,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           existingItemIds: [...excluded],
           availableMs: dayTopicBudgetMs,
           sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
-          startSessionIndex: Math.max(-1, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
+          startSessionIndex: Math.max(0, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
         });
         dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
         dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
