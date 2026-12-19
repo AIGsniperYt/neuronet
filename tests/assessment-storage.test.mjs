@@ -42,22 +42,34 @@ test.before(async () => {
   await new Promise((resolve, reject) => {
     const request = indexedDB.open(name, 31);
     request.onupgradeneeded = () => {
-      const oldStore = request.result.createObjectStore("preReleaseRecords", { keyPath: "id" });
-      oldStore.put({ id: "discard-me", value: "pre-release data" });
+      const database = request.result;
+      const fixtures = [
+        ["learningTargets", { id: "old-target", title: "Retired experiment record" }],
+        ["learningTargetLinks", { id: "old-link", targetId: "old-target" }],
+        ["learningTargetPrerequisites", { id: "old-edge", dependentTargetId: "old-target" }]
+      ];
+      for (const [storeName, record] of fixtures) {
+        database.createObjectStore(storeName, { keyPath: "id" }).put(record);
+      }
     };
     request.onsuccess = () => { request.result.close(); resolve(); };
     request.onerror = () => reject(request.error);
   });
 
   const database = await db.initDB(name);
-  assert.equal(database.objectStoreNames.contains("preReleaseRecords"), true);
+  const retiredStores = ["learningTargets", "learningTargetLinks", "learningTargetPrerequisites"];
+  assert.ok(retiredStores.every((storeName) => database.objectStoreNames.contains(storeName)));
   const preserved = await new Promise((resolve, reject) => {
-    const transaction = database.transaction("preReleaseRecords", "readonly");
-    const request = transaction.objectStore("preReleaseRecords").getAll();
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    const transaction = database.transaction(retiredStores, "readonly");
+    const requests = retiredStores.map((storeName) => transaction.objectStore(storeName).getAll());
+    transaction.oncomplete = () => resolve(requests.map((request) => request.result));
+    transaction.onerror = () => reject(transaction.error);
   });
-  assert.deepEqual(preserved, [{ id: "discard-me", value: "pre-release data" }]);
+  assert.deepEqual(preserved, [
+    [{ id: "old-target", title: "Retired experiment record" }],
+    [{ id: "old-link", targetId: "old-target" }],
+    [{ id: "old-edge", dependentTargetId: "old-target" }]
+  ]);
   assert.equal(database.objectStoreNames.contains("topics"), true);
   assert.equal(database.objectStoreNames.contains("topicRevisionEvents"), true);
   assert.equal(database.objectStoreNames.contains("syncState"), true);
