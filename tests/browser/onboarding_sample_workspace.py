@@ -92,8 +92,20 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
     await guest_page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
     await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
     await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour-meta')?.textContent.includes('2 OF')")
-    await guest_page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
+    await guest_page.locator(".nn-interface-tour-panel [data-tour-back]").click()
+    await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour-meta')?.textContent.includes('1 OF')")
+    for expected_step in range(2, 6):
+        await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
+        await guest_page.wait_for_function(
+            "(step) => document.querySelector('.nn-interface-tour-meta')?.textContent.includes(step + ' OF')",
+            str(expected_step),
+        )
+    await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
     await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour')?.hidden === true")
+    tour_state = await guest_page.evaluate(
+        """() => JSON.parse(localStorage.getItem("neuronet:interface-tour:v1:neuronet") || "null")"""
+    )
+    assert tour_state["status"] == "completed", tour_state
 
     guest_pins = await guest_page.evaluate(
         """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
@@ -159,7 +171,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # independently offer the complete first-use journey.
     await page.locator(".nn-onboard [data-skip]").click()
     await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
-    await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
+    await page.keyboard.press("Escape")
+    await page.wait_for_function("() => document.querySelector('.nn-interface-tour')?.hidden === true")
 
     # Create a real account record before switching workspaces.
     await page.evaluate(
@@ -188,6 +201,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator("#workspaceTourBtn").click()
     await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
     await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
+    await page.wait_for_function("() => document.activeElement?.id === 'sidebarProfile'")
 
     # A saved Google token must not prevent testing a genuinely blank,
     # unauthenticated learner workspace. The account database remains intact.
