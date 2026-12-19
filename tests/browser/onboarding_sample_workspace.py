@@ -285,7 +285,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         )
         raise AssertionError(
             "Scratch reset did not switch database after confirmation: "
-            + JSON.stringify(diagnostics)
+            + repr(diagnostics)
         ) from error
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
     reset_scratch = await current_workspace(page)
