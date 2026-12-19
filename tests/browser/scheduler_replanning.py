@@ -554,8 +554,8 @@ async def test_scheduler_replan_prompt(browser, base_url):
               futureFlags: (session.items || []).map((item) => item.futureObligation === true),
               futurePriorityFactors: (session.items || []).map((item) => ({
                 id: item.id,
-                factor: (item.decisionInputs?.learningTargetPriority?.factors || [])
-                  .find((factor) => factor.name === "futureObligation") || null
+                factor: item.decisionInputs?.crossActivity?.futureObligationBonus ??
+                  item.futureObligationAdjustment ?? null
               })),
               workloadEssentialCandidateIds: session.context?.planning?.horizonDayPlanning
                 ?.essentialCandidateIds || [],
@@ -590,7 +590,7 @@ async def test_scheduler_replan_prompt(browser, base_url):
                 assert future_flag, requeued
         for trace in session["futurePriorityFactors"]:
             if trace["id"] == "memory:future-obligation-card":
-                assert trace["factor"] is not None and trace["factor"]["value"] is True, requeued
+                assert trace["factor"] is not None and trace["factor"] > 0, requeued
         assert "memory:future-obligation-card" in session["workloadEssentialCandidateIds"], requeued
     assert requeued["unresolvedCount"] == 2, requeued
     assert set(requeued["sourceSessionIds"]) == {
