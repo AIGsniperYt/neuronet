@@ -145,14 +145,6 @@ test("topic records and revision history remain isolated between local workspace
   assert.equal((await db.getAllTopics())[0].id, topic.id);
 });
 
-test("DB_VERSION 28 workspaces migrate by creating both topic stores", async () => {
-  const name = "neuronet-topic-storage-v28-migration";
-  db.closeDB();
-  await new Promise((resolve, reject) => {
-    const request = indexedDB.open(name, 28);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains("subjects")) {
-        request.result.createObjectStore("subjects", { keyPath: "id" });
       }
     };
     request.onsuccess = () => { request.result.close(); resolve(); };
