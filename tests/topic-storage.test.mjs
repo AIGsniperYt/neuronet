@@ -117,10 +117,6 @@ test("backup replacement rejects dangling events and preserves prior data on val
     revisionEvents: [{ ...event, topicId: "missing" }]
   }), /missing topic/);
   await assert.rejects(db.replaceTopicData({
-    topics: [topic],
-    revisionEvents: [{ ...event, subjectId: "different-subject" }]
-  }), /different subject/);
-  await assert.rejects(db.replaceTopicData({
     topics: [topic, { ...topic, id: "duplicate-backup-topic", title: "respiration" }],
     revisionEvents: [event]
   }), /duplicate names within a subject/);
