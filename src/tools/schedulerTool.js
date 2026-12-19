@@ -2018,10 +2018,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           localClockLabel(slot.startAt, slot.timeZone) + "–" + localClockLabel(slot.endAt, slot.timeZone)
         : "";
       const rows = session.items.map((item) => {
+        const isTopic = item.activity === "topic" || String(item.id).startsWith("topic:");
+        const isExam = item.activity === "exam-question" || String(item.id).startsWith("exam-question:");
         const title = itemLabel({
-          activity: item.id.startsWith("exam-question:") ? "exam-question" : "memory",
+          activity: isTopic ? "topic" : isExam ? "exam-question" : "memory",
           kind: item.kind,
-          targetId: item.id.startsWith("memory:") ? item.id.slice(7) : item.id.slice(14)
+          targetId: item.targetId || (isTopic ? String(item.id).slice(6) : isExam ? String(item.id).slice(14) : String(item.id).slice(7))
         });
         const priority = Number.isFinite(Number(item.relativePriority))
           ? "Relative priority " + Number(item.relativePriority).toFixed(2)
