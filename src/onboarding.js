@@ -1,3 +1,5 @@
+import { createInterfaceTour } from "./interfaceTour.js";
+
 const STORAGE_PREFIX="neuronet:onboarding:v1:";
 const STARTER_TOOLS=["tasks","memory","exam"];
 export const LEARNER_PATHS={
@@ -82,6 +84,7 @@ export function createOnboarding({
   const banner=document.createElement("div");banner.className="nn-demo-banner";banner.hidden=true;
   banner.innerHTML='<strong>DEMO WORKSPACE</strong><span>Your sample changes stay separate and are not synced.</span><button type="button" data-demo-reset>Reset sample</button><button type="button" class="primary" data-demo-exit>Exit demo</button>';
   let step=0,themeId="graphite",mode="light",learnerPath="foundations",selected=new Set(),restoreFocus=null,catalogueTrigger=null,busy=false;
+  const interfaceTour=createInterfaceTour({getDatabaseName});
   const name=()=>String(getDatabaseName?.()||"neuronet");
   const state=()=>readState(name());
   const setGlobalError=(message="")=>{const slot=root.querySelector("[data-onboard-global-error]");if(slot)slot.textContent=String(message||"");};
@@ -103,9 +106,9 @@ export function createOnboarding({
     await renderPinnedToolsSidebar?.();
   }
   function hide(){root.hidden=true;root.setAttribute("aria-hidden","true");document.body.classList.remove("nn-onboarding-open");if(restoreFocus?.isConnected)restoreFocus.focus();}
-  async function finish(status="completed",launch=""){
+  async function finish(status="completed",launch="",{offerTour=true}={}){
     if(busy)return false;busy=true;
-    try{setAppearance();await setPins();save(status);hide();if(launch&&toolDefinitions[launch])await openTool?.(launch);return true;}
+    try{setAppearance();await setPins();save(status);hide();if(launch&&toolDefinitions[launch])await openTool?.(launch);else if(offerTour)interfaceTour.maybeOpen();return true;}
     catch(error){setGlobalError(error?.message||"Could not save these choices.");return false;}
     finally{busy=false;}
   }
@@ -153,7 +156,7 @@ export function createOnboarding({
   }
   async function openForFreshWorkspace({hasData=false,pinnedCount=0}={}){
     const saved=state();
-    if(!shouldOfferOnboarding({status:saved?.status,hasData,pinnedCount}))return false;
+    if(!shouldOfferOnboarding({status:saved?.status,hasData,pinnedCount})){interfaceTour.maybeOpen();return false;}
     await open({ fresh:true });return true;
   }
   async function skip(){
@@ -161,10 +164,11 @@ export function createOnboarding({
     // Dismissal is not consent to apply the suggested theme or starter pins.
     save("skipped");
     hide();
+    interfaceTour.maybeOpen();
   }
   async function tryDemo(){
-    if(busy||!(await finish()))return;
-    try{await enterDemoWorkspace?.();}
+    if(busy||!(await finish("completed","",{offerTour:false})))return;
+    try{await enterDemoWorkspace?.();interfaceTour.maybeOpen();}
     catch(error){await open();setGlobalError(error?.message||"The sample workspace could not be opened.");}
   }
   async function renderCatalogue(query=""){
@@ -185,6 +189,7 @@ export function createOnboarding({
   }
   async function setDemoMode(active,handlers={}){
     banner.hidden=!active;
+    if(active)interfaceTour.maybeOpen();
     const exit=banner.querySelector("[data-demo-exit]"),reset=banner.querySelector("[data-demo-reset]");
     if(exit)exit.onclick=active?handlers.onExit:null;
     if(reset)reset.onclick=active?handlers.onReset:null;
@@ -224,7 +229,8 @@ export function createOnboarding({
     if(!root.isConnected)document.body.appendChild(root);
     if(!catalogue.isConnected)document.body.appendChild(catalogue);
     if(!banner.isConnected)document.body.appendChild(banner);
+    interfaceTour.mount();
     if(!document.getElementById("nnOnboardingStyles")){const s=document.createElement("style");s.id="nnOnboardingStyles";s.textContent=CSS;document.head.appendChild(s);}
   }
-  return {mount,open,openForFreshWorkspace,openCatalogue,closeCatalogue,setDemoMode,getState:state};
+  return {mount,open,openForFreshWorkspace,openCatalogue,closeCatalogue,setDemoMode,openTour:()=>interfaceTour.open({force:true}),getTourState:interfaceTour.getState,getState:state};
 }
