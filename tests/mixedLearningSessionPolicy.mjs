@@ -451,6 +451,26 @@ export async function run() {
     assert.deepEqual(rows[1].coverageBreadth.groups, ["topic:topic-b"]);
   });
 
+  check("Topic coverage balancing works without Learning Target records or links", () => {
+    const result = buildMixedLearningSessionPlan({
+      memoryCandidates: [
+        { id: "topic-only-a1", kind: "flashcard", coverageTopicIds: ["topic-only-a"], estimatedDurationMs: minute, priorityScore: 30 },
+        { id: "topic-only-b", kind: "flashcard", coverageTopicIds: ["topic-only-b"], estimatedDurationMs: minute, priorityScore: 30 },
+        { id: "topic-only-a2", kind: "flashcard", coverageTopicIds: ["topic-only-a"], estimatedDurationMs: minute, priorityScore: 30 }
+      ],
+      learningTargets: [],
+      learningTargetLinks: [],
+      learningTargetPrerequisites: [],
+      selfReportedAvailableMs: availability,
+      historicalDailySamples: history,
+      sessionTargetMs: 3 * minute,
+      now: 5000
+    });
+    const rows = result.targetPriority.candidateOrdering;
+    assert.deepEqual(rows[0].coverageBreadth.groups, ["topic:topic-only-a"]);
+    assert.deepEqual(rows[1].coverageBreadth.groups, ["topic:topic-only-b"]);
+  });
+
   check("coverage breadth interleaves explicit exam topics without demoting essential or learner-selected work", () => {
     const topicA = createLearningTargetRecord({
       id: "biology:topic-a-target",
