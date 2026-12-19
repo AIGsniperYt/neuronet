@@ -1626,18 +1626,22 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const placement = placements.get(session.index) || null;
       const saved = savedByIndex.get(session.index) || null;
       const dateKey = placement?.dateKey || saved?.context?.planning?.planningInputs?.plannedDateKey || todayKey;
-      const topic = item.activity === "topic" ? state.topics.find((record) => record.id === item.targetId) : null;
+      const items = Array.isArray(session.items) ? session.items : [item];
+      const activities = [...new Set(items.map((entry) =>
+        entry.activity === "topic" ? "Topic revision" :
+          entry.activity === "exam-question" ? "Exam practice" : "Memory review"
+      ))];
       const subject = state.subjects.find((record) => record.id === plan.subjectId);
       const start = placement ? localClockLabel(placement.startAt, timeZone) : "";
       const end = placement ? localClockLabel(placement.endAt, timeZone) : "";
       return {
         dateKey,
         startAt: placement?.startAt ?? Number.MAX_SAFE_INTEGER,
-        title: itemLabel(item),
-        detail: [subject?.name || "Subject", topic ? "Topic revision" : item.activity === "exam-question" ? "Exam practice" : "Memory review"].join(" · "),
+        title: items.map(itemLabel).join(" · "),
+        detail: [subject?.name || "Subject", activities.join(" + ")].join(" · "),
         time: placement ? start + "–" + end : "Time not assigned",
         duration: durationLabel(session.estimatedStudyMs),
-        reason: String(item.selectionReason || "")
+        reason: items.map((entry) => String(entry.selectionReason || "")).filter(Boolean).join(" · ")
       };
     }).sort((left, right) => left.dateKey.localeCompare(right.dateKey) || left.startAt - right.startAt || left.title.localeCompare(right.title));
     const renderRows = (items) => items.length ? items.map((item) =>
