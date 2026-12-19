@@ -1,4 +1,4 @@
-import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries } from "./db.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
 import { createOnboarding } from "./onboarding.js";
 import { createSystemMessages } from "./systemMessages.js";
@@ -1735,14 +1735,15 @@ async function importDemoData() {
 }
 
 async function deleteAllData() {
-  const [nodes, quotes, cues, cards, assessments] = await Promise.all([
+  const [nodes, quotes, cues, cards, assessments, errorLogEntries] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
     getAllCards(),
-    getAllAssessments()
+    getAllAssessments(),
+    getAllErrorLogEntries()
   ]);
-  const isDemo = await isOnDemoData(nodes, quotes, cues, cards, assessments);
+  const isDemo = await isOnDemoData(nodes, quotes, cues, cards, assessments, errorLogEntries);
 
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
@@ -1759,7 +1760,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task, assessment-calendar entry and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry and journal entry from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1800,7 +1801,7 @@ async function deleteAllData() {
   toast("All data deleted. Your database is now empty.");
 }
 
-async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = []) {
+async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = [], errorLogEntries = []) {
   const dataset = await loadDemoDataset();
   if (!dataset) return false;
   if (
@@ -1814,7 +1815,8 @@ async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = []) {
   const expectedIds = new Set(demoCards.map((card) => card.id).filter(Boolean));
   return cards.length === expectedIds.size
     && cards.every((card) => expectedIds.has(card.id))
-    && (assessments || []).length === 0;
+    && (assessments || []).length === 0
+    && (errorLogEntries || []).length === 0;
 }
 
 async function wipeDatabase() {
@@ -1834,6 +1836,7 @@ async function wipeDatabase() {
   await clearLearningSessions();
   await clearSchedulerPlanRevisions();
   await clearAssessments();
+  await clearErrorLogEntries();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
