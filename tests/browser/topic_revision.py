@@ -137,6 +137,9 @@ async def test_topic_revision_workflow(browser, base_url):
     )
     await open_tool(page, "memory")
     await page.locator("#quickAddHeaderBtn").click()
+    # The header click starts an async modal setup (fresh Topic/subject read and
+    # deck-option population). Wait until the sheet is actually interactive.
+    await page.locator("#quickAddModal").wait_for(state="visible", timeout=15_000)
     await page.locator("#quickAddDeckInput").fill(subject_key + " / Topic association acceptance")
     await page.locator("#quickAddDeckInput").dispatch_event("change")
     quick_add_state = await page.evaluate(
@@ -162,6 +165,7 @@ async def test_topic_revision_workflow(browser, base_url):
 
     await page.locator("#closeQuickAddBtn").click()
     await page.locator("#createDeckBtn").click()
+    await page.locator("#deckBuilderModal").wait_for(state="visible", timeout=15_000)
     await page.locator("#deckSubjectInput").fill(subject_key)
     await page.locator("#deckNameInput").fill("Topic association acceptance")
     await page.locator("#nextToDeckBtn").click()
