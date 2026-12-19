@@ -5,7 +5,6 @@ import asyncio
 from playwright.async_api import async_playwright
 
 from account_lifecycle import (
-    ACTIVE_DB_KEY,
     TOKEN_A,
     BackendMock,
     assert_ready,
@@ -149,6 +148,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         }"""
     )
     real_database = "neuronet-account-" + ACCOUNT_ID
+    real_outbox_before_sample = await read_store(page, real_database, "syncOutbox")
 
     # Complete the optional setup and open the sample through the onboarding UI.
     for _ in range(3):
@@ -178,11 +178,17 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     sample_nodes = await read_store(page, DEMO_DB, "nodes")
     sample_outbox = await read_store(page, DEMO_DB, "syncOutbox")
     real_nodes = await read_store(page, real_database, "nodes")
-    real_outbox_before_reload = await read_store(page, real_database, "syncOutbox")
+    real_outbox_after_sample = await read_store(page, real_database, "syncOutbox")
     assert any(row.get("id") == SAMPLE_RECORD_ID for row in sample_nodes)
     assert not any(row.get("id") == SAMPLE_RECORD_ID for row in real_nodes)
     assert sample_outbox == [], sample_outbox
-    assert real_outbox_before_reload is not None
+    assert real_outbox_after_sample is not None
+    assert real_outbox_after_sample == real_outbox_before_sample, (
+        "sample workspace mutation changed the real account's cloud outbox"
+    )
+    assert SAMPLE_RECORD_ID not in repr(backend.push_batches), (
+        "sample-only record appeared in a cloud push"
+    )
 
     # Reloading while in the sample returns to the original workspace; the
     # separate sample database remains saved for a later visit.
@@ -252,7 +258,10 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert not any(row.get("id") == SAMPLE_RECORD_ID for row in final_state["nodes"])
     sent_operations = repr(backend.push_batches)
     assert SAMPLE_RECORD_ID not in sent_operations, "sample record leaked into a cloud push"
-    assert await read_store(page, DEMO_DB, "syncOutbox") is None
+    assert not any(
+        database.get("name") == DEMO_DB
+        for database in await page.evaluate("() => indexedDB.databases()")
+    ), "sample database unexpectedly exists after deletion"
     await context.close()
     print("PASS: authenticated sample workspace is isolated, reload-safe, resumable, resettable and deletable")
 
