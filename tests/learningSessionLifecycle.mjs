@@ -290,6 +290,41 @@ check("invalid duplicate IDs and out-of-session attempts are rejected", () => {
   }), /already been recorded/);
 });
 
+check("Topic revision sessions complete without pretending activity is mastery or creating retrieval repairs", () => {
+  const plannedTopic = {
+    index: 0,
+    items: [{
+      id: "topic:bio-cells",
+      targetId: "bio-cells",
+      activity: "topic",
+      kind: "topic",
+      estimatedDurationMs: 15 * 60_000,
+      priorityScore: 4,
+      selectionReason: "Not yet recorded as revised."
+    }]
+  };
+  let session = startLearningSession(createLearningSession({
+    id: "topic-revision-session",
+    planSession: plannedTopic,
+    now: 100
+  }), { now: 110 });
+  assert.equal(getNextLearningSessionItem(session).activity, "topic");
+  session = recordFirstPassOutcome(session, {
+    itemId: "topic:bio-cells",
+    outcome: "unknown",
+    confidence: null,
+    uncertainty: null,
+    needsRepair: false,
+    reason: "Revision activity recorded; mastery not assessed.",
+    now: 120
+  });
+  assert.equal(session.status, "completed");
+  assert.equal(session.phase, "completed");
+  assert.equal(session.items[0].activity, "topic");
+  assert.deepEqual(session.repairQueue, []);
+  assert.deepEqual(session.futureObligations, []);
+});
+
   console.log("\nLearning-session lifecycle tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
