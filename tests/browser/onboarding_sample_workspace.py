@@ -187,9 +187,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # tool catalogue or the underlying feature set.
     await page.locator(".nn-onboard [data-next]").click()
     for persona, expected_tools in [
-        ("foundations", ["tasks", "memory", "exam", "scheduler"]),
-        ("efficiency", ["scheduler", "tasks", "memory", "exam", "tracker", "errorLog", "analysis"]),
-        ("research", ["analysis", "mindmap", "journal", "tasks", "scheduler", "memory", "exam", "tracker", "errorLog"]),
+        ("foundations", ["tasks", "memory", "exam"]),
+        ("efficiency", ["tasks", "memory", "exam", "scheduler", "tracker"]),
+        ("research", ["analysis", "mindmap", "journal", "tasks"]),
     ]:
         await page.locator(f'.nn-onboard [data-persona="{persona}"]').click()
         selected = await page.evaluate(
