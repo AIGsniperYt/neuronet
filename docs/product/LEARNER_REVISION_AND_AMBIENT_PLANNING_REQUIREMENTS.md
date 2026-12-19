@@ -91,7 +91,7 @@ The current implementation includes:
 
 The current persistence contract is IndexedDB v32 and JSON backup schema v19. Existing pre-release IndexedDB databases are intentionally reset to a fresh Topic-first schema; there is no record conversion, legacy-store cleanup, target-ID migration or preservation of old local records. The current backup contract contains only the canonical collections and rejects retired Learning Target collections; schema-v18 backups are not accepted by this build.
 
-The feature remains on draft PR #78, targeting `integration/learning-loop-stack`. It has not been merged into `main` or deployed. A successful Qt package workflow has verified that the native host can launch the integrated app, but the latest full frontend/IndexedDB verification is still being repaired and rerun. No live cloud round-trip or second-device acceptance is claimed.
+The feature is on ready-for-review PR #78, targeting `integration/learning-loop-stack`; it has not been merged into `main` or deployed. Exact-head frontend/browser workflow [#50480392964](https://github.com/AIGsniperYt/neuronet/actions/runs/50480392964) passed 1,282 zero-dependency assertions, IndexedDB recovery/cross-tab locking and all configured browser journeys. Exact-head Qt Linux packaging [#50480392946](https://github.com/AIGsniperYt/neuronet/actions/runs/50480392946) passed on Ubuntu 24.04 and 26.04. Existing pre-release local IndexedDB data is intentionally discarded by the Topic-first baseline; no legacy schema or target-record migration is supported. No live cloud round-trip or second-device acceptance is claimed.
 
 ### Explicit architecture boundaries
 
