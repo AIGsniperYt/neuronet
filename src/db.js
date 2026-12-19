@@ -5571,7 +5571,6 @@ export async function saveExamQuestion(question = {}) {
   if (!db || !db.objectStoreNames.contains("examQuestions")) {
     throw new Error("Exam-question storage is unavailable.");
   }
-  const previousRecord = await getExamQuestion(id);
   await validateExamQuestionTopicAssociations(candidate);
 
   return new Promise((resolve, reject) => {
