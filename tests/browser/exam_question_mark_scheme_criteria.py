@@ -64,6 +64,7 @@ async def main():
                 persistExamQuestionAttempt: db.persistExamQuestionAttempt,
                 persistExamQuestionMarkingRevision: db.persistExamQuestionMarkingRevision,
                 getSubjects: db.getSubjects,
+                getAllTopics: db.getAllTopics,
                 getDueCardsForDeck: async () => [],
                 getDueAnalysisNodesForSubject: async () => [],
                 getLearnerProfile: async () => null,

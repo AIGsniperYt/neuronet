@@ -16,7 +16,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
     persistExamQuestionAttempt,
     persistExamQuestionMarkingRevision,
     getSubjects,
-    getAllTopics,
+    getAllTopics = async () => [],
     getDueCardsForDeck,
     getDueAnalysisNodesForSubject,
     getLearnerProfile,
