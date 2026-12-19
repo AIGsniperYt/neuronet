@@ -730,6 +730,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function renderSubjects() {
     if (!el.subject) return;
+    const selectedTopicIds = selectedValues(el.topicIds);
     el.subject.innerHTML = [
       '<option value="">Choose a subject</option>',
       ...state.subjects.map((subject) =>
@@ -739,7 +740,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       )
     ].join("");
     el.subject.value = state.selectedSubjectId;
-    renderTopicScopeSelector([]);
+    renderTopicScopeSelector(selectedTopicIds);
   }
 
   function renderTopicScopeSelector(selectedIds = []) {

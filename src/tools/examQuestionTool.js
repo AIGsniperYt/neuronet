@@ -272,6 +272,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
   }
 
   function renderSubjects() {
+    const selectedTopicIds = selectedValues(el.scopeTopics);
     const options = [
       '<option value="">All subjects</option>',
       ...state.subjects.map((subject) =>
@@ -290,7 +291,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         )
       ].join("");
     }
-    renderScopeTopicOptions([]);
+    renderScopeTopicOptions(selectedTopicIds);
   }
 
   function visibleQuestions() {
