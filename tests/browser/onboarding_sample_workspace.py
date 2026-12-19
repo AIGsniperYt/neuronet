@@ -145,6 +145,10 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await assert_ready(page, ACCOUNT_ID)
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
 
+    # Dismiss the account's own first-use setup; the scratch workspace must
+    # independently offer the complete first-use journey.
+    await page.locator(".nn-onboard [data-skip]").click()
+
     # Create a real account record before switching workspaces.
     await page.evaluate(
         """async () => {
@@ -168,10 +172,98 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     real_database = "neuronet-account-" + ACCOUNT_ID
     real_outbox_before_sample = await read_store(page, real_database, "syncOutbox")
 
-    # Complete the optional setup and open the sample through the onboarding UI.
-    for _ in range(3):
-        await page.locator(".nn-onboard [data-next]").click()
-    await page.locator(".nn-onboard [data-try-demo]").click()
+    # A saved Google token must not prevent testing a genuinely blank,
+    # unauthenticated learner workspace. The account database remains intact.
+    await page.locator("#sidebarProfile").click()
+    await page.locator("#workspacePreviewBtn").click()
+    await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
+    scratch_state = await current_workspace(page)
+    assert scratch_state["name"].startswith("neuronet-scratch-"), scratch_state["name"]
+    assert scratch_state["accountReady"] is False, scratch_state["accountReady"]
+    assert scratch_state["nodes"] == [], scratch_state["nodes"]
+    assert await page.evaluate("() => window.currentUser") is None
+
+    # Choose the research/deep-work path. It changes suggested pins, not the
+    # tool catalogue or the underlying feature set.
+    await page.locator(".nn-onboard [data-next]").click()
+    await page.locator('.nn-onboard [data-persona="research"]').click()
+    selected = await page.evaluate(
+        """() => JSON.parse(localStorage.getItem(
+          "neuronet:onboarding:v1:" + encodeURIComponent(
+            window.__NEURONET_SCRATCH_DB_NAME__ || "neuronet-scratch-" +
+            (localStorage.getItem("neuronet.device-id.v1") || "local")
+          )
+        ) || "null")"""
+    )
+    assert selected["learnerPath"] == "research", selected
+    assert "analysis" in selected["selectedTools"] and "journal" in selected["selectedTools"], selected
+    await page.locator(".nn-onboard [data-next]").click()
+    await page.locator(".nn-onboard [data-next]").click()
+    await page.locator(".nn-onboard .nn-onboard-footer [data-finish]").click()
+    scratch_name = scratch_state["name"]
+    scratch_pins = await page.evaluate(
+        """async () => (await (await import("/src/db.js")).getPinnedTools()).map(row => row.toolId)"""
+    )
+    assert "analysis" in scratch_pins and "journal" in scratch_pins, scratch_pins
+
+    await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          await db.addNode({
+            id: "scratch-only-record",
+            type: "definition",
+            text: "This must stay in the isolated learner preview",
+            subject: "Research"
+          });
+        }"""
+    )
+    scratch_outbox = await read_store(page, scratch_name, "syncOutbox")
+    assert scratch_outbox == [], scratch_outbox
+    assert "scratch-only-record" not in repr(backend.push_batches)
+
+    # The preview survives a reload without silently reactivating the saved
+    # Google account.
+    await page.reload()
+    await page.wait_for_selector("#browseToolsBtn", timeout=45_000)
+    await page.wait_for_function(
+        """() => window.neuronetAccountReady === false
+          && window.currentUser === null
+          && document.querySelector("#userName")?.textContent === "New learner preview" """,
+        timeout=45_000,
+    )
+    reloaded_scratch = await current_workspace(page)
+    assert reloaded_scratch["name"] == scratch_name
+    assert any(row.get("id") == "scratch-only-record" for row in reloaded_scratch["nodes"])
+
+    # Reset clears only scratch data and restarts onboarding from the beginning.
+    await page.locator("#sidebarProfile").click()
+    async def accept_scratch_reset(dialog):
+        await dialog.accept()
+    page.once("dialog", accept_scratch_reset)
+    await page.locator("#resetScratchWorkspaceBtn").click()
+    await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
+    reset_scratch = await current_workspace(page)
+    assert reset_scratch["name"] == scratch_name
+    assert reset_scratch["nodes"] == [], reset_scratch["nodes"]
+    assert await page.evaluate(
+        """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
+    ) == 0
+    await page.locator(".nn-onboard [data-skip]").click()
+
+    # Returning restores the exact account workspace; the token was never
+    # cleared and no scratch records or outbox operations cross the boundary.
+    await page.locator("#sidebarProfile").click()
+    await page.locator("#workspacePreviewBtn").click()
+    await assert_ready(page, ACCOUNT_ID)
+    restored_account = await current_workspace(page)
+    assert restored_account["name"] == real_database
+    assert any(row.get("id") == REAL_RECORD_ID for row in restored_account["nodes"])
+    assert not any(row.get("id") == "scratch-only-record" for row in restored_account["nodes"])
+    assert await read_store(page, real_database, "syncOutbox") == real_outbox_before_sample
+
+    # The existing realistic sample workspace remains a separate, optional path.
+    await page.locator("#sidebarProfile").click()
+    await page.locator("#sampleWorkspaceBtn").click()
     await page.wait_for_selector(".nn-demo-banner:not([hidden])", timeout=45_000)
 
     sample_state = await current_workspace(page)
