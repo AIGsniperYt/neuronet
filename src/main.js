@@ -467,29 +467,29 @@ async function seedOnboardingDemoWorkspace(){
   const biology=await addSubject({name:"Biology",level:"A-level"});
   const chemistry=await addSubject({name:"Chemistry",level:"A-level"});
   const biologyTopics=[
-    ["Biological molecules","Carbohydrates, lipids, proteins, water and inorganic ions; their structures and biological roles."],
-    ["Nucleic acids and DNA replication","DNA and RNA structure, nucleotide pairing, semi-conservative replication and ATP."],
-    ["Enzymes","Enzyme action, factors affecting rate, inhibition and required practical investigations."],
-    ["Cell structure","Eukaryotic and prokaryotic cells, organelles, microscopy and cell fractionation."],
-    ["Cell membranes and transport","Membrane structure, diffusion, facilitated diffusion, osmosis, active transport and co-transport."],
-    ["Cell recognition and the immune system","Antigens, antibodies, phagocytosis, T cells, B cells and vaccination."],
-    ["Exchange surfaces","Surface area, gradients and adaptations for efficient exchange."],
-    ["Gas exchange","Mammalian gas exchange surfaces, ventilation and exchange in insects and fish."],
-    ["Digestion and absorption","Digestive enzymes, absorption in the ileum and transport of digested products."]
+    ["Biological molecules","Focus: carbohydrate, lipid and protein structures, water and inorganic ions. Check yourself: compare the roles of starch, glycogen, cellulose and triglycerides, and explain how structure relates to function."],
+    ["Nucleic acids and DNA replication","Focus: DNA/RNA structure, complementary base pairing, semi-conservative replication and ATP. Check yourself: explain replication step by step and compare DNA with RNA."],
+    ["Enzymes","Focus: enzyme action, temperature, pH, substrate concentration and inhibition. Check yourself: explain induced fit and interpret a rate experiment."],
+    ["Cell structure","Focus: eukaryotic/prokaryotic structure, organelles, microscopy and cell fractionation. Check yourself: compare cell types and practise magnification calculations."],
+    ["Cell membranes and transport","Focus: fluid-mosaic membranes and transport mechanisms. Check yourself: distinguish diffusion, facilitated diffusion, osmosis, active transport and co-transport using concentration and water-potential gradients."],
+    ["Cell recognition and the immune system","Focus: non-specific and specific immune responses, antigens, antibodies, phagocytosis, T cells, B cells and vaccination. Check yourself: compare cell-mediated and humoral responses."],
+    ["Exchange surfaces","Focus: exchange-surface adaptations, surface-area-to-volume ratio and diffusion gradients. Check yourself: explain why large organisms need specialised exchange surfaces."],
+    ["Gas exchange","Focus: alveoli, ventilation, insect tracheal systems and fish gills. Check yourself: link each structural adaptation to efficient gas exchange."],
+    ["Digestion and absorption","Focus: digestive enzymes, hydrolysis, ileum adaptations and absorption. Check yourself: explain how products of digestion cross the epithelium and enter transport systems."]
   ];
   const chemistryTopics=[
-    ["Atomic structure","Subatomic particles, isotopes, mass spectrometry and electron configuration."],
-    ["Amount of substance","The mole, Avogadro constant, reacting masses, gas volumes and concentration."],
-    ["Bonding and structure","Ionic, covalent and metallic bonding; shapes, polarity and intermolecular forces."],
-    ["Energetics","Enthalpy changes, calorimetry, Hess cycles and bond enthalpies."],
-    ["Kinetics","Rates of reaction, collision theory, Maxwell–Boltzmann distributions and catalysts."],
-    ["Chemical equilibrium","Dynamic equilibrium, equilibrium constants and the effect of changing conditions."],
-    ["Oxidation, reduction and redox equations","Oxidation states, electron transfer and balancing redox equations."],
-    ["Periodic table and periodicity","Periodicity in properties and trends across Period 3."],
-    ["Group 2: alkaline earth metals","Reactions, trends in solubility and thermal stability of Group 2 compounds."],
-    ["Group 7: the halogens","Trends in physical properties, displacement reactions and halide tests."],
-    ["Introduction to organic chemistry","Formulae, nomenclature, isomerism, reaction mechanisms and functional groups."],
-    ["Alkanes","Structure, combustion, free-radical substitution and uses of alkanes."]
+    ["Atomic structure","Focus: proton/neutron/electron properties, isotopes, mass spectrometry and electron configuration. Check yourself: interpret a mass spectrum and write electron configurations."],
+    ["Amount of substance","Focus: mole calculations, reacting masses, gas volumes and solution concentration. Check yourself: move between mass, moles, particles, volume and concentration with units shown."],
+    ["Bonding and structure","Focus: ionic, covalent and metallic bonding, molecular shapes, polarity and intermolecular forces. Check yourself: predict shape and explain how bonding affects physical properties."],
+    ["Energetics","Focus: exothermic/endothermic changes, calorimetry, Hess cycles and bond enthalpies. Check yourself: calculate an enthalpy change and justify the sign."],
+    ["Kinetics","Focus: rate equations, collision theory, Maxwell–Boltzmann distributions and catalysts. Check yourself: explain rate changes using successful collision frequency and energy."],
+    ["Chemical equilibrium","Focus: dynamic equilibrium, Kc expressions and Le Chatelier’s principle. Check yourself: predict the effect of changing concentration, pressure and temperature."],
+    ["Oxidation, reduction and redox equations","Focus: oxidation states, oxidation/reduction and electron transfer. Check yourself: assign oxidation states and balance redox equations."],
+    ["Periodic table and periodicity","Focus: Period 3 trends in atomic radius, first ionisation energy, melting points and oxides. Check yourself: explain trends using structure and bonding."],
+    ["Group 2: alkaline earth metals","Focus: Group 2 reactions, reactivity trends, hydroxide/sulfate solubility and carbonate/nitrate thermal stability. Check yourself: explain trends down the group."],
+    ["Group 7: the halogens","Focus: halogen trends, displacement reactions and tests for halide ions. Check yourself: use observations to identify an oxidising agent and a halide."],
+    ["Introduction to organic chemistry","Focus: formulae, IUPAC naming, structural isomerism, curly arrows and functional groups. Check yourself: name and draw simple organic molecules and identify the reaction type."],
+    ["Alkanes","Focus: alkane structure, combustion and free-radical substitution. Check yourself: outline initiation, propagation and termination in a substitution mechanism."]
   ];
   for(const [order,[title,description]] of biologyTopics.entries()){
     await saveTopic({id:"onboarding-demo-bio-"+String(order+1).padStart(2,"0"),subjectId:biology.id,title,description,priority:3,order});
