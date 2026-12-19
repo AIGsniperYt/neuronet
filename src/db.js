@@ -20,6 +20,7 @@ import { normalizeTaskSuggestionResponseEvents } from "./tools/taskSuggestionRes
 import { createSchedulerPlanRevisionManifest } from "./tools/schedulerHorizonPlanningPolicy.js";
 import { normalizeTopic, createTopicRevisionEvent } from "./tools/topicModel.js";
 import { createAssessmentRecord } from "./tools/assessmentModel.js";
+import { LEARNING_SESSION_SCHEMA_VERSION } from "./tools/learningSessionLifecycle.js";
 
 let db;
 let activeDBName = null;
@@ -6163,7 +6164,7 @@ export function clearExamQuestionData() {
 // Resumable learning-session snapshots
 // ---------------------------------------------------------------------------
 
-const LEARNING_SESSION_STORE_SCHEMA = 2;
+const LEARNING_SESSION_STORE_SCHEMA = LEARNING_SESSION_SCHEMA_VERSION;
 const LEARNING_SESSION_TERMINAL_STATUSES = new Set(["completed", "stopped"]);
 const MAX_LEARNING_SESSION_RECORD_BYTES = 320 * 1024;
 
