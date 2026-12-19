@@ -109,7 +109,7 @@ export function createAssessmentRecord(input = {}, { now = Date.now() } = {}) {
     title,
     assessmentDate,
     status,
-    topicIds: normalizeTopicIds(input.topicIds)
+    topicIds: normalizeTopicIds(input.topicIds),
     notes,
     provenance: normalizeProvenance(input.provenance, id, timestamp),
     createdAt,
