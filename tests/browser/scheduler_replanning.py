@@ -1020,6 +1020,11 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
         """async () => {
           const db = await import("/src/db.js");
           const subject = await db.addSubject({ name: "Biology", level: "A-level" });
+          await db.saveTopic({
+            id: "active-transport",
+            subjectId: subject.id,
+            title: "Active transport"
+          });
           const question = await db.saveExamQuestion({
             id: "scheduler-roundtrip-question",
             prompt: "Explain how active transport moves substances against a concentration gradient.",
