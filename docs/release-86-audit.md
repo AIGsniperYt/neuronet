@@ -149,7 +149,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
-| `src/db.js` | modified | 2515 | 44 | omitted | **FIX** — persistence allow-list accepted only `memory` and `exam-question`, contradicting Topic session producer/lifecycle; now accepts `topic` while still rejecting unknown types. |
+| `src/db.js` | modified | 2515 | 44 | omitted | **FIX** — persistence activity allow-list omitted `topic` despite a live Scheduler producer and lifecycle contract; now accepts `topic` while still rejecting unknown values. |
 | `src/interfaceTour.js` | added | 71 | 0 | available | **INVESTIGATE** — real tour step/skip UI exists, but full completion, replay, persistence, keyboard/focus and missing-target paths still lack end-to-end verification. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
 | `src/main.js` | modified | 491 | 79 | available | PENDING |
@@ -281,7 +281,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/taskSuggestionResponseModel.mjs` | added | 120 | 0 | available | PENDING |
 | `tests/tasks.mjs` | modified | 21 | 1 | available | PENDING |
 | `tests/todoEssentialWorkloadPolicy.mjs` | added | 204 | 0 | available | PENDING |
-| `tests/topic-storage.test.mjs` | added | 233 | 0 | available | **KEEP / FIXED** — broad storage, ownership, association, archive, backup, merge, delete, sync and workspace-isolation tests; audit branch adds cross-subject revision-event rejection. |
+| `tests/topic-storage.test.mjs` | added | 233 | 0 | available | **KEEP** — broad storage/sync/merge/isolation suite; subject-merge test explicitly protects historical revision provenance. |
 | `tests/topicModel.mjs` | added | 44 | 0 | available | **KEEP / EXTEND** — covers identity, bounded priority, self-report semantics, timestamps and revision-day summary; add invalid timestamp/ timezone-edge cases if revisionDays becomes a key scheduling input. |
 | `tests/topicRevisionPolicy.mjs` | added | 78 | 0 | available | **KEEP / EXTEND** — covers active filtering, priority, weakness, subject distribution, mapped assessments, Memory/exam evidence and no mastery inference; add multi-part same-Topic case. |
 | `tools/error-log.html` | added | 48 | 0 | available | PENDING |
@@ -399,5 +399,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - Review concern: for each Exam event, a Topic can be linked at question level and through multiple parts. The projection currently updates `latestExamScoreRatio` for each matching part at the same attempt timestamp; if multiple parts map to the same Topic, the last part in source order wins. This is not yet proven wrong because the intended aggregate (latest part, average, or question-level outcome) is unspecified; keep INVESTIGATE and add a deterministic same-Topic multi-part test after deciding the contract.
 - `topicRevisionPolicy.js` has a real Scheduler call path and distinct decision inputs: elapsed time since self-reported revision, learner-set priority, weakness, explicitly linked upcoming assessments and associated practice evidence. Its iterative subject penalty is a diversification rule, not a second evidence model.
 - `topic-storage.test.mjs` and `topic_revision.py` supply complementary coverage: the former tests storage contracts/transactions/sync/merge/deletion/isolation, while the browser test exercises the learner journey through Scheduler, Memory and Exam capture and a reload.
-- A second integrity gap was fixed on the audit branch: backup replacement validated event.topicId existence but did not check event.subjectId against the Topic's current subject owner. This could import a revision event attached to the wrong subject. Validation now checks both; the storage test asserts mismatched ownership is rejected and existing data remains intact. Historical event subject provenance remains unchanged during an explicit subject merge, as intended.
+- A proposed backup rule requiring every revision event's historical subjectId to equal the Topic's current owner was rejected and reverted after CI exposed a valid subject-merge case: Topic ownership moves, but old events intentionally retain their original subject provenance. The existing test `subject merges move topic ownership without rewriting revision provenance` is the correct contract. Do not apply current-owner equality to historical event rows.
 - `topicSessionPlanningPolicy.js` and its test are now explicitly accounted for as well; these files were previously present in the inventory but missing their ledger rows.
+
+### Batch G correction
+
+- CI run `50551577803` passed the 1,332-assertion pure policy runner but failed IndexedDB subtest 107: `subject merges move topic ownership without rewriting revision provenance`. The failure was caused by the audit's temporary event-subject/current-owner equality rule, not by the Topic feature.
+- Reverted that rule and removed its incorrect regression assertion. The valid storage contract remains: a revision event must reference an existing Topic; its `subjectId` is historical provenance and can differ from the Topic's current subject after an explicit subject merge.
+- Kept the separate persistence fix that accepts `activity: "topic"` in learning sessions. That allow-list change does not rewrite Topic event provenance.
