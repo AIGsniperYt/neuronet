@@ -684,6 +684,15 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     )
     assert exam_completed["items"][0]["firstPass"]["outcome"] == "correct", exam_completed
 
+    # Scheduler should show source-native Topic evidence separately from
+    # self-reported revision sessions after returning from the Exam Questions tool.
+    await page.locator("#schedulerRefresh").click()
+    topic_row = page.locator(".scheduler-topic-row").filter(has_text="Cell membranes")
+    await topic_row.wait_for(state="visible", timeout=15_000)
+    topic_row_text = await topic_row.inner_text()
+    assert "Practice evidence:" in topic_row_text and "exam attempt(s)" in topic_row_text, topic_row_text
+    assert "self-reported revision session(s)" in topic_row_text, topic_row_text
+
     async with page.expect_download() as download_info:
         await page.locator("#schedulerExport").click()
     download = await download_info.value
