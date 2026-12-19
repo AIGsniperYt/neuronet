@@ -47,7 +47,7 @@ async def test_topic_first_scheduler_guidance(browser, base_url):
     message = page.locator("#nnSystemMessageRoot .nn-system-message")
     await expect(message).to_be_visible(timeout=15_000)
     await expect(message).to_contain_text("Start with a topic")
-    await expect(message).to_contain_text("before you add flashcards or exam questions")
+    await expect(message).to_contain_text("no flashcards or exam questions needed")
 
     # This is an independent, fixed bottom-right layer, not an ordinary toast.
     layout = await page.evaluate(
