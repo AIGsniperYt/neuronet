@@ -141,6 +141,8 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 
 | Path | API status | + | - | Patch | Verdict |
 |---|---|---:|---:|---|---|
+| `tests/topicSessionPlanningPolicy.mjs` | added | 48 | 0 | available | **KEEP** — focused test of budget, stable identity, indexing, unscheduled work, de-duplication and invalid budgets. |
+| `src/tools/topicSessionPlanningPolicy.js` | added | 84 | 0 | available | **KEEP** — live Scheduler producer builds finite stable-ID Topic sessions, respects remaining budget and reports unscheduled Topics. |
 | `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | PENDING |
 | `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | PENDING |
 | `demo-data.json` | modified | 3 | 2 | available | PENDING |
@@ -200,9 +202,9 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/tasksModel.js` | modified | 20 | 0 | available | PENDING |
 | `src/tools/tasksTool.js` | modified | 518 | 2 | available | PENDING |
 | `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | PENDING |
-| `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | PENDING |
-| `src/tools/topicModel.js` | added | 70 | 0 | available | PENDING |
-| `src/tools/topicRevisionPolicy.js` | added | 94 | 0 | available | PENDING |
+| `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | **INVESTIGATE** — source-native Memory/exam evidence remains separate and does not imply mastery; multiple parts mapping to one Topic can overwrite the same-timestamp ratio according to part order. Define/ test aggregation semantics. |
+| `src/tools/topicModel.js` | added | 70 | 0 | available | **KEEP / TIDY** — canonical Topic identity/revision-event model; no mastery field. Revision-day calculation uses local wall-clock day, so confirm timezone semantics before using it for cross-device analytics. |
+| `src/tools/topicRevisionPolicy.js` | added | 94 | 0 | available | **KEEP** — called by Scheduler; ranks unrecorded/older revision, learner priority/weakness, explicitly mapped upcoming assessments and linked practice evidence, with subject spread and explanations. |
 | `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
 | `tests/README.md` | modified | 39 | 17 | available | PENDING |
 | `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
@@ -219,7 +221,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/scheduler_source_watermark.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/system_messages.py` | added | 0 | 0 | omitted | **KEEP** — verifies actionable Topic guidance, persistent dismissal, pause/resume, auto-expiry, disable/enable, safe text rendering and bounded stack; 278 lines fetched. |
 | `tests/browser/tasks_checklist.py` | added | 0 | 0 | omitted | PENDING |
-| `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | **KEEP** — 314-line live user journey covers Topic CRUD/priority/weakness/revision, mapped assessments, Memory and Exam associations, reload and workspace persistence; actual source fetched. |
 | `tests/browser/tracker_question_analytics.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — distinct tests for due, completed, skipped, future, past, malformed and duplicate commitment occurrences; 155 lines fetched. |
 | `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
@@ -279,9 +281,9 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/taskSuggestionResponseModel.mjs` | added | 120 | 0 | available | PENDING |
 | `tests/tasks.mjs` | modified | 21 | 1 | available | PENDING |
 | `tests/todoEssentialWorkloadPolicy.mjs` | added | 204 | 0 | available | PENDING |
-| `tests/topic-storage.test.mjs` | added | 233 | 0 | available | PENDING |
-| `tests/topicModel.mjs` | added | 44 | 0 | available | PENDING |
-| `tests/topicRevisionPolicy.mjs` | added | 78 | 0 | available | PENDING |
+| `tests/topic-storage.test.mjs` | added | 233 | 0 | available | **KEEP / FIXED** — broad storage, ownership, association, archive, backup, merge, delete, sync and workspace-isolation tests; audit branch adds cross-subject revision-event rejection. |
+| `tests/topicModel.mjs` | added | 44 | 0 | available | **KEEP / EXTEND** — covers identity, bounded priority, self-report semantics, timestamps and revision-day summary; add invalid timestamp/ timezone-edge cases if revisionDays becomes a key scheduling input. |
+| `tests/topicRevisionPolicy.mjs` | added | 78 | 0 | available | **KEEP / EXTEND** — covers active filtering, priority, weakness, subject distribution, mapped assessments, Memory/exam evidence and no mastery inference; add multi-part same-Topic case. |
 | `tools/error-log.html` | added | 48 | 0 | available | PENDING |
 | `tools/exam.html` | added | 392 | 0 | available | PENDING |
 | `tools/memory.html` | modified | 14 | 2 | available | PENDING |
@@ -387,3 +389,15 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - This is an integration-contract defect, not justified complexity. The Topic planner and lifecycle module have real callers and explicit semantics; the persistence validator had simply not kept up with the new activity.
 - Exact-head CI is still required to verify the storage regression and full browser journey. Do not mark this issue resolved until the latest frontend workflow passes.
 - Audit branch sync commits preserve this review as an overlay on the moving release head. Continue comparing the PR diff to the release base before each batch.
+
+## Batch G — canonical Topic domain, evidence projection and storage integrity (reviewed 2026-12-19)
+
+- PR #86 release head snapshot: `3974f25bd365aba8428cf2992383c3d463f94f63`.
+- Ledger reconciliation identified exactly two missing new-file rows in the earlier table: `src/tools/topicSessionPlanningPolicy.js` and `tests/topicSessionPlanningPolicy.mjs`. Both have now been inserted. The table is being checked mechanically against every added path; no added file should be absent.
+- `topicModel.js` is a compact canonical model: stable identity, subject ownership, learner-controlled priority/weakness, active/archive state and timestamped self-reported revision events. It intentionally contains no mastery or outcome field. `topicRevisionPolicy.js` consumes the summary and assessment signal; `schedulerTool.js` is its live caller.
+- `topicEvidencePolicy.js` is also live via Scheduler. It projects Memory retrieval grades and Exam attempt/part marks independently onto canonical Topics, filters unknown IDs, ignores invalid timestamps and labels the result as activity rather than mastery. It does not rewrite self-reported revision counts.
+- Review concern: for each Exam event, a Topic can be linked at question level and through multiple parts. The projection currently updates `latestExamScoreRatio` for each matching part at the same attempt timestamp; if multiple parts map to the same Topic, the last part in source order wins. This is not yet proven wrong because the intended aggregate (latest part, average, or question-level outcome) is unspecified; keep INVESTIGATE and add a deterministic same-Topic multi-part test after deciding the contract.
+- `topicRevisionPolicy.js` has a real Scheduler call path and distinct decision inputs: elapsed time since self-reported revision, learner-set priority, weakness, explicitly linked upcoming assessments and associated practice evidence. Its iterative subject penalty is a diversification rule, not a second evidence model.
+- `topic-storage.test.mjs` and `topic_revision.py` supply complementary coverage: the former tests storage contracts/transactions/sync/merge/deletion/isolation, while the browser test exercises the learner journey through Scheduler, Memory and Exam capture and a reload.
+- A second integrity gap was fixed on the audit branch: backup replacement validated event.topicId existence but did not check event.subjectId against the Topic's current subject owner. This could import a revision event attached to the wrong subject. Validation now checks both; the storage test asserts mismatched ownership is rejected and existing data remains intact. Historical event subject provenance remains unchanged during an explicit subject merge, as intended.
+- `topicSessionPlanningPolicy.js` and its test are now explicitly accounted for as well; these files were previously present in the inventory but missing their ledger rows.
