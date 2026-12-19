@@ -4324,7 +4324,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
       if (resumable) await selectSession(resumable.id);
       else if (typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive() &&
-          state.topics.length && !state.sessions.length) {
+          state.topics.length && !state.sessions.some((session) =>
+            String(session.context?.subjectId || "") === String(state.selectedSubjectId) &&
+            session.items?.some((item) => item.activity === "topic")
+          )) {
         await runPlanBuild();
       }
     }
