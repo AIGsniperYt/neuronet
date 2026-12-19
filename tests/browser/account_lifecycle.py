@@ -609,7 +609,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     await page.wait_for_function(
         """(previous) => {
             const status = document.querySelector("#schedulerStatus")?.textContent.trim() || "";
-            return status !== previous && status.length > 0;
+            return status !== previous && status.length > 0 && !status.startsWith("Refreshing source evidence");
         }""",
         arg=previous_scheduler_status,
         timeout=15_000
