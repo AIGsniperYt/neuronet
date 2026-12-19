@@ -244,8 +244,10 @@ function buildRepairPhase(session, at, random) {
     // A partial exam mark is diagnostic evidence, not an automatic command to
     // repeat the entire question. The learner/controller must explicitly flag
     // a repair need (ideally tied to a part or skill) before it enters the sweep.
+    // A completed Topic revision records activity only; it is not evidence
+    // that the learner recalled or mastered the Topic.
     correctness: item.activity === "topic"
-      ? "correct"
+      ? "unknown"
       : item.activity === "exam-question" &&
         item.firstPass.outcome === "partial" && !item.firstPass.needsRepair
           ? "correct"
