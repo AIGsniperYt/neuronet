@@ -14,7 +14,7 @@ globalThis.CustomEvent = class {
 globalThis.document = { dispatchEvent(event) { events.push(event); } };
 
 const db = await import("../src/db.js");
-assert.equal(db.DB_VERSION, 29);
+assert.equal(db.DB_VERSION, 30);
 
 test.before(async () => {
   await db.initDB("neuronet-topic-storage-tests");
