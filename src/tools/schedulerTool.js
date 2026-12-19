@@ -1,5 +1,6 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
+import { buildTopicStudySessions } from "./topicSessionPlanningPolicy.js";
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
@@ -2758,6 +2759,35 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
       now
     });
+    const topicRecommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+      now,
+      limit: state.topics.length,
+      subjectIds: [subject.id],
+      assessments: state.assessments,
+      memoryEvidence: state.memoryEvidence,
+      examEvidence: state.questionAttempts,
+      todayDateKey: todayKey
+    });
+    const topicBudgetMs = Math.max(0,
+      Math.min(effectiveAvailableMs, Number(plan.selectedWorkloadTargetMs || plan.dailyStudyBudgetMs || effectiveAvailableMs)) -
+      Math.max(0, Number(plan.estimatedStudyMs) || 0)
+    );
+    const topicSessionPlan = buildTopicStudySessions({
+      recommendations: topicRecommendations,
+      existingItemIds: [...reservedItemIds],
+      availableMs: topicBudgetMs,
+      sessionTargetMs: effectiveSessionTargetMs,
+      startSessionIndex: Math.max(-1, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1
+    });
+    plan.sessions = [...plan.sessions, ...topicSessionPlan.sessions];
+    plan.estimatedStudyMs = Math.max(0, Number(plan.estimatedStudyMs) || 0) + topicSessionPlan.allocatedMs;
+    plan.candidateCounts = {
+      ...plan.candidateCounts,
+      topicCandidates: topicRecommendations.length,
+      topicSessions: topicSessionPlan.sessions.length,
+      scheduledItems: Number(plan.candidateCounts.scheduledItems || 0) + topicSessionPlan.sessions.length
+    };
+    plan.topicSessionPlanning = topicSessionPlan;
     plan.sourceAdapterSummary = sourceAdapterSummary;
     plan.availabilitySnapshot = availabilitySnapshot;
     plan.reportedAvailableMs = reportedAvailableMs;
@@ -2794,7 +2824,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const horizonPlan = buildSchedulerHorizonDayPlans({
       days: availabilitySnapshot.days,
       todayDateKey: todayKey,
-      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds],
+      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds, ...todaySessionsToSave.flatMap((session) => session.items.map((item) => String(item.id)))],
       startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1,
       buildDayPlan: ({ day, excludedItemIds }) => {
         const excluded = new Set(excludedItemIds);
@@ -2885,6 +2915,35 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
           now: dayNow
         });
+        const dayTopicRecommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+          now: dayNow,
+          limit: state.topics.length,
+          subjectIds: [subject.id],
+          assessments: state.assessments,
+          memoryEvidence: state.memoryEvidence,
+          examEvidence: state.questionAttempts,
+          todayDateKey: day.dateKey
+        });
+        const dayTopicBudgetMs = Math.max(0,
+          Math.min(dayAvailableMs, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || dayAvailableMs)) -
+          Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
+        );
+        const dayTopicSessionPlan = buildTopicStudySessions({
+          recommendations: dayTopicRecommendations,
+          existingItemIds: [...excluded],
+          availableMs: dayTopicBudgetMs,
+          sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
+          startSessionIndex: Math.max(-1, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
+        });
+        dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
+        dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
+        dayPlan.candidateCounts = {
+          ...dayPlan.candidateCounts,
+          topicCandidates: dayTopicRecommendations.length,
+          topicSessions: dayTopicSessionPlan.sessions.length,
+          scheduledItems: Number(dayPlan.candidateCounts.scheduledItems || 0) + dayTopicSessionPlan.sessions.length
+        };
+        dayPlan.topicSessionPlanning = dayTopicSessionPlan;
         dayPlan.sourceSnapshot = daySourceSnapshot;
         dayPlan.sourceAdapterSummary = daySourceAdapterSummary;
         dayPlan.futureWork = dayFutureWork;
@@ -2931,7 +2990,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       });
     }
 
-    const finalAssignedItemIds = new Set(horizonPlan.assignedItemIds);
+    const finalAssignedItemIds = new Set([...horizonPlan.assignedItemIds, ...todaySessionsToSave.flatMap((session) => session.items.map((item) => String(item.id)))]);
     const sessionDeferralRows = [
       ...todayPlacement.deferred.map((item) => {
         const source = plan.sessions.find((session) => session.index === item.sessionIndex);
@@ -3033,6 +3092,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       futureDaysUsed: new Set(allPlacements.filter((item) => item.dateKey !== todayKey)
         .map((item) => item.dateKey)).size
     };
+    plan.unscheduledTopics = topicRecommendations
+      .filter((item) => !finalAssignedItemIds.has("topic:" + String(item.topicId)))
+      .map((item) => ({
+        topicId: item.topicId,
+        title: item.title,
+        reason: item.reason
+      }));
     plan.horizonFutureWorkloadRecomputed = true;
     const visibleTodoTaskIds = (sourceSnapshot.todo.tasks || [])
       .map((task) => String(task.sourceId));
