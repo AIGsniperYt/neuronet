@@ -172,7 +172,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
 | `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | PENDING |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
-| `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — supports Topic activity without mastery claims, excludes it from retrieval repair and Memory obligations; dedicated lifecycle tests exist. |
+| `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
 | `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | PENDING |
@@ -442,3 +442,9 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - `assessmentModel.parseAssessmentDate` used `Date.UTC(year, month - 1, day)`, whose special treatment of years 0–99 made otherwise valid four-digit dates in `0001–0099` fail round-trip validation. It now uses `setUTCFullYear`; tests cover `0001-01-01`, `0099-12-31`, and rejection of `0000-01-01`.
 - Assessment priority remains transparently tunable: the default maximum contribution is provisional, and its current Topic-policy caller supplies a smaller maximum of 8 over a 28-day lead window. Do not overfit or present this coefficient as empirically calibrated.
 - The first exact-head run before the final wording correction recorded 1,332 assertions passed and one failure: the pre-existing marking-revision message matcher. No behavioural regression was observed in the other policy suites. The latest branch must be rerun before declaring the harness green.
+
+## Batch L — Topic completion is not mastery
+
+- Latest release commit changed `recordFirstPassOutcome` for `activity: "topic"` from a synthetic `correct` result to `unknown`, with an explicit comment that revision records activity only and provides no recall/mastery evidence.
+- This preserves the intended distinction across the stack: Topic revision gets a completion event, but it does not count as a correct retrieval, does not create a Memory repair obligation, and does not inflate correctness statistics. The existing lifecycle test asserts `firstPass.outcome === "unknown"`, an empty repair queue and no future Memory obligations.
+- The audit branch deliberately does not reimplement this release-side fix; it will inherit the latest lifecycle file on re-anchor.
