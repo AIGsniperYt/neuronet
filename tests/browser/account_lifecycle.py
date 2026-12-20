@@ -812,7 +812,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
     for planned_session in mixed_sessions:
         session_id = planned_session["id"]
         resume_selector = (
-            '#schedulerSavedSessions [data-action="resume"][data-session-id="'
+            '#schedulerPlanList [data-action="resume"][data-session-id="'
             + session_id + '"]'
         )
         await page.locator(resume_selector).click()
@@ -1097,7 +1097,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
     assert analysis_item["decisionInputs"]["essentialWorkClassification"]["source"] == "high-importance-due-memory-review", analysis_item
     assert analysis_item["priorityReasons"], analysis_item
 
-    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.locator('#schedulerPlanList [data-action="resume"]').first.click()
     await page.wait_for_function(
         "() => document.querySelector('#schedulerRunnerPanel')?.hidden === false",
         timeout=10_000
@@ -1132,7 +1132,7 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         active["id"]
     )
     assert paused["currentItemId"] == active["currentItemId"], paused
-    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.locator('#schedulerPlanList [data-action="resume"]').first.click()
     await page.wait_for_function(
         """async (id) => {
           const db = await import("/src/db.js");
@@ -1359,7 +1359,7 @@ async def test_scheduler_requeues_and_retires_future_obligations(browser, base_u
         }"""
     )
     prior = next(record for record in initial_sessions if record["status"] == "ready")
-    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
+    await page.locator('#schedulerPlanList [data-action="resume"]').first.click()
     await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="stop"]').click()
     await page.wait_for_function(
