@@ -2364,7 +2364,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.runnerPanel.hidden = false;
     const progress = getLearningSessionProgress(session);
     const current = getNextLearningSessionItem(session);
-    const head = '<div class="scheduler-session-head"><div><span class="scheduler-chip">' +
+    const head = '<div class="scheduler-session-head" data-session-id="' + escapeHtml(session.id) + '"><div><span class="scheduler-chip">' +
       escapeHtml(session.status + " · " + session.phase) +
       '</span><h2 style="margin:8px 0 0">' + escapeHtml(sessionTitle(session)) + "</h2></div>" +
       '<button type="button" class="scheduler-btn subtle" data-action="close-runner">Close</button></div>' +
