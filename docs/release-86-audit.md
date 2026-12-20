@@ -1081,3 +1081,12 @@ This pass checks the feature claims against actual production call paths, rather
 - Extended the real-browser workspace lifecycle test: after verifying demo-only deletion preserves device Timer state/history, it creates a real Exam Question, persists an immutable attempt and a marking correction, enters the full typed-delete flow, and asserts that the question, attempt and correction projections are all empty and device Timer history is cleared.
 - This is a genuine data-integrity defect, not a refactor or line-count change. It was found by comparing the destructive operation against the complete canonical data inventory.
 - Verification status: the production fix and browser regression are committed, and the browser test is explicitly invoked by `.github/workflows/sync-js-check.yml`. No new exact-head workflow result is available yet; do not mark this fix verified until that workflow runs successfully.
+
+
+## Batch BI — close the full-delete path against the complete Exam Question contract (2026-12-20)
+
+- Rechecked the implementation after adding the missing wipe call. Exam Question attempts and marking corrections are intentionally stored in the same append-only `examQuestionAttempts` IndexedDB event store, distinguished by model version; `getAllExamQuestionAttempts` and `getAllExamQuestionMarkingRevisions` are separate typed projections over that one store. The existing `clearExamQuestionData` correctly clears both logical event types and their cloud tombstones, so no second physical store or duplicate clear function is needed.
+- Confirmed `main.js` now imports the existing `clearExamQuestionData` export; the first patch initially added the call before the import and was corrected before finalizing the audit change.
+- Strengthened the browser fixture to persist a real question, a valid attempt and a later official-mark-scheme correction before entering the typed full-delete flow. The fixture uses the same model constructors and provenance values as the storage tests.
+- This avoids a superficial test that merely checks an empty question bank: it verifies the two immutable event projections are also removed. The existing storage suite separately verifies that the clear operation queues tombstones for both physical collections.
+- Current verification remains pending because no new GitHub Actions run has been reported for the latest audit head.
