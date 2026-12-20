@@ -1025,6 +1025,8 @@ Sources: `schedulerSourceWatermarkPolicy.js`, `schedulerReplanTriggerPolicy.js`,
 
 A saved plan revision stores one compact fingerprint for each source category. The fingerprint is computed from scheduling/evidence metadata, not full study content. The current source-fingerprint contract is version 6. An older saved fingerprint queues one policy-upgrade replan reason so the plan can be rebuilt once. A saved fingerprint from a newer app version fails closed and asks for an update rather than silently downgrading it. Known content-bearing fields (question/card text, answers, mark schemes, notes, contact details, secrets, event histories and other private text) are omitted. Special projections retain only the fields that the relevant policy actually reads.
 
+ Before the revision and its sessions are written, the controller captures one source snapshot and passes the exact Card-pace history used by planning. It also supplies `plannedSessionEntries`: the watermark builder projects those not-yet-written sessions into the same ready/first-pass/empty-outcome shape they will have after persistence. This prevents a plan from immediately marking itself stale merely because its own new sessions were saved after the manifest. Existing sessions and the planned synthetic sessions are fingerprinted together.
+
 When the Scheduler reloads, it rebuilds the current fingerprint and compares it with the latest saved revision for the selected subject. A changed category produces a human-readable reason. The event itself is only a hint: the canonical records are reloaded and compared before the plan is declared stale. This prevents cosmetic database writes from automatically forcing a replan.
 
 ### What causes a saved plan to be considered stale
