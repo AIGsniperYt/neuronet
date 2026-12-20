@@ -251,7 +251,7 @@ async def test_topic_revision_workflow(browser, base_url):
     # Memory mistake capture is a compact letter-first interaction; the
     # definitions remain available on demand and the existing code is persisted.
     await page.evaluate(
-        """async (subjectId, subjectKey) => {
+        """async ({ subjectId, subjectKey }) => {
           const db = await import("/src/db.js");
           await db.addCard({
             id: "memory-error-classification-card",
@@ -263,8 +263,7 @@ async def test_topic_revision_workflow(browser, base_url):
             meta: { nextReview: 0, U: 0.8, S: 0.7, D: 2, reviewCount: 0, recentGrades: [] }
           });
         }""",
-        subject_id,
-        subject_key,
+        {"subjectId": subject_id, "subjectKey": subject_key},
     )
     await page.reload()
     await assert_ready(page, account_id)
