@@ -459,3 +459,14 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - **`src/onboarding.js` tour integration verdict: KEEP.** It creates one controller per app lifetime, mounts it once, scopes completion to the active database name, offers it after first-use setup, and exposes deliberate replay. Scratch/demo switching closes or re-offers the tour in the relevant workspace. The tour is not a separate duplicate onboarding wizard; it is the post-setup workspace orientation.
 - No tour code change is proposed. The earlier INVESTIGATE verdict is superseded by this current-head source and browser-test evidence.
 - **Branch freshness blocker:** PR #87's audit branch is not yet reconciled with the moving release head. A direct compare reports 97 commits ahead and 77 behind; its diff must be re-anchored before any further source edits or verification claims. Preserve this ledger history, but do not treat old branch copies as current.
+
+
+## Batch N — remove orphaned onboarding tool-card styles (2026-12-20)
+
+- Audited the current release implementation, not the historical audit copy. Current `src/onboarding.js` has 238 lines at the reviewed snapshot.
+- **Confirmed dead selectors:** `.nn-onboard-tool-grid`, `.nn-onboard-tool`, `.nn-onboard-tool-group` and `.nn-onboard-tool-icon` appeared only in the onboarding stylesheet. The current render paths generate theme buttons, learner-path cards, starter-pin chips, workflow links and catalogue cards; they do not generate any of those old tool-card classes. The current `toolPicker()` renders `.nn-onboard-path` and `.nn-onboard-starter-chip`, not the retired per-tool card grid.
+- Removed the dead selectors from the shared grid rule, button rule, tool-group/icon rules and responsive grid rule. Preserved `.nn-onboard-theme-grid`, `.nn-onboard-theme`, `.nn-onboard-flow` and all live path/starter/catalogue styles.
+- This is a CSS-only deletion: no DOM, event, persona, selected-pin, persistence, onboarding completion or catalogue logic changed. The existing `tests/browser/onboarding_sample_workspace.py` exercises all three learner paths, starter pins, full catalogue availability and the complete setup journey.
+- Audit branch commit: `8dfd5c5eb33377a40ebe312cac4d3c9668fbb39e`; changed file: `src/onboarding.js`. The current audit diff is expected to contain this one source cleanup plus the ledger.
+- **Verification status: PENDING.** No Actions run is currently associated with this exact commit (checked both pull_request and push events). Do not call this cleanup CI-verified until the exact-head browser/syntax workflow runs and passes.
+- No other onboarding changes are included in this batch.
