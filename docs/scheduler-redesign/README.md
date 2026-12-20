@@ -144,3 +144,6 @@ The current proposal is intentionally practical:
 - prioritise a useful next action over elaborate abstractions.
 
 This is not approved implementation scope. Priority rules, effort/capacity, allocation, lifecycle and UI still need to be designed and reviewed.
+
+
+Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This challenges the candidate policy against ordinary student scenarios and proposes a simple cumulative deadline-feasibility check. It remains design work, not implementation approval.
