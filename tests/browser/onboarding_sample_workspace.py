@@ -185,8 +185,108 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         """() => window.__neuronetTimerStore.getHistory()"""
     )
     assert preserved_timer == timer_history["history"], preserved_timer
+
+    # A non-demo workspace deletion must clear the entire Exam Question
+    # event collection, including immutable attempts and marking corrections.
+    await guest_page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const evidenceModel = await import("/src/tools/examQuestionEvidence.js");
+          await db.saveExamQuestion({
+            id: "delete-test-question",
+            prompt: "Explain a test process.",
+            totalMarks: 1,
+            parts: [{ id: "a", label: "(a)", prompt: "Explain.", marks: 1 }],
+            context: { subjectId: "biology", topicIds: [] }
+          });
+          const attempt = evidenceModel.createExamQuestionAttemptEvidence({
+            attemptId: "delete-test-attempt",
+            occurredAt: Date.now(),
+            sessionId: "delete-test-session",
+            questionId: "delete-test-question",
+            questionVersion: 1,
+            mode: "topic-practice",
+            exposure: "unknown",
+            answeringTimeMs: 60000,
+            markingDwellMs: 5000,
+            confidence: 0.8,
+            awardedMarks: 1,
+            availableMarks: 1,
+            parts: [{ partId: "a", awardedMarks: 1, availableMarks: 1 }],
+            markingStatus: "self-marked",
+            markingSource: "learner",
+            context: { subjectId: "biology" },
+            provenance: { questionSource: "learner-captured", markSchemeSource: "learner" }
+          });
+          await db.persistExamQuestionAttempt(attempt);
+          const correction = evidenceModel.createExamQuestionMarkingRevisionEvidence({
+            revisionId: "delete-test-marking-revision",
+            occurredAt: Date.now() + 1,
+            questionId: "delete-test-question",
+            correctsAttemptId: "delete-test-attempt",
+            questionVersion: 1,
+            revisionNumber: 1,
+            awardedMarks: 1,
+            availableMarks: 1,
+            markingStatus: "externally-confirmed",
+            markingSource: "official-mark-scheme",
+            correctionReason: "Confirm the awarded mark."
+          });
+          await db.persistExamQuestionMarkingRevision(correction);
+          const [questions, attempts, revisions] = await Promise.all([
+            db.getAllExamQuestions(),
+            db.getAllExamQuestionAttempts(),
+            db.getAllExamQuestionMarkingRevisions()
+          ]);
+          if (questions.length !== 1 || attempts.length !== 1 || revisions.length !== 1) {
+            throw new Error("Exam Question deletion fixture was not fully persisted.");
+          }
+        }"""
+    )
+    await guest_page.locator("#sidebarProfile").click()
+    await guest_page.locator("#deleteDataBtn").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    assert "Exam Question bank" in await guest_page.locator("#nnDialogMsg").text_content()
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    assert "Back up your data first" in await guest_page.locator("#nnDialogMsg").text_content()
+    await guest_page.locator("#nnDialogActions button:first-child").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    assert "FINAL WARNING" in await guest_page.locator("#nnDialogMsg").text_content()
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    await guest_page.locator("#nnDialogInput").fill("DELETE")
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const [questions, attempts, revisions] = await Promise.all([
+            db.getAllExamQuestions(),
+            db.getAllExamQuestionAttempts(),
+            db.getAllExamQuestionMarkingRevisions()
+          ]);
+          return questions.length === 0 && attempts.length === 0 && revisions.length === 0;
+        }""",
+        timeout=45_000,
+    )
+    cleared_timer = await guest_page.evaluate(
+        """() => window.__neuronetTimerStore.getHistory()"""
+    )
+    assert cleared_timer == {"days": {}}, cleared_timer
     await guest_context.close()
-    print("PASS: fresh guest onboarding works and demo deletion preserves device-wide Timer history")
+    print("PASS: demo deletion preserves device Timer data; full deletion clears Exam Question history and Timer data")
 
     # Existing local data must not be interrupted by first-use onboarding.
     local_context = await browser.new_context()
