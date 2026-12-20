@@ -1928,7 +1928,7 @@ async function deleteAllData() {
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
     const ok = await dialog.confirm(
-      "This is demo data — safe to remove and you can re-import it anytime. This also clears local activity history from this workspace.\n\nDelete demo data?",
+      "This is demo data — safe to remove and you can re-import it anytime. This clears activity history in this workspace but keeps your device-wide Timer history.\n\nDelete demo data?",
       "Delete demo data",
       "danger"
     );
@@ -1940,7 +1940,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry, journal entry and local activity history used for Scheduler workload estimates from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry, journal entry and local activity history used for Scheduler workload estimates and device-wide Timer state/history from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1977,7 +1977,7 @@ async function deleteAllData() {
     return;
   }
 
-  await wipeDatabase();
+  await wipeDatabase({ clearDeviceTimerData: true });
   toast("All data deleted. Your database is now empty.");
 }
 
@@ -1987,7 +1987,7 @@ async function isOnDemoData(current = {}) {
   return isPristineDemoDataset(current, dataset);
 }
 
-async function wipeDatabase() {
+async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
   await clearNodes();
   await clearQuotes();
   await clearCues();
@@ -2011,7 +2011,9 @@ async function wipeDatabase() {
   // Activity history is local-only and feeds Scheduler capacity estimates;
   // it must not survive a full workspace wipe and influence a fresh dataset.
   await clearActivityEvents();
-  timerStore.clearData();
+  // Timer state/history is device-wide localStorage, not workspace data.
+  // Preserve it when removing only the re-importable demo dataset.
+  if (clearDeviceTimerData) timerStore.clearData();
   // Local clear operations queue deletion tombstones. Any cloud-only records
   // are preserved rather than being silently erased by a device-local wipe.
   await renderDashboard();
