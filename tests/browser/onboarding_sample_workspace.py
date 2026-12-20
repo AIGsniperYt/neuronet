@@ -184,11 +184,40 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             schedulerPlanRevisions: await db.getAllSchedulerPlanRevisions(),
             assessments: await db.getAllAssessments(), errorLogEntries: await db.getAllErrorLogEntries()
           };
+          const stable = (value) => Array.isArray(value) ? value.map(stable)
+            : value && typeof value === "object"
+              ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]))
+              : value;
+          const cardProjection = (record) => {
+            const { updatedAt, ...content } = record || {};
+            const meta = content.meta && typeof content.meta === "object" && !Array.isArray(content.meta)
+              ? { ...content.meta } : content.meta;
+            if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+              for (const key of ["S", "D", "U", "interval", "nextReview", "lastReview",
+                "reviewCount", "expectedTime", "avgTime", "timeVariance", "consistency",
+                "confidence", "lastGrade", "ease", "repetitions"]) delete meta[key];
+              content.meta = meta;
+            }
+            return content;
+          };
+          const mismatch = [
+            "nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects",
+            "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence",
+            "topics", "topicRevisionEvents", "examQuestions", "examQuestionAttempts",
+            "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions",
+            "assessments", "errorLogEntries"
+          ].filter((key) => {
+            const project = key === "cards" ? cardProjection : (record) => record;
+            const left = (current[key] || []).map((record) => JSON.stringify(stable(project(record)))).sort();
+            const right = (normalizedDemo[key] || []).map((record) => JSON.stringify(stable(project(record)))).sort();
+            return left.length !== right.length || left.some((value, index) => value !== right[index]);
+          });
           return {
             rawPristine: guard.isPristineDemoDataset(current, rawDemo),
             normalizedPristine: guard.isPristineDemoDataset(current, normalizedDemo),
-            rawKeys: Object.keys(rawDemo).sort(),
-            normalizedKeys: Object.keys(normalizedDemo).sort()
+            mismatch,
+            counts: Object.fromEntries(Object.keys(current).map((key) => [key, current[key].length])),
+            demoCounts: Object.fromEntries(Object.keys(normalizedDemo).map((key) => [key, (normalizedDemo[key] || []).length]))
           };
         }"""
     )
