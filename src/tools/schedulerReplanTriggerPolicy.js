@@ -10,6 +10,7 @@ const STORE_REASONS = Object.freeze({
   topics: "Topic priority, weakness or ownership changed.",
   topicRevisionEvents: "A Topic revision was recorded.",
   learnerProfiles: "Availability or learner settings changed.",
+  memoryEtaHistory: "Memory session pace history changed; fallback Card duration estimates may change.",
   subjects: "Subject organisation or identity changed.",
   tasks: "A Todo task, checklist or deadline changed.",
   commitments: "A recurring commitment changed.",
