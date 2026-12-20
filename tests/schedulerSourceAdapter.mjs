@@ -188,7 +188,7 @@ export async function run() {
     assert.equal(result.totalFocusDurationMs, 5400000);
     assert.equal(result.days[0].granularity, "local-day");
     assert.equal(result.days[0].attribution, "unavailable");
-    assert.equal(result.days[0].secondaryCapacitySignalOnly, true);
+    assert.equal(result.days[0].role, "context-only");
     assert.equal(result.days[0].perActivityAttribution, false);
     assert.equal(result.days[0].perTaskAttribution, false);
     assert.equal(result.days[0].fixedAvailability, false);
