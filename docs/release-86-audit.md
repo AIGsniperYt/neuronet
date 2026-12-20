@@ -152,10 +152,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 |---|---|---:|---:|---|---|
 | `tests/topicSessionPlanningPolicy.mjs` | added | 48 | 0 | available | **KEEP** — focused test of budget, stable identity, indexing, unscheduled work, de-duplication and invalid budgets. |
 | `src/tools/topicSessionPlanningPolicy.js` | added | 84 | 0 | available | **KEEP** — live Scheduler producer builds finite stable-ID Topic sessions, respects remaining budget and reports unscheduled Topics. |
-| `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | PENDING |
-| `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | PENDING |
+| `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | **KEEP** — builds the native package on supported Ubuntu runners, installs it, launches the packaged app under Xvfb and verifies frontend load plus real Scheduler navigation. |
+| `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | **FIX / KEEP** — runs syntax, model/schema, IndexedDB and browser acceptance suites; replaced an incomplete 102-entry path allow-list with concise `src/**`, `tools/**`, `tests/**`, `scripts/**`, `index.html` and demo-data filters so source-only changes cannot silently skip CI. |
 | `demo-data.json` | modified | 3 | 2 | available | **KEEP** — shipped demo dataset is loaded through `assertCurrentDataset`; schema 20 and an explicit empty `errorLogEntries` collection keep it compatible with the strict current export contract. It is distinct from the onboarding sample seeded in `main.js`. |
-| `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
+| `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | **KEEP** — `--smoke-test` uses isolated Qt test paths, waits for local frontend load, opens Scheduler through normal onboarding/catalogue UI and exits with explicit success/failure; `mainPage()` is the test seam consumed by the workflow. |
 | `docs/phase-2-local-agent-handoff.md` | added | 307 | 0 | available | **INVESTIGATE** — contains valuable Phase 2 intent, constraints and handoff evidence, but references an earlier verified head and explicitly conflicts with README's private-documentation policy; keep for continuity during repair, then move to private docs or obtain explicit public-repo approval before merge. |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | **KEEP / REVIEW OPEN** — new selectors match the advanced-workspace disclosure, scratch banner, tool-browser entry, and system-message controller; responsive system-message placement and reduced-motion rules are present. Continue visual/layout audit. |
@@ -216,7 +216,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/topicModel.js` | added | 70 | 0 | available | **KEEP / TIDY** — canonical Topic identity/revision-event model; no mastery field. Revision-day calculation uses local wall-clock day, so confirm timezone semantics before using it for cross-device analytics. |
 | `src/tools/topicRevisionPolicy.js` | added | 94 | 0 | available | **KEEP** — called by Scheduler; ranks unrecorded/older revision, learner priority/weakness, explicitly mapped upcoming assessments and linked practice evidence, with subject spread and explanations. |
 | `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
-| `tests/README.md` | modified | 39 | 17 | available | PENDING |
+| `tests/README.md` | modified | 39 | 17 | available | **KEEP** — accurately documents the maintained model, IndexedDB, Playwright and Qt verification layers, their coverage and release boundaries; explicitly labels retention predictor experimental. |
 | `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
 | `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; early-year cases now protect the shared parser through the assessment API. |
 | `tests/assessmentPriorityPolicy.mjs` | added | 130 | 0 | available | **KEEP / EXTEND** — tests explicit associations, urgency monotonicity, status/provenance gates, tie-breaking, profile bounds and the 0099→0100 calendar boundary. |
@@ -681,3 +681,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 
 
 - Follow-up edge case: the stale-target renderer originally ran after the generic “select a subject” guard. If both the Topic/subject context and the planned analysis source had disappeared, the stale-target explanation could be hidden. Moved the explicit Scheduler-target guard ahead of the generic subject prompt so the saved-session recovery path is always shown first.
+
+
+## Batch AD — make frontend CI trigger for every relevant source change (2026-12-20)
+
+- Compared PR #86's 150 changed paths against the `sync-js-check.yml` push/pull-request path filters. The workflow used a 102-entry explicit allow-list and omitted **24 changed source/assets**, including `interfaceTour.js`, the commitment/essential-work parsers, several Scheduler policies, Task modules, the retention model, `tools/tasks.html` and `demo-data.json`.
+- Because the workflow only runs when a changed path matches, a future source-only edit to any omitted file could bypass the syntax, model, IndexedDB and browser acceptance suites. Relying on a paired test edit is not a safe CI contract.
+- Replaced the duplicated explicit path lists with broad, bounded globs: `src/**`, `tools/**`, `tests/**`, `scripts/**`, `index.html`, `demo-data.json` and the workflow itself. Branch filters remain unchanged; native desktop packaging continues to be covered by its separate Qt workflow.
+- This removes a large maintenance list and closes the missing-trigger gap. No test command or production code was removed.
+- Changed file: `.github/workflows/sync-js-check.yml`. Exact-head workflow verification pending.
+
