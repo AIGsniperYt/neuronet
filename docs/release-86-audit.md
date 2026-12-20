@@ -762,3 +762,8 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Updated the one assertion to match the current generalized Memory wording. The same browser scenario continues after this assertion into the deleted-analysis target test, which has not yet been reached in a passing run.
 - No production code changed in this batch. Exact-head CI must rerun before treating the Scheduler stale-target work as verified.
 
+
+
+- Added concise comments at both policy boundaries to make the zero-weight default intentional: forecast-derived priority is experimental and stays disabled in live Scheduler plans until it beats simple baselines. This prevents a future maintainer from treating zero as an accidental omission.
+- The audit change therefore touches `memoryCandidatePolicy.js` and `mixedLearningSessionPolicy.js` for the opt-in boundary, in addition to removing the unused constant.
+
