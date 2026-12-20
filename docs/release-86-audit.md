@@ -1265,3 +1265,11 @@ This pass checks the feature claims against actual production call paths, rather
 - **Repair:** date-only labels are now formatted in UTC from the date key itself. Timestamp-to-clock conversions still use the selected Scheduler time zone.
 - **Why this distinction matters:** a date key is already a calendar date, not an instant. Converting it through a time zone a second time can move it to another day.
 - **Verification:** source-level correction; no dedicated UI test yet. DST/time-zone conversion coverage exists in the availability policy suite.
+
+
+## Batch CB — no obvious dead Scheduler functions to remove (2026-12-20)
+
+- A static in-file reference scan of `schedulerTool.js` found 68 function declarations. Every nested function had at least one in-file reference; the only single-reference result was the exported `initSchedulerTool` entry point, which is called by the application from another module.
+- This is not a proof that every branch is useful, but it provides no evidence for deleting whole functions merely to reduce the controller's size.
+- Removed the now-unused `toDateKey` import after the Topic panel was moved to the Scheduler's explicit time zone. The import scan found no other unused named imports.
+- The next meaningful simplification must come from clarifying stage ownership, removing duplicated decisions, or correcting a mismatch between the documented algorithm and implementation—not pruning functions by line count.
