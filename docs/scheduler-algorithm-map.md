@@ -363,7 +363,7 @@ SAVE_PLAN(revision, sessions):
 
 This is a real consistency boundary, not a cosmetic concern. The repair must preserve the existing append-only session history rules, revision-number uniqueness across tabs, and cloud sync outbox behaviour. It should be handled as one deliberate storage change; do not try to simulate atomicity with compensating deletes after a partial save.
 
-Until that transaction exists, the UI should not imply that the whole plan was saved merely because some sessions were saved. The current code's per-session writes should be treated as a partial-save risk and surfaced clearly if one fails.
+Until that transaction exists, the UI must not imply that the whole plan was saved merely because some sessions were saved. The current code now reloads the records that actually committed and reports exactly how many sessions were saved if one write fails. The underlying partial-save risk remains; the all-or-nothing transaction is still the proper long-term repair.
 
 ## Questions to resolve before optimisation
 
