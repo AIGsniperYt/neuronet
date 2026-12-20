@@ -434,3 +434,45 @@ For every proposed change, record:
 - **Verification:** only tests that protect an important contract, plus manual/owner acceptance where visual or product judgement is required.
 
 Do not add tests merely to inflate coverage. Do not remove tests merely to reduce counts. A test is worthwhile when it protects a meaningful invariant or a known failure mode.
+
+
+## Audit finding: minute-based Topic sessions must survive unknown clock availability
+
+**Observed implementation before the repair (audit head `91d26d8`):**
+
+The Scheduler built Topic revision sessions from the remaining minute budget even when no weekly clock-time windows had been declared. It then used a special save filter:
+
+```text
+if clock availability is unknown:
+  save Memory and Exam sessions as unslotted work
+  discard Topic sessions
+otherwise:
+  save only sessions with a permitted clock-time placement
+```
+
+This was inconsistent with the surrounding contract. Topic sessions are ordinary finite Learning Sessions: the runner knows how to display them, mark their revision activity complete, and preserve their progress. A missing clock-time window means the Scheduler cannot assign a start/end time; it does not mean the learner cannot study a Topic for a chosen number of minutes.
+
+The filter also made the visible plan misleading: Topic sessions could be constructed and counted during planning, then disappear from the saved-session list. They had no saved session ID and therefore no usable Start action. They were not represented as deferred work with a clear reason either.
+
+**Intended rule:**
+
+```text
+if clock availability is unknown:
+  preserve every session that was built within the learner's minute budget
+  save it as ready, with no fabricated clock-time slot
+  reserve all its item IDs against later horizon days
+otherwise:
+  save only sessions that received a permitted placement
+  leave unplaced sessions visible as deferred
+```
+
+This applies equally to Memory, Exam Question and Topic revision sessions. It does not invent clock times or relax declared availability. If availability is declared but blocked, the existing placement/defer rules remain in force.
+
+**Repair on the audit branch (commit `833c0b2`):**
+
+- Unknown clock availability now preserves all today's planned sessions, including Topic revision, as unslotted saved sessions.
+- The set of item IDs reserved against later horizon days is now derived from the sessions actually saved today, not only sessions with clock-time placements. This prevents an unslotted item from being selected again on a later date in the same horizon.
+- The internal collection name was changed from `allPlacedSessions` to `allSavedSessions`, because it includes both clock-slotted and deliberately unslotted sessions.
+
+**Verification boundary:** this is a source-traced correctness repair. No exact-head browser workflow or dedicated integration scenario has yet verified the unknown-availability Topic path. Add or adapt one focused scenario only if the existing Scheduler browser acceptance does not already exercise it. Do not claim it is verified until observed.
+
