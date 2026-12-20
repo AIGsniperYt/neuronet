@@ -1636,3 +1636,6 @@ The only references to `placeSchedulerSessionsAcrossHorizon` were its own defini
 `estimateCardsMs` already treated a history row as valid when `actualMs > 0` and the count was positive, using `graded` when positive and otherwise falling back to `cards`. The Scheduler's separate `durationSource` label used nullish coalescing, so a legacy row with `graded: 0` and `cards: 6` affected the actual estimate but was labelled `default-card-prior`.
 
 The logic now shares `hasObservedCardPace` from `sessionEta.js`, so the provenance label uses the exact same sample-validity rule as the estimator. Added both helper-level and Memory-candidate regression tests. No priority, duration formula or SRS behaviour changed; this corrects the explanation of which duration source was used.
+
+
+The same mismatch existed in `projectMemoryEtaRecord`: its effective per-card duration used the graded-to-card fallback, but its `hasObservedPace` flag used nullish coalescing. That flag now derives from the same finite positive per-card sample used for the projected duration. A watermark regression test proves that `graded: 0, cards: 6` and `graded: 6, cards: 6` produce the same effective pace fingerprint.
