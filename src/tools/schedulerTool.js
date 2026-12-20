@@ -2636,7 +2636,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     };
   }
 
-  function collectHistoricalDailySamples({ windowDays = 30 } = {}) {
+  function collectHistoricalDailySamples({ windowDays = 30, timeZone = state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone } = {}) {
     const now = Date.now();
     const cutoff = now - Math.max(1, Number(windowDays) || 30) * 86400000;
     const byDate = new Map();
@@ -2658,12 +2658,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const review = validDuration(reviewMs);
       if (answer + review <= 0) return;
 
-      const date = new Date(timestamp);
-      const key = [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, "0"),
-        String(date.getDate()).padStart(2, "0")
-      ].join("-");
+      // Capacity samples must use the same calendar boundaries as the
+      // Scheduler, even when its chosen time zone differs from the browser.
+      const key = schedulerLocalDateKeyAt(timestamp, timeZone);
       const sample = byDate.get(key) || {
         date: key,
         productiveStudyMs: 0,
@@ -2847,7 +2844,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const memoryDurationEstimates = includeMemory
       ? estimateMemoryActivityDurations(state.memoryEvidence)
       : {};
-    const historicalDailySamples = collectHistoricalDailySamples();
+    const historicalDailySamples = collectHistoricalDailySamples({ timeZone: availabilitySnapshot.timeZone });
     // Stage 4 — rank Memory and Exam work and calculate today's workload target.
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
