@@ -285,14 +285,14 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
           const store = window.__neuronetTimerStore;
           const clear = store.clearData.bind(store);
           const wrapped = () => {
-            localStorage.setItem("__browser_test_timer_clear_called", "yes");
+            sessionStorage.setItem("__browser_test_timer_clear_called", "yes");
             return clear();
           };
           store.clearData = wrapped;
           const originalRemove = Storage.prototype.removeItem;
           const removeWrapped = function (key) {
             if (key === "nn-timer-history-v1") {
-              localStorage.setItem("__browser_test_timer_history_remove_called", "yes");
+              sessionStorage.setItem("__browser_test_timer_history_remove_called", "yes");
             }
             return originalRemove.call(this, key);
           };
@@ -324,8 +324,8 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
           history: window.__neuronetTimerStore.getHistory(),
           persistedHistory: localStorage.getItem("nn-timer-history-v1"),
           persistedState: localStorage.getItem("nn-timer-v1"),
-          clearCalled: localStorage.getItem("__browser_test_timer_clear_called"),
-          removeCalled: localStorage.getItem("__browser_test_timer_history_remove_called")
+          clearCalled: sessionStorage.getItem("__browser_test_timer_clear_called"),
+          removeCalled: sessionStorage.getItem("__browser_test_timer_history_remove_called")
         })"""
     )
     assert cleared_timer["clearCalled"] == "yes", cleared_timer
