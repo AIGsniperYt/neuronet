@@ -1300,3 +1300,10 @@ This pass checks the feature claims against actual production call paths, rather
 - The shared function now owns recommendation generation, residual-budget calculation and Topic-session creation for every day. The day-specific caller only adds the returned sessions and updates that day's summary.
 - This is not a line-count exercise: it removes two implementations of the same decision and guarantees that future-day Topic allocation uses the same rules as today's, with different inputs.
 - No new module or separate test suite was added. Existing Topic recommendation/session policy tests remain the underlying policy coverage; exact-head CI is still outstanding.
+
+
+### Batch CB follow-up — after the named planning stages
+
+- Repeated the in-file reference scan after adding `buildTopicRevisionStage` and `buildFutureDayPlan`: 69 function declarations, with no unreferenced nested function. The only one-occurrence declaration is the exported `initSchedulerTool` entry point.
+- A simple declaration/reference scan also found no plausible unused local constants; its only apparent result was the `$` DOM lookup helper, which the scanner's word-boundary expression does not recognise.
+- This reinforces the earlier conclusion: the Scheduler's maintainability problem is concentration of responsibilities and a long orchestration path, not a collection of obviously dead functions.
