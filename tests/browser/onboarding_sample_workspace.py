@@ -304,6 +304,12 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             },
             onBeforeTimerClear(detail) {
               sessionStorage.setItem("__browser_test_before_timer_clear", JSON.stringify(detail));
+            },
+            onWorkspaceWipeStep(name) {
+              sessionStorage.setItem("__browser_test_last_wipe_step", name);
+            },
+            onWorkspaceWipeStepError(detail) {
+              sessionStorage.setItem("__browser_test_wipe_step_error", JSON.stringify(detail));
             }
           };
           return store.clearData === wrapped &&
@@ -337,6 +343,8 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
           removeCalled: sessionStorage.getItem("__browser_test_timer_history_remove_called"),
           workspaceWipe: sessionStorage.getItem("__browser_test_workspace_wipe"),
           beforeTimerClear: sessionStorage.getItem("__browser_test_before_timer_clear"),
+          lastWipeStep: sessionStorage.getItem("__browser_test_last_wipe_step"),
+          wipeStepError: sessionStorage.getItem("__browser_test_wipe_step_error"),
           dialogMessage: document.querySelector("#nnDialogMsg")?.textContent || "",
           dialogVisible: document.querySelector("#nnDialogRoot")?.style.display === "flex"
         })"""
