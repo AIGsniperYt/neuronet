@@ -775,9 +775,9 @@ export async function initMemoryTool(deps, context = {}) {
           state.view = "study";
           await loadFlashcards({ focusCardId: contextCardId });
         } else if (contextSessionId) {
-          // A Scheduler launch is bound to one canonical card. If that card
-          // was deleted after planning, keep the activity scoped and explain
-          // the stale reference instead of showing an empty generic queue.
+          // A Scheduler launch is bound to one canonical Memory item. If its
+          // source was deleted after planning, explain the stale reference
+          // instead of showing an empty generic queue.
           state.session.schedulerTargetMissing = true;
         } else if (state.currentSubject) {
           await loadFlashcards();
@@ -3890,17 +3890,17 @@ export async function initMemoryTool(deps, context = {}) {
     if (evidenceMatchingContainer) evidenceMatchingContainer.style.display =
       state.currentMode === "evidence-matching" ? "block" : "none";
 
-    if (!state.currentSubject && state.currentMode !== "manual") {
-      if (flashcardContent) flashcardContent.textContent = "Select a subject to start studying.";
-      if (flashcardBackContent) flashcardBackContent.textContent = "Use the sidebar to enter a subject.";
-      return;
-    }
-
     if (state.session.schedulerTargetMissing) {
       if (flashcardContent) flashcardContent.textContent = "This planned Memory item is no longer available.";
       if (flashcardBackContent) flashcardBackContent.textContent =
         "Return to Scheduler to review the saved session. No other Memory items have been loaded.";
       if (gradingControls) gradingControls.classList.remove("visible");
+      return;
+    }
+
+    if (!state.currentSubject && state.currentMode !== "manual") {
+      if (flashcardContent) flashcardContent.textContent = "Select a subject to start studying.";
+      if (flashcardBackContent) flashcardBackContent.textContent = "Use the sidebar to enter a subject.";
       return;
     }
 
