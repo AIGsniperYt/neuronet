@@ -289,7 +289,11 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             db.getAllExamQuestionAttempts(),
             db.getAllExamQuestionMarkingRevisions()
           ]);
-          return questions.length === 0 && attempts.length === 0 && revisions.length === 0;
+          // Full deletion clears IndexedDB stores sequentially before it
+          // clears device-local Timer history. Wait for both boundaries.
+          const timerHistory = window.__neuronetTimerStore.getHistory();
+          return questions.length === 0 && attempts.length === 0 &&
+            revisions.length === 0 && Object.keys(timerHistory.days || {}).length === 0;
         }""",
         timeout=45_000,
     )
