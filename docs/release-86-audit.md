@@ -934,5 +934,9 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 
 | Path | Disposition | Reason |
 |---|---|---|
-| `tests/browser/account_lifecycle.py` | **DIAGNOSTICS ONLY** | The existing account-activation browser test timed out twice at `assert_ready()` with no emitted page/console/request failure detail. Added failure-only diagnostics for app readiness flags, active database, token presence (boolean only), backend request paths, device-registration count and browser errors. No test assertion or production behaviour changed; retain only until the intermittent activation failure is explained. |
+| `tests/browser/account_lifecycle.py` | **DIAGNOSTICS ONLY** | The existing account-activation browser test timed out twice at `assert_ready()` with no emitted page/console/request failure detail. Added failure-only diagnostics for app readiness flags, active database, token presence (boolean only), backend request paths, device-registration count and browser errors. The next full run passed the same test without changing its 45-second assertion; root cause remains intermittent/unconfirmed. Keep the diagnostics so a recurrence is actionable. |
+
+
+
+- Follow-up verification: the same account-activation scenario passed on the next full frontend run with the original 45-second readiness assertion unchanged. This confirms the two failures were intermittent, not a deterministic regression from the audit changes. The failure-only diagnostics remain useful if the race recurs; no production workaround or timeout inflation was introduced.
 
