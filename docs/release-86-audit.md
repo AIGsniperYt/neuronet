@@ -947,3 +947,10 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Added `tests/demoDataGuard.mjs` and registered it in `tests/run.mjs`. Coverage includes pristine data, SRS-only changes, edited card content/links, Task edits/additions and an added record in every other protected collection.
 - This is a data-loss prevention fix, not a cosmetic prompt change. A false negative merely shows the safer full confirmation path; a false positive could have erased learner records without the expected warning.
 - Changed files: `src/demoDataGuard.js`, `tests/demoDataGuard.mjs`, `src/main.js`, `tests/run.mjs`. Exact-head CI pending.
+
+
+## Batch AW — make the deleted-analysis diagnostic wait for asynchronous session selection (2026-12-20)
+
+- The first diagnostic version used a synchronous locator count immediately after clicking the saved-session button. The resulting snapshot showed the persisted analysis session already active but the runner still rendering the prior card session; this was captured before the delegated async click handler had necessarily finished its subsequent state refresh/render.
+- Corrected the diagnostic to wait up to 15 seconds for the exact analysis `open-activity` control, then capture the persisted session and rendered runner only if that wait genuinely times out. This preserves the acceptance assertion while avoiding a false failure from observing an in-flight UI transition.
+- No production code changed. The next exact-head browser run will establish whether the original five-second failure was merely a slow IndexedDB/UI transition or a genuine state-selection defect.
