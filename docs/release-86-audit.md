@@ -1273,3 +1273,13 @@ This pass checks the feature claims against actual production call paths, rather
 - This is not a proof that every branch is useful, but it provides no evidence for deleting whole functions merely to reduce the controller's size.
 - Removed the now-unused `toDateKey` import after the Topic panel was moved to the Scheduler's explicit time zone. The import scan found no other unused named imports.
 - The next meaningful simplification must come from clarifying stage ownership, removing duplicated decisions, or correcting a mismatch between the documented algorithm and implementation—not pruning functions by line count.
+
+
+## Batch CC — name the Topic revision allocation stage inside Scheduler orchestration (2026-12-20)
+
+- Extracted the Topic recommendation and residual-budget calculation from the main `buildPlan` body into a named nested function, `buildTopicRevisionStage`.
+- The helper has explicit inputs: selected subject/activity mode, Topic records and revision history, practice/Assessment evidence, today's date, available minutes, the primary Memory/Exam workload already allocated, reserved item IDs and session target.
+- It returns three explicit outputs: Topic recommendations, the remaining Topic budget and the resulting Topic sessions. The caller then adds those sessions to the main plan and updates the plan summary.
+- The helper also treats a genuine zero workload target as zero rather than accidentally falling back through JavaScript's truthy `||` chain. Missing/invalid targets use the documented fallback.
+- This is a meaningful internal boundary: Topic revision is a separate second-stage allocation, not part of the Memory/Exam candidate ranking. Naming the stage makes that product decision visible rather than disguising it as one unified optimiser.
+- No separate module or extra test suite was introduced. Existing Topic recommendation and Topic session policy tests remain the policy-level coverage; exact-head CI is still pending.
