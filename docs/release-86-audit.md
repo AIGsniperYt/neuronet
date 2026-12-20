@@ -180,7 +180,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
 | `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
-| `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | **KEEP** — live Memory profile normalizer and learner-factor update; comments and tests explicitly preserve the pre-M1 heuristic pending a separately validated calibration redesign. |
+| `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | **SIMPLIFY / KEEP** — live Memory profile normalizer and learner-factor update; removed three profile fields (`retentionCurveSlope`, `baseRetentionStrength`, `optimalRepetitionRange`) with no production readers. Legacy values remain preserved as unknown metadata, but are no longer created or updated. |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | **SIMPLIFY / KEEP** — live Scheduler producer for due card/analysis candidates and explainable Memory priority; removed an exported retention-risk weight constant that had no production or test references. The optional risk weight still defaults to zero. |
@@ -797,4 +797,15 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Rechecked `tasksModel.js`: it contains shared pure list/date/importance helpers rather than a second task persistence model. Task due dates remain local date-only keys, and importance/essential overrides preserve unknown values rather than inferring urgency from text.
 - Traced Error Log creation from Memory attempts and Exam Question attempt parts through `errorLogModel.js`, DB storage and the dedicated UI. Exam-part mistakes retain their part, target, subject/Topic context and category; each distinct reason receives a stable separate ID. The UI escapes dynamic text and supports filters, edit and delete. Unit, IndexedDB and browser tests cover these contracts.
 - No additional source changes were justified in this group. These modules are not redundant merely because they are relatively small or separately tested: they own distinct data contracts consumed by the live Tasks, Scheduler and Error Log flows.
+
+
+
+## Batch AL — remove inert learner-profile parameters with no consumers (2026-12-20)
+
+- Searched all production consumers of the learner profile: `memoryPolicy.js`, `memoryTool.js`, `schedulerTool.js`, `retentionPredictionModel.js`, `retentionCalibrationPolicy.js`, `retentionSessionAdapter.js`, `trackerTool.js` and `dataObservatory.js`.
+- Three fields were created, clamped and/or updated by `learnerProfilePolicy.js` but had **no production reads anywhere**: `retentionCurveSlope`, `baseRetentionStrength` and `optimalRepetitionRange`. The retention predictor does not consume them either. They were inert knobs and an unused derived repetition range, not adjustable parameters in the live algorithm.
+- Removed these fields from new defaults, normalisation and per-attempt updates, and removed tests that asserted their inert values. Active factors remain unchanged: learning speed, noise tolerance, stability gain, forgetting resistance, expected trials to mastery, heap sensitivity and phase thresholds.
+- Existing stored values are not destructively deleted: the normalizer preserves unknown fields through its existing spread behaviour, but no longer creates, clamps or updates these three legacy keys.
+- This makes the profile smaller and avoids presenting unused values as active learner adaptations. The current pre-M1 heuristic remains otherwise byte-for-byte equivalent in its active calculations.
+- Changed files: `src/tools/learnerProfilePolicy.js`, `tests/learnerProfilePolicy.mjs`. Exact-head CI pending.
 
