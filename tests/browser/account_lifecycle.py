@@ -298,6 +298,15 @@ async def test_account_activation(browser, base_url):
     context = await browser.new_context()
     await configure_context(context, backend)
     page = await context.new_page()
+    page_errors = []
+    request_failures = []
+    console_errors = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("requestfailed", lambda request: request_failures.append(
+        request.url + " :: " + str(request.failure)
+    ))
+    page.on("console", lambda message: console_errors.append(message.text)
+            if message.type == "error" else None)
 
     await seed_account(
         page, base_url, account_id, TOKEN_A,
@@ -309,7 +318,31 @@ async def test_account_activation(browser, base_url):
         }]
     )
     await page.goto(base_url + "/")
-    await assert_ready(page, account_id)
+    try:
+        await assert_ready(page, account_id)
+    except Exception:
+        try:
+            browser_state = await page.evaluate("""() => ({
+                readyState: document.readyState,
+                accountReady: window.neuronetAccountReady,
+                initialSyncSucceeded: window.neuronetInitialSyncSucceeded,
+                currentUserId: window.currentUser?.id || null,
+                authTokenPresent: Boolean(localStorage.getItem("neuronet.auth-token.v1")),
+                activeDatabase: localStorage.getItem("neuronet.active-db-name.v1"),
+                loadingDisplay: document.querySelector("#loadingOverlay")?.style.display || null,
+                pageTitle: document.title
+            })""")
+        except Exception as diagnostic_error:
+            browser_state = {"diagnosticError": str(diagnostic_error)}
+        print("ACCOUNT ACTIVATION DIAGNOSTICS:", {
+            "browser": browser_state,
+            "backendRequestPaths": backend.request_paths,
+            "deviceRegistrations": backend.device_registrations,
+            "pageErrors": page_errors,
+            "requestFailures": request_failures,
+            "consoleErrors": console_errors,
+        })
+        raise
 
     selected_db = await page.evaluate(
         "(key) => localStorage.getItem(key)",
