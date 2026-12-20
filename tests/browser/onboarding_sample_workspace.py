@@ -163,7 +163,50 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         }"""
     )
     assert timer_history["history"]["days"][timer_history["dateKey"]]["sessions"] == 2
+    async def demo_guard_diagnostics(label: str):
+        result = await guest_page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const guard = await import("/src/demoDataGuard.js");
+              const response = await fetch("/demo-data.json", { cache: "no-store" });
+              const demo = await response.json();
+              const keys = [
+                "nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects",
+                "tasks", "commitments", "journals", "learnerProfiles",
+                "learningEvidence", "topics", "topicRevisionEvents", "examQuestions",
+                "examQuestionAttempts", "examQuestionMarkingRevisions",
+                "learningSessions", "schedulerPlanRevisions", "assessments", "errorLogEntries"
+              ];
+              const current = {
+                nodes: await db.getAllNodes(), quotes: await db.getAllQuotes(),
+                cues: await db.getAllCues(), cards: await db.getAllCards(),
+                heaps: await db.getAllHeaps(), decks: await db.getAllDecks(),
+                subjects: await db.getAllSubjects(), tasks: await db.getAllTasks(),
+                commitments: await db.getAllCommitments(), journals: await db.getAllJournals(),
+                learnerProfiles: await db.getAllLearnerProfiles(),
+                learningEvidence: await db.getAllLearningEvidence(),
+                topics: await db.getAllTopics(), topicRevisionEvents: await db.getAllTopicRevisionEvents(),
+                examQuestions: await db.getAllExamQuestions(),
+                examQuestionAttempts: await db.getAllExamQuestionAttempts(),
+                examQuestionMarkingRevisions: await db.getAllExamQuestionMarkingRevisions(),
+                learningSessions: await db.getAllLearningSessions(),
+                schedulerPlanRevisions: await db.getAllSchedulerPlanRevisions(),
+                assessments: await db.getAllAssessments(), errorLogEntries: await db.getAllErrorLogEntries()
+              };
+              const stable = (value) => Array.isArray(value) ? value.map(stable)
+                : value && typeof value === "object"
+                  ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]))
+                  : value;
+              const mismatch = keys.filter((key) => JSON.stringify(current[key].map(stable).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))
+                !== JSON.stringify((demo[key] || []).map(stable).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))));
+              return { pristine: guard.isPristineDemoDataset(current, demo), mismatch,
+                counts: Object.fromEntries(keys.map((key) => [key, current[key].length])) };
+            }"""
+        )
+        print(f"DEMO GUARD {label}: {result}")
+    await demo_guard_diagnostics("after Timer sync")
     await guest_page.locator("#sidebarProfile").click()
+    await demo_guard_diagnostics("after opening profile dropdown")
     await guest_page.locator("#deleteDataBtn").click()
     await guest_page.wait_for_function(
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
