@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { isPristineDemoDataset } from "../src/demoDataGuard.js";
 
 const collections = [
-  "nodes", "quotes", "cues", "tags", "heaps", "decks", "subjects", "tasks",
+  "nodes", "quotes", "cues", "heaps", "decks", "subjects", "tasks",
   "commitments", "journals", "learnerProfiles", "learningEvidence", "topics",
   "topicRevisionEvents", "examQuestions", "examQuestionAttempts",
   "examQuestionMarkingRevisions", "learningSessions", "schedulerPlanRevisions",
