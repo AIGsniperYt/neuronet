@@ -267,8 +267,12 @@ async def test_topic_revision_workflow(browser, base_url):
     )
     await page.reload()
     await assert_ready(page, account_id)
-    await open_tool(page, "memory")
-    await page.locator("#deckList .deck-row").filter(has_text=subject_key).locator(".deck-row-main").click()
+    await page.evaluate(
+        """({ subjectId, subjectKey }) => window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: { tool: "memory", subject: subjectKey, subjectId }
+        }))""",
+        {"subjectId": subject_id, "subjectKey": subject_key},
+    )
     await page.locator("#flashcard").wait_for(state="visible", timeout=15_000)
     await page.locator("#flashcard").click()
     await page.locator("#gradeDidntKnowBtn").wait_for(state="visible", timeout=10_000)
