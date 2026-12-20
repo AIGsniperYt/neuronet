@@ -129,3 +129,16 @@ This inventory is a starting proposal. It is deliberately broad; later stages mu
 ## Immediate next step
 
 Stage 0 must be completed by checking the inventory against the existing source tools and UI, identifying missing or duplicate concepts, and agreeing the Scheduler's responsibility boundary. Only then should Stage 1 define the fundamental planning concepts.
+
+## Current design checkpoint
+
+Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
+
+The current proposal is intentionally practical:
+- plan bounded work sessions against actual outstanding work;
+- distinguish the underlying obligation, the next piece of work, the session and an optional recurring routine;
+- allow a learner-managed recurring Todo as a valid routine, without mistaking it for whole-workload planning;
+- make the Timer available across work types where useful, while keeping timing optional and elapsed time distinct from effort/completion;
+- prioritise a useful next action over elaborate abstractions.
+
+This is not approved implementation scope. Priority rules, effort/capacity, allocation, lifecycle and UI still need to be designed and reviewed.
