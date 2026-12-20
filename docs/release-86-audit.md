@@ -183,7 +183,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | **SIMPLIFY / KEEP** — live Memory profile normalizer and learner-factor update; removed three profile fields (`retentionCurveSlope`, `baseRetentionStrength`, `optimalRepetitionRange`) with no production readers. Legacy values remain preserved as unknown metadata, but are no longer created or updated. |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
-| `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | **SIMPLIFY / KEEP** — live Scheduler producer for due card/analysis candidates and explainable Memory priority; removed an exported retention-risk weight constant that had no production or test references. The optional risk weight still defaults to zero. |
+| `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | **FIX / KEEP** — live Scheduler producer for due card/analysis candidates and explainable Memory priority. Risk contribution is supported as an opt-in experiment, but Scheduler now leaves the weight at the policy default of zero pending benchmark improvement. |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | **KEEP** — live Memory S/D/U transition, phase classification, priority explanation and route policy; regression tests pin exact pre-M1 coefficients and outputs. |
 | `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | **KEEP** — Memory tool uses it to scope Scheduler-launched queues to the exact target and fail closed when the target is missing; five focused tests. |
 | `src/tools/memoryTool.js` | modified | 291 | 332 | available | **FIX / KEEP — REVIEW OPEN** — policy extraction, explicit Topic associations, Error Log capture and Scheduler exact-target scoping are live. Added a fail-closed explanation for deleted scheduled analysis targets, matching the existing card path; broader changed-section review continues. |
@@ -746,7 +746,7 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 
 ## Batch AJ — remove an unused retention-risk default constant (2026-12-20)
 
-- Traced `buildMemoryReviewCandidates()` from `memoryCandidatePolicy.js` through `mixedLearningSessionPolicy.js` into Scheduler. The optional `memoryRetentionRiskWeight` parameter defaults to **0**, and `schedulerTool.js` does not override it; therefore the experimental predictor does not influence live candidate priority.
+- Traced `buildMemoryReviewCandidates()` from `memoryCandidatePolicy.js` through `mixedLearningSessionPolicy.js` into Scheduler. The policy default is **0**, but the first call-site review missed two explicit Scheduler overrides of **15**. Those overrides are removed in Batch AN; do not use the original conclusion as evidence that the predictor was previously isolated from candidate ranking.
 - The exported `DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 15` constant had no callers, no tests and no use as the function default. It contradicted the actual zero-weight contract and could invite accidental promotion of the experimental predictor.
 - Removed the unused constant. Kept the explicit policy-version constant used by Scheduler diagnostics and kept the optional, bounded non-zero weight parameter for controlled experiments.
 - This makes the live boundary clearer: forecast evaluation/calibration is recorded, but default Memory candidate ranking remains the existing explainable S/D/U priority.
@@ -808,4 +808,16 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Existing stored values are not destructively deleted: the normalizer preserves unknown fields through its existing spread behaviour, but no longer creates, clamps or updates these three legacy keys.
 - This makes the profile smaller and avoids presenting unused values as active learner adaptations. The current pre-M1 heuristic remains otherwise byte-for-byte equivalent in its active calculations.
 - Changed files: `src/tools/learnerProfilePolicy.js`, `tests/learnerProfilePolicy.mjs`. Exact-head CI pending.
+
+
+
+## Batch AN — remove the unvalidated retention predictor from live Scheduler priority (2026-12-20)
+
+- Reopened Batch AJ rather than accepting its initial call-site conclusion. A direct audit of both Scheduler plan-building paths found that `schedulerTool.js` explicitly passed `memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT` at two call sites. The default policy weight of zero therefore did **not** describe the live configuration; the exported constant set the actual weight to 15.
+- This meant the experimental recall predictor was already adding up to 15 points of forgetting-risk contribution to Memory candidate ranking, even though it did not modify the core S/D/U transition or `nextReview` date. The previous ledger statement that it had no live priority effect was incorrect and is corrected above.
+- The benchmark recorded in Batch AG showed the experimental predictor slightly worse than the fixed three-day baseline (Brier 0.2372 / MAE 0.4374 versus 0.2350 / 0.4284), with a better pooled baseline. That is insufficient evidence to influence the live Scheduler ranking.
+- Removed the Scheduler's import of the default weight and both explicit weight overrides. The candidate policy's own default of zero now applies. Kept the policy-version import and the forecast/evaluation/calibration evidence path so the experiment remains inspectable and can be deliberately reintroduced only after it demonstrates improvement.
+- The earlier Batch AJ removal of the exported weight constant is now safe: all production call sites have been removed, and the Scheduler no longer imports the missing named export. This avoids an ESM module-linking failure.
+- Changed file: `src/tools/schedulerTool.js` (in addition to Batch AJ's `memoryCandidatePolicy.js`).
+- Exact-head CI pending. The latest run that predates this correction cannot verify the final Scheduler module graph.
 
