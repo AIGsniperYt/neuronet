@@ -1203,3 +1203,12 @@ This pass checks the feature claims against actual production call paths, rather
 - **Consequence:** evidence near midnight could be assigned to a different day from the Scheduler's calendar. That changes the daily totals used to calculate the historical median and variability, and can therefore change the workload target.
 - **Repair:** the collector now accepts the configured time zone and uses `schedulerLocalDateKeyAt` for each evidence timestamp. `buildPlan` passes `availabilitySnapshot.timeZone`.
 - **Verification:** source-level change only; exact-head CI has not yet covered this commit. Existing availability-policy tests cover IANA local-date conversion, but no dedicated browser test has yet asserted the full evidence-to-capacity grouping path.
+
+
+## Batch BU — successful old-version Exam Question attempt could retire current-version unfinished work (2026-12-20)
+
+- **Observed behaviour:** `hasSuccessfulEvidenceAfter` retired an Exam Question future obligation when any later attempt for the same question ID achieved full marks with confidence at least 0.7. It did not compare the attempt's `questionVersion` with the question's current `contentVersion`.
+- **Why this matters:** the Exam Question selection policy already distinguishes content versions and treats a changed question as new coverage. The obligation logic could therefore disagree with the selection logic: a perfect attempt on old wording could remove an unfinished obligation after the question had been edited.
+- **Repair:** the obligation collector now finds the current question record and passes its content version into the success check. A later attempt only resolves the obligation when its recorded version matches the current version, in addition to the existing timestamp, full-marks and confidence requirements. If the question record no longer exists, the previous success behaviour remains.
+- **Documentation:** added plain-language pseudocode to `docs/scheduler-algorithm-map.md`.
+- **Verification:** source-level change only. The existing browser future-obligation scenario covers Memory requeue/retirement, not this Exam Question version boundary; a dedicated browser scenario remains outstanding.
