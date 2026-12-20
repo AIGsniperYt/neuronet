@@ -1529,3 +1529,17 @@ The first-pass and repair controls previously had no in-flight guard. A rapid do
 ### Source-fingerprint version compatibility
 
 The watermark contract changed when Memory profile inputs and local Card-pace history were added. The source policy is now version 6. Older saved revisions previously caused `compareSchedulerSourceWatermarks` to throw on a version mismatch, which would leave them uncheckable. Comparison now returns one explicit `schedulerPolicy` change so the old plan can be rebuilt once; the new revision then carries the current contract. A focused migration test and replan-reason test were added.
+
+
+## Scheduler audit continuation — source adapters and Todo finish lane (20 December 2026)
+
+**Reviewed:** `schedulerSourceAdapter.js`, `schedulerTodoFinishPolicy.js`, `taskEffortPolicy.js` call boundary, and the Scheduler's source-summary/selection call sites.
+
+The algorithm map now records the precise boundaries:
+- Todo tasks are date-only urgency/workload signals. They have no invented duration or clock interval and never create a hard block.
+- Recurring Commitments are expanded over the explicit horizon. Past uncompleted dates are not backfilled; occurrences have no time-of-day or duration and cannot block a slot.
+- Timer data is device-local daily aggregate context with no task/activity attribution, so it does not change scheduling.
+- Mindmap links are undirected and untyped; missing targets remain visible as unresolved associations, but no association is a prerequisite or scheduling gate.
+- The optional Todo finish lane is separate from learning sessions, consumes only residual workload, is capped at two suggestions, and is withheld while essential Todo/Commitment work is unestimated. Suggestions require reliable checklist estimates and never complete a task automatically.
+
+No production change was made in this slice. The source adapter boundaries are consistent with the current code; the open question remains whether context-only Mindmap association changes should invalidate a plan or only refresh its provenance summary.
