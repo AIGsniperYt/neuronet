@@ -227,6 +227,48 @@ export async function run() {
     ]);
   });
 
+  check("learner-profile watermarks include the Memory phase settings that change Scheduler priority", () => {
+    const create = ({ warmingReviews = 2, expectedTrialsToMastery = 5, learningSpeedFactor = 1 }) =>
+      createSchedulerSourceWatermarks({
+        subjectId: "biology",
+        sources: {
+          learnerProfiles: [{
+            id: "active-profile",
+            profile: {
+              expectedTrialsToMastery,
+              learningSpeedFactor,
+              phaseThresholds: {
+                warmingReviews,
+                stabilisingReviews: 5,
+                stableUncertainty: 0.32,
+                masteredStability: 8,
+                masteredEasyStreak: 3
+              }
+            },
+            schedulerAvailability: {
+              timeZone: "Europe/London",
+              weeklyWindows: [],
+              fixedEvents: []
+            }
+          }]
+        }
+      });
+
+    const initial = create({});
+    const unrelatedSrsSetting = create({ learningSpeedFactor: 1.2 });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, unrelatedSrsSetting), []);
+
+    const changedPhaseThreshold = create({ warmingReviews: 3 });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, changedPhaseThreshold), [
+      { store: "learnerProfiles", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+
+    const changedExpectedTrials = create({ expectedTrialsToMastery: 7 });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, changedExpectedTrials), [
+      { store: "learnerProfiles", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
   check("metadata edits, additions, removals and deadline changes are detected by source", () => {
     const previous = createSchedulerSourceWatermarks({
       subjectId: "biology",
