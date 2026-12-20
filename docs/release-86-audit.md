@@ -920,3 +920,11 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Increased the cold-start budget from 30 to 60 seconds and made the timeout message describe the required interactive state. This does not bypass onboarding or directly inject Scheduler; navigation still uses the same user-facing catalogue.
 - Changed file: `desktop/linux/qt/main.cpp`. Both Qt matrix legs must pass on the next run before this fix is considered verified.
 
+
+
+## Batch AU — add state-level diagnostics to the deleted-analysis Scheduler acceptance case (2026-12-20)
+
+- The next Scheduler browser run passed all 1,318 model/schema assertions and the IndexedDB suites, then passed the deleted-card stale-target scenario and the surrounding replanning/retention scenarios.
+- It failed when opening the separately prepared deleted-analysis session: the saved-session row was present and the runner panel was visible, but the expected `open-activity` button for `memory:scheduler-deleted-planned-analysis` was absent. This is not the same stale-copy assertion fixed in Batch AK.
+- Added a bounded failure diagnostic to the browser test that captures the persisted session's status/phase/current item and the rendered runner text/HTML before asserting the missing action. This will distinguish a lifecycle/state-selection defect from an item rendering or activity-kind defect.
+- No production code changed in this batch. Do not weaken the acceptance assertion; the deleted analysis must fail closed just like a deleted card and must never load unrelated Memory items.
