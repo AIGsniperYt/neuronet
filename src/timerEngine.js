@@ -699,8 +699,19 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
     clearData() {
       state = createTimerState();
       history = { days: {} };
-      writeJSON(storage, TIMER_STATE_KEY, state);
-      writeJSON(storage, TIMER_HISTORY_KEY, history);
+      // Deletion must not silently fail through writeJSON's best-effort path.
+      // Removing the old records also works when localStorage is near quota.
+      if (storage && typeof storage.removeItem === "function") {
+        try {
+          storage.removeItem(TIMER_HISTORY_KEY);
+          storage.removeItem(TIMER_STATE_KEY);
+        } catch (error) {
+          throw new Error("Device Timer data could not be cleared from storage.", { cause: error });
+        }
+      } else {
+        writeJSON(storage, TIMER_STATE_KEY, state);
+        writeJSON(storage, TIMER_HISTORY_KEY, history);
+      }
       emit("change");
     },
     dispose() {
