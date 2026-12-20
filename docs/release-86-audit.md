@@ -1315,3 +1315,10 @@ This pass checks the feature claims against actual production call paths, rather
 - **Consequence:** a plan containing only Topic revision could show a gap in its session numbering.
 - **Repair:** the baseline is now `-1`, so an empty session list produces index 0, while an existing list still produces the next index after its highest session.
 - The Topic session policy already accepts an explicit start index; no new module or broad test suite was needed. The caller boundary still needs exact-head browser verification.
+
+
+### Batch BZ follow-up — catch session-construction failures as well as write failures
+
+- The first recovery wrapper covered `saveLearningSession`, but the large `createLearningSession` provenance object was still constructed before entering the `try` block. A malformed save entry could therefore fail after earlier sessions had committed without reaching the partial-save warning.
+- Moved the whole per-session operation—save-entry unpacking, session construction and database write—inside the same failure boundary.
+- The warning now identifies a session construction/save error and still reloads actual persisted state, clears unfulfilled expected-save IDs and reports the exact saved count.
