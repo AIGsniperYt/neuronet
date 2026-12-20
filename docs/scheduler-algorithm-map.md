@@ -248,6 +248,57 @@ It must **not** use the number entered for today. Before the repair, the future 
 
 This is a real behaviour correction, not a refactor for appearance. It restores the meaning already stated by the UI and the Scheduler's own future-planning design. Exact-head browser verification remains pending; the audit must not describe it as tested until CI or a suitable integration run confirms it.
 
+## What currently competes for study time — and what does not
+
+The word “Scheduler” can make several different features sound as though they are all competing in one timetable. The current code does not do that. The distinction matters:
+
+| Work type | What the current plan does |
+|---|---|
+| Due Memory Cards and Analysis | Builds candidates, estimates duration where possible, ranks and places them. |
+| Exam Questions | Builds scoped candidates, estimates duration where possible, ranks and places them. |
+| Unfinished work from earlier sessions | Re-enters the Memory/Exam candidate pool and is protected as essential. |
+| Topic revision | Gets recommendations after the main Memory/Exam plan. It can use only the remaining workload budget. It does not compete directly with those candidates. |
+| Tasks | Their importance/deadline signals can contribute to the essential workload floor. They are not currently turned into timed learning sessions. A separate “finish a task” suggestion can use remaining workload. |
+| Commitments | Due-today occurrences can contribute to the essential workload floor. They are not currently placed as timed Scheduler sessions. |
+| Timer history | Appears in the source summary and revision fingerprint, but does not currently change the workload target or candidate order. |
+
+This is important product truth. Tasks and Commitments are considered when judging how much work is important, but the Scheduler does not yet reserve clock time for them. Topic revision is included in the plan, but it is added after the Memory/Exam plan rather than competing on a common ranking.
+
+## How the current Memory/Exam ranking works
+
+The current mixed planner uses a sequence of understandable rules:
+
+```text
+1. Build Memory candidates using the existing Memory priority policy.
+2. Build Exam Question candidates using the selected scope and exam mode.
+3. Remove candidates with no usable duration from timed selection;
+   keep them visible as unestimated work.
+4. Convert each activity's own priority scores into a rank within that activity.
+   This avoids comparing unrelated raw score scales.
+5. Add a fixed +0.08 preference to Exam Questions.
+6. Add +0.18 to unfinished work carried forward from an earlier session.
+7. Repeatedly choose the highest-ranked remaining candidate.
+   After choosing an item, reduce the ranking of later discretionary items
+   linked to Topics that have already been covered:
+     adjusted score = current score / sqrt(1 + prior coverage count)
+   Do not apply this reduction to essential, learner-selected or carried-forward work.
+8. Put essential items ahead of discretionary items.
+9. Pack items into sessions until the selected daily target is used.
+   If the next item does not fit, leave it visible as deferred.
+```
+
+The rank conversion preserves the order within Memory and within Exam Questions, but it discards the size of the score gaps. The fixed Exam preference and unfinished-work bonus are deliberate strategic choices, not values learned from the learner. Topic coverage is a further ranking adjustment, not evidence of mastery.
+
+These rules are explicit in code, but their numerical choices still need product evaluation. In particular, the current approach does not prove that the resulting mixed plan is the best use of a learner's limited time.
+
+## Algorithm decisions still needing product judgement
+
+- **Should Topic revision compete directly with due Memory and Exam Questions?** Currently it only uses the leftover budget. If the intended goal is a genuinely joint planner, all three need a common, explainable comparison before session packing.
+- **Should Tasks and Commitments receive actual timed slots?** Currently they influence the essential workload floor but are not timed candidates. If they should be scheduled, they need duration estimates, completion evidence and clear rules for avoiding double-counting their workload.
+- **Are the +0.08 Exam preference and +0.18 carried-forward preference justified?** They are fixed bonuses. We need real examples and an explicit user objective before tuning them.
+- **Is within-activity rank the right way to compare Memory and Exam work?** It prevents incompatible raw scores from being compared, but loses the strength of the original score differences. Alternatives should be compared against representative learner histories, not chosen for mathematical appearance.
+- **Does Topic coverage balancing improve learning outcomes?** It rewards breadth among explicitly linked Topics, but it can change the order of otherwise higher-scoring candidates. It should be evaluated against actual curriculum and question data.
+
 ## Important correction: deadline urgency must use the Scheduler's chosen time zone
 
 The Scheduler lets the learner choose the time zone used for availability and the planning calendar. The same local date must be used when deciding whether a deadline is today, overdue or upcoming.
