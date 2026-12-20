@@ -852,8 +852,10 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
         # The panel can remain visible from the previous session while the
         # asynchronous selection/save/reload sequence is still rendering the
-        # newly selected session. Wait for its first activity control, not
-        # merely for the already-visible panel shell.
+        # newly selected session. Match the session ID, not just the panel shell.
+        await page.locator(
+            '#schedulerRunner .scheduler-session-head[data-session-id="' + session_id + '"]'
+        ).wait_for(state="visible", timeout=15_000)
         await page.locator('#schedulerRunner [data-action="open-activity"]').wait_for(
             state="visible", timeout=15_000
         )
