@@ -165,7 +165,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/main.js` | modified | 491 | 79 | available | **SIMPLIFY / KEEP** — live wiring for onboarding, system messages, Exam Questions, Error Log, Scheduler, sample curriculum and isolated workspaces; removed an unused `deleteAssessment` import (no references or consumer). Demo reload preserves the previously selected account/guest DB. Continue full changed-section review. |
 | `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable tool-card CSS, unused `defaultStarterToolIds`/`STARTER_TOOLS`, and duplicate helper-only tests; canonical learner-path selection and catalogue flows preserved. |
 | `src/schema.js` | modified | 8 | 2 | available | **KEEP** — schema 20 enumerates every new export collection and rejects retired Learning Target collections; `tests/schema.mjs` covers the current backup contract. |
-| `src/sync.js` | modified | 19 | 5 | available | **KEEP** — adds all new cloud-synced collections to record counts and blocks sync/restore/metrics in sample and scratch workspaces; journals remain intentionally excluded from cloud sync. |
+| `src/sync.js` | modified | 19 | 5 | available | **KEEP / REVIEW LATER FOR SCALE** — adds all new cloud-owned collections to record counts and blocks sync/restore/metrics in sample and scratch workspaces; journal data remains local. DB event-type audit found no missing trigger for any cloud-synced collection. Full session/revision history currently syncs; monitor cloud growth before adding compaction or pruning. |
 | `src/systemMessages.js` | added | 548 | 0 | available | **SIMPLIFY / KEEP** — removed the write-only `expiresAt` property (three writes, zero reads); timeout handle remains the sole expiry mechanism. The workspace-scoped guidance controller has live Scheduler callers and browser lifecycle/controls tests. |
 | `src/tools/assessmentModel.js` | added | 133 | 0 | available | **SIMPLIFY / KEEP** — assessment-specific API now delegates to the shared strict date-only parser; year 0001–9999, year-zero rejection and impossible-date behaviour remain covered. |
 | `src/tools/assessmentPriorityPolicy.js` | added | 104 | 0 | available | **FIX / CALIBRATION OPEN** — corrected a second early-ISO-year bug in dateOrdinal; caller still caps live Topic contribution at 8 while default 80 remains explicitly provisional and uncalibrated. |
@@ -723,4 +723,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - This separation is correct for the present evidence. The prior benchmark found the experimental predictor slightly worse than the fixed three-day baseline (Brier 0.2372 / MAE 0.4374 versus 0.2350 / 0.4284), while the pooled baseline performed better (0.2075 / 0.4114). It would be unfaithful and unsafe to let this model drive scheduling before it beats simple baselines on representative evidence.
 - Keep the predictor, calibration and benchmark as an isolated research track. Do not merge the forecast into the live SRS interval calculation or market it as an adaptive schedule improvement. The long benchmark test is valuable because it preserves the negative result and comparison methodology.
 - No source change made in this batch: the experimental boundary is explicit and the current code respects it.
+
+
+
+## Batch AH — cross-check every database change event against cloud-sync triggers (2026-12-20)
+
+- Extracted every literal `emitDBChange({ type: ... })` event in `src/db.js` and compared it with `SYNC_DB_CHANGE_TYPES` plus the `SYNC_COLLECTIONS` allow-list.
+- All emitted change types for cloud-owned collections have a corresponding trigger: Topics/revision events, assessments, Exam Questions/attempts, Error Log entries, learning evidence/profiles, learning sessions, Scheduler plan revisions, Tasks, Commitments and the pre-existing synced collections.
+- The unlisted events are intentional boundaries: tags are not a cloud-owned collection; journal mutations are deliberately local; remote pull/snapshot events are not re-enqueued as local edits. `isCloudSyncRelevantChange` also rejects isolated workspaces and remote events.
+- Confirmed the user-facing DB-change listener in `main.js` calls `scheduleCloudSync()` only for events accepted by this central predicate. No missing sync trigger was found.
+- Storage/scale note: the current allow-list syncs full learning-session and Scheduler-plan-revision history. This is consistent with the current audit/export goal and no periodic sync is introduced, but long-term cloud growth should be measured before deciding on a compressed/incremental cloud subset. Keep full local history.
 
