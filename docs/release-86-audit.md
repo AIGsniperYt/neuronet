@@ -1194,3 +1194,12 @@ This pass checks the feature claims against actual production call paths, rather
 - The extraction is intended to be behaviour-preserving; the actual future Topic budget correction is separately documented in Batch BN.
 - Updated `docs/scheduler-algorithm-map.md` to connect the pseudocode to the current named functions and explain the internal stage order.
 - No test suite was added solely for this organisation change. Exact-head CI syntax and full test results remain the verification requirement.
+
+
+## Batch BT — historical capacity grouped evidence by the browser time zone, not the Scheduler calendar (2026-12-20)
+
+- **Observed behaviour:** `collectHistoricalDailySamples` grouped Memory and Exam answering durations with `Date#getFullYear/getMonth/getDate`, which uses the browser computer's local time zone.
+- **Conflict:** the Scheduler has its own explicit IANA time zone and uses it to determine the current local date, availability windows and future planning days.
+- **Consequence:** evidence near midnight could be assigned to a different day from the Scheduler's calendar. That changes the daily totals used to calculate the historical median and variability, and can therefore change the workload target.
+- **Repair:** the collector now accepts the configured time zone and uses `schedulerLocalDateKeyAt` for each evidence timestamp. `buildPlan` passes `availabilitySnapshot.timeZone`.
+- **Verification:** source-level change only; exact-head CI has not yet covered this commit. Existing availability-policy tests cover IANA local-date conversion, but no dedicated browser test has yet asserted the full evidence-to-capacity grouping path.
