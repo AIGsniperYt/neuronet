@@ -120,7 +120,8 @@ BUILD_PLAN(user_controls, current_state):
      place sessions only inside declared permitted windows
      respect fixed events, current time, session durations and recovery breaks
      if clock availability is unknown:
-       preserve usable minute-based work as explicitly unslotted
+       preserve Memory/Exam work as explicitly unslotted
+       keep Topic revisions in the unscheduled list until a real slot exists
        never fabricate start times
      record placements and deferrals separately
 
