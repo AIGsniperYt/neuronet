@@ -96,8 +96,8 @@ function taskContent(record) {
 
 /**
  * Return true only when the workspace still matches the shipped demo dataset.
- * All user-authored collections are compared; only known SRS card metadata
- * and card updatedAt are allowed to differ after studying the demo cards.
+ * Compare user-authored content while accounting for fields that the current
+ * storage writers add or refresh automatically during import and later study.
  */
 export function isPristineDemoDataset(current = {}, demo = {}) {
   for (const collection of EXACT_COLLECTIONS) {
