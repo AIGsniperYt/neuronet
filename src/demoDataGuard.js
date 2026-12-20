@@ -1,3 +1,5 @@
+import { normalizeTaskImportance, normalizeEssentialOverride } from "./tools/tasksModel.js";
+
 const EXACT_COLLECTIONS = Object.freeze([
   "nodes",
   "quotes",
@@ -69,8 +71,27 @@ function cardContent(record) {
     : content.meta;
   if (meta && typeof meta === "object" && !Array.isArray(meta)) {
     for (const key of SRS_META_FIELDS) delete meta[key];
+    // These fields were moved out of metadata when Cards became first-class.
+    delete meta.tags;
+    delete meta.hierarchyPath;
+    delete meta.deckOrder;
     content.meta = meta;
   }
+  // The current Card writer always supplies an empty Topic list when older
+  // demo records omit the optional field.
+  content.topicIds = Array.isArray(content.topicIds) ? [...new Set(content.topicIds.map(String))] : [];
+  return content;
+}
+
+function taskContent(record) {
+  const { updatedAt, ...content } = record || {};
+  // Match the canonical Task writer's defaults without treating those
+  // automatically added fields as learner edits.
+  content.importance = normalizeTaskImportance(content.importance) ?? 3;
+  content.essentialOverride = normalizeEssentialOverride(content.essentialOverride);
+  content.schedulerSuggestionEvents = Array.isArray(content.schedulerSuggestionEvents)
+    ? content.schedulerSuggestionEvents
+    : [];
   return content;
 }
 
@@ -83,5 +104,6 @@ export function isPristineDemoDataset(current = {}, demo = {}) {
   for (const collection of EXACT_COLLECTIONS) {
     if (!sameRecordSet(current[collection], demo[collection])) return false;
   }
-  return sameRecordSet(current.cards, demo.cards, cardContent);
+  return sameRecordSet(current.cards, demo.cards, cardContent) &&
+    sameRecordSet(current.tasks, demo.tasks, taskContent);
 }
