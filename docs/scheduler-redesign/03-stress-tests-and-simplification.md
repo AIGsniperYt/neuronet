@@ -238,3 +238,38 @@ The promising core is not a grand optimiser. It is a **shared view of outstandin
 This is small enough to build and explain, but strong enough to address the major failure modes: forgotten work, deadline surprises, revision crowd-out, endless sessions, false time estimates and plans that look full but are not achievable.
 
 It is still a proposal. The next design task is to test the delay-risk rule with actual numbers and realistic weekly availability, then decide the minimum inputs needed. Do not expand the theory before those tests reveal a real gap.
+
+
+## 8. A concrete deadline-risk calculation
+
+A per-task check can be misleading because several tasks compete for the same free time. For example, three tasks may each appear to fit before Friday, while their combined effort does not.
+
+The simplest useful check is cumulative:
+
+For each upcoming deadline:
+1. Add the estimated remaining effort of all known work due on or before that date.
+2. Add the learner's realistically usable available time before that date, after fixed events, existing commitments and a sensible buffer.
+3. Compare the two totals.
+
+```text
+remaining_capacity_margin =
+    usable_available_minutes_before_deadline
+    - known_estimated_work_minutes_due_by_deadline
+```
+
+- Negative margin: the known workload does not fit. Something is already at risk.
+- Small positive margin: the plan is fragile; a small overrun or interruption could make it fail.
+- Comfortable positive margin: there is room, but do not fill it automatically.
+- Unknown task effort or unknown availability: the result is uncertain, not safe.
+
+Example:
+- By Thursday evening, the learner has 90 usable minutes.
+- Known work due by then is estimated at 75 minutes.
+- The margin is 15 minutes: fragile, not comfortably safe.
+- A further unestimated Chemistry task is also due Thursday. The planner must not claim the workload fits; it should surface the unknown and seek an estimate or scoping session.
+
+This is a feasibility warning, not the whole priority formula. It does not tell us which task to do first by itself. It tells us when delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time.
+
+Do not pretend the estimates are exact. Use confirmed or learner-provided estimates with confidence labels, preserve unknowns, and show the inputs behind the warning. The first implementation can use simple minute totals; more elaborate probability models are not justified until evidence demonstrates a need.
+
+Learning reviews may have a due point rather than a conventional assignment deadline. Their domain policy should expose the time-sensitive work or estimated effort needed for the same capacity check, without forcing all learning into homework semantics.
