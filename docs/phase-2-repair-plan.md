@@ -29,7 +29,7 @@ This phase must correct both:
 5. **Do not invent UX or policy.** Preserve established user decisions. Ask one focused question only when a material product decision cannot be derived from prior instructions.
 6. **No silent scope changes.** If investigation uncovers adjacent work, record it as deferred unless it blocks the current acceptance condition.
 7. **No claims without evidence.** Distinguish implemented, test-passed, browser-verified, manually inspected and unresolved. Do not claim local execution when only remote GitHub evidence is available.
-8. **Keep durable records.** Update this document as work progresses and maintain the separate file-by-file audit in `docs/release-86-audit.md`.
+8. **Keep durable records.** Update this document as work progresses. The separate file-by-file release audit is explicitly assigned to another agent and is outside this repair work queue.
 9. **Preserve user control.** PR #86 remains unmerged and unreleased until explicit approval.
 
 ## Fixed repair sequence
@@ -122,20 +122,9 @@ Acceptance:
 - It no longer dominates the profile menu.
 - Preview, reset, onboarding and return all continue to work without contaminating account data or cloud outbox.
 
-### 5. Phase-wide logical and bloat audit
+### 5. Release audit — deferred and owned separately
 
-After the user-reported repairs, inspect the PR #86 implementation for drift and complexity that undermine the intended product. This is not permission for indiscriminate refactoring.
-
-For each changed file, use the ledger in `docs/release-86-audit.md`. In particular:
-- Verify that each policy/model is actually needed by a user-visible behaviour.
-- Find duplicated rules, competing sources of truth, unnecessary adapters and overlapping state machines.
-- Inspect compatibility and migration paths for real supported data requirements; remove speculative legacy support where safe.
-- Challenge tests that merely mirror implementation assumptions.
-- Look for features that technically pass tests but produce semantically wrong or confusing results.
-- Prefer consolidation/removal over adding another abstraction to patch an abstraction.
-- Preserve explainability and user-visible provenance where it is part of the product intent; do not add audit machinery that does not help learners or maintainers.
-
-This audit must not delay the four explicit repairs above with unrelated cleanup. Record non-blocking findings and resolve them in bounded batches after the learner-facing path works.
+The user has assigned the PR #86 file-by-file audit and wider release audit to a different agent. This repair work must not duplicate, begin, or delay that audit. Do not edit `docs/release-86-audit.md`, inspect the full changed-file inventory, or take on audit findings unless the user explicitly reassigns them. My responsibility here is limited to the four learner-facing repairs and their direct regression coverage.
 
 ## Verification standard
 
@@ -174,10 +163,11 @@ These are confirmed source/data observations, not inferred fixes:
 - [x] Extend the sample-workspace browser test to assert both subjects and all 12 active Topics survive initial seed and reset; account/scratch isolation assertions remain intact.
 - [x] Guided tour implementation and browser coverage (exact-head verification pending).
 - [x] Minimal persona-specific starter pins and catalogue access.
-- [x] Compact shared error-code interaction across Memory and Exam Questions.
+- [ ] Compact shared error-code interaction: Exam Questions has letter-only controls; Memory still uses a dialog and is not yet compliant.
 - [x] Topic-first Scheduler plan and curated first-half AS demo curriculum.
 - [x] Playground entry-point relocation with scratch isolation preserved.
-- [ ] Exact-head browser/CI verification and complete file audit.
+- [ ] Exact-head browser/CI verification of the four learner-facing repairs.
+- [ ] Handoff of the separate release audit to its assigned agent; not part of this queue.
 
 ## Phase 2 implementation log (2026-12-19)
 
@@ -186,7 +176,7 @@ The following implementation work is now present on the PR #86 branch. It is **n
 - **Onboarding:** added `src/interfaceTour.js`, a five-step, dismissible, replayable tour keyed to the active workspace database. It highlights the workspace navigation, catalogue, subject control, active tool area and profile/settings. It is offered after onboarding or on first entry to an existing workspace; scratch and sample workspaces keep independent tour state. The tour is non-modal and does not block tools.
 - **Starter pins:** foundations starts with Tasks, Memory and Exam Questions; efficiency adds Scheduler to that core learning loop, while Tracker and Error Log remain discoverable in the catalogue; research starts with Analysis, Mindmap, Journal and Tasks. The onboarding picker shows only that path's curated starter pins, lets the learner toggle them, and states that the full catalogue remains available. Tests were updated for these defaults.
 - **Playground:** moved “Try as a new learner” into an expandable “Advanced workspace actions” section and added a direct “Replay interface tour” entry. The summary click is prevented from closing the profile menu before the nested action can be used. A browser assertion now checks the nested placement and menu behaviour.
-- **Demo curriculum:** corrected the actual seed in `src/main.js`, not the legacy import file. The isolated sample now seeds Biology and Chemistry subjects, 9 Biology Topics and 12 Chemistry Topics, stable Topic IDs/descriptions, the existing three Biology Memory cards/task/question, and explicit sample-only Europe/London availability windows (weekdays 16:00–21:00, weekends 10:00–18:00). Seed marker advanced to v3 and old sample workspaces are migrated additively: missing curriculum/profile defaults are added, later demo-seeded Topics are archived rather than deleted, and existing learner-created Topics, card progress, tasks, questions, availability and chosen pins are preserved.
+- **Demo curriculum:** corrected the actual seed in `src/main.js`, not the legacy import file. The current seed source contains 6 Biology Topics and 6 Chemistry Topics (12 total), stable Topic IDs/descriptions, the existing three Biology Memory cards/task/question, and explicit sample-only Europe/London availability windows (weekdays 16:00–21:00, weekends 10:00–18:00). Seed marker advanced to v3 and old sample workspaces are migrated additively: missing curriculum/profile defaults are added, retired demo-seeded Topics are archived rather than deleted, and existing learner-created Topics, card progress, tasks, questions, availability and chosen pins are preserved. The curriculum count and scope must be verified against the intended first-half AS content before closure.
 - **Topic planning:** added `topicSessionPlanningPolicy.js` with finite-budget, deduplicated, stable Topic session candidates. Scheduler now adds Topic sessions to today's plan and future-day horizon, renders Topic session content in its runner, and records completion as a Topic revision event without claiming mastery. Stopped unfinished Topic sessions are not misclassified as Memory future obligations. A lifecycle regression test and policy test were added.
 - **Persistence integration defect found by browser CI:** the local learning-session validator still allowed only `memory` and `exam-question`, so a Topic session failed when saved even though the planner and lifecycle accepted it. Added `topic` to the persistence contract and a storage/outbox regression test. This is an example of why isolated policy tests were insufficient.
 - **Activity-filter logic found by browser CI:** Topic sessions were initially appended even when the learner explicitly selected Exam-only, violating the existing control. Topic sessions now participate in the combined Topics + Memory + exam-questions mode only; Memory-only and Exam-only remain strict. The primary mode label and unscheduled state explain this distinction.
@@ -233,3 +223,17 @@ The following implementation work is now present on the PR #86 branch. It is **n
 ## Completion definition
 
 Phase 2 is complete only when the four explicit learner-facing repairs satisfy their acceptance conditions, the relevant exact-head tests and browser journeys pass, the release audit has a defensible KEEP/SIMPLIFY/MERGE/REMOVE/INVESTIGATE verdict for every changed file, and unresolved defects/limitations are reported plainly. Completion of this phase is not itself permission to merge or release.
+
+
+## Scope and verification update (2026-12-20)
+
+- Current PR #86 head re-fetched: `9f2b43a9d4aeba18aa069926cd8f0b8f1543a481`. This supersedes the baseline SHA above for all further work.
+- The release audit is paused in this workstream and assigned to another agent. No file-inventory audit or release-audit edits are included in my remaining queue.
+- Exact-head GitHub Actions at this SHA: Qt Linux desktop package **passed**; Qt desktop build **passed**; Frontend sync syntax checks **failed**.
+- The failing frontend workflow stopped in `tests/browser/onboarding_sample_workspace.py`, during the authenticated fresh-account first-use journey. The guest first-use/tour and existing-local-workspace preservation subtests passed. The failure was a 45-second timeout waiting for `.nn-onboard:not([hidden])` after account activation. Root cause is not yet confirmed; do not mark onboarding closed until traced and rerun.
+- Source inspection confirms the Memory error selector is still a dynamically-created `<dialog>`. Although its width has been reduced and letter chips added, this does not meet the user's requested inline/adjacent-to-review-controls interaction. This remains open.
+- Exam Questions already presents letter-only K/C/M/A/P/Q/T controls with expandable definitions and the agreed one-sentence Error Log explanation. Browser acceptance still needs to be run on the current head.
+- The Topic planning policy is integrated into Scheduler plan generation and the HTML contains Today/week/calendar/unscheduled view targets. Presence in source is not acceptance: the demo cold-start journey, actual slotting, session persistence, completion and replanning remain to be browser-verified.
+- The sample seed currently defines 6 Biology and 6 Chemistry Topics, not the 9 + 12 count stated in an earlier implementation-log entry. The earlier count was inaccurate and is corrected above. Confirm curriculum suitability and Topic usability before closure.
+- Playground relocation is present in `index.html` under Advanced workspace actions, with a separate replay-tour control. Scratch lifecycle browser checks are present; exact-head workflow did not reach the later onboarding browser assertions because it stopped at the earlier authenticated onboarding timeout.
+- Remaining work is therefore not “all implementation done”: authenticated onboarding verification/fix, inline Memory error selector, full Scheduler cold-start browser verification/fixes, and exact-head CI rerun.
