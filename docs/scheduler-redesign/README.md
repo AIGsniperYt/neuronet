@@ -134,6 +134,8 @@ Stage 0 must be completed by checking the inventory against the existing source 
 
 Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
 
+Stage 2–5 working proposal: [The rolling work-and-learning planner](./02-rolling-work-and-learning-planner.md). This proposes the end-to-end behavioural algorithm, bounded sessions, cross-workload prioritisation, timer use and cautious adaptation. It remains unapproved and must be tested against realistic scenarios.
+
 The current proposal is intentionally practical:
 - plan bounded work sessions against actual outstanding work;
 - distinguish the underlying obligation, the next piece of work, the session and an optional recurring routine;
