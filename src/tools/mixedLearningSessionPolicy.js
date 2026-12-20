@@ -380,6 +380,7 @@ export function buildMixedLearningSessionPlan({
   examFocusBonus = 0.08,
   futureObligationBonus = 0.18,
   dailyWorkloadReadiness = "unknown",
+  timeZone = null,
   allowOptionalStretch = true,
   includeOptionalStretch = false,
   dailyWorkloadEnvelopeSettings,
@@ -460,7 +461,7 @@ export function buildMixedLearningSessionPlan({
   ];
   const essentialClassification = classifyEssentialWorkCandidates(
     [...harmonizedCandidates, ...rawUnestimatedCandidates],
-    { now }
+    { now, timeZone }
   );
   const classifiedCandidates = essentialClassification.candidates.slice(0, harmonizedCandidates.length);
   const classifiedUnestimatedCandidates = essentialClassification.candidates.slice(harmonizedCandidates.length);
