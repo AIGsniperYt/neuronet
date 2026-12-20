@@ -616,7 +616,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
               // Reset closes the previous connection before opening the
               // replacement. Wait for the name and seed marker first.
               if (db.getCurrentDBName() !== "neuronet-onboarding-demo-v1"
-                  || localStorage.getItem("neuronet:onboarding-demo-seeded:v2") !== "1") {
+                  || localStorage.getItem("neuronet:onboarding-demo-seeded:v3") !== "1") {
                 await delay(50);
                 continue;
               }
@@ -640,16 +640,16 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
                 && cardIds.length === expected.length;
               const noSampleEdit = !rows.some(row => row.id === "onboarding-sample-only-record");
               const hasDemoTask = tasks.some(task => task.id === "onboarding-demo-task");
-              const hasCurriculum = topics.filter(topic => topic.id.startsWith("onboarding-demo-bio-")).length === 9
-                && topics.filter(topic => topic.id.startsWith("onboarding-demo-chem-")).length === 12;
+              const hasCurriculum = topics.filter(topic => topic.id.startsWith("onboarding-demo-bio-")).length === 6
+                && topics.filter(topic => topic.id.startsWith("onboarding-demo-chem-")).length === 6;
               if (complete && noSampleEdit && hasDemoTask && hasCurriculum) {
                 // Require the expected IDs in a second independent read so a
                 // partial seed or a database transition cannot satisfy this.
                 await delay(50);
                 const [cardsAgain, topicsAgain] = await Promise.all([db.getAllCards(), db.getAllTopics()]);
                 const cardIdsAgain = cardsAgain.map(card => card.id).sort();
-                const curriculumAgain = topicsAgain.filter(topic => topic.id.startsWith("onboarding-demo-bio-")).length === 9
-                  && topicsAgain.filter(topic => topic.id.startsWith("onboarding-demo-chem-")).length === 12;
+                const curriculumAgain = topicsAgain.filter(topic => topic.id.startsWith("onboarding-demo-bio-")).length === 6
+                  && topicsAgain.filter(topic => topic.id.startsWith("onboarding-demo-chem-")).length === 6;
                 if (cardIdsAgain.length === expected.length
                     && expected.every((id, index) => cardIdsAgain[index] === id)
                     && curriculumAgain) {
