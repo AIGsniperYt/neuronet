@@ -784,6 +784,8 @@ The envelope uses the provisional target as its base. It calculates:
 - A recommended target, capped by the planning limit and raised where necessary to cover the estimated essential floor.
 - A separate optional stretch suggestion, only when the learner opts in and enough history, hard availability, useful remaining work and non-low readiness all exist.
 
+The two adjustments are sequential but not two unrestricted 20% increases. For example, with a reliable 60-minute historical median, 120 minutes reported and a stability factor of 1, the provisional budget is 72 minutes. The optional stretch is then limited by remaining useful work, hard availability, the 12-minute stretch cap and the 3-minute headroom left under the 80%-efficiency ceiling. The maximum target becomes 75 minutes, not 84 or 86.4 minutes. Low readiness disables optional stretch.
+
 The optional stretch is capped by the smallest of:
 - remaining estimated useful demand,
 - remaining hard availability,
