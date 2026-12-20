@@ -516,7 +516,7 @@ This is a map of the current files, not a claim that every module is necessary. 
 - [x] Inventory Scheduler policy and supporting-module responsibilities.
 - [x] Trace the unknown-clock Topic-session exclusion to its existing acceptance test and preserve the intended rule.
 - [x] Trace every live `buildPlan` stage to its policy calls, source inputs and storage effects.
-- [ ] Complete repository-wide caller verification for every policy export; the older across-horizon placement export is the remaining known candidate.
+- [x] Complete first-party source and test caller search; remove the unused across-horizon placement export and its obsolete tests.
 - [x] Trace the decision-explanation path against the ranking/selection policies; it labels supplied contributions and does not recalculate scores.
 - [x] Document the future-day unknown-availability contract: future dates require declared, unblocked availability and real slots; whether to support future unslotted work remains an explicit product decision.
 - [x] Review the full session lifecycle, source evidence requirements, repair sweep and future-obligation retirement.
@@ -1275,15 +1275,15 @@ The full `decisionInputs` snapshot is retained with each saved session item, but
 This distinction matters: storing an explanation is not the same as making it inspectable. Do not describe the current UI as exposing every underlying scheduling input.
 
 
-## Legacy across-horizon placement export — removal candidate, not yet deleted
+## Removed legacy across-horizon placement algorithm
 
-The exported `placeSchedulerSessionsAcrossHorizon` function in `schedulerSessionPlacementPolicy.js` is not part of the live Scheduler path:
-- `schedulerTool.js` imports and calls only `placeSchedulerSessionsInAvailability`;
-- `schedulerHorizonPlanningPolicy.js` builds future dates independently and does not call the across-horizon export;
-- the mixed planner and Exam data scheduler do not reference it;
-- a source scan found no reference outside its own module across the first 80 of 113 `src/**/*.js` / `.mjs` files, plus targeted inspection of the live Scheduler modules. The remaining source files were not all fetched, so this is strong evidence, not an exhaustive proof.
-- `tests/schedulerSessionPlacementPolicy.mjs` still imports and exercises the old export.
+The exported `placeSchedulerSessionsAcrossHorizon` function was removed from `schedulerSessionPlacementPolicy.js`, along with its dedicated tests, after an exhaustive first-party caller search.
 
-The old function takes today's selected sessions and tries to place them across later days using today's daily capacity as a provisional future-day ceiling. The live horizon planner instead rebuilds each future date from that date's own availability, candidate eligibility, workload and reservations. These are competing models; the old export does not describe current Scheduler behaviour.
+**Evidence:**
+- All 85 first-party `src/tools/**/*.js` / `.mjs` modules and all 18 first-party root `src/**/*.js` modules were searched. The ten remaining `src` files are vendored third-party libraries and were excluded.
+- All 112 JavaScript/ES-module/Python test files were searched. The only external reference was in `tests/schedulerSessionPlacementPolicy.mjs`, where it was tested directly.
+- The live `schedulerTool.js` imports only `placeSchedulerSessionsInAvailability`. `schedulerHorizonPlanningPolicy.js` independently builds each future date; the mixed planner and Exam data scheduler do not call the old export.
 
-**Decision:** do not add new callers. Finish the remaining five-file scan before deleting the export and its dedicated tests together. Until then, retain it as a documented legacy candidate rather than claiming it is proven dead.
+The removed function tried to place today's selected sessions across later days using today's daily capacity as a provisional future-day ceiling. The live horizon planner instead rebuilds each future date from that date's own availability, candidate eligibility, workload and reservations. The old function represented a superseded planning model, not current Scheduler behaviour.
+
+**Code cut:** removed 8,230 characters from the production module and 8,303 characters of tests that exercised only that legacy model. The eight single-day placement tests remain. Future-day behaviour continues to be tested by `schedulerHorizonPlanningPolicy` and `schedulerHorizonScenarioMatrix`. No production caller or current test depends on the removed export.
