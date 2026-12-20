@@ -3861,6 +3861,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   // may still be loading when the learner chooses another saved session.
   // Only the most recent selection request may update the visible runner.
   let sessionSelectionSequence = 0;
+  let explicitSessionSelectionRequested = false;
 
   async function selectSession(id, { start = false } = {}) {
     const selectionSequence = ++sessionSelectionSequence;
@@ -4077,8 +4078,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         }
         return;
       }
-      if (action === "resume") await selectSession(button.dataset.sessionId, { start: true });
-      if (action === "view") await selectSession(button.dataset.sessionId);
+      if (action === "resume" || action === "view") {
+        // A learner's explicit choice must win over the context session that
+        // is automatically restored when this tool finishes loading.
+        explicitSessionSelectionRequested = true;
+        await selectSession(button.dataset.sessionId, { start: action === "resume" });
+      }
       if (action === "close-runner") {
         state.currentSessionId = null;
         renderRunner();
@@ -4309,9 +4314,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   try {
     await loadData();
-    if (context.sessionId) {
+    if (context.sessionId && !explicitSessionSelectionRequested) {
       await selectSession(context.sessionId);
-    } else {
+    } else if (!context.sessionId) {
       const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
       if (resumable) await selectSession(resumable.id);
       else if (typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive() &&
