@@ -574,9 +574,14 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # Memory mistake capture stays inline and quick: letter-only selectors,
     # optional expandable definitions, and no blocking dialog.
     await page.evaluate(
-        """() => window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
-          detail: { tool: "memory", subject: "Biology" }
-        }))"""
+        """async () => {
+          const db = await import("/src/db.js");
+          const biology = (await db.getSubjects()).find(subject => subject.name === "Biology");
+          if (!biology) throw new Error("Sample Biology subject is missing.");
+          window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+            detail: { tool: "memory", subject: biology.key, subjectId: biology.id }
+          }));
+        }"""
     )
     await page.wait_for_selector("#gradeDidntKnowBtn", timeout=20_000)
     await page.locator("#flashcard").click()
