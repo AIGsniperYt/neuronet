@@ -368,7 +368,6 @@ export async function run() {
     }), /must be arrays/);
   });
 
-  console.log("\nMemory candidate policy tests: " + passed + " passed, " + failed + " failed.");
   check("duration provenance matches legacy zero-graded Card pace samples", () => {
     const result = buildMemoryReviewCandidates({
       cards: [{
@@ -383,6 +382,7 @@ export async function run() {
     assert.equal(result.candidates[0].durationSource, "observed-session-pace");
   });
 
+  console.log("\nMemory candidate policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
 
