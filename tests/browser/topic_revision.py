@@ -273,25 +273,26 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#flashcard").click()
     await page.locator("#gradeDidntKnowBtn").wait_for(state="visible", timeout=10_000)
     await page.locator("#gradeDidntKnowBtn").click()
-    mistake_dialog = page.locator('dialog[aria-labelledby="memoryMistakeTitle"]')
-    await mistake_dialog.wait_for(state="visible", timeout=15_000)
-    mistake_geometry = await mistake_dialog.evaluate(
+    memory_error_panel = page.locator("#memoryErrorPanel")
+    await memory_error_panel.wait_for(state="visible", timeout=15_000)
+    panel_geometry = await memory_error_panel.evaluate(
         """node => {
           const rect = node.getBoundingClientRect();
           const style = getComputedStyle(node);
           return { width: rect.width, x: rect.x, y: rect.y, background: style.backgroundColor };
         }"""
     )
-    assert 280 <= mistake_geometry["width"] <= 380, mistake_geometry
-    assert mistake_geometry["x"] >= 0 and mistake_geometry["y"] >= 0, mistake_geometry
-    assert not mistake_geometry["background"].endswith(", 0)"), mistake_geometry
-    code_letters = await mistake_dialog.locator(".memory-error-code span").all_inner_texts()
+    assert 280 <= panel_geometry["width"] <= 620, panel_geometry
+    assert panel_geometry["x"] >= 0 and panel_geometry["y"] >= 0, panel_geometry
+    assert not panel_geometry["background"].endswith(", 0)"), panel_geometry
+    assert await memory_error_panel.locator("dialog").count() == 0
+    code_letters = await memory_error_panel.locator(".memory-error-code span").all_inner_texts()
     assert [letter.strip() for letter in code_letters] == list("KCMAPQT"), code_letters
-    assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await mistake_dialog.inner_text()
-    await mistake_dialog.locator(".memory-error-code").filter(has_text="K").click()
-    await mistake_dialog.locator(".memory-error-details summary").first.click()
-    await expect(mistake_dialog.locator(".memory-error-details table tbody tr")).to_have_count(7)
-    await mistake_dialog.locator('button[type="submit"]').click()
+    assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await memory_error_panel.inner_text()
+    await memory_error_panel.locator(".memory-error-code").filter(has_text="K").click()
+    await memory_error_panel.locator(".memory-error-help summary").first.click()
+    assert await memory_error_panel.locator("[data-memory-error-definitions] tr").count() == 7
+    await memory_error_panel.locator("[data-memory-error-save]").click()
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
