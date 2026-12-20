@@ -141,6 +141,15 @@ export async function run() {
     }), /Duplicate commitment occurrence ID/);
   });
 
+  check("date validation accepts early four-digit ISO years without 1900 remapping", () => {
+    const result = projectCommitmentWorkload({
+      todayKey: "0099-12-31",
+      occurrences: [occurrence("early-year", "0099-12-31", "due")]
+    });
+    assert.equal(result.dueTodayCount, 1);
+    assert.equal(result.dueToday[0].dateKey, "0099-12-31");
+  });
+
   check("date key is required and validated as a real local calendar day", () => {
     assert.throws(() => projectCommitmentWorkload({ occurrences: [] }), /todayKey is required/);
     assert.throws(() => projectCommitmentWorkload({

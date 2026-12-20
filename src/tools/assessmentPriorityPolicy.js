@@ -11,8 +11,8 @@ export const DEFAULT_ASSESSMENT_PRIORITY_PROFILE = Object.freeze({
 function dateOrdinal(value, label) {
   const key = parseAssessmentDate(value);
   if (!key) throw new TypeError(label + " must be a valid date-only YYYY-MM-DD value.");
-  const [year, month, day] = key.split("-").map(Number);
-  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+  const timestamp = Date.parse(key + "T00:00:00.000Z");
+  return Math.floor(timestamp / 86400000);
 }
 
 function normalizeProfile(input = {}) {

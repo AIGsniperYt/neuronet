@@ -89,6 +89,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert initial["count"] == 1, initial
     assert initial["id"], initial
     assert initial["watermarkCount"] == 19, initial
+    assert "timerHistory" not in initial["watermarkStores"], initial
     assert sorted(initial["watermarkStores"]) == sorted(initial["policyStores"]), initial
     assert not ({"learningTargets", "learningTargetLinks", "learningTargetPrerequisites"} &
                 set(initial["watermarkStores"])), initial
@@ -275,8 +276,6 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
             newestId: newest?.id || null,
             newestTaskCount: newest?.sourceWatermarks?.sources
               ?.find((item) => item.store === "tasks")?.recordCount ?? null,
-            newestTimerFingerprint: newest?.sourceWatermarks?.sources
-              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
             newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
           };
         }""",
@@ -288,9 +287,8 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     assert remote_after["newestTaskCount"] == 2, remote_after
     assert "A Todo task, checklist or deadline changed." in remote_after["newestReasons"], remote_after
 
-    # Timer history has its own store subscription rather than a db-change
-    # event. Simulate a cross-tab history update through the real storage
-    # listener and prove Scheduler observes it while this view remains open.
+    # Timer history is secondary context, not a scheduling input. A change
+    # in another tab must refresh the Timer snapshot without staling the plan.
     await page.evaluate(
         """() => {
           const key = "nn-timer-history-v1";
@@ -304,57 +302,21 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           }));
         }"""
     )
-    await expect(page.locator("#schedulerReplanNotice")).to_be_visible(timeout=15000)
-    await expect(page.locator("#schedulerReplanReasons")).to_contain_text(
-        "Observed learning-time history changed."
-    )
-    timer_before = await page.evaluate(
-        """async (revisionId) => {
+    await page.wait_for_timeout(300)
+    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden()
+    timer_context = await page.evaluate(
+        """async () => {
           const db = await import("/src/db.js");
           const revisions = await db.getAllSchedulerPlanRevisions();
-          const newest = revisions.find((row) => row.id !== revisionId &&
-            row.revisionNumber === Math.max(...revisions.map((entry) => entry.revisionNumber)));
           return {
-            count: revisions.length,
-            newestId: newest?.id || null,
-            timerFingerprint: newest?.sourceWatermarks?.sources
-              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null
+            revisionCount: revisions.length,
+            dateKey: new Date().toISOString().slice(0, 10),
+            timerHistory: window.__neuronetTimerStore.getHistory()
           };
-        }""",
-        initial["id"]
+        }"""
     )
-    assert timer_before["count"] == 3, timer_before
-    assert timer_before["newestId"] == remote_after["newestId"], timer_before
-    assert timer_before["timerFingerprint"] == remote_after["newestTimerFingerprint"], timer_before
-
-    await page.locator("#schedulerReplanBuild").click()
-    await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30000)
-    await expect(page.locator("#schedulerReplanNotice")).to_be_hidden(timeout=30000)
-    timer_after = await page.evaluate(
-        """async (revisionId) => {
-          const db = await import("/src/db.js");
-          const revisions = await db.getAllSchedulerPlanRevisions();
-          const previous = revisions.find((row) => row.id === revisionId);
-          const newest = revisions.find((row) => row.revisionNumber ===
-            Math.max(...revisions.map((entry) => entry.revisionNumber)));
-          return {
-            count: revisions.length,
-            previousTaskCount: previous?.sourceWatermarks?.sources
-              ?.find((item) => item.store === "tasks")?.recordCount ?? null,
-            previousTimerFingerprint: previous?.sourceWatermarks?.sources
-              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
-            newestTimerFingerprint: newest?.sourceWatermarks?.sources
-              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
-            newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
-          };
-        }""",
-        initial["id"]
-    )
-    assert timer_after["count"] == 4, timer_after
-    assert timer_after["previousTaskCount"] == 0, timer_after
-    assert timer_after["previousTimerFingerprint"] == remote_after["newestTimerFingerprint"], timer_after
-    assert timer_after["newestTimerFingerprint"] != timer_after["previousTimerFingerprint"], timer_after
-    assert "Observed learning-time history changed." in timer_after["newestReasons"], timer_after
+    assert timer_context["revisionCount"] == 3, timer_context
+    assert timer_context["timerHistory"]["days"][timer_context["dateKey"]]["ms"] == 300000, timer_context
 
     # A profile write unrelated to availability must not prompt for a new plan.
     await page.evaluate(
@@ -375,7 +337,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           return (await db.getAllSchedulerPlanRevisions()).length;
         }"""
     )
-    assert profile_noise == 4, profile_noise
+    assert profile_noise == 3, profile_noise
 
     # An actual weekly-window change must still be detected.
     await page.evaluate(
@@ -422,7 +384,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           };
         }"""
     )
-    assert availability_before["count"] == 4, availability_before
+    assert availability_before["count"] == 3, availability_before
 
     replan_button = page.locator("#schedulerReplanBuild")
     assert await replan_button.is_enabled(), "Availability replan button was disabled before explicit rebuild."
@@ -431,7 +393,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
         await page.wait_for_function(
             """async () => {
               const db = await import("/src/db.js");
-              return (await db.getAllSchedulerPlanRevisions()).length === 5;
+              return (await db.getAllSchedulerPlanRevisions()).length === 4;
             }""",
             timeout=30000
         )
@@ -474,7 +436,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
         }""",
         availability_before["id"]
     )
-    assert availability_after["count"] == 5, availability_after
+    assert availability_after["count"] == 4, availability_after
     assert availability_after["previousId"] == availability_before["id"], availability_after
     assert availability_after["previousFingerprint"] == availability_before["availabilityFingerprint"], availability_after
     assert availability_after["newestFingerprint"] != availability_after["previousFingerprint"], availability_after
@@ -559,13 +521,13 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           };
         }"""
     )
-    assert fixed_before["count"] == 5, fixed_before
+    assert fixed_before["count"] == 4, fixed_before
 
     await page.locator("#schedulerReplanBuild").click()
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 6;
+          return (await db.getAllSchedulerPlanRevisions()).length === 5;
         }""",
         timeout=30000
     )
@@ -589,7 +551,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
         }""",
         fixed_before["id"]
     )
-    assert fixed_after["count"] == 6, fixed_after
+    assert fixed_after["count"] == 5, fixed_after
     assert fixed_after["previousId"] == fixed_before["id"], fixed_after
     assert fixed_after["previousFingerprint"] == fixed_before["fingerprint"], fixed_after
     assert fixed_after["newestFingerprint"] != fixed_after["previousFingerprint"], fixed_after
@@ -632,12 +594,12 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           };
         }"""
     )
-    assert reschedule_before["count"] == 6, reschedule_before
+    assert reschedule_before["count"] == 5, reschedule_before
     await page.locator("#schedulerReplanBuild").click()
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 7;
+          return (await db.getAllSchedulerPlanRevisions()).length === 6;
         }""",
         timeout=30000
     )
@@ -660,7 +622,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
         }""",
         reschedule_before["id"]
     )
-    assert reschedule_after["count"] == 7, reschedule_after
+    assert reschedule_after["count"] == 6, reschedule_after
     assert reschedule_after["previousId"] == reschedule_before["id"], reschedule_after
     assert reschedule_after["previousFingerprint"] == reschedule_before["fingerprint"], reschedule_after
     assert reschedule_after["newestFingerprint"] != reschedule_after["previousFingerprint"], reschedule_after
@@ -699,12 +661,12 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           };
         }"""
     )
-    assert removal_before["count"] == 7, removal_before
+    assert removal_before["count"] == 6, removal_before
     await page.locator("#schedulerReplanBuild").click()
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 8;
+          return (await db.getAllSchedulerPlanRevisions()).length === 7;
         }""",
         timeout=30000
     )
@@ -727,7 +689,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
         }""",
         removal_before["id"]
     )
-    assert removal_after["count"] == 8, removal_after
+    assert removal_after["count"] == 7, removal_after
     assert removal_after["previousId"] == removal_before["id"], removal_after
     assert removal_after["previousFingerprint"] == removal_before["fingerprint"], removal_after
     assert removal_after["newestFingerprint"] != removal_after["previousFingerprint"], removal_after
@@ -765,12 +727,12 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           };
         }"""
     )
-    assert deadline_before["count"] == 8, deadline_before
+    assert deadline_before["count"] == 7, deadline_before
     await page.locator("#schedulerReplanBuild").click()
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 9;
+          return (await db.getAllSchedulerPlanRevisions()).length === 8;
         }""",
         timeout=30000
     )
@@ -794,7 +756,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
         }""",
         deadline_before["id"]
     )
-    assert deadline_after["count"] == 9, deadline_after
+    assert deadline_after["count"] == 8, deadline_after
     assert deadline_after["previousId"] == deadline_before["id"], deadline_after
     assert deadline_after["previousFingerprint"] == deadline_before["fingerprint"], deadline_after
     assert deadline_after["newestFingerprint"] != deadline_after["previousFingerprint"], deadline_after
@@ -827,7 +789,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 10;
+          return (await db.getAllSchedulerPlanRevisions()).length === 9;
         }""",
         timeout=30000
     )
@@ -869,7 +831,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 11;
+          return (await db.getAllSchedulerPlanRevisions()).length === 10;
         }""",
         timeout=30000
     )
@@ -921,7 +883,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 12;
+          return (await db.getAllSchedulerPlanRevisions()).length === 11;
         }""",
         timeout=30000
     )
@@ -962,7 +924,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
     await page.wait_for_function(
         """async () => {
           const db = await import("/src/db.js");
-          return (await db.getAllSchedulerPlanRevisions()).length === 13;
+          return (await db.getAllSchedulerPlanRevisions()).length === 12;
         }""",
         timeout=30000
     )

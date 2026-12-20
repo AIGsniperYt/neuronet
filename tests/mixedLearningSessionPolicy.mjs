@@ -109,6 +109,29 @@ export async function run() {
     assert.equal(result.sessions[0].items[0].decisionInputs.memoryStateSnapshot.nextReview, originalNextReview);
   });
 
+  check("mixed planning records retention forecasts without weighting them into priority", () => {
+    const now = 12 * 86400000 + 1000;
+    const result = buildMixedLearningSessionPlan({
+      memoryCards: [{
+        id: "audit-only-mixed-retention-card",
+        subjectId: "biology",
+        meta: { nextReview: now - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5 }
+      }],
+      memoryRetentionRiskWeight: 0,
+      memoryIncludeRetentionForecast: true,
+      selfReportedAvailableMs: 10 * minute,
+      sessionTargetMs: 5 * minute,
+      now
+    });
+    const item = result.sessions.flatMap((session) => session.items)
+      .find((candidate) => candidate.sourceId === "audit-only-mixed-retention-card");
+    assert.ok(item);
+    assert.equal(item.decisionInputs.retentionForecast.reason, "no-confident-retrieval-anchor");
+    assert.equal(item.decisionInputs.retentionRiskWeight, 0);
+    assert.equal(item.decisionInputs.retentionRiskContribution, 0);
+    assert.equal(result.priorityResolution.memoryRetentionRiskWeight, 0);
+  });
+
   check("mixed planning can derive due Memory candidates from existing records without changing SRS", () => {
     const result = buildMixedLearningSessionPlan({
       memoryCards: [

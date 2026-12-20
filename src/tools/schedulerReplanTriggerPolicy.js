@@ -1,7 +1,8 @@
 // Classify durable source changes that can make a saved Scheduler plan stale.
-export const SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION = 2;
+export const SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION = 3;
 
 const STORE_REASONS = Object.freeze({
+  schedulerPolicy: "Scheduler source-fingerprint rules changed; rebuild this saved plan.",
   learningSessions: "A learning session changed or produced a new outcome.",
   learningEvidence: "New Memory learning evidence was recorded.",
   examQuestionAttempts: "A new exam-question attempt or mark was recorded.",
@@ -10,6 +11,7 @@ const STORE_REASONS = Object.freeze({
   topics: "Topic priority, weakness or ownership changed.",
   topicRevisionEvents: "A Topic revision was recorded.",
   learnerProfiles: "Availability or learner settings changed.",
+  memoryEtaHistory: "Memory session pace history changed; fallback Card duration estimates may change.",
   subjects: "Subject organisation or identity changed.",
   tasks: "A Todo task, checklist or deadline changed.",
   commitments: "A recurring commitment changed.",
@@ -19,8 +21,7 @@ const STORE_REASONS = Object.freeze({
   tags: "Study tags or topic classification changed.",
   nodes: "Memory analysis content or review state changed.",
   quotes: "A saved quote changed.",
-  cues: "A saved cue changed.",
-  timerHistory: "Observed learning-time history changed."
+  cues: "A saved cue changed."
 });
 
 const STORE_BY_CHANGE_TYPE = Object.freeze({

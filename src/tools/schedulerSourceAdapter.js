@@ -16,6 +16,7 @@ import {
   occurrenceStatus
 } from "./commitmentsModel.js";
 import { normalizeTimerHistory } from "../timerEngine.js";
+import { parseDateOnly } from "./essentialWorkPolicy.js";
 
 export const SCHEDULER_SOURCE_ADAPTER_VERSION = 3;
 
@@ -24,10 +25,7 @@ function text(value) {
 }
 
 function validDateKey(value) {
-  const key = text(value);
-  if (!isDateKey(key)) return false;
-  const date = new Date(key + "T00:00:00");
-  return !Number.isNaN(date.getTime()) && toDateKey(date) === key;
+  return isDateKey(value) && parseDateOnly(text(value)) !== null;
 }
 
 function requiredDateKey(value, field) {
@@ -242,7 +240,7 @@ export function projectTimerWorkloadSignals({
       source: "timer-daily-aggregate",
       granularity: "local-day",
       attribution: "unavailable",
-      secondaryCapacitySignalOnly: true,
+      role: "context-only",
       perActivityAttribution: false,
       perTaskAttribution: false,
       fixedAvailability: false

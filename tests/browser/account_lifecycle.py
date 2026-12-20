@@ -298,6 +298,15 @@ async def test_account_activation(browser, base_url):
     context = await browser.new_context()
     await configure_context(context, backend)
     page = await context.new_page()
+    page_errors = []
+    request_failures = []
+    console_errors = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("requestfailed", lambda request: request_failures.append(
+        request.url + " :: " + str(request.failure)
+    ))
+    page.on("console", lambda message: console_errors.append(message.text)
+            if message.type == "error" else None)
 
     await seed_account(
         page, base_url, account_id, TOKEN_A,
@@ -309,7 +318,31 @@ async def test_account_activation(browser, base_url):
         }]
     )
     await page.goto(base_url + "/")
-    await assert_ready(page, account_id)
+    try:
+        await assert_ready(page, account_id)
+    except Exception:
+        try:
+            browser_state = await page.evaluate("""() => ({
+                readyState: document.readyState,
+                accountReady: window.neuronetAccountReady,
+                initialSyncSucceeded: window.neuronetInitialSyncSucceeded,
+                currentUserId: window.currentUser?.id || null,
+                authTokenPresent: Boolean(localStorage.getItem("neuronet.auth-token.v1")),
+                activeDatabase: localStorage.getItem("neuronet.active-db-name.v1"),
+                loadingDisplay: document.querySelector("#loadingOverlay")?.style.display || null,
+                pageTitle: document.title
+            })""")
+        except Exception as diagnostic_error:
+            browser_state = {"diagnosticError": str(diagnostic_error)}
+        print("ACCOUNT ACTIVATION DIAGNOSTICS:", {
+            "browser": browser_state,
+            "backendRequestPaths": backend.request_paths,
+            "deviceRegistrations": backend.device_registrations,
+            "pageErrors": page_errors,
+            "requestFailures": request_failures,
+            "consoleErrors": console_errors,
+        })
+        raise
 
     selected_db = await page.evaluate(
         "(key) => localStorage.getItem(key)",
@@ -785,12 +818,19 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         timeout=15_000
     )
     mixed_sessions = await page.evaluate(
-        """async () => {
+        """async ({ cardId, questionId }) => {
           const db = await import("/src/db.js");
           const sessions = await db.getAllLearningSessions();
-          return sessions.filter((record) => record.status === "ready")
-            .sort((left, right) => Number(left.createdAt) - Number(right.createdAt));
-        }"""
+          // Only exercise sessions created for this mixed-plan fixture. Other
+          // ready sessions may remain from earlier account-lifecycle scenarios.
+          return sessions.filter((record) =>
+            record.status === "ready" &&
+            record.items.some((item) =>
+              item.targetId === cardId || item.targetId === questionId
+            )
+          ).sort((left, right) => Number(left.createdAt) - Number(right.createdAt));
+        }""",
+        arg={"cardId": "mixed-preview-biology-card", "questionId": mixed_question["id"]}
     )
     assert mixed_sessions, mixed_sessions
     mixed_activities = {
@@ -798,8 +838,7 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         for session in mixed_sessions
         for item in session["items"]
     }
-    assert "memory" in mixed_activities, mixed_sessions
-    assert "exam-question" in mixed_activities, mixed_sessions
+    assert mixed_activities == {"memory", "exam-question"}, mixed_sessions
     assert any(
         item["targetId"] == "mixed-preview-biology-card"
         for session in mixed_sessions for item in session["items"]
@@ -817,6 +856,15 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         )
         await page.locator(resume_selector).click()
         await page.locator("#schedulerRunnerPanel").wait_for(state="visible", timeout=15_000)
+        # The panel can remain visible from the previous session while the
+        # asynchronous selection/save/reload sequence is still rendering the
+        # newly selected session. Match the session ID, not just the panel shell.
+        await page.locator(
+            '#schedulerRunner .scheduler-session-head[data-session-id="' + session_id + '"]'
+        ).wait_for(state="visible", timeout=15_000)
+        await page.locator('#schedulerRunner [data-action="open-activity"]').wait_for(
+            state="visible", timeout=15_000
+        )
 
         while True:
             current = await page.evaluate(

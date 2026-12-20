@@ -6426,7 +6426,7 @@ function normalizeLearningSessionRecord(record) {
       throw new TypeError("Every learning-session item requires a positive duration estimate.");
     }
   }
-  for (const idValue of [...record.repairQueue, ...record.items.map((item) => item.id)]) {
+  for (const idValue of record.repairQueue) {
     if (!itemIds.has(idValue)) throw new TypeError("A learning-session queue references an item outside the session.");
   }
   for (const event of record.events) {

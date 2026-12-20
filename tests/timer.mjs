@@ -2,6 +2,7 @@
 // Pure functions only: no DOM, no localStorage, no ticking interval.
 import {
   DEFAULT_TIMER_SETTINGS,
+  TIMER_HISTORY_KEY,
   TIMER_MAX_MINUTES,
   TIMER_PRESETS,
   TIMER_SIZES,
@@ -290,7 +291,8 @@ export async function run() {
   store.dispose();
 
   clock = start;
-  const autoStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000 });
+  const autoStorage = memoryStorage();
+  const autoStore = createTimerStore({ storage: autoStorage, now: () => clock, tickMs: 10_000 });
   autoStore.updateSettings({ autoStart: true });
   autoStore.start();
   clock = start + 25 * 60 * 1000;
@@ -302,8 +304,27 @@ export async function run() {
   autoStore.clearData();
   eq("clearData resets the timer", autoStore.getState().status, "idle");
   eq("clearData empties history", autoStore.today(), { sessions: 0, ms: 0 });
+  eq("clearData removes persisted history", autoStorage.getItem(TIMER_HISTORY_KEY), null);
   eq("clearData keeps device preferences", autoStore.getSettings().autoStart, true);
   autoStore.dispose();
+
+  const failingStorage = memoryStorage();
+  failingStorage.setItem(TIMER_HISTORY_KEY, JSON.stringify({
+    days: { "2026-12-20": { sessions: 1, ms: 60_000 } }
+  }));
+  const failingStore = createTimerStore({ storage: failingStorage, now: () => start });
+  failingStorage.removeItem = () => { throw new Error("storage denied"); };
+  let clearFailure = null;
+  try {
+    failingStore.clearData();
+  } catch (error) {
+    clearFailure = error;
+  }
+  check("clearData surfaces persistent deletion failures", /could not be cleared/.test(clearFailure?.message || ""));
+  eq("clearData preserves in-memory history when persistent deletion fails", failingStore.getHistory(), {
+    days: { "2026-12-20": { sessions: 1, ms: 60_000 } }
+  });
+  failingStore.dispose();
 
   clock = start;
   const swStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000 });

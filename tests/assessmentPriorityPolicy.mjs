@@ -118,6 +118,19 @@ export async function run() {
     assert.throws(() => signal([], { profile: { maximumContribution: -1 } }), /non-negative/);
   });
 
+  check("date ordinal preserves years below 0100 across the century boundary", () => {
+    const result = calculateAssessmentPrioritySignal({
+      assessments: [record("year-100", "0100-01-01")],
+      subjectId: "biology",
+      topicId: "topic-membranes",
+      todayDateKey: "0099-12-31",
+      profile: { leadWindowDays: 28, maximumContribution: 8 }
+    });
+    assert.equal(result.selectedAssessment.assessmentId, "year-100");
+    assert.equal(result.selectedAssessment.daysUntil, 1);
+    assert.equal(result.urgency, 27 / 28);
+  });
+
   check("default profile is explicit and bounded", () => {
     assert.deepEqual(DEFAULT_ASSESSMENT_PRIORITY_PROFILE, {
       leadWindowDays: 28,

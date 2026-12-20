@@ -4,111 +4,24 @@ on:
   push:
     branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
-      - "src/db.js"
-      - "src/learningEvidence.js"
-      - "src/schema.js"
-      - "src/sync.js"
-      - "src/auth.js"
-      - "src/main.js"
-      - "src/systemMessages.js"
-      - "src/tools/schedulerDecisionExplanation.js"
-      - "src/tools/schedulerTool.js"
-      - "src/tools/schedulerRevisionDiffPolicy.js"
-      - "src/tools/dialog.js"
-      - "src/dataInsights.js"
-      - "src/tools/memoryTool.js"
-      - "src/tools/memoryPolicy.js"
-      - "src/tools/learnerProfilePolicy.js"
-      - "src/tools/sessionProgressPolicy.js"
-      - "src/tools/examQuestionEvidence.js"
-      - "src/tools/examQuestionModel.js"
-      - "src/tools/examQuestionSelectionPolicy.js"
-      - "src/tools/examQuestionTool.js"
-      - "src/tools/errorLogModel.js"
-      - "src/tools/errorLogTool.js"
-      - "tools/error-log.html"
-      - "tools/memory.html"
-      - "tools/scheduler.html"
-      - "src/tools/examQuestionTrackerAnalytics.js"
-      - "src/tools/trackerTool.js"
-      - "tools/tracker.html"
-      - "tools/exam.html"
-      - "src/tools/attemptTimingPolicy.js"
-      - "src/tools/sessionRepairPolicy.js"
-      - "src/tools/microSessionPolicy.js"
-      - "src/tools/memoryCandidatePolicy.js"
-      - "src/tools/mixedLearningSessionPolicy.js"
-      - "src/tools/learningSessionLifecycle.js"
-      - "src/tools/schedulerSourceWatermarkPolicy.js"
-      - "src/tools/dailyWorkloadEnvelopePolicy.js"
-      - "src/tools/dataObservatory.js"
-      - "scripts/build-showcase.mjs"
-      - "tools/observatory.html"
+      - "src/**"
+      - "tools/**"
       - "index.html"
+      - "demo-data.json"
       - "tests/**"
-      - "tests/schedulerSourceWatermarkMateriality.mjs"
+      - "scripts/**"
       - ".github/workflows/sync-js-check.yml"
-      - "src/onboarding.js"
-      - "src/tools/topicEvidencePolicy.js"
-      - "src/tools/learningCoverageBreadthPolicy.js"
-      - "src/tools/topicModel.js"
-      - "src/tools/topicRevisionPolicy.js"
-      - "src/tools/assessmentModel.js"
-      - "src/tools/assessmentPriorityPolicy.js"
+      - "docs/release-86-audit.md"
   pull_request:
     branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
-      - "src/db.js"
-      - "src/learningEvidence.js"
-      - "src/schema.js"
-      - "src/sync.js"
-      - "src/auth.js"
-      - "src/main.js"
-      - "src/systemMessages.js"
-      - "src/tools/schedulerDecisionExplanation.js"
-      - "src/tools/schedulerTool.js"
-      - "src/tools/schedulerRevisionDiffPolicy.js"
-      - "src/tools/dialog.js"
-      - "src/dataInsights.js"
-      - "src/tools/memoryTool.js"
-      - "src/tools/memoryPolicy.js"
-      - "src/tools/learnerProfilePolicy.js"
-      - "src/tools/sessionProgressPolicy.js"
-      - "src/tools/examQuestionEvidence.js"
-      - "src/tools/examQuestionModel.js"
-      - "src/tools/examQuestionSelectionPolicy.js"
-      - "src/tools/examQuestionTool.js"
-      - "src/tools/errorLogModel.js"
-      - "src/tools/errorLogTool.js"
-      - "tools/error-log.html"
-      - "tools/memory.html"
-      - "tools/scheduler.html"
-      - "src/tools/examQuestionTrackerAnalytics.js"
-      - "src/tools/trackerTool.js"
-      - "tools/tracker.html"
-      - "tools/exam.html"
-      - "src/tools/attemptTimingPolicy.js"
-      - "src/tools/sessionRepairPolicy.js"
-      - "src/tools/microSessionPolicy.js"
-      - "src/tools/memoryCandidatePolicy.js"
-      - "src/tools/mixedLearningSessionPolicy.js"
-      - "src/tools/learningSessionLifecycle.js"
-      - "src/tools/schedulerSourceWatermarkPolicy.js"
-      - "src/tools/dailyWorkloadEnvelopePolicy.js"
-      - "src/tools/dataObservatory.js"
-      - "scripts/build-showcase.mjs"
-      - "tools/observatory.html"
+      - "src/**"
+      - "tools/**"
       - "index.html"
+      - "demo-data.json"
       - "tests/**"
-      - "tests/schedulerSourceWatermarkMateriality.mjs"
+      - "scripts/**"
       - ".github/workflows/sync-js-check.yml"
-      - "src/onboarding.js"
-      - "src/tools/topicEvidencePolicy.js"
-      - "src/tools/learningCoverageBreadthPolicy.js"
-      - "src/tools/topicModel.js"
-      - "src/tools/topicRevisionPolicy.js"
-      - "src/tools/assessmentModel.js"
-      - "src/tools/assessmentPriorityPolicy.js"
 
 jobs:
   syntax:
@@ -223,18 +136,10 @@ jobs:
         run: python tests/browser/exam_question_mark_scheme_criteria.py
       - name: Exercise account lifecycle in a real browser
         run: python tests/browser/account_lifecycle.py
-      - name: Exercise onboarding and sample-workspace isolation in a real browser
-        run: python tests/browser/onboarding_sample_workspace.py
-      - name: Exercise contextual system messages in a real browser
-        run: python tests/browser/system_messages.py
-      - name: Exercise Tracker exam-question analytics in a real browser
-        run: python tests/browser/tracker_question_analytics.py
-      - name: Exercise Error Log in a real browser
-        run: python tests/browser/error_log.py
+      # Run Scheduler acceptance before unrelated browser suites: a failure in
+      # onboarding/sample-workspace cleanup must not hide Scheduler regressions.
       - name: Exercise topic revision workflow in a real browser
         run: python tests/browser/topic_revision.py
-      - name: Exercise Todo checklist timing in a real browser
-        run: python tests/browser/tasks_checklist.py
       - name: Exercise Scheduler revision history in a real browser
         run: python tests/browser/scheduler_revision_history.py
       - name: Exercise Scheduler evidence-triggered replanning in a real browser
@@ -243,3 +148,14 @@ jobs:
         run: python tests/browser/scheduler_obligation_source_changes.py
       - name: Exercise durable Scheduler source watermarks in a real browser
         run: python tests/browser/scheduler_source_watermark.py
+      - name: Exercise Todo checklist timing in a real browser
+        run: python tests/browser/tasks_checklist.py
+      # This test waits for the explicit demo-import completion toast before checking delete scope.
+      - name: Exercise onboarding and sample-workspace isolation in a real browser
+        run: python tests/browser/onboarding_sample_workspace.py
+      - name: Exercise contextual system messages in a real browser
+        run: python tests/browser/system_messages.py
+      - name: Exercise Tracker exam-question analytics in a real browser
+        run: python tests/browser/tracker_question_analytics.py
+      - name: Exercise Error Log in a real browser
+        run: python tests/browser/error_log.py

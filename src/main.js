@@ -1,5 +1,6 @@
-import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, isScratchWorkspaceActive, openScratchWorkspace, resetScratchWorkspace, replacePinnedTools, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, isScratchWorkspaceActive, openScratchWorkspace, resetScratchWorkspace, replacePinnedTools, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, clearExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, clearActivityEvents, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
+import { isPristineDemoDataset } from "./demoDataGuard.js";
 import { createOnboarding } from "./onboarding.js";
 import { createSystemMessages } from "./systemMessages.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
@@ -526,8 +527,8 @@ async function seedOnboardingDemoWorkspace(){
     let availabilityChanged=false;
     const weeklyWindows=(Array.isArray(profile.schedulerAvailability.weeklyWindows)?profile.schedulerAvailability.weeklyWindows:[]).map(window=>{
       const expected=defaultWindows.get(window.id);
-      const isUneditedDefault=expected&&window.weekday===expected.weekday&&window.startTime===expected.startTime&&window.endTime===expected.endTime;
-      if(!isUneditedDefault||window.source==="demo-default")return window;
+      const isUnmarkedLegacyDefault=expected&&window.source==null&&window.weekday===expected.weekday&&window.startTime===expected.startTime&&window.endTime===expected.endTime;
+      if(!isUnmarkedLegacyDefault)return window;
       availabilityChanged=true;
       return {...window,source:"demo-default"};
     });
@@ -1889,20 +1890,45 @@ async function importDemoData() {
 }
 
 async function deleteAllData() {
-  const [nodes, quotes, cues, cards, assessments, errorLogEntries] = await Promise.all([
+  const [
+    nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents,
+    tasks, commitments, journals, learnerProfiles, learningEvidence,
+    examQuestions, examQuestionAttempts, examQuestionMarkingRevisions,
+    learningSessions, schedulerPlanRevisions, assessments, errorLogEntries
+  ] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
     getAllCards(),
+    getAllHeaps(),
+    getAllDecks(),
+    getAllSubjects(),
+    getAllTopics(),
+    getAllTopicRevisionEvents(),
+    getAllTasks(),
+    getAllCommitments(),
+    getAllJournals(),
+    getAllLearnerProfiles(),
+    getAllLearningEvidence(),
+    getAllExamQuestions(),
+    getAllExamQuestionAttempts(),
+    getAllExamQuestionMarkingRevisions(),
+    getAllLearningSessions(),
+    getAllSchedulerPlanRevisions(),
     getAllAssessments(),
     getAllErrorLogEntries()
   ]);
-  const isDemo = await isOnDemoData(nodes, quotes, cues, cards, assessments, errorLogEntries);
+  const isDemo = await isOnDemoData({
+    nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents,
+    tasks, commitments, journals, learnerProfiles, learningEvidence,
+    examQuestions, examQuestionAttempts, examQuestionMarkingRevisions,
+    learningSessions, schedulerPlanRevisions, assessments, errorLogEntries
+  });
 
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
     const ok = await dialog.confirm(
-      "This is demo data — safe to remove and you can re-import it anytime.\n\nDelete demo data?",
+      "This is demo data — safe to remove and you can re-import it anytime. This clears activity history in this workspace but keeps your device-wide Timer state and history.\n\nDelete demo data?",
       "Delete demo data",
       "danger"
     );
@@ -1914,7 +1940,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete all learning data in the active workspace? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, Exam Question bank, immutable attempts and marking corrections, past paper, task, assessment-calendar entry, journal entry and local activity history and insights from this workspace, plus device-wide Timer state/history from this browser. Other saved workspaces, pinned-tool preferences and your account sign-in are preserved; cloud-only records not present in this workspace are not erased. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1922,7 +1948,7 @@ async function deleteAllData() {
 
   // Optional backup — never forced.
   const makeBackup = await dialog.confirm(
-    "Back up your data first as a .json file? Recommended, optional.\n\nChoose whether to download a backup before deleting.\n\nYes = download backup now.  No = skip (delete without backup).",
+    "Back up this workspace's data first as a .json file? Recommended, optional.\n\nChoose whether to download a backup before deleting.\n\nYes = download backup now.  No = skip (delete without backup).",
     "Yes, back up",
     "primary",
     "No"
@@ -1935,7 +1961,7 @@ async function deleteAllData() {
   }
 
   const finalOk = await dialog.confirm(
-    "FINAL WARNING: This permanently deletes everything from this browser. There is no undo.\n\nProceed to delete?",
+    "FINAL WARNING: This permanently deletes the listed learning data from the active workspace on this browser. Other saved workspaces and pinned-tool preferences remain; cloud-only records not present here are preserved. There is no undo.\n\nProceed to delete?",
     "Delete all data",
     "danger"
   );
@@ -1943,7 +1969,7 @@ async function deleteAllData() {
 
   // Real typed double-check ("danger zone").
   const typeOk = await dialog.prompt(
-    "This is the danger area. Type the word DELETE to permanently erase all data, or Cancel to keep everything.",
+    "This is the danger area. Type the word DELETE to permanently erase this workspace's learning data, or Cancel to keep everything.",
     ""
   );
   if (typeOk == null || String(typeOk).trim().toUpperCase() !== "DELETE") {
@@ -1951,50 +1977,66 @@ async function deleteAllData() {
     return;
   }
 
-  await wipeDatabase();
-  toast("All data deleted. Your database is now empty.");
+  await wipeDatabase({ clearDeviceTimerData: true });
+  toast("Workspace learning data deleted. Saved preferences remain.");
 }
 
-async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = [], errorLogEntries = []) {
+async function isOnDemoData(current = {}) {
   const dataset = await loadDemoDataset();
   if (!dataset) return false;
-  if (
-    fingerprintDataset(nodes, quotes, cues)
-    !== fingerprintDataset(dataset.nodes || [], dataset.quotes || [], dataset.cues || [])
-  ) return false;
-
-  // Demo cards have stable IDs. Studying them changes SRS metadata, so
-  // compare identity and count rather than the full card payload.
-  const demoCards = dataset.cards || [];
-  const expectedIds = new Set(demoCards.map((card) => card.id).filter(Boolean));
-  return cards.length === expectedIds.size
-    && cards.every((card) => expectedIds.has(card.id))
-    && (assessments || []).length === 0
-    && (errorLogEntries || []).length === 0;
+  return isPristineDemoDataset(current, dataset);
 }
 
-async function wipeDatabase() {
-  await clearNodes();
-  await clearQuotes();
-  await clearCues();
-  await clearCards();
-  await clearTags();
-  await clearHeaps();
-  await clearDecks();
-  await clearSubjects();
-  await clearTasks();
-  await clearCommitments();
-  await clearTopicData();
-  await clearLearningEvidence();
-  await clearLearnerProfiles();
-  await clearLearningSessions();
-  await clearSchedulerPlanRevisions();
-  await clearAssessments();
-  await clearErrorLogEntries();
+async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
+  // Optional diagnostics used by the browser acceptance test only.
+  window.__neuronetTestHooks?.onWorkspaceWipe?.({
+    clearDeviceTimerData: Boolean(clearDeviceTimerData),
+    timerStoreMatchesGlobal: timerStore === window.__neuronetTimerStore,
+    hasClearMethod: typeof timerStore?.clearData === "function"
+  });
+  const clearStep = async (name, operation) => {
+    try {
+      await operation();
+      window.__neuronetTestHooks?.onWorkspaceWipeStep?.(name);
+    } catch (error) {
+      window.__neuronetTestHooks?.onWorkspaceWipeStepError?.({
+        name,
+        message: String(error?.message || error)
+      });
+      throw error;
+    }
+  };
+  await clearStep("nodes", clearNodes);
+  await clearStep("quotes", clearQuotes);
+  await clearStep("cues", clearCues);
+  await clearStep("cards", clearCards);
+  await clearStep("tags", clearTags);
+  await clearStep("heaps", clearHeaps);
+  await clearStep("decks", clearDecks);
+  await clearStep("subjects", clearSubjects);
+  await clearStep("tasks", clearTasks);
+  await clearStep("commitments", clearCommitments);
+  await clearStep("topics", clearTopicData);
+  await clearStep("learningEvidence", clearLearningEvidence);
+  await clearStep("learnerProfiles", clearLearnerProfiles);
+  await clearStep("learningSessions", clearLearningSessions);
+  await clearStep("examQuestions", clearExamQuestionData);
+  await clearStep("schedulerPlanRevisions", clearSchedulerPlanRevisions);
+  await clearStep("assessments", clearAssessments);
+  await clearStep("errorLog", clearErrorLogEntries);
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
-  await clearJournals();
-  timerStore.clearData();
+  await clearStep("journals", clearJournals);
+  // Activity history is local-only and supports workspace activity summaries;
+  // it must not survive deletion of the workspace that owns those events.
+  await clearStep("activityEvents", clearActivityEvents);
+  // Timer state/history is device-wide localStorage, not workspace data.
+  // Preserve it when removing only the re-importable demo dataset.
+  window.__neuronetTestHooks?.onBeforeTimerClear?.({
+    clearDeviceTimerData: Boolean(clearDeviceTimerData),
+    timerStoreMatchesGlobal: timerStore === window.__neuronetTimerStore
+  });
+  if (clearDeviceTimerData) timerStore.clearData();
   // Local clear operations queue deletion tombstones. Any cloud-only records
   // are preserved rather than being silently erased by a device-local wipe.
   await renderDashboard();
@@ -4262,10 +4304,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (deleteDataBtn) {
-    deleteDataBtn.addEventListener("click", (e) => {
+    deleteDataBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       setProfileDropdown(false);
-      deleteAllData();
+      try {
+        await deleteAllData();
+      } catch (error) {
+        console.error("[DATA] Workspace deletion did not complete:", error);
+        try {
+          await dialog.alert(
+            "Workspace deletion did not complete. If the failure happened during deletion, some collections may already have been cleared. Check the workspace and retry the deletion if necessary; restore from your backup if you need the original data."
+          );
+        } catch (alertError) {
+          console.error("[DATA] Unable to show the deletion failure message:", alertError);
+        }
+      }
     });
   }
 

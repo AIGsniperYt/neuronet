@@ -14,8 +14,31 @@ function check(name, fn) {
 
 export async function run() {
   check("Topic metadata and revision history are included in source watermarks", () => {
-    assert.equal(SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, 5);
+    assert.equal(SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, 6);
   });
+  check("older source fingerprint versions request one safe rebuild instead of failing comparison", () => {
+    const previous = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { cards: [{ id: "card-a", nextReview: 100 }] }
+    });
+    previous.policyVersion = 5;
+    const current = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { cards: [{ id: "card-a", nextReview: 100 }] }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(previous, current), [
+      { store: "schedulerPolicy", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
+  check("non-scheduling Timer history is excluded from plan source watermarks", () => {
+    const snapshot = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { timerHistory: [{ id: "timer-1", durationMs: 60_000 }] }
+    });
+    assert.equal(snapshot.sources.some((source) => source.store === "timerHistory"), false);
+  });
+
   check("source watermarks are stable across record ordering and redact study content", () => {
     const first = createSchedulerSourceWatermarks({
       subjectId: "biology",
@@ -219,6 +242,68 @@ export async function run() {
     ]);
   });
 
+  check("learner-profile watermarks include the Memory phase settings that change Scheduler priority", () => {
+    const create = ({ warmingReviews = 2, expectedTrialsToMastery = 5, learningSpeedFactor = 1 }) =>
+      createSchedulerSourceWatermarks({
+        subjectId: "biology",
+        sources: {
+          learnerProfiles: [{
+            id: "active-profile",
+            profile: {
+              expectedTrialsToMastery,
+              learningSpeedFactor,
+              phaseThresholds: {
+                warmingReviews,
+                stabilisingReviews: 5,
+                stableUncertainty: 0.32,
+                masteredStability: 8,
+                masteredEasyStreak: 3
+              }
+            },
+            schedulerAvailability: {
+              timeZone: "Europe/London",
+              weeklyWindows: [],
+              fixedEvents: []
+            }
+          }]
+        }
+      });
+
+    const initial = create({});
+    const unrelatedSrsSetting = create({ learningSpeedFactor: 1.2 });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, unrelatedSrsSetting), []);
+
+    const changedPhaseThreshold = create({ warmingReviews: 3 });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, changedPhaseThreshold), [
+      { store: "learnerProfiles", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+
+    const changedExpectedTrials = create({ expectedTrialsToMastery: 7 });
+    assert.deepEqual(compareSchedulerSourceWatermarks(initial, changedExpectedTrials), [
+      { store: "learnerProfiles", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
+  check("Memory Card pace watermark tracks only the effective fallback duration inputs", () => {
+    const create = (records) => createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { memoryEtaHistory: records }
+    });
+    const first = create([{ actualMs: 60_000, graded: 6, cards: 6, predictedMs: 55_000 }]);
+    const changedPredictionOnly = create([{ actualMs: 60_000, graded: 6, cards: 6, predictedMs: 50_000 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(first, changedPredictionOnly), []);
+
+    const legacyZeroGraded = create([{ actualMs: 60_000, graded: 0, cards: 6 }]);
+    const positiveGraded = create([{ actualMs: 60_000, graded: 6, cards: 6 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(legacyZeroGraded, positiveGraded), []);
+
+    const changedPace = create([{ actualMs: 120_000, graded: 6, cards: 6 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(first, changedPace), [
+      { store: "memoryEtaHistory", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+    assert.equal(JSON.stringify(first).includes("predictedMs"), false);
+  });
+
   check("metadata edits, additions, removals and deadline changes are detected by source", () => {
     const previous = createSchedulerSourceWatermarks({
       subjectId: "biology",
@@ -301,13 +386,16 @@ export async function run() {
     assert.deepEqual(compareSchedulerSourceWatermarks(before, after), []);
   });
 
-  check("snapshots must match subject and supported policy version", () => {
+  check("snapshots must match subject and unsupported current versions fail closed", () => {
     const first = createSchedulerSourceWatermarks({ subjectId: "biology" });
     const other = createSchedulerSourceWatermarks({ subjectId: "chemistry" });
     assert.throws(() => compareSchedulerSourceWatermarks(first, other), /same subject/);
     assert.throws(() => compareSchedulerSourceWatermarks(
       { ...first, policyVersion: 99 }, first
-    ), /incompatible/);
+    ), /saved plan uses a newer Scheduler source-watermark policy/);
+    assert.throws(() => compareSchedulerSourceWatermarks(
+      first, { ...first, policyVersion: 99 }
+    ), /current Scheduler source-watermark policy version is unsupported/);
   });
 
   check("malformed inputs fail closed", () => {

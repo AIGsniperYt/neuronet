@@ -102,6 +102,24 @@ export async function run() {
     assert.equal(result.counts.dueCards, 2);
   });
 
+  check("retention forecasts remain auditable when priority weighting is disabled", () => {
+    const retentionNow = 12 * day + 1000;
+    const candidate = buildMemoryReviewCandidates({
+      cards: [{ id: "audit-only-retention-card", subjectId: "biology", meta: {
+        nextReview: retentionNow - 1000, U: 0.2, S: 5, D: 2, reviewCount: 5
+      } }],
+      now: retentionNow,
+      retentionRiskWeight: 0,
+      includeRetentionForecast: true
+    }).candidates[0];
+    assert.equal(candidate.decisionInputs.retentionForecast.available, false);
+    assert.equal(candidate.decisionInputs.retentionForecast.reason, "no-confident-retrieval-anchor");
+    assert.equal(candidate.decisionInputs.retentionRiskWeight, 0);
+    assert.equal(candidate.decisionInputs.retentionRiskContribution, 0);
+    assert.equal(candidate.priorityScore, candidate.decisionInputs.basePriorityScore);
+    assert.equal(candidate.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+  });
+
   check("calibrated recall risk increases priority when the learned interval multiplier shortens", () => {
     const retentionNow = 12 * day + 1000;
     const cards = [{
@@ -348,6 +366,20 @@ export async function run() {
       analyses: {},
       now
     }), /must be arrays/);
+  });
+
+  check("duration provenance matches legacy zero-graded Card pace samples", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{
+        id: "legacy-zero-graded-pace",
+        priority: 2,
+        meta: { nextReview: now - day, U: 0.4, S: 5, D: 2, reviewCount: 1 }
+      }],
+      now,
+      etaHistory: [{ actualMs: 60000, graded: 0, cards: 6 }]
+    });
+    assert.equal(result.candidates[0].estimatedDurationMs, 10000);
+    assert.equal(result.candidates[0].durationSource, "observed-session-pace");
   });
 
   console.log("\nMemory candidate policy tests: " + passed + " passed, " + failed + " failed.");

@@ -697,10 +697,23 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
     // Delete-all clears timer data but leaves the device preferences (corner,
     // sound, sidebar choice) exactly like theme preferences survive.
     clearData() {
-      state = createTimerState();
-      history = { days: {} };
-      writeJSON(storage, TIMER_STATE_KEY, state);
-      writeJSON(storage, TIMER_HISTORY_KEY, history);
+      const nextState = createTimerState();
+      const nextHistory = { days: {} };
+      // Deletion must not silently fail through writeJSON's best-effort path.
+      // Removing the old records also works when localStorage is near quota.
+      if (storage && typeof storage.removeItem === "function") {
+        try {
+          storage.removeItem(TIMER_HISTORY_KEY);
+          storage.removeItem(TIMER_STATE_KEY);
+        } catch (error) {
+          throw new Error("Device Timer data could not be cleared from storage.", { cause: error });
+        }
+      } else {
+        writeJSON(storage, TIMER_STATE_KEY, nextState);
+        writeJSON(storage, TIMER_HISTORY_KEY, nextHistory);
+      }
+      state = nextState;
+      history = nextHistory;
       emit("change");
     },
     dispose() {

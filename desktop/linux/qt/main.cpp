@@ -620,7 +620,7 @@ int main(int argc, char *argv[]) {
                 if (probeInFlight) {
                     return;
                 }
-                if (++smokeAttempts > 300) {
+                if (++smokeAttempts > 600) {
                     qCritical("NeuroNet Scheduler navigation timed out in smoke-test mode.");
                     smokeTimer->stop();
                     app.exit(6);
@@ -629,11 +629,14 @@ int main(int argc, char *argv[]) {
 
                 probeInFlight = true;
                 const QString expression = schedulerClickIssued
-                    ? QStringLiteral("Boolean(document.querySelector('#schedulerTool'))")
+                    ? QStringLiteral("(() => { const tool = document.querySelector('#schedulerTool'); return Boolean(tool && !tool.hidden && tool.getClientRects().length); })()")
                     : QStringLiteral(R"JS(
                         (() => {
                             const visible = (element) => Boolean(element && !element.hidden);
-                            if (document.querySelector("#schedulerTool")) return "ready";
+                            const loading = document.querySelector("#loadingOverlay");
+                            if (loading && getComputedStyle(loading).display !== "none") return "loading";
+                            const scheduler = document.querySelector("#schedulerTool");
+                            if (visible(scheduler) && scheduler.getClientRects().length) return "ready";
 
                             // A fresh workspace may be showing optional onboarding.
                             // Dismiss it through its normal UI before continuing.
@@ -709,8 +712,8 @@ int main(int argc, char *argv[]) {
             }
         );
 
-        QTimer::singleShot(30'000, &app, [&app, smokeTimer]() {
-            qCritical("NeuroNet native smoke test timed out.");
+        QTimer::singleShot(60'000, &app, [&app, smokeTimer]() {
+            qCritical("NeuroNet native smoke test timed out before Scheduler became interactive.");
             smokeTimer->stop();
             app.exit(6);
         });

@@ -1,6 +1,7 @@
 // Pure learner-profile defaults, normalisation and adaptation.
 // These functions preserve the pre-M1 heuristic exactly; they make the current
 // profile behaviour independently testable before any calibration redesign.
+// Inert legacy retention/repetition fields are no longer created or updated.
 
 import { DEFAULT_MEMORY_PHASE_THRESHOLDS } from "./memoryPolicy.js";
 
@@ -12,14 +13,11 @@ function clampNumber(value, min, max) {
 export function createDefaultUserLearningProfile(updatedAt = Date.now()) {
   return {
     learningSpeedFactor: 1,
-    retentionCurveSlope: 1,
     noiseTolerance: 0.65,
     stabilityGainRate: 1,
     forgettingResistance: 1,
-    optimalRepetitionRange: [3, 5],
     expectedTrialsToMastery: 5,
     heapSensitivity: 1,
-    baseRetentionStrength: 1,
     phaseThresholds: { ...DEFAULT_MEMORY_PHASE_THRESHOLDS },
     phaseDistributionHistory: {},
     updatedAt
@@ -43,23 +41,11 @@ export function normalizeUserLearningProfile(
     }
   };
   merged.learningSpeedFactor = clampNumber(Number(merged.learningSpeedFactor), 0.45, 1.8);
-  merged.retentionCurveSlope = clampNumber(Number(merged.retentionCurveSlope), 0.5, 1.8);
   merged.noiseTolerance = clampNumber(Number(merged.noiseTolerance), 0.25, 0.95);
   merged.stabilityGainRate = clampNumber(Number(merged.stabilityGainRate), 0.5, 1.8);
   merged.forgettingResistance = clampNumber(Number(merged.forgettingResistance), 0.5, 1.8);
   merged.expectedTrialsToMastery = clampNumber(Number(merged.expectedTrialsToMastery), 2, 12);
   merged.heapSensitivity = clampNumber(Number(merged.heapSensitivity), 0.45, 1.8);
-  merged.baseRetentionStrength = clampNumber(Number(merged.baseRetentionStrength), 0.5, 2);
-  if (!Array.isArray(merged.optimalRepetitionRange)) {
-    merged.optimalRepetitionRange = defaults.optimalRepetitionRange;
-  }
-  merged.optimalRepetitionRange = [
-    clampNumber(Number(merged.optimalRepetitionRange[0]), 2, 8),
-    clampNumber(Number(merged.optimalRepetitionRange[1]), 3, 14)
-  ];
-  if (merged.optimalRepetitionRange[1] < merged.optimalRepetitionRange[0]) {
-    merged.optimalRepetitionRange[1] = merged.optimalRepetitionRange[0] + 1;
-  }
   return merged;
 }
 
@@ -89,10 +75,6 @@ export function updateUserLearningModel(userProfile, outcome) {
   const mastered = updated.L_phase === "mastered" || updated.L_phase === "stable";
   const trialsTarget = mastered ? clampNumber(Number(updated.reviewCount || profile.expectedTrialsToMastery), 2, 12) : clampNumber(Number(updated.reviewCount || 1) + 2, 2, 12);
   profile.expectedTrialsToMastery = clampNumber(profile.expectedTrialsToMastery * 0.9 + trialsTarget * 0.1, 2, 12);
-  profile.optimalRepetitionRange = [
-    clampNumber(Math.round(profile.expectedTrialsToMastery - 1), 2, 8),
-    clampNumber(Math.round(profile.expectedTrialsToMastery + 2), 3, 14)
-  ];
 
   const heapTarget = outcome.heapSize > 100 ? 1.2 : outcome.heapSize < 20 ? 0.8 : 1;
   profile.heapSensitivity = clampNumber(profile.heapSensitivity * 0.95 + heapTarget * 0.05, 0.45, 1.8);

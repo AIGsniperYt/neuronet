@@ -4,11 +4,10 @@
 
 import { DEFAULT_MEMORY_PHASE_THRESHOLDS, explainMemoryPriority, getUserLearningPhase } from "./memoryPolicy.js";
 import { getMemoryStateFromMeta } from "./memoryState.js";
-import { estimateCardsMs } from "./sessionEta.js";
+import { estimateCardsMs, hasObservedCardPace } from "./sessionEta.js";
 import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
 
 export const MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION = 1;
-export const DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 15;
 
 function finite(value) {
   const number = Number(value);
@@ -125,11 +124,9 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
 
   if (kind === "card" && estimatedDurationMs === null) {
     estimatedDurationMs = estimateCardsMs({ cards: 1, records: etaHistory });
-    const hasObservedPace = (Array.isArray(etaHistory) ? etaHistory : []).some((record) =>
-      Number(record?.actualMs) > 0 &&
-      Number(record?.graded ?? record?.cards ?? 0) > 0
-    );
-    durationSource = hasObservedPace ? "observed-session-pace" : "default-card-prior";
+    durationSource = hasObservedCardPace(etaHistory)
+      ? "observed-session-pace"
+      : "default-card-prior";
   }
 
   return {
@@ -245,7 +242,9 @@ export function buildMemoryReviewCandidates({
   evidenceLimit = 6,
   heapSize = null,
   retentionCalibrationStates = null,
+  // Experimental forecast weighting stays off until it beats simple baselines.
   retentionRiskWeight = 0,
+  includeRetentionForecast = false,
   retentionPredictorOptions = {}
 } = {}) {
   if (!Array.isArray(cards) || !Array.isArray(analyses) || !Array.isArray(etaHistory)) {
@@ -289,7 +288,7 @@ export function buildMemoryReviewCandidates({
   for (const [records, kind] of [[cards, "card"], [analyses, "analysis"]]) {
     for (const record of records) {
       const estimate = mappedEstimate(durationEstimateByItemId, record.id);
-      const retentionForecast = effectiveRetentionRiskWeight > 0
+      const retentionForecast = (includeRetentionForecast === true || effectiveRetentionRiskWeight > 0)
         ? forecastRetentionAtNow({
             record,
             kind,

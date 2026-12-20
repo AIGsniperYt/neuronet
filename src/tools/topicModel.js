@@ -1,5 +1,7 @@
 const clean = (value) => String(value ?? "").trim();
-const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+const finite = (value, fallback) => value == null || (typeof value === "string" && !value.trim())
+  ? fallback
+  : Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 export function normalizeTopic(input = {}, { now = Date.now() } = {}) {
   const subjectId = clean(input.subjectId);

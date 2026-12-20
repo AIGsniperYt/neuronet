@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   ESSENTIAL_WORK_POLICY_VERSION,
+  parseDateOnly,
   classifyEssentialWorkCandidate,
   classifyEssentialWorkCandidates
 } from "../src/tools/essentialWorkPolicy.js";
@@ -24,6 +25,14 @@ function check(name, fn) {
 }
 
 export async function run() {
+  check("date-only parser preserves early ISO years and rejects year zero/impossible dates", () => {
+    assert.equal(parseDateOnly("0001-01-01"), "0001-01-01");
+    assert.equal(parseDateOnly("0099-12-31"), "0099-12-31");
+    assert.equal(parseDateOnly("0100-01-01"), "0100-01-01");
+    assert.equal(parseDateOnly("0000-01-01"), null);
+    assert.equal(parseDateOnly("2026-02-30"), null);
+  });
+
   check("carried-forward obligations remain essential despite a discretionary override", () => {
     const result = classifyEssentialWorkCandidate({
       id: "unfinished",
@@ -360,6 +369,47 @@ export async function run() {
     );
     assert.equal(plan.workloadEnvelope.unestimatedEssentialCount, 1);
     assert.deepEqual(plan.workloadEnvelope.unestimatedEssentialIds, ["memory:essential-unestimated"]);
+  });
+
+  check("deadline urgency uses the Scheduler's configured time zone rather than the browser's zone", () => {
+    const boundaryNow = Date.parse("2026-12-20T00:30:00Z");
+    const deadlineAt = Date.parse("2026-12-20T08:00:00Z");
+    const candidate = {
+      id: "timezone-boundary-assessment",
+      importance: 5,
+      deadlineAt
+    };
+    const utc = classifyEssentialWorkCandidate(candidate, {
+      now: boundaryNow,
+      timeZone: "UTC"
+    });
+    const losAngeles = classifyEssentialWorkCandidate(candidate, {
+      now: boundaryNow,
+      timeZone: "America/Los_Angeles"
+    });
+    assert.equal(utc.deadlineState, "today");
+    assert.equal(utc.essential, true);
+    assert.equal(losAngeles.deadlineState, "upcoming");
+    assert.equal(losAngeles.essential, false);
+  });
+
+  check("mixed workload planning passes its explicit time zone into essential classification", () => {
+    const boundaryNow = Date.parse("2026-12-20T00:30:00Z");
+    const plan = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "timezone-boundary-memory",
+        kind: "flashcard",
+        estimatedDurationMs: minute,
+        importance: 5,
+        deadlineAt: Date.parse("2026-12-20T08:00:00Z")
+      }],
+      selfReportedAvailableMs: 10 * minute,
+      sessionTargetMs: 5 * minute,
+      now: boundaryNow,
+      timeZone: "America/Los_Angeles"
+    });
+    assert.equal(plan.essentialWorkPolicy.decisions[0].deadlineState, "upcoming");
+    assert.equal(plan.essentialWorkPolicy.decisions[0].essential, false);
   });
 
   console.log("\nEssential work policy tests: " + passed + " passed, " + failed + " failed.");

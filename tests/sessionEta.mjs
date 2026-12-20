@@ -2,6 +2,7 @@
 import {
   computeCardDurationMs,
   estimateCardsMs,
+  hasObservedCardPace,
   estimateRemainingMs,
   formatEta,
   isTrustworthySample,
@@ -118,6 +119,13 @@ eq("planner falls back to the card count", estimateCardsMs({
   cards: 10,
   records: [{ actualMs: 60000, cards: 20 }]
 }), 30000);
+eq("planner uses card count when graded is explicitly zero", estimateCardsMs({
+  cards: 6,
+  records: [{ actualMs: 60000, graded: 0, cards: 6 }]
+}), 60000);
+check("zero graded count with a card count is still observed pace", hasObservedCardPace([
+  { actualMs: 60000, graded: 0, cards: 6 }
+]));
 eq("planner ignores invalid calibration rows", estimateCardsMs({
   cards: 10,
   records: [

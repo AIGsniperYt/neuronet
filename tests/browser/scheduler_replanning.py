@@ -1463,6 +1463,13 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
             deck: subject.key,
             meta: { nextReview: 0, reviewCount: 0 }
           });
+          const plannedAnalysis = await db.addNode({
+            id: "scheduler-deleted-planned-analysis",
+            type: "analysis",
+            analysis: "PLANNED ANALYSIS THAT WILL BE DELETED",
+            subject: subject.key,
+            subjectId: subject.id
+          });
           const session = lifecycle.createLearningSession({
             id: "scheduler-deleted-target-session",
             planId: "scheduler-deleted-target-plan",
@@ -1495,14 +1502,33 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
             context: { subjectId: subject.id, subjectKey: subject.key },
             now: now + 1
           });
+          const analysisSession = lifecycle.createLearningSession({
+            id: "scheduler-deleted-analysis-session",
+            planId: "scheduler-deleted-target-plan",
+            planSession: {
+              index: 2,
+              items: [{
+                id: "memory:" + plannedAnalysis.id,
+                activity: "memory",
+                kind: "analysis",
+                estimatedDurationMs: 60_000,
+                priorityScore: 0.6
+              }]
+            },
+            context: { subjectId: subject.id, subjectKey: subject.key },
+            now: now + 2
+          });
           await db.saveLearningSession(session);
           await db.saveLearningSession(secondSession);
+          await db.saveLearningSession(analysisSession);
           await db.deleteCard(planned.id);
+          await db.deleteNode(plannedAnalysis.id);
           return {
             subjectId: subject.id,
             subjectKey: subject.key,
             sessionId: session.id,
             secondSessionId: secondSession.id,
+            analysisSessionId: analysisSession.id,
             secondCardId: valid.id
           };
         }"""
@@ -1527,10 +1553,10 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
     await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
     await expect(page.locator("#returnToSchedulerBtn")).to_be_visible()
     await expect(page.locator("#flashcardContent")).to_contain_text(
-        "This planned Memory card is no longer available."
+        "This planned Memory item is no longer available."
     )
     await expect(page.locator("#flashcardBackContent")).to_contain_text(
-        "No other cards have been loaded."
+        "No other Memory items have been loaded."
     )
     memory_text = await page.locator("#memoryTool").inner_text()
     assert "UNRELATED CARD MUST NEVER LEAK" not in memory_text, memory_text
@@ -1550,13 +1576,66 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
         '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-second-prepared-session"]'
     )
     await expect(second_resume).to_be_visible()
+
+    # Deleted analysis targets must fail closed just like deleted cards; they
+    # must not silently fall back to the subject's unrelated Memory queue.
+    analysis_resume = page.locator(
+        '#schedulerSavedSessions [data-action="resume"][data-session-id="scheduler-deleted-analysis-session"]'
+    )
+    await expect(analysis_resume).to_be_visible()
+    await analysis_resume.click()
+    await expect(page.locator("#schedulerRunner")).to_be_visible()
+    analysis_action = page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-analysis"]'
+    )
+    try:
+        await expect(analysis_action).to_be_visible(timeout=15_000)
+    except AssertionError:
+        analysis_runner_debug = await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const session = await db.getLearningSession("scheduler-deleted-analysis-session");
+              const runner = document.getElementById("schedulerRunner");
+              return {
+                session: session ? {
+                  status: session.status,
+                  phase: session.phase,
+                  currentItemId: session.currentItemId,
+                  items: session.items.map(item => ({
+                    id: item.id, activity: item.activity, kind: item.kind,
+                    firstPass: item.firstPass
+                  }))
+                } : null,
+                runnerText: runner?.innerText || "",
+                runnerHtml: runner?.innerHTML || ""
+              };
+            }"""
+        )
+        raise AssertionError(analysis_runner_debug)
+    await page.locator(
+        '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-analysis"]'
+    ).click()
+    await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
+    await expect(page.locator("#flashcardContent")).to_contain_text(
+        "This planned Memory item is no longer available."
+    )
+    await expect(page.locator("#flashcardBackContent")).to_contain_text(
+        "No other Memory items have been loaded."
+    )
+    analysis_memory_text = await page.locator("#memoryTool").inner_text()
+    assert "UNRELATED CARD MUST NEVER LEAK" not in analysis_memory_text, analysis_memory_text
+    assert "PLANNED ANALYSIS THAT WILL BE DELETED" not in analysis_memory_text, analysis_memory_text
+    await page.locator("#returnToSchedulerBtn").click()
+    await expect(page.locator("#schedulerTool")).to_be_visible(timeout=20_000)
+
     prepared = await page.evaluate(
         """async () => {
           const db = await import("/src/db.js");
           const sessions = await db.getAllLearningSessions();
           return sessions.filter((session) => [
             "scheduler-deleted-target-session",
-            "scheduler-second-prepared-session"
+            "scheduler-second-prepared-session",
+            "scheduler-deleted-analysis-session"
           ].includes(session.id)).map((session) => ({
             id: session.id,
             status: session.status,
@@ -1575,7 +1654,11 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
     assert by_id["scheduler-second-prepared-session"]["itemIds"] == [
         "memory:scheduler-second-prepared-card"
     ], prepared
-    print("PASS: deleted Memory sources fail closed, restore the exact planned session and preserve a separate prepared session")
+    assert by_id["scheduler-deleted-analysis-session"]["status"] == "active", prepared
+    assert by_id["scheduler-deleted-analysis-session"]["itemIds"] == [
+        "memory:scheduler-deleted-planned-analysis"
+    ], prepared
+    print("PASS: deleted card and analysis Memory sources fail closed without widening the queue; prepared sessions remain intact")
     await context.close()
 
 

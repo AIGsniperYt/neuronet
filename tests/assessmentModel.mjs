@@ -41,6 +41,13 @@ export async function run() {
     });
   });
 
+  check("date-only parser preserves early four-digit years and rejects year zero", () => {
+    assert.equal(parseAssessmentDate("0001-01-01"), "0001-01-01");
+    assert.equal(parseAssessmentDate("0099-12-31"), "0099-12-31");
+    assert.equal(parseAssessmentDate("0100-01-01"), "0100-01-01");
+    assert.equal(parseAssessmentDate("0000-01-01"), null);
+  });
+
   check("date-only parser accepts leap days and rejects impossible or timestamp values", () => {
     assert.equal(parseAssessmentDate("2028-02-29"), "2028-02-29");
     for (const value of ["2027-02-29", "2027-04-31", "2027-13-01", "2027-01-15T09:00:00Z", 1800000000000, "15/01/2027"]) {

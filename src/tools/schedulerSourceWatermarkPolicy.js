@@ -2,7 +2,7 @@ import { normalizeEssentialOverride } from "./tasksModel.js";
 
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 5;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 6;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
@@ -13,6 +13,7 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "topicRevisionEvents",
   "assessments",
   "learnerProfiles",
+  "memoryEtaHistory",
   "subjects",
   "decks",
   "heaps",
@@ -22,8 +23,7 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "cards",
   "nodes",
   "quotes",
-  "cues",
-  "timerHistory"
+  "cues"
 ]);
 
 const CONTENT_KEYS = new Set([
@@ -210,8 +210,31 @@ function fnv1a64(text) {
 
 function projectLearnerProfile(record) {
   const availability = record?.schedulerAvailability || {};
+  const memoryProfile = record?.profile && typeof record.profile === "object"
+    ? record.profile
+    : {};
+  const phaseThresholds = memoryProfile.phaseThresholds &&
+      typeof memoryProfile.phaseThresholds === "object"
+    ? memoryProfile.phaseThresholds
+    : null;
+  const finiteProfileNumber = (value) =>
+    value == null || value === "" || !Number.isFinite(Number(value))
+      ? null
+      : Number(value);
   return {
     id: String(record?.id || ""),
+    // These are the only learner-profile settings read by the Scheduler's
+    // current Memory candidate phase/priority calculation.
+    memoryPlanning: {
+      expectedTrialsToMastery: finiteProfileNumber(memoryProfile.expectedTrialsToMastery),
+      phaseThresholds: phaseThresholds ? {
+        warmingReviews: finiteProfileNumber(phaseThresholds.warmingReviews),
+        stabilisingReviews: finiteProfileNumber(phaseThresholds.stabilisingReviews),
+        stableUncertainty: finiteProfileNumber(phaseThresholds.stableUncertainty),
+        masteredStability: finiteProfileNumber(phaseThresholds.masteredStability),
+        masteredEasyStreak: finiteProfileNumber(phaseThresholds.masteredEasyStreak)
+      } : null
+    },
     schedulerAvailability: {
       timeZone: String(availability.timeZone || ""),
       policyVersion: availability.policyVersion ?? null,
@@ -241,6 +264,21 @@ function projectLearnerProfile(record) {
   };
 }
 
+function projectMemoryEtaRecord(record) {
+  const actualMs = Number(record?.actualMs);
+  const graded = Number(record?.graded);
+  const seen = graded > 0 ? graded : Number(record?.cards);
+  const rawPerCardMs = actualMs > 0 && seen > 0 ? actualMs / seen : null;
+  const perCardMs = Number.isFinite(rawPerCardMs) && rawPerCardMs > 0
+    ? Math.min(120000, Math.max(1500, rawPerCardMs))
+    : null;
+  return {
+    perCardMs,
+    // Match the estimator's sample-validity rule exactly.
+    hasObservedPace: Number.isFinite(rawPerCardMs) && rawPerCardMs > 0
+  };
+}
+
 function projectTopic(topic) {
   return {
     id: String(topic?.id || ""),
@@ -256,6 +294,7 @@ function projectTopic(topic) {
 function markerFor(store, record) {
   if (store === "learningSessions") return projectSession(record);
   if (store === "topics") return projectTopic(record);
+  if (store === "memoryEtaHistory") return projectMemoryEtaRecord(record);
   if (store === "learnerProfiles") return projectLearnerProfile(record);
   if (store === "tasks") return projectTask(record);
   if (store === "commitments") return projectCommitment(record);
@@ -314,12 +353,27 @@ export function compareSchedulerSourceWatermarks(previous, current) {
   if (String(previous.subjectId || "") !== String(current.subjectId || "")) {
     throw new RangeError("Scheduler source watermarks must belong to the same subject.");
   }
-  if (Number(previous.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION ||
-      Number(current.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
-    throw new RangeError("Scheduler source-watermark policy versions are incompatible.");
-  }
   if (!Array.isArray(previous.sources) || !Array.isArray(current.sources)) {
     throw new TypeError("Scheduler source-watermark snapshots require source arrays.");
+  }
+  const currentVersion = Number(current.policyVersion);
+  const previousVersion = Number(previous.policyVersion);
+  if (currentVersion !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
+    throw new RangeError("The current Scheduler source-watermark policy version is unsupported.");
+  }
+  if (Number.isFinite(previousVersion) && previousVersion > currentVersion) {
+    throw new RangeError("The saved plan uses a newer Scheduler source-watermark policy; update NeuroNet before rebuilding it.");
+  }
+  if (!Number.isFinite(previousVersion) || previousVersion < currentVersion) {
+    // A changed fingerprint contract makes an older snapshot incomparable.
+    // Request one rebuild rather than leaving the saved plan permanently
+    // uncheckable. A future-version snapshot fails closed above to avoid
+    // silently downgrading a plan created by newer code.
+    return [{
+      store: "schedulerPolicy",
+      previousRecordCount: 1,
+      currentRecordCount: 1
+    }];
   }
 
   const previousByStore = new Map(previous.sources.map((row) => [String(row?.store || ""), row]));

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 from playwright.async_api import async_playwright
 
@@ -113,8 +114,258 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
     )
     assert guest_pins == 0, guest_pins
+
+    # Demo deletion is workspace-scoped; the Timer's focus history is
+    # device-wide localStorage and must survive removing only demo records.
+    await guest_page.locator("#sidebarProfile").click()
+    await guest_page.locator("#importDemoBtn").click()
+    # The click starts an asynchronous import. Do not treat a transient
+    # intermediate IndexedDB state as proof that the full import has finished.
+    await guest_page.wait_for_function(
+        """() => [...document.querySelectorAll("#nnToastRoot .nn-toast")]
+          .some((toast) => toast.textContent.includes("Demo data imported"))""",
+        timeout=45_000,
+    )
+    await guest_page.wait_for_function(
+        """async () => {
+          const [db, guard] = await Promise.all([
+            import("/src/db.js"),
+            import("/src/demoDataGuard.js")
+          ]);
+          const response = await fetch("/demo-data.json", { cache: "no-store" });
+          const demo = await response.json();
+          const current = {
+            nodes: await db.getAllNodes(),
+            quotes: await db.getAllQuotes(),
+            cues: await db.getAllCues(),
+            cards: await db.getAllCards(),
+            heaps: await db.getAllHeaps(),
+            decks: await db.getAllDecks(),
+            subjects: await db.getAllSubjects(),
+            topics: await db.getAllTopics(),
+            topicRevisionEvents: await db.getAllTopicRevisionEvents(),
+            tasks: await db.getAllTasks(),
+            commitments: await db.getAllCommitments(),
+            journals: await db.getAllJournals(),
+            learnerProfiles: await db.getAllLearnerProfiles(),
+            learningEvidence: await db.getAllLearningEvidence(),
+            examQuestions: await db.getAllExamQuestions(),
+            examQuestionAttempts: await db.getAllExamQuestionAttempts(),
+            examQuestionMarkingRevisions: await db.getAllExamQuestionMarkingRevisions(),
+            learningSessions: await db.getAllLearningSessions(),
+            schedulerPlanRevisions: await db.getAllSchedulerPlanRevisions(),
+            assessments: await db.getAllAssessments(),
+            errorLogEntries: await db.getAllErrorLogEntries()
+          };
+          return guard.isPristineDemoDataset(current, demo);
+        }""",
+        timeout=45_000,
+    )
+    timer_history = await guest_page.evaluate(
+        """() => {
+          const dateKey = new Date().toISOString().slice(0, 10);
+          const history = { days: { [dateKey]: { sessions: 2, ms: 600000 } } };
+          localStorage.setItem("nn-timer-history-v1", JSON.stringify(history));
+          window.__neuronetTimerStore.sync();
+          return { dateKey, history: window.__neuronetTimerStore.getHistory() };
+        }"""
+    )
+    assert timer_history["history"]["days"][timer_history["dateKey"]]["sessions"] == 2
+    await guest_page.locator("#sidebarProfile").click()
+    await guest_page.locator("#deleteDataBtn").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    demo_delete_copy = await guest_page.locator("#nnDialogMsg").text_content()
+    assert "keeps your device-wide Timer state and history" in demo_delete_copy, demo_delete_copy
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllNodes()).length === 0
+            && (await db.getAllCards()).length === 0
+            && (await db.getAllTopics()).length === 0;
+        }""",
+        timeout=45_000,
+    )
+    preserved_timer = await guest_page.evaluate(
+        """() => window.__neuronetTimerStore.getHistory()"""
+    )
+    assert preserved_timer == timer_history["history"], preserved_timer
+
+    # A non-demo workspace deletion must clear the entire Exam Question
+    # event collection, including immutable attempts and marking corrections.
+    await guest_page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const evidenceModel = await import("/src/tools/examQuestionEvidence.js");
+          await db.saveExamQuestion({
+            id: "delete-test-question",
+            prompt: "Explain a test process.",
+            totalMarks: 1,
+            parts: [{ id: "a", label: "(a)", prompt: "Explain.", marks: 1 }],
+            context: { subjectId: "biology", topicIds: [] }
+          });
+          const attempt = evidenceModel.createExamQuestionAttemptEvidence({
+            attemptId: "delete-test-attempt",
+            occurredAt: Date.now(),
+            sessionId: "delete-test-session",
+            questionId: "delete-test-question",
+            questionVersion: 1,
+            mode: "topic-practice",
+            exposure: "unknown",
+            answeringTimeMs: 60000,
+            markingDwellMs: 5000,
+            confidence: 0.8,
+            awardedMarks: 1,
+            availableMarks: 1,
+            parts: [{ partId: "a", awardedMarks: 1, availableMarks: 1 }],
+            markingStatus: "self-marked",
+            markingSource: "learner",
+            context: { subjectId: "biology" },
+            provenance: { questionSource: "uploaded-paper", markSchemeSource: "official-mark-scheme" }
+          });
+          await db.persistExamQuestionAttempt(attempt);
+          const correction = evidenceModel.createExamQuestionMarkingRevisionEvidence({
+            revisionId: "delete-test-marking-revision",
+            occurredAt: Date.now() + 1,
+            questionId: "delete-test-question",
+            correctsAttemptId: "delete-test-attempt",
+            questionVersion: 1,
+            revisionNumber: 1,
+            awardedMarks: 0,
+            availableMarks: 1,
+            markingStatus: "externally-confirmed",
+            markingSource: "official-mark-scheme",
+            correctionReason: "Confirm the awarded mark."
+          });
+          await db.persistExamQuestionMarkingRevision(correction);
+          const [questions, attempts, revisions] = await Promise.all([
+            db.getAllExamQuestions(),
+            db.getAllExamQuestionAttempts(),
+            db.getAllExamQuestionMarkingRevisions()
+          ]);
+          if (questions.length !== 1 || attempts.length !== 1 || revisions.length !== 1) {
+            throw new Error("Exam Question deletion fixture was not fully persisted.");
+          }
+        }"""
+    )
+    await guest_page.locator("#sidebarProfile").click()
+    await guest_page.locator("#deleteDataBtn").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    full_delete_copy = await guest_page.locator("#nnDialogMsg").text_content()
+    assert "active workspace" in full_delete_copy, full_delete_copy
+    assert "Other saved workspaces" in full_delete_copy, full_delete_copy
+    assert "Exam Question bank" in full_delete_copy, full_delete_copy
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    assert "Back up this workspace's data first" in await guest_page.locator("#nnDialogMsg").text_content()
+    await guest_page.locator("#nnDialogActions button:first-child").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    final_delete_copy = await guest_page.locator("#nnDialogMsg").text_content()
+    assert "FINAL WARNING" in final_delete_copy, final_delete_copy
+    assert "active workspace" in final_delete_copy, final_delete_copy
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    await guest_page.locator("#nnDialogInput").fill("DELETE")
+    clear_hook_installed = await guest_page.evaluate(
+        """() => {
+          const store = window.__neuronetTimerStore;
+          const clear = store.clearData.bind(store);
+          const wrapped = () => {
+            sessionStorage.setItem("__browser_test_timer_clear_called", "yes");
+            return clear();
+          };
+          store.clearData = wrapped;
+          const originalRemove = Storage.prototype.removeItem;
+          const removeWrapped = function (key) {
+            if (key === "nn-timer-history-v1") {
+              sessionStorage.setItem("__browser_test_timer_history_remove_called", "yes");
+            }
+            return originalRemove.call(this, key);
+          };
+          Storage.prototype.removeItem = removeWrapped;
+          window.__neuronetTestHooks = {
+            onWorkspaceWipe(detail) {
+              sessionStorage.setItem("__browser_test_workspace_wipe", JSON.stringify(detail));
+            },
+            onBeforeTimerClear(detail) {
+              sessionStorage.setItem("__browser_test_before_timer_clear", JSON.stringify(detail));
+            },
+            onWorkspaceWipeStep(name) {
+              sessionStorage.setItem("__browser_test_last_wipe_step", name);
+            },
+            onWorkspaceWipeStepError(detail) {
+              sessionStorage.setItem("__browser_test_wipe_step_error", JSON.stringify(detail));
+            }
+          };
+          return store.clearData === wrapped &&
+            Storage.prototype.removeItem === removeWrapped;
+        }"""
+    )
+    assert clear_hook_installed, "Could not instrument the active Timer storage path."
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          const [questions, attempts, revisions] = await Promise.all([
+            db.getAllExamQuestions(),
+            db.getAllExamQuestionAttempts(),
+            db.getAllExamQuestionMarkingRevisions()
+          ]);
+          // Full deletion clears IndexedDB stores sequentially before it
+          // clears device-local Timer history. Wait for both boundaries.
+          const timerHistory = window.__neuronetTimerStore.getHistory();
+          return questions.length === 0 && attempts.length === 0 &&
+            revisions.length === 0 && Object.keys(timerHistory.days || {}).length === 0;
+        }""",
+        timeout=45_000,
+    )
+    cleared_timer = await guest_page.evaluate(
+        """() => ({
+          history: window.__neuronetTimerStore.getHistory(),
+          persistedHistory: localStorage.getItem("nn-timer-history-v1"),
+          persistedState: localStorage.getItem("nn-timer-v1"),
+          clearCalled: sessionStorage.getItem("__browser_test_timer_clear_called"),
+          removeCalled: sessionStorage.getItem("__browser_test_timer_history_remove_called"),
+          workspaceWipe: sessionStorage.getItem("__browser_test_workspace_wipe"),
+          beforeTimerClear: sessionStorage.getItem("__browser_test_before_timer_clear"),
+          lastWipeStep: sessionStorage.getItem("__browser_test_last_wipe_step"),
+          wipeStepError: sessionStorage.getItem("__browser_test_wipe_step_error"),
+          dialogMessage: document.querySelector("#nnDialogMsg")?.textContent || "",
+          dialogVisible: document.querySelector("#nnDialogRoot")?.style.display === "flex"
+        })"""
+    )
+    assert cleared_timer["workspaceWipe"], cleared_timer
+    assert json.loads(cleared_timer["workspaceWipe"]) == {
+        "clearDeviceTimerData": True,
+        "timerStoreMatchesGlobal": True,
+        "hasClearMethod": True,
+    }, cleared_timer
+    assert cleared_timer["beforeTimerClear"], cleared_timer
+    assert json.loads(cleared_timer["beforeTimerClear"]) == {
+        "clearDeviceTimerData": True,
+        "timerStoreMatchesGlobal": True,
+    }, cleared_timer
+    assert cleared_timer["clearCalled"] == "yes", cleared_timer
+    assert cleared_timer["removeCalled"] == "yes", cleared_timer
+    assert cleared_timer["history"] == {"days": {}}, cleared_timer
+    assert cleared_timer["persistedHistory"] is None, cleared_timer
     await guest_context.close()
-    print("PASS: fresh guest receives optional onboarding and can skip without changing pins")
+    print("PASS: demo deletion preserves device Timer data; full deletion clears Exam Question history and Timer data")
 
     # Existing local data must not be interrupted by first-use onboarding.
     local_context = await browser.new_context()
@@ -402,6 +653,15 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # cleared and no scratch records or outbox operations cross the boundary.
     await page.locator("#scratchReturnBtn").click()
     await assert_ready(page, ACCOUNT_ID)
+    # Account readiness is set before the initial sync finishes. Wait for its
+    # explicit success signal before snapshotting the outbox or switching again.
+    await page.wait_for_function(
+        "() => window.neuronetInitialSyncSucceeded === true",
+        timeout=45_000,
+    )
+    assert REAL_RECORD_ID in repr(backend.push_batches), (
+        "the real account's pending record was not acknowledged by the backend"
+    )
     restored_account = await current_workspace(page)
     assert restored_account["profile"] == real_profile_before_sample
     assert restored_account["name"] == real_database
@@ -429,6 +689,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           };
         }"""
     )
+    # A concurrent legitimate sync may drain this queue; diagnostics below distinguish that from lost/cross-workspace data.
     real_outbox_after_sample_entry = await read_store(page, real_database, "syncOutbox")
     assert sample_activation["demoActive"] and sample_activation["isolated"], sample_activation
     assert real_outbox_after_sample_entry == real_outbox_before_sample, {
@@ -436,6 +697,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         "before": real_outbox_before_sample,
         "after": real_outbox_after_sample_entry,
         "activation": sample_activation,
+        "backendPushBatches": backend.push_batches,
+        "backendRequestPaths": backend.request_paths,
     }
 
     await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)

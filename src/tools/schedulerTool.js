@@ -1,14 +1,14 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
+import { normalizeUserLearningProfile } from "./learnerProfilePolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
 import { buildTopicStudySessions, TOPIC_SESSION_PLANNING_POLICY_VERSION } from "./topicSessionPlanningPolicy.js";
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
-  DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
   MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
 } from "./memoryCandidatePolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
-import { estimateCardsMs } from "./sessionEta.js";
+import { estimateCardsMs, hasObservedCardPace } from "./sessionEta.js";
 import {
   getRetentionCalibrationState,
   rebuildRetentionCalibrationStates
@@ -28,7 +28,6 @@ import {
 import { SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { diffSchedulerPlanRevisions } from "./schedulerRevisionDiffPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
-import { toDateKey } from "./tasksModel.js";
 import {
   normalizeSchedulerAvailability,
   buildSchedulerAvailabilitySnapshot,
@@ -104,7 +103,7 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
       focusSessionCount: timer.totalFocusSessionCount || 0,
       focusDurationMs: timer.totalFocusDurationMs || 0,
       attribution: "daily-aggregate-only",
-      secondaryCapacitySignalOnly: true,
+      role: "context-only",
       affectsScheduling: false
     },
     mindmap: {
@@ -261,6 +260,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     schedulerAvailability: null,
     selectedSubjectId: String(context.subjectId || ""),
     currentSessionId: null,
+    contextSessionApplied: false,
     latestPlan: null,
     pendingReplanTriggers: [],
     pendingSourceChangeEvents: [],
@@ -268,6 +268,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     refreshingSourceState: false,
     expectedInitialSessionSaveIds: new Set(),
     replanTriggerSequence: 0,
+    recordingFirstPass: false,
+    recordingRepair: false,
+    recordingTopicSession: false,
     buildingPlan: false,
     disposed: false
   };
@@ -286,6 +289,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     .map((part) => part.trim())
     .filter(Boolean);
 
+  // ---------------------------------------------------------------------------
+  // Filter controls: read and render the subject, Topic and specification choices.
+  // ---------------------------------------------------------------------------
   function selectedFilterValues(container) {
     return Array.from(container?.querySelectorAll('input[type="checkbox"]:checked') || [])
       .map((input) => String(input.value || "").trim())
@@ -323,6 +329,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     : [];
 
   const weekdayLabels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  // ---------------------------------------------------------------------------
+  // Availability settings: learner-declared study windows and fixed events.
+  // ---------------------------------------------------------------------------
   function defaultSchedulerAvailability() {
     let timeZone = "UTC";
     try {
@@ -449,6 +458,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     await persistSchedulerAvailability(next, "Scheduler time constraint removed.");
   }
 
+  // ---------------------------------------------------------------------------
+  // Replanning: notice meaningful changes to the inputs of a saved plan.
+  // ---------------------------------------------------------------------------
   function renderReplanNotice() {
     const reasons = [...new Set((state.pendingReplanTriggers || [])
       .map((trigger) => String(trigger.reason || "").trim())
@@ -496,19 +508,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function handleSchedulerTimerChange(_timerState, event = {}) {
     if (state.disposed) return;
-    // Timer ticks and preference changes are not learning-time evidence.
-    // Generic change events are common, so compare the tiny normalized history
-    // snapshot before reloading the complete source set.
+    // Timer history is secondary context, not a scheduling input. Keep the
+    // latest device-wide value for a future plan build; do not mutate the
+    // current revision's captured source summary or mark that plan stale.
     if (!["finish", "change", "sync"].includes(String(event?.type || ""))) return;
     try {
       const currentHistory = typeof getTimerHistory === "function"
         ? getTimerHistory()
         : null;
       if (JSON.stringify(currentHistory) === JSON.stringify(state.timerHistory)) return;
+      state.timerHistory = currentHistory || null;
     } catch (error) {
       setStatus("Scheduler could not inspect updated timer history: " + error.message, true);
-      return;
     }
+  }
+
+  function handleSchedulerStorageChange(event) {
+    if (state.disposed) return;
+    // Memory's fallback Card-pace history is stored in localStorage rather
+    // than IndexedDB. Other tabs notify us through the browser storage event.
+    if (event?.key && event.key !== "neuronet:memoryEtaSessions") return;
     void refreshReplanAfterExternalSourceRefresh();
   }
 
@@ -571,6 +590,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Shared display helpers and responses to Todo suggestions.
+  // ---------------------------------------------------------------------------
   function setStatus(message, isError = false) {
     if (!el.status) return;
     if (statusClearTimer) clearTimeout(statusClearTimer);
@@ -622,6 +644,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return saved;
   }
 
+  // ---------------------------------------------------------------------------
+  // Topic, subject and Assessment controls.
+  // ---------------------------------------------------------------------------
   function localClockLabel(timestamp, timeZone) {
     return new Intl.DateTimeFormat("en-GB", {
       timeZone,
@@ -647,6 +672,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderTopicPanel() {
+    const topicTimeZone = state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone;
+    const topicDateFormatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: topicTimeZone,
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
     if (el.topicRecommendations) {
       const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
         now: Date.now(),
@@ -654,7 +686,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         assessments: state.assessments,
         memoryEvidence: state.memoryEvidence,
         examEvidence: state.questionAttempts,
-        todayDateKey: toDateKey(Date.now())
+        todayDateKey: schedulerLocalDateKeyAt(Date.now(), topicTimeZone)
       });
       el.topicRecommendations.innerHTML = recommendations.length
         ? recommendations.map((item) => {
@@ -685,11 +717,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     el.topicList.innerHTML = subjectTopics.length ? subjectTopics.map((topic) => {
       const latest = latestByTopic.get(topic.id);
-      const last = latest ? new Date(Number(latest.occurredAt)).toLocaleDateString() : "Not recorded yet";
+      const last = latest ? topicDateFormatter.format(new Date(Number(latest.occurredAt))) : "Not recorded yet";
       const topicEvents = state.topicRevisionEvents.filter((event) => event.topicId === topic.id);
       const count = topicEvents.length;
       const days = new Set(topicEvents.map((event) =>
-        new Date(Number(event.occurredAt)).toLocaleDateString()
+        schedulerLocalDateKeyAt(Number(event.occurredAt), topicTimeZone)
       )).size;
       const evidence = topicEvidenceById.get(topic.id);
       const evidenceParts = [];
@@ -985,9 +1017,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.memoryEvidence = memoryEvidence || [];
     state.assessments = assessments || [];
     state.sessions = sessions || [];
-    if (context.sessionId && state.sessions.some((session) =>
+    if (!state.contextSessionApplied && context.sessionId && state.sessions.some((session) =>
       String(session.id) === String(context.sessionId))) {
       state.currentSessionId = String(context.sessionId);
+      state.contextSessionApplied = true;
     }
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
@@ -1027,7 +1060,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderAssessmentCalendar();
     renderSchedulerAvailability();
     if (el.availabilityWeekday && !el.availabilityWeekday.value) {
-      el.availabilityWeekday.value = String(new Date().getDay());
+      const availabilityTimeZone = state.schedulerAvailability?.timeZone ||
+        defaultSchedulerAvailability().timeZone;
+      const todayInSchedulerZone = schedulerLocalDateKeyAt(Date.now(), availabilityTimeZone);
+      el.availabilityWeekday.value = String(
+        new Date(todayInSchedulerZone + "T12:00:00Z").getUTCDay()
+      );
     }
     renderSavedSessions();
     renderRunner();
@@ -1040,6 +1078,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
 
+  // ---------------------------------------------------------------------------
+  // Source records: decide what belongs in this subject's planning history.
+  // ---------------------------------------------------------------------------
   function sourceBelongsToSubject(record, subject) {
     if (!record || typeof record !== "object") return true;
     const subjectIds = [
@@ -1071,8 +1112,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function buildSchedulerSourceWatermarkSnapshot(subject, {
     plannedSessionEntries = [],
-    capturedAt = Date.now()
+    capturedAt = Date.now(),
+    memoryEtaHistory = null
   } = {}) {
+    const etaHistorySnapshot = Array.isArray(memoryEtaHistory)
+      ? memoryEtaHistory
+      : typeof getMemoryEtaHistory === "function"
+        ? getMemoryEtaHistory()
+        : [];
     const scoped = (rows) => (Array.isArray(rows) ? rows : [])
       .filter((record) => sourceBelongsToSubject(record, subject));
     const subjectSessions = (state.sessions || []).filter((session) =>
@@ -1115,8 +1162,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // of the shared learner-profile record. Memory may create that record on
     // the first review; representing the implicit defaults consistently keeps
     // that unrelated profile creation from making a saved plan stale.
+    const memoryProfile = normalizeUserLearningProfile(
+      state.learnerProfile?.profile && typeof state.learnerProfile.profile === "object"
+        ? state.learnerProfile.profile
+        : {}
+    );
     const profileWatermark = [{
       id: "active-learner-profile",
+      // Memory candidate phase/priority reads only these profile settings.
+      // Use the same effective defaults as memoryPolicy so the first creation
+      // of an otherwise-default profile does not falsely stale a saved plan.
+      profile: {
+        expectedTrialsToMastery: Number(memoryProfile.expectedTrialsToMastery || 5),
+        phaseThresholds: { ...memoryProfile.phaseThresholds }
+      },
       schedulerAvailability: {
         timeZone: availability.timeZone,
         policyVersion: availability.policyVersion ?? null,
@@ -1168,6 +1227,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         topicRevisionEvents: subjectTopicRevisionEvents,
         assessments: scoped(state.assessments),
         learnerProfiles: profileWatermark,
+        memoryEtaHistory: Array.isArray(etaHistorySnapshot) ? etaHistorySnapshot : [],
         subjects: [subject],
         decks: scoped(state.decks),
         heaps: scoped(state.heaps),
@@ -1180,12 +1240,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ),
         nodes: scoped(state.nodes),
         quotes: scoped(state.quotes),
-        cues: scoped(state.cues),
-        timerHistory
+        cues: scoped(state.cues)
       }
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Replanning: compare current inputs with the saved revision's input record.
+  // ---------------------------------------------------------------------------
   function queueSchedulerReplanTrigger(trigger) {
     if (!trigger || state.disposed) return;
     const existing = (state.pendingReplanTriggers || []).find((item) =>
@@ -1282,6 +1344,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
   }
 
+  // ---------------------------------------------------------------------------
+  // Session lookup and explanations of saved planning decisions.
+  // ---------------------------------------------------------------------------
   function sessionFor(id) {
     return state.sessions.find((session) => session.id === id) || null;
   }
@@ -1333,6 +1398,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return (subject ? subject + " · " : "") + "Micro-session" + index;
   }
 
+  // ---------------------------------------------------------------------------
+  // Saved plan explanations: decision traces, revision changes and summaries.
+  // ---------------------------------------------------------------------------
   function renderDecisionTrace(item) {
     const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons :
       Array.isArray(item?.reasons) ? item.reasons : [];
@@ -1538,6 +1606,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return node ? String(node.title || node.analysis || "Analysis item").replace(/\\s+/g, " ").slice(0, 115) : "Analysis item";
   }
 
+  // ---------------------------------------------------------------------------
+  // Plan display: saved sessions, calendar, agenda and selected work.
+  // ---------------------------------------------------------------------------
   function renderSavedSessions() {
     if (!el.saved) return;
     // Sessions created by the current plan already appear in Prepared
@@ -1628,8 +1699,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const subject = state.subjects.find((record) => record.id === plan.subjectId);
       const start = placement ? localClockLabel(placement.startAt, timeZone) : "";
       const end = placement ? localClockLabel(placement.endAt, timeZone) : "";
+      // dateKey is already a calendar date in the Scheduler zone. Format
+      // that date in UTC so zones east of UTC+12 cannot shift it to tomorrow.
       const dateLabel = dateKey === todayKey ? "Today" : new Intl.DateTimeFormat("en-GB", {
-        timeZone, weekday: "short", day: "numeric", month: "short"
+        timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
       }).format(new Date(dateKey + "T12:00:00Z"));
       return {
         dateKey,
@@ -1901,9 +1974,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .slice(0, 4);
     if (revisionHistory.length) {
       const revisionRows = revisionHistory.map((revision) => {
-        const when = new Date(revision.createdAt).toLocaleString("en-GB", {
+        const when = new Intl.DateTimeFormat("en-GB", {
+          timeZone: revision.timeZone || plan.availabilitySnapshot?.timeZone || defaultSchedulerAvailability().timeZone,
           day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
-        });
+        }).format(new Date(revision.createdAt));
         const sessionCount = revision.sessions?.length || 0;
         const deferredCount = revision.deferred?.length || 0;
         const unestimatedCount = revision.unestimated?.length || 0;
@@ -2178,6 +2252,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.planList.innerHTML = blocks.join("") || '<div class="scheduler-empty">No activities were eligible for this plan. Check the selected subject, due work and question scope.</div>';
   }
 
+  // ---------------------------------------------------------------------------
+  // Session display: show evidence and retention history for each activity.
+  // ---------------------------------------------------------------------------
   function evidenceFor(item, session) {
     if (item.activity === "topic") return [];
     const source = item.activity === "exam-question"
@@ -2239,6 +2316,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderRetentionHistory(session) {
+    const timeZone = session.context?.planning?.sessionPlacement?.timeZone ||
+      session.context?.planning?.availabilitySummary?.timeZone ||
+      state.schedulerAvailability?.timeZone ||
+      defaultSchedulerAvailability().timeZone;
+    const scheduledDateTime = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
     const records = (session.events || [])
       .filter((event) =>
         event.type === "first-pass-outcome-recorded" &&
@@ -2254,7 +2343,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const forecastText = prediction
         ? prediction.available
           ? "Forecast " + (Number(prediction.predictedRecallProbability) * 100).toFixed(1) +
-            "% at " + new Date(Number(prediction.scheduledFor)).toLocaleString() +
+            "% at " + scheduledDateTime.format(new Date(Number(prediction.scheduledFor))) +
             " · interval multiplier ×" + Number(prediction.intervalMultiplier || 1).toFixed(3) +
             " · half-life " + escapeHtml(durationLabel(prediction.halfLifeMs)) +
             " · " + escapeHtml(prediction.fitScope || "unscoped fit") +
@@ -2305,7 +2394,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.runnerPanel.hidden = false;
     const progress = getLearningSessionProgress(session);
     const current = getNextLearningSessionItem(session);
-    const head = '<div class="scheduler-session-head"><div><span class="scheduler-chip">' +
+    const head = '<div class="scheduler-session-head" data-session-id="' + escapeHtml(session.id) + '"><div><span class="scheduler-chip">' +
       escapeHtml(session.status + " · " + session.phase) +
       '</span><h2 style="margin:8px 0 0">' + escapeHtml(sessionTitle(session)) + "</h2></div>" +
       '<button type="button" class="scheduler-btn subtle" data-action="close-runner">Close</button></div>' +
@@ -2401,6 +2490,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           "</section>");
   }
 
+  // ---------------------------------------------------------------------------
+  // Carried-forward work: keep unfinished items until later evidence resolves them.
+  // ---------------------------------------------------------------------------
   function scopeContainsQuestion(question, scope) {
     if (!question || question.status === "archived") return false;
     const context = question.context || {};
@@ -2418,12 +2510,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return true;
   }
 
-  function hasSuccessfulEvidenceAfter(obligation, activity, targetId) {
+  function hasSuccessfulEvidenceAfter(obligation, activity, targetId, currentQuestionVersion = null) {
     const createdAt = Math.max(0, Number(obligation.createdAt) || 0);
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
         if (String(attempt.target?.id || "") !== String(targetId) ||
             Number(attempt.occurredAt || 0) <= createdAt) return false;
+        // A perfect result on older wording cannot resolve an obligation for
+        // the current version of the question.
+        if (currentQuestionVersion != null &&
+            Math.max(1, Math.floor(Number(attempt.questionVersion) || 1)) !== currentQuestionVersion) return false;
         const outcome = attempt.outcome || {};
         const awarded = Number(outcome.awardedMarks);
         const available = Number(outcome.availableMarks);
@@ -2471,7 +2567,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           prefix === "memory" ? (obligation.activity || "memory") : null;
         if (!activity) continue;
 
-        if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
+        const obligationQuestion = activity === "exam-question"
+          ? state.questions.find((record) => record.id === targetId)
+          : null;
+        const currentQuestionVersion = obligationQuestion
+          ? Math.max(1, Math.floor(Number(obligationQuestion.contentVersion) || 1))
+          : null;
+        if (hasSuccessfulEvidenceAfter(
+          obligation,
+          activity,
+          targetId,
+          currentQuestionVersion
+        )) {
           countSatisfiedObligation(obligation, itemId);
           continue;
         }
@@ -2484,7 +2591,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
         if (activity === "exam-question") {
           if (!includeExam) continue;
-          const question = state.questions.find((record) => record.id === targetId);
+          const question = obligationQuestion;
           if (!scopeContainsQuestion(question, examScope)) {
             outOfScopeCount += 1;
             continue;
@@ -2551,9 +2658,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? estimateCardsMs({ cards: 1, records: state.etaHistory || [] })
         : memoryDurationEstimates[obligation.targetId] ?? null;
       const durationSource = card
-        ? ((state.etaHistory || []).some((entry) =>
-            Number(entry?.actualMs) > 0 && Number(entry?.graded ?? entry?.cards ?? 0) > 0
-          ) ? "observed-session-pace" : "default-card-prior")
+        ? (hasObservedCardPace(state.etaHistory || [])
+          ? "observed-session-pace"
+          : "default-card-prior")
         : estimatedDurationMs == null ? "unavailable" : "repeated-exact-item-history";
       memoryCandidates.push({
         id: obligation.targetId,
@@ -2600,7 +2707,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     };
   }
 
-  function collectHistoricalDailySamples({ windowDays = 30 } = {}) {
+  function collectHistoricalDailySamples({ windowDays = 30, timeZone = state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone } = {}) {
     const now = Date.now();
     const cutoff = now - Math.max(1, Number(windowDays) || 30) * 86400000;
     const byDate = new Map();
@@ -2622,12 +2729,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const review = validDuration(reviewMs);
       if (answer + review <= 0) return;
 
-      const date = new Date(timestamp);
-      const key = [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, "0"),
-        String(date.getDate()).padStart(2, "0")
-      ].join("-");
+      // Capacity samples must use the same calendar boundaries as the
+      // Scheduler, even when its chosen time zone differs from the browser.
+      const key = schedulerLocalDateKeyAt(timestamp, timeZone);
       const sample = byDate.get(key) || {
         date: key,
         productiveStudyMs: 0,
@@ -2683,6 +2787,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .map(([, sample]) => sample);
   }
 
+  // ---------------------------------------------------------------------------
+  // Plan construction: coordinate inputs, workload, Topic work, time placement,
+  // future dates, revision history and saved Learning Sessions.
+  // Detailed stages are documented in docs/scheduler-algorithm-map.md.
+  // ---------------------------------------------------------------------------
   async function buildPlan({ replanTriggers = [] } = {}) {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) throw new Error("Choose a subject before preparing sessions.");
@@ -2719,6 +2828,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       throw new Error("Recovery-break settings must be positive numbers.");
     }
 
+    // Stage 1 — load the due learning work and the learner's duration history.
     const [cards, analyses, profile, etaHistory] = await Promise.all([
       includeMemory ? getDueCardsForDeck(subject.key, { limit: 999 }) : Promise.resolve([]),
       includeMemory ? getDueAnalysisNodesForSubject(subject.key, { limit: 999 }) : Promise.resolve([]),
@@ -2727,6 +2837,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ]);
 
     state.etaHistory = Array.isArray(etaHistory) ? etaHistory : [];
+    // Stage 2 — establish today's local date, the planning horizon and saved reservations.
     const now = Date.now();
     const availabilityConfig = state.schedulerAvailability || defaultSchedulerAvailability();
     const todayKey = schedulerLocalDateKeyAt(now, availabilityConfig.timeZone);
@@ -2776,6 +2887,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       );
     }
     const effectiveSessionTargetMs = Math.min(sessionMinutes * 60000, effectiveAvailableMs);
+    // Stage 3 — gather current Tasks, Commitments and source summaries for this subject.
     const sourceSnapshot = buildSchedulerSourceSnapshot({
       tasks: state.tasks,
       commitments: state.commitments,
@@ -2803,17 +2915,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const memoryDurationEstimates = includeMemory
       ? estimateMemoryActivityDurations(state.memoryEvidence)
       : {};
-    const historicalDailySamples = collectHistoricalDailySamples();
+    const historicalDailySamples = collectHistoricalDailySamples({ timeZone: availabilitySnapshot.timeZone });
+    // Stage 4 — rank Memory and Exam work and calculate today's workload target.
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
       memoryCards: eligibleCards,
       memoryAnalyses: eligibleAnalyses,
-      memoryUserProfile: profile?.profile || {},
+      memoryUserProfile: normalizeUserLearningProfile(profile?.profile || {}),
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
       memoryRetentionCalibrationStates: state.retentionCalibrationStates,
-      memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
+      memoryIncludeRetentionForecast: includeMemory,
       todoTasks: sourceSnapshot.todo.tasks || [],
       commitmentOccurrences: sourceSnapshot.commitments.occurrences || [],
       todayKey,
@@ -2843,29 +2956,85 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       sessionTargetMs: effectiveSessionTargetMs,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-      now
-    });
-    const topicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
       now,
-      limit: state.topics.length,
-      subjectIds: [subject.id],
+      timeZone: availabilitySnapshot.timeZone
+    });
+    // Stage 5 — add Topic revision only after the main learning workload is known.
+    function buildTopicRevisionStage({
+      topics,
+      revisionEvents,
+      selectedSubject,
+      activityMode: selectedActivityMode,
+      now: planningNow,
+      todayDateKey,
+      availableMs,
+      selectedWorkloadTargetMs,
+      dailyStudyBudgetMs,
+      primaryWorkloadMs,
+      reservedIds,
+      sessionTargetMs,
+      existingSessions,
+      assessments,
+      memoryEvidence,
+      examEvidence
+    }) {
+      const recommendations = selectedActivityMode === "mixed"
+        ? recommendTopicRevisions(topics, revisionEvents, {
+            now: planningNow,
+            limit: topics.length,
+            subjectIds: [selectedSubject.id],
+            assessments,
+            memoryEvidence,
+            examEvidence,
+            todayDateKey
+          })
+        : [];
+      const targetValue = selectedWorkloadTargetMs != null && selectedWorkloadTargetMs !== ""
+        ? Number(selectedWorkloadTargetMs)
+        : dailyStudyBudgetMs != null && dailyStudyBudgetMs !== ""
+          ? Number(dailyStudyBudgetMs)
+          : Number(availableMs);
+      const targetMs = Number.isFinite(targetValue)
+        ? Math.max(0, Math.min(Number(availableMs), targetValue))
+        : Math.max(0, Number(availableMs) || 0);
+      const budgetMs = Math.max(0, targetMs - Math.max(0, Number(primaryWorkloadMs) || 0));
+      const sessionPlan = buildTopicStudySessions({
+        recommendations: recommendations.map((item) => ({
+          ...item,
+          topic: topics.find((topic) => topic.id === item.topicId)
+        })),
+        existingItemIds: [...reservedIds],
+        availableMs: budgetMs,
+        sessionTargetMs,
+        startSessionIndex: Math.max(-1, ...existingSessions.map((session) => Number(session.index) || 0)) + 1
+      });
+      return { recommendations, budgetMs, sessionPlan };
+    }
+
+    const topicRevisionStage = buildTopicRevisionStage({
+      topics: state.topics,
+      revisionEvents: state.topicRevisionEvents,
+      selectedSubject: subject,
+      activityMode,
+      now,
+      todayDateKey: todayKey,
+      availableMs: effectiveAvailableMs,
+      selectedWorkloadTargetMs: plan.selectedWorkloadTargetMs,
+      dailyStudyBudgetMs: plan.dailyStudyBudgetMs,
+      primaryWorkloadMs: plan.estimatedStudyMs,
+      reservedIds: reservedItemIds,
+      sessionTargetMs: effectiveSessionTargetMs,
+      existingSessions: plan.sessions,
       assessments: state.assessments,
       memoryEvidence: state.memoryEvidence,
-      examEvidence: state.questionAttempts,
-      todayDateKey: todayKey
-    }) : [];
-    plan.topicSessionsExcluded = activityMode !== "mixed";
-    const topicBudgetMs = Math.max(0,
-      Math.min(effectiveAvailableMs, Number(plan.selectedWorkloadTargetMs || plan.dailyStudyBudgetMs || effectiveAvailableMs)) -
-      Math.max(0, Number(plan.estimatedStudyMs) || 0)
-    );
-    const topicSessionPlan = buildTopicStudySessions({
-      recommendations: topicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
-      existingItemIds: [...reservedItemIds],
-      availableMs: topicBudgetMs,
-      sessionTargetMs: effectiveSessionTargetMs,
-      startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1
+      examEvidence: state.questionAttempts
     });
+    const {
+      recommendations: topicRecommendations,
+      budgetMs: topicBudgetMs,
+      sessionPlan: topicSessionPlan
+    } = topicRevisionStage;
+    plan.topicSessionsExcluded = activityMode !== "mixed";
     plan.sessions = [...plan.sessions, ...topicSessionPlan.sessions];
     plan.estimatedStudyMs = Math.max(0, Number(plan.estimatedStudyMs) || 0) + topicSessionPlan.allocatedMs;
     plan.candidateCounts = {
@@ -2879,6 +3048,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.availabilitySnapshot = availabilitySnapshot;
     plan.reportedAvailableMs = reportedAvailableMs;
     plan.availabilityUsedMs = effectiveAvailableMs;
+    // Stage 6 — place today's sessions inside confirmed free time.
     const todayPlacement = placeSchedulerSessionsInAvailability({
       sessions: plan.sessions,
       availabilityDay: availabilitySnapshot.today,
@@ -2896,10 +3066,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
     );
-    const todayAssignedItemIds = todayPlacedSessions.flatMap((session) =>
+    // Memory/Exam runners support unslotted work. Topic revisions are
+    // different: keep them unsaved until a permitted clock-time placement
+    // exists, or a ready reservation could have no valid scheduled slot.
+    const todayAssignedItemIds = todaySessionsToSave.flatMap((session) =>
       session.items.map((item) => String(item.id))
     );
 
+    // Stage 7 — prepare later dates from their own due work and availability.
     const subjectMemoryCards = includeMemory
       ? state.cards.filter((record) => String(record.deck || "") === subject.key &&
           !isReservedItem("memory:", record.id))
@@ -2910,140 +3084,147 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           !isReservedItem("memory:", record.id))
       : [];
 
+    // Build one later day's work from that date's own availability and evidence.
+    // This is separate from today's plan so the two time budgets cannot leak.
+    function buildFutureDayPlan({ day, excludedItemIds }) {
+      const excluded = new Set(excludedItemIds);
+      const dayMemoryCards = subjectMemoryCards.filter((record) =>
+        !excluded.has("memory:" + String(record.id))
+      );
+      const dayMemoryAnalyses = subjectMemoryAnalyses.filter((record) =>
+        !excluded.has("memory:" + String(record.id))
+      );
+      const dayQuestions = includeExam
+        ? eligibleQuestions.filter((question) => !excluded.has("exam-question:" + String(question.id)))
+        : [];
+      const dayMemoryObligations = eligibleFutureMemoryCandidates.filter((item) => {
+        const rawId = String(item?.itemId || item?.id || item?.targetId || "");
+        const itemId = rawId.startsWith("memory:") ? rawId : "memory:" + rawId;
+        return rawId && !excluded.has(itemId);
+      });
+      const dayExamObligations = eligibleFutureExamQuestionIds.filter((id) => {
+        const rawId = String(id || "");
+        const itemId = rawId.startsWith("exam-question:")
+          ? rawId
+          : "exam-question:" + rawId;
+        return rawId && !excluded.has(itemId);
+      });
+      const dayEndMatches = resolveSchedulerLocalDateTime(
+        day.dateKey,
+        "23:59",
+        availabilitySnapshot.timeZone
+      );
+      if (!dayEndMatches.length) {
+        return {
+          sessions: [],
+          breaks: [],
+          deferred: [],
+          unestimated: [],
+          candidateCounts: {},
+          dailyStudyBudgetMs: 0,
+          selectedWorkloadTargetMs: 0,
+          workloadEnvelope: null
+        };
+      }
+      const dayNow = dayEndMatches[dayEndMatches.length - 1] + 59_999;
+      const daySourceSnapshot = buildSchedulerSourceSnapshot({
+        tasks: state.tasks,
+        commitments: state.commitments,
+        timerHistory: state.timerHistory,
+        knowledgeRecords: [...state.nodes, ...state.quotes, ...state.cues, ...state.cards],
+        todayKey: day.dateKey,
+        endDateKey: day.dateKey,
+        subjectId: subject.id,
+        subjectKey: subject.key
+      });
+      const daySourceAdapterSummary = summarizeSchedulerSourceSnapshot(daySourceSnapshot);
+      const dayFutureWork = {
+        ...futureWork,
+        memoryCandidates: dayMemoryObligations,
+        examQuestionIds: dayExamObligations
+      };
+      const dayAvailableMs = Math.max(0, Number(day.hardAvailableMs) || 0);
+      const dayPlan = buildMixedLearningSessionPlan({
+        memoryCandidates: includeMemory ? null : [],
+        memoryCards: dayMemoryCards,
+        memoryAnalyses: dayMemoryAnalyses,
+        memoryUserProfile: normalizeUserLearningProfile(profile?.profile || {}),
+        memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
+        memoryDurationEstimateByItemId: memoryDurationEstimates,
+        memoryEvidence: includeMemory ? state.memoryEvidence : [],
+        memoryRetentionCalibrationStates: state.retentionCalibrationStates,
+        memoryIncludeRetentionForecast: includeMemory,
+        todoTasks: daySourceSnapshot.todo.tasks || [],
+        commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
+        todayKey: day.dateKey,
+        additionalMemoryCandidates: dayMemoryObligations,
+        allMemoryCards: dayMemoryCards,
+        allMemoryAnalyses: dayMemoryAnalyses,
+        assessmentRecords: state.assessments,
+        questions: dayQuestions,
+        attempts: includeExam ? state.questionAttempts : [],
+        examScope: includeExam ? examScope : {},
+        examMode,
+        futureObligationQuestionIds: dayExamObligations,
+        durationEstimateByQuestionId: durationEstimates,
+        selfReportedAvailableMs: dayAvailableMs,
+        historicalDailySamples,
+        includeOptionalStretch: false,
+        sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
+        maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
+        recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
+        now: dayNow,
+        timeZone: availabilitySnapshot.timeZone
+      });
+      // Use the same Topic allocation stage as today, but give it this
+      // future date's own availability and workload target.
+      const dayTopicRevisionStage = buildTopicRevisionStage({
+        topics: state.topics,
+        revisionEvents: state.topicRevisionEvents,
+        selectedSubject: subject,
+        activityMode,
+        now: dayNow,
+        todayDateKey: day.dateKey,
+        availableMs: dayAvailableMs,
+        selectedWorkloadTargetMs: dayPlan.selectedWorkloadTargetMs,
+        dailyStudyBudgetMs: dayPlan.dailyStudyBudgetMs,
+        primaryWorkloadMs: dayPlan.estimatedStudyMs,
+        reservedIds: excluded,
+        sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
+        existingSessions: dayPlan.sessions,
+        assessments: state.assessments,
+        memoryEvidence: state.memoryEvidence,
+        examEvidence: state.questionAttempts
+      });
+      const dayTopicRecommendations = dayTopicRevisionStage.recommendations;
+      const dayTopicSessionPlan = dayTopicRevisionStage.sessionPlan;
+      dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
+      dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
+      dayPlan.candidateCounts = {
+        ...dayPlan.candidateCounts,
+        topicCandidates: dayTopicRecommendations.length,
+        topicSessions: dayTopicSessionPlan.sessions.length,
+        scheduledItems: Number(dayPlan.candidateCounts.scheduledItems || 0) + dayTopicSessionPlan.sessions.length
+      };
+      dayPlan.topicSessionPlanning = dayTopicSessionPlan;
+      dayPlan.sourceSnapshot = daySourceSnapshot;
+      dayPlan.sourceAdapterSummary = daySourceAdapterSummary;
+      dayPlan.futureWork = dayFutureWork;
+      dayPlan.reportedAvailableMs = dayAvailableMs;
+      dayPlan.availabilityUsedMs = dayAvailableMs;
+      dayPlan.sessionTargetMs = Math.min(sessionMinutes * 60000, dayAvailableMs);
+      dayPlan.availabilitySnapshot = { ...availabilitySnapshot, today: day };
+      dayPlan.plannedDateKey = day.dateKey;
+      dayPlan.horizonPlanningPolicyVersion = 1;
+      return dayPlan;
+    }
+
     const horizonPlan = buildSchedulerHorizonDayPlans({
       days: availabilitySnapshot.days,
       todayDateKey: todayKey,
-      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds, ...todaySessionsToSave.flatMap((session) => session.items.map((item) => String(item.id)))],
+      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds],
       startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1,
-      buildDayPlan: ({ day, excludedItemIds }) => {
-        const excluded = new Set(excludedItemIds);
-        const dayMemoryCards = subjectMemoryCards.filter((record) =>
-          !excluded.has("memory:" + String(record.id))
-        );
-        const dayMemoryAnalyses = subjectMemoryAnalyses.filter((record) =>
-          !excluded.has("memory:" + String(record.id))
-        );
-        const dayQuestions = includeExam
-          ? eligibleQuestions.filter((question) => !excluded.has("exam-question:" + String(question.id)))
-          : [];
-        const dayMemoryObligations = eligibleFutureMemoryCandidates.filter((item) => {
-          const rawId = String(item?.itemId || item?.id || item?.targetId || "");
-          const itemId = rawId.startsWith("memory:") ? rawId : "memory:" + rawId;
-          return rawId && !excluded.has(itemId);
-        });
-        const dayExamObligations = eligibleFutureExamQuestionIds.filter((id) => {
-          const rawId = String(id || "");
-          const itemId = rawId.startsWith("exam-question:")
-            ? rawId
-            : "exam-question:" + rawId;
-          return rawId && !excluded.has(itemId);
-        });
-        const dayEndMatches = resolveSchedulerLocalDateTime(
-          day.dateKey,
-          "23:59",
-          availabilitySnapshot.timeZone
-        );
-        if (!dayEndMatches.length) {
-          return {
-            sessions: [],
-            breaks: [],
-            deferred: [],
-            unestimated: [],
-            candidateCounts: {},
-            dailyStudyBudgetMs: 0,
-            selectedWorkloadTargetMs: 0,
-            workloadEnvelope: null
-          };
-        }
-        const dayNow = dayEndMatches[dayEndMatches.length - 1] + 59_999;
-        const daySourceSnapshot = buildSchedulerSourceSnapshot({
-          tasks: state.tasks,
-          commitments: state.commitments,
-          timerHistory: state.timerHistory,
-          knowledgeRecords: [...state.nodes, ...state.quotes, ...state.cues, ...state.cards],
-          todayKey: day.dateKey,
-          endDateKey: day.dateKey,
-          subjectId: subject.id,
-          subjectKey: subject.key
-        });
-        const daySourceAdapterSummary = summarizeSchedulerSourceSnapshot(daySourceSnapshot);
-        const dayFutureWork = {
-          ...futureWork,
-          memoryCandidates: dayMemoryObligations,
-          examQuestionIds: dayExamObligations
-        };
-        const dayAvailableMs = Math.max(0, Number(day.hardAvailableMs) || 0);
-        const dayPlan = buildMixedLearningSessionPlan({
-          memoryCandidates: includeMemory ? null : [],
-          memoryCards: dayMemoryCards,
-          memoryAnalyses: dayMemoryAnalyses,
-          memoryUserProfile: profile?.profile || {},
-          memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
-          memoryDurationEstimateByItemId: memoryDurationEstimates,
-          memoryEvidence: includeMemory ? state.memoryEvidence : [],
-          memoryRetentionCalibrationStates: state.retentionCalibrationStates,
-          memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
-          todoTasks: daySourceSnapshot.todo.tasks || [],
-          commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
-          todayKey: day.dateKey,
-          additionalMemoryCandidates: dayMemoryObligations,
-          allMemoryCards: dayMemoryCards,
-          allMemoryAnalyses: dayMemoryAnalyses,
-          assessmentRecords: state.assessments,
-          questions: dayQuestions,
-          attempts: includeExam ? state.questionAttempts : [],
-          examScope: includeExam ? examScope : {},
-          examMode,
-          futureObligationQuestionIds: dayExamObligations,
-          durationEstimateByQuestionId: durationEstimates,
-          selfReportedAvailableMs: dayAvailableMs,
-          historicalDailySamples,
-          includeOptionalStretch: false,
-          sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
-          maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
-          recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-          now: dayNow
-        });
-        const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
-          now: dayNow,
-          limit: state.topics.length,
-          subjectIds: [subject.id],
-          assessments: state.assessments,
-          memoryEvidence: state.memoryEvidence,
-          examEvidence: state.questionAttempts,
-          todayDateKey: day.dateKey
-        }) : [];
-        const dayTopicBudgetMs = Math.max(0,
-          Math.min(dayAvailableMs, availableMinutes * 60000, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || availableMinutes * 60000)) -
-          Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
-        );
-        const dayTopicSessionPlan = buildTopicStudySessions({
-          recommendations: dayTopicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
-          existingItemIds: [...excluded],
-          availableMs: dayTopicBudgetMs,
-          sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
-          startSessionIndex: Math.max(0, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
-        });
-        dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
-        dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
-        dayPlan.candidateCounts = {
-          ...dayPlan.candidateCounts,
-          topicCandidates: dayTopicRecommendations.length,
-          topicSessions: dayTopicSessionPlan.sessions.length,
-          scheduledItems: Number(dayPlan.candidateCounts.scheduledItems || 0) + dayTopicSessionPlan.sessions.length
-        };
-        dayPlan.topicSessionPlanning = dayTopicSessionPlan;
-        dayPlan.sourceSnapshot = daySourceSnapshot;
-        dayPlan.sourceAdapterSummary = daySourceAdapterSummary;
-        dayPlan.futureWork = dayFutureWork;
-        dayPlan.reportedAvailableMs = dayAvailableMs;
-        dayPlan.availabilityUsedMs = dayAvailableMs;
-        dayPlan.sessionTargetMs = Math.min(sessionMinutes * 60000, dayAvailableMs);
-        dayPlan.availabilitySnapshot = { ...availabilitySnapshot, today: day };
-        dayPlan.plannedDateKey = day.dateKey;
-        dayPlan.horizonPlanningPolicyVersion = 1;
-        return dayPlan;
-      },
+      buildDayPlan: buildFutureDayPlan,
       placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
         sessions,
         availabilityDay: day,
@@ -3051,6 +3232,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       })
     });
 
+    // Stage 8 — combine placed sessions, deferrals and unestimated work.
     const todayPlacementByIndex = new Map(
       todayPlacement.placements.map((slot) => [slot.sessionIndex, slot])
     );
@@ -3079,6 +3261,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       });
     }
 
+    // Stage 9 — remove anything already assigned from the visible deferred lists.
     const finalAssignedItemIds = new Set([...horizonPlan.assignedItemIds, ...todayAssignedItemIds]);
     const sessionDeferralRows = [
       ...todayPlacement.deferred.map((item) => {
@@ -3146,7 +3329,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       placedStudyMs: todayPlacement.placements.reduce((sum, item) => sum + item.durationMs, 0),
       unestimatedCount: plan.unestimated.length
     };
-    const allPlacedSessions = [
+    const allSavedSessions = [
       ...todaySessionsToSave,
       ...horizonPlan.entries.map((entry) => entry.session)
     ];
@@ -3156,10 +3339,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ];
     plan.horizonDayPlans = [todayDaySummary, ...horizonPlan.daySummaries];
     plan.horizonPlanningPolicyVersion = horizonPlan.policyVersion;
-    plan.horizonEstimatedStudyMs = allPlacedSessions.reduce(
+    plan.horizonEstimatedStudyMs = allSavedSessions.reduce(
       (sum, session) => sum + Math.max(0, Number(session.estimatedStudyMs) || 0), 0
     );
-    plan.sessions = allPlacedSessions;
+    plan.sessions = allSavedSessions;
     plan.breaks = [
       ...plan.breaks.filter((item) => todayPlacedIndexes.has(item.afterSessionIndex)),
       ...horizonPlan.breaks
@@ -3207,13 +3390,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       limit: 2
     });
 
+    // Stage 10 — capture the complete decision record before saving the revision.
     const planId = crypto.randomUUID();
     sessionSaveEntries.forEach((entry) => { entry.sessionId = crypto.randomUUID(); });
     plan.subjectId = subject.id;
     plan.subjectKey = subject.key;
     const sourceWatermarks = buildSchedulerSourceWatermarkSnapshot(subject, {
       plannedSessionEntries: sessionSaveEntries,
-      capturedAt: now
+      capturedAt: now,
+      memoryEtaHistory: etaHistory
     });
     const summarizeMemoryRetentionDecisions = (sessions) => (sessions || [])
       .flatMap((session) => session.items || [])
@@ -3403,6 +3588,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null
           }
         });
+    // Stage 11 — save the revision record, then save its Learning Sessions.
     const previousSubjectRevision = latestSavedRevisionForSubject(subject);
     const revisionManifest = typeof saveSchedulerPlanRevision === "function"
       ? await saveSchedulerPlanRevision(revisionSeriesKey, buildRevisionManifest)
@@ -3435,286 +3621,310 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.expectedInitialSessionSaveIds = new Set(sessionSaveEntries.map((entry) => String(entry.sessionId)));
     const saved = [];
     for (const saveEntry of sessionSaveEntries) {
-      const {
-        planSession,
-        dayPlan: sessionPlan,
-        placement: sessionSlot,
-        deferral: sessionDeferral,
-        dateKey: sessionDateKey,
-        availabilityDay: sessionAvailabilityDay,
-        sourceSnapshot: sessionSourceSnapshot,
-        sourceAdapterSummary: sessionSourceAdapterSummary,
-        availableMs: sessionAvailableMs
-      } = saveEntry;
-      const session = createLearningSession({
-        id: saveEntry.sessionId,
-        planId,
-        planSession,
-        policy: { maxAdditionalAttempts: 1, includeUncertain: true },
-        context: {
-          subjectId: subject.id,
-          subjectKey: subject.key,
-          planning: {
-            activityMode,
-            examMode,
-            examScope,
-            horizonPlanRevisionRef: revisionManifest ? {
-              id: revisionManifest.id,
-              seriesKey: revisionManifest.seriesKey,
-              revisionNumber: revisionManifest.revisionNumber,
-              anchorSessionId: manifestAnchorSessionId
-            } : null,
-            sessionPlacement: {
-              policyVersion: sessionPlan.sessionPlacement.policyVersion,
-              status: sessionSlot ? "placed" : sessionDeferral ? "deferred" : "availability-unknown",
-              dateKey: sessionDateKey,
-              timeZone: sessionPlan.sessionPlacement.timeZone,
-              slot: sessionSlot || null,
-              deferred: sessionDeferral ? { ...sessionDeferral } : null
-            },
-            planningInputs: {
+      try {
+        const {
+          planSession,
+          dayPlan: sessionPlan,
+          placement: sessionSlot,
+          deferral: sessionDeferral,
+          dateKey: sessionDateKey,
+          availabilityDay: sessionAvailabilityDay,
+          sourceSnapshot: sessionSourceSnapshot,
+          sourceAdapterSummary: sessionSourceAdapterSummary,
+          availableMs: sessionAvailableMs
+        } = saveEntry;
+        const session = createLearningSession({
+          id: saveEntry.sessionId,
+          planId,
+          planSession,
+          policy: { maxAdditionalAttempts: 1, includeUncertain: true },
+          context: {
+            subjectId: subject.id,
+            subjectKey: subject.key,
+            planning: {
               activityMode,
               examMode,
-              examScope: { ...examScope },
-              reportedAvailableMinutes: sessionDateKey === todayKey ? availableMinutes : sessionAvailableMs / 60000,
-              effectiveAvailableMinutes: sessionDateKey === todayKey
-                ? effectiveAvailableMs / 60000
-                : sessionAvailableMs / 60000,
-              availabilityConfigured: sessionAvailabilityDay.availabilityDeclared === true,
-              sessionTargetMinutes: Number(sessionPlan.sessionTargetMs || effectiveSessionTargetMs) / 60000,
-              recoveryBreakAfterMinutes: breakAfter,
-              recoveryBreakLengthMinutes: breakLength,
-              includeOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
-              plannedDateKey: sessionDateKey
-            },
-            policyVersions: {
-              mixedLearningSession: sessionPlan.policyVersion,
-              crossActivityPriority: sessionPlan.priorityResolution.version,
-              memoryPriority: 1,
-              examQuestionSelection: 1,
-              microSessionAllocation: 1,
-              dailyCapacityEstimation: sessionPlan.budget.capacityPolicyVersion ?? null,
-              dailyWorkloadEnvelope: sessionPlan.workloadEnvelope?.policyVersion ?? null,
-              essentialWorkClassifier: sessionPlan.essentialWorkPolicy?.policyVersion ?? null,
-              todoEssentialWorkload: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
-              commitmentWorkload: sessionPlan.commitmentWorkload?.policyVersion ?? null,
-              schedulerTodoFinishSuggestions: sessionPlan.todoFinishSuggestions?.policyVersion ?? null,
-              taskEffort: sessionPlan.todoFinishSuggestions?.effortPolicyVersion ?? null,
-              learningSessionLifecycle: 1,
-              memoryRetentionPrediction: 1,
-              retentionCalibrationPolicy: 1,
-              retentionCalibrationHistory: 1,
-              memoryRetentionRiskPriority: MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION,
-              schedulerSourceAdapters: sessionSourceSnapshot.policyVersion,
-              schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
-              schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
-              schedulerRevisionReservation: revisionReservations.policyVersion
-            },
-            sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary)),
-            todoEssentialWorkloadSummary: {
-              policyVersion: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
-              candidateCount: sessionPlan.todoEssentialWorkload?.candidateCount ?? 0,
-              candidateIds: (sessionPlan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
-            },
-            horizonDayPlanning: {
-              policyVersion: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
-              dateKey: sessionDateKey,
-              selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
-              selectedWorkloadTargetMs: sessionPlan.selectedWorkloadTargetMs,
-              dailyStudyBudgetMs: sessionPlan.dailyStudyBudgetMs,
-              candidateCounts: { ...(sessionPlan.candidateCounts || {}) },
-              essentialDemandMs: sessionPlan.workloadEnvelope?.essentialDemandMs ?? 0,
-              essentialFloorMs: sessionPlan.workloadEnvelope?.essentialFloorMs ?? 0,
-              essentialCandidateIds: [...(sessionPlan.workloadEnvelope?.essentialCandidateIds || [])],
-              unestimatedEssentialIds: [...(sessionPlan.workloadEnvelope?.unestimatedEssentialIds || [])],
-              unmetEssentialMs: sessionPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
-              recommendedTargetMs: sessionPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
-              optionalStretchTargetMs: sessionPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
-              unestimatedCandidateCount: sessionPlan.workloadEnvelope?.unestimatedCandidateCount ?? 0,
-              hardAvailableMs: sessionAvailableMs,
-              availabilityDeclared: sessionAvailabilityDay.availabilityDeclared === true,
-              availabilityResolutionBlocked: sessionAvailabilityDay.availabilityResolutionBlocked === true,
-              freeIntervals: (sessionAvailabilityDay.freeIntervals || []).map((interval) => ({
-                startAt: interval.startAt,
-                endAt: interval.endAt,
-                windowSourceIds: [...(interval.windowSourceIds || [])]
-              })),
-              sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary))
-            },
-            availabilitySummary: {
-              policyVersion: sessionPlan.availabilitySnapshot.policyVersion,
-              timeZone: sessionPlan.availabilitySnapshot.timeZone,
-              dateKey: sessionDateKey,
-              availabilityDeclared: sessionAvailabilityDay.availabilityDeclared === true,
-              availabilityMs: sessionAvailabilityDay.availabilityMs,
-              hardBlockedMs: sessionAvailabilityDay.hardBlockedMs,
-              hardAvailableMs: sessionAvailableMs,
-              weeklyWindows: sessionPlan.availabilitySnapshot.today.availabilityWindows.map((interval) => ({
-                sourceId: interval.sourceId,
-                startAt: interval.startAt,
-                endAt: interval.endAt,
-                durationMs: interval.durationMs
-              })),
-              confirmedFixedEvents: sessionPlan.availabilitySnapshot.today.fixedEvents.map((interval) => ({
-                sourceId: interval.sourceId,
-                title: interval.label,
-                startAt: interval.startAt,
-                endAt: interval.endAt,
-                durationMs: interval.durationMs
-              })),
-              freeIntervals: sessionPlan.availabilitySnapshot.today.freeIntervals.map((interval) => ({
-                startAt: interval.startAt,
-                endAt: interval.endAt,
-                durationMs: interval.durationMs,
-                windowSourceIds: [...interval.windowSourceIds]
-              })),
-              fixedEventCount: sessionPlan.availabilitySnapshot.today.fixedEventCount,
-              overlappingFixedEvents: sessionPlan.availabilitySnapshot.today.overlappingFixedEvents.map((item) => ({ ...item })),
-              exclusions: sessionPlan.availabilitySnapshot.exclusions.filter((item) => item.dateKey === sessionDateKey),
-              horizonDays: sessionPlan.availabilitySnapshot.horizonDays,
-              horizon: sessionPlan.availabilitySnapshot.days.map((day) => ({
-                dateKey: day.dateKey,
-                availabilityDeclared: day.availabilityDeclared,
-                availabilityMs: day.availabilityMs,
-                hardBlockedMs: day.hardBlockedMs,
-                hardAvailableMs: day.hardAvailableMs,
-                weeklyWindows: day.availabilityWindows.map((interval) => ({
+              examScope,
+              horizonPlanRevisionRef: revisionManifest ? {
+                id: revisionManifest.id,
+                seriesKey: revisionManifest.seriesKey,
+                revisionNumber: revisionManifest.revisionNumber,
+                anchorSessionId: manifestAnchorSessionId
+              } : null,
+              sessionPlacement: {
+                policyVersion: sessionPlan.sessionPlacement.policyVersion,
+                status: sessionSlot ? "placed" : sessionDeferral ? "deferred" : "availability-unknown",
+                dateKey: sessionDateKey,
+                timeZone: sessionPlan.sessionPlacement.timeZone,
+                slot: sessionSlot || null,
+                deferred: sessionDeferral ? { ...sessionDeferral } : null
+              },
+              planningInputs: {
+                activityMode,
+                examMode,
+                examScope: { ...examScope },
+                reportedAvailableMinutes: sessionDateKey === todayKey ? availableMinutes : sessionAvailableMs / 60000,
+                effectiveAvailableMinutes: sessionDateKey === todayKey
+                  ? effectiveAvailableMs / 60000
+                  : sessionAvailableMs / 60000,
+                availabilityConfigured: sessionAvailabilityDay.availabilityDeclared === true,
+                sessionTargetMinutes: Number(sessionPlan.sessionTargetMs || effectiveSessionTargetMs) / 60000,
+                recoveryBreakAfterMinutes: breakAfter,
+                recoveryBreakLengthMinutes: breakLength,
+                includeOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
+                plannedDateKey: sessionDateKey
+              },
+              policyVersions: {
+                mixedLearningSession: sessionPlan.policyVersion,
+                crossActivityPriority: sessionPlan.priorityResolution.version,
+                memoryPriority: 1,
+                examQuestionSelection: 1,
+                microSessionAllocation: 1,
+                dailyCapacityEstimation: sessionPlan.budget.capacityPolicyVersion ?? null,
+                dailyWorkloadEnvelope: sessionPlan.workloadEnvelope?.policyVersion ?? null,
+                essentialWorkClassifier: sessionPlan.essentialWorkPolicy?.policyVersion ?? null,
+                todoEssentialWorkload: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
+                commitmentWorkload: sessionPlan.commitmentWorkload?.policyVersion ?? null,
+                schedulerTodoFinishSuggestions: sessionPlan.todoFinishSuggestions?.policyVersion ?? null,
+                taskEffort: sessionPlan.todoFinishSuggestions?.effortPolicyVersion ?? null,
+                learningSessionLifecycle: 1,
+                memoryRetentionPrediction: 1,
+                retentionCalibrationPolicy: 1,
+                retentionCalibrationHistory: 1,
+                memoryRetentionRiskPriority: MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION,
+                schedulerSourceAdapters: sessionSourceSnapshot.policyVersion,
+                schedulerAvailability: sessionPlan.availabilitySnapshot.policyVersion,
+                schedulerHorizonPlanning: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
+                schedulerRevisionReservation: revisionReservations.policyVersion
+              },
+              sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary)),
+              todoEssentialWorkloadSummary: {
+                policyVersion: sessionPlan.todoEssentialWorkload?.policyVersion ?? null,
+                candidateCount: sessionPlan.todoEssentialWorkload?.candidateCount ?? 0,
+                candidateIds: (sessionPlan.todoEssentialWorkload?.candidates || []).map((item) => item.id)
+              },
+              horizonDayPlanning: {
+                policyVersion: sessionPlan.horizonPlanningPolicyVersion ?? plan.horizonPlanningPolicyVersion ?? null,
+                dateKey: sessionDateKey,
+                selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
+                selectedWorkloadTargetMs: sessionPlan.selectedWorkloadTargetMs,
+                dailyStudyBudgetMs: sessionPlan.dailyStudyBudgetMs,
+                candidateCounts: { ...(sessionPlan.candidateCounts || {}) },
+                essentialDemandMs: sessionPlan.workloadEnvelope?.essentialDemandMs ?? 0,
+                essentialFloorMs: sessionPlan.workloadEnvelope?.essentialFloorMs ?? 0,
+                essentialCandidateIds: [...(sessionPlan.workloadEnvelope?.essentialCandidateIds || [])],
+                unestimatedEssentialIds: [...(sessionPlan.workloadEnvelope?.unestimatedEssentialIds || [])],
+                unmetEssentialMs: sessionPlan.workloadEnvelope?.unmetEssentialMs ?? 0,
+                recommendedTargetMs: sessionPlan.workloadEnvelope?.recommendedTargetMs ?? 0,
+                optionalStretchTargetMs: sessionPlan.workloadEnvelope?.optionalStretchTargetMs ?? 0,
+                unestimatedCandidateCount: sessionPlan.workloadEnvelope?.unestimatedCandidateCount ?? 0,
+                hardAvailableMs: sessionAvailableMs,
+                availabilityDeclared: sessionAvailabilityDay.availabilityDeclared === true,
+                availabilityResolutionBlocked: sessionAvailabilityDay.availabilityResolutionBlocked === true,
+                freeIntervals: (sessionAvailabilityDay.freeIntervals || []).map((interval) => ({
+                  startAt: interval.startAt,
+                  endAt: interval.endAt,
+                  windowSourceIds: [...(interval.windowSourceIds || [])]
+                })),
+                sourceAdapterSummary: JSON.parse(JSON.stringify(sessionSourceAdapterSummary))
+              },
+              availabilitySummary: {
+                policyVersion: sessionPlan.availabilitySnapshot.policyVersion,
+                timeZone: sessionPlan.availabilitySnapshot.timeZone,
+                dateKey: sessionDateKey,
+                availabilityDeclared: sessionAvailabilityDay.availabilityDeclared === true,
+                availabilityMs: sessionAvailabilityDay.availabilityMs,
+                hardBlockedMs: sessionAvailabilityDay.hardBlockedMs,
+                hardAvailableMs: sessionAvailableMs,
+                weeklyWindows: sessionPlan.availabilitySnapshot.today.availabilityWindows.map((interval) => ({
                   sourceId: interval.sourceId,
                   startAt: interval.startAt,
                   endAt: interval.endAt,
                   durationMs: interval.durationMs
                 })),
-                confirmedFixedEvents: day.fixedEvents.map((interval) => ({
+                confirmedFixedEvents: sessionPlan.availabilitySnapshot.today.fixedEvents.map((interval) => ({
                   sourceId: interval.sourceId,
                   title: interval.label,
                   startAt: interval.startAt,
                   endAt: interval.endAt,
                   durationMs: interval.durationMs
                 })),
-                freeIntervals: day.freeIntervals.map((interval) => ({
+                freeIntervals: sessionPlan.availabilitySnapshot.today.freeIntervals.map((interval) => ({
                   startAt: interval.startAt,
                   endAt: interval.endAt,
                   durationMs: interval.durationMs,
                   windowSourceIds: [...interval.windowSourceIds]
                 })),
-                overlappingFixedEvents: day.overlappingFixedEvents.map((item) => ({ ...item })),
-                exclusions: sessionPlan.availabilitySnapshot.exclusions.filter((item) => item.dateKey === day.dateKey)
-              }))
-            },
-            commitmentWorkloadSummary: {
-              policyVersion: sessionPlan.commitmentWorkload?.policyVersion ?? null,
-              todayKey: sessionPlan.commitmentWorkload?.todayKey || sessionDateKey,
-              dueTodayCount: sessionPlan.commitmentWorkload?.dueTodayCount ?? 0,
-              dueTodayIds: (sessionPlan.commitmentWorkload?.dueToday || []).map((item) => item.id),
-              completedTodayCount: sessionPlan.commitmentWorkload?.completedTodayCount ?? 0,
-              skippedTodayCount: sessionPlan.commitmentWorkload?.skippedTodayCount ?? 0,
-              upcomingCount: sessionPlan.commitmentWorkload?.upcomingCount ?? 0,
-              upcomingOccurrences: (sessionPlan.commitmentWorkload?.upcoming || []).slice(0, 20).map((item) => ({
-                id: item.id,
-                sourceId: item.sourceId,
-                dateKey: item.dateKey
-              })),
-              horizonDays: COMMITMENT_LOOKAHEAD_DAYS
-            },
-            todoFinishSuggestionSummary: {
-              policyVersion: sessionPlan.todoFinishSuggestions?.policyVersion ?? null,
-              effortPolicyVersion: sessionPlan.todoFinishSuggestions?.effortPolicyVersion ?? null,
-              selectedCount: sessionPlan.todoFinishSuggestions?.selectedCount ?? 0,
-              reservedDurationMs: sessionPlan.todoFinishSuggestions?.reservedDurationMs ?? 0,
-              selectedTaskIds: (sessionPlan.todoFinishSuggestions?.suggestions || []).map((item) => item.taskId)
-            },
-            budgetSnapshot: { ...sessionPlan.budget },
-            workloadSelection: {
-              readiness: sessionDateKey === todayKey
-                ? (["low", "normal", "good"].includes(String(el.readiness?.value || "")) ? String(el.readiness.value) : "unknown")
-                : "unknown",
-              requestedOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
-              selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
-              selectedTargetMs: sessionPlan.selectedWorkloadTargetMs,
-              optionalStretchSelected: sessionPlan.optionalStretchSelected === true
-            },
-            historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
-            selfReportedAvailableMs: sessionPlan.reportedAvailableMs ?? sessionAvailableMs,
-            observedCapacityMedianMs: sessionPlan.budget.historicalMedianMs,
-            capacityHistoryDays: sessionPlan.budget.historyDays,
-            capacityBasis: sessionPlan.budget.basis,
-            sessionTargetMs: sessionPlan.sessionTargetMs ?? Math.min(sessionMinutes * 60000, sessionAvailableMs),
-            maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
-            recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-            policyVersion: sessionPlan.policyVersion,
-            priorityResolution: { ...sessionPlan.priorityResolution },
-            essentialWorkPolicy: sessionPlan.essentialWorkPolicy ? {
-              policyVersion: sessionPlan.essentialWorkPolicy.policyVersion,
-              method: sessionPlan.essentialWorkPolicy.method,
-              highImportanceMinimum: sessionPlan.essentialWorkPolicy.highImportanceMinimum,
-              deadlineUrgencyStates: [...sessionPlan.essentialWorkPolicy.deadlineUrgencyStates],
-              notes: [...sessionPlan.essentialWorkPolicy.notes],
-              counts: { ...sessionPlan.essentialWorkPolicy.counts },
-              decisions: sessionPlan.essentialWorkPolicy.decisions.map((decision) => ({
-                candidateId: decision.candidateId,
-                classification: decision.classification,
-                essential: decision.essential,
-                source: decision.source,
-                reasonCodes: [...decision.reasonCodes],
-                reasons: [...decision.reasons],
-                importanceState: decision.importanceState,
-                importanceValue: decision.importanceValue,
-                deadlineState: decision.deadlineState,
-                deadlineSource: decision.deadlineSource,
-                deadlineValue: decision.deadlineValue,
-                memoryReviewDueState: decision.memoryReviewDueState,
-                learnerOverride: decision.learnerOverride
-              }))
-            } : null,
-            workloadEnvelope: sessionPlan.workloadEnvelope ? {
-              policyVersion: sessionPlan.workloadEnvelope.policyVersion,
-              settings: { ...sessionPlan.workloadEnvelope.settings },
-              readiness: sessionPlan.workloadEnvelope.readiness,
-              capacityTargetBeforeReadinessMs: sessionPlan.workloadEnvelope.capacityTargetBeforeReadinessMs,
-              readinessTargetFactor: sessionPlan.workloadEnvelope.readinessTargetFactor,
-              readinessAdjustedCapacityTargetMs: sessionPlan.workloadEnvelope.readinessAdjustedCapacityTargetMs,
-              hardAvailableMs: sessionPlan.workloadEnvelope.hardAvailableMs,
-              capacityAnchorMs: sessionPlan.workloadEnvelope.capacityAnchorMs,
-              capacityBasis: sessionPlan.workloadEnvelope.capacityBasis,
-              historyDays: sessionPlan.workloadEnvelope.historyDays,
-              hasReliableHistory: sessionPlan.workloadEnvelope.hasReliableHistory,
-              capacityVariabilityRatio: sessionPlan.workloadEnvelope.capacityVariabilityRatio,
-              capacityStabilityFactor: sessionPlan.workloadEnvelope.capacityStabilityFactor,
-              capacityStabilityAdjustmentApplied: sessionPlan.workloadEnvelope.capacityStabilityAdjustmentApplied,
-              essentialDemandMs: sessionPlan.workloadEnvelope.essentialDemandMs,
-              essentialFloorMs: sessionPlan.workloadEnvelope.essentialFloorMs,
-              unmetEssentialMs: sessionPlan.workloadEnvelope.unmetEssentialMs,
-              essentialCandidateIds: [...sessionPlan.workloadEnvelope.essentialCandidateIds],
-              recommendedTargetMs: sessionPlan.workloadEnvelope.recommendedTargetMs,
-              optionalStretchMs: sessionPlan.workloadEnvelope.optionalStretchMs,
-              optionalStretchTargetMs: sessionPlan.workloadEnvelope.optionalStretchTargetMs,
-              optionalStretchAvailable: sessionPlan.workloadEnvelope.optionalStretchAvailable,
-              totalCandidateDemandMs: sessionPlan.workloadEnvelope.totalCandidateDemandMs,
-              remainingUsefulDemandMs: sessionPlan.workloadEnvelope.remainingUsefulDemandMs,
-              unestimatedCandidateCount: sessionPlan.workloadEnvelope.unestimatedCandidateCount,
-              unestimatedEssentialCount: sessionPlan.workloadEnvelope.unestimatedEssentialCount,
-              unestimatedEssentialIds: [...sessionPlan.workloadEnvelope.unestimatedEssentialIds],
-              marginalCapacityFactorAtRecommended: sessionPlan.workloadEnvelope.marginalCapacityFactorAtRecommended,
-              marginalCapacityFactorAtStretch: sessionPlan.workloadEnvelope.marginalCapacityFactorAtStretch,
-              note: sessionPlan.workloadEnvelope.note,
-              reasons: [...sessionPlan.workloadEnvelope.reasons]
-            } : null,
-            candidateCounts: { ...sessionPlan.candidateCounts },
-            futureObligationSummary: {
-              unresolved: (sessionPlan.futureWork || futureWork).unresolved.map((item) => ({ ...item })),
-              satisfiedCount: (sessionPlan.futureWork || futureWork).satisfiedCount,
-              outOfScopeCount: (sessionPlan.futureWork || futureWork).outOfScopeCount
-            },
-            recoveryBreaks: sessionPlan.breaks.map((item) => ({ ...item })),
-            unestimated: sessionPlan.unestimated.map((item) => ({ ...item })),
-            deferred: sessionPlan.deferred.map((item) => ({ ...item }))
-          }
-        },
-        now
-      });
-      saved.push(await saveLearningSession(session));
+                fixedEventCount: sessionPlan.availabilitySnapshot.today.fixedEventCount,
+                overlappingFixedEvents: sessionPlan.availabilitySnapshot.today.overlappingFixedEvents.map((item) => ({ ...item })),
+                exclusions: sessionPlan.availabilitySnapshot.exclusions.filter((item) => item.dateKey === sessionDateKey),
+                horizonDays: sessionPlan.availabilitySnapshot.horizonDays,
+                horizon: sessionPlan.availabilitySnapshot.days.map((day) => ({
+                  dateKey: day.dateKey,
+                  availabilityDeclared: day.availabilityDeclared,
+                  availabilityMs: day.availabilityMs,
+                  hardBlockedMs: day.hardBlockedMs,
+                  hardAvailableMs: day.hardAvailableMs,
+                  weeklyWindows: day.availabilityWindows.map((interval) => ({
+                    sourceId: interval.sourceId,
+                    startAt: interval.startAt,
+                    endAt: interval.endAt,
+                    durationMs: interval.durationMs
+                  })),
+                  confirmedFixedEvents: day.fixedEvents.map((interval) => ({
+                    sourceId: interval.sourceId,
+                    title: interval.label,
+                    startAt: interval.startAt,
+                    endAt: interval.endAt,
+                    durationMs: interval.durationMs
+                  })),
+                  freeIntervals: day.freeIntervals.map((interval) => ({
+                    startAt: interval.startAt,
+                    endAt: interval.endAt,
+                    durationMs: interval.durationMs,
+                    windowSourceIds: [...interval.windowSourceIds]
+                  })),
+                  overlappingFixedEvents: day.overlappingFixedEvents.map((item) => ({ ...item })),
+                  exclusions: sessionPlan.availabilitySnapshot.exclusions.filter((item) => item.dateKey === day.dateKey)
+                }))
+              },
+              commitmentWorkloadSummary: {
+                policyVersion: sessionPlan.commitmentWorkload?.policyVersion ?? null,
+                todayKey: sessionPlan.commitmentWorkload?.todayKey || sessionDateKey,
+                dueTodayCount: sessionPlan.commitmentWorkload?.dueTodayCount ?? 0,
+                dueTodayIds: (sessionPlan.commitmentWorkload?.dueToday || []).map((item) => item.id),
+                completedTodayCount: sessionPlan.commitmentWorkload?.completedTodayCount ?? 0,
+                skippedTodayCount: sessionPlan.commitmentWorkload?.skippedTodayCount ?? 0,
+                upcomingCount: sessionPlan.commitmentWorkload?.upcomingCount ?? 0,
+                upcomingOccurrences: (sessionPlan.commitmentWorkload?.upcoming || []).slice(0, 20).map((item) => ({
+                  id: item.id,
+                  sourceId: item.sourceId,
+                  dateKey: item.dateKey
+                })),
+                horizonDays: COMMITMENT_LOOKAHEAD_DAYS
+              },
+              todoFinishSuggestionSummary: {
+                policyVersion: sessionPlan.todoFinishSuggestions?.policyVersion ?? null,
+                effortPolicyVersion: sessionPlan.todoFinishSuggestions?.effortPolicyVersion ?? null,
+                selectedCount: sessionPlan.todoFinishSuggestions?.selectedCount ?? 0,
+                reservedDurationMs: sessionPlan.todoFinishSuggestions?.reservedDurationMs ?? 0,
+                selectedTaskIds: (sessionPlan.todoFinishSuggestions?.suggestions || []).map((item) => item.taskId)
+              },
+              budgetSnapshot: { ...sessionPlan.budget },
+              workloadSelection: {
+                readiness: sessionDateKey === todayKey
+                  ? (["low", "normal", "good"].includes(String(el.readiness?.value || "")) ? String(el.readiness.value) : "unknown")
+                  : "unknown",
+                requestedOptionalStretch: sessionDateKey === todayKey ? includeOptionalStretch : false,
+                selectedWorkloadBand: sessionPlan.selectedWorkloadBand,
+                selectedTargetMs: sessionPlan.selectedWorkloadTargetMs,
+                optionalStretchSelected: sessionPlan.optionalStretchSelected === true
+              },
+              historicalDailySamples: historicalDailySamples.map((sample) => ({ ...sample })),
+              selfReportedAvailableMs: sessionPlan.reportedAvailableMs ?? sessionAvailableMs,
+              observedCapacityMedianMs: sessionPlan.budget.historicalMedianMs,
+              capacityHistoryDays: sessionPlan.budget.historyDays,
+              capacityBasis: sessionPlan.budget.basis,
+              sessionTargetMs: sessionPlan.sessionTargetMs ?? Math.min(sessionMinutes * 60000, sessionAvailableMs),
+              maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
+              recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
+              policyVersion: sessionPlan.policyVersion,
+              priorityResolution: { ...sessionPlan.priorityResolution },
+              essentialWorkPolicy: sessionPlan.essentialWorkPolicy ? {
+                policyVersion: sessionPlan.essentialWorkPolicy.policyVersion,
+                method: sessionPlan.essentialWorkPolicy.method,
+                highImportanceMinimum: sessionPlan.essentialWorkPolicy.highImportanceMinimum,
+                deadlineUrgencyStates: [...sessionPlan.essentialWorkPolicy.deadlineUrgencyStates],
+                notes: [...sessionPlan.essentialWorkPolicy.notes],
+                counts: { ...sessionPlan.essentialWorkPolicy.counts },
+                decisions: sessionPlan.essentialWorkPolicy.decisions.map((decision) => ({
+                  candidateId: decision.candidateId,
+                  classification: decision.classification,
+                  essential: decision.essential,
+                  source: decision.source,
+                  reasonCodes: [...decision.reasonCodes],
+                  reasons: [...decision.reasons],
+                  importanceState: decision.importanceState,
+                  importanceValue: decision.importanceValue,
+                  deadlineState: decision.deadlineState,
+                  deadlineSource: decision.deadlineSource,
+                  deadlineValue: decision.deadlineValue,
+                  memoryReviewDueState: decision.memoryReviewDueState,
+                  learnerOverride: decision.learnerOverride
+                }))
+              } : null,
+              workloadEnvelope: sessionPlan.workloadEnvelope ? {
+                policyVersion: sessionPlan.workloadEnvelope.policyVersion,
+                settings: { ...sessionPlan.workloadEnvelope.settings },
+                readiness: sessionPlan.workloadEnvelope.readiness,
+                capacityTargetBeforeReadinessMs: sessionPlan.workloadEnvelope.capacityTargetBeforeReadinessMs,
+                readinessTargetFactor: sessionPlan.workloadEnvelope.readinessTargetFactor,
+                readinessAdjustedCapacityTargetMs: sessionPlan.workloadEnvelope.readinessAdjustedCapacityTargetMs,
+                hardAvailableMs: sessionPlan.workloadEnvelope.hardAvailableMs,
+                capacityAnchorMs: sessionPlan.workloadEnvelope.capacityAnchorMs,
+                capacityBasis: sessionPlan.workloadEnvelope.capacityBasis,
+                historyDays: sessionPlan.workloadEnvelope.historyDays,
+                hasReliableHistory: sessionPlan.workloadEnvelope.hasReliableHistory,
+                capacityVariabilityRatio: sessionPlan.workloadEnvelope.capacityVariabilityRatio,
+                capacityStabilityFactor: sessionPlan.workloadEnvelope.capacityStabilityFactor,
+                capacityStabilityAdjustmentApplied: sessionPlan.workloadEnvelope.capacityStabilityAdjustmentApplied,
+                essentialDemandMs: sessionPlan.workloadEnvelope.essentialDemandMs,
+                essentialFloorMs: sessionPlan.workloadEnvelope.essentialFloorMs,
+                unmetEssentialMs: sessionPlan.workloadEnvelope.unmetEssentialMs,
+                essentialCandidateIds: [...sessionPlan.workloadEnvelope.essentialCandidateIds],
+                recommendedTargetMs: sessionPlan.workloadEnvelope.recommendedTargetMs,
+                optionalStretchMs: sessionPlan.workloadEnvelope.optionalStretchMs,
+                optionalStretchTargetMs: sessionPlan.workloadEnvelope.optionalStretchTargetMs,
+                optionalStretchAvailable: sessionPlan.workloadEnvelope.optionalStretchAvailable,
+                totalCandidateDemandMs: sessionPlan.workloadEnvelope.totalCandidateDemandMs,
+                remainingUsefulDemandMs: sessionPlan.workloadEnvelope.remainingUsefulDemandMs,
+                unestimatedCandidateCount: sessionPlan.workloadEnvelope.unestimatedCandidateCount,
+                unestimatedEssentialCount: sessionPlan.workloadEnvelope.unestimatedEssentialCount,
+                unestimatedEssentialIds: [...sessionPlan.workloadEnvelope.unestimatedEssentialIds],
+                marginalCapacityFactorAtRecommended: sessionPlan.workloadEnvelope.marginalCapacityFactorAtRecommended,
+                marginalCapacityFactorAtStretch: sessionPlan.workloadEnvelope.marginalCapacityFactorAtStretch,
+                note: sessionPlan.workloadEnvelope.note,
+                reasons: [...sessionPlan.workloadEnvelope.reasons]
+              } : null,
+              candidateCounts: { ...sessionPlan.candidateCounts },
+              futureObligationSummary: {
+                unresolved: (sessionPlan.futureWork || futureWork).unresolved.map((item) => ({ ...item })),
+                satisfiedCount: (sessionPlan.futureWork || futureWork).satisfiedCount,
+                outOfScopeCount: (sessionPlan.futureWork || futureWork).outOfScopeCount
+              },
+              recoveryBreaks: sessionPlan.breaks.map((item) => ({ ...item })),
+              unestimated: sessionPlan.unestimated.map((item) => ({ ...item })),
+              deferred: sessionPlan.deferred.map((item) => ({ ...item }))
+            }
+          },
+          now
+        });
+        saved.push(await saveLearningSession(session));
+      } catch (error) {
+        // The revision manifest is already durable, and earlier session writes
+        // may also have committed. Clear IDs for writes that will never happen,
+        // then reload what actually exists and explain the partial save.
+        state.expectedInitialSessionSaveIds.clear();
+        try {
+          state.sessions = await getAllLearningSessions();
+          state.planRevisions = typeof getAllSchedulerPlanRevisions === "function"
+            ? await getAllSchedulerPlanRevisions()
+            : [...(state.planRevisions || []), revisionManifest];
+          renderSavedSessions();
+          renderReplanNotice();
+        } catch {}
+        const message =
+          "Plan revision #" + revisionManifest.revisionNumber +
+          " was saved, but only " + saved.length + " of " + sessionSaveEntries.length +
+          " Learning Sessions were saved. The plan is incomplete; do not start it. " +
+          "Refresh the Scheduler and rebuild after checking the saved sessions. " +
+          "Session construction/save error: " + String(error?.message || error);
+        setStatus(message, true);
+        throw new Error(message, { cause: error });
+      }
     }
 
+    // Stage 12 — refresh the view from the records that were actually saved.
     state.latestPlan = { ...plan, planId, planRevision: plan.planRevision, savedSessions: saved };
     renderReplanNotice();
     state.sessions = await getAllLearningSessions();
@@ -3742,6 +3952,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       : "No timed sessions were created. Unestimated work and deferrals remain visible." );
   }
 
+  // ---------------------------------------------------------------------------
+  // Planning support: estimate Exam Question durations and export explanations.
+  // ---------------------------------------------------------------------------
   function questionDurationEstimates(subjectId) {
     const allSamples = state.questionAttempts
       .map((attempt) => attempt.timing?.answeringTimeMs)
@@ -3844,6 +4057,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       (sessions.length === 1 ? "." : "s."));
   }
 
+  // ---------------------------------------------------------------------------
+  // Session runner: refresh saved evidence, open activities and record outcomes.
+  // ---------------------------------------------------------------------------
   async function refreshEvidenceAndSessions() {
     const [sessions, memoryEvidence, questionAttempts] = await Promise.all([
       getAllLearningSessions(),
@@ -3860,10 +4076,21 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderRunner();
   }
 
+  // Session selection can overlap during tool re-entry: the context session
+  // may still be loading when the learner chooses another saved session.
+  // Only the most recent selection request may update the visible runner.
+  let sessionSelectionSequence = 0;
+  let explicitSessionSelectionRequested = false;
+
   async function selectSession(id, { start = false } = {}) {
-    let session = await sessionFor(id);
-    if (!session) session = await (deps.getLearningSession?.(id));
+    const selectionSequence = ++sessionSelectionSequence;
+    let session = sessionFor(id);
+    if (!session) {
+      session = await deps.getLearningSession?.(id);
+      if (selectionSequence !== sessionSelectionSequence) return;
+    }
     if (!session) throw new Error("This learning session is no longer available.");
+    if (selectionSequence !== sessionSelectionSequence) return;
     if (session.context?.subjectId) {
       state.selectedSubjectId = session.context.subjectId;
       if (el.subject) el.subject.value = state.selectedSubjectId;
@@ -3872,12 +4099,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (start && session.status === "ready") {
       session = startLearningSession(session);
       await saveLearningSession(session);
+      if (selectionSequence !== sessionSelectionSequence) return;
     } else if (start && session.status === "paused") {
       session = resumeLearningSession(session);
       await saveLearningSession(session);
+      if (selectionSequence !== sessionSelectionSequence) return;
     }
+    if (selectionSequence !== sessionSelectionSequence) return;
     state.currentSessionId = session.id;
-    state.sessions = await getAllLearningSessions();
+    const sessions = await getAllLearningSessions();
+    if (selectionSequence !== sessionSelectionSequence) return;
+    state.sessions = sessions;
     renderSavedSessions();
     renderRunner();
   }
@@ -4065,8 +4297,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         }
         return;
       }
-      if (action === "resume") await selectSession(button.dataset.sessionId, { start: true });
-      if (action === "view") await selectSession(button.dataset.sessionId);
+      if (action === "resume" || action === "view") {
+        // A learner's explicit choice must win over the context session that
+        // is automatically restored when this tool finishes loading.
+        explicitSessionSelectionRequested = true;
+        state.contextSessionApplied = true;
+        await selectSession(button.dataset.sessionId, { start: action === "resume" });
+      }
       if (action === "close-runner") {
         state.currentSessionId = null;
         renderRunner();
@@ -4124,8 +4361,28 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         return;
       }
       if (action === "record-topic-session-complete") await recordCurrentTopicSession();
-      if (action === "record-first-pass") await recordCurrentFirstPass();
-      if (action === "record-repair") await recordCurrentRepair();
+      if (action === "record-first-pass") {
+        if (state.recordingFirstPass) return;
+        state.recordingFirstPass = true;
+        button.disabled = true;
+        try {
+          await recordCurrentFirstPass();
+        } finally {
+          state.recordingFirstPass = false;
+          if (button.isConnected) button.disabled = false;
+        }
+      }
+      if (action === "record-repair") {
+        if (state.recordingRepair) return;
+        state.recordingRepair = true;
+        button.disabled = true;
+        try {
+          await recordCurrentRepair();
+        } finally {
+          state.recordingRepair = false;
+          if (button.isConnected) button.disabled = false;
+        }
+      }
     } catch (error) {
       setStatus(error.message || "Scheduler could not complete that action.", true);
     }
@@ -4294,12 +4551,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   });
 
   document.addEventListener("db-change", handleSchedulerDBChange);
+  window.addEventListener("storage", handleSchedulerStorageChange);
 
   try {
     await loadData();
-    if (context.sessionId) {
+    if (context.sessionId && !explicitSessionSelectionRequested) {
+      state.contextSessionApplied = true;
       await selectSession(context.sessionId);
-    } else {
+    } else if (!context.sessionId) {
       const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
       if (resumable) await selectSession(resumable.id);
       else if (typeof isDemoWorkspaceActive === "function" && isDemoWorkspaceActive() &&
@@ -4321,6 +4580,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   window.__neuronetSchedulerCleanup = () => {
     state.disposed = true;
     document.removeEventListener("db-change", handleSchedulerDBChange);
+    window.removeEventListener("storage", handleSchedulerStorageChange);
     if (typeof unsubscribeTimer === "function") {
       unsubscribeTimer();
       unsubscribeTimer = null;

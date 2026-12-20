@@ -1,4 +1,5 @@
 import { addDays, weekdayOf } from "./commitmentsModel.js";
+import { parseDateOnly } from "./essentialWorkPolicy.js";
 
 export const SCHEDULER_AVAILABILITY_POLICY_VERSION = 1;
 export const MAX_SCHEDULER_AVAILABILITY_WINDOWS = 42;
@@ -12,14 +13,7 @@ function text(value) {
 }
 
 export function isValidSchedulerDateKey(value) {
-  const key = text(value);
-  const match = DATE_KEY.exec(key);
-  if (!match) return false;
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day;
+  return parseDateOnly(text(value)) !== null;
 }
 
 function assertTimeKey(value, field) {
@@ -196,6 +190,13 @@ function localPartsAt(timestamp, timeZone) {
   };
 }
 
+function utcTimestampFromParts(year, month, day, hour = 0, minute = 0, second = 0) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, 0);
+  return date.getTime();
+}
+
 function localPartsEqual(left, right) {
   return left.year === right.year &&
     left.month === right.month &&
@@ -218,14 +219,14 @@ export function resolveSchedulerLocalDateTime(dateKey, timeKey, timeZone) {
   const [year, month, day] = dateKey.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   const desired = { year, month, day, hour, minute, second: 0 };
-  const targetAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const targetAsUtc = utcTimestampFromParts(year, month, day, hour, minute, 0);
   const offsets = new Set();
 
   for (let hours = -36; hours <= 36; hours += 3) {
     const sample = targetAsUtc + hours * 60 * 60 * 1000;
     const parts = localPartsAt(sample, zone);
-    const representedAsUtc = Date.UTC(
-      parts.year, parts.month - 1, parts.day,
+    const representedAsUtc = utcTimestampFromParts(
+      parts.year, parts.month, parts.day,
       parts.hour, parts.minute, parts.second
     );
     offsets.add(representedAsUtc - sample);

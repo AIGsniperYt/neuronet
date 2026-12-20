@@ -11,27 +11,44 @@
 export const ESSENTIAL_WORK_POLICY_VERSION = 2;
 export const HIGH_IMPORTANCE_MINIMUM = 4;
 
-function localDateKey(date) {
+function localDateKey(date, timeZone = null) {
+  if (timeZone) {
+    let parts;
+    try {
+      parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(date);
+    } catch {
+      throw new TypeError("timeZone must be a valid IANA time zone.");
+    }
+    const values = Object.fromEntries(
+      parts.filter((part) => part.type !== "literal")
+        .map((part) => [part.type, part.value])
+    );
+    return values.year + "-" + values.month + "-" + values.day;
+  }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return year + "-" + month + "-" + day;
 }
 
-function parseDateOnly(value) {
+export function parseDateOnly(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
   if (!match) return null;
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return null;
-  }
-  return localDateKey(date);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const timestamp = Date.parse(match[0] + "T00:00:00.000Z");
+  if (!Number.isFinite(timestamp)) return null;
+  return new Date(timestamp).toISOString().slice(0, 10) === match[0] ? match[0] : null;
 }
 
-function dateState(value, now) {
+function dateState(value, now, timeZone = null) {
   if (value == null || value === "") return "unknown";
   let key = null;
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -46,11 +63,11 @@ function dateState(value, now) {
       ? numeric
       : Date.parse(String(value));
     if (Number.isFinite(timestamp) && timestamp >= 0) {
-      key = localDateKey(new Date(timestamp));
+      key = localDateKey(new Date(timestamp), timeZone);
     }
   }
   if (!key) return "unknown";
-  const today = localDateKey(new Date(now));
+  const today = localDateKey(new Date(now), timeZone);
   return key < today ? "overdue" : key === today ? "today" : "upcoming";
 }
 
@@ -61,7 +78,7 @@ function hasConfirmedAssessmentDateEvidence(evidence) {
   return typeof evidence.sourceId === "string" && evidence.sourceId.trim().length > 0;
 }
 
-function readDeadline(candidate, now) {
+function readDeadline(candidate, now, timeZone = null) {
   const assessmentDate = candidate?.assessmentDate;
   if (assessmentDate != null && assessmentDate !== "" &&
       hasConfirmedAssessmentDateEvidence(candidate?.assessmentDateEvidence)) {
@@ -69,7 +86,7 @@ function readDeadline(candidate, now) {
     // values rather than silently shifting them across local timezones.
     const key = typeof assessmentDate === "string" ? parseDateOnly(assessmentDate) : null;
     return {
-      state: key ? dateState(key, now) : "unknown",
+      state: key ? dateState(key, now, timeZone) : "unknown",
       value: key,
       source: "assessmentDate",
       evidence: candidate.assessmentDateEvidence
@@ -81,7 +98,7 @@ function readDeadline(candidate, now) {
   for (const field of ["deadlineAt", "deadlineDate"]) {
     const value = candidate?.[field];
     if (value == null || value === "") continue;
-    return { state: dateState(value, now), value, source: field };
+    return { state: dateState(value, now, timeZone), value, source: field };
   }
   return { state: "unknown", value: null, source: null };
 }
@@ -107,7 +124,7 @@ function readImportance(candidate) {
   return { state: "unknown", value: null };
 }
 
-function readMemoryReviewDue(candidate, now) {
+function readMemoryReviewDue(candidate, now, timeZone = null) {
   if (candidate?.activity !== "memory") {
     return { state: "not-applicable", value: null };
   }
@@ -146,7 +163,7 @@ function readLearnerOverride(candidate) {
   );
 }
 
-export function classifyEssentialWorkCandidate(candidate, { now = Date.now() } = {}) {
+export function classifyEssentialWorkCandidate(candidate, { now = Date.now(), timeZone = null } = {}) {
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
     throw new TypeError("An essential-work candidate must be an object.");
   }
@@ -158,8 +175,8 @@ export function classifyEssentialWorkCandidate(candidate, { now = Date.now() } =
   }
 
   const importance = readImportance(candidate);
-  const deadline = readDeadline(candidate, timestamp);
-  const reviewDue = readMemoryReviewDue(candidate, timestamp);
+  const deadline = readDeadline(candidate, timestamp, timeZone);
+  const reviewDue = readMemoryReviewDue(candidate, timestamp, timeZone);
   const learnerOverride = readLearnerOverride(candidate);
   const carryForward = candidate.futureObligation === true;
   const sourceMarkedEssential = candidate.essential === true;
@@ -247,7 +264,7 @@ export function classifyEssentialWorkCandidate(candidate, { now = Date.now() } =
   };
 }
 
-export function classifyEssentialWorkCandidates(candidates = [], { now = Date.now() } = {}) {
+export function classifyEssentialWorkCandidates(candidates = [], { now = Date.now(), timeZone = null } = {}) {
   if (!Array.isArray(candidates)) {
     throw new TypeError("Essential-work candidates must be an array.");
   }
@@ -262,7 +279,7 @@ export function classifyEssentialWorkCandidates(candidates = [], { now = Date.no
     if (seen.has(id)) throw new TypeError("Duplicate essential-work candidate ID: " + id + ".");
     seen.add(id);
 
-    const decision = classifyEssentialWorkCandidate(candidate, { now });
+    const decision = classifyEssentialWorkCandidate(candidate, { now, timeZone });
     decisions.push(decision);
     const previousInputs = candidate.decisionInputs &&
       typeof candidate.decisionInputs === "object" && !Array.isArray(candidate.decisionInputs)

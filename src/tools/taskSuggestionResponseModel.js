@@ -1,3 +1,5 @@
+import { parseDateOnly } from "./essentialWorkPolicy.js";
+
 const RESPONSE_TYPES = new Set(["opened", "deferred", "dismissed"]);
 
 function text(value) {
@@ -5,13 +7,7 @@ function text(value) {
 }
 
 export function isValidTaskDateKey(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(value));
-  if (!match) return false;
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day;
+  return parseDateOnly(text(value)) !== null;
 }
 
 /**
@@ -102,10 +98,9 @@ export function appendTaskSuggestionResponseEvent(events, event) {
 
 function dateKeyDistance(fromKey, toKey) {
   if (!isValidTaskDateKey(fromKey) || !isValidTaskDateKey(toKey)) return null;
-  const [fromYear, fromMonth, fromDay] = fromKey.split("-").map(Number);
-  const [toYear, toMonth, toDay] = toKey.split("-").map(Number);
-  const fromUtc = Date.UTC(fromYear, fromMonth - 1, fromDay);
-  const toUtc = Date.UTC(toYear, toMonth - 1, toDay);
+  const fromUtc = Date.parse(fromKey + "T00:00:00.000Z");
+  const toUtc = Date.parse(toKey + "T00:00:00.000Z");
+  if (!Number.isFinite(fromUtc) || !Number.isFinite(toUtc)) return null;
   return Math.round((toUtc - fromUtc) / 86_400_000);
 }
 

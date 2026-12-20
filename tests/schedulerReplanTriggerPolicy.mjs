@@ -149,6 +149,8 @@ export async function run() {
       ["topics", "bulk-upsert-topic"],
       ["topicRevisionEvents", "bulk-upsert-topic-revision-event"],
       ["learnerProfiles", "upsert-learner-profile"],
+      ["memoryEtaHistory", "upsert"],
+      ["schedulerPolicy", "upsert"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],
       ["heaps", "upsert-heap"],
@@ -158,14 +160,19 @@ export async function run() {
       ["cards", "upsert-card"],
       ["nodes", "upsert"],
       ["quotes", "upsert-quote"],
-      ["cues", "upsert-cue"],
-      ["timerHistory", "upsert"]
+      ["cues", "upsert-cue"]
     ];
     for (const [store, type] of cases) {
       const trigger = classifySchedulerReplanTrigger({ store, type }, { now: 900 });
       assert.ok(trigger, store + " must create a reasoned trigger");
       assert.ok(trigger.reason.length > 0, store + " must have a readable reason");
     }
+  });
+
+  check("Timer history does not trigger replanning because it does not affect the plan", () => {
+    assert.equal(classifySchedulerReplanTrigger({
+      store: "timerHistory", type: "upsert"
+    }, { now: 900 }), null);
   });
 
   check("remote pull and snapshot notifications request a source reload only when records changed", () => {

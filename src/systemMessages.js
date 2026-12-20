@@ -434,8 +434,7 @@ export function createSystemMessages({
 
   function scheduleExpiry(entry) {
     clearTimer(entry);
-    entry.expiresAt = now() + entry.message.ttlMs;
-    entry.timer = setTimeout(() => {
+      entry.timer = setTimeout(() => {
       removeVisible(entry.message.id, { remember: false });
     }, entry.message.ttlMs);
   }
@@ -471,11 +470,11 @@ export function createSystemMessages({
         // Re-publishing a stable message ID updates its copy, action and
         // expiry rather than silently retaining the stale visible instance.
         if (existingEntry) clearTimer(existingEntry);
-        nextEntries.push({ message: selected, timer: null, expiresAt: 0 });
+        nextEntries.push({ message: selected, timer: null });
       } else if (existingEntry) {
         nextEntries.push(existingEntry);
       } else {
-        nextEntries.push({ message: selected, timer: null, expiresAt: 0 });
+        nextEntries.push({ message: selected, timer: null });
       }
     }
     for (const entry of visible) {
