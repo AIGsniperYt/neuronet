@@ -4,7 +4,6 @@ import { buildTopicStudySessions, TOPIC_SESSION_PLANNING_POLICY_VERSION } from "
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
-  DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
   MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
 } from "./memoryCandidatePolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
@@ -2813,7 +2812,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
       memoryRetentionCalibrationStates: state.retentionCalibrationStates,
-      memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
       todoTasks: sourceSnapshot.todo.tasks || [],
       commitmentOccurrences: sourceSnapshot.commitments.occurrences || [],
       todayKey,
