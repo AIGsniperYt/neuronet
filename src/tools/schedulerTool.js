@@ -8,7 +8,7 @@ import {
   MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION
 } from "./memoryCandidatePolicy.js";
 import { estimateQuestionDurationMs, estimateMemoryActivityDurations } from "./attemptTimingPolicy.js";
-import { estimateCardsMs } from "./sessionEta.js";
+import { estimateCardsMs, hasObservedCardPace } from "./sessionEta.js";
 import {
   getRetentionCalibrationState,
   rebuildRetentionCalibrationStates
@@ -2659,9 +2659,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ? estimateCardsMs({ cards: 1, records: state.etaHistory || [] })
         : memoryDurationEstimates[obligation.targetId] ?? null;
       const durationSource = card
-        ? ((state.etaHistory || []).some((entry) =>
-            Number(entry?.actualMs) > 0 && Number(entry?.graded ?? entry?.cards ?? 0) > 0
-          ) ? "observed-session-pace" : "default-card-prior")
+        ? (hasObservedCardPace(state.etaHistory || [])
+          ? "observed-session-pace"
+          : "default-card-prior")
         : estimatedDurationMs == null ? "unavailable" : "repeated-exact-item-history";
       memoryCandidates.push({
         id: obligation.targetId,
