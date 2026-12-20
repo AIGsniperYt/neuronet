@@ -1988,36 +1988,48 @@ async function isOnDemoData(current = {}) {
 }
 
 async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
-  // Optional diagnostic hook used by the browser acceptance test only.
+  // Optional diagnostics used by the browser acceptance test only.
   window.__neuronetTestHooks?.onWorkspaceWipe?.({
     clearDeviceTimerData: Boolean(clearDeviceTimerData),
     timerStoreMatchesGlobal: timerStore === window.__neuronetTimerStore,
     hasClearMethod: typeof timerStore?.clearData === "function"
   });
-  await clearNodes();
-  await clearQuotes();
-  await clearCues();
-  await clearCards();
-  await clearTags();
-  await clearHeaps();
-  await clearDecks();
-  await clearSubjects();
-  await clearTasks();
-  await clearCommitments();
-  await clearTopicData();
-  await clearLearningEvidence();
-  await clearLearnerProfiles();
-  await clearLearningSessions();
-  await clearExamQuestionData();
-  await clearSchedulerPlanRevisions();
-  await clearAssessments();
-  await clearErrorLogEntries();
+  const clearStep = async (name, operation) => {
+    try {
+      await operation();
+      window.__neuronetTestHooks?.onWorkspaceWipeStep?.(name);
+    } catch (error) {
+      window.__neuronetTestHooks?.onWorkspaceWipeStepError?.({
+        name,
+        message: String(error?.message || error)
+      });
+      throw error;
+    }
+  };
+  await clearStep("nodes", clearNodes);
+  await clearStep("quotes", clearQuotes);
+  await clearStep("cues", clearCues);
+  await clearStep("cards", clearCards);
+  await clearStep("tags", clearTags);
+  await clearStep("heaps", clearHeaps);
+  await clearStep("decks", clearDecks);
+  await clearStep("subjects", clearSubjects);
+  await clearStep("tasks", clearTasks);
+  await clearStep("commitments", clearCommitments);
+  await clearStep("topics", clearTopicData);
+  await clearStep("learningEvidence", clearLearningEvidence);
+  await clearStep("learnerProfiles", clearLearnerProfiles);
+  await clearStep("learningSessions", clearLearningSessions);
+  await clearStep("examQuestions", clearExamQuestionData);
+  await clearStep("schedulerPlanRevisions", clearSchedulerPlanRevisions);
+  await clearStep("assessments", clearAssessments);
+  await clearStep("errorLog", clearErrorLogEntries);
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
-  await clearJournals();
+  await clearStep("journals", clearJournals);
   // Activity history is local-only and supports workspace activity summaries;
   // it must not survive deletion of the workspace that owns those events.
-  await clearActivityEvents();
+  await clearStep("activityEvents", clearActivityEvents);
   // Timer state/history is device-wide localStorage, not workspace data.
   // Preserve it when removing only the re-importable demo dataset.
   window.__neuronetTestHooks?.onBeforeTimerClear?.({
