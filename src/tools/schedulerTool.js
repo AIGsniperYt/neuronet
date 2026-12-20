@@ -3823,8 +3823,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         saved.push(await saveLearningSession(session));
       } catch (error) {
         // The revision manifest is already durable, and earlier session writes
-        // may also have committed. Reload what actually exists and explain the
-        // partial save instead of leaving the screen to imply nothing changed.
+        // may also have committed. Clear IDs for writes that will never happen,
+        // then reload what actually exists and explain the partial save.
+        state.expectedInitialSessionSaveIds.clear();
         try {
           state.sessions = await getAllLearningSessions();
           state.planRevisions = typeof getAllSchedulerPlanRevisions === "function"
