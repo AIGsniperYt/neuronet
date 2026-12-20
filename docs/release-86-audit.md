@@ -1173,3 +1173,14 @@ This pass checks the feature claims against actual production call paths, rather
 - These are not automatically bugs: they may be deliberate scope boundaries. They are, however, important distinctions between “considered by the Scheduler” and “given a place in the timetable”. The algorithm map now states them directly and records the product decisions that remain open.
 - Also documented the actual mixed ranking sequence: within-activity percentile ranks, +0.08 Exam preference, +0.18 carried-forward preference, diminishing Topic coverage for discretionary candidates, essential-first allocation and finite session packing. The numerical preferences are explicit but not yet proven optimal.
 - No behaviour change in this batch. No extra tests added: this is a feature-truth and product-design finding.
+
+
+## Batch BR — Timer history caused false Scheduler replans and unnecessary full source reloads (2026-12-20)
+
+- **Contradiction:** the source adapter summary explicitly described Timer as secondary context with `affectsScheduling: false`, but Timer history was still included in Scheduler source watermarks and had a replan-trigger reason.
+- **Observed path:** Timer finish/change/sync events called `refreshReplanAfterExternalSourceRefresh`, which reloaded every Scheduler source. The subsequent watermark comparison treated changed Timer history as a reason to hide the current plan and offer a rebuild, despite Timer history not affecting the workload target, candidate ranking or placement.
+- **Why this was wrong:** a source change should stale a plan only when that source can change the plan's decisions. Timer history is not currently such a source. It is device-wide secondary context, so the old behaviour could prompt needless rebuilds and reload unrelated records after an ordinary Timer session.
+- **Repair:** removed `timerHistory` from the source-watermark categories and removed its replan reason. The Timer event handler now updates only `state.timerHistory` when the normalized history actually changes; it no longer reloads all Scheduler sources or marks the plan stale.
+- **Coverage:** added a source-watermark assertion that Timer history is excluded and a replan-policy assertion that Timer writes do not produce a trigger. The existing event handler change is covered by the same source boundary but still needs browser-level verification.
+- **Product boundary:** Timer remains visible as secondary source context in a newly built plan. It is not treated as learning-time capacity evidence or a reason to rebuild an existing plan.
+- **Verification:** tests are authored and registered; no exact-head workflow result yet.
