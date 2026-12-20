@@ -1681,3 +1681,10 @@ The remaining failure was in `scheduler_source_watermark.py`, not the live Sched
 A follow-up trace resolved the apparent inconsistency between two context-only sources. Mindmap associations do not affect candidate eligibility or placement, but their summary is shown in the plan summary and copied into the immutable revision's day-plan record. Replanning after a Mindmap change refreshes that recorded, user-visible context without mutating the prior revision. The source fingerprint is therefore retained as provenance, not treated as a scheduling factor.
 
 Timer history is different: it is device-wide secondary context, refreshed in the Scheduler's in-memory value for future plan builds and deliberately excluded from revision watermarks. The current revision retains the source summary captured when it was created; a Timer update neither mutates that history nor creates a new plan revision. The browser test verifies that behaviour.
+
+
+### Timer deletion diagnosis corrected after instrumentation (20 December 2026)
+
+The first full browser run after the `clearData()` hardening still failed. New instrumentation proves the problem is earlier than storage persistence: the browser test successfully wrapped the active global Timer store's `clearData` method, but the marker was absent after full deletion. The stored history and state keys also remained unchanged. Therefore the full-delete path did **not** call that global store's `clearData()` method in this run; the storage-removal implementation itself has not yet been exercised by the failing scenario.
+
+The previous note's storage-write explanation was a plausible risk in the old implementation, not the confirmed root cause. Do not treat the hardening as the fix for this browser failure. The latest test also instruments `Storage.prototype.removeItem` to distinguish whether a different Timer store instance is being cleared. Next step is to trace why `wipeDatabase({ clearDeviceTimerData: true })` does not reach the active Timer store in the browser, then repair the actual call path and verify both markers.
