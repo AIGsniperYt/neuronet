@@ -62,6 +62,19 @@ export async function run() {
     ]), /unique IDs/);
   });
 
+  check("date validation and cooldown arithmetic preserve early ISO years", () => {
+    const early = response("opened", {
+      localDate: "0099-12-31",
+      at: Date.parse("2026-12-16T12:00:00Z")
+    });
+    const task = { schedulerSuggestionEvents: [early], checklist: [] };
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "0100-01-01"), true);
+    assert.equal(isTaskSuggestionSuppressedOnDate(task, "0100-01-02"), false);
+    assert.throws(() => normalizeTaskSuggestionResponseEvents([
+      response("opened", { localDate: "0099-02-29" })
+    ]), /valid local date/);
+  });
+
   check("opened responses cool down for two days unless checklist progress occurs", () => {
     const events = [response("opened")];
     const task = { schedulerSuggestionEvents: events, checklist: [{ id: "step-a", done: false }] };
