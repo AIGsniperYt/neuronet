@@ -7,7 +7,6 @@ const EXACT_COLLECTIONS = Object.freeze([
   "heaps",
   "decks",
   "subjects",
-  "tasks",
   "commitments",
   "journals",
   "learnerProfiles",
