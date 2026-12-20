@@ -3067,9 +3067,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
     );
-    // A saved session is a reservation even when its work has no clock-time
-    // slot. This includes minute-based Topic sessions when clock availability
-    // has not been declared.
+    // Memory and Exam sessions can remain usable as unslotted work when
+    // clock availability is unknown. Topic revisions stay in the unscheduled
+    // list until a real permitted slot exists, avoiding stranded reservations.
     const todayAssignedItemIds = todaySessionsToSave.flatMap((session) =>
       session.items.map((item) => String(item.id))
     );
