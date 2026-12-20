@@ -248,6 +248,22 @@ It must **not** use the number entered for today. Before the repair, the future 
 
 This is a real behaviour correction, not a refactor for appearance. It restores the meaning already stated by the UI and the Scheduler's own future-planning design. Exact-head browser verification remains pending; the audit must not describe it as tested until CI or a suitable integration run confirms it.
 
+## Important correction: deadline urgency must use the Scheduler's chosen time zone
+
+The Scheduler lets the learner choose the time zone used for availability and the planning calendar. The same local date must be used when deciding whether a deadline is today, overdue or upcoming.
+
+Before the repair, the essential-work rules converted timestamps into dates using the browser computer's local time zone. If the Scheduler was configured to use another time zone, a deadline near midnight could be classified differently from the date shown in the Scheduler. That could promote an item into the essential workload floor too early, or fail to promote it when it was actually due.
+
+The rule is now:
+
+```text
+deadline date = calendar date of deadline timestamp in Scheduler time zone
+today date = calendar date of current time in Scheduler time zone
+compare those two dates
+```
+
+The Scheduler passes its configured time zone into both today's and future-day workload planning. Other callers can omit the option and retain their existing local-time behaviour.
+
 ## Important unresolved issue: saving a plan can stop halfway
 
 A plan revision and its Learning Sessions are currently saved in separate steps:
