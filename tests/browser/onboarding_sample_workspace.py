@@ -113,8 +113,51 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         """async () => (await (await import("/src/db.js")).getPinnedTools()).length"""
     )
     assert guest_pins == 0, guest_pins
+
+    # Demo deletion is workspace-scoped; the Timer's focus history is
+    # device-wide localStorage and must survive removing only demo records.
+    await guest_page.locator("#sidebarProfile").click()
+    await guest_page.locator("#importDemoBtn").click()
+    await guest_page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllNodes()).length > 0
+            && (await db.getAllCards()).length > 0;
+        }""",
+        timeout=45_000,
+    )
+    timer_history = await guest_page.evaluate(
+        """() => {
+          const dateKey = new Date().toISOString().slice(0, 10);
+          const history = { days: { [dateKey]: { sessions: 2, ms: 600000 } } };
+          localStorage.setItem("nn-timer-history-v1", JSON.stringify(history));
+          window.__neuronetTimerStore.sync();
+          return { dateKey, history: window.__neuronetTimerStore.getHistory() };
+        }"""
+    )
+    assert timer_history["history"]["days"][timer_history["dateKey"]]["sessions"] == 2
+    await guest_page.locator("#sidebarProfile").click()
+    await guest_page.locator("#deleteDataBtn").click()
+    await guest_page.wait_for_function(
+        "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
+        timeout=10_000,
+    )
+    await guest_page.locator("#nnDialogActions button:last-child").click()
+    await guest_page.wait_for_function(
+        """async () => {
+          const db = await import("/src/db.js");
+          return (await db.getAllNodes()).length === 0
+            && (await db.getAllCards()).length === 0
+            && (await db.getAllTopics()).length === 0;
+        }""",
+        timeout=45_000,
+    )
+    preserved_timer = await guest_page.evaluate(
+        """() => window.__neuronetTimerStore.getHistory()"""
+    )
+    assert preserved_timer == timer_history["history"], preserved_timer
     await guest_context.close()
-    print("PASS: fresh guest receives optional onboarding and can skip without changing pins")
+    print("PASS: fresh guest onboarding works and demo deletion preserves device-wide Timer history")
 
     # Existing local data must not be interrupted by first-use onboarding.
     local_context = await browser.new_context()
