@@ -1639,3 +1639,5 @@ The logic now shares `hasObservedCardPace` from `sessionEta.js`, so the provenan
 
 
 The same mismatch existed in `projectMemoryEtaRecord`: its effective per-card duration used the graded-to-card fallback, but its `hasObservedPace` flag used nullish coalescing. That flag now derives from the same finite positive per-card sample used for the projected duration. A watermark regression test proves that `graded: 0, cards: 6` and `graded: 6, cards: 6` produce the same effective pace fingerprint.
+
+The carried-forward Memory-obligation path in `schedulerTool.js` had a third copy of the old nullish-coalescing check. It now uses `hasObservedCardPace` too, so ordinary candidates, requeued obligations and the source watermark agree on the same valid pace samples.
