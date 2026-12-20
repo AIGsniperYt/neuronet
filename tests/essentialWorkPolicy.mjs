@@ -371,6 +371,47 @@ export async function run() {
     assert.deepEqual(plan.workloadEnvelope.unestimatedEssentialIds, ["memory:essential-unestimated"]);
   });
 
+  check("deadline urgency uses the Scheduler's configured time zone rather than the browser's zone", () => {
+    const boundaryNow = Date.parse("2026-12-20T00:30:00Z");
+    const deadlineAt = Date.parse("2026-12-20T08:00:00Z");
+    const candidate = {
+      id: "timezone-boundary-assessment",
+      importance: 5,
+      deadlineAt
+    };
+    const utc = classifyEssentialWorkCandidate(candidate, {
+      now: boundaryNow,
+      timeZone: "UTC"
+    });
+    const losAngeles = classifyEssentialWorkCandidate(candidate, {
+      now: boundaryNow,
+      timeZone: "America/Los_Angeles"
+    });
+    assert.equal(utc.deadlineState, "today");
+    assert.equal(utc.essential, true);
+    assert.equal(losAngeles.deadlineState, "upcoming");
+    assert.equal(losAngeles.essential, false);
+  });
+
+  check("mixed workload planning passes its explicit time zone into essential classification", () => {
+    const boundaryNow = Date.parse("2026-12-20T00:30:00Z");
+    const plan = buildMixedLearningSessionPlan({
+      memoryCandidates: [{
+        id: "timezone-boundary-memory",
+        kind: "flashcard",
+        estimatedDurationMs: minute,
+        importance: 5,
+        deadlineAt: Date.parse("2026-12-20T08:00:00Z")
+      }],
+      selfReportedAvailableMs: 10 * minute,
+      sessionTargetMs: 5 * minute,
+      now: boundaryNow,
+      timeZone: "America/Los_Angeles"
+    });
+    assert.equal(plan.essentialWorkPolicy.decisions[0].deadlineState, "upcoming");
+    assert.equal(plan.essentialWorkPolicy.decisions[0].essential, false);
+  });
+
   console.log("\nEssential work policy tests: " + passed + " passed, " + failed + " failed.");
   return { passed, failed };
 }
