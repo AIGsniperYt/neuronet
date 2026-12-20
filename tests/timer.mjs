@@ -308,6 +308,24 @@ export async function run() {
   eq("clearData keeps device preferences", autoStore.getSettings().autoStart, true);
   autoStore.dispose();
 
+  const failingStorage = memoryStorage();
+  failingStorage.setItem(TIMER_HISTORY_KEY, JSON.stringify({
+    days: { "2026-12-20": { sessions: 1, ms: 60_000 } }
+  }));
+  const failingStore = createTimerStore({ storage: failingStorage, now: () => start });
+  failingStorage.removeItem = () => { throw new Error("storage denied"); };
+  let clearFailure = null;
+  try {
+    failingStore.clearData();
+  } catch (error) {
+    clearFailure = error;
+  }
+  check("clearData surfaces persistent deletion failures", /could not be cleared/.test(clearFailure?.message || ""));
+  eq("clearData preserves in-memory history when persistent deletion fails", failingStore.getHistory(), {
+    days: { "2026-12-20": { sessions: 1, ms: 60_000 } }
+  });
+  failingStore.dispose();
+
   clock = start;
   const swStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000 });
   swStore.updateSettings({ size: "large" });
