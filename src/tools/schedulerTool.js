@@ -3143,38 +3143,29 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         now: dayNow,
         timeZone: availabilitySnapshot.timeZone
       });
-      const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+      // Use the same Topic allocation stage as today, but give it this
+      // future date's own availability and workload target.
+      const dayTopicRevisionStage = buildTopicRevisionStage({
+        topics: state.topics,
+        revisionEvents: state.topicRevisionEvents,
+        selectedSubject: subject,
+        activityMode,
         now: dayNow,
-        limit: state.topics.length,
-        subjectIds: [subject.id],
+        todayDateKey: day.dateKey,
+        availableMs: dayAvailableMs,
+        selectedWorkloadTargetMs: dayPlan.selectedWorkloadTargetMs,
+        dailyStudyBudgetMs: dayPlan.dailyStudyBudgetMs,
+        primaryWorkloadMs: dayPlan.estimatedStudyMs,
+        reservedIds: excluded,
+        sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
+        existingSessions: dayPlan.sessions,
         assessments: state.assessments,
         memoryEvidence: state.memoryEvidence,
-        examEvidence: state.questionAttempts,
-        todayDateKey: day.dateKey
-      }) : [];
-      // The entered minute value is explicitly today's availability. Future
-      // dates use their own declared availability and independently computed
-      // workload target; today's value must not cap another day's Topic work.
-      const selectedDayTarget = dayPlan.selectedWorkloadTargetMs;
-      const dailyDayBudget = dayPlan.dailyStudyBudgetMs;
-      const dayTopicWorkloadTargetMs = selectedDayTarget != null && selectedDayTarget !== "" &&
-          Number.isFinite(Number(selectedDayTarget))
-        ? Math.max(0, Number(selectedDayTarget))
-        : dailyDayBudget != null && dailyDayBudget !== "" &&
-            Number.isFinite(Number(dailyDayBudget))
-          ? Math.max(0, Number(dailyDayBudget))
-          : dayAvailableMs;
-      const dayTopicBudgetMs = Math.max(0,
-        Math.min(dayAvailableMs, dayTopicWorkloadTargetMs) -
-        Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
-      );
-      const dayTopicSessionPlan = buildTopicStudySessions({
-        recommendations: dayTopicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
-        existingItemIds: [...excluded],
-        availableMs: dayTopicBudgetMs,
-        sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
-        startSessionIndex: Math.max(0, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
+        examEvidence: state.questionAttempts
       });
+      const dayTopicRecommendations = dayTopicRevisionStage.recommendations;
+      const dayTopicBudgetMs = dayTopicRevisionStage.budgetMs;
+      const dayTopicSessionPlan = dayTopicRevisionStage.sessionPlan;
       dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
       dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
       dayPlan.candidateCounts = {
