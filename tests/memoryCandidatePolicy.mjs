@@ -369,6 +369,20 @@ export async function run() {
   });
 
   console.log("\nMemory candidate policy tests: " + passed + " passed, " + failed + " failed.");
+  check("duration provenance matches legacy zero-graded Card pace samples", () => {
+    const result = buildMemoryReviewCandidates({
+      cards: [{
+        id: "legacy-zero-graded-pace",
+        priority: 2,
+        meta: { nextReview: now - day, U: 0.4, S: 5, D: 2, reviewCount: 1 }
+      }],
+      now,
+      etaHistory: [{ actualMs: 60000, graded: 0, cards: 6 }]
+    });
+    assert.equal(result.candidates[0].estimatedDurationMs, 10000);
+    assert.equal(result.candidates[0].durationSource, "observed-session-pace");
+  });
+
   return { passed, failed };
 }
 
