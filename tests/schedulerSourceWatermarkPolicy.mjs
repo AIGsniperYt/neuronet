@@ -269,6 +269,22 @@ export async function run() {
     ]);
   });
 
+  check("Memory Card pace watermark tracks only the effective fallback duration inputs", () => {
+    const create = (records) => createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { memoryEtaHistory: records }
+    });
+    const first = create([{ actualMs: 60_000, graded: 6, cards: 6, predictedMs: 55_000 }]);
+    const changedPredictionOnly = create([{ actualMs: 60_000, graded: 6, cards: 6, predictedMs: 50_000 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(first, changedPredictionOnly), []);
+
+    const changedPace = create([{ actualMs: 120_000, graded: 6, cards: 6 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(first, changedPace), [
+      { store: "memoryEtaHistory", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+    assert.equal(JSON.stringify(first).includes("predictedMs"), false);
+  });
+
   check("metadata edits, additions, removals and deadline changes are detected by source", () => {
     const previous = createSchedulerSourceWatermarks({
       subjectId: "biology",
