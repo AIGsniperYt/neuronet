@@ -14,8 +14,23 @@ function check(name, fn) {
 
 export async function run() {
   check("Topic metadata and revision history are included in source watermarks", () => {
-    assert.equal(SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, 5);
+    assert.equal(SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, 6);
   });
+  check("older source fingerprint versions request one safe rebuild instead of failing comparison", () => {
+    const previous = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { cards: [{ id: "card-a", nextReview: 100 }] }
+    });
+    previous.policyVersion = 5;
+    const current = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { cards: [{ id: "card-a", nextReview: 100 }] }
+    });
+    assert.deepEqual(compareSchedulerSourceWatermarks(previous, current), [
+      { store: "schedulerPolicy", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+  });
+
   check("non-scheduling Timer history is excluded from plan source watermarks", () => {
     const snapshot = createSchedulerSourceWatermarks({
       subjectId: "biology",
