@@ -662,6 +662,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderTopicPanel() {
+    const topicTimeZone = state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone;
+    const topicDateFormatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: topicTimeZone,
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
     if (el.topicRecommendations) {
       const recommendations = recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
         now: Date.now(),
@@ -669,10 +676,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         assessments: state.assessments,
         memoryEvidence: state.memoryEvidence,
         examEvidence: state.questionAttempts,
-        todayDateKey: schedulerLocalDateKeyAt(
-          Date.now(),
-          state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone
-        )
+        todayDateKey: schedulerLocalDateKeyAt(Date.now(), topicTimeZone)
       });
       el.topicRecommendations.innerHTML = recommendations.length
         ? recommendations.map((item) => {
@@ -703,11 +707,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
     el.topicList.innerHTML = subjectTopics.length ? subjectTopics.map((topic) => {
       const latest = latestByTopic.get(topic.id);
-      const last = latest ? new Date(Number(latest.occurredAt)).toLocaleDateString() : "Not recorded yet";
+      const last = latest ? topicDateFormatter.format(new Date(Number(latest.occurredAt))) : "Not recorded yet";
       const topicEvents = state.topicRevisionEvents.filter((event) => event.topicId === topic.id);
       const count = topicEvents.length;
       const days = new Set(topicEvents.map((event) =>
-        new Date(Number(event.occurredAt)).toLocaleDateString()
+        schedulerLocalDateKeyAt(Number(event.occurredAt), topicTimeZone)
       )).size;
       const evidence = topicEvidenceById.get(topic.id);
       const evidenceParts = [];
@@ -1934,9 +1938,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .slice(0, 4);
     if (revisionHistory.length) {
       const revisionRows = revisionHistory.map((revision) => {
-        const when = new Date(revision.createdAt).toLocaleString("en-GB", {
+        const when = new Intl.DateTimeFormat("en-GB", {
+          timeZone: revision.timeZone || plan.availabilitySnapshot?.timeZone || defaultSchedulerAvailability().timeZone,
           day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
-        });
+        }).format(new Date(revision.createdAt));
         const sessionCount = revision.sessions?.length || 0;
         const deferredCount = revision.deferred?.length || 0;
         const unestimatedCount = revision.unestimated?.length || 0;
@@ -2275,6 +2280,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
   function renderRetentionHistory(session) {
+    const timeZone = session.context?.planning?.sessionPlacement?.timeZone ||
+      session.context?.planning?.availabilitySummary?.timeZone ||
+      state.schedulerAvailability?.timeZone ||
+      defaultSchedulerAvailability().timeZone;
+    const scheduledDateTime = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
     const records = (session.events || [])
       .filter((event) =>
         event.type === "first-pass-outcome-recorded" &&
@@ -2290,7 +2307,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const forecastText = prediction
         ? prediction.available
           ? "Forecast " + (Number(prediction.predictedRecallProbability) * 100).toFixed(1) +
-            "% at " + new Date(Number(prediction.scheduledFor)).toLocaleString() +
+            "% at " + scheduledDateTime.format(new Date(Number(prediction.scheduledFor))) +
             " · interval multiplier ×" + Number(prediction.intervalMultiplier || 1).toFixed(3) +
             " · half-life " + escapeHtml(durationLabel(prediction.halfLifeMs)) +
             " · " + escapeHtml(prediction.fitScope || "unscoped fit") +
