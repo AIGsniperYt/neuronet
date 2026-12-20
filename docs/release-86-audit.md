@@ -1629,3 +1629,10 @@ The caller search is now complete across first-party source and tests:
 The only references to `placeSchedulerSessionsAcrossHorizon` were its own definition and its dedicated tests in `tests/schedulerSessionPlacementPolicy.mjs`. The live `schedulerTool.js` calls only `placeSchedulerSessionsInAvailability`; the horizon planner rebuilds each future date independently from its own availability, workload and eligible candidates. The old export represented a superseded model that placed today's sessions across later dates using today's capacity as a provisional future-day ceiling.
 
 **Removed:** the 8,230-character production function plus its stale JSDoc comment, and 8,303 characters of tests for that obsolete model. The eight tests for live single-day placement remain. Future-day planning continues to be tested by `schedulerHorizonPlanningPolicy` and `schedulerHorizonScenarioMatrix`. This cut is supported by a complete first-party caller search, not an assumption based on the function's name.
+
+
+## Card pace provenance mismatch corrected (20 December 2026)
+
+`estimateCardsMs` already treated a history row as valid when `actualMs > 0` and the count was positive, using `graded` when positive and otherwise falling back to `cards`. The Scheduler's separate `durationSource` label used nullish coalescing, so a legacy row with `graded: 0` and `cards: 6` affected the actual estimate but was labelled `default-card-prior`.
+
+The logic now shares `hasObservedCardPace` from `sessionEta.js`, so the provenance label uses the exact same sample-validity rule as the estimator. Added both helper-level and Memory-candidate regression tests. No priority, duration formula or SRS behaviour changed; this corrects the explanation of which duration source was used.
