@@ -216,6 +216,38 @@ The large `src/tools/schedulerTool.js` currently combines UI lifecycle, state lo
 - **Reservations must prevent duplicate allocation across sessions and horizon days.**
 - **Timer history currently has a device-wide scope and is not a direct workload-capacity input.** Do not silently reinterpret it as workspace-local evidence or productive capacity.
 
+## Important correction: today's time limit is not a future-day limit
+
+The form label in `tools/scheduler.html` is **“Time available today (minutes)”**. It is not a repeating daily limit. Each later date has its own confirmed availability windows and its own workload calculation.
+
+The current-day calculation is therefore:
+
+```text
+today capacity =
+  min(minutes the learner says are available today,
+      today's confirmed free time)
+
+today Topic budget =
+  remaining part of today's selected workload target
+```
+
+A future date must instead use:
+
+```text
+future-day capacity = that date's confirmed free time
+
+future-day Topic budget =
+  max(0,
+      min(future-day capacity, future-day selected workload target)
+      - future-day Memory/Exam workload already planned)
+```
+
+It must **not** use the number entered for today. Before the repair, the future Topic budget also took the minimum with `availableMinutes` from today's form. For example, entering 30 minutes for today silently limited Topic revision on a later date to 30 minutes even if that later date had a confirmed 90-minute window and its own workload target was higher. Memory and Exam planning on that future date already used its own capacity, so the extra cap affected Topic revision alone and made the combined plan inconsistent.
+
+**Repair made on the audit branch:** removed today's `availableMinutes` from the future Topic budget. The future budget now uses that day's hard availability and that day's selected workload target (falling back to its daily budget, then its hard availability). This does not change today's limit or future Memory/Exam planning.
+
+This is a real behaviour correction, not a refactor for appearance. It restores the meaning already stated by the UI and the Scheduler's own future-planning design. Exact-head browser verification remains pending; the audit must not describe it as tested until CI or a suitable integration run confirms it.
+
 ## Questions to resolve before optimisation
 
 1. **Capacity model:** Does the current workload envelope use the evidence it claims to use, and are its estimates calibrated against observed outcomes? Compare the policy's inputs and outputs with real learner histories before changing weights.
