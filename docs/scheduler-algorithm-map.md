@@ -315,7 +315,7 @@ today date = calendar date of current time in Scheduler time zone
 compare those two dates
 ```
 
-The Topic recommendation panel now uses that same configured local date when calculating assessment urgency, so its displayed recommendations do not disagree with the plan just because the browser uses another time zone. Topic revision history, saved revision timestamps, retention forecast dates and the default availability weekday now follow the same selected time zone as well.  The Scheduler passes its configured time zone into both today's and future-day workload planning. Other callers can omit the option and retain their existing local-time behaviour.
+The Topic recommendation panel now uses that same configured local date when calculating assessment urgency, so its displayed recommendations do not disagree with the plan just because the browser uses another time zone. Topic revision history, saved revision timestamps, retention forecast dates and the default availability weekday now follow the same selected time zone as well. Calendar labels use the date key as an already-resolved local date; they must not convert it through the selected zone a second time, which would shift dates in UTC+13 and UTC+14.   The Scheduler passes its configured time zone into both today's and future-day workload planning. Other callers can omit the option and retain their existing local-time behaviour.
 
 ## Important correction: an Exam Question obligation belongs to a question version
 
