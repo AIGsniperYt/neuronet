@@ -149,6 +149,7 @@ export async function run() {
       ["topics", "bulk-upsert-topic"],
       ["topicRevisionEvents", "bulk-upsert-topic-revision-event"],
       ["learnerProfiles", "upsert-learner-profile"],
+      ["memoryEtaHistory", "upsert"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],
       ["heaps", "upsert-heap"],
