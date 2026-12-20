@@ -1281,7 +1281,7 @@ The exported `placeSchedulerSessionsAcrossHorizon` function in `schedulerSession
 - `schedulerTool.js` imports and calls only `placeSchedulerSessionsInAvailability`;
 - `schedulerHorizonPlanningPolicy.js` builds future dates independently and does not call the across-horizon export;
 - the mixed planner and Exam data scheduler do not reference it;
-- a source scan found no reference outside its own module across 80 of 85 `src/**/*.js` / `.mjs` files. The remaining five files were not fetched because the GitHub tool-call limit was reached, so this is strong evidence, not yet an exhaustive proof.
+- a source scan found no reference outside its own module across the first 80 of 113 `src/**/*.js` / `.mjs` files, plus targeted inspection of the live Scheduler modules. The remaining source files were not all fetched, so this is strong evidence, not an exhaustive proof.
 - `tests/schedulerSessionPlacementPolicy.mjs` still imports and exercises the old export.
 
 The old function takes today's selected sessions and tries to place them across later days using today's daily capacity as a provisional future-day ceiling. The live horizon planner instead rebuilds each future date from that date's own availability, candidate eligibility, workload and reservations. These are competing models; the old export does not describe current Scheduler behaviour.
