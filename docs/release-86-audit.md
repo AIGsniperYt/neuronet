@@ -1601,3 +1601,12 @@ The test now waits for both the Exam Question stores and the Timer history to be
 - On `d811b18`, Qt desktop build and Qt Linux package passed. Frontend failed at the onboarding Timer-clear wait; Scheduler browser suites later in the workflow were skipped.
 - GitHub Actions has no run for code/test head `ab0de660`; the later audit-log commit is documentation-only and also has no run. The latest commits were made through the connected GitHub integration and did not trigger a new run. Do not claim current-head CI success.
 - **Remaining to finish Scheduler audit:** complete repository-wide caller verification for `placeSchedulerSessionsAcrossHorizon`; obtain exact-head browser results for `topic_revision.py`, `scheduler_replanning.py`, `scheduler_source_watermark.py` and the remaining Scheduler browser scenarios; then reconcile any failures. Product questions and multi-record atomicity gaps remain documented rather than silently changed.
+
+
+## Explainability audit — stored provenance versus visible explanation (20 December 2026)
+
+**Reviewed:** `schedulerDecisionExplanation.js` and `renderDecisionTrace` in `schedulerTool.js`.
+
+The UI displays human-readable factor labels, effects/contributions and the selection/defer reason. The explanation helper translates those factors; it does not calculate or change ranking. Full `decisionInputs` snapshots are stored on saved session items, but this renderer does not expose those raw input values or intermediate calculations.
+
+This is a confirmed product/documentation boundary: current explainability is factor-level, not a complete input-by-input explanation. The algorithm map now says so explicitly. A learner-facing provenance inspector would be a separate requirement; do not claim that storing the snapshot already makes it inspectable.
