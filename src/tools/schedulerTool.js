@@ -669,7 +669,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         assessments: state.assessments,
         memoryEvidence: state.memoryEvidence,
         examEvidence: state.questionAttempts,
-        todayDateKey: toDateKey(Date.now())
+        todayDateKey: schedulerLocalDateKeyAt(
+          Date.now(),
+          state.schedulerAvailability?.timeZone || defaultSchedulerAvailability().timeZone
+        )
       });
       el.topicRecommendations.innerHTML = recommendations.length
         ? recommendations.map((item) => {
