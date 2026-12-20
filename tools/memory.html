@@ -422,20 +422,10 @@
 
     <section id="memoryErrorPanel" class="memory-error-panel" aria-label="Optional mistake classification" hidden>
       <p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p>
-      <div class="memory-error-codes" role="group" aria-label="Mistake type">
-        <label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="K" aria-label="Knowledge gap"><span>K</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="C" aria-label="Misunderstood concept"><span>C</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="M" aria-label="Calculation, units or conversions"><span>M</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="A" aria-label="Could not apply knowledge"><span>A</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="P" aria-label="Practical / data interpretation"><span>P</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="Q" aria-label="Misread the question"><span>Q</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="T" aria-label="Imprecise terminology"><span>T</span></label>
-      </div>
+      <div class="memory-error-codes" data-memory-error-codes role="group" aria-label="Mistake type"></div>
       <details class="memory-error-help">
         <summary>Show error-code definitions</summary>
-        <table><tbody>
-          <tr><th scope="row">K</th><td>Knowledge gap</td></tr>
-          <tr><th scope="row">C</th><td>Misunderstood concept</td></tr>
-          <tr><th scope="row">M</th><td>Calculation, units or conversions</td></tr>
-          <tr><th scope="row">A</th><td>Could not apply knowledge</td></tr>
-          <tr><th scope="row">P</th><td>Practical / data interpretation</td></tr>
-          <tr><th scope="row">Q</th><td>Misread the question</td></tr>
-          <tr><th scope="row">T</th><td>Imprecise terminology</td></tr>
-        </tbody></table>
+        <table><tbody data-memory-error-definitions></tbody></table>
       </details>
       <details class="memory-error-help">
         <summary>Add a note (optional)</summary>
