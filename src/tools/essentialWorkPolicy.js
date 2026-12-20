@@ -18,7 +18,7 @@ function localDateKey(date) {
   return year + "-" + month + "-" + day;
 }
 
-function parseDateOnly(value) {
+export function parseDateOnly(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
   if (!match) return null;
   const year = Number(match[1]);

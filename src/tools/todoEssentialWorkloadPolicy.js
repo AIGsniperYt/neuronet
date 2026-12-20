@@ -1,4 +1,4 @@
-import { HIGH_IMPORTANCE_MINIMUM } from "./essentialWorkPolicy.js";
+import { HIGH_IMPORTANCE_MINIMUM, parseDateOnly } from "./essentialWorkPolicy.js";
 import { normalizeTaskImportance, normalizeEssentialOverride } from "./tasksModel.js";
 
 export const TODO_ESSENTIAL_WORKLOAD_POLICY_VERSION = 2;
@@ -7,17 +7,6 @@ function text(value) {
   return value == null ? "" : String(value).trim();
 }
 
-function validDateKey(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(value));
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day;
-}
 
 /**
  * Select open Todo tasks that need an explicit decision in the essential-work
@@ -40,12 +29,13 @@ export function projectTodoEssentialWorkCandidates(tasks = []) {
     const sourceId = text(task.sourceId);
     const importance = normalizeTaskImportance(task.importance);
     const dueDate = text(task.dueDate);
+    const deadlineDate = parseDateOnly(dueDate);
     const dueState = text(task.dueState);
     const essentialOverride = normalizeEssentialOverride(task.essentialOverride);
     if (!sourceId || task.done === true) continue;
     const hasUrgentImportanceAndDeadline = importance != null &&
       importance >= HIGH_IMPORTANCE_MINIMUM &&
-      validDateKey(dueDate) && ["overdue", "today"].includes(dueState);
+      deadlineDate !== null && ["overdue", "today"].includes(dueState);
     if (!hasUrgentImportanceAndDeadline && !essentialOverride) continue;
 
     const id = "todo-task:" + sourceId;
@@ -61,9 +51,9 @@ export function projectTodoEssentialWorkCandidates(tasks = []) {
       importance,
       importanceState: importance == null ? "unknown" : "learner-declared",
       essentialOverride,
-      deadlineDate: validDateKey(dueDate) ? dueDate : null,
-      deadlineProvenance: validDateKey(dueDate) ? "canonical-todo-due-date" : null,
-      deadlineState: validDateKey(dueDate) ? dueState : "unknown",
+      deadlineDate,
+      deadlineProvenance: deadlineDate ? "canonical-todo-due-date" : null,
+      deadlineState: deadlineDate ? dueState : "unknown",
       estimatedDurationMs: null,
       fixedInterval: null,
       mayCreateHardBlock: false,
