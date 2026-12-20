@@ -1489,6 +1489,17 @@ export async function initMemoryTool(deps, context = {}) {
   async function collectMemoryMistake() {
     const panel = document.getElementById("memoryErrorPanel");
     if (!panel) return null;
+    const codeContainer = panel.querySelector("[data-memory-error-codes]");
+    const definitions = panel.querySelector("[data-memory-error-definitions]");
+    if (codeContainer && definitions) {
+      codeContainer.innerHTML = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
+        '<label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="' +
+        escapeHtml(code) + '" aria-label="' + escapeHtml(label) + '"><span>' + escapeHtml(code) + '</span></label>'
+      ).join("");
+      definitions.innerHTML = Object.entries(LOST_MARK_REASON_CODES).map(([code, label]) =>
+        '<tr><th scope="row">' + escapeHtml(code) + '</th><td>' + escapeHtml(label) + '</td></tr>'
+      ).join("");
+    }
     const inputs = [...panel.querySelectorAll('input[name="memory-error-reason"]')];
     const note = panel.querySelector('[name="memory-error-description"]');
     const save = panel.querySelector("[data-memory-error-save]");
