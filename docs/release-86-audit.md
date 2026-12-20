@@ -1231,3 +1231,11 @@ This pass checks the feature claims against actual production call paths, rather
 - **Coverage:** added a focused guard regression showing that a demo record remains pristine after the normal storage defaults are applied. Existing tests still verify that actual card/task edits and added records block the demo-only shortcut.
 - **Test flow:** the browser test now waits for the import-completion toast before asserting the deletion path, preventing a transient pre-import state from satisfying the check.
 - **Verification:** exact-head CI is still outstanding. The previous browser run failed at this assertion before Scheduler browser checks could execute.
+
+
+## Batch BX — Topic recommendation panel used a different calendar from the Scheduler plan (2026-12-20)
+
+- **Observed behaviour:** the main plan and future-day Topic recommendations already passed their explicit `todayDateKey` in the Scheduler's configured time zone. The separate Topic recommendation panel passed `toDateKey(Date.now())`, which uses the browser computer's local date.
+- **Consequence:** with a non-system Scheduler time zone, assessment urgency in the Topic panel could disagree with the same Topic's assessment contribution during plan construction.
+- **Repair:** the panel now uses `schedulerLocalDateKeyAt` with the saved Scheduler time zone, falling back to the same default availability zone used elsewhere.
+- **Verification:** source-level change; no dedicated UI test yet. The shared date conversion is already covered by availability-policy tests.
