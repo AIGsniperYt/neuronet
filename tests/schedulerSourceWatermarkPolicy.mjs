@@ -16,6 +16,14 @@ export async function run() {
   check("Topic metadata and revision history are included in source watermarks", () => {
     assert.equal(SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, 5);
   });
+  check("non-scheduling Timer history is excluded from plan source watermarks", () => {
+    const snapshot = createSchedulerSourceWatermarks({
+      subjectId: "biology",
+      sources: { timerHistory: [{ id: "timer-1", durationMs: 60_000 }] }
+    });
+    assert.equal(snapshot.sources.some((source) => source.store === "timerHistory"), false);
+  });
+
   check("source watermarks are stable across record ordering and redact study content", () => {
     const first = createSchedulerSourceWatermarks({
       subjectId: "biology",
