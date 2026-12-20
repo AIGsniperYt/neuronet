@@ -216,7 +216,7 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             markingStatus: "self-marked",
             markingSource: "learner",
             context: { subjectId: "biology" },
-            provenance: { questionSource: "learner-captured", markSchemeSource: "learner" }
+            provenance: { questionSource: "uploaded-paper", markSchemeSource: "official-mark-scheme" }
           });
           await db.persistExamQuestionAttempt(attempt);
           const correction = evidenceModel.createExamQuestionMarkingRevisionEvidence({
