@@ -914,7 +914,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (typeof saveAssessmentRecord !== "function") throw new Error("Assessment storage is unavailable.");
     const previous = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
     const id = previous?.id || "assessment-" + crypto.randomUUID();
-    // Stage 2 — establish today's local date, the planning horizon and saved reservations.
     const now = Date.now();
     const topicIds = [...(el.assessmentTopics?.selectedOptions || [])]
       .map((option) => String(option.value || "").trim()).filter(Boolean);
@@ -2770,6 +2769,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ]);
 
     state.etaHistory = Array.isArray(etaHistory) ? etaHistory : [];
+    // Stage 2 — establish today's local date, the planning horizon and saved reservations.
     const now = Date.now();
     const availabilityConfig = state.schedulerAvailability || defaultSchedulerAvailability();
     const todayKey = schedulerLocalDateKeyAt(now, availabilityConfig.timeZone);
