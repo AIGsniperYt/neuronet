@@ -538,3 +538,16 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The user has explicitly reassigned this wider release audit to this agent in the current conversation; this supersedes the historical handoff text assigning it elsewhere.
 - **Verification status:** prior head `6ff3b7e` has both a passing and a failing frontend run. Treat onboarding isolation as unresolved until the backend evidence is inspected.
 
+
+
+## Batch S — test the shared parser contract and instrument the onboarding outbox race (2026-12-20)
+
+- Added a direct assertion to `tests/todoEssentialWorkloadPolicy.mjs` that the now-shared `parseDateOnly` API accepts a real calendar date and rejects an impossible date. This protects the newly shared contract directly, in addition to the existing end-to-end Todo candidate tests.
+- The onboarding browser failure has now been confirmed as **intermittent**, not a single one-off: on the same integration head `6ff3b7e`, frontend run `50601335423` passed all 21 steps while run `50601341879` failed at the same outbox-equality assertion. A separate audit-head run `50601225488` failed at the same assertion.
+- The failure shows three account-owned outbox operations before sample entry and an empty outbox after entry. It does not yet show whether those operations were successfully pushed to the backend. The test's strict equality check is therefore not a sufficient isolation proof: it can fail on a legitimate sync, but simply removing it could conceal data loss.
+- Added backend push-batch and request-path diagnostics to the failing assertion. The next run must establish whether the real account record/subject operations reached the backend and whether any sample-only operation entered a push. The existing test already separately checks that sample-only IDs do not appear in the backend push batches.
+- The audit branch's current diff now contains seven paths: the audit ledger; onboarding CSS/helper cleanup; shared date-parser consolidation and direct test; and the diagnostic-only browser-test assertion context.
+- No production sync behaviour was changed. No assertion was weakened. The isolation question remains OPEN until backend evidence is available.
+- Current audit head: `7a51468f99eb5cb9259a374e702946d30c88bbb3`; current release head: `66ab002518c860030c2d9e9a24af410cf19374e6`; direct compare shows zero commits behind.
+- No GitHub Actions run is associated with the current audit head. Do not claim exact-head verification.
+
