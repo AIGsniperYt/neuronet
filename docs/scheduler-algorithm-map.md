@@ -476,7 +476,7 @@ The useful parts of that earlier edit remain: `todayAssignedItemIds` is derived 
 
 ## Scheduler policy and supporting-module map (source inventory, 20 December 2026)
 
-This is a map of the current files, not a claim that every module is necessary. The major live Scheduler policies have now been traced through their inputs, outputs and user-visible effects. The remaining repository-wide caller check is whether anything outside the Scheduler tests uses the legacy across-horizon placement export; no removal recommendation is made until that is proven.
+This is a map of the current files, not a claim that every module is necessary. The major live Scheduler policies have now been traced through their inputs, outputs and user-visible effects. The repository-wide caller check is complete: the across-horizon export had no production caller and only its own obsolete unit tests referenced it. The export and those tests have been removed; the live single-day placement and horizon-replanning policies remain.
 
 | File | Actual responsibility indicated by its exported API | Boundary to preserve / question to test |
 |---|---|---|
@@ -677,7 +677,8 @@ After successful saves, the controller reloads sessions and revisions from stora
 - **Confirmed:** optional stretch is disabled for future-day planning, even if selected for today. This avoids assuming that today's optional stretch preference is a repeating daily instruction.
 - **Confirmed:** future-day planning uses the same learner profile and historical daily samples as today, but recalculates the date-specific candidate plan and workload envelope.
 - **Completed in this audit:** candidate ranking and workload-envelope formula; Memory/Exam eligibility; exact obligation resolution; revision manifest contents and source-watermark semantics; session transitions and evidence requirements; revision-number allocation, append-only session storage and partial-write handling.
-- **Remaining:** repository-wide caller verification for the older across-horizon placement export and exact-head execution of the focused Scheduler acceptance suites.
+- **Completed:** repository-wide caller verification and removal of the unused across-horizon placement export plus its obsolete tests.
+- **Remaining:** exact-head execution of the focused Scheduler acceptance suites; current CI is running.
 
 
 ## Detailed trace: candidate ranking, essential work and session packing
@@ -1004,11 +1005,11 @@ A future date is skipped when availability is unknown, blocked by an unresolved 
 
 This is why a session that cannot fit on Monday can be reconsidered on Tuesday, while an item successfully placed on Monday cannot be planned again on Tuesday. The future-day policy's validation is intentionally stricter than trusting a callback's placement output.
 
-### A likely obsolete parallel path
+### Removed obsolete parallel path
 
-`schedulerSessionPlacementPolicy.js` also exports `placeSchedulerSessionsAcrossHorizon`. That function carries a preselected list of sessions across days under today's selected daily-budget ceiling. The current `schedulerTool.js` imports only `placeSchedulerSessionsInAvailability`; its future-date path instead uses `buildSchedulerHorizonDayPlans` and rebuilds each day's work. The across-horizon function is therefore not part of the current live planning path and may be a superseded design.
+The exported `placeSchedulerSessionsAcrossHorizon` function duplicated an older planning model: it carried today's preselected sessions across future dates under today's daily-budget ceiling. The live `schedulerTool.js` uses `placeSchedulerSessionsInAvailability` for one date and `buildSchedulerHorizonDayPlans` to rebuild each future date from that date's own availability, candidates, workload and reservations.
 
-Do not delete it yet: complete the repository-wide caller check and decide whether its separate tests are preserving a deliberately supported API or merely an obsolete implementation. If there is no production caller, the clean option is likely to remove the unused export and its tests together rather than maintain two competing future-placement models.
+The repository-wide caller check found no production caller. Its only external references were its own dedicated tests. The unused export and those tests have therefore been removed. The evidence and exact code/test footprint are recorded in the final section, “Removed legacy across-horizon placement algorithm.”
 
 ### Verification boundary
 
