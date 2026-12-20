@@ -503,6 +503,8 @@ This is a map of the current files, not a claim that every module is necessary. 
 | `retentionSessionAdapter.js` | Connects Memory evidence to the experimental retention predictor and item-local prediction-error calibration. Its header explicitly says it does not touch live SRS. | Experimental prediction/calibration must not be described as changing live spaced-repetition scheduling unless a separate integration proves it. |
 
 ### Source-level findings to carry into the next pass
+**Card-pace provenance correction:** a sample is valid when `actualMs > 0` and the observed card count is positive, using `graded` when positive and otherwise falling back to `cards`. The estimator already used this rule; the Scheduler's `durationSource` label previously used nullish coalescing, so an explicit `graded: 0` incorrectly labelled a valid `cards` sample as the default prior. Both paths now share `hasObservedCardPace`, with unit and candidate-level regression tests.
+
 
 1. **The word “repair” has two distinct meanings.** The Learning Session lifecycle records first-pass and repair outcomes. The separate `sessionRepairPolicy.js` selects repair-sweep candidates, but its header explicitly says it is not wired into the live Memory queue. Documentation must not conflate recording a learner's repair result with automatically selecting and presenting a repair sweep.
 2. **Retention prediction is not live SRS.** `retentionSessionAdapter.js` describes an experimental bridge and explicitly disclaims changing live SRS. Any claim that Scheduler or Memory intervals adapt from this predictor requires proof of a caller and a persisted policy effect.
