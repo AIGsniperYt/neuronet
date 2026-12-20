@@ -1257,3 +1257,11 @@ This pass checks the feature claims against actual production call paths, rather
 - The error explicitly says the plan is incomplete and should not be started; it tells the learner to refresh and rebuild after checking the saved sessions. The original save error is preserved as the cause.
 - This does not pretend to provide atomicity or delete already committed records. The proper all-or-nothing multi-store transaction remains an open storage repair, but a partial plan is no longer silently presented as though nothing was saved.
 - No failure-injection test was added yet. The error path needs a deliberate browser/storage failure scenario before it can be called verified.
+
+
+## Batch CA — future calendar labels could shift a day in UTC+13 and UTC+14 (2026-12-20)
+
+- **Observed behaviour:** the calendar already held a date key resolved in the Scheduler's chosen time zone, but then formatted a noon-UTC timestamp using that same zone. In UTC+13/UTC+14, noon UTC is already the next local date, so the label could display tomorrow for a session stored under today's date key.
+- **Repair:** date-only labels are now formatted in UTC from the date key itself. Timestamp-to-clock conversions still use the selected Scheduler time zone.
+- **Why this distinction matters:** a date key is already a calendar date, not an instant. Converting it through a time zone a second time can move it to another day.
+- **Verification:** source-level correction; no dedicated UI test yet. DST/time-zone conversion coverage exists in the availability policy suite.
