@@ -1109,3 +1109,11 @@ This pass checks the feature claims against actual production call paths, rather
 - Changed the click handler to await the operation, log the failure and show an explicit alert explaining that deletion may be incomplete, some collections may already be cleared, and the learner should inspect/retry or restore from backup. This does not pretend to make the multi-transaction wipe atomic; it makes its failure mode visible.
 - This is a reliability safeguard around an existing destructive workflow. The deeper atomic-wipe question remains open because combining all stores into one transaction must preserve the outbox/tombstone semantics and avoid an oversized transaction.
 - Verification remains pending at the current audit head.
+
+
+## Batch BL — document the Timer's device-wide boundary across scratch/account workspaces (2026-12-20)
+
+- Confirmed `createTimerStore` uses device-wide localStorage, not the active IndexedDB database. Timer state/history is therefore shared while moving between account, sample and scratch workspaces.
+- Scheduler includes the Timer aggregate in its source snapshot and source watermark; the browser acceptance deliberately verifies that a Timer-history change creates a provenance/replan update. However the summary marks Timer as `affectsScheduling: false`, and the current `collectHistoricalDailySamples` capacity inputs come from Memory evidence and Exam Question attempts, not Timer history.
+- Consequence: Timer use during scratch preview can update the device-wide Timer history and may cause the account Scheduler to record a new source-watermark/replan revision, but it does not currently alter the account plan's workload envelope or candidate placement. This is shared device context, not a scratch IndexedDB record or cloud outbox write.
+- No code change made: Timer is explicitly designed as device UI state. Keep this boundary visible in owner-operated scratch-preview acceptance. If the desired product contract is strict per-workspace Timer isolation, the history store—not merely its Scheduler watermark—must be scoped by workspace in a separate, tested design change.
