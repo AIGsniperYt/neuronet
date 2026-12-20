@@ -153,7 +153,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/topicSessionPlanningPolicy.mjs` | added | 48 | 0 | available | **KEEP** — focused test of budget, stable identity, indexing, unscheduled work, de-duplication and invalid budgets. |
 | `src/tools/topicSessionPlanningPolicy.js` | added | 84 | 0 | available | **KEEP** — live Scheduler producer builds finite stable-ID Topic sessions, respects remaining budget and reports unscheduled Topics. |
 | `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | **KEEP** — builds the native package on supported Ubuntu runners, installs it, launches the packaged app under Xvfb and verifies frontend load plus real Scheduler navigation. |
-| `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | **FIX / KEEP** — runs syntax, model/schema, IndexedDB and browser acceptance suites; replaced an incomplete 102-entry path allow-list with concise `src/**`, `tools/**`, `tests/**`, `scripts/**`, `index.html` and demo-data filters so source-only changes cannot silently skip CI. |
+| `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | **FIX / KEEP** — runs syntax, model/schema, IndexedDB and browser acceptance suites; replaced an incomplete 102-entry path allow-list with concise source/test globs and added the audit ledger path so audit-document commits receive exact-head verification. |
 | `demo-data.json` | modified | 3 | 2 | available | **KEEP** — shipped demo dataset is loaded through `assertCurrentDataset`; schema 20 and an explicit empty `errorLogEntries` collection keep it compatible with the strict current export contract. It is distinct from the onboarding sample seeded in `main.js`. |
 | `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | **KEEP** — `--smoke-test` uses isolated Qt test paths, waits for local frontend load, opens Scheduler through normal onboarding/catalogue UI and exits with explicit success/failure; `mainPage()` is the test seam consumed by the workflow. |
 | `docs/phase-2-local-agent-handoff.md` | added | 307 | 0 | available | **INVESTIGATE** — contains valuable Phase 2 intent, constraints and handoff evidence, but references an earlier verified head and explicitly conflicts with README's private-documentation policy; keep for continuity during repair, then move to private docs or obtain explicit public-repo approval before merge. |
@@ -733,4 +733,12 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The unlisted events are intentional boundaries: tags are not a cloud-owned collection; journal mutations are deliberately local; remote pull/snapshot events are not re-enqueued as local edits. `isCloudSyncRelevantChange` also rejects isolated workspaces and remote events.
 - Confirmed the user-facing DB-change listener in `main.js` calls `scheduleCloudSync()` only for events accepted by this central predicate. No missing sync trigger was found.
 - Storage/scale note: the current allow-list syncs full learning-session and Scheduler-plan-revision history. This is consistent with the current audit/export goal and no periodic sync is introduced, but long-term cloud growth should be measured before deciding on a compressed/incremental cloud subset. Keep full local history.
+
+
+
+## Batch AI — ensure the audit ledger itself receives exact-head CI (2026-12-20)
+
+- The full test run is code-oriented, so the new broad path filters intentionally exclude ordinary documentation. However, this PR's durable audit ledger is itself part of the deliverable and is updated as evidence is collected.
+- Added only `docs/release-86-audit.md` to the frontend workflow's push and pull-request path filters. This lets the final audit-ledger commit receive a fresh run without making every documentation edit trigger the full suite.
+- No test commands or production code changed. This is a narrowly scoped verification trigger for the audit artifact.
 
