@@ -1654,3 +1654,8 @@ The old `timerStore.clearData()` reset in-memory history and used the general be
 **Regression coverage:** `tests/timer.mjs` asserts that clearing history removes the persisted history key, resets the in-memory summary and preserves device preferences. A failing storage adapter must also cause deletion to throw while retaining the in-memory history. The onboarding browser test continues to wait for both IndexedDB deletion and empty Timer history.
 
 **Verification boundary:** this repair is not yet verified on an exact-head workflow. The previous run also confirms the mixed-plan account-lifecycle test now passes. Scheduler browser suites remain blocked behind the onboarding step until the new deletion path passes.
+
+
+## Source-watermark self-write handling verified (20 December 2026)
+
+The revision's source watermark is captured before the revision/session writes, but `buildSchedulerSourceWatermarkSnapshot` receives `plannedSessionEntries` and creates synthetic ready/first-pass session projections. These are fingerprinted alongside existing sessions so the newly saved sessions do not immediately make their own revision stale on the next reload. The same call receives the exact Card-pace history snapshot used by planning, avoiding a mismatch between the estimate and its recorded source fingerprint.
