@@ -1485,3 +1485,42 @@ The new pure-policy tests were committed but not executed in this environment. G
 - The first profile-watermark repair captured the relevant fields but still passed the raw stored profile to the Scheduler candidate builder. Memory itself calls `normalizeUserLearningProfile`, which merges partial phase-threshold objects with defaults and clamps the profile values. The Scheduler now calls that same normaliser before candidate scoring and when creating its fingerprint. This removes a real possibility that Memory and Scheduler classify the same item into different learning phases when stored profile data is partial or legacy-shaped.
 - The local Card-pace fingerprint is captured from the exact `etaHistory` array used for that plan's candidate estimates, rather than rereading localStorage at the end of planning. This avoids saving a fingerprint for pace data that the plan did not actually use if another tab updates history during a build.
 - First-pass and repair outcome buttons now have in-flight guards and are disabled while their save path runs. This prevents rapid repeated clicks from launching concurrent read/modify/write operations against the same Learning Session. The original control is re-enabled if the operation fails before the runner re-renders; a newly rendered control is unaffected.
+
+
+## Scheduler audit continuation — Learning Session lifecycle and storage integrity (20 December 2026)
+
+**Reviewed:** `learningSessionLifecycle.js`, `sessionRepairPolicy.js`, `sessionProgressPolicy.js`, `schedulerRevisionReservationPolicy.js`, the runner/controller paths in `schedulerTool.js`, and the Learning Session / Scheduler revision storage functions and append-only assertions in `db.js`.
+
+### Documented end-to-end lifecycle
+
+The algorithm map now describes:
+- immutable activity manifest and decision snapshot versus mutable progress;
+- ready/active/paused/completed/stopped states and first-pass/repair phases;
+- evidence-gated first-pass recording and the activity-specific outcome mapping;
+- the exact repair-sweep selection rules, uncertainty thresholds, shuffled order and finite retry limit;
+- Topic activity as unknown/non-mastery evidence;
+- early-stop obligations and later evidence required to retire them;
+- revision-number allocation, append-only session storage and partial multi-record save behaviour.
+
+### Confirmed persistence guarantees
+
+- Revision numbers are allocated atomically per series in a single IndexedDB transaction. The unique series/revision index prevents local duplicate allocation. Separate devices can still produce the same number; the app keeps both immutable IDs and reports a conflict.
+- Each session save is one transaction. The database prevents edits to its original plan/decision manifest, rewrites to recorded first-pass outcomes, truncation/reordering of repair queues and obligations, mutation of final repair dispositions, or edits to prior event-history entries. Every state change must append an event. Terminal sessions are immutable.
+- Reservations are derived from actual saved sessions, not just the revision manifest. Ready, active and paused sessions reserve their items; completed sessions reserve only while their planned date remains in the current horizon; stopped sessions release reservations because obligations are re-queued separately.
+
+### Confirmed limitation: multi-record atomicity
+
+The revision manifest is saved before its Learning Sessions, and each session is saved in a separate transaction. A mid-loop failure can therefore leave an immutable manifest with only some referenced sessions persisted. The UI correctly reports the partial count and warns not to start the incomplete plan; the missing sessions are not reserved because reservation policy reads actual session records. A later rebuild can reselect the unpersisted items.
+
+Topic revision completion has another two-write boundary: the Topic revision event is persisted before the Learning Session outcome. A failure between writes can leave the Topic marked revised while the session remains unfinished. These are genuine atomicity gaps; do not claim transaction-level all-or-nothing behaviour. A future repair must coordinate the stores or implement explicit retry/compensation semantics rather than merely reorder writes.
+
+### Additional lifecycle safeguard
+
+The first-pass and repair controls previously had no in-flight guard. A rapid double-click could start concurrent refresh/read/modify/write paths for the same session. The controller now disables each outcome button and ignores repeated clicks until its save path finishes; the control is restored if an error occurs before a rerender. This is a defensive UI safeguard; it has not yet received an exact-head browser run.
+
+### Behavioural boundaries worth preserving
+
+- The pure lifecycle exposes the next first-pass item, but does not itself reject an out-of-order first-pass item ID; the browser controller always obtains the next item from the lifecycle before recording. Repair order is enforced inside the pure lifecycle.
+- Exam partial marks alone do not automatically trigger a full-question repair; the learner must explicitly flag follow-up, while confidence/uncertainty can independently select it.
+- Memory obligations are retired by later `easy` evidence. Exam obligations require a perfect current-version attempt and confidence ≥0.7. Neither is a long-term mastery certificate.
+- The repair policy is used by Learning Sessions. It does not replace or directly mutate the live Memory SRS queue.
