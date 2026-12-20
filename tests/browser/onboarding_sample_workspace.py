@@ -298,9 +298,14 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         timeout=45_000,
     )
     cleared_timer = await guest_page.evaluate(
-        """() => window.__neuronetTimerStore.getHistory()"""
+        """() => ({
+          history: window.__neuronetTimerStore.getHistory(),
+          persistedHistory: localStorage.getItem("nn-timer-history-v1"),
+          persistedState: localStorage.getItem("nn-timer-v1")
+        })"""
     )
-    assert cleared_timer == {"days": {}}, cleared_timer
+    assert cleared_timer["history"] == {"days": {}}, cleared_timer
+    assert cleared_timer["persistedHistory"] is None, cleared_timer
     await guest_context.close()
     print("PASS: demo deletion preserves device Timer data; full deletion clears Exam Question history and Timer data")
 
