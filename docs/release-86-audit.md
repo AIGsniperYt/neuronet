@@ -1442,3 +1442,39 @@ This is a small production DOM identity attribute plus a test synchronisation co
 - The Scheduler-focused browser suites were skipped after the account-lifecycle failure. The focused pure-policy tests were inspected but not executed in this environment.
 
 **Next:** continue with the source-watermark/replan-trigger system and session lifecycle/persistence. Then complete the repository-wide caller check for the older across-horizon placement export and reconcile the PR description's verification section against the actual current head.
+
+
+## Scheduler audit continuation — watermark omissions and replan integrity (20 December 2026)
+
+**Reviewed:** `schedulerSourceWatermarkPolicy.js`, `schedulerReplanTriggerPolicy.js`, `schedulerSourceAdapter.js`, `schedulerTool.js`, `memoryCandidatePolicy.js`, `memoryPolicy.js`, `sessionEta.js`, `attemptTimingPolicy.js`, `memoryTool.js`, and the `main.js` dependency wiring.
+
+### Confirmed omission 1 — Memory phase settings were absent from the learner-profile watermark
+
+The Memory candidate path reads `profile.phaseThresholds` and `profile.expectedTrialsToMastery` through `getUserLearningPhase`. These settings change the phase label and therefore the existing Memory priority score. The learner-profile watermark previously contained Scheduler availability only, so a learner could change those Memory settings without making an existing Scheduler plan stale.
+
+**Repair:** the profile watermark now records the effective phase thresholds and expected-trials value, using the same defaults as Memory when the profile has not yet been created. Unrelated profile preferences and timestamps remain excluded. Added pure-policy tests for changes to both decision inputs and for ignoring unrelated learning-speed settings.
+
+### Confirmed omission 2 — local Card pace history was an untracked planning input
+
+Memory stores up to 12 ETA session records in localStorage under `neuronet:memoryEtaSessions`. The Scheduler reads them through `getMemoryEtaHistory`. When a Card has no explicit duration estimate, `memoryCandidatePolicy.js` uses `estimateCardsMs` to derive a per-card duration from this history (or the cold-start prior). That estimate changes session packing and time-slot placement.
+
+The saved revision watermark did not include this localStorage input, and no IndexedDB `db-change` event is emitted when Memory writes it. Therefore the saved plan could remain labelled current after its fallback Card-duration estimate had changed.
+
+**Repair:**
+- Added a redacted `memoryEtaHistory` watermark category containing only the effective per-card pace values and the observed-pace flag; it does not persist the raw ETA records.
+- Added a readable replan reason for changed pace history.
+- The plan's watermark uses the same ETA-history snapshot that was supplied to the candidate builder, avoiding a mismatch if history changes during plan construction.
+- Added a browser `storage` listener for changes to this localStorage key in another tab, with cleanup on Scheduler teardown. Same-tab Memory-to-Scheduler navigation reads the current history during Scheduler load.
+- Added source-watermark and replan-trigger tests.
+
+### Replan-system design observations
+
+- Canonical watermark comparison, rather than raw event notifications, is the correct materiality gate. Cosmetic changes are discarded; remote sync aggregates trigger a reload but are not treated as proof of a scheduling change.
+- First inserts of newly planned Learning Sessions are suppressed exactly once. Later lifecycle updates remain actionable.
+- Timer history is explicitly context-only and is refreshed without invalidating the plan.
+- Mindmap manual associations are also marked `affectsScheduling: false`, but their source records are fingerprinted and can currently make the plan stale. This appears to refresh the saved source summary rather than alter selection or placement. It is documented as a simplification question; no speculative change was made.
+- `placeSchedulerSessionsAcrossHorizon` remains a likely superseded export: the live controller uses single-day placement plus independent future-day replanning. Full repository caller verification remains outstanding.
+
+### Verification boundary
+
+The new pure-policy tests were committed but not executed in this environment. GitHub workflow lookup for the latest PR head returned no workflow runs; do not claim the fixes or browser synchronisation change have passed CI. The prior frontend failure was traced to a stale-visible runner panel and repaired with a session-ID marker and exact-session wait. The current exact-head result remains unverified.
