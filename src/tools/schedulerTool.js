@@ -1199,8 +1199,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         ),
         nodes: scoped(state.nodes),
         quotes: scoped(state.quotes),
-        cues: scoped(state.cues),
-        timerHistory
+        cues: scoped(state.cues)
       }
     });
   }
