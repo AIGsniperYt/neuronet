@@ -159,7 +159,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `docs/phase-2-local-agent-handoff.md` | added | 307 | 0 | available | **INVESTIGATE** — contains valuable Phase 2 intent, constraints and handoff evidence, but references an earlier verified head and explicitly conflicts with README's private-documentation policy; keep for continuity during repair, then move to private docs or obtain explicit public-repo approval before merge. |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | **KEEP / REVIEW OPEN** — new selectors match the advanced-workspace disclosure, scratch banner, tool-browser entry, and system-message controller; responsive system-message placement and reduced-motion rules are present. Continue visual/layout audit. |
-| `src/db.js` | modified | 2515 | 44 | omitted | **KEEP / INVESTIGATE** — new stores and CRUD paths are required by Topics, assessments, exam questions, Error Log, learning sessions and plan revisions. Topic/assessment validation and atomic topic-event replacement reviewed; remaining exam/session/restore paths and omitted diff still need file-level review. |
+| `src/db.js` | modified | 2515 | 44 | omitted | **SIMPLIFY / KEEP — REVIEW OPEN** — new stores and CRUD paths are required by Topics, assessments, exam questions, Error Log, learning sessions and plan revisions. Topic/assessment validation and session append-only invariants reviewed; removed one tautological re-check of item IDs after insertion into the same Set. Remaining exam/session/restore paths and omitted diff still need review. |
 | `src/interfaceTour.js` | added | 71 | 0 | available | **KEEP** — current implementation has a live onboarding caller; browser coverage exercises five-step completion, back, Escape, replay and focus restoration. Visual review at all viewport sizes remains open. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | **KEEP** — normalises and de-duplicates explicit Topic IDs on Memory evidence, enabling the live Topic evidence projection without conflating Memory grades with Topic mastery. |
 | `src/main.js` | modified | 491 | 79 | available | **SIMPLIFY / KEEP** — live wiring for onboarding, system messages, Exam Questions, Error Log, Scheduler, sample curriculum and isolated workspaces; removed an unused `deleteAssessment` import (no references or consumer). Demo reload preserves the previously selected account/guest DB. Continue full changed-section review. |
@@ -690,4 +690,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Replaced the duplicated explicit path lists with broad, bounded globs: `src/**`, `tools/**`, `tests/**`, `scripts/**`, `index.html`, `demo-data.json` and the workflow itself. Branch filters remain unchanged; native desktop packaging continues to be covered by its separate Qt workflow.
 - This removes a large maintenance list and closes the missing-trigger gap. No test command or production code was removed.
 - Changed file: `.github/workflows/sync-js-check.yml`. Exact-head workflow verification pending.
+
+
+
+## Batch AE — remove a tautological learning-session storage check (2026-12-20)
+
+- Re-audited the new append-only learning-session storage normalizer in `src/db.js`.
+- The normalizer first validates every `record.items` entry and inserts its stable ID into `itemIds`. It then checked membership for the concatenation of `record.repairQueue` **and every ID just inserted from `record.items`**. The second half of that loop could never fail and repeated work without enforcing an additional invariant.
+- Restricted the membership check to `record.repairQueue`, which is the only untrusted list that can reference an item outside the session. Item identity validation remains unchanged.
+- Changed file: `src/db.js`. No schema or persisted data behaviour changed; the existing repair-queue membership check remains intact.
 
