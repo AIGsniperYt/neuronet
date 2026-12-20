@@ -1577,3 +1577,10 @@ The algorithm map now distinguishes the two policies:
 - Latest test-fixture correction head: `de86a7bbc2c04572ad12d02b707dc2336d68e6b9`. Workflow lookup at the time of this note returned no run yet. All Scheduler browser acceptance suites remain unverified until the account-lifecycle test passes and the workflow proceeds through the later steps.
 
 The source-watermark policy migration tests and new profile/ETA watermark tests passed in the zero-dependency suite at `ee15f67`; the browser tests for durable watermarks and evidence-triggered replanning were skipped because the account-lifecycle step failed first.
+
+
+### Account-lifecycle follow-up after fixture isolation
+
+At head `de86a7bbc2c04572ad12d02b707dc2336d68e6b9`, the mixed-session fixture filter worked: the test reached its new assertions and the runner's exact-session and `open-activity` waits no longer timed out. The remaining failure was an assertion I added that incorrectly required exactly two saved sessions. The actual saved plan validly packed the Memory Card and Exam Question into one session because their current estimated durations fit together. The fixed count was an invalid test assumption, not a Scheduler defect.
+
+That count assertion has been removed. The test still requires the fixture to contain exactly the expected activity set (Memory + Exam Question) and filters out unrelated ready sessions. New test head: `87b65bc2f8894a31c29e95187ec59358ee04bbb1`; CI is pending.
