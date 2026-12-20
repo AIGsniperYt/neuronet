@@ -821,3 +821,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Changed file: `src/tools/schedulerTool.js` (in addition to Batch AJ's `memoryCandidatePolicy.js`).
 - Exact-head CI pending. The latest run that predates this correction cannot verify the final Scheduler module graph.
 
+
+
+## Batch AO — verify and remove the second Scheduler retention-weight override (2026-12-20)
+
+- Re-read the entire `schedulerTool.js` after Batch AN instead of relying on the expected replacement count. One second call site used deeper indentation and remained after the first edit.
+- Removed that remaining `memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT` property. Rechecked the whole file: no reference to the removed constant or any explicit retention-risk weight remains in Scheduler.
+- Scheduler now leaves both the primary and per-day mixed-session candidate builds at the `buildMixedLearningSessionPlan` default of zero. The forecast/evaluation data remains available for audit, but it cannot add candidate priority points.
+- This is a correction to Batch AN's completion statement: the second override is removed in this follow-up commit, not the first Batch AN commit.
+- Changed file: `src/tools/schedulerTool.js`. Exact-head CI pending.
+
