@@ -2980,7 +2980,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           memoryDurationEstimateByItemId: memoryDurationEstimates,
           memoryEvidence: includeMemory ? state.memoryEvidence : [],
           memoryRetentionCalibrationStates: state.retentionCalibrationStates,
-          memoryRetentionRiskWeight: DEFAULT_MEMORY_RETENTION_RISK_WEIGHT,
           todoTasks: daySourceSnapshot.todo.tasks || [],
           commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
           todayKey: day.dateKey,
