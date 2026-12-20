@@ -1504,6 +1504,7 @@ export async function initMemoryTool(deps, context = {}) {
     const note = panel.querySelector('[name="memory-error-description"]');
     const save = panel.querySelector("[data-memory-error-save]");
     const skip = panel.querySelector("[data-memory-error-skip]");
+    if (note) note.value = "";
     panel.hidden = false;
     return new Promise((resolve) => {
       let settled = false;
