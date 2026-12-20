@@ -154,6 +154,8 @@ BUILD_PLAN(user_controls, current_state):
       expose enough decision inputs to audit the recommendation
 ```
 
+**Implementation boundary:** the high-level report step below describes the intended audit-friendly output. The current UI only displays factor-level reasons and selection/defer explanations; it does not yet render the full raw `decisionInputs` snapshot. See the explainability section below.
+
 ## Session lifecycle pseudocode
 
 ```text
@@ -474,20 +476,20 @@ The useful parts of that earlier edit remain: `todayAssignedItemIds` is derived 
 
 ## Scheduler policy and supporting-module map (source inventory, 20 December 2026)
 
-This is a map of the current files, not a claim that every module is necessary. The next audit pass must inspect each function's actual inputs, outputs, callers and user-visible effect. A file's name or introductory comment is not sufficient evidence of its role.
+This is a map of the current files, not a claim that every module is necessary. The major live Scheduler policies have now been traced through their inputs, outputs and user-visible effects. The remaining repository-wide caller check is whether anything outside the Scheduler tests uses the legacy across-horizon placement export; no removal recommendation is made until that is proven.
 
 | File | Actual responsibility indicated by its exported API | Boundary to preserve / question to test |
 |---|---|---|
 | `schedulerTool.js` | Browser controller: loads state, coordinates plan creation, renders the Scheduler, persists revisions/sessions and handles learner actions. | It currently owns too many layers in one controller. First make the sequence explicit; do not extract code until each stage has a clear contract. |
 | `schedulerAvailabilityPolicy.js` | Normalises weekly windows and fixed events; resolves local date/time; builds date-specific availability snapshots. | Must distinguish unknown, blocked, declared-but-empty and genuinely free time. DST and local-date interpretation are correctness rules, not formatting details. |
 | `schedulerSessionPlacementPolicy.js` | Places whole finite sessions into confirmed free intervals; returns placements and explicit deferrals. | Must not split sessions, invent availability, overlap slots or silently lose an unplaceable session. |
-| `schedulerHorizonPlanningPolicy.js` | Sequences future dates, passes each date's own snapshot to the day planner, prevents duplicate item allocation and records placed/deferred results. | Its documented reservation rule currently says only placed sessions reserve items for later days. Compare this deliberately with today's unslotted-session rule; do not assume they should be identical. |
+| `schedulerHorizonPlanningPolicy.js` | Sequences future dates, passes each date's own snapshot to the day planner, prevents duplicate item allocation and records placed/deferred results. | Future dates require declared availability and real slots. Today may save Memory/Exam work unslotted, but Topic revisions still require a real permitted placement. Whether future dates should also support unslotted work remains a product decision. |
 | `schedulerRevisionReservationPolicy.js` | Collects already-committed work from prior revisions and detects sequence conflicts. | Establish exactly which revision series and session states reserve an item, and when a reservation expires. |
 | `schedulerSourceAdapter.js` | Read-only projections of Tasks, Commitments, Timer and Mindmap associations into Scheduler-facing signals. | A projection must not mutate source-owned records. Confirm which signals actually affect planning and which are merely displayed. |
 | `schedulerSourceWatermarkPolicy.js` | Creates and compares compact fingerprints of source inputs to detect meaningful changes. | Every included field must be relevant to a planning decision or its explanation; every omitted field must be intentionally irrelevant. Avoid making harmless writes trigger rebuilds. |
 | `schedulerReplanTriggerPolicy.js` | Classifies durable changes and expected Scheduler-originated writes into replan reasons. | Expected writes must not cause self-triggered replan loops; external changes must not be hidden as expected writes. |
 | `schedulerRevisionDiffPolicy.js` | Compares immutable plan revisions for changes in membership and placement. | A plan diff is not a diff of canonical learning records or evidence. Keep those meanings separate. |
-| `schedulerDecisionExplanation.js` | Normalises structured decision factors for presentation. | This is a data-shaping helper, not the source of the ranking logic. Verify that displayed explanations are generated from the factors that actually changed the decision. |
+| `schedulerDecisionExplanation.js` | Normalises structured decision factors for presentation. | This is a data-shaping helper, not the source of ranking. The UI shows factor labels/effects/contributions, but not the full `decisionInputs` snapshot; current explainability is factor-level. |
 | `schedulerTodoFinishPolicy.js` | Builds suggestions for finishing Todo checklist work from task-effort recommendations and learner response history. | These are suggestions, not automatically timed Scheduler sessions. Do not describe them as placed work. |
 | `dailyWorkloadEnvelopePolicy.js` | Calculates recommended workload, essential floor and optional stretch from reported/historical capacity, readiness and demand. | The target is not a requirement to fill every minute. Inspect all caps and fallback paths; unknown history must not masquerade as measured capacity. |
 | `mixedLearningSessionPolicy.js` | Combines Memory and Exam candidates, normalises estimates, harmonises priorities, applies coverage logic and builds the main mixed plan. | Topic revision is currently appended separately. This is sequential allocation, not one three-way competition. |
