@@ -216,6 +216,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     replanReasons: $("schedulerReplanReasons"),
     replanBuild: $("schedulerReplanBuild"),
     planPanel: $("schedulerPlanPanel"),
+    planningControls: $("schedulerPlanningControls"),
     calendarEmpty: $("schedulerCalendarEmpty"),
     demoAvailabilityNote: $("schedulerDemoAvailabilityNote"),
     calendarView: $("schedulerCalendarView"),
@@ -4258,6 +4259,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       occurredAt: Date.now()
     });
   });
+  el.planningControls?.addEventListener("toggle", () => renderSavedSessions());
   el.build?.addEventListener("click", async () => {
     try {
       await runPlanBuild();
