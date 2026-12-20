@@ -741,7 +741,9 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "analysis-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextAnalysisId });
-        } else if (state.currentSubject && !contextSessionId) {
+        } else if (contextSessionId) {
+          state.session.schedulerTargetMissing = true;
+        } else if (state.currentSubject) {
           state.currentMode = "analysis-learning";
           await loadFlashcards();
         }
@@ -754,6 +756,8 @@ export async function initMemoryTool(deps, context = {}) {
           state.currentMode = "quote-learning";
           state.view = "study";
           await loadFlashcards({ focusCardId: contextQuoteId });
+        } else if (contextSessionId) {
+          state.session.schedulerTargetMissing = true;
         }
       } else if (contextCardId) {
         const card = await getCard(contextCardId).catch(() => null);
@@ -3893,9 +3897,9 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (state.session.schedulerTargetMissing) {
-      if (flashcardContent) flashcardContent.textContent = "This planned Memory card is no longer available.";
+      if (flashcardContent) flashcardContent.textContent = "This planned Memory item is no longer available.";
       if (flashcardBackContent) flashcardBackContent.textContent =
-        "Return to Scheduler to review the saved session. No other cards have been loaded.";
+        "Return to Scheduler to review the saved session. No other Memory items have been loaded.";
       if (gradingControls) gradingControls.classList.remove("visible");
       return;
     }
