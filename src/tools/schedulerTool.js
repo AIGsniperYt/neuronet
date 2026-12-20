@@ -1,5 +1,5 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
-import { DEFAULT_MEMORY_PHASE_THRESHOLDS } from "./memoryPolicy.js";
+import { normalizeUserLearningProfile } from "./learnerProfilePolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
 import { buildTopicStudySessions, TOPIC_SESSION_PLANNING_POLICY_VERSION } from "./topicSessionPlanningPolicy.js";
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
@@ -1163,10 +1163,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // of the shared learner-profile record. Memory may create that record on
     // the first review; representing the implicit defaults consistently keeps
     // that unrelated profile creation from making a saved plan stale.
-    const memoryProfile = state.learnerProfile?.profile &&
-        typeof state.learnerProfile.profile === "object"
-      ? state.learnerProfile.profile
-      : {};
+    const memoryProfile = normalizeUserLearningProfile(
+      state.learnerProfile?.profile && typeof state.learnerProfile.profile === "object"
+        ? state.learnerProfile.profile
+        : {}
+    );
     const profileWatermark = [{
       id: "active-learner-profile",
       // Memory candidate phase/priority reads only these profile settings.
@@ -1174,10 +1175,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       // of an otherwise-default profile does not falsely stale a saved plan.
       profile: {
         expectedTrialsToMastery: Number(memoryProfile.expectedTrialsToMastery || 5),
-        phaseThresholds: memoryProfile.phaseThresholds &&
-            typeof memoryProfile.phaseThresholds === "object"
-          ? { ...memoryProfile.phaseThresholds }
-          : { ...DEFAULT_MEMORY_PHASE_THRESHOLDS }
+        phaseThresholds: { ...memoryProfile.phaseThresholds }
       },
       schedulerAvailability: {
         timeZone: availability.timeZone,
@@ -2924,7 +2922,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       memoryCandidates: includeMemory ? null : [],
       memoryCards: eligibleCards,
       memoryAnalyses: eligibleAnalyses,
-      memoryUserProfile: profile?.profile || {},
+      memoryUserProfile: normalizeUserLearningProfile(profile?.profile || {}),
       memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
       memoryDurationEstimateByItemId: memoryDurationEstimates,
       memoryEvidence: includeMemory ? state.memoryEvidence : [],
