@@ -1928,7 +1928,7 @@ async function deleteAllData() {
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
     const ok = await dialog.confirm(
-      "This is demo data — safe to remove and you can re-import it anytime. This clears activity history in this workspace but keeps your device-wide Timer history.\n\nDelete demo data?",
+      "This is demo data — safe to remove and you can re-import it anytime. This clears activity history in this workspace but keeps your device-wide Timer state and history.\n\nDelete demo data?",
       "Delete demo data",
       "danger"
     );
