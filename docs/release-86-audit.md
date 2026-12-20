@@ -588,3 +588,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Current release head remains `66ab002518c860030c2d9e9a24af410cf19374e6`; audit branch remains zero commits behind.
 - **Verification status: PENDING** exact-head execution. The test code is present and registered, but no run is claimed.
 
+
+
+## Batch W — null/blank optional Topic values must use defaults (2026-12-20)
+
+- Re-audited `src/tools/topicModel.js` against its live persistence callers in `db.js` and Scheduler. Found that the shared `finite(value, fallback)` helper treated `null`, `""` and whitespace-only strings as numeric zero because JavaScript's `Number(null)` and `Number("")` both equal zero.
+- This silently converted an omitted/null Topic priority to the minimum priority 1 instead of the documented/default priority 3, and null/blank created/updated/revision timestamps to Unix epoch zero instead of the caller-supplied `now`.
+- Updated the shared helper to use its fallback for nullish and blank-string values, while preserving numeric values and numeric strings. Non-finite values continue to use the fallback.
+- Added direct regression coverage for null Topic priority, null/blank Topic timestamps, and null/blank revision timestamps. The explicit `now` option makes the expected fallback deterministic.
+- No storage schema or caller changes were needed; all affected normalization paths share this helper.
+- Changed files: `src/tools/topicModel.js`, `tests/topicModel.mjs`.
+- Previous exact-head CI: audit head `1bf5a335e6277347d810e40226974209e211487e` passed the full `sync-js-check` job, including zero-dependency model/schema tests, IndexedDB tests, and all Playwright browser workflows. Qt Linux packages for Ubuntu 24.04 and 26.04 also passed. This verifies the previous head only; Batch W is **pending exact-head CI**.
