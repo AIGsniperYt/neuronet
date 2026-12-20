@@ -838,8 +838,8 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         for session in mixed_sessions
         for item in session["items"]
     }
-    assert "memory" in mixed_activities, mixed_sessions
-    assert "exam-question" in mixed_activities, mixed_sessions
+    assert mixed_activities == {"memory", "exam-question"}, mixed_sessions
+    assert len(mixed_sessions) == 2, mixed_sessions
     assert any(
         item["targetId"] == "mixed-preview-biology-card"
         for session in mixed_sessions for item in session["items"]
