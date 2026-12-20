@@ -240,3 +240,59 @@ Those are later-stage decisions. The purpose of Stage 0 is to establish the job 
 - [ ] User approval of responsibility boundary and scope.
 - [ ] Confirm source-tool coverage and missing input fields.
 - [ ] Proceed to Stage 1: define the fundamental planning concepts and relationships.
+
+
+## 11. Focused work, bounded sessions and recurring routines
+
+A useful author-intent constraint has now been made explicit: **more hours allocated does not automatically mean more useful work completed**. Unbounded tasks can expand to consume all available time, while a short, clearly bounded session can create focus by making the available time concrete.
+
+The design must therefore distinguish:
+
+- **Total obligation:** the full outcome that needs to be achieved (for example, complete a homework assignment).
+- **Work plan:** the remaining pieces or milestones needed to reach that outcome.
+- **Work session:** one bounded period of focused effort on a piece of work.
+- **Routine / recurrence:** a repeated intention or reserved opportunity to work (for example, "homework focus every weekday").
+- **Deadline:** the latest acceptable completion point; not a session duration or a recurrence.
+
+These must not be conflated. Creating a recurring Todo such as "do homework for an hour every day" can be a useful learner-authored routine, but it is not equivalent to understanding, prioritising or scheduling the actual homework obligations. If used as a workaround for missing workload planning, it merely hides the limitation: the Scheduler sees a generic hour-long task rather than the actual assignments, their deadlines, remaining effort and relative importance. The redesigned system should support routines as optional structure, but must not require the learner to manually invent recurring placeholder tasks to make homework visible to the planner.
+
+### Bounded sessions as a first-class planning consideration
+
+The planner should investigate dividing flexible work into focused, finite sessions. For example, a learner might choose three 20-minute sessions rather than one unbounded 60-minute block. This can:
+- make the immediate task and stopping point clear;
+- create a meaningful time boundary that discourages work expanding indefinitely;
+- allow breaks and switching between different kinds of work;
+- make progress visible across a larger assignment;
+- provide repeated opportunities to reassess effort and remaining work.
+
+However, the example is a design hypothesis, not a universal rule. The planner must not assume that every task benefits from 20-minute chunks, that three chunks are always better than one, or that splitting work has no setup/switching cost. Some work needs longer uninterrupted periods; some is naturally indivisible; some benefits from a learner-chosen short sprint. Session length should be a controllable planning parameter informed by task type, learner preference and observed outcomes, not a rigid global law.
+
+### Requirements to carry forward
+
+1. A task with a large or uncertain total effort may be broken into smaller sessions without pretending the whole obligation is complete after one session.
+2. Each session has a clear intended scope and a finite planned duration or stopping condition.
+3. The plan records progress against the underlying obligation, including remaining work; it must not create duplicate obligations for each chunk.
+4. The learner can choose or override a session length, including a short focused sprint.
+5. A session ending at its time boundary is not automatically failure or completion. The learner reports progress, and the remaining work is recalculated or estimated.
+6. The system must avoid endless extension: when the planned session ends, it should offer a deliberate stop / continue / reassess decision rather than silently expanding the time.
+7. Recurring routines may reserve opportunities for work, but the actual work selected for each opportunity should come from the current obligation set.
+8. If no suitable obligation exists for a routine, the system should say so or let the learner use the time flexibly; it should not fabricate homework.
+9. The planner should account for the overhead of starting, stopping, switching and resuming work where evidence or a simple user setting makes that worthwhile. Do not add a complex productivity model without demonstrated benefit.
+10. A focused-session recommendation is useful only if the UI makes it easy to start, see the time boundary, record progress and stop without losing context.
+
+### Concrete example to test later
+
+A learner has one essay due Friday, two shorter homework tasks due tomorrow, several Memory reviews and a Topic they want to strengthen. They have 60 minutes available this evening.
+
+A routine saying "homework for 60 minutes" does not answer:
+- Which of the two urgent tasks should be done first?
+- Is one task likely to take 10 minutes and the other 45?
+- Should the essay be started in a 20-minute planning/drafting session?
+- Is a 20-minute focused block appropriate, or does the task need longer?
+- What remains after the session?
+- Should a Memory review take some of the remaining capacity?
+- What should happen if the learner overruns or stops early?
+
+The redesigned Scheduler must answer these questions from the actual obligations and constraints, not from a generic recurring placeholder.
+
+This is a focused product requirement, not a detour into general productivity philosophy. It directly affects the planning unit, effort model, allocation, execution lifecycle and UI.
