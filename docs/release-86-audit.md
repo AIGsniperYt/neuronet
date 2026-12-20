@@ -224,7 +224,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
-| `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / INVESTIGATE** — extensive end-to-end account/scratch/demo coverage, but real-account outbox equality is flaky across concurrent sync; backend diagnostics added, isolation/data-preservation proof remains open. |
+| `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **FIX / KEEP — VERIFICATION PENDING** — test now waits for the explicit initial-sync success signal before snapshotting the account outbox and proves the real record reached the backend; strict outbox equality and sample-isolation assertions remain. |
 | `tests/browser/scheduler_obligation_source_changes.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_revision_history.py` | added | 0 | 0 | omitted | PENDING |
@@ -655,4 +655,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The database API remains available and its persistence test remains intact; only the dead application import was removed. No runtime behaviour changes.
 - Repeated the same import-reference check across the major changed tool modules (`examQuestionTool`, `memoryTool`, `errorLogTool`, `trackerTool`, `tasksTool`, `schedulerTool`, `onboarding`, `systemMessages`): no additional unused named imports were found.
 - Changed file: `src/main.js`. Exact-head CI is pending.
+
+
+
+## Batch AB — remove the onboarding outbox test race without weakening isolation (2026-12-20)
+
+- The intermittent failure showed three real-account outbox operations before sample entry and an empty outbox immediately after. The previous assertion interpreted any difference as cross-workspace mutation, but did not wait for the account's initial sync to finish or prove where the operations went.
+- Traced the lifecycle in `activateAuthenticatedAccount()`: `window.neuronetAccountReady` is set **before** `syncAfterLogin()` completes; the test's `assert_ready()` waits only for account readiness. After returning from scratch via reload, it therefore captured the account outbox while the initial sync could still be running.
+- Updated the browser test to wait for `window.neuronetInitialSyncSucceeded === true` after `assert_ready()`, before taking the outbox snapshot or switching to sample. It also asserts that the real account record appears in the mock backend's accepted push batches.
+- The existing strict before/after outbox equality assertion remains unchanged, as do the checks that sample-only IDs never enter real account records or backend pushes. This fixes the test's synchronization contract and strengthens proof of real-data preservation; no production sync behaviour was altered.
+- Changed file: `tests/browser/onboarding_sample_workspace.py`. **Exact-head verification pending.** If the strengthened test fails, the diagnostics still include backend push batches and request paths.
 
