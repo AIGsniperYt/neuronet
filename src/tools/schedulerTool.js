@@ -1539,12 +1539,19 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function renderSavedSessions() {
     if (!el.saved) return;
+    // Sessions created by the current plan already appear in Prepared
+    // micro-sessions. Repeating them here creates duplicate Start/Continue
+    // controls and makes one planned session look like two separate tasks.
+    const currentPlanSessionIds = new Set(
+      (state.latestPlan?.savedSessions || []).map((session) => String(session.id))
+    );
     const visible = state.sessions
+      .filter((session) => !currentPlanSessionIds.has(String(session.id)))
       .slice()
       .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
       .slice(0, 16);
     if (!visible.length) {
-      el.saved.innerHTML = '<div class="scheduler-empty">No saved sessions yet. Build a learning plan to schedule Topic revision alongside Memory and Exam Question practice.</div>';
+      el.saved.innerHTML = '<div class="scheduler-empty">No earlier sessions to resume. Your current plan is shown above.</div>';
       return;
     }
     el.saved.innerHTML = visible.map((session) => {
