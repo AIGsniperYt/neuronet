@@ -177,14 +177,20 @@ export function createExamQuestionRecord(input, { now = Date.now() } = {}) {
       if (!historicalPrompt.trim()) {
         throw new TypeError("Historical question versions require prompt content.");
       }
+      const historicalParts = normalizeParts(
+        snapshot.parts,
+        "contentHistory[" + index + "].parts",
+        { historical: true }
+      );
       return {
         version,
         prompt: historicalPrompt,
         markScheme: text(snapshot.markScheme),
         totalMarks: optionalNonNegative(snapshot.totalMarks, "contentHistory[" + index + "].totalMarks"),
-        parts: normalizeParts(snapshot.parts, "contentHistory[" + index + "].parts", { historical: true }),
+        parts: historicalParts,
         markSchemeCriteria: normalizeMarkSchemeCriteria(
-          snapshot.markSchemeCriteria, normalizeParts(snapshot.parts, "contentHistory[" + index + "].parts", { historical: true }),
+          snapshot.markSchemeCriteria,
+          historicalParts,
           "contentHistory[" + index + "].markSchemeCriteria"
         ),
         provenance: normalizeProvenance(snapshot.provenance)
