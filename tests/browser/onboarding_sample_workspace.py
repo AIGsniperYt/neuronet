@@ -596,7 +596,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     )
     await memory_error_panel.locator("details summary").first.click()
     await expect(memory_error_panel.locator("[data-memory-error-definitions] tr")).to_have_count(7)
-    await memory_error_panel.locator('input[name="memory-error-reason"][value="K"]').check()
+    await memory_error_panel.locator('label.memory-error-code:has(input[name="memory-error-reason"][value="K"])').click()
     await memory_error_panel.locator("[data-memory-error-save]").click()
     await page.wait_for_function(
         """async () => (await (await import("/src/db.js")).getAllErrorLogEntries())
