@@ -531,7 +531,7 @@ This is a map of the current files, not a claim that every module is necessary. 
 
 ## Detailed trace: the live `buildPlan` orchestration
 
-The following is traced from `src/tools/schedulerTool.js` at audit head `47a71cc5fa08b4a8b95600634185f618f8b488a8`. This describes what the controller actually does, including where the design deliberately differs between today and future dates.
+The following trace describes the live controller in PR #87 and is maintained alongside the current audit branch. It records what the controller actually does, including where the design deliberately differs between today and future dates; consult the PR head for the exact source commit.
 
 ### 1. Controls and scope
 
