@@ -1343,7 +1343,7 @@ This pass checks the feature claims against actual production call paths, rather
 - Inventoried the Scheduler's policy/supporting modules by exported API and dependencies.
 - Added a module responsibility map and explicit audit coverage checklist to `docs/scheduler-algorithm-map.md`.
 - Added a detailed pseudocode translation of the live controller: control validation, source loading, time-zone capacity, reservations, source projections, mixed Memory/Exam planning, residual Topic allocation, today's placement, future-day planning, reconciliation, revision/session persistence and refresh.
-- Recorded boundaries that could otherwise be misrepresented: Topic is not part of the common Memory/Exam ranking; future dates require declared availability and real slots; today's unknown-availability sessions can be unslotted; optional stretch is disabled for future days.
+- Recorded boundaries that could otherwise be misrepresented: Topic is not part of the common Memory/Exam ranking; future dates require declared availability and real slots; today's unknown-availability Memory/Exam sessions can be unslotted while Topic revisions remain unscheduled until a real slot exists; optional stretch is disabled for future days.
 - Recorded the distinction between Learning Session repair-result recording and the separate repair-sweep selection policy, which is not yet wired into the live Memory queue.
 - Recorded that the retention adapter is experimental and does not itself alter live SRS, and that the decision-explanation module normalises factors rather than making ranking decisions.
 
@@ -1353,10 +1353,9 @@ This pass checks the feature claims against actual production call paths, rather
 2. Should Topic revision compete in one common ranking with Memory and Exam Questions, or is residual-budget allocation intentional? Current code chooses residual allocation.
 3. Should future-day optional stretch remain disabled, or should the learner's stretch choice apply across the whole horizon? Current code disables it on future dates.
 
-**No claim of full Scheduler audit completion.** The orchestration is now documented, but the subordinate policies and the session lifecycle still require line-by-line review. The module map is an inventory of actual exports, not yet a redundancy verdict.
+**Status update:** this was accurate when the initial orchestration trace was written. Subsequent audit batches now cover candidate ranking and workload policies, availability/time-zone placement, source adapters and replan triggers, Topic allocation, Learning Session lifecycle, revision comparison/reservations and database persistence. The audit is still not complete: repository-wide caller verification for the older across-horizon placement export remains open, and the full current-head browser acceptance workflow must pass. The module map remains an inventory, not a recommendation to keep every module.
 
-**Current next work:** inspect `mixedLearningSessionPolicy.js`, `dailyWorkloadEnvelopePolicy.js`, `microSessionPolicy.js`, then trace the exact candidate ranking and capacity calculations into their source evidence and user-facing reasons. After that inspect availability/placement/horizon invariants, source watermarks/replanning, persistence and the complete Learning Session lifecycle. Keep the pseudocode and actual code aligned as findings are made.
-
+**Remaining work:** complete the caller check for the legacy across-horizon placement export, resolve any further source/specification mismatches found, and obtain exact-head acceptance results.
 
 ## Scheduler policy audit — ranking and workload calculations (2026-12-20)
 
