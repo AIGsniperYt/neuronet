@@ -132,10 +132,3 @@ export function placeSchedulerSessionsInAvailability({
   };
 }
 
-/**
- * Place today's already-selected finite sessions over the explicit availability
- * horizon. This is carry-over placement, not a generator of extra future work.
- * Each date receives the same current selected daily-budget ceiling, tightened
- * by that date's hard permitted time. Future capacity must be treated as a
- * provisional bound until each day's workload envelope is recomputed.
- */
