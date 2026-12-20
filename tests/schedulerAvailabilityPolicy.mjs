@@ -52,6 +52,13 @@ function check(name, fn) {
 }
 
 export async function run() {
+  check("Scheduler date validation and wall-clock resolution preserve early ISO years", () => {
+    assert.deepEqual(
+      resolveSchedulerLocalDateTime("0099-12-31", "09:30", "UTC"),
+      [Date.parse("0099-12-31T09:30:00.000Z")]
+    );
+  });
+
   check("the Scheduler local date follows the configured IANA zone at UTC day boundaries", () => {
     const instant = Date.parse("2026-12-16T00:30:00Z");
     assert.equal(schedulerLocalDateKeyAt(instant, "Europe/London"), "2026-12-16");
