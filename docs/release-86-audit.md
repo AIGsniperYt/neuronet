@@ -1248,3 +1248,12 @@ This pass checks the feature claims against actual production call paths, rather
 - **Repairs:** Topic revision dates and distinct-day counts now use the Scheduler calendar; saved revision timestamps use the revision's time zone (falling back to the current Scheduler zone); retention forecast timestamps use the session's saved planning time zone; the initial weekday selection is derived from today's date in the Scheduler zone.
 - This keeps the calendar, assessment urgency, capacity grouping, deadline classification and visible history on one consistent local calendar.
 - No new tests added for each display field. Shared local-date conversion is covered by availability-policy tests; visual acceptance remains outstanding.
+
+
+## Batch BZ — partial Scheduler plan saves are now reported and reloaded (2026-12-20)
+
+- The underlying persistence boundary remains non-atomic: the revision manifest is committed first, then Learning Sessions are saved one at a time.
+- Added failure handling around each session write. If one fails, the Scheduler reloads the sessions and revision records that actually committed, refreshes the saved-session display and replan notice, and reports the exact number of saved sessions out of the intended total.
+- The error explicitly says the plan is incomplete and should not be started; it tells the learner to refresh and rebuild after checking the saved sessions. The original save error is preserved as the cause.
+- This does not pretend to provide atomicity or delete already committed records. The proper all-or-nothing multi-store transaction remains an open storage repair, but a partial plan is no longer silently presented as though nothing was saved.
+- No failure-injection test was added yet. The error path needs a deliberate browser/storage failure scenario before it can be called verified.
