@@ -571,6 +571,34 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert completed_topic_session["status"] == "completed", completed_topic_session
     assert completed_topic_session["items"][0]["firstPass"]["outcome"] == "unknown", completed_topic_session
 
+    # Memory mistake capture stays inline and quick: letter-only selectors,
+    # optional expandable definitions, and no blocking dialog.
+    await page.evaluate(
+        """() => window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: { tool: "memory", subject: "Biology" }
+        }))"""
+    )
+    await page.wait_for_selector("#gradeDidntKnowBtn", timeout=20_000)
+    await page.locator("#flashcard").click()
+    await page.locator("#gradeDidntKnowBtn").click()
+    await page.wait_for_selector("#memoryErrorPanel:not([hidden])", timeout=15_000)
+    memory_error_panel = page.locator("#memoryErrorPanel")
+    assert await memory_error_panel.locator(".memory-error-code").count() == 7
+    assert await memory_error_panel.locator("dialog").count() == 0
+    await expect(memory_error_panel).to_contain_text(
+        "Error Logs turn mistakes from Memory and exam practice into searchable evidence"
+    )
+    await memory_error_panel.locator("details summary").first.click()
+    await expect(memory_error_panel.locator("[data-memory-error-definitions] tr")).to_have_count(7)
+    await memory_error_panel.locator('input[name="memory-error-reason"][value="K"]').check()
+    await memory_error_panel.locator("[data-memory-error-save]").click()
+    await page.wait_for_function(
+        """async () => (await (await import("/src/db.js")).getAllErrorLogEntries())
+          .some(entry => entry.sourceKind === "memory" && entry.categoryCode === "K")""",
+        timeout=15_000,
+    )
+    await page.wait_for_selector("#memoryErrorPanel[hidden]", timeout=10_000)
+
     # Mutations in the sample are local to its separate IndexedDB database.
     await page.evaluate(
         """async () => {
