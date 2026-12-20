@@ -3062,7 +3062,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // usable but explicitly unslotted work. Never invent start times.
     const todayClockAvailabilityUnknown = todayPlacement.status === "availability-unknown";
     const todaySessionsToSave = todayClockAvailabilityUnknown
-      ? plan.sessions
+      ? plan.sessions.filter((session) => !session.items.some((item) => item.activity === "topic"))
       : todayPlacedSessions;
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
