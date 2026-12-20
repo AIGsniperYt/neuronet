@@ -260,7 +260,7 @@ The word “Scheduler” can make several different features sound as though the
 | Topic revision | Gets recommendations after the main Memory/Exam plan. It can use only the remaining workload budget. It does not compete directly with those candidates. |
 | Tasks | Their importance/deadline signals can contribute to the essential workload floor. They are not currently turned into timed learning sessions. A separate “finish a task” suggestion can use remaining workload. |
 | Commitments | Due-today occurrences can contribute to the essential workload floor. They are not currently placed as timed Scheduler sessions. |
-| Timer history | Appears in the source summary and revision fingerprint, but does not currently change the workload target or candidate order. |
+| Timer history | Appears as secondary context in the source summary, but does not change workload, candidate order or session placement. Timer changes update that summary snapshot without making the plan stale. |
 
 This is important product truth. Tasks and Commitments are considered when judging how much work is important, but the Scheduler does not yet reserve clock time for them. Topic revision is included in the plan, but it is added after the Memory/Exam plan rather than competing on a common ranking.
 
