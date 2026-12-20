@@ -136,6 +136,20 @@ jobs:
         run: python tests/browser/exam_question_mark_scheme_criteria.py
       - name: Exercise account lifecycle in a real browser
         run: python tests/browser/account_lifecycle.py
+      # Run Scheduler acceptance before unrelated browser suites: a failure in
+      # onboarding/sample-workspace cleanup must not hide Scheduler regressions.
+      - name: Exercise topic revision workflow in a real browser
+        run: python tests/browser/topic_revision.py
+      - name: Exercise Scheduler revision history in a real browser
+        run: python tests/browser/scheduler_revision_history.py
+      - name: Exercise Scheduler evidence-triggered replanning in a real browser
+        run: python tests/browser/scheduler_replanning.py
+      - name: Exercise Todo and recurring commitment lifecycle replanning in a real browser
+        run: python tests/browser/scheduler_obligation_source_changes.py
+      - name: Exercise durable Scheduler source watermarks in a real browser
+        run: python tests/browser/scheduler_source_watermark.py
+      - name: Exercise Todo checklist timing in a real browser
+        run: python tests/browser/tasks_checklist.py
       # This test waits for the explicit demo-import completion toast before checking delete scope.
       - name: Exercise onboarding and sample-workspace isolation in a real browser
         run: python tests/browser/onboarding_sample_workspace.py
@@ -145,15 +159,3 @@ jobs:
         run: python tests/browser/tracker_question_analytics.py
       - name: Exercise Error Log in a real browser
         run: python tests/browser/error_log.py
-      - name: Exercise topic revision workflow in a real browser
-        run: python tests/browser/topic_revision.py
-      - name: Exercise Todo checklist timing in a real browser
-        run: python tests/browser/tasks_checklist.py
-      - name: Exercise Scheduler revision history in a real browser
-        run: python tests/browser/scheduler_revision_history.py
-      - name: Exercise Scheduler evidence-triggered replanning in a real browser
-        run: python tests/browser/scheduler_replanning.py
-      - name: Exercise Todo and recurring commitment lifecycle replanning in a real browser
-        run: python tests/browser/scheduler_obligation_source_changes.py
-      - name: Exercise durable Scheduler source watermarks in a real browser
-        run: python tests/browser/scheduler_source_watermark.py
