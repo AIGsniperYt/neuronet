@@ -1567,3 +1567,13 @@ The algorithm map now distinguishes the two policies:
 
 
 **Call-site cross-check:** the first normalisation edit covered today's candidate build but left the future-day build passing the raw profile. A second source trace found and corrected that asymmetry. Both today's and each future day's `buildMixedLearningSessionPlan` call now receive `normalizeUserLearningProfile(profile?.profile || {})`; the saved watermark uses the same normalised values.
+
+
+## CI follow-up — exact-head results and corrected account-lifecycle fixture (20 December 2026)
+
+- At head `8af457633560b1bf678eb3fe475d69153b9be23b`, Qt desktop build passed, but the frontend zero-dependency suite reported one failure: an old assertion still expected source-watermark version mismatch to throw. The other 1,333 assertions passed. The assertion was updated to match the new migration contract and to verify that an unsupported *current* version still fails closed.
+- At head `ee15f67bfc4bb07e20cf977b2fbb5eff45cfc0f7`, the frontend zero-dependency suite passed, IndexedDB recovery/cross-tab locking passed, and structured mark-scheme browser tests passed. The account-lifecycle browser test then failed. Qt desktop build and Linux package both passed.
+- The account-lifecycle failure was traced to the test selecting all ready sessions in the workspace rather than the sessions created by its mixed-plan fixture. It could therefore select an older Topic session, which correctly has no `open-activity` control. The test now filters by the exact fixture Card and Exam Question IDs and asserts that exactly two Memory/Exam sessions are selected. The runner header's `data-session-id` marker verifies the exact selected session before interaction.
+- Latest test-fixture correction head: `de86a7bbc2c04572ad12d02b707dc2336d68e6b9`. Workflow lookup at the time of this note returned no run yet. All Scheduler browser acceptance suites remain unverified until the account-lifecycle test passes and the workflow proceeds through the later steps.
+
+The source-watermark policy migration tests and new profile/ETA watermark tests passed in the zero-dependency suite at `ee15f67`; the browser tests for durable watermarks and evidence-triggered replanning were skipped because the account-lifecycle step failed first.
