@@ -1136,3 +1136,53 @@ These are explicit retirement rules, not claims of long-term mastery. The next p
 - Topic revision is activity evidence only.
 - The repair-sweep policy operates inside Learning Sessions; it does not replace or directly mutate the live Memory SRS queue.
 - The lifecycle's pure functions, the controller's evidence lookup/UI, and the database's append-only checks are three distinct layers. A correct pure transition does not by itself guarantee that the browser controller or persistence path completed successfully.
+
+
+## Todo, Commitments and secondary source context
+
+Sources: `schedulerSourceAdapter.js` and `schedulerTodoFinishPolicy.js`.
+
+These records are not mixed Memory/Exam candidates and do not become clock-time appointments. They affect the workload envelope and a separate optional finish lane.
+
+### Todo task projection
+
+For the selected subject, open tasks are projected as date-only signals:
+- completed tasks and tasks outside the selected subject are excluded;
+- a valid due date is classified as overdue, today or upcoming using the Scheduler's local date;
+- missing due date is unscheduled; an invalid supplied date is unknown-date;
+- importance and essential override are retained as learner-declared signals;
+- no duration or fixed interval is invented; a Todo task never creates a hard availability block.
+
+Unscoped tasks are included by default as workspace-global work. The projection is read-only and does not complete, reschedule or mutate Todo tasks.
+
+### Recurring Commitment projection
+
+Active recurring commitments are expanded only across the explicit planning window (today through the configured lookahead). Past uncompleted occurrences are not backfilled as overdue tasks. Each occurrence carries its local date and status:
+- today's occurrence uses its saved done/skipped/scheduled state;
+- future occurrences are scheduled unless already marked done or skipped;
+- recurrence frequency, weekdays and start/end dates are retained;
+- time of day, duration and fixed interval remain null.
+
+A recurring Commitment is therefore a dated workload obligation, not an appointment. It cannot block a clock-time slot. Confirmed fixed events in the separate Scheduler availability settings are the only hard time blocks.
+
+### Timer and Mindmap context
+
+Timer history is normalised into device-local daily totals: focus-session count and total focus duration. It cannot attribute time to a task, question, Card or activity, so it is context only and does not alter capacity, ranking or placement.
+
+Mindmap manual links are projected as undirected, untyped associations. Self-links and empty links are excluded; links to unknown targets are retained with `targetExists: false`. There are no prerequisite edges, and these associations cannot block candidate eligibility. They appear in the source summary only.
+
+### Optional Todo finish lane
+
+After learning sessions are selected, the Scheduler may offer up to two small Todo checklist finishes from the unused portion of the selected daily workload target. They are suggestions, not Learning Session items, appointments or automatic task completions.
+
+The lane is withheld entirely while any high-importance due/overdue Todo task or today's recurring Commitment remains unestimated. It is also withheld when no residual workload remains, no eligible tasks exist, or the learner has already opened/deferred/dismissed every in-scope suggestion for the date.
+
+For each eligible task, the existing Task effort policy must supply a complete, reliable checklist estimate that fits the residual budget. Candidates are then ordered by:
+1. overdue, due today, upcoming, then unknown/unscheduled;
+2. higher declared importance;
+3. fewer recent Scheduler suggestion responses in the previous seven local days;
+4. older last response;
+5. fewer remaining checklist items;
+6. stable task ID.
+
+The Scheduler selects no more than two estimates that fit the remaining budget. The response event records whether the learner opened, deferred or dismissed a suggestion; the task itself is never marked complete by the Scheduler. This lane consumes only residual workload after learning sessions, so it cannot displace the planned learning work.
