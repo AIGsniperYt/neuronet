@@ -1237,3 +1237,30 @@ The Topic title, recommendation score, priority, weakness, revision count, last 
 - Topic revision does not update Memory S/D/U state.
 - The current algorithm can recommend a Topic revised earlier the same day if its weakness, priority or assessment contribution still makes its score competitive. There is no separate same-day cooldown in this policy.
 - Topic recommendations are not yet jointly optimised with Memory/Exam candidates. They consume only residual budget by design; changing that would alter the central ranking model and needs an explicit product decision.
+
+
+## Comparing saved plan revisions
+
+Sources: `schedulerRevisionDiffPolicy.js` and `schedulerRevisionReservationPolicy.js`.
+
+The revision diff compares **where each item appears**, not whether the underlying learning record changed. It builds one item map from the revision's placed/scheduled sessions, deferred summary and unestimated list, then classifies each stable item ID:
+
+- **added:** appears in the new revision but not the previous one;
+- **moved:** was represented before, but its placement/status/date/session index/slot/reason changed;
+- **removed:** no longer appears in the new revision. This does not mean the Card or question was deleted;
+- **retained:** same represented status and placement;
+- **deferred:** newly deferred or remains represented as deferred;
+- **unestimated:** newly lacks a trustworthy duration or remains unestimated;
+- **reintroduced:** previously deferred/unestimated work is represented again as scheduled/placed.
+
+The diff deliberately does not compare candidate scores, priority factors, estimated duration, decision-input snapshots or source-record contents. It also does not treat a new session ID by itself as a move. Therefore “retained” means the item's plan membership and placement stayed the same under this diff's definition; it does **not** prove that every underlying decision input was identical. The saved session snapshots retain the old and new decision traces for deeper inspection.
+
+The current scope comparison reports changes to revision series, activity mode, Exam mode and planning horizon. It does not separately report fine-grained Exam filters (Topic/specification/paper), availability, readiness, capacity or time-zone changes as named scope flags. Some of these may indirectly change item membership or placement; others may leave the visible diff counts unchanged. This is a documented explanation gap, not a reason to mislabel the current diff as a full decision-by-decision comparison.
+
+Reservation is a separate policy from revision diff:
+- ready sessions remain reserved until started or stopped, even if their suggested date has passed;
+- active and paused sessions remain reserved wherever originally planned;
+- completed sessions remain reserved only while their planned date is inside the current horizon;
+- stopped sessions release their item IDs because unresolved Memory/Exam work is carried by future obligations.
+
+Reservation is scoped by the revision series (subject + activity mode + Exam mode). Conflicting reservations for the same item are surfaced rather than silently choosing one.
