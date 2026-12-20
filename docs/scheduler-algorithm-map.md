@@ -502,8 +502,8 @@ This is a map of the current files, not a claim that every module is necessary. 
 | `topicSessionPlanningPolicy.js` | Converts ranked Topic recommendations into one-item, finite Topic revision sessions within a supplied residual minute budget. | This does not decide whether Topic should compete with Memory/Exam; it only packs the recommendations it receives. |
 | `learningSessionLifecycle.js` | Pure state machine for creating, starting, pausing, resuming, progressing, recording first-pass/repair outcomes and stopping a Learning Session. | Persistence and UI execution are separate. Check that the controller calls every transition consistently and never treats queue exhaustion alone as formal completion. |
 | `sessionProgressPolicy.js` | Pure Memory-session progress accounting. | Do not generalise a Memory-specific helper to all activity types without evidence. |
-| `sessionRepairPolicy.js` | Pure policy for selecting a finite repair sweep, classifying repair attempts and naming learning phases. Its own header says it does not yet change the live Memory queue. | Do not document repair-sweep selection as live behaviour until a caller actually integrates it. This is a likely code/documentation boundary requiring call-site proof. |
-| `sessionEta.js` | Duration and remaining-time estimates for the Memory tool, including sample trust and calibration summaries. | It is not automatically the Scheduler's capacity model. Trace whether Scheduler consumes its output or uses separate duration estimates. |
+| `sessionRepairPolicy.js` | Pure policy for selecting a finite repair sweep and classifying repair attempts. It is called by `learningSessionLifecycle.js` for Learning Session repair; it does not mutate the live Memory SRS queue. | Keep the boundary explicit: integrated into Learning Sessions, not into the standalone Memory review queue. |
+| `sessionEta.js` | Duration and remaining-time estimates, including sample trust and calibration summaries. The Scheduler consumes `estimateCardsMs` as the fallback duration for Cards without explicit estimates; its daily capacity model is separate and uses historical productive-time samples. | Card pace history is a planning input and is now included in source watermarks. Do not confuse per-Card duration estimation with daily capacity estimation. |
 | `retentionSessionAdapter.js` | Connects Memory evidence to the experimental retention predictor and item-local prediction-error calibration. Its header explicitly says it does not touch live SRS. | Experimental prediction/calibration must not be described as changing live spaced-repetition scheduling unless a separate integration proves it. |
 
 ### Source-level findings to carry into the next pass
@@ -517,16 +517,16 @@ This is a map of the current files, not a claim that every module is necessary. 
 ### Current audit coverage
 
 - [x] Read the end-to-end Scheduler design map and record the primary planning stages.
-- [x] Inventory Scheduler policy and supporting-module exports/imports.
-- [x] Record the unknown-clock Topic-session persistence defect and source-level repair.
-- [ ] Trace every `buildPlan` stage in `schedulerTool.js` to its exact policy calls and storage effects.
-- [ ] Trace every policy above to all callers; identify unused, overlapping and misnamed modules.
-- [ ] Verify that the user-facing decision explanation matches the actual ranking and allocation inputs.
-- [ ] Resolve the future-day unknown-availability versus unslotted-work contract.
-- [ ] Review the full session lifecycle from planned item through evidence, repair, completion and future obligation.
-- [ ] Review source watermarks and replan triggers as one end-to-end change-detection system.
-- [ ] Review revision persistence and partial-write behaviour against the actual database transaction capabilities.
-- [ ] Run focused acceptance scenarios only after the intended behaviour is explicit.
+- [x] Inventory Scheduler policy and supporting-module responsibilities.
+- [x] Record and repair the unknown-clock Topic-session persistence defect.
+- [x] Trace every live `buildPlan` stage to its policy calls, source inputs and storage effects.
+- [ ] Complete repository-wide caller verification for every policy export; the older across-horizon placement export is the remaining known candidate.
+- [x] Trace the decision-explanation path against the ranking/selection policies; it labels supplied contributions and does not recalculate scores.
+- [x] Document the future-day unknown-availability contract: future dates require declared, unblocked availability and real slots; whether to support future unslotted work remains an explicit product decision.
+- [x] Review the full session lifecycle, source evidence requirements, repair sweep and future-obligation retirement.
+- [x] Review source watermarks and replan triggers as one end-to-end change-detection system, including previously missing Memory profile and local Card-pace inputs.
+- [x] Review revision allocation, append-only session persistence, reservation rules and partial-write handling.
+- [ ] Run the focused Scheduler pure-policy and browser acceptance suites on the exact current PR head; no current-head workflow result is available yet.
 
 
 ## Detailed trace: the live `buildPlan` orchestration
@@ -680,7 +680,8 @@ After successful saves, the controller reloads sessions and revisions from stora
 - **Confirmed:** future Topic allocation uses each future date's selected workload target and hard availability, not today's reported available minutes.
 - **Confirmed:** optional stretch is disabled for future-day planning, even if selected for today. This avoids assuming that today's optional stretch preference is a repeating daily instruction.
 - **Confirmed:** future-day planning uses the same learner profile and historical daily samples as today, but recalculates the date-specific candidate plan and workload envelope.
-- **Still to inspect:** the full candidate ranking and workload-envelope formula; exact obligation resolution; revision manifest contents and watermark semantics; every session transition and the evidence it accepts; failure handling around revision-number allocation and storage.
+- **Completed in this audit:** candidate ranking and workload-envelope formula; Memory/Exam eligibility; exact obligation resolution; revision manifest contents and source-watermark semantics; session transitions and evidence requirements; revision-number allocation, append-only session storage and partial-write handling.
+- **Remaining:** repository-wide caller verification for the older across-horizon placement export and exact-head execution of the focused Scheduler acceptance suites.
 
 
 ## Detailed trace: candidate ranking, essential work and session packing
