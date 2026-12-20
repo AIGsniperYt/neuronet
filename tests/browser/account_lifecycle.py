@@ -818,12 +818,19 @@ async def test_exam_question_capture_and_attempt_history(browser, base_url):
         timeout=15_000
     )
     mixed_sessions = await page.evaluate(
-        """async () => {
+        """async ({ cardId, questionId }) => {
           const db = await import("/src/db.js");
           const sessions = await db.getAllLearningSessions();
-          return sessions.filter((record) => record.status === "ready")
-            .sort((left, right) => Number(left.createdAt) - Number(right.createdAt));
-        }"""
+          // Only exercise sessions created for this mixed-plan fixture. Other
+          // ready sessions may remain from earlier account-lifecycle scenarios.
+          return sessions.filter((record) =>
+            record.status === "ready" &&
+            record.items.some((item) =>
+              item.targetId === cardId || item.targetId === questionId
+            )
+          ).sort((left, right) => Number(left.createdAt) - Number(right.createdAt));
+        }""",
+        arg={"cardId": "mixed-preview-biology-card", "questionId": mixed_question["id"]}
     )
     assert mixed_sessions, mixed_sessions
     mixed_activities = {
