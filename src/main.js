@@ -4282,10 +4282,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (deleteDataBtn) {
-    deleteDataBtn.addEventListener("click", (e) => {
+    deleteDataBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       setProfileDropdown(false);
-      deleteAllData();
+      try {
+        await deleteAllData();
+      } catch (error) {
+        console.error("[DATA] Workspace deletion did not complete:", error);
+        try {
+          await dialog.alert(
+            "Workspace deletion did not complete. If the failure happened during deletion, some collections may already have been cleared. Check the workspace and retry the deletion if necessary; restore from your backup if you need the original data."
+          );
+        } catch (alertError) {
+          console.error("[DATA] Unable to show the deletion failure message:", alertError);
+        }
+      }
     });
   }
 
