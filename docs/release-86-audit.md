@@ -1138,3 +1138,15 @@ This pass checks the feature claims against actual production call paths, rather
 - **Pseudocode correction:** future Topic budget = `max(0, min(futureDayHardAvailability, futureDaySelectedTarget) - futureDayPrimaryWorkload)`. Today's entered minutes do not appear in that calculation.
 - **Verification boundary:** code and documentation are committed to the audit branch. No exact-head CI/browser run has yet been observed. Do not call this regression verified until the workflow runs or an appropriate browser integration scenario passes.
 - **Scope:** this is a concrete planning correctness repair. It does not change prioritisation weights, capacity estimation, candidate ranking or the wider horizon algorithm.
+
+
+## Batch BO — Scheduler plan persistence is not atomic across revision and sessions (2026-12-20)
+
+- **Observed sequence:** `src/tools/schedulerTool.js` builds a revision manifest, awaits `saveSchedulerPlanRevision`, then loops through `sessionSaveEntries` and awaits `saveLearningSession` for each session.
+- **Storage guarantees:** `src/db.js` saves a revision in a transaction on `schedulerPlanRevisions`; each Learning Session is separately saved in a transaction on `learningSessions`. Each individual operation is atomic, but the combined plan build is not.
+- **Failure consequence:** if a session save fails after the revision is committed, the revision may describe session IDs that are missing, and earlier sessions in the loop may already have been committed. A first-session failure can leave a revision with no saved sessions.
+- **Why this matters:** the Scheduler treats the revision as the durable explanation of the complete plan and uses revision reservations to avoid duplicate assignments. A partially saved plan can therefore be both incomplete for the learner and misleading to later planning.
+- **Required design:** one database operation should validate the revision and all sessions, allocate the revision number, save both record types and queue their sync writes in one IndexedDB transaction spanning `schedulerPlanRevisions`, `learningSessions` and the sync outbox store. Any failure should abort the whole operation. Preserve session append-only checks and the unique series/revision index.
+- **Not repaired yet:** this requires a coordinated storage API and caller changes. Do not patch with compensating deletes; they cannot reliably undo sync tombstones or concurrent tab activity.
+- **Documentation:** added the issue and intended transaction pseudocode to `docs/scheduler-algorithm-map.md`. Until repaired, partial plan persistence is an explicit Scheduler correctness risk.
+- **Verification:** source-level tracing only. No failure-injection or exact-head CI verification has been run for this finding.
