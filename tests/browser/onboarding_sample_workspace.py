@@ -289,10 +289,19 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             return clear();
           };
           store.clearData = wrapped;
-          return store.clearData === wrapped;
+          const originalRemove = Storage.prototype.removeItem;
+          const removeWrapped = function (key) {
+            if (key === "nn-timer-history-v1") {
+              localStorage.setItem("__browser_test_timer_history_remove_called", "yes");
+            }
+            return originalRemove.call(this, key);
+          };
+          Storage.prototype.removeItem = removeWrapped;
+          return store.clearData === wrapped &&
+            Storage.prototype.removeItem === removeWrapped;
         }"""
     )
-    assert clear_hook_installed, "Could not instrument the active Timer store."
+    assert clear_hook_installed, "Could not instrument the active Timer storage path."
     await guest_page.locator("#nnDialogActions button:last-child").click()
     await guest_page.wait_for_function(
         """async () => {
@@ -315,10 +324,12 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
           history: window.__neuronetTimerStore.getHistory(),
           persistedHistory: localStorage.getItem("nn-timer-history-v1"),
           persistedState: localStorage.getItem("nn-timer-v1"),
-          clearCalled: localStorage.getItem("__browser_test_timer_clear_called")
+          clearCalled: localStorage.getItem("__browser_test_timer_clear_called"),
+          removeCalled: localStorage.getItem("__browser_test_timer_history_remove_called")
         })"""
     )
     assert cleared_timer["clearCalled"] == "yes", cleared_timer
+    assert cleared_timer["removeCalled"] == "yes", cleared_timer
     assert cleared_timer["history"] == {"days": {}}, cleared_timer
     assert cleared_timer["persistedHistory"] is None, cleared_timer
     await guest_context.close()
