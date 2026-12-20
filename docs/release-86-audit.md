@@ -1688,3 +1688,18 @@ Timer history is different: it is device-wide secondary context, refreshed in th
 The first full browser run after the `clearData()` hardening still failed. New instrumentation proves the problem is earlier than storage persistence: the browser test successfully wrapped the active global Timer store's `clearData` method, but the marker was absent after full deletion. The stored history and state keys also remained unchanged. Therefore the full-delete path did **not** call that global store's `clearData()` method in this run; the storage-removal implementation itself has not yet been exercised by the failing scenario.
 
 The previous note's storage-write explanation was a plausible risk in the old implementation, not the confirmed root cause. Do not treat the hardening as the fix for this browser failure. The latest test also instruments `Storage.prototype.removeItem` to distinguish whether a different Timer store instance is being cleared. Next step is to trace why `wipeDatabase({ clearDeviceTimerData: true })` does not reach the active Timer store in the browser, then repair the actual call path and verify both markers.
+
+
+### Scheduler acceptance milestone — all Scheduler browser suites passed (20 December 2026)
+
+At code/test head `e229b23e48bbeef4d4c107e69622cd302e433d79`, the frontend workflow passed the complete Scheduler browser sequence:
+- Topic revision workflow.
+- Scheduler revision history.
+- Evidence-triggered replanning.
+- Todo and recurring Commitment lifecycle replanning.
+- Durable source-watermark comparison and offscreen source changes.
+- Todo checklist timing.
+
+The earlier steps in the same workflow also passed structured mark-scheme criteria and account lifecycle. The workflow then stopped in the unrelated onboarding/full-delete scenario. Subsequent commits have only added diagnostics and documentation around that remaining deletion failure; the Scheduler production logic and acceptance scenarios have not changed since this successful Scheduler sequence.
+
+**Scheduler audit status:** source/specification trace and focused browser acceptance are complete. Remaining PR verification is for the wider frontend suite and full-delete path, not an unresolved Scheduler acceptance failure.
