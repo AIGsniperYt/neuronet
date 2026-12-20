@@ -2930,27 +2930,81 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       timeZone: availabilitySnapshot.timeZone
     });
     // Stage 5 — add Topic revision only after the main learning workload is known.
-    const topicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+    function buildTopicRevisionStage({
+      topics,
+      revisionEvents,
+      selectedSubject,
+      activityMode: selectedActivityMode,
+      now: planningNow,
+      todayDateKey,
+      availableMs,
+      selectedWorkloadTargetMs,
+      dailyStudyBudgetMs,
+      primaryWorkloadMs,
+      reservedIds,
+      sessionTargetMs,
+      existingSessions,
+      assessments,
+      memoryEvidence,
+      examEvidence
+    }) {
+      const recommendations = selectedActivityMode === "mixed"
+        ? recommendTopicRevisions(topics, revisionEvents, {
+            now: planningNow,
+            limit: topics.length,
+            subjectIds: [selectedSubject.id],
+            assessments,
+            memoryEvidence,
+            examEvidence,
+            todayDateKey
+          })
+        : [];
+      const targetValue = selectedWorkloadTargetMs != null && selectedWorkloadTargetMs !== ""
+        ? Number(selectedWorkloadTargetMs)
+        : dailyStudyBudgetMs != null && dailyStudyBudgetMs !== ""
+          ? Number(dailyStudyBudgetMs)
+          : Number(availableMs);
+      const targetMs = Number.isFinite(targetValue)
+        ? Math.max(0, Math.min(Number(availableMs), targetValue))
+        : Math.max(0, Number(availableMs) || 0);
+      const budgetMs = Math.max(0, targetMs - Math.max(0, Number(primaryWorkloadMs) || 0));
+      const sessionPlan = buildTopicStudySessions({
+        recommendations: recommendations.map((item) => ({
+          ...item,
+          topic: topics.find((topic) => topic.id === item.topicId)
+        })),
+        existingItemIds: [...reservedIds],
+        availableMs: budgetMs,
+        sessionTargetMs,
+        startSessionIndex: Math.max(0, ...existingSessions.map((session) => Number(session.index) || 0)) + 1
+      });
+      return { recommendations, budgetMs, sessionPlan };
+    }
+
+    const topicRevisionStage = buildTopicRevisionStage({
+      topics: state.topics,
+      revisionEvents: state.topicRevisionEvents,
+      selectedSubject: subject,
+      activityMode,
       now,
-      limit: state.topics.length,
-      subjectIds: [subject.id],
+      todayDateKey: todayKey,
+      availableMs: effectiveAvailableMs,
+      selectedWorkloadTargetMs: plan.selectedWorkloadTargetMs,
+      dailyStudyBudgetMs: plan.dailyStudyBudgetMs,
+      primaryWorkloadMs: plan.estimatedStudyMs,
+      reservedIds: reservedItemIds,
+      sessionTargetMs: effectiveSessionTargetMs,
+      existingSessions: plan.sessions,
       assessments: state.assessments,
       memoryEvidence: state.memoryEvidence,
-      examEvidence: state.questionAttempts,
-      todayDateKey: todayKey
-    }) : [];
-    plan.topicSessionsExcluded = activityMode !== "mixed";
-    const topicBudgetMs = Math.max(0,
-      Math.min(effectiveAvailableMs, Number(plan.selectedWorkloadTargetMs || plan.dailyStudyBudgetMs || effectiveAvailableMs)) -
-      Math.max(0, Number(plan.estimatedStudyMs) || 0)
-    );
-    const topicSessionPlan = buildTopicStudySessions({
-      recommendations: topicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
-      existingItemIds: [...reservedItemIds],
-      availableMs: topicBudgetMs,
-      sessionTargetMs: effectiveSessionTargetMs,
-      startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1
+      examEvidence: state.questionAttempts
     });
+    const {
+      recommendations: topicRecommendations,
+      budgetMs: topicBudgetMs,
+      sessionPlan: topicSessionPlan
+    } = topicRevisionStage;
+    plan.topicSessionsExcluded = activityMode !== "mixed";
     plan.sessions = [...plan.sessions, ...topicSessionPlan.sessions];
     plan.estimatedStudyMs = Math.max(0, Number(plan.estimatedStudyMs) || 0) + topicSessionPlan.allocatedMs;
     plan.candidateCounts = {
