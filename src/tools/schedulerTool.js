@@ -102,7 +102,7 @@ function summarizeSchedulerSourceSnapshot(snapshot) {
       focusSessionCount: timer.totalFocusSessionCount || 0,
       focusDurationMs: timer.totalFocusDurationMs || 0,
       attribution: "daily-aggregate-only",
-      secondaryCapacitySignalOnly: true,
+      role: "context-only",
       affectsScheduling: false
     },
     mindmap: {
