@@ -19,6 +19,12 @@ export async function run() {
   check("topic weakness is learner-owned", topic.weakness === true);
   check("topic is independent of learning evidence", topic.status === "active" && !("mastery" in topic));
   check("topic timestamps are retained", topic.createdAt === 10 && topic.updatedAt === 20);
+  const defaultedTopic = normalizeTopic({
+    subjectId: "biology", title: "Transport", priority: null,
+    createdAt: null, updatedAt: ""
+  }, { now: 30 });
+  check("null or blank optional topic fields use defaults rather than coercing to zero",
+    defaultedTopic.priority === 3 && defaultedTopic.createdAt === 30 && defaultedTopic.updatedAt === 30);
   throws("topic requires a subject", () => normalizeTopic({ title: "Membranes" }), /belong to a subject/);
   throws("topic requires a title", () => normalizeTopic({ subjectId: "biology" }), /title is required/);
   const archived = normalizeTopic({ ...topic, status: "archived" }, { now: 30 });
@@ -29,6 +35,11 @@ export async function run() {
   }, { now: 110 });
   check("revision event records self-reported activity", event.provenance === "self-reported" && event.source === "learner-reported");
   check("revision event preserves occurrence time", event.occurredAt === 100);
+  const defaultedEvent = createTopicRevisionEvent({
+    topicId: topic.id, subjectId: topic.subjectId, occurredAt: null, createdAt: ""
+  }, { now: 220 });
+  check("null or blank optional revision timestamps default to the supplied current time",
+    defaultedEvent.occurredAt === 220 && defaultedEvent.createdAt === 220);
   check("revision event does not claim mastery", !("outcome" in event) && !("mastery" in event));
   throws("revision event requires topic identity", () => createTopicRevisionEvent({ subjectId: "biology" }), /identify its topic/);
   const sameDayEvent = createTopicRevisionEvent({
