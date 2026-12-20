@@ -1,0 +1,240 @@
+# Stage 6 — Stress-testing and simplifying the planner
+
+Status: **design review; proposed corrections, not approved for implementation**  
+Purpose: test the rolling planner against ordinary student situations, expose bad decisions, and remove rules that do not earn their complexity.
+
+## 1. The first flaw found: a priority checklist is not yet an algorithm
+
+The previous proposal listed sensible considerations — deadlines, learning urgency, importance, value, fit and switching cost — but did not say exactly how they interact. That leaves room for arbitrary judgement or an opaque weighted score.
+
+A planner cannot be defended merely because it considers all the right words. It must make repeatable decisions in concrete cases and explain them.
+
+### Proposed simplification
+
+Do not begin with a weighted sum of every attribute. Use two passes:
+
+**Pass 1 — How costly is it to delay this work?**
+
+- **At risk:** based on known remaining effort and realistic future availability, the work may no longer fit before its deadline if it is delayed.
+- **Due soon:** the deadline is approaching, but there is still a reasonable opportunity to complete it.
+- **Time-sensitive learning:** a learning activity is due now according to its own evidence-based policy.
+- **No immediate time pressure:** worthwhile work without a near-term deadline or learning trigger.
+
+Unknown effort or availability cannot be treated as safe. Mark the risk as uncertain and propose a short scoping action when that would resolve the uncertainty.
+
+**Pass 2 — Which candidate is the best next action within the same broad pressure level?**
+
+Prefer, in order:
+1. greater real-world consequence or learner-declared importance;
+2. work that unlocks other work or prevents a larger task becoming urgent;
+3. a meaningful piece that fits the current opportunity;
+4. lower switching/setup cost when the choices are otherwise comparable.
+
+This is a comparison guide, not a hidden point score. If two choices remain close, show both and let the learner choose. The explanation should state the decisive facts, not claim false mathematical certainty.
+
+This approach is intentionally simpler than a large weighted formula. It should be tested before adding more machinery.
+
+## 2. Scenario tests
+
+These are hand-worked acceptance scenarios. The point is not to claim one universal answer where information is missing; it is to define what a responsible planner must notice and how it should respond.
+
+### Scenario A — Two homework tasks due tomorrow, one unknown
+
+Available time: 20 minutes.
+
+- Biology worksheet: learner estimates 15 minutes.
+- Chemistry homework: due tomorrow, effort unknown.
+
+**Bad behaviour:** schedule Biology automatically because it has a known duration, while hiding Chemistry because it cannot be estimated.
+
+**Required behaviour:** show both. Biology is a plausible 15-minute session, but Chemistry is an unresolved deadline risk. The planner should not claim the remaining five minutes are enough for Chemistry. It can recommend a short scoping session for Chemistry if its size could change what must be done tonight, or let the learner choose Biology while clearly warning that Chemistry remains unestimated.
+
+**Lesson:** known effort must not make unknown work disappear. Uncertainty sometimes deserves an information-gathering action before a normal work session.
+
+### Scenario B — Small task due tomorrow versus major assessment next week
+
+Available time: 40 minutes.
+
+- Bring a signed form tomorrow: 2 minutes, important consequence if missed.
+- Prepare for a major Biology assessment next week: substantial work, high importance.
+- Memory retrieval due today.
+
+**Bad behaviour:** choose only by nearest due date, or always choose the longest/highest-importance task.
+
+**Required behaviour:** the form is a quick, consequential obligation and can be cleared cheaply. It is reasonable to do it first, then use the remaining opportunity for the time-sensitive learning or assessment preparation. The planner should not let the two-minute task consume the whole session or repeatedly displace the larger assessment.
+
+**Lesson:** consequence, effort and opportunity matter together. A tiny urgent task can be cleared without allowing a stream of tiny tasks to monopolise the day.
+
+### Scenario C — Essay due Friday, learner has one hour today
+
+The essay needs planning, research and drafting. Total remaining effort is uncertain.
+
+**Bad behaviour:** schedule "write essay — 60 minutes" and imply that the assignment is handled.
+
+**Required behaviour:** select a meaningful first piece, such as plan the argument or draft one section, with a bounded session. If the assignment is unclear, the first session may be scoping. At the end, update what was achieved and what remains. The planner should consider future available windows before Friday and identify early if the essay is at risk.
+
+**Lesson:** schedule the next useful piece, but judge deadline risk against the whole remaining obligation.
+
+### Scenario D — A Memory review competes with homework
+
+Available time: 20 minutes.
+
+- Homework due in three days, plenty of later capacity.
+- Memory review is due now; its retrieval history indicates that delaying is undesirable.
+
+**Bad behaviour:** homework always wins because it has a calendar deadline, or Memory always wins because its due flag is set.
+
+**Required behaviour:** the two domains provide different kinds of time pressure. If the homework can comfortably fit later and the review is genuinely time-sensitive, Memory can win this session. The explanation should state that the homework remains planned for a later opportunity.
+
+**Lesson:** learning urgency must enter the same planning decision as deadlines, but it must be based on domain evidence, not a generic "revision priority" bonus.
+
+### Scenario E — The learner repeatedly chooses easy tasks
+
+Several small, low-consequence tasks are available. A difficult but important topic or assessment has been deferred repeatedly.
+
+**Bad behaviour:** keep recommending easy tasks because they fit neatly into 20-minute blocks.
+
+**Required behaviour:** repeated deferral becomes visible. The planner should surface the neglected work and offer a small, concrete starting piece. If the learner keeps choosing otherwise, respect the choice but make the consequence and risk visible. Do not secretly override the learner.
+
+**Lesson:** fit is a tie-breaker, not the main objective. A task must not become low priority merely because it is difficult.
+
+### Scenario F — Three 20-minute sessions versus one hour
+
+Available time: one hour. Work includes three different subjects.
+
+**Bad behaviour:** always split into three blocks because 20 minutes is the default, or always use one hour because it avoids transitions.
+
+**Required behaviour:** offer bounded blocks, but account for switching cost and continuity. Three short blocks are sensible when they create clear starts and useful reassessment points. A longer block may be better for an essay paragraph, complex derivation or sustained problem. The learner can choose.
+
+**Lesson:** 20 minutes is a default boundary to test, not a universal concentration constant. Do not build a complicated attention model without evidence.
+
+### Scenario G — A recurring "Homework focus — 20 minutes" Todo
+
+The learner has created a recurring Todo and checks it off after working for 20 minutes, but has not linked it to a particular assignment.
+
+**Bad behaviour:** reject the routine as architecturally impure, or mark all homework complete when the routine is checked off.
+
+**Required behaviour:** allow the Todo and record that the routine was completed. Do not infer which homework was done. If the learner chooses to associate the session with a task, record progress there too.
+
+**Lesson:** the user-managed workaround is valid. The system must preserve the meaning of the checkbox honestly.
+
+### Scenario H — Learner stops after eight minutes
+
+The learner starts a 20-minute session, makes useful progress, then chooses to stop.
+
+**Bad behaviour:** mark the session failed, discard progress or automatically schedule another 12-minute block.
+
+**Required behaviour:** record the actual outcome and preserve progress. The learner may stop, continue later or choose another task. The planner should not moralise or assume the reason.
+
+**Lesson:** a time boundary is a decision point, not a compulsory minimum.
+
+### Scenario I — Learner works for 35 minutes on a 20-minute session
+
+The learner deliberately continues because they are in the middle of a useful task.
+
+**Bad behaviour:** stop the timer forcibly, silently extend the planned session, or count 35 minutes as 35 minutes of productive effort.
+
+**Required behaviour:** allow the overrun, record planned and elapsed duration separately, and ask whether the learner wants to continue or stop. Use the duration as estimate evidence only if the learner confirms it is representative.
+
+**Lesson:** the learner controls the work. The planner provides boundaries, not coercion.
+
+### Scenario J — No effort estimates and only 30 minutes available
+
+Three tasks have deadlines, but none has a credible duration.
+
+**Bad behaviour:** assign invented 10-minute estimates and generate a neat schedule.
+
+**Required behaviour:** show the uncertainty. Choose a short scoping action for the most consequential or at-risk task, or ask the learner for a rough estimate. Do not claim that all three fit.
+
+**Lesson:** honest uncertainty is more useful than false precision.
+
+### Scenario K — Fixed appointment versus flexible homework
+
+The learner has a confirmed appointment from 17:00–18:00 and homework due tomorrow.
+
+**Bad behaviour:** treat the appointment as another task competing for priority, or schedule work over it.
+
+**Required behaviour:** the appointment blocks that interval. The homework remains flexible and is placed in a genuinely available window.
+
+**Lesson:** events constrain the plan; they are not work candidates.
+
+### Scenario L — A prerequisite is incomplete
+
+The learner must understand a foundational method before attempting a more advanced question set.
+
+**Bad behaviour:** schedule the advanced set because it has higher marks or an earlier date, despite the learner being unable to attempt it productively.
+
+**Required behaviour:** surface the prerequisite, schedule a useful repair/learning action, and retain the advanced work as blocked or conditionally ready. If the dependency is uncertain, let the learner override it.
+
+**Lesson:** dependencies should prevent obviously unproductive sequencing, but must not become an elaborate graph system unless real use cases require it.
+
+## 3. What these tests reveal
+
+The first proposal needs these corrections:
+
+1. **Priority needs a concrete procedure.** A list of factors is not enough. Start with delay-risk bands, then compare consequence, importance, unlocking value and fit.
+2. **Unknown effort is a planning problem, not a reason to omit work.** Sometimes the best next action is to find out how large the task is.
+3. **A whole assignment and its next session are different.** Deadline risk is assessed against the whole remaining assignment; session duration is chosen for the next piece.
+4. **Fit must not dominate value.** Easy, short work must not continually displace important difficult work.
+5. **Routines are valid without integration.** A recurring Todo remains a supported user-managed option.
+6. **The learner remains in control.** Early stops and overruns are normal outcomes, not failures.
+7. **Learning evidence remains domain-owned.** The Scheduler compares the urgency signal; it does not invent a universal mastery score.
+8. **The planner should commit lightly.** Recommend the next session concretely; show later candidates as tentative rather than pretending a whole day is certain.
+
+## 4. The simpler algorithm emerging from the tests
+
+The current best candidate is:
+
+```text
+1. Collect all outstanding work and fixed events.
+2. Keep unknowns visible; remove only completed or genuinely ineligible work.
+3. Identify work at risk if delayed, using remaining effort and real future opportunities.
+4. Identify other due-soon work and learning that is due according to its own evidence.
+5. Compare candidates by consequence / declared importance.
+6. Prefer work that unlocks other work or prevents a larger future problem.
+7. Use fit and switching cost only to break close decisions.
+8. Choose one meaningful next piece.
+9. Give it a finite learner-controlled time boundary.
+10. Record what happened; preserve what remains.
+11. Recalculate from the updated situation.
+```
+
+Do not implement a weighted score yet. First test whether these rules produce acceptable choices. If two candidates cannot be distinguished, the honest result is to show the trade-off and ask the learner, not invent a decimal.
+
+## 5. Complexity to reject for now
+
+The following ideas are not justified by the current requirements and should not be built yet:
+
+- a universal productivity or concentration score;
+- a complex energy prediction model;
+- automatic decomposition of every assignment into many subtasks;
+- a universal recurring-routine engine before ordinary recurring Todos work;
+- mandatory timer use;
+- an elaborate dependency graph for simple school tasks;
+- dozens of independently tuned priority weights;
+- a calendar optimiser that fills every free minute;
+- automatic claims about mastery based on time spent;
+- automatic punishment or workload increases after missed sessions.
+
+Keep them out unless a concrete failure demonstrates that the simple model cannot handle the case.
+
+## 6. Acceptance test for the design
+
+Before implementation, the algorithm should pass a scenario matrix where each case specifies:
+- source facts and what is unknown;
+- available time and fixed events;
+- outstanding work and deadlines;
+- the recommended next action;
+- what is deliberately not scheduled;
+- the reason for each decision;
+- what changes after early stop, overrun, partial completion or new evidence.
+
+The same inputs and policy version should produce the same recommendation and explanation. A learner override may change the plan, but must not rewrite the original facts.
+
+## 7. Current conclusion
+
+The promising core is not a grand optimiser. It is a **shared view of outstanding work, a delay-risk check, a transparent comparison, one bounded next action, and a feedback loop**.
+
+This is small enough to build and explain, but strong enough to address the major failure modes: forgotten work, deadline surprises, revision crowd-out, endless sessions, false time estimates and plans that look full but are not achievable.
+
+It is still a proposal. The next design task is to test the delay-risk rule with actual numbers and realistic weekly availability, then decide the minimum inputs needed. Do not expand the theory before those tests reveal a real gap.
