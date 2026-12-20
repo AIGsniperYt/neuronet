@@ -523,6 +523,7 @@ This is a map of the current files, not a claim that every module is necessary. 
 - [x] Document the future-day unknown-availability contract: future dates require declared, unblocked availability and real slots; whether to support future unslotted work remains an explicit product decision.
 - [x] Review the full session lifecycle, source evidence requirements, repair sweep and future-obligation retirement.
 - [x] Review source watermarks and replan triggers as one end-to-end change-detection system, including previously missing Memory profile and local Card-pace inputs.
+- [x] Align observed Card-pace validity across the estimator, ordinary candidates, carried-forward Memory obligations and source-watermark projection; add legacy-record regression tests.
 - [x] Review revision allocation, append-only session persistence, reservation rules and partial-write handling.
 - [ ] Run the focused Scheduler pure-policy and browser acceptance suites on the exact current PR head; no current-head workflow result is available yet.
 
