@@ -255,7 +255,7 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
         timeout=10_000,
     )
-    assert "Back up your data first" in await guest_page.locator("#nnDialogMsg").text_content()
+    assert "Back up this workspace's data first" in await guest_page.locator("#nnDialogMsg").text_content()
     await guest_page.locator("#nnDialogActions button:first-child").click()
     await guest_page.wait_for_function(
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
