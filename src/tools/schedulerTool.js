@@ -4372,6 +4372,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           await recordCurrentFirstPass();
         } finally {
           state.recordingFirstPass = false;
+          if (button.isConnected) button.disabled = false;
         }
       }
       if (action === "record-repair") {
@@ -4382,6 +4383,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           await recordCurrentRepair();
         } finally {
           state.recordingRepair = false;
+          if (button.isConnected) button.disabled = false;
         }
       }
     } catch (error) {
