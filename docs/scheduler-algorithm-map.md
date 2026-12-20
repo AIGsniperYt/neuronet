@@ -1,0 +1,252 @@
+# Scheduler algorithm map
+
+Status: design/audit document, 20 December 2026
+
+This document describes the Scheduler's intended logic before further restructuring. It is not a promise that every current implementation detail is correct. The implementation must be checked against this map; where code and intended behaviour disagree, record the discrepancy rather than silently treating the code as the specification.
+
+## Design rule
+
+Pseudocode is the primary explanation of the algorithm. JavaScript is the executable translation. Keep policy decisions explainable in domain language, with explicit inputs, constraints, outputs and reasons. Do not introduce a new module, abstraction or test suite merely to make the file smaller or the architecture look fashionable.
+
+A useful function boundary should answer one coherent question. A useful module boundary should represent a stable domain responsibility that can be understood without importing the entire UI lifecycle.
+
+## Scheduler at a glance
+
+The Scheduler has four connected responsibilities:
+
+1. **Build a plan** from learning evidence, available work, deadlines, learner capacity and declared availability.
+2. **Place work** into permitted time windows without inventing availability or double-booking work.
+3. **Persist an explainable revision** of the plan and the sessions it creates, preserving source watermarks and decision provenance.
+4. **Run and learn from sessions**: record first-pass and repair outcomes, preserve unfinished work as future obligations, and trigger replanning when relevant inputs change.
+
+The UI is the control surface for these responsibilities. It should not be the only place where the algorithm's logic is understandable.
+
+## Main data entering a plan
+
+- Learner-selected subject and activity mode: Memory, Exam Questions, or mixed.
+- Exam scope: subject, selected Topics, specification references and optional paper.
+- Session controls: available minutes, soft session target, optional stretch work, readiness and optional recovery-break settings.
+- Learning candidates: due Cards, due Analysis nodes, eligible Exam Questions and unresolved future obligations from earlier sessions.
+- Learning evidence: Memory retrieval outcomes and Exam Question attempts, including confidence and timing where available.
+- Learner profile and comparable session-duration history.
+- Topic revision history and active Topic records.
+- Tasks and commitments projected into the planning horizon.
+- Confirmed Assessments and their Topic links.
+- Declared weekly availability, fixed events and time zone.
+- Existing saved sessions and plan revisions, used to avoid duplicating already-reserved work.
+- Current time and the Scheduler's source snapshot/watermarks.
+
+## End-to-end plan-building pseudocode
+
+```text
+BUILD_PLAN(user_controls, current_state):
+
+  1. VALIDATE CONTROLS
+     subject <- resolve selected subject
+     reject if no subject
+     activity_mode <- selected Memory / Exam / mixed mode
+     exam_scope <- selected subject, Topics, specification refs, paper
+     validate available minutes and soft session target
+     validate optional recovery-break pair
+
+  2. LOAD CURRENT INPUTS
+     load due Memory Cards and Analysis nodes if Memory is enabled
+     load learner profile and comparable Memory duration history
+     refresh saved Learning Sessions and Scheduler revisions
+     refresh current time and availability configuration
+
+  3. RESOLVE THE AVAILABLE TIME ENVELOPE
+     availability <- build local-time availability snapshot for planning horizon
+     resolve today's permitted windows after fixed events
+     reject ambiguous/nonexistent local-time constraints
+     reject a declared day with no remaining permitted time
+     effective_today_capacity <- min(user-reported minutes, declared hard availability)
+     if availability is undeclared:
+       retain user-reported minutes, but do not invent clock start/end times
+
+  4. RESERVE ALREADY-COMMITTED WORK
+     reservations <- find items already assigned to relevant saved sessions/revisions
+     mark reserved item IDs so they cannot be selected again
+     reservations are scoped to the relevant revision series and horizon
+
+  5. RECONSTRUCT THE CURRENT WORK UNIVERSE
+     source_snapshot <- project Tasks, Commitments, knowledge records and other sources
+     future_obligations <- inspect unfinished obligations from prior sessions
+       satisfy an obligation only when qualifying later evidence exists
+       reject missing, archived or out-of-scope targets
+       merge duplicate obligations while retaining all source session IDs
+       retain reason, creation time and duration-estimate provenance
+     candidates <- due Memory items + eligible Exam Questions + future obligations
+     remove already-reserved items
+     calculate available duration estimates and their evidence sources
+
+  6. ESTIMATE HISTORICAL CAPACITY
+     collect attributable Memory and Exam answer durations
+     require session-linked evidence
+     reject invalid/out-of-window durations
+     aggregate evidence by local calendar day
+     keep answer time separate from review/marking dwell
+     use answer time as productive capacity evidence; do not equate review dwell with focus time
+
+  7. BUILD TODAY'S LEARNING WORKLOAD
+     pass candidates, evidence, profile, duration estimates, assessments,
+       Tasks, Commitments, capacity, readiness and break constraints
+       to the mixed learning-session planner
+     receive selected sessions, deferred work, unestimated work,
+       candidate counts, workload envelope and decision explanations
+
+  8. ADD TOPIC REVISION WORK
+     if activity mode permits Topic revision:
+       rank Topic revision recommendations from Topic history and linked evidence
+       calculate remaining budget after the primary learning workload
+       build Topic sessions within that residual budget
+       append them without exceeding the overall available-time envelope
+
+  9. PLACE TODAY'S SESSIONS
+     place sessions only inside declared permitted windows
+     respect fixed events, current time, session durations and recovery breaks
+     if clock availability is unknown:
+       preserve usable minute-based work as explicitly unslotted
+       never fabricate start times
+     record placements and deferrals separately
+
+  10. BUILD THE FORWARD HORIZON
+      for each later availability day in chronological order:
+        exclude items already assigned or reserved earlier in the horizon
+        reconstruct that day's eligible source workload
+        calculate that day's capacity and candidate plan
+        add Topic revision work only where permitted and budget remains
+        retain that day's plan, deferrals and unestimated items
+      ensure an item is not allocated to multiple days
+
+  11. RECONCILE THE FINAL PLAN
+      combine today's and horizon placements
+      deduplicate deferred and unestimated items by stable item ID
+      calculate residual workload and visible Todo suggestions
+      build summaries, source watermarks and decision-provenance records
+
+  12. SAVE A REVISION
+      determine the next revision number and compare with the previous revision
+      create a revision manifest containing source watermarks and planning inputs
+      persist the revision and associated Learning Sessions
+      preserve the reason for each assignment, deferral and estimate
+      update the visible plan and replan state
+
+  13. REPORT
+      show what was selected, when it can be done, what was deferred,
+        what could not be estimated, and why
+      distinguish unknown completion from demonstrated mastery
+      expose enough decision inputs to audit the recommendation
+```
+
+## Session lifecycle pseudocode
+
+```text
+START_OR_RESUME(session):
+  refresh session and evidence from storage
+  select the next eligible item
+  open the activity associated with that item
+  record the session/item association so later evidence can be attributed
+
+RECORD_FIRST_PASS(session, learner_interpretation):
+  refresh evidence and locate the completed activity evidence
+  reject if no attributable attempt exists
+  record learner outcome, confidence and repair judgement
+  for Memory items:
+    evaluate any previously saved retention forecast
+    update calibration only under its explicit policy
+  save the first-pass result
+  if repair is required:
+    prepare the repair sweep
+  otherwise:
+    advance to the next activity
+  refresh the visible session state
+
+RECORD_REPAIR(session, repair_result):
+  require later evidence for the current item
+  record whether repair succeeded and the confidence attached to that evidence
+  save the updated session
+  if all required work is complete:
+    complete the session
+  otherwise:
+    advance to the next item
+
+PAUSE(session):
+  persist current progress and paused status
+
+STOP(session):
+  persist stopped status
+  preserve unfinished items as future obligations
+  do not silently discard unfinished work
+
+REPLAN(trigger):
+  classify the changed source/input
+  distinguish expected writes caused by this Scheduler from external changes
+  queue or reconcile a replan trigger
+  compare current source watermarks with the saved revision
+  explain why a rebuild is or is not required
+```
+
+## Current implementation map
+
+The large `src/tools/schedulerTool.js` currently combines UI lifecycle, state loading, rendering, planning orchestration, persistence and session interaction. Its named functions already reveal useful internal groups. These groups should become visible through section headings and function ordering before any more code is extracted.
+
+| Area | Current functions / implementation | Responsibility |
+|---|---|---|
+| Source and setup | `summarizeSchedulerSourceSnapshot`, `initSchedulerTool`, initial state and DOM references | Initialise dependencies, state and UI |
+| Availability controls | `defaultSchedulerAvailability`, `renderSchedulerAvailability`, `persistSchedulerAvailability`, add/remove window and fixed-event functions | Maintain declared availability and fixed events |
+| Replanning | `queueSchedulerReplanTrigger`, `detectSavedPlanSourceChanges`, `reconcilePendingReplanTriggers`, timer/DB change handlers | Detect changed inputs and decide whether to rebuild |
+| Input and catalog UI | filter helpers, subject/topic/assessment render and save functions, `loadData` | Load and edit planning inputs |
+| Revision explanation | source watermark helpers, revision lookup, decision-trace and revision-diff renderers | Explain saved plan provenance and changes |
+| Plan orchestration | `buildPlan` | Coordinate validation, candidate assembly, planning, placement, horizon construction and persistence |
+| Session presentation | saved-session, calendar, plan, runner and retention-history renderers | Display plans and active learning work |
+| Session lifecycle | select/start, open activity, record Topic completion, first pass and repair | Turn planned activities into evidence and preserve progress |
+| Event wiring / cleanup | delegated action handler, form listeners, DB/timer subscriptions, cleanup | Connect user actions to the functions above |
+
+## Important distinctions the algorithm must preserve
+
+- **Capacity is not simply the number of minutes entered.** Declared availability and fixed events constrain when work can occur. User-reported minutes must not override a hard availability conflict.
+- **A soft session target is not a hard daily cap.** It shapes session sizing; the available-time envelope constrains the total.
+- **Unknown availability is not permission to invent clock times.** Minute-based work can remain explicitly unslotted.
+- **Review/marking dwell is not automatically productive focus time.** Keep it as separate evidence.
+- **A future obligation is not a new candidate detached from its origin.** Preserve why it exists and which earlier sessions created it.
+- **A successful result must be defined by activity type.** Memory and Exam Question success criteria are not interchangeable.
+- **Topic revision activity is not Topic mastery.** Recording a revision session confirms activity only.
+- **A saved plan is a revision with provenance, not just a list of sessions.** Preserve the inputs, source watermarks and reasons used to produce it.
+- **Reservations must prevent duplicate allocation across sessions and horizon days.**
+- **Timer history currently has a device-wide scope and is not a direct workload-capacity input.** Do not silently reinterpret it as workspace-local evidence or productive capacity.
+
+## Questions to resolve before optimisation
+
+1. **Capacity model:** Does the current workload envelope use the evidence it claims to use, and are its estimates calibrated against observed outcomes? Compare the policy's inputs and outputs with real learner histories before changing weights.
+2. **Priority model:** Which factors actually affect ranking, which are explanatory only, and which are currently dormant? Every factor needs a plain-language definition, direction, scale, cap and evidence source.
+3. **Candidate competition:** How are Memory, Exam Questions, Topic revision, Tasks and Commitments competing for finite capacity? Identify whether the combined planner truly optimises the learner's stated objective or applies sequential rules that can starve a category.
+4. **Horizon consistency:** Are later-day plans using the same constraints and decision semantics as today's plan? Identify deliberate differences (such as readiness or stretch) and explain them.
+5. **Reservation correctness:** Can a session saved in one tab, revision or horizon day be duplicated by another planning pass?
+6. **Uncertainty:** When duration or evidence is sparse, does the Scheduler abstain, use a labelled prior, or quietly manufacture precision?
+7. **Replanning:** Which source changes should trigger a rebuild, which should only update provenance, and which should be ignored?
+8. **User-facing truth:** Does each displayed reason accurately describe the factor that changed the decision, rather than merely naming a nearby concept?
+
+## Next refactoring sequence
+
+1. Keep the algorithm in `schedulerTool.js` for now. Add internal section headings and reorder only where doing so is semantics-preserving.
+2. Split `buildPlan` into named orchestration stages that mirror the pseudocode. Initially these can remain nested functions so their shared state and ordering are explicit.
+3. For every stage, document its inputs, outputs, side effects, invariants and failure conditions.
+4. Trace each stage to the domain policy it calls. Keep scoring/selection logic in policy modules only where the policy is genuinely reusable or independently meaningful.
+5. Compare the implementation line-by-line with this map. Record deviations, dead branches, duplicated calculations, misleading explanations and unimplemented claims.
+6. Only after the flow is understood, choose whether any stage deserves a separate module. A module is justified by a stable responsibility and a clearer dependency boundary, not by line count.
+7. Optimise only against a stated objective and representative scenarios. Preserve the old behaviour where it is correct; where it is wrong, record the intended behaviour and why it changes.
+
+## Audit discipline
+
+For every proposed change, record:
+
+- **User capability or invariant:** what meaningful behaviour improves or becomes safer?
+- **Current behaviour:** what the code demonstrably does now.
+- **Intended behaviour:** what the pseudocode says should happen.
+- **Evidence:** exact functions, data fields, policy calls and representative scenarios.
+- **Change:** the smallest coherent correction.
+- **Trade-off:** complexity, performance, data migration or behavioural consequences.
+- **Verification:** only tests that protect an important contract, plus manual/owner acceptance where visual or product judgement is required.
+
+Do not add tests merely to inflate coverage. Do not remove tests merely to reduce counts. A test is worthwhile when it protects a meaningful invariant or a known failure mode.
