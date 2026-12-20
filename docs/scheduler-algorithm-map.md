@@ -1016,7 +1016,7 @@ The repository-wide caller check found no production caller. Its only external r
 
 ### Verification boundary
 
-The focused availability and placement test files cover local-zone date boundaries, early ISO years, confirmed versus imported events, overlap union/subtraction, DST gaps and repeated times, unresolved-event fail-closed behaviour, whole-session placement, elapsed-time clipping, unknown availability, future-day capacity and horizon de-duplication. These are inspected test cases, not a claim that they passed on the current PR head: the latest observed frontend run passed account lifecycle but failed in the onboarding delete-all test before the Scheduler browser suites ran. The onboarding test's wait has since been corrected, but no new workflow has executed it.
+The focused availability and placement test files cover local-zone date boundaries, early ISO years, confirmed versus imported events, overlap union/subtraction, DST gaps and repeated times, unresolved-event fail-closed behaviour, whole-session placement, elapsed-time clipping, unknown availability, future-day capacity and horizon de-duplication. The focused pure-policy suites and the Scheduler browser acceptance sequence passed in frontend workflow run `50665337073` at code/test head `1279eabe0a11e44446a11d368f281a87075628fe`. That run later failed in the separate onboarding/full-delete scenario; the Scheduler tests had already completed successfully.
 
 
 ## Replanning: source fingerprints and change detection
