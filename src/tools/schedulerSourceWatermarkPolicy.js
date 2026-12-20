@@ -13,6 +13,7 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "topicRevisionEvents",
   "assessments",
   "learnerProfiles",
+  "memoryEtaHistory",
   "subjects",
   "decks",
   "heaps",
@@ -263,6 +264,22 @@ function projectLearnerProfile(record) {
   };
 }
 
+function projectMemoryEtaRecord(record) {
+  const actualMs = Number(record?.actualMs);
+  const graded = Number(record?.graded);
+  const seen = graded > 0 ? graded : Number(record?.cards);
+  const rawPerCardMs = actualMs > 0 && seen > 0 ? actualMs / seen : null;
+  const perCardMs = Number.isFinite(rawPerCardMs) && rawPerCardMs > 0
+    ? Math.min(120000, Math.max(1500, rawPerCardMs))
+    : null;
+  return {
+    perCardMs,
+    // Match the candidate policy's observed-pace label check exactly.
+    hasObservedPace: actualMs > 0 &&
+      Number(record?.graded ?? record?.cards ?? 0) > 0
+  };
+}
+
 function projectTopic(topic) {
   return {
     id: String(topic?.id || ""),
@@ -278,6 +295,7 @@ function projectTopic(topic) {
 function markerFor(store, record) {
   if (store === "learningSessions") return projectSession(record);
   if (store === "topics") return projectTopic(record);
+  if (store === "memoryEtaHistory") return projectMemoryEtaRecord(record);
   if (store === "learnerProfiles") return projectLearnerProfile(record);
   if (store === "tasks") return projectTask(record);
   if (store === "commitments") return projectCommitment(record);
