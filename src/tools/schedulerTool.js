@@ -3063,10 +3063,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       // The entered minute value is explicitly today's availability. Future
       // dates use their own declared availability and independently computed
       // workload target; today's value must not cap another day's Topic work.
-      const dayTopicWorkloadTargetMs = Number.isFinite(Number(dayPlan.selectedWorkloadTargetMs))
-        ? Number(dayPlan.selectedWorkloadTargetMs)
-        : Number.isFinite(Number(dayPlan.dailyStudyBudgetMs))
-          ? Number(dayPlan.dailyStudyBudgetMs)
+      const selectedDayTarget = dayPlan.selectedWorkloadTargetMs;
+      const dailyDayBudget = dayPlan.dailyStudyBudgetMs;
+      const dayTopicWorkloadTargetMs = selectedDayTarget != null && selectedDayTarget !== "" &&
+          Number.isFinite(Number(selectedDayTarget))
+        ? Math.max(0, Number(selectedDayTarget))
+        : dailyDayBudget != null && dailyDayBudget !== "" &&
+            Number.isFinite(Number(dailyDayBudget))
+          ? Math.max(0, Number(dailyDayBudget))
           : dayAvailableMs;
       const dayTopicBudgetMs = Math.max(0,
         Math.min(dayAvailableMs, dayTopicWorkloadTargetMs) -
