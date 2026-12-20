@@ -1096,7 +1096,7 @@ async def test_scheduler_exam_attempt_roundtrip(browser, base_url):
     await page.locator("#schedulerTarget").fill("10")
     await page.locator("#schedulerBuild").click()
     await expect(page.locator("#schedulerPlanPanel")).to_be_visible(timeout=30_000)
-    resume_buttons = page.locator("#schedulerSavedSessions [data-action='resume']")
+    resume_buttons = page.locator("#schedulerPlanList [data-action='resume']:visible")
     if await resume_buttons.count() == 0:
         diagnostic = await page.evaluate(
             """async () => {
