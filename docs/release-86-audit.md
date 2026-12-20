@@ -954,3 +954,54 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The first diagnostic version used a synchronous locator count immediately after clicking the saved-session button. The resulting snapshot showed the persisted analysis session already active but the runner still rendering the prior card session; this was captured before the delegated async click handler had necessarily finished its subsequent state refresh/render.
 - Corrected the diagnostic to wait up to 15 seconds for the exact analysis `open-activity` control, then capture the persisted session and rendered runner only if that wait genuinely times out. This preserves the acceptance assertion while avoiding a false failure from observing an in-flight UI transition.
 - No production code changed. The next exact-head browser run will establish whether the original five-second failure was merely a slow IndexedDB/UI transition or a genuine state-selection defect.
+
+
+## Batch AX — make the returned Scheduler session a one-time default (2026-12-20)
+
+- The deleted-analysis browser case exposed a real state-selection defect. After returning from Memory, Scheduler displayed its saved sessions; selecting the separately prepared analysis session correctly persisted its active state, but the runner later reverted to the original card session.
+- The root cause was loadData() reapplying context.sessionId on every refresh. Saving/resuming a session emits a database-change event; the resulting Scheduler refresh therefore reset the learner's explicit selection to the return-context session.
+- A sequence guard alone and an explicit-selection flag alone were insufficient. The final fix makes context restoration a one-time default via state.contextSessionApplied; explicit view/resume consumes that default, and the sequence guard prevents overlapping asynchronous selections from overwriting the latest request.
+- The existing browser acceptance remains strict: the deleted analysis must fail closed, expose no unrelated Memory item, and leave prepared sessions intact. No assertion was weakened.
+- Changed file: src/tools/schedulerTool.js.
+- Exact-head browser verification: deleted card and deleted analysis source scenario passed on code head 276e16f1f48ad38c7c72e8577cbf2af305c4dfe3 (frontend run 50613211102).
+
+## Batch AY — preserve retention forecasts without allowing them to affect live priority (2026-12-20)
+
+- Batch AN/AO correctly removed the live Scheduler's default 15-point experimental retention-risk weight because the benchmark did not beat simple baselines. That also unintentionally disabled forecast generation: buildMemoryReviewCandidates() only calculated a forecast when the weight was greater than zero.
+- The Scheduler revision manifest still requires forecast provenance for later evaluation/calibration, even when the forecast must not influence ranking. Added a separate explicit includeRetentionForecast / memoryIncludeRetentionForecast switch. Scheduler requests forecasts for due Memory candidates while the priority weight remains zero.
+- The resulting forecast is retained in the decision trace, including unavailable reasons such as no-confident-retrieval-anchor; retentionRiskContribution remains zero and native Memory priority/SRS dates remain unchanged.
+- Added direct candidate-policy and mixed-session tests proving that forecast evidence is available for audit at zero weight without affecting the priority score. The real-browser Topic/Assessment retention assertion now passes.
+- Changed files: src/tools/memoryCandidatePolicy.js, src/tools/mixedLearningSessionPolicy.js, src/tools/schedulerTool.js, tests/memoryCandidatePolicy.mjs, tests/mixedLearningSessionPolicy.mjs.
+- Exact-head verification: 12 Memory candidate tests and 18 mixed-session tests passed; the Scheduler evidence-triggered browser scenario passed on code head 276e16f1f48ad38c7c72e8577cbf2af305c4dfe3.
+
+## Batch AZ — clear local activity history during full workspace deletion (2026-12-20)
+
+- The destructive wipeDatabase() path cleared learner content, journals and timer data but omitted the local-only activityEvents store. Those events feed Scheduler historical-capacity estimates, so they could survive a full wipe and influence a newly created workspace.
+- Wired the existing tested clearActivityEvents() helper into the full wipe. It clears the events and resets the local tracking/pruning timestamps; it does not create cloud tombstones because activity events are intentionally local-only.
+- Updated both demo and full-delete confirmation copy to disclose that local activity history is cleared. Activity events remain outside the pristine-demo content comparison because ordinary study activity on shipped demo cards is derivative usage history, not learner-authored source content; the wipe still removes it.
+- The existing data-insights test already verifies that the helper removes all events and resets tracking metadata.
+- Changed file: src/main.js.
+- Exact-head syntax, model, IndexedDB and browser verification passed on head 276e16f1f48ad38c7c72e8577cbf2af305c4dfe3.
+
+## Batch BA — exact-head verification and onboarding isolation closure (2026-12-20)
+
+- Exact audit head: 276e16f1f48ad38c7c72e8577cbf2af305c4dfe3.
+- Frontend workflow run 50613211102: success. Browser module syntax passed; model/schema runner reported 1,326 assertions passed, 0 failed; adversarial Scheduler revision-manifest suite reported 25 passed, 0 failed; IndexedDB recovery/cross-tab locking passed; all configured browser workflows passed, including account lifecycle, onboarding/sample isolation, contextual messages, Tracker, Error Log, Topic revision, Todo, Scheduler revision history, evidence-triggered replanning, Todo/commitment lifecycle and source watermarks.
+- Qt desktop build run 50613211104: success.
+- Qt Linux package run 50613211106: success on both Ubuntu 24.04 and Ubuntu 26.04, including packaged executable smoke tests and Scheduler navigation.
+- The onboarding/sample isolation failure is resolved rather than dismissed as flaky. The browser test now waits for window.neuronetInitialSyncSucceeded, verifies the real account's pending record appears in backend push batches, verifies scratch-only IDs never appear in a cloud push, and confirms the real account outbox is unchanged after sample activation. The same exact-head run passed this test and account lifecycle.
+- PR #87 currently targets release head 66ab002518c860030c2d9e9a24af410cf19374e6; audit branch is zero commits behind and GitHub reports it mergeable. PR #87 has 45 changed paths (+1,683/-287). This is verification, not merge approval.
+
+## Batch BB — reconcile the complete PR #86 footprint (2026-12-20)
+
+- PR #86's current head is 66ab002518c860030c2d9e9a24af410cf19374e6; the paginated files endpoint contains 150 unique paths, matching the complete inventory in this ledger. GitHub's aggregate is +46,490/-565.
+- The per-file API sum is +36,425/-564. Its 27 zero-stat records comprise 26 added test files (9,981 lines) plus the modified tests/learning-evidence-storage.test.mjs (+84/-1). tests/learningEvidence.mjs (+2/0) is already included in the per-file sum. The two other patch-omitted files, src/db.js and src/tools/schedulerTool.js, have non-zero API stats already included in that sum.
+- Reconstructed omitted delta is therefore +10,065/-1; adding it to the per-file sum gives +46,490/-565 exactly. The four-addition discrepancy recorded in Batch R belonged to the earlier PR head and is superseded. There is no remaining aggregate/per-file discrepancy at the current head.
+
+## Batch BC — explicit residuals and release boundary (2026-12-20)
+
+- The persistence audit found a theoretical cross-tab association race: saveTopic / saveExamQuestion and some replacement paths validate related Subject/Topic records in reads separate from their final write transaction. A concurrent deletion from another tab/device could leave a dangling reference. Fully eliminating it would require coordinated multi-store validation and atomic cascade changes across Subject, Topic, Exam Question and Assessment persistence; this was not expanded into a broad late-stage refactor. Do not claim strict relational atomicity for these paths; keep this as an explicit follow-up.
+- The client-side sync/outbox/snapshot/restore implementation and workspace guards were audited. The deployed backend implementation is hosted outside this repository and is not available here, so server-side transaction/version semantics cannot be independently verified from this audit.
+- UI templates, selectors, callbacks, responsive CSS and reduced-motion handling received code-level review; a separate visual review on target screen sizes has not been performed.
+- The repository is public. The Phase 2 repair/handoff documents remain committed because the user requested durable project documentation; no deletion or relocation was made. Their continued public publication is an explicit user decision to make before merging.
+- No merge, deploy, release or tag was performed. PR #87 remains a review boundary; only the user can approve merging.
