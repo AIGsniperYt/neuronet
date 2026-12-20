@@ -101,6 +101,14 @@ export async function run() {
     current.tasks[0].essentialOverride = null;
     current.tasks[0].schedulerSuggestionEvents = [];
     assert.equal(isPristineDemoDataset(current, demo), true);
+
+    const changedTopic = clone(demo);
+    changedTopic.cards[0].topicIds = ["topic-added-by-learner"];
+    assert.equal(isPristineDemoDataset(changedTopic, demo), false);
+
+    const changedImportance = clone(demo);
+    changedImportance.tasks[0].importance = 4;
+    assert.equal(isPristineDemoDataset(changedImportance, demo), false);
   });
 
   check("editing or adding a Task makes the workspace non-pristine", () => {
