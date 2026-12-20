@@ -205,7 +205,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | **FIX / KEEP** — live post-session Todo finish suggestions and response suppression; now uses ISO UTC day arithmetic rather than `Date.UTC`'s 0–99 year remapping. Does not convert obligations into timed blocks. |
 | `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY / FIX** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; removed both explicit retention-risk weight 15 overrides so provisional predictor evidence no longer affects live candidate ranking. Latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
-| `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **INVESTIGATE — NOT WIRED** — finite repair-sweep policy matches the requested “retry only missed/uncertain items” intent and has focused tests, but no production caller exists in Memory or Scheduler. Do not claim the repair sweep is delivered; decide whether to retain as groundwork or integrate in a later bounded feature. |
+| `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **KEEP / LIVE** — imported by `learningSessionLifecycle.js` to select the finite end-of-first-pass repair sweep and classify the bounded additional attempt into resolved/another-opportunity/future-obligation outcomes; Scheduler invokes that lifecycle. |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | **KEEP** — canonical embedded checklist and learner-validated work-interval state machine; provisional elapsed time is not treated as effort evidence until confirmed/adjusted. `tasksTool` and DB normalisation/append-only validation call it directly. |
 | `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | **KEEP** — live Tasks/Scheduler recommendation uses explicit learner-supplied comparable groups, completed children and learner-confirmed intervals; robust median/MAD policy abstains on sparse or inconsistent evidence rather than inventing durations. |
 | `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | **FIX / KEEP** — Scheduler uses append-only response history to suppress repeated Todo suggestions; now reuses the shared date-only parser and avoids `Date.UTC` remapping for years 0001–0099. |
@@ -281,7 +281,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | **KEEP / EXTEND** — tests finish suggestions, learner responses, suppression windows, idempotent lifecycle behaviour and response fairness across the 0099→0100 boundary. |
 | `tests/schema.mjs` | modified | 47 | 44 | available | **KEEP** — verifies schema 20 required collections, strict current dataset shape and rejection of retired Learning Target collections. |
 | `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | **KEEP** — seven cases distinguish queue exhaustion, unique first-pass work, graded requeues, surprise-pool and current-card states. |
-| `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | **KEEP / DESIGN CONTRACT** — protects the finite repair-sweep selection and classification rules; no live caller exists yet, so these tests currently specify an unintegrated policy. |
+| `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | **KEEP** — direct tests for the finite repair-sweep selection and bounded retry classification used by the live learning-session lifecycle. |
 | `tests/sync-recovery.test.mjs` | modified | 64 | 0 | available | **KEEP** — extends sync recovery/outbox tests for new cloud-owned collections and isolated-workspace restrictions. |
 | `tests/systemMessages.mjs` | added | 76 | 0 | available | **KEEP** — pure message validation, priority, cooldown and rate-limit tests; browser integration is in `tests/browser/system_messages.py`. |
 | `tests/task-checklist-storage.test.mjs` | added | 454 | 0 | available | **KEEP** — IndexedDB checklist invariants, stable child IDs, timing event history and interruption/recovery state. |
@@ -784,7 +784,7 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 
 - Re-audited the Memory policy stack and its production call graph. `memoryPolicy.js` supplies the current S/D/U transition, phase classification, explainable priority and route policy to Memory; `learnerProfilePolicy.js` supplies the current pre-M1 profile normalisation/adaptation; `memoryCandidatePolicy.js` bridges due cards/analyses into Scheduler; `microSessionPolicy.js` allocates finite sessions; and `mixedLearningSessionPolicy.js` composes Memory, Exam Questions, Topics, essential obligations and workload constraints.
 - The module boundaries are distinct and each has a live caller plus focused regression coverage. The current S/D/U and learner-profile heuristics are explicitly pinned as pre-M1 behaviour; no algorithm redesign was attempted in this audit batch.
-- `sessionRepairPolicy.js` is different: its finite repair-sweep rules are unit-tested and align with the requested reverse-blurt / retry-only-missed-items intent, but neither `memoryTool.js` nor `schedulerTool.js` imports it. It is not currently user-visible behaviour. Retain as an explicit INVESTIGATE item rather than pretending the repair sweep is delivered or deleting it against the stated learning workflow intent.
+- `sessionRepairPolicy.js` is consumed by `learningSessionLifecycle.js`, which is in turn imported and invoked by `schedulerTool.js`. It is part of the live first-pass → repair-sweep → bounded retry/future-obligation path; the earlier direct-import-only check missed this transitive production caller.
 - The retention risk-weight path is opt-in and defaults to zero in both the candidate builder and mixed-session composer. The Scheduler does not pass a non-zero value; forecast evaluation does not alter live S/D/U or candidate priority.
 - Changed ledger verdicts only; no further production logic changes in this batch.
 
@@ -874,4 +874,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The availability/source-adapter/Todo-finish date fixes in Batch AP are isolated to validation and ordinal arithmetic. The tests retain the existing DST, learner-confirmed hard-block, source-ownership, response-suppression and fairness semantics.
 - No further source changes were made in this batch. The daily envelope and the Scheduler orchestration/policy modules have separate responsibilities and are not redundant.
 - Exact-head CI pending.
+
+
+
+## Batch AR — correct the repair-policy call graph and necessity verdict (2026-12-20)
+
+- Reopened the earlier `sessionRepairPolicy.js` “not wired” finding after inspecting the complete production call graph rather than only searching direct imports from `memoryTool.js` and `schedulerTool.js`.
+- `learningSessionLifecycle.js` imports and invokes both `selectRepairSweepCandidates` and `classifyRepairAttempt`; `schedulerTool.js` imports and invokes the lifecycle. The policy therefore participates in the live first-pass → repair-sweep → bounded additional attempt → future-obligation flow.
+- Corrected the ledger's false “not wired / not user-visible” conclusion and changed the source/test verdicts to KEEP / LIVE. Its separate module is justified: it owns the selection/classification rules while the lifecycle owns session state transitions and persistence.
+- This is an audit correction only; no code changed.
 
