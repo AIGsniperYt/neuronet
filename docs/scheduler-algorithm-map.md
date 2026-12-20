@@ -10,6 +10,20 @@ Pseudocode is the primary explanation of the algorithm. JavaScript is the execut
 
 A useful function boundary should answer one coherent question. A useful module boundary should represent a stable domain responsibility that can be understood without importing the entire UI lifecycle.
 
+## Words used in this document
+
+- **Candidate:** one piece of work the Scheduler could choose to include.
+- **Duration estimate:** the expected time for that work. If there is not enough evidence to estimate it, the item stays visible as *unestimated*; it is not treated as a zero-minute task.
+- **Available time:** the time the learner has said they can study, limited by confirmed free time after fixed events.
+- **Workload target:** the amount of study the planner recommends for that day. It cannot exceed available time.
+- **Essential work:** work that should be considered before discretionary work, such as an urgent item or an unfinished item carried forward.
+- **Essential floor:** the part of the day's workload target protected for essential work.
+- **Future obligation:** work left unfinished in an earlier Learning Session. It keeps its original reason and source session.
+- **Reservation:** an item already assigned to a saved session. It is excluded from a new plan so the same work is not assigned twice.
+- **Source watermark:** a compact record of which planning inputs were used. It helps the Scheduler tell whether a relevant input has changed.
+- **Plan revision:** a saved snapshot of a plan, its sessions, the inputs used and the reasons for its decisions.
+- **Unslotted work:** work that fits the study-minute budget but has no clock time because the learner has not declared availability windows.
+
 ## Scheduler at a glance
 
 The Scheduler has four connected responsibilities:
