@@ -293,6 +293,10 @@ export async function run() {
     const changedPredictionOnly = create([{ actualMs: 60_000, graded: 6, cards: 6, predictedMs: 50_000 }]);
     assert.deepEqual(compareSchedulerSourceWatermarks(first, changedPredictionOnly), []);
 
+    const legacyZeroGraded = create([{ actualMs: 60_000, graded: 0, cards: 6 }]);
+    const positiveGraded = create([{ actualMs: 60_000, graded: 6, cards: 6 }]);
+    assert.deepEqual(compareSchedulerSourceWatermarks(legacyZeroGraded, positiveGraded), []);
+
     const changedPace = create([{ actualMs: 120_000, graded: 6, cards: 6 }]);
     assert.deepEqual(compareSchedulerSourceWatermarks(first, changedPace), [
       { store: "memoryEtaHistory", previousRecordCount: 1, currentRecordCount: 1 }
