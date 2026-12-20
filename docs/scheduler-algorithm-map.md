@@ -1079,14 +1079,24 @@ The manifest stores references and decision evidence, not copied Card answers, q
 
 ```text
 READY
-  └─ start ─> ACTIVE / FIRST PASS
-                  ├─ pause ─> PAUSED ─ resume ─> ACTIVE
-                  ├─ all first-pass outcomes recorded
-                  │      ├─ no repair items ─> COMPLETED
-                  │      └─ repair items ─> ACTIVE / REPAIR SWEEP
-                  │                              ├─ each repair resolved or exhausted
-                  │                              └─> COMPLETED
-                  └─ stop ─> STOPPED
+  ├─ start ─> ACTIVE / FIRST PASS
+  └─ stop ─> STOPPED
+
+ACTIVE / FIRST PASS
+  ├─ pause ─> PAUSED ─ resume ─> ACTIVE / FIRST PASS
+  ├─ all first-pass outcomes recorded
+  │      ├─ no repair items ─> COMPLETED
+  │      └─ repair items ─> ACTIVE / REPAIR SWEEP
+  │                              ├─ each repair resolved or exhausted
+  │                              └─> COMPLETED
+  └─ stop ─> STOPPED
+
+PAUSED
+  ├─ resume ─> ACTIVE (same phase and next item)
+  └─ stop ─> STOPPED
+
+ACTIVE / REPAIR SWEEP
+  └─ stop ─> STOPPED
 ```
 
 The first-pass scope is finite: it is exactly the item list saved in the session. The runner exposes the first item without a recorded outcome. The controller only records an outcome after it reloads the source tool's saved evidence matching both the Learning Session ID and target item ID. Exam marks remain in Exam Question evidence; Memory grades remain in Memory evidence.
