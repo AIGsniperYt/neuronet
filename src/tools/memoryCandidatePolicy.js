@@ -4,7 +4,7 @@
 
 import { DEFAULT_MEMORY_PHASE_THRESHOLDS, explainMemoryPriority, getUserLearningPhase } from "./memoryPolicy.js";
 import { getMemoryStateFromMeta } from "./memoryState.js";
-import { estimateCardsMs } from "./sessionEta.js";
+import { estimateCardsMs, hasObservedCardPace } from "./sessionEta.js";
 import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
 
 export const MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION = 1;
@@ -124,11 +124,9 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
 
   if (kind === "card" && estimatedDurationMs === null) {
     estimatedDurationMs = estimateCardsMs({ cards: 1, records: etaHistory });
-    const hasObservedPace = (Array.isArray(etaHistory) ? etaHistory : []).some((record) =>
-      Number(record?.actualMs) > 0 &&
-      Number(record?.graded ?? record?.cards ?? 0) > 0
-    );
-    durationSource = hasObservedPace ? "observed-session-pace" : "default-card-prior";
+    durationSource = hasObservedCardPace(etaHistory)
+      ? "observed-session-pace"
+      : "default-card-prior";
   }
 
   return {
