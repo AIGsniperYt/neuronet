@@ -268,6 +268,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     refreshingSourceState: false,
     expectedInitialSessionSaveIds: new Set(),
     replanTriggerSequence: 0,
+    recordingFirstPass: false,
+    recordingRepair: false,
+    recordingTopicSession: false,
     buildingPlan: false,
     disposed: false
   };
@@ -4361,8 +4364,26 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         return;
       }
       if (action === "record-topic-session-complete") await recordCurrentTopicSession();
-      if (action === "record-first-pass") await recordCurrentFirstPass();
-      if (action === "record-repair") await recordCurrentRepair();
+      if (action === "record-first-pass") {
+        if (state.recordingFirstPass) return;
+        state.recordingFirstPass = true;
+        button.disabled = true;
+        try {
+          await recordCurrentFirstPass();
+        } finally {
+          state.recordingFirstPass = false;
+        }
+      }
+      if (action === "record-repair") {
+        if (state.recordingRepair) return;
+        state.recordingRepair = true;
+        button.disabled = true;
+        try {
+          await recordCurrentRepair();
+        } finally {
+          state.recordingRepair = false;
+        }
+      }
     } catch (error) {
       setStatus(error.message || "Scheduler could not complete that action.", true);
     }
