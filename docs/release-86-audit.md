@@ -1641,3 +1641,16 @@ The logic now shares `hasObservedCardPace` from `sessionEta.js`, so the provenan
 The same mismatch existed in `projectMemoryEtaRecord`: its effective per-card duration used the graded-to-card fallback, but its `hasObservedPace` flag used nullish coalescing. That flag now derives from the same finite positive per-card sample used for the projected duration. A watermark regression test proves that `graded: 0, cards: 6` and `graded: 6, cards: 6` produce the same effective pace fingerprint.
 
 The carried-forward Memory-obligation path in `schedulerTool.js` had a third copy of the old nullish-coalescing check. It now uses `hasObservedCardPace` too, so ordinary candidates, requeued obligations and the source watermark agree on the same valid pace samples.
+
+
+## Full-delete Timer persistence hardening (20 December 2026)
+
+The frontend browser workflow passed account lifecycle but failed the onboarding full-delete scenario: after the UI reported completion and the test observed the Timer history empty in memory, a subsequent read returned the original persisted history (`2 sessions / 600,000 ms`). This proves the existing wait did not establish durable deletion; the exact underlying browser-storage failure mode is not yet proven.
+
+The old `timerStore.clearData()` reset in-memory history and used the general best-effort `writeJSON` helper to write an empty object. That helper intentionally swallows storage exceptions so ordinary Timer operation is not interrupted. For a destructive delete, silently swallowing a persistence failure is the wrong contract.
+
+**Repair:** `clearData()` now removes the persisted Timer history and state keys directly when the storage adapter supports `removeItem`. A removal error is surfaced to the existing delete-all error handler instead of reporting successful deletion. Timer settings remain untouched. The fallback for minimal storage adapters without `removeItem` retains the previous best-effort writes.
+
+**Regression coverage:** `tests/timer.mjs` now asserts that clearing history removes the persisted history key, in addition to resetting the in-memory summary and preserving device preferences. The onboarding browser test continues to wait for both IndexedDB deletion and empty Timer history.
+
+**Verification boundary:** this repair is not yet verified on an exact-head workflow. The previous run also confirms the mixed-plan account-lifecycle test now passes. Scheduler browser suites remain blocked behind the onboarding step until the new deletion path passes.
