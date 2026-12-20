@@ -246,6 +246,7 @@ export function buildMemoryReviewCandidates({
   retentionCalibrationStates = null,
   // Experimental forecast weighting stays off until it beats simple baselines.
   retentionRiskWeight = 0,
+  includeRetentionForecast = false,
   retentionPredictorOptions = {}
 } = {}) {
   if (!Array.isArray(cards) || !Array.isArray(analyses) || !Array.isArray(etaHistory)) {
@@ -289,7 +290,7 @@ export function buildMemoryReviewCandidates({
   for (const [records, kind] of [[cards, "card"], [analyses, "analysis"]]) {
     for (const record of records) {
       const estimate = mappedEstimate(durationEstimateByItemId, record.id);
-      const retentionForecast = effectiveRetentionRiskWeight > 0
+      const retentionForecast = (includeRetentionForecast === true || effectiveRetentionRiskWeight > 0)
         ? forecastRetentionAtNow({
             record,
             kind,

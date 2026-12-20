@@ -354,6 +354,7 @@ export function buildMixedLearningSessionPlan({
   memoryRetentionCalibrationStates = null,
   // Keep experimental forecast-derived priority disabled in live Scheduler plans.
   memoryRetentionRiskWeight = 0,
+  memoryIncludeRetentionForecast = false,
   memoryRetentionPredictorOptions = {},
   additionalMemoryCandidates = [],
   allMemoryCards = null,
@@ -398,6 +399,7 @@ export function buildMixedLearningSessionPlan({
         evidence: memoryEvidence,
         retentionCalibrationStates: memoryRetentionCalibrationStates,
         retentionRiskWeight: memoryRetentionRiskWeight,
+        includeRetentionForecast: memoryIncludeRetentionForecast,
         retentionPredictorOptions: memoryRetentionPredictorOptions
       })
     : null;
