@@ -1674,3 +1674,10 @@ The remaining failure was in `scheduler_source_watermark.py`, not the live Sched
 **Test correction:** the browser scenario now asserts that Timer history is absent from the watermark-store list, that a cross-tab Timer update refreshes the Timer snapshot, and that the revision count and replan notice remain unchanged. All later expected revision counts have been reduced by one because the intentionally unnecessary Timer-triggered revision is no longer created. This preserves the intended distinction between scheduling inputs and contextual information.
 
 **Verification:** the corrected Scheduler watermark browser scenario has not yet completed on the exact current head.
+
+
+### Context fingerprint decision: Mindmap links versus Timer history
+
+A follow-up trace resolved the apparent inconsistency between two context-only sources. Mindmap associations do not affect candidate eligibility or placement, but their summary is shown in the plan summary and copied into the immutable revision's day-plan record. Replanning after a Mindmap change refreshes that recorded, user-visible context without mutating the prior revision. The source fingerprint is therefore retained as provenance, not treated as a scheduling factor.
+
+Timer history is different: it is device-wide secondary context, refreshed in place by the Timer subscription and deliberately excluded from revision watermarks. The browser test now verifies that a Timer change does not create a new plan revision.
