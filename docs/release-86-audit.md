@@ -710,3 +710,7 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - This removes duplicate work without changing the content-version contract, historical payload shape or validation rules.
 - Changed file: `src/tools/examQuestionModel.js`.
 
+
+
+- First full browser run after Batch AC passed all 1,316 model/schema assertions and the account, onboarding/sample isolation, system-message, Tracker, Error Log, Topic revision, Todo timing and Scheduler revision-history browser scenarios. The evidence-triggered Scheduler scenario reached the existing deleted-card assertion and failed only because that assertion still expected the old word “card” after the UI copy was correctly generalized to “Memory item”; no runtime or isolation assertion failed before that point.
+- Updated that stale expected string. The same scenario will now continue into the new deleted-analysis target case on the next exact-head run.
