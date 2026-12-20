@@ -239,7 +239,33 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#deckSubjectInput").fill(subject_key)
     await page.locator("#deckNameInput").fill("Topic association acceptance")
     await page.locator("#nextToDeckBtn").click()
-    await page.locator("#cardTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    try:
+        await page.locator("#cardTopicIds option").first.wait_for(state="attached", timeout=15_000)
+    except Exception as error:
+        deck_diagnostic = await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const select = document.querySelector("#cardTopicIds");
+              return {
+                deckSubject: document.querySelector("#deckSubjectInput")?.value || "",
+                deckName: document.querySelector("#deckNameInput")?.value || "",
+                stepTwoVisible: document.querySelector("#step2-flashcards")?.style.display || "",
+                selectDisabled: Boolean(select?.disabled),
+                options: Array.from(select?.options || []).map((option) => ({
+                  value: option.value, label: option.textContent
+                })),
+                subjects: (await db.getAllSubjects()).map((row) => ({
+                  id: row.id, key: row.key, name: row.name
+                })),
+                topics: (await db.getAllTopics()).map((row) => ({
+                  id: row.id, subjectId: row.subjectId, title: row.title, status: row.status
+                }))
+              };
+            }"""
+        )
+        raise AssertionError(
+            "Deck-builder Topic options did not populate: " + str(deck_diagnostic)
+        ) from error
     deck_topics = await page.locator("#cardTopicIds option").evaluate_all(
         "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
     )
