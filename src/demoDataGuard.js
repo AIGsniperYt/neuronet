@@ -78,7 +78,11 @@ function cardContent(record) {
   }
   // The current Card writer always supplies an empty Topic list when older
   // demo records omit the optional field.
-  content.topicIds = Array.isArray(content.topicIds) ? [...new Set(content.topicIds.map(String))] : [];
+  content.topicIds = [...new Set(
+    (Array.isArray(content.topicIds) ? content.topicIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  )];
   return content;
 }
 
