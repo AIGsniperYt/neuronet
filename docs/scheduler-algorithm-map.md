@@ -1054,3 +1054,85 @@ The correction now fingerprints those two effective inputs. The Scheduler suppli
 ### Remaining design question: context versus scheduling inputs
 
 Timer history is explicitly context-only and does not trigger replanning. Mindmap associations are also explicitly marked `affectsScheduling: false`, yet quote/cue/node/card manual-link metadata is included in source fingerprints and can trigger a replan. The reason appears to be refreshing the saved source summary, not changing candidate selection or placement. This is a candidate for simplifying the invalidation boundary, but it should be decided after checking how that summary is surfaced and whether users rely on its revision history.
+
+
+## Learning Session lifecycle and carried-forward work
+
+Sources: `learningSessionLifecycle.js`, `sessionRepairPolicy.js`, `schedulerTool.js`, and the Learning Session storage rules in `db.js`.
+
+A plan is not itself a live activity. Each planned micro-session becomes a separate Learning Session containing:
+- stable references to the planned Memory, Exam Question or Topic items;
+- the estimated duration and priority decision snapshot used when it was selected;
+- the planning context and policy settings;
+- mutable progress fields and an append-only event history.
+
+The manifest stores references and decision evidence, not copied Card answers, question prompts or mark schemes. Every executable item must have a positive duration estimate. Duplicate item IDs are rejected.
+
+### State transitions
+
+```text
+READY
+  └─ start ─> ACTIVE / FIRST PASS
+                  ├─ pause ─> PAUSED ─ resume ─> ACTIVE
+                  ├─ all first-pass outcomes recorded
+                  │      ├─ no repair items ─> COMPLETED
+                  │      └─ repair items ─> ACTIVE / REPAIR SWEEP
+                  │                              ├─ each repair resolved or exhausted
+                  │                              └─> COMPLETED
+                  └─ stop ─> STOPPED
+```
+
+The first-pass scope is finite: it is exactly the item list saved in the session. The runner exposes the first item without a recorded outcome. The controller only records an outcome after it reloads the source tool's saved evidence matching both the Learning Session ID and target item ID. Exam marks remain in Exam Question evidence; Memory grades remain in Memory evidence.
+
+Outcome mapping:
+- Exam Question: score ratio 1 means correct, 0 means incorrect, between 0 and 1 means partial; missing score means unknown.
+- Memory: `easy` means correct, `kinda` means partial, `didnt_know` means incorrect; missing/other evidence means unknown.
+- Topic: completing the revision action records `unknown`, because the event proves revision activity, not recall or mastery.
+
+The UI obtains the next first-pass item from `getNextLearningSessionItem`. The pure lifecycle accepts any not-yet-recorded item ID during first pass; the controller, not the pure transition function, supplies the next item in sequence. Repair attempts are stricter: `recordRepairOutcome` requires the exact next ID in the saved shuffled repair queue.
+
+### Repair sweep
+
+After every first-pass item has an outcome, the lifecycle selects a finite repair sweep:
+- incorrect retrieval is included;
+- partial retrieval is included, except a partial Exam mark is treated as correct for sweep selection unless the learner explicitly flags it for follow-up;
+- explicit `needsRepair` is included;
+- when uncertainty is enabled (default), self-reported confidence at or below 0.55 and model uncertainty at or above 0.55 are separate inclusion reasons;
+- missing confidence/uncertainty is unknown, not zero;
+- Topic activity is always treated as unknown and is not placed into a retrieval repair sweep.
+
+Selected items are shuffled with Fisher–Yates and the resulting order is saved. The default allows one additional attempt. A successful repair is labelled **resolved for now**, not mastered. A failed attempt at the limit becomes a future obligation; it does not create an endless in-session loop. An explicitly larger retry allowance remains bounded by the policy's maximum of five.
+
+Stopping early preserves unfinished Memory and Exam work as future obligations:
+- first-pass not completed;
+- repair sweep not completed;
+- repair sweep not reached despite a missed/partial/uncertain result.
+
+Unfinished Topic activity is deliberately not converted into a Memory obligation. Without a Topic revision event it remains due as Topic work.
+
+### When a carried-forward obligation is retired
+
+The Scheduler scans prior Learning Session obligations, deduplicates by stable item ID and checks for later evidence before re-queuing:
+
+- Memory obligation: a later `easy` grade for the same target resolves it.
+- Exam Question obligation: a later attempt must be for the current content version, achieve a perfect mark ratio and have confidence of at least 0.7. A perfect result on old question wording does not resolve an obligation for the current version.
+- Missing/deleted or out-of-scope records are not silently scheduled. Activity mode and current Exam scope still apply.
+- If the same item appears in several source sessions, the Scheduler merges the source-session references and keeps the latest obligation reason/time.
+
+These are explicit retirement rules, not claims of long-term mastery. The next plan may still select the same item independently through ordinary Memory/Exam eligibility.
+
+### Persistence and integrity boundaries
+
+- A Scheduler revision number is allocated atomically inside one IndexedDB read/write transaction for its series. The unique compound index is a second local safeguard. Separate devices can independently create the same series number; those immutable revisions are retained and surfaced as a sequence conflict rather than overwritten.
+- Each Learning Session is saved in its own IndexedDB transaction. Its planning manifest fields and item decision fields cannot be rewritten. Existing events are immutable prefixes; every state change must append an event. First-pass outcomes, repair reasons, final repair dispositions, queue order and future obligations are protected from rewriting/removal. Completed and stopped sessions are immutable.
+- **The revision manifest and its multiple Learning Sessions are not saved atomically together.** The manifest is committed first, then sessions are saved one at a time. If a later session save fails, the UI reloads what actually committed, reports how many sessions were saved and warns the learner not to start the incomplete plan. A later build can reuse unpersisted items because reservations are derived from actual saved sessions, not merely manifest claims. This is damage containment, not an all-or-nothing transaction.
+- Topic revision events and the corresponding Learning Session completion are also separate writes: the Topic revision event is saved first, then the session outcome. A failure between them can leave revision activity recorded while the session still appears unfinished. This needs a coordinated transaction or a safe retry/compensation design before claiming atomicity.
+- First-pass and repair save controls now reject concurrent clicks while the save path is in flight, avoiding two overlapping read/modify/write attempts from a rapid double-click.
+
+### What the current lifecycle does not claim
+
+- A completed Learning Session means its finite first-pass/repair workflow finished. It does not certify mastery.
+- A successful repair means resolved for now, not permanently remembered.
+- Topic revision is activity evidence only.
+- The repair-sweep policy operates inside Learning Sessions; it does not replace or directly mutate the live Memory SRS queue.
+- The lifecycle's pure functions, the controller's evidence lookup/UI, and the database's append-only checks are three distinct layers. A correct pure transition does not by itself guarantee that the browser controller or persistence path completed successfully.
