@@ -186,7 +186,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
 | `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | **KEEP** — Memory tool uses it to scope Scheduler-launched queues to the exact target and fail closed when the target is missing; five focused tests. |
-| `src/tools/memoryTool.js` | modified | 291 | 332 | available | PENDING |
+| `src/tools/memoryTool.js` | modified | 291 | 332 | available | **FIX / KEEP — REVIEW OPEN** — policy extraction, explicit Topic associations, Error Log capture and Scheduler exact-target scoping are live. Added a fail-closed explanation for deleted scheduled analysis targets, matching the existing card path; broader changed-section review continues. |
 | `src/tools/microSessionPolicy.js` | added | 273 | 0 | available | PENDING |
 | `src/tools/mixedLearningSessionPolicy.js` | added | 572 | 0 | available | PENDING |
 | `src/tools/retentionCalibrationHistory.js` | added | 107 | 0 | available | PENDING |
@@ -226,7 +226,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
 | `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **FIX / KEEP — VERIFICATION PENDING** — test now waits for the explicit initial-sync success signal before snapshotting the account outbox and proves the real record reached the backend; strict outbox equality and sample-isolation assertions remain. |
 | `tests/browser/scheduler_obligation_source_changes.py` | added | 0 | 0 | omitted | PENDING |
-| `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | PENDING |
+| `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | **KEEP / EXTEND — VERIFICATION PENDING** — existing deleted-card isolation scenario now also exercises a deleted analysis target; asserts no unrelated Memory items leak and both session records remain exact. |
 | `tests/browser/scheduler_revision_history.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_source_watermark.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/system_messages.py` | added | 0 | 0 | omitted | **KEEP** — verifies actionable Topic guidance, persistent dismissal, pause/resume, auto-expiry, disable/enable, safe text rendering and bounded stack; 278 lines fetched. |
@@ -666,4 +666,15 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Updated the browser test to wait for `window.neuronetInitialSyncSucceeded === true` after `assert_ready()`, before taking the outbox snapshot or switching to sample. It also asserts that the real account record appears in the mock backend's accepted push batches.
 - The existing strict before/after outbox equality assertion remains unchanged, as do the checks that sample-only IDs never enter real account records or backend pushes. This fixes the test's synchronization contract and strengthens proof of real-data preservation; no production sync behaviour was altered.
 - Changed file: `tests/browser/onboarding_sample_workspace.py`. **Exact-head verification pending.** If the strengthened test fails, the diagnostics still include backend push batches and request paths.
+
+
+
+## Batch AC — fail closed visibly for deleted Scheduler analysis targets (2026-12-20)
+
+- Reviewed the Scheduler→Memory launch contract. Scheduler creates Memory candidates for both flashcards and analysis nodes; `openCurrentActivity()` passes `cardId` for flashcards and `analysisId` for analysis.
+- The existing stale-target guard in `memoryTool.js` set `schedulerTargetMissing` for a deleted card, but not for a deleted analysis node. The analysis branch simply skipped loading a queue when `contextSessionId` was present. This did not widen the queue, but it left the learner without the explicit stale-target explanation already provided for cards.
+- Added the same fail-closed missing-target state to the Scheduler-launched analysis branch and generalized the UI copy from “card” to “Memory item”. The generic queue is never loaded.
+- Extended the existing browser scenario in `tests/browser/scheduler_replanning.py`: it now creates a planned analysis item, deletes its source, resumes the exact session and verifies the explanatory state, absence of unrelated Memory content, and preservation of the exact session item. The existing deleted-card and separate prepared-card checks remain.
+- This closes a real source-type asymmetry without introducing a new policy abstraction or changing standalone Memory behaviour.
+- Changed files: `src/tools/memoryTool.js`, `tests/browser/scheduler_replanning.py`. Exact-head verification pending.
 
