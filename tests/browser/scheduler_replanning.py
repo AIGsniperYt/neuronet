@@ -1553,7 +1553,7 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
     await expect(page.locator("#memoryTool")).to_be_visible(timeout=20_000)
     await expect(page.locator("#returnToSchedulerBtn")).to_be_visible()
     await expect(page.locator("#flashcardContent")).to_contain_text(
-        "This planned Memory card is no longer available."
+        "This planned Memory item is no longer available."
     )
     await expect(page.locator("#flashcardBackContent")).to_contain_text(
         "No other cards have been loaded."
