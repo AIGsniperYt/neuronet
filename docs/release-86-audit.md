@@ -183,7 +183,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | PENDING |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
-| `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
+| `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | **SIMPLIFY / KEEP** — live Scheduler producer for due card/analysis candidates and explainable Memory priority; removed an exported retention-risk weight constant that had no production or test references. The optional risk weight still defaults to zero. |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
 | `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | **KEEP** — Memory tool uses it to scope Scheduler-launched queues to the exact target and fail closed when the target is missing; five focused tests. |
 | `src/tools/memoryTool.js` | modified | 291 | 332 | available | **FIX / KEEP — REVIEW OPEN** — policy extraction, explicit Topic associations, Error Log capture and Scheduler exact-target scoping are live. Added a fail-closed explanation for deleted scheduled analysis targets, matching the existing card path; broader changed-section review continues. |
@@ -741,4 +741,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The full test run is code-oriented, so the new broad path filters intentionally exclude ordinary documentation. However, this PR's durable audit ledger is itself part of the deliverable and is updated as evidence is collected.
 - Added only `docs/release-86-audit.md` to the frontend workflow's push and pull-request path filters. This lets the final audit-ledger commit receive a fresh run without making every documentation edit trigger the full suite.
 - No test commands or production code changed. This is a narrowly scoped verification trigger for the audit artifact.
+
+
+
+## Batch AJ — remove an unused retention-risk default constant (2026-12-20)
+
+- Traced `buildMemoryReviewCandidates()` from `memoryCandidatePolicy.js` through `mixedLearningSessionPolicy.js` into Scheduler. The optional `memoryRetentionRiskWeight` parameter defaults to **0**, and `schedulerTool.js` does not override it; therefore the experimental predictor does not influence live candidate priority.
+- The exported `DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 15` constant had no callers, no tests and no use as the function default. It contradicted the actual zero-weight contract and could invite accidental promotion of the experimental predictor.
+- Removed the unused constant. Kept the explicit policy-version constant used by Scheduler diagnostics and kept the optional, bounded non-zero weight parameter for controlled experiments.
+- This makes the live boundary clearer: forecast evaluation/calibration is recorded, but default Memory candidate ranking remains the existing explainable S/D/U priority.
+- Changed file: `src/tools/memoryCandidatePolicy.js`. Exact-head CI pending.
 
