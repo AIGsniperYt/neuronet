@@ -3149,7 +3149,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         memoryCandidates: includeMemory ? null : [],
         memoryCards: dayMemoryCards,
         memoryAnalyses: dayMemoryAnalyses,
-        memoryUserProfile: profile?.profile || {},
+        memoryUserProfile: normalizeUserLearningProfile(profile?.profile || {}),
         memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
         memoryDurationEstimateByItemId: memoryDurationEstimates,
         memoryEvidence: includeMemory ? state.memoryEvidence : [],
