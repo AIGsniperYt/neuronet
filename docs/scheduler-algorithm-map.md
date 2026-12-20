@@ -476,3 +476,54 @@ This applies equally to Memory, Exam Question and Topic revision sessions. It do
 
 **Verification boundary:** this is a source-traced correctness repair. No exact-head browser workflow or dedicated integration scenario has yet verified the unknown-availability Topic path. Add or adapt one focused scenario only if the existing Scheduler browser acceptance does not already exercise it. Do not claim it is verified until observed.
 
+
+
+## Scheduler policy and supporting-module map (source inventory, 20 December 2026)
+
+This is a map of the current files, not a claim that every module is necessary. The next audit pass must inspect each function's actual inputs, outputs, callers and user-visible effect. A file's name or introductory comment is not sufficient evidence of its role.
+
+| File | Actual responsibility indicated by its exported API | Boundary to preserve / question to test |
+|---|---|---|
+| `schedulerTool.js` | Browser controller: loads state, coordinates plan creation, renders the Scheduler, persists revisions/sessions and handles learner actions. | It currently owns too many layers in one controller. First make the sequence explicit; do not extract code until each stage has a clear contract. |
+| `schedulerAvailabilityPolicy.js` | Normalises weekly windows and fixed events; resolves local date/time; builds date-specific availability snapshots. | Must distinguish unknown, blocked, declared-but-empty and genuinely free time. DST and local-date interpretation are correctness rules, not formatting details. |
+| `schedulerSessionPlacementPolicy.js` | Places whole finite sessions into confirmed free intervals; returns placements and explicit deferrals. | Must not split sessions, invent availability, overlap slots or silently lose an unplaceable session. |
+| `schedulerHorizonPlanningPolicy.js` | Sequences future dates, passes each date's own snapshot to the day planner, prevents duplicate item allocation and records placed/deferred results. | Its documented reservation rule currently says only placed sessions reserve items for later days. Compare this deliberately with today's unslotted-session rule; do not assume they should be identical. |
+| `schedulerRevisionReservationPolicy.js` | Collects already-committed work from prior revisions and detects sequence conflicts. | Establish exactly which revision series and session states reserve an item, and when a reservation expires. |
+| `schedulerSourceAdapter.js` | Read-only projections of Tasks, Commitments, Timer and Mindmap associations into Scheduler-facing signals. | A projection must not mutate source-owned records. Confirm which signals actually affect planning and which are merely displayed. |
+| `schedulerSourceWatermarkPolicy.js` | Creates and compares compact fingerprints of source inputs to detect meaningful changes. | Every included field must be relevant to a planning decision or its explanation; every omitted field must be intentionally irrelevant. Avoid making harmless writes trigger rebuilds. |
+| `schedulerReplanTriggerPolicy.js` | Classifies durable changes and expected Scheduler-originated writes into replan reasons. | Expected writes must not cause self-triggered replan loops; external changes must not be hidden as expected writes. |
+| `schedulerRevisionDiffPolicy.js` | Compares immutable plan revisions for changes in membership and placement. | A plan diff is not a diff of canonical learning records or evidence. Keep those meanings separate. |
+| `schedulerDecisionExplanation.js` | Normalises structured decision factors for presentation. | This is a data-shaping helper, not the source of the ranking logic. Verify that displayed explanations are generated from the factors that actually changed the decision. |
+| `schedulerTodoFinishPolicy.js` | Builds suggestions for finishing Todo checklist work from task-effort recommendations and learner response history. | These are suggestions, not automatically timed Scheduler sessions. Do not describe them as placed work. |
+| `dailyWorkloadEnvelopePolicy.js` | Calculates recommended workload, essential floor and optional stretch from reported/historical capacity, readiness and demand. | The target is not a requirement to fill every minute. Inspect all caps and fallback paths; unknown history must not masquerade as measured capacity. |
+| `mixedLearningSessionPolicy.js` | Combines Memory and Exam candidates, normalises estimates, harmonises priorities, applies coverage logic and builds the main mixed plan. | Topic revision is currently appended separately. This is sequential allocation, not one three-way competition. |
+| `microSessionPolicy.js` | Resolves a daily study budget, packs candidate work into finite micro-sessions and resolves recovery breaks. | Separate the workload target, item selection, session packing and break advice. Confirm that no layer silently changes another layer's budget. |
+| `topicRevisionPolicy.js` | Ranks active Topics using elapsed time since revision, Topic priority, weakness, linked assessment urgency and Memory/Exam activity evidence. | Evidence counts are activity signals, not mastery. Check whether all score terms and tie-breaks are explained to the learner. |
+| `topicSessionPlanningPolicy.js` | Converts ranked Topic recommendations into one-item, finite Topic revision sessions within a supplied residual minute budget. | This does not decide whether Topic should compete with Memory/Exam; it only packs the recommendations it receives. |
+| `learningSessionLifecycle.js` | Pure state machine for creating, starting, pausing, resuming, progressing, recording first-pass/repair outcomes and stopping a Learning Session. | Persistence and UI execution are separate. Check that the controller calls every transition consistently and never treats queue exhaustion alone as formal completion. |
+| `sessionProgressPolicy.js` | Pure Memory-session progress accounting. | Do not generalise a Memory-specific helper to all activity types without evidence. |
+| `sessionRepairPolicy.js` | Pure policy for selecting a finite repair sweep, classifying repair attempts and naming learning phases. Its own header says it does not yet change the live Memory queue. | Do not document repair-sweep selection as live behaviour until a caller actually integrates it. This is a likely code/documentation boundary requiring call-site proof. |
+| `sessionEta.js` | Duration and remaining-time estimates for the Memory tool, including sample trust and calibration summaries. | It is not automatically the Scheduler's capacity model. Trace whether Scheduler consumes its output or uses separate duration estimates. |
+| `retentionSessionAdapter.js` | Connects Memory evidence to the experimental retention predictor and item-local prediction-error calibration. Its header explicitly says it does not touch live SRS. | Experimental prediction/calibration must not be described as changing live spaced-repetition scheduling unless a separate integration proves it. |
+
+### Source-level findings to carry into the next pass
+
+1. **The word “repair” has two distinct meanings.** The Learning Session lifecycle records first-pass and repair outcomes. The separate `sessionRepairPolicy.js` selects repair-sweep candidates, but its header explicitly says it is not wired into the live Memory queue. Documentation must not conflate recording a learner's repair result with automatically selecting and presenting a repair sweep.
+2. **Retention prediction is not live SRS.** `retentionSessionAdapter.js` describes an experimental bridge and explicitly disclaims changing live SRS. Any claim that Scheduler or Memory intervals adapt from this predictor requires proof of a caller and a persisted policy effect.
+3. **The Scheduler's decision-explanation module does not make decisions.** It normalises factors. Ranking and selection occur in the relevant candidate and workload policies. The explanation layer must faithfully expose those decisions, not be mistaken for their source.
+4. **Topic revision is a separate allocation stage.** `topicRevisionPolicy.js` ranks Topics; `topicSessionPlanningPolicy.js` turns those recommendations into sessions. Neither currently makes Topic compete directly against Memory and Exam candidates in the shared ranking.
+5. **The horizon has a deliberate-looking but not yet fully justified reservation distinction.** The horizon policy says future items are reserved only after a whole session receives a real contiguous slot. Today's unknown-availability path now saves usable work as unslotted sessions and reserves those IDs. The audit must determine whether future dates should also retain unslotted work when their availability is unknown, or whether future dates should remain unavailable for planning until a clock window is declared. Record the product rule before changing it.
+
+### Current audit coverage
+
+- [x] Read the end-to-end Scheduler design map and record the primary planning stages.
+- [x] Inventory Scheduler policy and supporting-module exports/imports.
+- [x] Record the unknown-clock Topic-session persistence defect and source-level repair.
+- [ ] Trace every `buildPlan` stage in `schedulerTool.js` to its exact policy calls and storage effects.
+- [ ] Trace every policy above to all callers; identify unused, overlapping and misnamed modules.
+- [ ] Verify that the user-facing decision explanation matches the actual ranking and allocation inputs.
+- [ ] Resolve the future-day unknown-availability versus unslotted-work contract.
+- [ ] Review the full session lifecycle from planned item through evidence, repair, completion and future obligation.
+- [ ] Review source watermarks and replan triggers as one end-to-end change-detection system.
+- [ ] Review revision persistence and partial-write behaviour against the actual database transaction capabilities.
+- [ ] Run focused acceptance scenarios only after the intended behaviour is explicit.
