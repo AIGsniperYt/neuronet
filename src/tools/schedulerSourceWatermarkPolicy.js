@@ -22,8 +22,7 @@ export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "cards",
   "nodes",
   "quotes",
-  "cues",
-  "timerHistory"
+  "cues"
 ]);
 
 const CONTENT_KEYS = new Set([
