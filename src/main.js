@@ -2020,6 +2020,10 @@ async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
   await clearActivityEvents();
   // Timer state/history is device-wide localStorage, not workspace data.
   // Preserve it when removing only the re-importable demo dataset.
+  window.__neuronetTestHooks?.onBeforeTimerClear?.({
+    clearDeviceTimerData: Boolean(clearDeviceTimerData),
+    timerStoreMatchesGlobal: timerStore === window.__neuronetTimerStore
+  });
   if (clearDeviceTimerData) timerStore.clearData();
   // Local clear operations queue deletion tombstones. Any cloud-only records
   // are preserved rather than being silently erased by a device-local wipe.
