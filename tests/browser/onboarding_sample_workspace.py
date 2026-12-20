@@ -120,9 +120,36 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
     await guest_page.locator("#importDemoBtn").click()
     await guest_page.wait_for_function(
         """async () => {
-          const db = await import("/src/db.js");
-          return (await db.getAllNodes()).length > 0
-            && (await db.getAllCards()).length > 0;
+          const [db, guard] = await Promise.all([
+            import("/src/db.js"),
+            import("/src/demoDataGuard.js")
+          ]);
+          const response = await fetch("/demo-data.json", { cache: "no-store" });
+          const demo = await response.json();
+          const current = {
+            nodes: await db.getAllNodes(),
+            quotes: await db.getAllQuotes(),
+            cues: await db.getAllCues(),
+            cards: await db.getAllCards(),
+            heaps: await db.getAllHeaps(),
+            decks: await db.getAllDecks(),
+            subjects: await db.getAllSubjects(),
+            topics: await db.getAllTopics(),
+            topicRevisionEvents: await db.getAllTopicRevisionEvents(),
+            tasks: await db.getAllTasks(),
+            commitments: await db.getAllCommitments(),
+            journals: await db.getAllJournals(),
+            learnerProfiles: await db.getAllLearnerProfiles(),
+            learningEvidence: await db.getAllLearningEvidence(),
+            examQuestions: await db.getAllExamQuestions(),
+            examQuestionAttempts: await db.getAllExamQuestionAttempts(),
+            examQuestionMarkingRevisions: await db.getAllExamQuestionMarkingRevisions(),
+            learningSessions: await db.getAllLearningSessions(),
+            schedulerPlanRevisions: await db.getAllSchedulerPlanRevisions(),
+            assessments: await db.getAllAssessments(),
+            errorLogEntries: await db.getAllErrorLogEntries()
+          };
+          return guard.isPristineDemoDataset(current, demo);
         }""",
         timeout=45_000,
     )
@@ -142,6 +169,8 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
         timeout=10_000,
     )
+    demo_delete_copy = await guest_page.locator("#nnDialogMsg").text_content()
+    assert "keeps your device-wide Timer state and history" in demo_delete_copy, demo_delete_copy
     await guest_page.locator("#nnDialogActions button:last-child").click()
     await guest_page.wait_for_function(
         """async () => {
