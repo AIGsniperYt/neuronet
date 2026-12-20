@@ -189,10 +189,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/memoryTool.js` | modified | 291 | 332 | available | **FIX / KEEP — REVIEW OPEN** — policy extraction, explicit Topic associations, Error Log capture and Scheduler exact-target scoping are live. Added a fail-closed explanation for deleted scheduled analysis targets, matching the existing card path; broader changed-section review continues. |
 | `src/tools/microSessionPolicy.js` | added | 273 | 0 | available | PENDING |
 | `src/tools/mixedLearningSessionPolicy.js` | added | 572 | 0 | available | PENDING |
-| `src/tools/retentionCalibrationHistory.js` | added | 107 | 0 | available | PENDING |
-| `src/tools/retentionCalibrationPolicy.js` | added | 364 | 0 | available | PENDING |
-| `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | PENDING |
-| `src/tools/retentionSessionAdapter.js` | added | 183 | 0 | available | PENDING |
+| `src/tools/retentionCalibrationHistory.js` | added | 107 | 0 | available | **KEEP / EXPERIMENTAL** — deterministic replay of retention observations reconstructs item-local calibration state; used by the session adapter and history tests, not the live SRS interval. |
+| `src/tools/retentionCalibrationPolicy.js` | added | 364 | 0 | available | **KEEP / EXPERIMENTAL** — gradual, bounded item-local calibration consumes observed recall outcomes and confidence; it adjusts the forecast model only and does not alter `nextReview`. |
+| `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | **KEEP / EXPERIMENTAL** — produces forecast probabilities and evaluation evidence; explicit module contract prevents it from changing live SRS scheduling. Benchmark remains below simple baselines, so it must not be promoted to production scheduling. |
+| `src/tools/retentionSessionAdapter.js` | added | 183 | 0 | available | **KEEP / EXPERIMENTAL** — bridges Scheduler Memory session outcomes into forecast evaluation and deterministic calibration replay; it does not change SRS timestamps. |
 | `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | PENDING |
 | `src/tools/schedulerDecisionExplanation.js` | added | 46 | 0 | available | **KEEP** — Scheduler uses it to label policy-provided contributions without recalculating scores; six focused tests cover signs, missing values and malformed entries. |
 | `src/tools/schedulerHorizonPlanningPolicy.js` | added | 662 | 0 | available | PENDING |
@@ -259,11 +259,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/microSessionPolicy.mjs` | added | 273 | 0 | available | PENDING |
 | `tests/mixedLearningSessionPolicy.mjs` | added | 533 | 0 | available | PENDING |
 | `tests/onboarding.mjs` | added | 22 | 0 | available | **SIMPLIFY / KEEP** — removed duplicate helper-only assertions; canonical path defaults and missing-tool filtering remain tested. |
-| `tests/retentionCalibrationHistory.mjs` | added | 199 | 0 | available | PENDING |
-| `tests/retentionCalibrationPolicy.mjs` | added | 266 | 0 | available | PENDING |
-| `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | PENDING |
-| `tests/retentionPredictionModel.mjs` | added | 310 | 0 | available | PENDING |
-| `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | PENDING |
+| `tests/retentionCalibrationHistory.mjs` | added | 199 | 0 | available | **KEEP** — protects deterministic replay, source ordering, malformed-event rejection and item-local state reconstruction. |
+| `tests/retentionCalibrationPolicy.mjs` | added | 266 | 0 | available | **KEEP** — tests bounded updates, gradual convergence, confidence weighting and separation from live SRS intervals. |
+| `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | **KEEP / EXPERIMENTAL EVIDENCE** — compares the predictor against fixed and pooled baselines; its negative result is important release evidence, not a claim of model superiority. |
+| `tests/retentionPredictionModel.mjs` | added | 310 | 0 | available | **KEEP** — protects calibration inputs, prediction bounds, uncertainty handling and no-live-SRS mutation. |
+| `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | **KEEP** — verifies session-event mapping, item-local forecast evaluation and replay determinism. |
 | `tests/run.mjs` | modified | 109 | 10 | available | **FIX** — added missing coverage-breadth suite; runner now reports 1,331 assertions passing. |
 | `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | PENDING |
 | `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | PENDING |
@@ -714,3 +714,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 
 - First full browser run after Batch AC passed all 1,316 model/schema assertions and the account, onboarding/sample isolation, system-message, Tracker, Error Log, Topic revision, Todo timing and Scheduler revision-history browser scenarios. The evidence-triggered Scheduler scenario reached the existing deleted-card assertion and failed only because that assertion still expected the old word “card” after the UI copy was correctly generalized to “Memory item”; no runtime or isolation assertion failed before that point.
 - Updated that stale expected string. The same scenario will now continue into the new deleted-analysis target case on the next exact-head run.
+
+
+## Batch AG — retain retention forecasting as a bounded experiment, not live SRS (2026-12-20)
+
+- Traced the retention subsystem's full production path: `schedulerTool.js` calls `processMemoryRetentionAttempt`; `retentionSessionAdapter.js` maps Scheduler Memory outcomes into prediction evaluation and calibration; `retentionCalibrationHistory.js` deterministically reconstructs per-item state from source events.
+- The module contract explicitly says the predictor is **not connected to live SRS**. It records forecast evaluation and item-local calibration only; it does not alter Memory's `nextReview` timestamp or the current S/D/U transition.
+- This separation is correct for the present evidence. The prior benchmark found the experimental predictor slightly worse than the fixed three-day baseline (Brier 0.2372 / MAE 0.4374 versus 0.2350 / 0.4284), while the pooled baseline performed better (0.2075 / 0.4114). It would be unfaithful and unsafe to let this model drive scheduling before it beats simple baselines on representative evidence.
+- Keep the predictor, calibration and benchmark as an isolated research track. Do not merge the forecast into the live SRS interval calculation or market it as an adaptive schedule improvement. The long benchmark test is valuable because it preserves the negative result and comparison methodology.
+- No source change made in this batch: the experimental boundary is explicit and the current code respects it.
+
