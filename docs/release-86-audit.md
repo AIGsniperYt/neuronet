@@ -1283,3 +1283,11 @@ This pass checks the feature claims against actual production call paths, rather
 - The helper also treats a genuine zero workload target as zero rather than accidentally falling back through JavaScript's truthy `||` chain. Missing/invalid targets use the documented fallback.
 - This is a meaningful internal boundary: Topic revision is a separate second-stage allocation, not part of the Memory/Exam candidate ranking. Naming the stage makes that product decision visible rather than disguising it as one unified optimiser.
 - No separate module or extra test suite was introduced. Existing Topic recommendation and Topic session policy tests remain the policy-level coverage; exact-head CI is still pending.
+
+
+## Batch CD — remove misleading Timer “capacity signal” label (2026-12-20)
+
+- The Timer source adapter labelled its daily aggregate `secondaryCapacitySignalOnly: true`, while the same record stated `affectsScheduling: false` and the Scheduler did not use Timer history in its capacity calculation.
+- That label implied a future or indirect capacity role that the implementation did not have.
+- Replaced it with the plain `role: "context-only"` in the daily aggregate and revision summary. Updated the source-adapter assertion to check the actual role.
+- This does not change scheduling behaviour or remove Timer history from informational summaries; it makes the recorded meaning faithful to the current implementation.
