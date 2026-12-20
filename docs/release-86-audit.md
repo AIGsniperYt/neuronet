@@ -1607,6 +1607,6 @@ The test now waits for both the Exam Question stores and the Timer history to be
 
 **Reviewed:** `schedulerDecisionExplanation.js` and `renderDecisionTrace` in `schedulerTool.js`.
 
-The UI displays human-readable factor labels, effects/contributions and the selection/defer reason. The explanation helper translates those factors; it does not calculate or change ranking. Full `decisionInputs` snapshots are stored on saved session items, but this renderer does not expose those raw input values or intermediate calculations.
+The UI displays human-readable factor labels, effects/contributions and the selection/defer reason. The explanation helper translates those factors; it does not calculate or change ranking. Full `decisionInputs` snapshots are stored on saved session items, but this renderer does not expose those raw input values or intermediate calculations. Whether the current backup/export flow includes every field has not yet been verified.
 
 This is a confirmed product/documentation boundary: current explainability is factor-level, not a complete input-by-input explanation. The algorithm map now says so explicitly. A learner-facing provenance inspector would be a separate requirement; do not claim that storing the snapshot already makes it inspectable.
