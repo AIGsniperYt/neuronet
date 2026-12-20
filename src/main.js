@@ -1940,7 +1940,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry, journal entry and local activity history and insights from this workspace, plus device-wide Timer state/history from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, Exam Question bank, immutable attempts and marking corrections, past paper, task, assessment-calendar entry, journal entry and local activity history and insights from this workspace, plus device-wide Timer state/history from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -2002,6 +2002,7 @@ async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
   await clearLearningEvidence();
   await clearLearnerProfiles();
   await clearLearningSessions();
+  await clearExamQuestionData();
   await clearSchedulerPlanRevisions();
   await clearAssessments();
   await clearErrorLogEntries();
