@@ -681,3 +681,143 @@ After successful saves, the controller reloads sessions and revisions from stora
 - **Confirmed:** optional stretch is disabled for future-day planning, even if selected for today. This avoids assuming that today's optional stretch preference is a repeating daily instruction.
 - **Confirmed:** future-day planning uses the same learner profile and historical daily samples as today, but recalculates the date-specific candidate plan and workload envelope.
 - **Still to inspect:** the full candidate ranking and workload-envelope formula; exact obligation resolution; revision manifest contents and watermark semantics; every session transition and the evidence it accepts; failure handling around revision-number allocation and storage.
+
+
+## Detailed trace: candidate ranking, essential work and session packing
+
+### A. Which candidates enter the shared ranking?
+
+The mixed planner builds Memory candidates using the existing Memory candidate policy unless the caller supplies an already-built Memory list. It builds Exam Question candidates from the selected scope, attempt history, question versions, mode, weights and duration estimates.
+
+Memory candidates without a positive usable duration are separated into an unestimated list. Exam Questions without a positive usable duration are separated in the same way. They remain reportable, but cannot enter timed session packing. No zero-minute estimate is invented.
+
+Additional carried-forward Memory obligations are merged with ordinary Memory candidates by stable ID. If the same item appears in both sources, the planner merges its reasons and obligation sources instead of scheduling it twice.
+
+### B. How unlike Memory and Exam scores are compared
+
+Memory's native priority score and Exam Question's native score are built by different policies. Their raw numbers do not share a meaningful unit. The mixed planner therefore:
+
+1. Sorts Memory candidates by their native score and separately sorts Exam candidates by their native score.
+2. Converts each candidate's position into a percentile from 0 to 1 within its own activity group.
+3. Gives tied native scores the average of their tied rank positions.
+4. Gives a one-item group a relative priority of 0.5.
+5. Adds a fixed +0.08 to Exam Questions.
+6. Adds a fixed +0.18 to carried-forward obligations.
+7. Stores both native and converted values in the candidate's decision record.
+
+In plain terms: the percentile says how highly this item ranks against other items of the same type. The two types can then be compared without pretending that a Memory score of 40 means the same thing as an Exam score of 40.
+
+The bonuses are strategic policy choices, not learned values. They can change which activity wins when candidates are close. Their justification and usefulness must be evaluated; the fact that they are explicit does not prove they are optimal.
+
+### C. How Topic coverage changes the order
+
+After essential classification, the planner applies explicit Topic-coverage balancing to the ranked Memory and Exam candidates.
+
+For each candidate:
+
+- Read the canonical Topic IDs explicitly linked to its source record.
+- Count how many already-selected candidates cover each linked Topic.
+- Use the least-covered linked Topic as the candidate's coverage count.
+- For an unprotected candidate, multiply its priority by:
+
+[
+	ext{coverage factor} = rac{1}{sqrt{1+n}}
+]
+
+where (n) is the least-covered Topic's prior selection count.
+
+- For essential, learner-selected or carried-forward candidates, use a factor of 1: they are not demoted by coverage balancing.
+- Select the highest adjusted priority, update the coverage counts, then repeat.
+
+This is a diminishing-returns rule: a discretionary candidate linked to a Topic already represented in the plan becomes less competitive, giving other explicitly linked Topics an opportunity. It does not establish that the selected Topic has been mastered, and it cannot balance a candidate whose source record has no Topic links.
+
+### D. What qualifies as essential?
+
+The essential-work policy is deliberately conservative. An item enters the essential tier only when at least one explicit rule applies:
+
+1. It is unfinished work carried forward from an earlier Learning Session.
+2. The learner explicitly promotes it through the essential override.
+3. Its source explicitly marks it as essential.
+4. It has high recorded importance and a confirmed deadline due today or overdue.
+5. It is a Memory item with high recorded importance and a scheduled Memory review due today or overdue.
+
+A due Memory review by itself is not essential. A deadline by itself is not essential. An upcoming deadline is not yet urgent. Unknown importance or deadline evidence stays unknown. A learner's discretionary override cannot erase a persisted unfinished-work obligation.
+
+The classification is attached to the candidate's decision inputs. The session packer then places all essential candidates ahead of discretionary candidates, while preserving priority order within each tier. Essential status is a tier boundary, not an extra numeric score bonus.
+
+### E. How the workload envelope chooses the daily target
+
+The current implementation has two distinct capacity adjustments. They must not be collapsed into one vague phrase such as “stretch”.
+
+**First: the provisional capacity budget.**
+
+The capacity estimator takes valid positive historical productive-time samples, calculates their median and median absolute deviation (MAD), and compares the variability with the median:
+
+[
+v = rac{	ext{MAD}}{	ext{median}}
+qquad
+s = rac{1}{1+v}
+]
+
+When enough valid history exists (four days by default), (s) reduces the configured provisional uplift towards the learner's reported availability.
+
+```text
+if reported availability and enough history exist:
+  provisional target =
+    min(reported availability,
+        historical median
+        + (reported availability - min(reported availability, historical median))
+          * configured uplift ratio * stability factor)
+else if reported availability exists:
+  provisional target = reported availability
+else if enough history exists:
+  provisional target = historical median
+else:
+  no usable budget
+```
+
+The default configured uplift ratio is 0.2. It is a cautious movement from observed typical productive time towards the amount the learner says is available. It is not the optional stretch choice.
+
+**Second: the recommended and optional-stretch envelope.**
+
+The envelope uses the provisional target as its base. It calculates:
+
+- Total estimated candidate demand.
+- Estimated essential demand.
+- An essential floor, capped by the planning limit.
+- A readiness adjustment: low readiness scales the base target to 80% by default; normal, good or unknown readiness do not increase it.
+- A recommended target, capped by the planning limit and raised where necessary to cover the estimated essential floor.
+- A separate optional stretch suggestion, only when the learner opts in and enough history, hard availability, useful remaining work and non-low readiness all exist.
+
+The optional stretch is capped by the smallest of:
+- remaining estimated useful demand,
+- remaining hard availability,
+- 20% of the historical capacity anchor, damped by the stability factor,
+- the amount that keeps marginal capacity efficiency above the configured minimum (80% by default).
+
+The recommended target is the normal plan budget. Optional stretch is a separate target and is added only when the learner explicitly selects it. Good readiness does not automatically increase the recommended target.
+
+**Why this needs product scrutiny:** the provisional target can already move above the historical median towards reported availability, and the separate optional stretch can then add another bounded increment. These are two different controls with different purposes, but both are capacity-uplift mechanisms. The UI and decision explanation must name them separately. Their combined behaviour should be evaluated against observed study histories rather than assumed sensible because each cap is individually conservative.
+
+### F. How finite sessions are packed
+
+The micro-session allocator receives the already-ranked candidates and the selected daily target.
+
+1. Remove duplicate candidate IDs and candidates without a positive duration.
+2. Sort essential items first, then by adjusted priority, decision order, due time and stable ID.
+3. Add the next item to the current session unless it would exceed the session target or item-count limit; if so, close the current session first.
+4. Allow a single item to exceed the soft session target: it becomes its own finite session rather than being split.
+5. Never allow the total scheduled study duration to exceed the selected daily budget.
+6. If the next item would exceed the daily budget, defer it with its estimate, priority, reasons and decision inputs.
+7. Calculate recovery-break suggestions between sessions only when both a continuous-study threshold and a break duration are supplied. Breaks are not counted as study time.
+
+The session target is therefore a soft packing boundary, not a hard per-item maximum. The daily workload target is the hard study-minute ceiling for the packed sessions.
+
+### G. Current ranking and workload review findings
+
+- **The ranking is a sequence of policy choices, not a single learned optimiser.** Native Memory and Exam rankings are converted to percentiles; fixed cross-activity bonuses are added; Topic coverage then applies a diminishing factor; essential status later creates a protected tier in the packer. Each step can change the final order and needs its own explanation.
+- **The capacity model has two uplift layers.** The provisional historical-to-reported uplift and the optional stretch band are distinct. This is not automatically wrong, but it is easy to misdescribe and should be tested as a combined policy.
+- **Essential work is not guaranteed to fit.** The essential floor is capped by the planning limit. If essential demand exceeds that limit, the difference is exposed as unmet essential demand; the packer schedules only what fits. Unestimated essential work is reported but cannot contribute a duration to the floor.
+- **Topic coverage only knows explicit associations.** It cannot infer missing Topic links or measure mastery.
+- **Duplicate IDs in the micro-session packer are silently ignored after the first occurrence.** Earlier candidate-normalisation and coverage stages reject some duplicate cases, but this final allocator itself does not explain or report a duplicate dropped here. Trace all call paths and decide whether this should be a hard data-integrity error instead of silent deduplication.
+- **The allocator's deferred list is generated by budget exhaustion.** It is not a full list of every candidate omitted earlier for scope, reservation, unknown duration or eligibility reasons. Those states are surfaced by other policy outputs and must not be conflated with “deferred”.
