@@ -53,6 +53,28 @@ export async function run() {
   const a2Evidence = projected.find((item) => item.topicId === "a2");
   check("Topic projection combines direct Memory and question-part associations", a2Evidence?.memoryReviewCount === 2 && a2Evidence?.examAttemptCount === 1);
   check("Topic projection preserves source-specific observations", a2Evidence?.latestMemoryGrade === "easy" && a2Evidence?.latestExamScoreRatio === 0.5);
+  const multiPart = summarizeTopicEvidence(topics, [], [{
+    occurredAt: now,
+    context: { topicIds: ["a2"] },
+    outcome: { scoreRatio: 0.4 },
+    parts: [
+      { topicIds: ["a2"], awardedMarks: 1, availableMarks: 2 },
+      { topicIds: ["a2"], awardedMarks: 3, availableMarks: 3 },
+      { topicIds: ["a1"], awardedMarks: 2, availableMarks: 4 }
+    ]
+  }]).find((item) => item.topicId === "a2");
+  check("multiple marked parts for one Topic use a mark-weighted attempt ratio rather than last-part order",
+    multiPart?.examAttemptCount === 1 &&
+    multiPart?.examPartOutcomeCount === 2 &&
+    multiPart?.latestExamScoreRatio === 0.8);
+  const questionLevel = summarizeTopicEvidence(topics, [], [{
+    occurredAt: now + 1,
+    context: { topicIds: ["a1"] },
+    outcome: { scoreRatio: 0.75 },
+    parts: []
+  }]).find((item) => item.topicId === "a1");
+  check("question-level score ratio remains the fallback when no Topic-specific part marks exist",
+    questionLevel?.latestExamScoreRatio === 0.75);
   const unmarked = summarizeTopicEvidence(topics, [], [{
     occurredAt: now,
     context: { topicIds: ["a1"] },
