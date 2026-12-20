@@ -1706,3 +1706,19 @@ The earlier steps in the same workflow also passed structured mark-scheme criter
 
 
 The latest diagnostic run narrows this further: `wipeDatabase` is entered with `clearDeviceTimerData: true`, and its lexical Timer store is the same object as `window.__neuronetTimerStore`. The Timer clear call is nevertheless not reached. This rules out a wrong flag and a split Timer-store instance. A new step-by-step trace records the last successful IndexedDB/local-data clear and the exact failing operation before the Timer stage.
+
+
+### Scheduler acceptance re-run — all Scheduler browser scenarios passed (20 December 2026)
+
+At code/test head `1279eabe0a11e44446a11d368f281a87075628fe`, GitHub Actions run `50665337073` executed the complete frontend sequence. The following Scheduler-relevant browser tests all passed in that run:
+
+- Topic revision workflow.
+- Scheduler revision history.
+- Evidence-triggered replanning, including deleted/stale source handling.
+- Todo and recurring Commitment lifecycle replanning.
+- Durable source-watermark comparison, including changes while the Scheduler was offscreen.
+- Todo checklist timing.
+
+The same run also passed the zero-dependency model/schema suite (1,332 assertions), IndexedDB recovery/cross-tab locking, structured mark-scheme criteria and account lifecycle. It then failed later in the separate onboarding/sample-workspace deletion scenario. The failure occurred after the Scheduler acceptance steps; it does not invalidate those completed Scheduler results, but the overall frontend workflow remains red. Qt desktop build and Linux package workflows passed on the same code/test head.
+
+This supersedes the earlier checkpoint saying the Scheduler browser tests were still pending. The current Scheduler audit now has source/specification tracing plus focused policy tests and a full set of Scheduler browser acceptance passes. Remaining Scheduler work is limited to the documented design/consistency decisions below; the outstanding workflow failure belongs to onboarding/full-delete, outside the Scheduler scope.
