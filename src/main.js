@@ -1928,7 +1928,7 @@ async function deleteAllData() {
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
     const ok = await dialog.confirm(
-      "This is demo data — safe to remove and you can re-import it anytime.\n\nDelete demo data?",
+      "This is demo data — safe to remove and you can re-import it anytime. This also clears local activity history from this workspace.\n\nDelete demo data?",
       "Delete demo data",
       "danger"
     );
@@ -1940,7 +1940,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry, journal entry and local activity history used for Scheduler workload estimates from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
