@@ -8,7 +8,6 @@ import { estimateCardsMs } from "./sessionEta.js";
 import { predictMemoryRecallProbability } from "./retentionPredictionModel.js";
 
 export const MEMORY_RETENTION_RISK_PRIORITY_POLICY_VERSION = 1;
-export const DEFAULT_MEMORY_RETENTION_RISK_WEIGHT = 15;
 
 function finite(value) {
   const number = Number(value);
