@@ -1,5 +1,6 @@
 import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, isScratchWorkspaceActive, openScratchWorkspace, resetScratchWorkspace, replacePinnedTools, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
+import { isPristineDemoDataset } from "./demoDataGuard.js";
 import { createOnboarding } from "./onboarding.js";
 import { createSystemMessages } from "./systemMessages.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
@@ -1889,15 +1890,40 @@ async function importDemoData() {
 }
 
 async function deleteAllData() {
-  const [nodes, quotes, cues, cards, assessments, errorLogEntries] = await Promise.all([
+  const [
+    nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents,
+    tasks, commitments, journals, learnerProfiles, learningEvidence,
+    examQuestions, examQuestionAttempts, examQuestionMarkingRevisions,
+    learningSessions, schedulerPlanRevisions, assessments, errorLogEntries
+  ] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
     getAllCards(),
+    getAllHeaps(),
+    getAllDecks(),
+    getAllSubjects(),
+    getAllTopics(),
+    getAllTopicRevisionEvents(),
+    getAllTasks(),
+    getAllCommitments(),
+    getAllJournals(),
+    getAllLearnerProfiles(),
+    getAllLearningEvidence(),
+    getAllExamQuestions(),
+    getAllExamQuestionAttempts(),
+    getAllExamQuestionMarkingRevisions(),
+    getAllLearningSessions(),
+    getAllSchedulerPlanRevisions(),
     getAllAssessments(),
     getAllErrorLogEntries()
   ]);
-  const isDemo = await isOnDemoData(nodes, quotes, cues, cards, assessments, errorLogEntries);
+  const isDemo = await isOnDemoData({
+    nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents,
+    tasks, commitments, journals, learnerProfiles, learningEvidence,
+    examQuestions, examQuestionAttempts, examQuestionMarkingRevisions,
+    learningSessions, schedulerPlanRevisions, assessments, errorLogEntries
+  });
 
   // Easy path: pristine demo data, fully recoverable via re-import.
   if (isDemo) {
@@ -1955,22 +1981,10 @@ async function deleteAllData() {
   toast("All data deleted. Your database is now empty.");
 }
 
-async function isOnDemoData(nodes, quotes, cues, cards = [], assessments = [], errorLogEntries = []) {
+async function isOnDemoData(current = {}) {
   const dataset = await loadDemoDataset();
   if (!dataset) return false;
-  if (
-    fingerprintDataset(nodes, quotes, cues)
-    !== fingerprintDataset(dataset.nodes || [], dataset.quotes || [], dataset.cues || [])
-  ) return false;
-
-  // Demo cards have stable IDs. Studying them changes SRS metadata, so
-  // compare identity and count rather than the full card payload.
-  const demoCards = dataset.cards || [];
-  const expectedIds = new Set(demoCards.map((card) => card.id).filter(Boolean));
-  return cards.length === expectedIds.size
-    && cards.every((card) => expectedIds.has(card.id))
-    && (assessments || []).length === 0
-    && (errorLogEntries || []).length === 0;
+  return isPristineDemoDataset(current, dataset);
 }
 
 async function wipeDatabase() {
