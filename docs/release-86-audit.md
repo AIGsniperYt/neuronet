@@ -1049,3 +1049,25 @@ This pass checks the feature claims against actual production call paths, rather
 - Also corrected an inaccurate comment/confirmation claim: `activityEvents` are workspace-local and support activity summaries/data insights; the Scheduler's current historical capacity samples are built from Memory evidence and Exam Question attempts, not from `activityEvents` or Timer history. Timer aggregates are included in source provenance/watermarks and their changes intentionally trigger a visible replan notice, but `projectTimerWorkloadSignals` is marked `affectsScheduling: false`; they do not currently change the workload envelope or candidate placement.
 - Keep the Timer provenance path for now because it is explicitly tested and preserves a record of changed context. Do not describe Timer history as an active capacity estimator until the policy actually consumes it.
 - Verification status: source and browser regression are committed to the audit branch. No new exact-head workflow result has been reported for these changes; CI/browser verification remains pending. The previous green run does not cover this new deletion-path change.
+
+
+## Batch BG — justify the largest persistence and Scheduler footprints; reconcile release metadata (2026-12-20)
+
+### Persistence boundary: `src/db.js`
+
+- Compared the exact PR #86 base and head versions: `db.js` grows from **5,054 to 7,525 lines** (+2,471) and adds **50 exported persistence/workspace operations**, with no removed exports.
+- Those exports group into real data contracts rather than 50 unrelated utilities: workspace isolation/reset and pinned-tool handling (8); Error Log CRUD/replacement (5); Exam Question, immutable attempts/marking revisions and replacement (13); Learning Session lifecycle/storage (5); Scheduler plan revision history (5); Topic/revision history (8); Assessment calendar and replacement (6).
+- These operations are required because the feature set now persists distinct records, enforces immutable histories, coordinates sync outbox writes, and supports backup replacement and workspace isolation. Explicit per-domain entry points are not dead code merely because they share the same IndexedDB boundary.
+- The module is nevertheless a maintenance hotspot. Its central role is justified by transaction coordination; a future split should preserve one transaction/sync contract and be driven by clearer domain ownership, not by moving functions into files for appearance. No arbitrary extraction was made.
+
+### Scheduler orchestration: `src/tools/schedulerTool.js`
+
+- The new file is **4,331 lines / about 216 KB**, with 103 function declarations and imports from the distinct policy modules. It owns the Scheduler UI, data loading, Topic/assessment panels, source snapshots, revision history, explanations, learning-session runner, replanning and plan persistence. It is not 4,331 lines of duplicated scheduling mathematics.
+- The policy responsibilities are already separated into dedicated modules for availability, placement, horizon planning, workload, candidate composition, source adaptation, watermarks, replan triggers, revision diffs/reservations, Todo finish suggestions and learning-session lifecycle.
+- The main maintainability hotspot is the large `buildPlan` orchestration path (roughly 1,000 lines), which coordinates today's plan, multi-day horizon, obligations, reservations, manifests and persistence. Its stages are functionally distinct, but no defect has yet justified a risky release-time rewrite. Record a post-acceptance refactor candidate: split only at real pipeline boundaries, preserve the existing manifest and scenario tests, and compare decision output before/after. Do not remove planning stages merely to shorten this file.
+
+### PR #86 metadata integrity
+
+- The live PR API says PR #86 is based on `4fdaccb`, head `66ab002`, **150 files, +46,490 / -565**, and 2,112 commits ahead by direct comparison. Its description still reports head `460395c`, 145 files, +44,938 / -564 and 1,923 commits. The description is stale.
+- Addition/deletion totals also disagree across GitHub surfaces: PR aggregate +46,490 / -565; paginated per-file statistics sum to +36,425 / -564; compare-commit file statistics sum to +24,883 / -500. The full 150-path inventory is reconciled, but these API line totals are not. Do not present any one of these totals as a proven count of necessary code. The audit is based on actual file purpose, call paths, contracts and verification, not an arbitrary line target.
+- PR #86's body also says the private planning/handoff artifacts were removed, while the two Phase 2 documents remain in its current changed-file list. This is a separate accuracy/policy issue, not a code-pruning opportunity.
