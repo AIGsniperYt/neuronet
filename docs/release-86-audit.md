@@ -1356,3 +1356,23 @@ This pass checks the feature claims against actual production call paths, rather
 **No claim of full Scheduler audit completion.** The orchestration is now documented, but the subordinate policies and the session lifecycle still require line-by-line review. The module map is an inventory of actual exports, not yet a redundancy verdict.
 
 **Current next work:** inspect `mixedLearningSessionPolicy.js`, `dailyWorkloadEnvelopePolicy.js`, `microSessionPolicy.js`, then trace the exact candidate ranking and capacity calculations into their source evidence and user-facing reasons. After that inspect availability/placement/horizon invariants, source watermarks/replanning, persistence and the complete Learning Session lifecycle. Keep the pseudocode and actual code aligned as findings are made.
+
+
+## Scheduler policy audit — ranking and workload calculations (2026-12-20)
+
+**Source reviewed:** `mixedLearningSessionPolicy.js`, `dailyWorkloadEnvelopePolicy.js`, `microSessionPolicy.js`, `learningCoverageBreadthPolicy.js`, `essentialWorkPolicy.js`, and the candidate-policy interfaces they consume.
+
+**Documentation added:** `docs/scheduler-algorithm-map.md` now explains the actual percentile conversion, fixed cross-activity bonuses, Topic-coverage diminishing factor, essential classification rules, two-stage capacity uplift, optional stretch gates, finite session packing and deferral semantics.
+
+**Notable source-trace findings**
+
+- The shared ranking is a sequence of policies, not a single optimiser: within-activity percentiles → fixed Exam/future-obligation bonuses → Topic coverage balancing → essential-first session packing.
+- Topic coverage only acts on explicit Topic links and does not measure mastery.
+- Essential classification is conservative; due status alone is insufficient, and carried-forward obligations cannot be erased by a discretionary override.
+- Capacity has two distinct uplift mechanisms: a provisional historical-to-reported capacity adjustment and a separately selected optional stretch band. Their combined effect needs evaluation and clear user-facing wording.
+- The Scheduler calculates experimental Memory retention forecasts when Memory is enabled even though the retention-risk weight is zero. This does not affect live candidate priority or SRS, but it adds compute and provenance. The audit records the distinction and leaves the keep/remove decision open pending caller/evaluation review.
+- The final micro-session allocator silently drops duplicate IDs after the first occurrence, while upstream policies generally reject duplicates. Need trace all callers before deciding whether to make this boundary fail loudly.
+
+**No production code changed in this batch.** The purpose was to establish faithful pseudocode and identify design decisions before editing implementation.
+
+**Next:** trace the Memory and Exam candidate scoring inputs and explainers; inspect availability/placement invariants; then source watermarks/replan triggers, persistence, and full Learning Session transitions. Do not mark a policy complete merely because its top-level formula has been documented.
