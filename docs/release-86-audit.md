@@ -172,8 +172,8 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / INVESTIGATE** — live question- and analysis-duration estimators are used by Exam Questions/Scheduler. `interpretQuestionTimingChange` is tested but has no production caller; retain as the explicitly requested optional faster/stronger feedback hook, but do not claim that feedback is currently surfaced. |
 | `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **SIMPLIFY / KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; now reuses the canonical date-only parser rather than duplicating calendar validation. |
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
-| `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
-| `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
+| `src/tools/errorLogModel.js` | added | 93 | 0 | available | **KEEP** — canonical bounded Error Log entry model validates source/target kinds, existing mistake taxonomy, timestamps and Topic links; exam attempts produce separate per-part/category entries. Unit, IndexedDB and browser workflows cover creation, editing, deletion and backup. |
+| `src/tools/errorLogTool.js` | added | 191 | 0 | available | **KEEP** — live Error Log UI has subject/Topic/category/source filters, safe escaped rendering, edit and delete flows, and source-context navigation; browser acceptance covers filtering, editing, deletion and navigation. |
 | `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | **FIX / KEEP** — canonical parser now validates ISO calendar dates without local `Date(year,...)` remapping; reused by Todo, commitment and assessment date paths. Core essential-work classifier remains the source of truth. |
 | `src/tools/examQuestionEvidence.js` | added | 327 | 0 | available | **FIX** — marks and timing are correctly separated, but marked 0/0 evidence produced a null score; now scored outcomes require a positive denominator. |
 | `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **SIMPLIFY / KEEP** — versioned question snapshots are required for attempt interpretation; historical parts are normalized once and reused when validating criteria, removing duplicate work without changing the snapshot contract. Version gaps remain allowed only when no stored attempt references the missing snapshot. |
@@ -206,10 +206,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **INVESTIGATE — NOT WIRED** — finite repair-sweep policy matches the requested “retry only missed/uncertain items” intent and has focused tests, but no production caller exists in Memory or Scheduler. Do not claim the repair sweep is delivered; decide whether to retain as groundwork or integrate in a later bounded feature. |
-| `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
-| `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | PENDING |
+| `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | **KEEP** — canonical embedded checklist and learner-validated work-interval state machine; provisional elapsed time is not treated as effort evidence until confirmed/adjusted. `tasksTool` and DB normalisation/append-only validation call it directly. |
+| `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | **KEEP** — live Tasks/Scheduler recommendation uses explicit learner-supplied comparable groups, completed children and learner-confirmed intervals; robust median/MAD policy abstains on sparse or inconsistent evidence rather than inventing durations. |
 | `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | **FIX / KEEP** — Scheduler uses append-only response history to suppress repeated Todo suggestions; now reuses the shared date-only parser and avoids `Date.UTC` remapping for years 0001–0099. |
-| `src/tools/tasksModel.js` | modified | 20 | 0 | available | PENDING |
+| `src/tools/tasksModel.js` | modified | 20 | 0 | available | **KEEP** — shared local-date bucketing, ordering, explicit importance and essential override helpers are consumed by Tasks and effort policies; pure unit tests cover date boundaries, grouping and unknown-value semantics. |
 | `src/tools/tasksTool.js` | modified | 518 | 2 | available | PENDING |
 | `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | **KEEP / SIMPLIFY** — live Scheduler caller projects only qualifying open Todo obligations with unknown duration; reuses canonical date parser and keeps obligations out of timed sessions. |
 | `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | **FIX / KEEP** — live Scheduler projection; same-attempt parts mapped to one Topic now aggregate by awarded/available marks, with question-level ratio fallback when no Topic-specific part marks exist. |
@@ -237,7 +237,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | **KEEP** — direct model coverage for Memory and Exam Question source links, taxonomy validation, inherited Topic/subject/part context and separate IDs per recorded mistake. |
 | `tests/essentialWorkPolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — existing workload-floor semantics plus direct tests for valid early ISO years, year-zero rejection and impossible dates in the shared parser. |
 | `tests/exam-question-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionEvidence.mjs` | added | 219 | 0 | available | **KEEP / EXTEND** — comprehensive attempt/marking/timing/provenance tests; added zero-denominator rejection for overall and part marks. |
@@ -286,10 +286,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/systemMessages.mjs` | added | 76 | 0 | available | **KEEP** — pure message validation, priority, cooldown and rate-limit tests; browser integration is in `tests/browser/system_messages.py`. |
 | `tests/task-checklist-storage.test.mjs` | added | 454 | 0 | available | PENDING |
 | `tests/task-suggestion-response-storage.test.mjs` | added | 168 | 0 | available | PENDING |
-| `tests/taskChecklistModel.mjs` | added | 271 | 0 | available | PENDING |
-| `tests/taskEffortPolicy.mjs` | added | 351 | 0 | available | PENDING |
-| `tests/taskSuggestionResponseModel.mjs` | added | 120 | 0 | available | PENDING |
-| `tests/tasks.mjs` | modified | 21 | 1 | available | PENDING |
+| `tests/taskChecklistModel.mjs` | added | 271 | 0 | available | **KEEP** — exercises stable child identity, completion gate, provisional timing, learner confirmation/correction, interruption and recovery, append-only events and summary projection. |
+| `tests/taskEffortPolicy.mjs` | added | 351 | 0 | available | **KEEP** — tests minimum sample threshold, comparable cohort scoping, median estimate, multi-interval aggregation, outlier retention and explicit abstention under variability. |
+| `tests/taskSuggestionResponseModel.mjs` | added | 120 | 0 | available | **KEEP / EXTEND** — protects append-only opened/deferred/dismissed response semantics, progress-sensitive cooldowns and now the 0099→0100 date boundary. |
+| `tests/tasks.mjs` | modified | 21 | 1 | available | **KEEP** — covers task bucketing, ordering, local date keys, explicit importance/essential override and unknown-value behaviour. |
 | `tests/todoEssentialWorkloadPolicy.mjs` | added | 204 | 0 | available | **KEEP** — covers qualification, exclusions, learner overrides, invalid dates, deterministic de-duplication and separation from timed sessions; now directly tests the shared date parser. |
 | `tests/topic-storage.test.mjs` | added | 233 | 0 | available | **KEEP** — broad storage/sync/merge/isolation suite; subject-merge test explicitly protects historical revision provenance. |
 | `tests/topicModel.mjs` | added | 44 | 0 | available | **KEEP / EXTEND** — covers identity, bounded priority, self-report semantics, timestamps and revision-day summary; add invalid timestamp/ timezone-edge cases if revisionDays becomes a key scheduling input. |
@@ -787,4 +787,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - `sessionRepairPolicy.js` is different: its finite repair-sweep rules are unit-tested and align with the requested reverse-blurt / retry-only-missed-items intent, but neither `memoryTool.js` nor `schedulerTool.js` imports it. It is not currently user-visible behaviour. Retain as an explicit INVESTIGATE item rather than pretending the repair sweep is delivered or deleting it against the stated learning workflow intent.
 - The retention risk-weight path is opt-in and defaults to zero in both the candidate builder and mixed-session composer. The Scheduler does not pass a non-zero value; forecast evaluation does not alter live S/D/U or candidate priority.
 - Changed ledger verdicts only; no further production logic changes in this batch.
+
+
+
+## Batch AM — validate the Task checklist, effort and Error Log boundaries (2026-12-20)
+
+- Traced `taskChecklistModel.js` into both `tasksTool.js` and the database normalizer. Checklist children are embedded in the parent Todo record; the DB checks stable child IDs and preserves work-interval event history when updating. Start/stop observations remain provisional until learner confirmation or correction, and interruptions/recovery are explicit states.
+- Traced `taskEffortPolicy.js` through the live Tasks recommendation path. Estimates require an explicit learner-supplied `effortGroupKey`, matching subject scope, completed comparable children and confirmed/adjusted durations. Multiple intervals within one child are aggregated into one sample. Sparse or high-variability histories cause abstention; raw observations and anomalies remain inspectable. The policy is not silently treating elapsed wall-clock time as confirmed effort.
+- Rechecked `tasksModel.js`: it contains shared pure list/date/importance helpers rather than a second task persistence model. Task due dates remain local date-only keys, and importance/essential overrides preserve unknown values rather than inferring urgency from text.
+- Traced Error Log creation from Memory attempts and Exam Question attempt parts through `errorLogModel.js`, DB storage and the dedicated UI. Exam-part mistakes retain their part, target, subject/Topic context and category; each distinct reason receives a stable separate ID. The UI escapes dynamic text and supports filters, edit and delete. Unit, IndexedDB and browser tests cover these contracts.
+- No additional source changes were justified in this group. These modules are not redundant merely because they are relatively small or separately tested: they own distinct data contracts consumed by the live Tasks, Scheduler and Error Log flows.
 
