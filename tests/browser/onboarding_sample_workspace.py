@@ -583,8 +583,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           }));
         }"""
     )
-    await page.wait_for_selector("#gradeDidntKnowBtn", timeout=20_000)
+    await page.wait_for_selector("#flashcard:visible", timeout=20_000)
     await page.locator("#flashcard").click()
+    await page.wait_for_selector("#gradeDidntKnowBtn:visible", timeout=10_000)
     await page.locator("#gradeDidntKnowBtn").click()
     await page.wait_for_selector("#memoryErrorPanel:not([hidden])", timeout=15_000)
     memory_error_panel = page.locator("#memoryErrorPanel")
