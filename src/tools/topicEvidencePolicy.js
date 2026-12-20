@@ -71,21 +71,36 @@ export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvi
       updateLatest(summary, "lastExamAttemptAt", timestamp, null, null);
       summary.lastEvidenceAt = Math.max(summary.lastEvidenceAt ?? 0, timestamp);
 
-      if (questionTopicIds.includes(topicId) &&
-          event?.outcome?.scoreRatio != null &&
-          Number.isFinite(Number(event.outcome.scoreRatio)) &&
-          (summary.latestExamOutcomeAt == null || timestamp >= summary.latestExamOutcomeAt)) {
-        summary.latestExamOutcomeAt = timestamp;
-        summary.latestExamScoreRatio = Number(event.outcome.scoreRatio);
-      }
+      const partOutcomes = [];
       for (const part of event?.parts || []) {
         if (!uniqueIds(part?.topicIds).includes(topicId)) continue;
-        if (part.awardedMarks == null || part.availableMarks == null || Number(part.availableMarks) <= 0) continue;
-        summary.examPartOutcomeCount += 1;
-        if (summary.latestExamOutcomeAt == null || timestamp >= summary.latestExamOutcomeAt) {
-          summary.latestExamOutcomeAt = timestamp;
-          summary.latestExamScoreRatio = Number(part.awardedMarks) / Number(part.availableMarks);
-        }
+        if (part.awardedMarks == null || part.availableMarks == null) continue;
+        const awardedMarks = Number(part.awardedMarks);
+        const availableMarks = Number(part.availableMarks);
+        if (!Number.isFinite(awardedMarks) ||
+            !Number.isFinite(availableMarks) ||
+            availableMarks <= 0) continue;
+        partOutcomes.push({ awardedMarks, availableMarks });
+      }
+      summary.examPartOutcomeCount += partOutcomes.length;
+
+      // When several marked parts map to one Topic in the same attempt, use
+      // their combined marks rather than letting the last part overwrite the
+      // Topic's score according to source-array order.
+      const partAwardedMarks = partOutcomes.reduce((total, part) => total + part.awardedMarks, 0);
+      const partAvailableMarks = partOutcomes.reduce((total, part) => total + part.availableMarks, 0);
+      const scoreRatio = partOutcomes.length
+        ? partAwardedMarks / partAvailableMarks
+        : questionTopicIds.includes(topicId) &&
+            event?.outcome?.scoreRatio != null &&
+            Number.isFinite(Number(event.outcome.scoreRatio))
+          ? Number(event.outcome.scoreRatio)
+          : null;
+
+      if (scoreRatio !== null &&
+          (summary.latestExamOutcomeAt == null || timestamp >= summary.latestExamOutcomeAt)) {
+        summary.latestExamOutcomeAt = timestamp;
+        summary.latestExamScoreRatio = scoreRatio;
       }
     }
   }
