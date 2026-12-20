@@ -240,7 +240,7 @@ export function projectTimerWorkloadSignals({
       source: "timer-daily-aggregate",
       granularity: "local-day",
       attribution: "unavailable",
-      secondaryCapacitySignalOnly: true,
+      role: "context-only",
       perActivityAttribution: false,
       perTaskAttribution: false,
       fixedAvailability: false
