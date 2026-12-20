@@ -248,6 +248,37 @@ It must **not** use the number entered for today. Before the repair, the future 
 
 This is a real behaviour correction, not a refactor for appearance. It restores the meaning already stated by the UI and the Scheduler's own future-planning design. Exact-head browser verification remains pending; the audit must not describe it as tested until CI or a suitable integration run confirms it.
 
+## Important unresolved issue: saving a plan can stop halfway
+
+A plan revision and its Learning Sessions are currently saved in separate steps:
+
+1. The Scheduler saves the revision record.
+2. It then saves each Learning Session one at a time.
+3. If a later save fails, the revision and any earlier sessions remain saved.
+
+This means a failed build can leave a revision that describes more sessions than were actually saved. It can also leave only part of the plan available to resume. The individual database writes are protected, but the complete planning operation is not one all-or-nothing save.
+
+The intended behaviour should be:
+
+```text
+SAVE_PLAN(revision, sessions):
+  validate the revision and every session before writing
+  begin one database transaction covering both record types
+  allocate the revision number inside that transaction
+  save the revision record
+  save every session record
+  queue all matching sync changes in the same transaction
+  if any write fails:
+    cancel the whole transaction
+    report that no part of this plan was saved
+  otherwise:
+    report the complete plan as saved
+```
+
+This is a real consistency boundary, not a cosmetic concern. The repair must preserve the existing append-only session history rules, revision-number uniqueness across tabs, and cloud sync outbox behaviour. It should be handled as one deliberate storage change; do not try to simulate atomicity with compensating deletes after a partial save.
+
+Until that transaction exists, the UI should not imply that the whole plan was saved merely because some sessions were saved. The current code's per-session writes should be treated as a partial-save risk and surfaced clearly if one fails.
+
 ## Questions to resolve before optimisation
 
 1. **Capacity model:** Does the current workload envelope use the evidence it claims to use, and are its estimates calibrated against observed outcomes? Compare the policy's inputs and outputs with real learner histories before changing weights.
