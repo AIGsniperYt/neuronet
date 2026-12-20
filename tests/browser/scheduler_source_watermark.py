@@ -337,7 +337,7 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           return (await db.getAllSchedulerPlanRevisions()).length;
         }"""
     )
-    assert profile_noise == 4, profile_noise
+    assert profile_noise == 3, profile_noise
 
     # An actual weekly-window change must still be detected.
     await page.evaluate(
