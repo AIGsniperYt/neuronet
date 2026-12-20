@@ -521,6 +521,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   }
 
+  function handleSchedulerStorageChange(event) {
+    if (state.disposed) return;
+    // Memory's fallback Card-pace history is stored in localStorage rather
+    // than IndexedDB. Other tabs notify us through the browser storage event.
+    if (event?.key && event.key !== "neuronet:memoryEtaSessions") return;
+    void refreshReplanAfterExternalSourceRefresh();
+  }
+
   function handleSchedulerDBChange(event) {
     if (state.disposed) return;
     if (isSchedulerRemoteSourceRefresh(event?.detail)) {
@@ -1102,8 +1110,14 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function buildSchedulerSourceWatermarkSnapshot(subject, {
     plannedSessionEntries = [],
-    capturedAt = Date.now()
+    capturedAt = Date.now(),
+    memoryEtaHistory = null
   } = {}) {
+    const etaHistorySnapshot = Array.isArray(memoryEtaHistory)
+      ? memoryEtaHistory
+      : typeof getMemoryEtaHistory === "function"
+        ? getMemoryEtaHistory()
+        : [];
     const scoped = (rows) => (Array.isArray(rows) ? rows : [])
       .filter((record) => sourceBelongsToSubject(record, subject));
     const subjectSessions = (state.sessions || []).filter((session) =>
@@ -1213,6 +1227,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         topicRevisionEvents: subjectTopicRevisionEvents,
         assessments: scoped(state.assessments),
         learnerProfiles: profileWatermark,
+        memoryEtaHistory: Array.isArray(etaHistorySnapshot) ? etaHistorySnapshot : [],
         subjects: [subject],
         decks: scoped(state.decks),
         heaps: scoped(state.heaps),
@@ -3382,7 +3397,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.subjectKey = subject.key;
     const sourceWatermarks = buildSchedulerSourceWatermarkSnapshot(subject, {
       plannedSessionEntries: sessionSaveEntries,
-      capturedAt: now
+      capturedAt: now,
+      memoryEtaHistory: etaHistory
     });
     const summarizeMemoryRetentionDecisions = (sessions) => (sessions || [])
       .flatMap((session) => session.items || [])
@@ -4515,6 +4531,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   });
 
   document.addEventListener("db-change", handleSchedulerDBChange);
+  window.addEventListener("storage", handleSchedulerStorageChange);
 
   try {
     await loadData();
@@ -4543,6 +4560,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   window.__neuronetSchedulerCleanup = () => {
     state.disposed = true;
     document.removeEventListener("db-change", handleSchedulerDBChange);
+    window.removeEventListener("storage", handleSchedulerStorageChange);
     if (typeof unsubscribeTimer === "function") {
       unsubscribeTimer();
       unsubscribeTimer = null;
