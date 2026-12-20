@@ -27,6 +27,18 @@ export async function run() {
     { id: "task-other-subject", title: "Chemistry", dueDate: todayKey, subjectId: "chemistry" }
   ];
 
+  check("Todo projection accepts valid early ISO dates and rejects impossible ones", () => {
+    const result = projectTodoTaskSignals({
+      tasks: [
+        { id: "early-date", title: "Early date", dueDate: "0099-12-31" },
+        { id: "bad-early-date", title: "Invalid date", dueDate: "0099-02-29" }
+      ],
+      todayKey: "0100-01-01"
+    });
+    assert.equal(result.tasks.find((item) => item.sourceId === "early-date").dueState, "overdue");
+    assert.equal(result.tasks.find((item) => item.sourceId === "bad-early-date").dueState, "unknown-date");
+  });
+
   check("Todo tasks preserve date-only urgency without inventing time or duration", () => {
     const result = projectTodoTaskSignals({
       tasks,
