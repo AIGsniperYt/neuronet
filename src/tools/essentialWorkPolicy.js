@@ -24,11 +24,10 @@ export function parseDateOnly(value) {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return null;
-  }
-  return localDateKey(date);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const timestamp = Date.parse(match[0] + "T00:00:00.000Z");
+  if (!Number.isFinite(timestamp)) return null;
+  return new Date(timestamp).toISOString().slice(0, 10) === match[0] ? match[0] : null;
 }
 
 function dateState(value, now) {
