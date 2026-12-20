@@ -1542,8 +1542,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // Sessions created by the current plan already appear in Prepared
     // micro-sessions. Repeating them here creates duplicate Start/Continue
     // controls and makes one planned session look like two separate tasks.
-    const currentPlanSessionIds = new Set(
-      (state.latestPlan?.savedSessions || []).map((session) => String(session.id))
+    const currentPlanIsVisible = Boolean(el.planPanel && !el.planPanel.hidden);
+    const currentPlanSessionIds = new Set(currentPlanIsVisible
+      ? (state.latestPlan?.savedSessions || []).map((session) => String(session.id))
+      : []
     );
     const visible = state.sessions
       .filter((session) => !currentPlanSessionIds.has(String(session.id)))
