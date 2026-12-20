@@ -285,7 +285,7 @@ export async function run() {
             id: "early-response",
             type: "dismissed",
             at: 1,
-            localDate: "0099-12-31",
+            localDate: "0099-12-27",
             planId: "prior-plan",
             policyVersion: 1,
             suggestedDurationMs: minute(20),
