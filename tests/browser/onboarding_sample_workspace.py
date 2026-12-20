@@ -311,9 +311,11 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         """() => ({
           history: window.__neuronetTimerStore.getHistory(),
           persistedHistory: localStorage.getItem("nn-timer-history-v1"),
-          persistedState: localStorage.getItem("nn-timer-v1")
+          persistedState: localStorage.getItem("nn-timer-v1"),
+          clearCalled: localStorage.getItem("__browser_test_timer_clear_called")
         })"""
     )
+    assert cleared_timer["clearCalled"] == "yes", cleared_timer
     assert cleared_timer["history"] == {"days": {}}, cleared_timer
     assert cleared_timer["persistedHistory"] is None, cleared_timer
     await guest_context.close()
