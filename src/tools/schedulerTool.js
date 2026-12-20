@@ -2952,149 +2952,153 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           !isReservedItem("memory:", record.id))
       : [];
 
+    // Build one later day's work from that date's own availability and evidence.
+    // This is separate from today's plan so the two time budgets cannot leak.
+    function buildFutureDayPlan({ day, excludedItemIds }) {
+      const excluded = new Set(excludedItemIds);
+      const dayMemoryCards = subjectMemoryCards.filter((record) =>
+        !excluded.has("memory:" + String(record.id))
+      );
+      const dayMemoryAnalyses = subjectMemoryAnalyses.filter((record) =>
+        !excluded.has("memory:" + String(record.id))
+      );
+      const dayQuestions = includeExam
+        ? eligibleQuestions.filter((question) => !excluded.has("exam-question:" + String(question.id)))
+        : [];
+      const dayMemoryObligations = eligibleFutureMemoryCandidates.filter((item) => {
+        const rawId = String(item?.itemId || item?.id || item?.targetId || "");
+        const itemId = rawId.startsWith("memory:") ? rawId : "memory:" + rawId;
+        return rawId && !excluded.has(itemId);
+      });
+      const dayExamObligations = eligibleFutureExamQuestionIds.filter((id) => {
+        const rawId = String(id || "");
+        const itemId = rawId.startsWith("exam-question:")
+          ? rawId
+          : "exam-question:" + rawId;
+        return rawId && !excluded.has(itemId);
+      });
+      const dayEndMatches = resolveSchedulerLocalDateTime(
+        day.dateKey,
+        "23:59",
+        availabilitySnapshot.timeZone
+      );
+      if (!dayEndMatches.length) {
+        return {
+          sessions: [],
+          breaks: [],
+          deferred: [],
+          unestimated: [],
+          candidateCounts: {},
+          dailyStudyBudgetMs: 0,
+          selectedWorkloadTargetMs: 0,
+          workloadEnvelope: null
+        };
+      }
+      const dayNow = dayEndMatches[dayEndMatches.length - 1] + 59_999;
+      const daySourceSnapshot = buildSchedulerSourceSnapshot({
+        tasks: state.tasks,
+        commitments: state.commitments,
+        timerHistory: state.timerHistory,
+        knowledgeRecords: [...state.nodes, ...state.quotes, ...state.cues, ...state.cards],
+        todayKey: day.dateKey,
+        endDateKey: day.dateKey,
+        subjectId: subject.id,
+        subjectKey: subject.key
+      });
+      const daySourceAdapterSummary = summarizeSchedulerSourceSnapshot(daySourceSnapshot);
+      const dayFutureWork = {
+        ...futureWork,
+        memoryCandidates: dayMemoryObligations,
+        examQuestionIds: dayExamObligations
+      };
+      const dayAvailableMs = Math.max(0, Number(day.hardAvailableMs) || 0);
+      const dayPlan = buildMixedLearningSessionPlan({
+        memoryCandidates: includeMemory ? null : [],
+        memoryCards: dayMemoryCards,
+        memoryAnalyses: dayMemoryAnalyses,
+        memoryUserProfile: profile?.profile || {},
+        memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
+        memoryDurationEstimateByItemId: memoryDurationEstimates,
+        memoryEvidence: includeMemory ? state.memoryEvidence : [],
+        memoryRetentionCalibrationStates: state.retentionCalibrationStates,
+        memoryIncludeRetentionForecast: includeMemory,
+        todoTasks: daySourceSnapshot.todo.tasks || [],
+        commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
+        todayKey: day.dateKey,
+        additionalMemoryCandidates: dayMemoryObligations,
+        allMemoryCards: dayMemoryCards,
+        allMemoryAnalyses: dayMemoryAnalyses,
+        assessmentRecords: state.assessments,
+        questions: dayQuestions,
+        attempts: includeExam ? state.questionAttempts : [],
+        examScope: includeExam ? examScope : {},
+        examMode,
+        futureObligationQuestionIds: dayExamObligations,
+        durationEstimateByQuestionId: durationEstimates,
+        selfReportedAvailableMs: dayAvailableMs,
+        historicalDailySamples,
+        includeOptionalStretch: false,
+        sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
+        maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
+        recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
+        now: dayNow,
+        timeZone: availabilitySnapshot.timeZone
+      });
+      const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
+        now: dayNow,
+        limit: state.topics.length,
+        subjectIds: [subject.id],
+        assessments: state.assessments,
+        memoryEvidence: state.memoryEvidence,
+        examEvidence: state.questionAttempts,
+        todayDateKey: day.dateKey
+      }) : [];
+      // The entered minute value is explicitly today's availability. Future
+      // dates use their own declared availability and independently computed
+      // workload target; today's value must not cap another day's Topic work.
+      const dayTopicWorkloadTargetMs = Number.isFinite(Number(dayPlan.selectedWorkloadTargetMs))
+        ? Number(dayPlan.selectedWorkloadTargetMs)
+        : Number.isFinite(Number(dayPlan.dailyStudyBudgetMs))
+          ? Number(dayPlan.dailyStudyBudgetMs)
+          : dayAvailableMs;
+      const dayTopicBudgetMs = Math.max(0,
+        Math.min(dayAvailableMs, dayTopicWorkloadTargetMs) -
+        Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
+      );
+      const dayTopicSessionPlan = buildTopicStudySessions({
+        recommendations: dayTopicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
+        existingItemIds: [...excluded],
+        availableMs: dayTopicBudgetMs,
+        sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
+        startSessionIndex: Math.max(0, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
+      });
+      dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
+      dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
+      dayPlan.candidateCounts = {
+        ...dayPlan.candidateCounts,
+        topicCandidates: dayTopicRecommendations.length,
+        topicSessions: dayTopicSessionPlan.sessions.length,
+        scheduledItems: Number(dayPlan.candidateCounts.scheduledItems || 0) + dayTopicSessionPlan.sessions.length
+      };
+      dayPlan.topicSessionPlanning = dayTopicSessionPlan;
+      dayPlan.sourceSnapshot = daySourceSnapshot;
+      dayPlan.sourceAdapterSummary = daySourceAdapterSummary;
+      dayPlan.futureWork = dayFutureWork;
+      dayPlan.reportedAvailableMs = dayAvailableMs;
+      dayPlan.availabilityUsedMs = dayAvailableMs;
+      dayPlan.sessionTargetMs = Math.min(sessionMinutes * 60000, dayAvailableMs);
+      dayPlan.availabilitySnapshot = { ...availabilitySnapshot, today: day };
+      dayPlan.plannedDateKey = day.dateKey;
+      dayPlan.horizonPlanningPolicyVersion = 1;
+      return dayPlan;
+    }
+
     const horizonPlan = buildSchedulerHorizonDayPlans({
       days: availabilitySnapshot.days,
       todayDateKey: todayKey,
       initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds, ...todaySessionsToSave.flatMap((session) => session.items.map((item) => String(item.id)))],
       startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1,
-      buildDayPlan: ({ day, excludedItemIds }) => {
-        const excluded = new Set(excludedItemIds);
-        const dayMemoryCards = subjectMemoryCards.filter((record) =>
-          !excluded.has("memory:" + String(record.id))
-        );
-        const dayMemoryAnalyses = subjectMemoryAnalyses.filter((record) =>
-          !excluded.has("memory:" + String(record.id))
-        );
-        const dayQuestions = includeExam
-          ? eligibleQuestions.filter((question) => !excluded.has("exam-question:" + String(question.id)))
-          : [];
-        const dayMemoryObligations = eligibleFutureMemoryCandidates.filter((item) => {
-          const rawId = String(item?.itemId || item?.id || item?.targetId || "");
-          const itemId = rawId.startsWith("memory:") ? rawId : "memory:" + rawId;
-          return rawId && !excluded.has(itemId);
-        });
-        const dayExamObligations = eligibleFutureExamQuestionIds.filter((id) => {
-          const rawId = String(id || "");
-          const itemId = rawId.startsWith("exam-question:")
-            ? rawId
-            : "exam-question:" + rawId;
-          return rawId && !excluded.has(itemId);
-        });
-        const dayEndMatches = resolveSchedulerLocalDateTime(
-          day.dateKey,
-          "23:59",
-          availabilitySnapshot.timeZone
-        );
-        if (!dayEndMatches.length) {
-          return {
-            sessions: [],
-            breaks: [],
-            deferred: [],
-            unestimated: [],
-            candidateCounts: {},
-            dailyStudyBudgetMs: 0,
-            selectedWorkloadTargetMs: 0,
-            workloadEnvelope: null
-          };
-        }
-        const dayNow = dayEndMatches[dayEndMatches.length - 1] + 59_999;
-        const daySourceSnapshot = buildSchedulerSourceSnapshot({
-          tasks: state.tasks,
-          commitments: state.commitments,
-          timerHistory: state.timerHistory,
-          knowledgeRecords: [...state.nodes, ...state.quotes, ...state.cues, ...state.cards],
-          todayKey: day.dateKey,
-          endDateKey: day.dateKey,
-          subjectId: subject.id,
-          subjectKey: subject.key
-        });
-        const daySourceAdapterSummary = summarizeSchedulerSourceSnapshot(daySourceSnapshot);
-        const dayFutureWork = {
-          ...futureWork,
-          memoryCandidates: dayMemoryObligations,
-          examQuestionIds: dayExamObligations
-        };
-        const dayAvailableMs = Math.max(0, Number(day.hardAvailableMs) || 0);
-        const dayPlan = buildMixedLearningSessionPlan({
-          memoryCandidates: includeMemory ? null : [],
-          memoryCards: dayMemoryCards,
-          memoryAnalyses: dayMemoryAnalyses,
-          memoryUserProfile: profile?.profile || {},
-          memoryEtaHistory: Array.isArray(etaHistory) ? etaHistory : [],
-          memoryDurationEstimateByItemId: memoryDurationEstimates,
-          memoryEvidence: includeMemory ? state.memoryEvidence : [],
-          memoryRetentionCalibrationStates: state.retentionCalibrationStates,
-          memoryIncludeRetentionForecast: includeMemory,
-          todoTasks: daySourceSnapshot.todo.tasks || [],
-          commitmentOccurrences: daySourceSnapshot.commitments.occurrences || [],
-          todayKey: day.dateKey,
-          additionalMemoryCandidates: dayMemoryObligations,
-          allMemoryCards: dayMemoryCards,
-          allMemoryAnalyses: dayMemoryAnalyses,
-          assessmentRecords: state.assessments,
-          questions: dayQuestions,
-          attempts: includeExam ? state.questionAttempts : [],
-          examScope: includeExam ? examScope : {},
-          examMode,
-          futureObligationQuestionIds: dayExamObligations,
-          durationEstimateByQuestionId: durationEstimates,
-          selfReportedAvailableMs: dayAvailableMs,
-          historicalDailySamples,
-          includeOptionalStretch: false,
-          sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
-          maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
-          recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-          now: dayNow,
-          timeZone: availabilitySnapshot.timeZone
-        });
-        const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
-          now: dayNow,
-          limit: state.topics.length,
-          subjectIds: [subject.id],
-          assessments: state.assessments,
-          memoryEvidence: state.memoryEvidence,
-          examEvidence: state.questionAttempts,
-          todayDateKey: day.dateKey
-        }) : [];
-        // The entered minute value is explicitly today's availability. Future
-        // dates use their own declared availability and independently computed
-        // workload target; today's value must not cap another day's Topic work.
-        const dayTopicWorkloadTargetMs = Number.isFinite(Number(dayPlan.selectedWorkloadTargetMs))
-          ? Number(dayPlan.selectedWorkloadTargetMs)
-          : Number.isFinite(Number(dayPlan.dailyStudyBudgetMs))
-            ? Number(dayPlan.dailyStudyBudgetMs)
-            : dayAvailableMs;
-        const dayTopicBudgetMs = Math.max(0,
-          Math.min(dayAvailableMs, dayTopicWorkloadTargetMs) -
-          Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
-        );
-        const dayTopicSessionPlan = buildTopicStudySessions({
-          recommendations: dayTopicRecommendations.map((item) => ({ ...item, topic: state.topics.find((topic) => topic.id === item.topicId) })),
-          existingItemIds: [...excluded],
-          availableMs: dayTopicBudgetMs,
-          sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
-          startSessionIndex: Math.max(0, ...dayPlan.sessions.map((session) => Number(session.index) || 0)) + 1
-        });
-        dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
-        dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
-        dayPlan.candidateCounts = {
-          ...dayPlan.candidateCounts,
-          topicCandidates: dayTopicRecommendations.length,
-          topicSessions: dayTopicSessionPlan.sessions.length,
-          scheduledItems: Number(dayPlan.candidateCounts.scheduledItems || 0) + dayTopicSessionPlan.sessions.length
-        };
-        dayPlan.topicSessionPlanning = dayTopicSessionPlan;
-        dayPlan.sourceSnapshot = daySourceSnapshot;
-        dayPlan.sourceAdapterSummary = daySourceAdapterSummary;
-        dayPlan.futureWork = dayFutureWork;
-        dayPlan.reportedAvailableMs = dayAvailableMs;
-        dayPlan.availabilityUsedMs = dayAvailableMs;
-        dayPlan.sessionTargetMs = Math.min(sessionMinutes * 60000, dayAvailableMs);
-        dayPlan.availabilitySnapshot = { ...availabilitySnapshot, today: day };
-        dayPlan.plannedDateKey = day.dateKey;
-        dayPlan.horizonPlanningPolicyVersion = 1;
-        return dayPlan;
-      },
+      buildDayPlan: buildFutureDayPlan,
       placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
         sessions,
         availabilityDay: day,
