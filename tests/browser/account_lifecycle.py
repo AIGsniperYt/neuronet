@@ -1132,7 +1132,9 @@ async def test_scheduler_persists_and_resumes_a_micro_session(browser, base_url)
         active["id"]
     )
     assert paused["currentItemId"] == active["currentItemId"], paused
-    await page.locator('#schedulerPlanList [data-action="resume"]').first.click()
+    # The plan panel is hidden while the paused runner is being resumed, so
+    # the saved-session list is the single visible source for this action.
+    await page.locator('#schedulerSavedSessions [data-action="resume"]').first.click()
     await page.wait_for_function(
         """async (id) => {
           const db = await import("/src/db.js");
