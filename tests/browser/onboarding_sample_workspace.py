@@ -694,11 +694,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
                 await delay(50);
                 continue;
               }
-              const [rows, cards, tasks, topics] = await Promise.all([
+              const [rows, cards, tasks, topics, topicRevisionEvents, sessions] = await Promise.all([
                 db.getAllNodes(),
                 db.getAllCards(),
                 db.getAllTasks(),
-                db.getAllTopics()
+                db.getAllTopics(),
+                db.getAllTopicRevisionEvents(),
+                db.getAllLearningSessions()
               ]);
               const cardIds = cards.map(card => card.id).sort();
               const expected = expectedCardIds.slice().sort();
@@ -708,7 +710,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
                 cards,
                 cardIds,
                 tasks,
-                topics
+                topics,
+                topicRevisionEvents,
+                sessions
               };
               const complete = expected.every((id, index) => cardIds[index] === id)
                 && cardIds.length === expected.length;
@@ -731,7 +735,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
                     name: db.getCurrentDBName(),
                     cards: cardsAgain,
                     cardIds: cardIdsAgain,
-                    topics: topicsAgain
+                    topics: topicsAgain,
+                    topicRevisionEvents: await db.getAllTopicRevisionEvents(),
+                    sessions: await db.getAllLearningSessions()
                   };
                 }
               }
