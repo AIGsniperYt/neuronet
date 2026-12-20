@@ -1,0 +1,400 @@
+# Stage 2–5 working proposal — the rolling work-and-learning planner
+
+Status: **candidate algorithm for user review; not approved for implementation**  
+Purpose: turn the purpose and concepts in Stages 0–1 into a practical end-to-end planning method. This is a starting policy to test, not a claim of mathematical optimality.
+
+## 1. The central idea
+
+NeuroNet should repeatedly answer one question:
+
+> Given everything the learner needs or wants to do, what is the most useful next piece of work they can realistically complete in the time and circumstances available?
+
+It should not try to fill every minute, maximise scheduled hours, or produce a perfect-looking calendar. Its job is to help the learner make worthwhile progress, protect important deadlines and learning opportunities, and leave the learner with a truthful picture of what remains.
+
+The proposed method is a **rolling, bounded-work planner**:
+
+1. Understand the outstanding work and fixed constraints.
+2. Identify which work genuinely deserves attention soon.
+3. Choose one useful, clearly described piece of work.
+4. Give it a finite time boundary that fits the available opportunity.
+5. Let the learner work, with an optional attached timer.
+6. Record what actually happened without confusing time spent with completion.
+7. Recalculate from the new situation.
+
+The planner can show a short queue of likely next sessions, but it should commit lightly. The next decision should be refreshed after meaningful new evidence rather than treating a morning plan as immutable.
+
+## 2. What good studying and good time management look like
+
+A good study day is not necessarily a long day. It is a day in which the learner:
+
+- starts without having to decide from scratch what to do;
+- works on something that matters, rather than merely something easy to tick off;
+- has a clear, finite target for the current sitting;
+- actively thinks, retrieves, solves, writes or explains instead of merely appearing busy;
+- checks the quality of the result and corrects misunderstandings;
+- stops, takes a break or deliberately chooses another bounded block;
+- returns to important material after a useful interval;
+- can see what remains and can enjoy free time without a vague unfinished workload hanging over them.
+
+The Scheduler can directly support the start, choice, boundaries, follow-up and return. It cannot guarantee attention, understanding or effort. It must not claim that a timer or completed session proves learning.
+
+For learning activities, the source tools should encourage a meaningful learning loop:
+- **Memory:** attempt retrieval before revealing; record the quality of recall; revisit according to evidence and the intended retention period.
+- **Exam practice:** attempt the question; compare against marking criteria; identify why marks were lost; repair the gap; retest where useful.
+- **Topic work:** define an outcome (for example, explain a mechanism or solve a class of problems), not merely "spend time on Topic X"; use retrieval, explanation or application to check the result.
+- **New content:** understand it, reconstruct it without looking, test it, diagnose errors, patch them and retest. Schedule later retrieval when retention matters.
+
+These are not interchangeable activities. The Scheduler coordinates when and how much; each learning tool remains responsible for making the activity educationally meaningful.
+
+## 3. The smallest useful model
+
+Keep the following concepts separate. They may be represented by existing source records and temporary planning projections; do not create a new database entity for each term unless implementation proves it necessary.
+
+| Concept | Meaning | Example |
+|---|---|---|
+| Source record | The authoritative record in its existing tool | A Todo homework task |
+| Outstanding work | The result or responsibility not yet resolved | Complete the Biology worksheet |
+| Work piece | A meaningful portion that can be attempted now | Answer questions 1–4 |
+| Work session | A bounded opportunity to attempt a piece | 20 minutes on questions 1–4 |
+| Routine | A repeated opportunity or intention | Homework focus every weekday |
+| Fixed event | A real interval that occupies time | A lesson from 09:00–10:00 |
+| Availability | A window in which work may be possible | 16:00–18:00 |
+| Evidence | What happened and how we know | Marked answers, confirmed duration, completion |
+| Plan decision | Why a piece was chosen, placed or deferred | Due tomorrow; fits the next 20-minute window |
+
+One outstanding task can need several work pieces and several sessions. A session can make progress without completing the task. A routine can create an opportunity without itself being homework. A fixed event is not a task to complete.
+
+### Recurring Todo decision
+
+**Allow recurring homework-focus Todos. Do not force them into the native planning model.**
+
+A learner-managed recurring Todo such as "Homework focus — 20 minutes" is a valid practical solution. The learner can tick it off, skip it, stop early or overrun. That is useful even if NeuroNet does not know which assignment was worked on.
+
+The limitation must be visible: checking off the routine records that the learner completed the routine, not that all homework is complete. If the learner links a session to a real task, the app can also record progress against that task.
+
+Later, the Scheduler may fill a routine with the most suitable outstanding work. That integration is optional; it is not a reason to block a simple routine today.
+
+## 4. The planning process
+
+### Step A — Build an honest picture
+
+Read the authoritative records from:
+- Memory due work and its retrieval evidence;
+- Exam Questions and assessment context;
+- Topics and their learning/revision evidence;
+- open Todo tasks, including homework;
+- recurring commitment occurrences;
+- fixed events and availability;
+- active or unfinished work sessions;
+- learner-created routines and optional goals.
+
+For each candidate, preserve only facts that are actually known:
+- source and identity;
+- what outcome is needed;
+- due date and its meaning;
+- learner-declared importance;
+- remaining work or progress;
+- effort estimate and its evidence/confidence;
+- prerequisites or blockers;
+- whether the work is flexible, date-bound or fixed-time;
+- completion rules.
+
+Missing effort is **unknown**, not zero. Missing importance is **unknown**, not unimportant. An unestimated task must remain visible.
+
+Avoid double-counting. A homework task and a session that works on it are not two separate obligations. A routine and the homework it helps complete are not two units of homework.
+
+### Step B — Apply hard constraints before ranking
+
+First remove impossible placements, not important work.
+
+Examples:
+- never place work inside a fixed event or outside permitted availability;
+- do not schedule a dependent task before its prerequisite is ready;
+- do not schedule already-completed work;
+- do not create a second active session for the same indivisible work piece;
+- do not promise an exact duration when there is no defensible estimate.
+
+A candidate can still be important when it cannot be placed. Keep it visible with a reason and a next action.
+
+### Step C — Decide what deserves attention
+
+Do not add unrelated raw scores and pretend the result is objective. Use a transparent decision sequence:
+
+1. **Protect hard consequences.** Identify work whose deadline, assessment or consequence makes delay dangerous.
+2. **Protect time-sensitive learning.** Identify retrieval or practice that is due because waiting longer is likely to reduce its value, using the source learning policy rather than a generic deadline.
+3. **Respect declared importance.** Use the learner's explicit importance judgement, while keeping it distinct from urgency.
+4. **Consider value and progress.** Prefer work that advances a meaningful outcome, clears a blocker or prevents a larger task becoming a last-minute emergency.
+5. **Consider fit and switching cost.** Among similarly worthwhile choices, prefer a piece that fits the available window and avoids unnecessary context switching.
+6. **Preserve choice.** Show reasonable alternatives when the decision is close; let the learner override it.
+
+A deadline alone must not automatically make a task the most important. A small task due tomorrow may be less consequential than a large assessment due soon. Conversely, a high-importance task without a deadline must not disappear forever.
+
+### Deadline pressure should use remaining opportunity, not just calendar distance
+
+A useful question is not merely "How many days until it is due?" but:
+
+> How many realistic opportunities remain to do the work, compared with how much work is still expected?
+
+For a task with a reliable estimate, compare remaining effort with the learner's actual available windows before the deadline. If the remaining opportunities are barely sufficient, its pressure rises sharply. If there is ample capacity, it need not dominate today.
+
+If effort or availability is unknown, do not invent a precise pressure number. Show the uncertainty and recommend the next information-gathering action, such as estimating the task or doing a short scoping session.
+
+### Learning urgency is not the same as homework urgency
+
+A Memory item may be worth retrieving today even with no school deadline. A question set may be valuable because an assessment is approaching. A Topic may be important because it is a prerequisite or a persistent weakness. These signals should be supplied by their learning domains and translated into understandable reasons.
+
+The Scheduler should not let a stream of small homework tasks permanently crowd out learning, nor let revision recommendations silently crowd out real deadlines. They compete in one decision process, with their different meanings preserved.
+
+## 5. Choose a useful work piece, not an arbitrary block
+
+After choosing an obligation, determine what the learner can actually do in one sitting.
+
+Use this order:
+
+1. Use a learner-defined checklist step or other meaningful source-defined unit if one exists.
+2. Otherwise, use a natural unit (one question, one paragraph, one diagram, one set of cards, one worked example).
+3. If the work cannot be divided safely, define a bounded attempt on the whole task: "Work on the essay plan for 20 minutes; at the end, record what remains."
+4. If the task is too vague to act on, make the first piece a **scoping session**: inspect the instructions, identify steps, and estimate the remaining work. Do not pretend that the entire task has been completed.
+
+Never invent detailed subtasks that the system cannot verify or the learner cannot recognise.
+
+## 6. Choose a finite session length
+
+The session should have a clear boundary. A 20-minute focus block is a sensible default to test, not a universal scientific optimum.
+
+Initial rule:
+- start from the learner's chosen focus length; otherwise use a modest default such as 20 minutes;
+- shorten it if the meaningful work piece or available window is shorter;
+- do not force it longer merely to fill an hour;
+- allow longer blocks when the learner chooses them or the work genuinely benefits from continuity;
+- allow a break between blocks;
+- at the boundary, stop and reassess rather than silently extending.
+
+Three 20-minute sessions can be a useful way to approach an hour of work because each block creates a fresh, finite commitment and a chance to reassess. But the algorithm must not assume that three blocks are always better than one. Switching, setup and cognitive continuity have costs.
+
+A session is a **time boundary plus an intended outcome**, not a promise that the outcome will be completed within that time.
+
+## 7. Effort estimates and capacity
+
+Keep three values distinct:
+- **planned duration:** how long this session is intended to last;
+- **elapsed duration:** how long the timer or clock says it lasted;
+- **remaining effort:** how much work the learner believes is still needed.
+
+Elapsed duration is evidence, not the answer to remaining effort. A 20-minute session may produce 5 minutes of useful work, 20 minutes of useful work, or an incomplete attempt whose remaining effort is still unknown.
+
+Use estimate sources in this order:
+1. explicit learner estimate;
+2. stable, comparable, learner-confirmed history;
+3. cautious domain-specific estimate, only if its basis is explainable;
+4. otherwise unknown.
+
+Do not use a noisy or unrelated average as a precise promise. Ask for a rough estimate or create a short scoping session.
+
+Capacity should be based on real availability and the learner's chosen workload target, with room for breaks and ordinary life. Do not fill 100% of nominal free time. Keep an explicit buffer; calibrate it from actual plan overruns and missed sessions rather than assuming every free minute is usable.
+
+A plan that fits only if every estimate is exact and every transition is instantaneous is not a realistic plan.
+
+## 8. Allocation and placement
+
+Use a rolling horizon:
+- understand upcoming deadlines and learning needs across a useful future window;
+- identify likely conflicts early;
+- make today's next sessions concrete;
+- avoid pretending that distant dates can be planned precisely when availability and workload may change.
+
+For a day, allocate in this order:
+1. fixed events and unavailable windows;
+2. genuine hard deadlines and constraints;
+3. the highest-value flexible work;
+4. a reasonable amount of learning maintenance and progress;
+5. optional work only if capacity remains.
+
+This is not a fixed category quota. All flexible work must be considered together before the planner decides. The ordering above means hard constraints are protected first; it does **not** mean "all Memory, then all Exam, then Topics, then homework".
+
+The planner should not pre-fill the whole day with low-confidence sessions. It can recommend the next one or two sessions and refresh after each. This reduces the cost of wrong estimates and lets new evidence influence the next choice.
+
+A session may be:
+- placed at a real time if availability and timing data support it;
+- assigned to a date without a clock time if only the date is known;
+- recommended as the next action without a placement;
+- left visible but deferred, blocked or unestimated with a reason.
+
+## 9. Execution, Timer and learning from reality
+
+The Timer should be attachable to any suitable active session: homework, ordinary Todo work, Memory, Exam practice or Topic work.
+
+Timer rules:
+- optional, never a gate to completing work;
+- starts with the intended session when requested;
+- can be paused, stopped early or allowed to overrun deliberately;
+- records the association to the work piece when one exists;
+- never marks the task complete automatically;
+- never treats elapsed time as proof of effort, progress or learning;
+- lets the learner confirm or correct the duration where it will be used as estimate evidence.
+
+At the end of a session, ask for the smallest useful outcome:
+- completed;
+- made progress, with remaining work;
+- did not make progress;
+- stopped early;
+- continued beyond the boundary;
+- blocked or interrupted.
+
+For learning, completion must still be decided by the relevant learning evidence. A timer ending after a Memory session does not mean the cards were recalled correctly. A question session is not successful merely because the timer ran.
+
+### Update from the result
+
+- If the learner completes the defined piece, retire only that piece according to its source's completion rules.
+- If partial, preserve the original obligation and update remaining work.
+- If the estimate was wrong, record the correction and adjust future comparable estimates cautiously.
+- If no progress occurred because the task was unclear or blocked, change the next action; do not simply schedule the same thing again.
+- If the learner declines or overrides a recommendation, record the response without treating it as failure.
+- Replan only when the new information can change the plan.
+
+## 10. Adaptive policy: tune only what evidence can support
+
+Treat the algorithm like a chess engine with a clear opening position, not a black box with hundreds of arbitrary weights.
+
+Start with a small set of understandable policy parameters:
+- default focus duration;
+- permitted focus-duration choices;
+- daily workload buffer;
+- deadline-pressure thresholds;
+- learning-urgency signals supplied by learning policies;
+- importance interpretation;
+- estimate confidence thresholds;
+- maximum number of sessions shown ahead;
+- switching/setup penalty;
+- how strongly repeated overruns reduce future capacity assumptions.
+
+Each parameter must have:
+- a plain-English meaning;
+- a safe starting value;
+- the evidence that may change it;
+- the direction and maximum size of an adjustment;
+- a reason visible in the decision trace.
+
+Do not tune all parameters at once. Change one policy dimension at a time, compare against a simple baseline, and retain a change only if it improves outcomes without creating a worse trade-off.
+
+Do not infer that the learner is lazy or has low ability from missed sessions. A miss may indicate bad timing, excessive workload, poor task definition, interruptions, low confidence or an inaccurate estimate.
+
+## 11. End-to-end pseudocode
+
+```text
+function buildNextPlan(now, learner, sourceRecords):
+    work = collectOutstandingWork(sourceRecords)
+    constraints = collectAvailabilityEventsAndDeadlines(sourceRecords)
+    routines = collectLearnerRoutines(sourceRecords)
+
+    work = reconcileProgressAndRemoveResolvedPieces(work)
+    work = markUnknownsAndBlockers(work)
+    feasible = applyHardConstraints(work, constraints)
+
+    pressure = assessDeadlinePressure(feasible, remainingEffort, futureAvailableWindows)
+    learningNeed = obtainDomainLearningUrgency(feasible)
+    ranked = compareUsingTransparentRules(
+        pressure,
+        learningNeed,
+        declaredImportance,
+        consequences,
+        progressValue,
+        fit,
+        switchingCost
+    )
+
+    candidate = chooseBestActionableCandidate(ranked)
+    piece = chooseMeaningfulWorkPiece(candidate)
+
+    if piece is unclear:
+        piece = createScopingAction(candidate)
+
+    duration = chooseBoundedDuration(
+        learnerPreferredFocusLength,
+        piece,
+        nextAvailableWindow,
+        confidenceInEffort
+    )
+
+    explainWhy(candidate, piece, duration, alternatives, deferredWork)
+    return oneOrTwoActionableSessions plus visible unresolvedWork
+
+
+function finishSession(session, learnerReport, timerEvidence):
+    recordElapsedTimeAsEvidenceOnly(timerEvidence)
+    recordLearnerOutcome(learnerReport)
+
+    updateSourceProgressUsingDomainRules(session, learnerReport)
+    preserveAnyRemainingWork(session)
+    updateComparableEffortEvidenceOnlyIfConfirmed()
+    replanIfTheNewEvidenceCanChangeTheNextDecision()
+```
+
+## 12. Worked example
+
+A learner has roughly one hour of usable study time today:
+- Biology worksheet due tomorrow; clear, likely 20 minutes;
+- Chemistry homework due tomorrow; amount of work unknown;
+- an essay due Friday; several steps remain;
+- due Memory retrieval;
+- one weak Topic the learner wants to improve.
+
+A poor planner might fill the hour with the easiest revision candidates, or choose whichever task has the nearest date, or create a single one-hour "homework" block.
+
+The proposed planner:
+1. Keeps all five demands visible.
+2. Recognises the two homework deadlines but does not assume Chemistry is short.
+3. Checks whether Memory retrieval is time-sensitive according to its evidence.
+4. Checks how much real opportunity remains before the essay deadline.
+5. Chooses the strongest next action under the current constraints.
+6. If Biology is selected, proposes a bounded attempt on a meaningful part of the worksheet, perhaps 20 minutes.
+7. If Chemistry is selected but unclear, proposes a short scoping action rather than inventing a duration.
+8. At the boundary, records actual progress and asks whether more work remains.
+9. Reconsiders the other candidates using the new information.
+
+The exact order depends on the actual due dates, assessment context, importance, learning evidence and remaining capacity. The algorithm must explain that order; this document does not pretend the example contains enough information to calculate it.
+
+## 13. Why this is a defensible starting algorithm
+
+It addresses common planning failures without assuming every learner has the same habits:
+- **Vague intention:** converts "study Biology" into an actionable next piece.
+- **Unbounded work:** gives the current attempt a stopping point.
+- **Deadline blindness:** considers remaining realistic opportunities, not just date labels.
+- **Easy-task bias:** considers importance, consequence and learning value, not only what is easiest.
+- **Revision crowd-out:** compares learning and homework in one decision process.
+- **False precision:** keeps unknown effort and uncertain availability visible.
+- **Overplanning:** commits to a small next queue and replans from reality.
+- **Activity mistaken for achievement:** separates time spent, work completed and learning evidence.
+- **All-or-nothing thinking:** preserves partial progress and allows early stops or overruns.
+- **No feedback loop:** uses confirmed outcomes to improve estimates and policy cautiously.
+
+It is not yet proven optimal. It is a small, testable policy whose decisions can be inspected and challenged.
+
+## 14. Evidence and limits
+
+Research supports some parts of the learning policy, but it does not prove that 20-minute sessions are universally best or validate this complete algorithm.
+
+A 2026 meta-analysis of 53 studies in authentic primary and secondary classrooms found average benefits for retrieval/testing, distributed practice and interleaving, while also finding that their effects depend on the knowledge, test format, spacing and feedback conditions. This supports context-sensitive learning policies rather than one fixed study recipe: https://link.springer.com/article/10.1007/s10648-026-10225-5
+
+A 2021 meta-analysis found time management moderately related to academic achievement and wellbeing, and described it as structuring, protecting and adapting time. It does not establish that filling more hours causes better learning: https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745/
+
+The algorithm should be tested against actual learner outcomes, not justified by research citations alone. Useful outcomes include:
+- proportion of chosen sessions that start;
+- meaningful progress per session;
+- deadline completion and late-work rate;
+- quality of retrieval / question performance over time;
+- estimate error and plan overrun;
+- amount of work repeatedly deferred;
+- learner-reported clarity and workload pressure;
+- whether free time is genuinely protected rather than merely displaced.
+
+## 15. Decisions still requiring review
+
+These are the few decisions that materially change the algorithm:
+1. Is the next one session or a short queue of two or three?
+2. Should the default focus length be 20 minutes, or should the learner choose it during setup?
+3. How should learner-declared importance be represented and how much should it influence the ordering?
+4. How conservative should the daily capacity buffer be?
+5. Which learning signals should be exposed to the shared planner, and in what plain-English form?
+
+Do not expand this into an endless taxonomy. Resolve these decisions, test the model against realistic weeks, then write the exact priority and allocation rules. No production code until the user approves the complete design.
