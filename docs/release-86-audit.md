@@ -114,7 +114,7 @@ The authoritative changed-file list is the PR #86 changed-files API. Audit every
 - Update this document incrementally with evidence and commit SHAs so work survives chat-context changes.
 
 
-## Live audit snapshot — 2026-12-19T22:43:06.505Z
+## Historical inventory snapshot — 2026-12-19T22:43:06.505Z
 
 - Release PR: [#86](https://github.com/AIGsniperYt/neuronet/pull/86)
 - Release head at inventory capture: `2a1ebfcae9fe67fbbe615087f91503c1c9ec4345`
@@ -123,17 +123,26 @@ The authoritative changed-file list is the PR #86 changed-files API. Audit every
 - Paginated files endpoint returned **147 records**; summed per-file stats are **+35855 / -563**. This does **not** reconcile with the PR aggregate. Do not treat the incomplete per-file sum as authoritative.
 - Patch bodies omitted for **30** files; records with zero reported line counts: **28**. These are audit gaps until reconciled against file contents and commit diffs.
 
+## Current inventory refresh — 2026-12-20
+
+- Current PR #86 head: `66ab002518c860030c2d9e9a24af410cf19374e6`; PR remains open and unmerged.
+- Current PR API aggregate: **150 files, +46490 / -565**.
+- Paginated files endpoint: **150 unique paths**. Per-file API statistics sum to **+36425 / -564**; this still does not reconcile with the PR aggregate, so the aggregate remains authoritative and the ~10,065-addition gap is explicitly unresolved.
+- Current file-category counts: workflows 2; root/other 2; desktop 1; docs 2; source 58; tests 79; tool HTML 6.
+- Current per-file response: **29 patches omitted**, **27 files with zero reported additions/deletions**. These remain audit gaps until source content, callers and tests are inspected.
+- The earlier ledger contained 149 unique paths. The only missing path is now identified as `docs/phase-2-local-agent-handoff.md`; it is being added below. The inventory is not complete until its verdict is recorded.
+
 ### File-category inventory
 
 | Category | Files | Added | Modified | Reported + | Reported - | Patch omitted | Zero stats |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | workflows | 2 | 0 | 2 | 190 | 6 | 0 | 0 |
-| root/other | 2 | 0 | 2 | 169 | 2 | 0 | 0 |
+| root/other | 2 | 0 | 2 | 170 | 3 | 0 | 0 |
 | desktop | 1 | 0 | 1 | 147 | 8 | 0 | 0 |
-| docs | 1 | 1 | 0 | 202 | 0 | 0 | 0 |
-| source | 57 | 48 | 9 | 21417 | 465 | 2 | 0 |
-| tests | 78 | 69 | 9 | 12704 | 77 | 28 | 28 |
-| tool-html | 6 | 3 | 3 | 1026 | 5 | 0 | 0 |
+| docs | 2 | 2 | 0 | 472 | 0 | 0 | 0 |
+| source | 58 | 49 | 9 | 21781 | 465 | 2 | 0 |
+| tests | 79 | 70 | 9 | 12574 | 77 | 27 | 27 |
+| tool-html | 6 | 3 | 3 | 1091 | 5 | 0 | 0 |
 
 ### Complete changed-file ledger
 
@@ -147,6 +156,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | PENDING |
 | `demo-data.json` | modified | 3 | 2 | available | PENDING |
 | `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | PENDING |
+| `docs/phase-2-local-agent-handoff.md` | added | 307 | 0 | available | **INVESTIGATE** — contains valuable Phase 2 intent, constraints and handoff evidence, but references an earlier verified head and explicitly conflicts with README's private-documentation policy; keep for continuity during repair, then move to private docs or obtain explicit public-repo approval before merge. |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
 | `src/db.js` | modified | 2515 | 44 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — Topic activity allow-list now includes `topic` on the current integration head; no duplicate audit-branch edit retained. |
