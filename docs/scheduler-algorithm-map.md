@@ -1014,3 +1014,43 @@ Do not delete it yet: complete the repository-wide caller check and decide wheth
 ### Verification boundary
 
 The focused availability and placement test files cover local-zone date boundaries, early ISO years, confirmed versus imported events, overlap union/subtraction, DST gaps and repeated times, unresolved-event fail-closed behaviour, whole-session placement, elapsed-time clipping, unknown availability, future-day capacity and horizon de-duplication. These are inspected test cases, not a claim that they passed on the current PR head: the current frontend workflow stopped in the earlier account-lifecycle browser test, so the Scheduler browser suites did not execute.
+
+
+## Replanning: source fingerprints and change detection
+
+Sources: `schedulerSourceWatermarkPolicy.js`, `schedulerReplanTriggerPolicy.js`, `schedulerSourceAdapter.js`, and the orchestration in `schedulerTool.js`.
+
+A saved plan revision stores one compact fingerprint for each source category. The fingerprint is computed from scheduling/evidence metadata, not full study content. Known content-bearing fields (question/card text, answers, mark schemes, notes, contact details, secrets, event histories and other private text) are omitted. Special projections retain only the fields that the relevant policy actually reads.
+
+When the Scheduler reloads, it rebuilds the current fingerprint and compares it with the latest saved revision for the selected subject. A changed category produces a human-readable reason. The event itself is only a hint: the canonical records are reloaded and compared before the plan is declared stale. This prevents cosmetic database writes from automatically forcing a replan.
+
+### What causes a saved plan to be considered stale
+
+The fingerprint covers Learning Session progress, Memory evidence, Exam Question attempts and content/scope, Topics and revision events, assessments, learner planning settings and availability, subject identity, Memory organisation and records, Todo tasks and recurring commitments.
+
+Important special cases:
+- Learning Sessions are projected into progress fields; event notes and retention payloads are not copied into the fingerprint. First-pass outcome and repair-state changes are represented directly.
+- Todo fingerprints include open-task due/importance/essential state, checklist completion and confirmed effort samples. Completed tasks retain confirmed effort samples but no longer contribute their old deadline/importance.
+- Commitment fingerprints use recurrence rules and occurrence completion/skip states, not descriptive notes.
+- Learner-profile fingerprints include the effective Memory phase thresholds and expected-trials setting, because those are read by Memory candidate priority, plus Scheduler availability. Unrelated profile preferences and mutation timestamps are ignored.
+- Memory's fallback Card-pace history is stored in localStorage, not IndexedDB. It affects candidate duration when a Card has no explicit duration estimate. It is now fingerprinted as per-card pace values and the observed-pace flag, without persisting the raw ETA record. A browser `storage` event refreshes the Scheduler when another tab changes that key; opening Scheduler after a same-tab Memory session also reads the latest value.
+- Timer daily aggregates are context-only and do not affect scheduling, so they are refreshed separately without making the plan stale.
+- Generic Mindmap links are undirected associations, explicitly not prerequisites and not scheduling gates. They currently appear in the source summary; their presence in source watermarks means link/record metadata changes can still refresh the plan's provenance even though the summary states `affectsScheduling: false`. Consider whether this should remain a plan-staleness trigger or be separated into context refresh.
+
+### Trigger handling
+
+1. A source write is classified into a store and readable reason. Unknown stores, unknown operations, legacy unscoped refreshes and Scheduler revision writes are ignored.
+2. The first insert of each newly generated Learning Session is suppressed exactly once, using a set of expected session IDs. Later updates to that session remain eligible to trigger replanning.
+3. Remote pull/snapshot notifications trigger a canonical reload only when they report a positive record count. The Scheduler compares fingerprints rather than trusting the aggregate count, because the sync batch may contain only Scheduler revision records.
+4. A source change is queued only when its fingerprint differs from the saved revision. Duplicate reasons are coalesced; record IDs are combined.
+5. After a replan, the source snapshot is compared again. A queued reason is retained only if its store is still different from the new saved revision, preventing late notifications from reopening a prompt after the rebuild.
+
+### Important correction found during this audit
+
+The first learner-profile fingerprint projection contained Scheduler availability only. The live Memory candidate builder also reads `profile.phaseThresholds` and `profile.expectedTrialsToMastery` to classify a Card/Analysis phase, which changes the priority score. A change to either setting could therefore alter the plan without changing the saved watermark.
+
+The correction now fingerprints those two effective inputs. The Scheduler supplies the same defaults as Memory when no profile exists, so the first creation of an otherwise-default profile does not create a false stale-plan warning. Tests were added for threshold changes, expected-trial changes and unrelated settings.
+
+### Remaining design question: context versus scheduling inputs
+
+Timer history is explicitly context-only and does not trigger replanning. Mindmap associations are also explicitly marked `affectsScheduling: false`, yet quote/cue/node/card manual-link metadata is included in source fingerprints and can trigger a replan. The reason appears to be refreshing the saved source summary, not changing candidate selection or placement. This is a candidate for simplifying the invalidation boundary, but it should be decided after checking how that summary is surfaced and whether users rely on its revision history.
