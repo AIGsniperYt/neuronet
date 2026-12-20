@@ -1585,29 +1585,33 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
     await expect(analysis_resume).to_be_visible()
     await analysis_resume.click()
     await expect(page.locator("#schedulerRunner")).to_be_visible()
-    analysis_runner_debug = await page.evaluate(
-        """async () => {
-          const db = await import("/src/db.js");
-          const session = await db.getLearningSession("scheduler-deleted-analysis-session");
-          const runner = document.getElementById("schedulerRunner");
-          return {
-            session: session ? {
-              status: session.status,
-              phase: session.phase,
-              currentItemId: session.currentItemId,
-              items: session.items.map(item => ({
-                id: item.id, activity: item.activity, kind: item.kind,
-                firstPass: item.firstPass
-              }))
-            } : null,
-            runnerText: runner?.innerText || "",
-            runnerHtml: runner?.innerHTML || ""
-          };
-        }"""
-    )
-    assert await page.locator(
+    analysis_action = page.locator(
         '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-analysis"]'
-    ).count() == 1, analysis_runner_debug
+    )
+    try:
+        await expect(analysis_action).to_be_visible(timeout=15_000)
+    except AssertionError:
+        analysis_runner_debug = await page.evaluate(
+            """async () => {
+              const db = await import("/src/db.js");
+              const session = await db.getLearningSession("scheduler-deleted-analysis-session");
+              const runner = document.getElementById("schedulerRunner");
+              return {
+                session: session ? {
+                  status: session.status,
+                  phase: session.phase,
+                  currentItemId: session.currentItemId,
+                  items: session.items.map(item => ({
+                    id: item.id, activity: item.activity, kind: item.kind,
+                    firstPass: item.firstPass
+                  }))
+                } : null,
+                runnerText: runner?.innerText || "",
+                runnerHtml: runner?.innerHTML || ""
+              };
+            }"""
+        )
+        raise AssertionError(analysis_runner_debug)
     await page.locator(
         '#schedulerRunner [data-action="open-activity"][data-item-id="memory:scheduler-deleted-planned-analysis"]'
     ).click()
