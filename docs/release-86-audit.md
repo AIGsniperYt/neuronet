@@ -928,3 +928,11 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - It failed when opening the separately prepared deleted-analysis session: the saved-session row was present and the runner panel was visible, but the expected `open-activity` button for `memory:scheduler-deleted-planned-analysis` was absent. This is not the same stale-copy assertion fixed in Batch AK.
 - Added a bounded failure diagnostic to the browser test that captures the persisted session's status/phase/current item and the rendered runner text/HTML before asserting the missing action. This will distinguish a lifecycle/state-selection defect from an item rendering or activity-kind defect.
 - No production code changed in this batch. Do not weaken the acceptance assertion; the deleted analysis must fail closed just like a deleted card and must never load unrelated Memory items.
+
+
+## Audit-only support changes (outside the 150-file PR #86 inventory)
+
+| Path | Disposition | Reason |
+|---|---|---|
+| `tests/browser/account_lifecycle.py` | **DIAGNOSTICS ONLY** | The existing account-activation browser test timed out twice at `assert_ready()` with no emitted page/console/request failure detail. Added failure-only diagnostics for app readiness flags, active database, token presence (boolean only), backend request paths, device-registration count and browser errors. No test assertion or production behaviour changed; retain only until the intermittent activation failure is explained. |
+
