@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { projectTodoEssentialWorkCandidates } from "../src/tools/todoEssentialWorkloadPolicy.js";
-import { classifyEssentialWorkCandidate } from "../src/tools/essentialWorkPolicy.js";
+import { classifyEssentialWorkCandidate, parseDateOnly } from "../src/tools/essentialWorkPolicy.js";
 import { buildMixedLearningSessionPlan } from "../src/tools/mixedLearningSessionPolicy.js";
 
 const minute = 60_000;
@@ -31,6 +31,11 @@ function task(sourceId, overrides = {}) {
 }
 
 export async function run() {
+  check("shared date-only parser rejects impossible calendar dates", () => {
+    assert.equal(parseDateOnly("2026-02-30"), null);
+    assert.equal(parseDateOnly("2026-02-28"), "2026-02-28");
+  });
+
   check("high-importance Todo tasks due today or overdue become duration-unknown workload candidates", () => {
     const result = projectTodoEssentialWorkCandidates([
       task("today"),
