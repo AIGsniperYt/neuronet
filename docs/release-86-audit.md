@@ -1617,8 +1617,14 @@ This is a confirmed product/documentation boundary: current explainability is fa
 The availability explanation now distinguishes weekly windows from confirmed fixed events. A nonexistent or unresolved ambiguous weekly window is excluded while other valid windows may still be used. A repeated local time requires explicit `earlier`/`later` disambiguation. A confirmed fixed event whose local time cannot be resolved blocks all free intervals for that day, because it could overlap any permitted window. This is more precise than the earlier shorthand that any ambiguous/nonexistent constraint stops planning.
 
 
-## Caller audit — legacy across-horizon placement export (20 December 2026)
+## Caller audit — legacy across-horizon placement algorithm removed (20 December 2026)
 
-The exported `placeSchedulerSessionsAcrossHorizon` in `schedulerSessionPlacementPolicy.js` has no caller in the live Scheduler path. `schedulerTool.js` imports only `placeSchedulerSessionsInAvailability`; `schedulerHorizonPlanningPolicy.js`, `mixedLearningSessionPolicy.js` and `examData/scheduler.js` do not reference the legacy export. A source scan found no reference outside its own module across the first 80 of 113 source JavaScript/ES-module files, plus targeted inspection of the live Scheduler modules. The remaining source files were not all fetched, so the check is not exhaustive. The dedicated policy test still exercises the export.
+The caller search is now complete across first-party source and tests:
+- all 85 `src/tools/**/*.js` / `.mjs` modules were searched;
+- all 18 first-party root `src/**/*.js` modules were searched;
+- the ten remaining `src` files are vendored third-party libraries and were excluded;
+- all 112 JavaScript/ES-module/Python test files were searched.
 
-The legacy function places today's sessions across later dates using today's capacity as a provisional future-day ceiling. The live architecture rebuilds each future day independently from that date's own availability, workload and eligible candidates. This is strong evidence of a superseded model, but **no deletion has been made**: finish the five-file caller scan first, then remove the legacy export and its tests together only if no production caller exists.
+The only references to `placeSchedulerSessionsAcrossHorizon` were its own definition and its dedicated tests in `tests/schedulerSessionPlacementPolicy.mjs`. The live `schedulerTool.js` calls only `placeSchedulerSessionsInAvailability`; the horizon planner rebuilds each future date independently from its own availability, workload and eligible candidates. The old export represented a superseded model that placed today's sessions across later dates using today's capacity as a provisional future-day ceiling.
+
+**Removed:** 8,230 characters of unused production code and 8,303 characters of tests for that obsolete model. The eight tests for live single-day placement remain. Future-day planning continues to be tested by `schedulerHorizonPlanningPolicy` and `schedulerHorizonScenarioMatrix`. This cut is supported by a complete first-party caller search, not an assumption based on the function's name.
