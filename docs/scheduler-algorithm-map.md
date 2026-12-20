@@ -847,3 +847,97 @@ The candidate pipeline has several different duplicate behaviours:
 - The final micro-session allocator silently keeps the first occurrence and drops later duplicate IDs.
 
 The last behaviour can hide a planner integration error if a future caller bypasses the earlier validation layers. The allocator is a generic boundary and should normally fail loudly on duplicate IDs, or explicitly document why first-wins de-duplication is required. Trace every caller before changing this behaviour; do not add a redundant validation layer without a demonstrated path that can reach it.
+
+
+## Candidate construction: Memory and Exam Questions
+
+This section records the source-level behaviour of the two candidate producers. They do not themselves decide how much work fits today; they construct eligible items, calculate each activity's native priority and attach evidence. The mixed planner then makes the cross-activity comparison and finite session allocation.
+
+### Memory candidate construction
+
+Source: `memoryCandidatePolicy.js`, reusing `memoryPolicy.js` and `memoryState.js`.
+
+For each supplied Card and Analysis record:
+
+1. Require a stable, unique record ID across both kinds. Duplicate IDs are rejected.
+2. Read the current Memory state from the record's metadata. Missing fields receive the current-schema defaults (new item: S=1, D=1, U=0.5, zero reviews, no next-review date).
+3. If a positive `nextReview` timestamp is later than the planning time, exclude the item as future work. A missing/zero review date remains eligible as new work.
+4. Determine the learning phase from review count, recent grades, easy streak, stability and uncertainty. The phase thresholds can be overridden in the learner profile.
+5. Reuse the existing Memory priority function. Its raw score is:
+   ```text
+   1
+   + overdue days
+   + (uncertainty × 0.8)
+   + learning-phase adjustment
+   + ((importance - 1) × 2), when importance exists
+   ```
+   Phase adjustment: new +0.6; warming +0.45; stabilising +0.3; stable 0; mastered -0.4. Importance is clamped to 1–5. The score is divided by `sqrt(max(1, ln(heapSize + 1)))`. The heap size is the supplied size or, by default, the total number of supplied Cards and Analyses.
+6. Keep the factors, state snapshot, phase settings, evidence references and raw/normalised score with the candidate. Candidate construction is read-only: it does not change the Memory state or review date.
+7. Estimate a Card's duration from an explicit item estimate when available; otherwise use the existing observed session pace, falling back to the cold-start Card prior. Analysis items have no invented duration prior: without an explicit estimate they remain visible as unestimated work and cannot be packed into a timed session.
+
+The phase classifier is not a direct measure of mastery. It is a rule-based label derived from the stored review history and current profile thresholds. In particular, the `mastered` label requires the stability threshold, an easy streak and low uncertainty; it should not be presented as externally validated mastery.
+
+The existing Memory S/D/U priority is preserved deliberately. This Scheduler bridge does not replace the standalone Memory route or update the S/D/U transition. It filters future reviews and reuses the current priority score.
+
+### Why zero-weight retention forecasts are still calculated
+
+The live Scheduler passes `memoryIncludeRetentionForecast: true` whenever Memory is included, while `memoryRetentionRiskWeight` remains zero.
+
+This means the forecast does **not** change today's Memory priority or the live SRS interval. It is nevertheless not dead computation: the forecast is retained with the planned item, then the first-pass workflow can evaluate the previous forecast against a later retrieval outcome and update the separate retention-calibration history. The Scheduler rebuilds those calibration states from saved Learning Session events when it loads.
+
+Therefore the correct description is: **forecasting is active as a calibration/evaluation signal; forecast-derived ranking is disabled.** Removing the forecast from live planning would also remove the prediction anchor needed by that later evaluation path. The benchmark still says the predictor has not beaten simple baselines, so its predictive quality remains experimental; that is a model-quality question, not proof that the current forecast call is unused.
+
+### Exam Question candidate construction
+
+Source: `examQuestionSelectionPolicy.js`.
+
+The candidate builder first requires a finite scope. At least one of question ID, subject, qualification, exam board, specification reference, Topic, skill or paper must be supplied, unless the caller explicitly sets `allowUnscoped: true`. Supplied scope dimensions are combined with AND: a question must match every populated dimension. Within Topic, skill and specification-reference sets, matching is by intersection (at least one selected value).
+
+Archived questions and out-of-scope questions are excluded. Duplicate non-empty question IDs are rejected. Attempts are grouped only when their evidence target kind is `exam-question`, then ordered newest first.
+
+The question's content version is an integer of at least 1 (missing/invalid values fall back to 1). Only attempts whose recorded question version matches the current version contribute to current-version performance signals. The policy distinguishes:
+
+- **Never attempted in NeuroNet:** no attempt exists for any version. Adds the coverage weight (default 45).
+- **Changed content:** attempts exist, but none match the current content version. Adds the new-version weight (default 30). This is not treated as never exposed.
+- **Due:** only when the caller supplies a valid due timestamp at or before `now`. Adds 55 by default. The policy does not invent a review date.
+- **Recent mark loss:** the last three current-version attempts are considered by default. Their awarded marks and available marks are summed first, so the overall score ratio is mark-weighted. If below 0.75, a proportional weakness contribution is added, up to 30.
+- **Low confidence:** the confidence values from those recent attempts are averaged (including attempts without marks). If below 0.6, a proportional contribution is added, up to 18.
+- **Skill gaps:** each part with linked skills contributes a gap from its lost-mark ratio, or a full gap when lost-mark reasons exist but mark totals are unavailable. Per-skill gaps are averaged across observations; the mean of the observed skill gaps contributes up to 22. This is an observation-average, not a mark-weighted skill estimate.
+- **Learner selection:** adds 100 by default.
+- **Carried-forward obligation:** adds 125 by default.
+
+The weights and thresholds are explicit, overridable inputs, not calibrated probabilities. These factors are added to form the Exam candidate's native score. The candidate also carries its scope, content version, attempt references, signals, weights, thresholds and duration estimate for explanation.
+
+Eligibility is a separate gate from score:
+
+| Mode | Candidate is eligible when |
+|---|---|
+| mixed | coverage, explicitly due, weakness, or learner-selected |
+| coverage | coverage or learner-selected |
+| weakness | weakness, learner-selected, or carried-forward obligation |
+| due | explicitly due, learner-selected, or carried-forward obligation |
+| selected | learner-selected or carried-forward obligation |
+
+A carried-forward obligation is retained even if it would otherwise fail the selected mode's eligibility gate. A score does not itself make an item eligible. The current Scheduler scope is assembled from the selected subject plus selected Topic/specification filters and paper; it does not set qualification or exam board in this call path.
+
+### Bringing Memory and Exam priorities onto one scale
+
+The two native scores are not comparable: Memory's score is a normalised S/D/U urgency value, while Exam's score is a sum of configurable weighted signals. The mixed planner therefore ranks candidates separately within each activity group and maps those ranks to 0–1 percentiles.
+
+For a group of N candidates, equal native scores share their average rank. A singleton group receives 0.5. The lowest score maps to 0 and highest to 1 when there are at least two distinct rank positions. It then adds:
+- +0.08 to every Exam Question;
+- +0.18 to every carried-forward obligation, regardless of activity.
+
+These are strategic preferences, not learned values. With a small or empty activity group, percentile ranks are relative only to the candidates present that day; they are not absolute urgency measurements. No fixed Memory/Exam quota is imposed.
+
+Next, explicit Topic links are used to reduce repeated selection of already-covered Topics. This is a scheduling-breadth adjustment, not Topic mastery evidence. Essential work, learner-selected items and carried-forward obligations are protected from that discretionary demotion. Essential classification and workload budgeting then operate across scheduled and unestimated candidates plus Todo/Commitment workload signals.
+
+### Confirmed boundaries and questions
+
+- Exam question marks are not converted into Memory S/D/U grades.
+- Missing attempt history is described as “not attempted in NeuroNet”, not “never seen by the learner”.
+- Only current content-version attempts affect current-version weakness/confidence/skill signals; old-version attempts still establish prior exposure.
+- The recent mark ratio is weighted by available marks; the per-skill observation average is not. Whether skill gaps should also be mark-weighted is a policy question, not silently assumed.
+- The default weights, thresholds, Exam bonus and obligation bonus are hand-set policy values. Their presence in decision provenance makes them inspectable, but does not establish that they are optimal.
+- The Scheduler currently builds Exam scope from subject/Topic/specification/paper selectors. Qualification and exam-board matching are supported by the pure policy but are not currently populated by this Scheduler UI call.
+- Candidate scoring and eligibility are separate stages. A high score cannot bypass the selected practice mode; a carried-forward obligation is the explicit exception.
