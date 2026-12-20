@@ -502,7 +502,7 @@ This is a map of the current files, not a claim that every module is necessary. 
 | `sessionEta.js` | Duration and remaining-time estimates, including sample trust and calibration summaries. The Scheduler consumes `estimateCardsMs` as the fallback duration for Cards without explicit estimates. `hasObservedCardPace` uses the same sample-validation rule to label that estimate as observed pace or a default prior, so the displayed provenance cannot disagree with the estimator about whether a usable sample exists. Its daily capacity model is separate and uses historical productive-time samples. | Card pace history is a planning input and is now included in source watermarks. Do not confuse per-Card duration estimation with daily capacity estimation. |
 | `retentionSessionAdapter.js` | Connects Memory evidence to the experimental retention predictor and item-local prediction-error calibration. Its header explicitly says it does not touch live SRS. | Experimental prediction/calibration must not be described as changing live spaced-repetition scheduling unless a separate integration proves it. |
 
-### Source-level findings to carry into the next pass
+### Source-level findings and design boundaries
 **Card-pace provenance correction:** a sample is valid when `actualMs > 0` and the observed card count is positive, using `graded` when positive and otherwise falling back to `cards`. The estimator already used this rule; the Scheduler's `durationSource` label previously used nullish coalescing, so an explicit `graded: 0` incorrectly labelled a valid `cards` sample as the default prior. Normal Memory candidate provenance, carried-forward Memory obligations and the source-watermark projection now use the same finite positive per-card sample rule through `hasObservedCardPace` or its equivalent projection check. Unit, candidate-level and watermark-parity regression tests cover the legacy `graded: 0, cards: N` shape.
 
 
@@ -680,7 +680,7 @@ After successful saves, the controller reloads sessions and revisions from stora
 - **Confirmed:** future-day planning uses the same learner profile and historical daily samples as today, but recalculates the date-specific candidate plan and workload envelope.
 - **Completed in this audit:** candidate ranking and workload-envelope formula; Memory/Exam eligibility; exact obligation resolution; revision manifest contents and source-watermark semantics; session transitions and evidence requirements; revision-number allocation, append-only session storage and partial-write handling.
 - **Completed:** repository-wide caller verification and removal of the unused across-horizon placement export plus its obsolete tests.
-- **Remaining:** exact-head execution of the focused Scheduler acceptance suites; current CI is running.
+- **Remaining:** exact-head execution of the focused Scheduler acceptance suites. The current PR head has no workflow result; the last observed frontend run passed account lifecycle, then failed in the onboarding delete-all test before later Scheduler browser suites ran.
 
 
 ## Detailed trace: candidate ranking, essential work and session packing
@@ -1015,7 +1015,7 @@ The repository-wide caller check found no production caller. Its only external r
 
 ### Verification boundary
 
-The focused availability and placement test files cover local-zone date boundaries, early ISO years, confirmed versus imported events, overlap union/subtraction, DST gaps and repeated times, unresolved-event fail-closed behaviour, whole-session placement, elapsed-time clipping, unknown availability, future-day capacity and horizon de-duplication. These are inspected test cases, not a claim that they passed on the current PR head: the current frontend workflow stopped in the earlier account-lifecycle browser test, so the Scheduler browser suites did not execute.
+The focused availability and placement test files cover local-zone date boundaries, early ISO years, confirmed versus imported events, overlap union/subtraction, DST gaps and repeated times, unresolved-event fail-closed behaviour, whole-session placement, elapsed-time clipping, unknown availability, future-day capacity and horizon de-duplication. These are inspected test cases, not a claim that they passed on the current PR head: the latest observed frontend run passed account lifecycle but failed in the onboarding delete-all test before the Scheduler browser suites ran. The onboarding test's wait has since been corrected, but no new workflow has executed it.
 
 
 ## Replanning: source fingerprints and change detection
