@@ -152,10 +152,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 |---|---|---:|---:|---|---|
 | `tests/topicSessionPlanningPolicy.mjs` | added | 48 | 0 | available | **KEEP** — focused test of budget, stable identity, indexing, unscheduled work, de-duplication and invalid budgets. |
 | `src/tools/topicSessionPlanningPolicy.js` | added | 84 | 0 | available | **KEEP** — live Scheduler producer builds finite stable-ID Topic sessions, respects remaining budget and reports unscheduled Topics. |
-| `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | **KEEP** — builds the native package on supported Ubuntu runners, installs it, launches the packaged app under Xvfb and verifies frontend load plus real Scheduler navigation. |
+| `.github/workflows/qt-linux-package.yml` | modified | 21 | 3 | available | **KEEP / VERIFICATION PENDING** — builds the native package on supported Ubuntu runners, installs it, launches the packaged app under Xvfb and verifies frontend load plus real Scheduler navigation; both matrix legs exposed the smoke-test readiness race fixed in Batch AO. |
 | `.github/workflows/sync-js-check.yml` | modified | 169 | 3 | available | **FIX / KEEP** — runs syntax, model/schema, IndexedDB and browser acceptance suites; replaced an incomplete 102-entry path allow-list with concise source/test globs and added the audit ledger path so audit-document commits receive exact-head verification. |
 | `demo-data.json` | modified | 3 | 2 | available | **KEEP** — shipped demo dataset is loaded through `assertCurrentDataset`; schema 20 and an explicit empty `errorLogEntries` collection keep it compatible with the strict current export contract. It is distinct from the onboarding sample seeded in `main.js`. |
-| `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | **KEEP** — `--smoke-test` uses isolated Qt test paths, waits for local frontend load, opens Scheduler through normal onboarding/catalogue UI and exits with explicit success/failure; `mainPage()` is the test seam consumed by the workflow. |
+| `desktop/linux/qt/main.cpp` | modified | 147 | 8 | available | **FIX / KEEP — VERIFICATION PENDING** — `--smoke-test` uses isolated Qt test paths and normal onboarding/catalogue navigation; now waits for the frontend loading overlay to clear, verifies Scheduler visibility and allows 60 seconds for cold startup instead of clicking controls before their handlers are ready. |
 | `docs/phase-2-local-agent-handoff.md` | added | 307 | 0 | available | **INVESTIGATE** — contains valuable Phase 2 intent, constraints and handoff evidence, but references an earlier verified head and explicitly conflicts with README's private-documentation policy; keep for continuity during repair, then move to private docs or obtain explicit public-repo approval before merge. |
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | **KEEP / REVIEW OPEN** — new selectors match the advanced-workspace disclosure, scratch banner, tool-browser entry, and system-message controller; responsive system-message placement and reduced-motion rules are present. Continue visual/layout audit. |
@@ -909,4 +909,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Tightened the migration condition: only a matching legacy window whose `source` is absent/null is upgraded to `demo-default`. Existing `learner-declared` and `demo-default` values are preserved exactly.
 - New sample profiles still receive the explicit demo-default source from the seed constant. Edited sample windows remain unchanged because their values no longer match the legacy defaults.
 - Changed file: `src/main.js`. The current browser acceptance test verifies fresh sample provenance and workspace isolation; a dedicated re-entry regression for an explicit learner-declared window remains desirable and is recorded as a test gap. Exact-head CI pending.
+
+
+
+## Batch AO — make the Qt package smoke test wait for the actual frontend-ready state (2026-12-20)
+
+- The latest native packaging run failed on both Ubuntu 24.04 and 26.04. Logs showed the smoke test repeatedly clicking “Browse all tools” but never reaching Scheduler; the app itself did not report a frontend load failure.
+- Traced the race: Qt's `loadFinished` event only proves the HTML document loaded. `main.js` still performs IndexedDB initialisation, schema/backfill work and event-handler setup before hiding `#loadingOverlay`. The smoke test began clicking the static browse button before this asynchronous startup completed, so it could dispatch clicks before the catalogue handler was attached.
+- Added an explicit readiness gate: wait until the loading overlay's computed display is `none` before touching onboarding, pinned tools or the catalogue. Scheduler success now requires the actual tool element to be visible, not merely present in the DOM.
+- Increased the cold-start budget from 30 to 60 seconds and made the timeout message describe the required interactive state. This does not bypass onboarding or directly inject Scheduler; navigation still uses the same user-facing catalogue.
+- Changed file: `desktop/linux/qt/main.cpp`. Both Qt matrix legs must pass on the next run before this fix is considered verified.
 
