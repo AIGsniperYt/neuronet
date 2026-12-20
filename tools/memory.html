@@ -420,6 +420,33 @@
       <button id="gradeEasyBtn" class="grade-btn grade-easy">Easy</button>
     </div>
 
+    <section id="memoryErrorPanel" class="memory-error-panel" aria-label="Optional mistake classification" hidden>
+      <p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p>
+      <div class="memory-error-codes" role="group" aria-label="Mistake type">
+        <label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="K" aria-label="Knowledge gap"><span>K</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="C" aria-label="Misunderstood concept"><span>C</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="M" aria-label="Calculation, units or conversions"><span>M</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="A" aria-label="Could not apply knowledge"><span>A</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="P" aria-label="Practical / data interpretation"><span>P</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="Q" aria-label="Misread the question"><span>Q</span></label><label class="memory-error-code"><input type="checkbox" name="memory-error-reason" value="T" aria-label="Imprecise terminology"><span>T</span></label>
+      </div>
+      <details class="memory-error-help">
+        <summary>Show error-code definitions</summary>
+        <table><tbody>
+          <tr><th scope="row">K</th><td>Knowledge gap</td></tr>
+          <tr><th scope="row">C</th><td>Misunderstood concept</td></tr>
+          <tr><th scope="row">M</th><td>Calculation, units or conversions</td></tr>
+          <tr><th scope="row">A</th><td>Could not apply knowledge</td></tr>
+          <tr><th scope="row">P</th><td>Practical / data interpretation</td></tr>
+          <tr><th scope="row">Q</th><td>Misread the question</td></tr>
+          <tr><th scope="row">T</th><td>Imprecise terminology</td></tr>
+        </tbody></table>
+      </details>
+      <details class="memory-error-help">
+        <summary>Add a note (optional)</summary>
+        <textarea class="memory-error-note" name="memory-error-description" rows="2" placeholder="Only add detail if the code needs context"></textarea>
+      </details>
+      <div class="memory-error-actions">
+        <button type="button" data-memory-error-skip class="memory-btn">Skip</button>
+        <button type="button" data-memory-error-save class="memory-btn primary">Save</button>
+      </div>
+    </section>
+
     <div id="priorityControls" style="display: none;">
       <span class="priority-label">Priority:</span>
     </div>
@@ -4020,4 +4047,21 @@
       width: 100%;
     }
   }
+
+  .memory-error-panel { width:min(100%,620px); margin:10px auto 0; padding:11px 13px; border:1px solid var(--glass-border); border-radius:12px; background:var(--panel-strong,var(--bg-2)); display:grid; gap:8px; }
+  .memory-error-panel[hidden] { display:none !important; }
+  .memory-error-panel > p { margin:0; color:var(--text-muted); font-size:var(--text-xs,0.78rem); line-height:1.4; }
+  .memory-error-codes { display:flex; flex-wrap:wrap; gap:6px; }
+  .memory-error-code { display:inline-flex; cursor:pointer; }
+  .memory-error-code input { position:absolute; opacity:0; pointer-events:none; }
+  .memory-error-code span { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--glass-border); border-radius:8px; background:var(--panel-bg); color:var(--text-main); font-size:12px; font-weight:800; }
+  .memory-error-code input:checked + span { border-color:var(--accent); color:var(--accent); background:rgba(var(--accent-rgb),.13); }
+  .memory-error-code input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+  .memory-error-help { color:var(--text-muted); font-size:var(--text-xs,0.78rem); }
+  .memory-error-help summary { cursor:pointer; }
+  .memory-error-help table { width:100%; border-collapse:collapse; margin-top:6px; }
+  .memory-error-help th,.memory-error-help td { text-align:left; padding:4px 7px; border-bottom:1px solid var(--glass-border); }
+  .memory-error-help th { width:28px; color:var(--accent); }
+  .memory-error-note { width:100%; box-sizing:border-box; margin-top:6px; padding:8px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); color:var(--text-main); font:inherit; }
+  .memory-error-actions { display:flex; justify-content:flex-end; gap:7px; }
 </style>
