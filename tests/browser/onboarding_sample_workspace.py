@@ -402,6 +402,15 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     # cleared and no scratch records or outbox operations cross the boundary.
     await page.locator("#scratchReturnBtn").click()
     await assert_ready(page, ACCOUNT_ID)
+    # Account readiness is set before the initial sync finishes. Wait for its
+    # explicit success signal before snapshotting the outbox or switching again.
+    await page.wait_for_function(
+        "() => window.neuronetInitialSyncSucceeded === true",
+        timeout=45_000,
+    )
+    assert REAL_RECORD_ID in repr(backend.push_batches), (
+        "the real account's pending record was not acknowledged by the backend"
+    )
     restored_account = await current_workspace(page)
     assert restored_account["profile"] == real_profile_before_sample
     assert restored_account["name"] == real_database
