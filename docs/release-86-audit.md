@@ -1543,3 +1543,14 @@ The algorithm map now records the precise boundaries:
 - The optional Todo finish lane is separate from learning sessions, consumes only residual workload, is capped at two suggestions, and is withheld while essential Todo/Commitment work is unestimated. Suggestions require reliable checklist estimates and never complete a task automatically.
 
 No production change was made in this slice. The source adapter boundaries are consistent with the current code; the open question remains whether context-only Mindmap association changes should invalidate a plan or only refresh its provenance summary.
+
+
+## Scheduler audit continuation — Topic revision stage (20 December 2026)
+
+**Reviewed:** `topicRevisionPolicy.js`, `topicSessionPlanningPolicy.js`, `topicEvidencePolicy.js`, and the live residual-budget call path.
+
+The algorithm map now documents the exact Topic score (recency 0–30 or 4 if never revised; priority adjustment ±3; weakness +4; assessment contribution), the iterative −2 same-subject diversity adjustment, default five-topic recommendation cap, and the separate 15-minute-per-topic allocator with a 5-minute minimum residual threshold.
+
+**Confirmed boundaries:** Topic revision is appended after Memory/Exam work and uses only residual daily workload. It does not compete in the shared percentile ranking, update Memory S/D/U, or claim mastery from activity evidence. The allocator excludes already assigned Topic IDs, never splits a Topic session, and reports unscheduled IDs.
+
+**Design questions recorded, not changed:** there is no same-day cooldown if weakness/priority/assessment still makes a just-revised Topic competitive; and Topic remains a residual-budget lane rather than a peer in the shared Memory/Exam selection. Both are product decisions, not obvious implementation defects.
