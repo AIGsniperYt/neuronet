@@ -1,0 +1,131 @@
+# Scheduler redesign — working design investigation
+
+Status: **in progress; requirements and boundaries only**  
+Started: 20 December 2026  
+Branch: `design/scheduler-from-first-principles`
+
+## Purpose
+
+Redesign the Scheduler from first principles before changing its implementation. The result must be a coherent, explainable planner for the learner's overall workload, not a collection of separately allocated revision features with tasks and commitments attached as afterthoughts.
+
+This folder is the durable record of the investigation. Each stage must distinguish:
+
+1. **Observed current behaviour** — traced to code, tests or existing documentation.
+2. **Author intent / product requirement** — what NeuroNet is meant to accomplish.
+3. **Proposed design** — a candidate solution, not yet approved.
+4. **Open decision** — a question that needs evidence or user judgement.
+5. **Acceptance evidence** — scenarios and tests that would demonstrate the design works.
+
+Do not blur these categories. Do not describe a proposal as implemented, or a tested implementation as necessarily correct.
+
+## Working sequence
+
+| Stage | Question | Exit condition |
+|---|---|---|
+| 0. Purpose and boundaries | What job must the Scheduler do, and what must it account for? | Complete responsibility and input/output inventory; user agrees scope. |
+| 1. Fundamental concepts | What are the things being planned, and how do they relate? | Terms, entities, states and relationships are unambiguous. |
+| 2. Constraints and time | What makes work possible, impossible, fixed, flexible or uncertain? | Complete constraint model, including availability and deadlines. |
+| 3. Priority and trade-offs | How should competing obligations be compared? | Explicit objective, precedence rules and justified trade-offs. |
+| 4. Effort and capacity | How do we estimate work and avoid unrealistic plans? | Evidence-aware estimates, uncertainty and workload limits. |
+| 5. Allocation and placement | How do we choose work and assign it to days / time slots? | End-to-end pseudocode and deterministic tie-breaking. |
+| 6. Lifecycle and replanning | How do plans respond to completion, failure and changed inputs? | State transitions, obligation carry-forward and consistency rules. |
+| 7. UI and interaction contract | Can the user capture, understand, correct and act on everything? | Screen/workflow map and UI acceptance criteria. |
+| 8. Verification | Does the design survive realistic and adversarial scenarios? | Scenario suite, hand-worked examples and approval. |
+
+**No production implementation changes are authorised by this design investigation until the user has reviewed and approved the complete design.** Documentation and read-only investigation are in scope. Existing audit work remains separate; do not merge or release either PR without explicit approval.
+
+## Design standards
+
+- Explain the idea in ordinary, precise language before introducing technical terms.
+- Pseudocode is the primary specification; code is only one possible translation.
+- Prefer one coherent model with explicit differences between work types over several disconnected planners.
+- Never compare unrelated raw scores merely because they are numbers.
+- Never treat missing information as zero, free time, completion or mastery.
+- Preserve provenance: why an item exists, where its facts came from, and why the planner made a decision.
+- A plan must distinguish selected work, placed work, unplaced work, deferred work, and work that cannot currently be estimated.
+- A recommendation must be actionable through the UI. If the user cannot capture, inspect, correct or act on it, the capability is not delivered.
+- Do not add complexity without identifying the user-visible capability or invariant it protects.
+- Do not optimise a mathematical objective until the objective itself reflects author intent.
+- The planner must remain useful when information is incomplete; it should communicate uncertainty rather than invent precision.
+
+## Current baseline (observed, not endorsed)
+
+The existing implementation is not a unified workload planner:
+
+- Memory and Exam Questions enter a mixed timed candidate-selection policy.
+- Topic revision is appended after that selection from residual workload; it does not compete in the same allocation.
+- Todo tasks can contribute an essential-work signal only in restricted cases (learner override, or high declared importance plus a valid due date that is today/overdue). These projected Todo candidates have no duration and are not timed placements.
+- Recurring commitments due today can contribute unestimated essential workload. Future occurrences are context; commitments have no authored time-of-day or duration and do not create hard calendar blocks.
+- A separate Todo finish-suggestion lane can use residual workload, with a maximum of two small suggestions and learner-confirmed effort estimates. It is not the same as allocating all obligations.
+- Tasks and commitments therefore influence parts of the workload calculation without being fully planned as work items.
+- The current plan has a daily workload envelope, availability-aware placement, a future-day planning horizon, saved revisions, source watermarks and a Learning Session lifecycle.
+- The UI controller `src/tools/schedulerTool.js` orchestrates data loading, controls, plan building, persistence, rendering and session interaction.
+
+These facts are supported by the existing `docs/scheduler-algorithm-map.md` and source modules including `todoEssentialWorkloadPolicy.js`, `commitmentWorkloadPolicy.js`, `mixedLearningSessionPolicy.js`, `schedulerHorizonPlanningPolicy.js` and `schedulerTodoFinishPolicy.js`. They describe the current system, not the proposed one.
+
+## First-pass responsibility inventory
+
+The redesigned Scheduler must be evaluated against all of these responsibilities:
+
+1. **Capture and represent obligations**
+   - Learning work: Memory retrieval, Exam Questions, Topic revision and unfinished learning work.
+   - School / personal work: homework and ordinary Todo tasks, including deadlines and importance.
+   - Recurring responsibilities and commitments.
+   - Fixed events and unavailable periods.
+   - Learner-selected goals and discretionary opportunities.
+2. **Understand each obligation**
+   - What needs doing, and what counts as completion?
+   - Why does it exist, and who/what supplied it?
+   - When is it due, if at all? Is that a hard deadline or a preferred date?
+   - How important is it, and who set that importance?
+   - How much effort is expected? What evidence supports the estimate?
+   - Is it divisible, repeatable, dependent on something else, or constrained to a particular time?
+   - What is its current state, and what evidence changes that state?
+3. **Understand the learner's circumstances**
+   - Available time by date and permitted time window.
+   - Fixed commitments, breaks and existing reservations.
+   - Learner capacity, chosen workload target and relevant historical evidence.
+   - Current date/time in the Scheduler's selected time zone.
+   - Existing plans and unfinished work, without double-counting.
+4. **Decide what deserves attention**
+   - Respect hard constraints and genuine deadlines.
+   - Compare all eligible work types using a defensible shared decision model.
+   - Preserve meaningful differences between learning, homework, commitments and optional work.
+   - Balance urgency, importance, learning value, consequences of delay, effort, uncertainty and dependencies.
+   - Make trade-offs visible; do not hide them inside arbitrary bonuses or stage order.
+5. **Create a feasible plan**
+   - Choose work across the whole obligation set, not only one activity family.
+   - Allocate work to dates and, where justified, real clock-time slots.
+   - Account for estimated effort and uncertainty.
+   - Avoid double booking, impossible placements and unrealistic daily loads.
+   - Keep unestimated or unplaceable work visible with reasons and a next action.
+6. **Support the learner during execution**
+   - Show what to do now, next and later, and why.
+   - Allow start, pause, resume, complete, skip, defer, edit and correct-estimate actions where appropriate.
+   - Do not mark work complete merely because it was suggested or scheduled.
+   - Record evidence and preserve unfinished obligations.
+7. **Adapt when reality changes**
+   - Replan when deadlines, task details, availability, commitments, learning evidence or estimates change.
+   - Avoid needless replans for irrelevant changes.
+   - Reconcile existing reservations and completed work safely.
+   - Explain what changed between plan revisions.
+8. **Remain understandable and trustworthy**
+   - Explain inclusion, priority, duration, placement, deferral and uncertainty.
+   - Preserve the inputs and policy version behind decisions.
+   - Never imply mastery from revision activity or imply a task is handled when it is only listed.
+   - Provide an exportable, inspectable decision history.
+
+This inventory is a starting proposal. It is deliberately broad; later stages must decide which responsibilities belong inside the Scheduler, which belong to source tools, and how they connect.
+
+## Explicit non-goals for the first design pass
+
+- Do not assume every obligation must become a timed calendar block.
+- Do not assume every item needs a numeric priority score.
+- Do not assume every estimate is reliable enough to allocate.
+- Do not assume the Scheduler should autonomously invent deadlines, durations, importance or availability.
+- Do not redesign the Memory forgetting model, Exam Question marking model, Task editor or Commitment recurrence model internally. Define the contracts the Scheduler needs from them.
+- Do not implement a new optimiser, tune weights or create new data schemas during the requirements stage.
+
+## Immediate next step
+
+Stage 0 must be completed by checking the inventory against the existing source tools and UI, identifying missing or duplicate concepts, and agreeing the Scheduler's responsibility boundary. Only then should Stage 1 define the fundamental planning concepts.
