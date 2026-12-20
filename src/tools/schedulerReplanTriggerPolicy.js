@@ -1,7 +1,8 @@
 // Classify durable source changes that can make a saved Scheduler plan stale.
-export const SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION = 2;
+export const SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION = 3;
 
 const STORE_REASONS = Object.freeze({
+  schedulerPolicy: "Scheduler source-fingerprint rules changed; rebuild this saved plan.",
   learningSessions: "A learning session changed or produced a new outcome.",
   learningEvidence: "New Memory learning evidence was recorded.",
   examQuestionAttempts: "A new exam-question attempt or mark was recorded.",
