@@ -162,7 +162,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/db.js` | modified | 2515 | 44 | omitted | **KEEP / INVESTIGATE** — new stores and CRUD paths are required by Topics, assessments, exam questions, Error Log, learning sessions and plan revisions. Topic/assessment validation and atomic topic-event replacement reviewed; remaining exam/session/restore paths and omitted diff still need file-level review. |
 | `src/interfaceTour.js` | added | 71 | 0 | available | **KEEP** — current implementation has a live onboarding caller; browser coverage exercises five-step completion, back, Escape, replay and focus restoration. Visual review at all viewport sizes remains open. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | **KEEP** — normalises and de-duplicates explicit Topic IDs on Memory evidence, enabling the live Topic evidence projection without conflating Memory grades with Topic mastery. |
-| `src/main.js` | modified | 491 | 79 | available | **KEEP / REVIEW OPEN** — live wiring for onboarding, system messages, Exam Questions, Error Log, Scheduler, sample curriculum and isolated scratch/sample workspaces. Reload path was traced: demo DB is not persisted as the active DB key, so reload reopens the previously selected account/guest DB; browser test asserts authenticated restoration. Continue full changed-section review. |
+| `src/main.js` | modified | 491 | 79 | available | **SIMPLIFY / KEEP** — live wiring for onboarding, system messages, Exam Questions, Error Log, Scheduler, sample curriculum and isolated workspaces; removed an unused `deleteAssessment` import (no references or consumer). Demo reload preserves the previously selected account/guest DB. Continue full changed-section review. |
 | `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable tool-card CSS, unused `defaultStarterToolIds`/`STARTER_TOOLS`, and duplicate helper-only tests; canonical learner-path selection and catalogue flows preserved. |
 | `src/schema.js` | modified | 8 | 2 | available | **KEEP** — schema 20 enumerates every new export collection and rejects retired Learning Target collections; `tests/schema.mjs` covers the current backup contract. |
 | `src/sync.js` | modified | 19 | 5 | available | **KEEP** — adds all new cloud-synced collections to record counts and blocks sync/restore/metrics in sample and scratch workspaces; journals remain intentionally excluded from cloud sync. |
@@ -646,4 +646,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - This removes duplicate date validation and fixes the same year-remapping defect consistently across all current consumers. No new utility file or abstraction was added.
 - Changed files: `src/tools/essentialWorkPolicy.js`, `src/tools/commitmentWorkloadPolicy.js`, `src/tools/assessmentModel.js`, `tests/essentialWorkPolicy.mjs`, `tests/commitmentWorkloadPolicy.mjs`.
 - Exact-head CI is pending; do not claim this batch verified until the frontend test workflow completes.
+
+
+
+## Batch AA — remove an unused application import (2026-12-20)
+
+- Ran a reference-count audit over the changed application entry point `src/main.js`. `deleteAssessment` appeared exactly once, in the database import list; it was not passed to any tool, called by any event handler, or otherwise referenced.
+- The database API remains available and its persistence test remains intact; only the dead application import was removed. No runtime behaviour changes.
+- Repeated the same import-reference check across the major changed tool modules (`examQuestionTool`, `memoryTool`, `errorLogTool`, `trackerTool`, `tasksTool`, `schedulerTool`, `onboarding`, `systemMessages`): no additional unused named imports were found.
+- Changed file: `src/main.js`. Exact-head CI is pending.
 
