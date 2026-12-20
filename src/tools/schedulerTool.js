@@ -3819,7 +3819,29 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         },
         now
       });
-      saved.push(await saveLearningSession(session));
+      try {
+        saved.push(await saveLearningSession(session));
+      } catch (error) {
+        // The revision manifest is already durable, and earlier session writes
+        // may also have committed. Reload what actually exists and explain the
+        // partial save instead of leaving the screen to imply nothing changed.
+        try {
+          state.sessions = await getAllLearningSessions();
+          state.planRevisions = typeof getAllSchedulerPlanRevisions === "function"
+            ? await getAllSchedulerPlanRevisions()
+            : [...(state.planRevisions || []), revisionManifest];
+          renderSavedSessions();
+          renderReplanNotice();
+        } catch {}
+        const message =
+          "Plan revision #" + revisionManifest.revisionNumber +
+          " was saved, but only " + saved.length + " of " + sessionSaveEntries.length +
+          " Learning Sessions were saved. The plan is incomplete; do not start it. " +
+          "Refresh the Scheduler and rebuild after checking the saved sessions. " +
+          "Save error: " + String(error?.message || error);
+        setStatus(message, true);
+        throw new Error(message, { cause: error });
+      }
     }
 
     // Stage 12 — refresh the view from the records that were actually saved.
