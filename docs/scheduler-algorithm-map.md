@@ -834,7 +834,7 @@ With the current zero weight:
 - the forecast does **not** update live Memory review dates or SRS state;
 - the forecast still incurs computation and increases the decision-provenance payload.
 
-This is more precise than saying “retention prediction is disabled”. Prediction is run for observational/provenance purposes; forecast-derived ranking is disabled. The retention benchmark recorded elsewhere in this audit found the experimental predictor did not beat the simple baselines, so the value of calculating it for every plan should be reviewed. Keep it only if the captured forecast is actively useful for calibration analysis or user-visible explanation; otherwise avoid paying the cost in the live planning path. Do not silently switch it off before checking any intended evaluation workflow.
+This is more precise than saying “retention prediction is disabled”. Forecast-derived ranking is disabled, but the forecast itself is an input to the later first-pass calibration/evaluation path: the prediction is saved with the session and can be compared with subsequent retrieval evidence. It is therefore not dead computation or provenance-only work. The retention benchmark recorded elsewhere in this audit found that the experimental predictor did not beat simple baselines. That is a reason to evaluate or replace the predictor's quality, not to remove the prediction event without redesigning the calibration path that consumes it.
 
 ### Additional source-trace finding: candidate de-duplication differs by layer
 
