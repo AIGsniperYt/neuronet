@@ -19,8 +19,7 @@ const STORE_REASONS = Object.freeze({
   tags: "Study tags or topic classification changed.",
   nodes: "Memory analysis content or review state changed.",
   quotes: "A saved quote changed.",
-  cues: "A saved cue changed.",
-  timerHistory: "Observed learning-time history changed."
+  cues: "A saved cue changed."
 });
 
 const STORE_BY_CHANGE_TYPE = Object.freeze({
