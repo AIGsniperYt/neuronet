@@ -72,7 +72,7 @@ BUILD_PLAN(user_controls, current_state):
   3. RESOLVE THE AVAILABLE TIME ENVELOPE
      availability <- build local-time availability snapshot for planning horizon
      resolve today's permitted windows after fixed events
-     reject ambiguous/nonexistent local-time constraints
+     exclude nonexistent or unresolved ambiguous windows; fail closed on unresolved confirmed fixed events
      reject a declared day with no remaining permitted time
      effective_today_capacity <- min(user-reported minutes, declared hard availability)
      if availability is undeclared:
@@ -567,7 +567,7 @@ otherwise:
   today's usable capacity = R
 ```
 
-If today's availability has an ambiguous/nonexistent local-time resolution, planning stops and asks the learner to fix the event. If availability is declared but no permitted time remains, planning also stops. If availability is unknown, the minute budget remains usable but cannot be assigned clock times.
+A local date/time can resolve to no instant (a spring-forward gap), one instant, or two instants (an autumn repeated hour). A repeated time requires an explicit `earlier` or `later` disambiguation; otherwise that interval is excluded. A nonexistent or unresolved weekly window is excluded, but other valid windows can still be used. A confirmed fixed event that cannot be resolved is treated more conservatively: because it could overlap any permitted interval, the whole day's free intervals are withheld until the learner fixes it. If the resolved availability is declared but no permitted time remains, planning stops. If availability is unknown, the minute budget remains usable for Memory/Exam work without clock times; Topic revisions remain unscheduled until a real permitted slot exists.
 
 The soft session target is capped at this effective capacity. It is not an independent extra allowance.
 
