@@ -928,3 +928,11 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - It failed when opening the separately prepared deleted-analysis session: the saved-session row was present and the runner panel was visible, but the expected `open-activity` button for `memory:scheduler-deleted-planned-analysis` was absent. This is not the same stale-copy assertion fixed in Batch AK.
 - Added a bounded failure diagnostic to the browser test that captures the persisted session's status/phase/current item and the rendered runner text/HTML before asserting the missing action. This will distinguish a lifecycle/state-selection defect from an item rendering or activity-kind defect.
 - No production code changed in this batch. Do not weaken the acceptance assertion; the deleted analysis must fail closed just like a deleted card and must never load unrelated Memory items.
+
+
+## Batch AO verification update — Qt matrix green (2026-12-20)
+
+- The revised native smoke test passed on **both Ubuntu 24.04 and Ubuntu 26.04**: Debian package build, install-layout validation, packaged executable launch under Xvfb and actual Scheduler navigation all succeeded.
+- The full frontend run on code commit `a8b1148a22c2b614473661bf23a42d077c19cfbd` has passed syntax, model/schema, IndexedDB recovery, structured marking, account lifecycle, onboarding/sample isolation, system messages, Tracker analytics, Error Log, Topic revision, Todo checklist timing and Scheduler revision-history browser scenarios. The evidence-triggered Scheduler replanning scenario (including the new deleted-analysis target case) is currently running; Todo/commitment lifecycle and source-watermark browser scenarios remain queued.
+- The onboarding isolation test now passes with the initial-sync readiness wait and backend acknowledgement assertion; the account lifecycle test also passed on this run with the original readiness timeout.
+
