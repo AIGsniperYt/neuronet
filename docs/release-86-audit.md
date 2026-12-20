@@ -1353,9 +1353,9 @@ This pass checks the feature claims against actual production call paths, rather
 2. Should Topic revision compete in one common ranking with Memory and Exam Questions, or is residual-budget allocation intentional? Current code chooses residual allocation.
 3. Should future-day optional stretch remain disabled, or should the learner's stretch choice apply across the whole horizon? Current code disables it on future dates.
 
-**Status update:** this was accurate when the initial orchestration trace was written. Subsequent audit batches now cover candidate ranking and workload policies, availability/time-zone placement, source adapters and replan triggers, Topic allocation, Learning Session lifecycle, revision comparison/reservations and database persistence. The audit is still not complete: repository-wide caller verification for the older across-horizon placement export remains open, and the full current-head browser acceptance workflow must pass. The module map remains an inventory, not a recommendation to keep every module.
+**Status update:** this was accurate when the initial orchestration trace was written. Subsequent audit batches now cover candidate ranking and workload policies, availability/time-zone placement, source adapters and replan triggers, Topic allocation, Learning Session lifecycle, revision comparison/reservations and database persistence. The first-party caller audit is now complete. The obsolete across-horizon placement export and its tests were removed after a repository-wide search; the evidence is recorded below. The Scheduler algorithm map now traces the live planning path and distinguishes implemented behaviour from product gaps.
 
-**Remaining work:** complete the caller check for the legacy across-horizon placement export, resolve any further source/specification mismatches found, and obtain exact-head acceptance results.
+**Remaining work:** obtain current-head browser acceptance results, reconcile any failures, and finish any remaining documentation mismatches. The unresolved product questions and multi-record atomicity limits remain explicitly documented.
 
 ## Scheduler policy audit — ranking and workload calculations (2026-12-20)
 
@@ -1437,7 +1437,7 @@ The confirmed defect was test-fixture isolation, not mixed planning or the Topic
 - The earlier exact-head run had Qt desktop build and Qt Linux package PASS, but frontend FAIL; those successful package results belong to the earlier head only.
 - The Scheduler-focused browser suites were skipped after the account-lifecycle failure. The focused pure-policy tests were inspected but not executed in this environment.
 
-**Next:** continue with the source-watermark/replan-trigger system and session lifecycle/persistence. Then complete the repository-wide caller check for the older across-horizon placement export and reconcile the PR description's verification section against the actual current head.
+**Historical next step, now completed:** source-watermark/replan-trigger and session lifecycle/persistence audits were carried out in the subsequent sections. The across-horizon caller search is also complete and the obsolete export has been removed. The remaining validation task is a current-head browser workflow.
 
 
 ## Scheduler audit continuation — watermark omissions and replan integrity (20 December 2026)
@@ -1469,11 +1469,11 @@ The saved revision watermark did not include this localStorage input, and no Ind
 - First inserts of newly planned Learning Sessions are suppressed exactly once. Later lifecycle updates remain actionable.
 - Timer history is explicitly context-only and is refreshed without invalidating the plan.
 - Mindmap manual associations are also marked `affectsScheduling: false`, but their source records are fingerprinted and can currently make the plan stale. This appears to refresh the saved source summary rather than alter selection or placement. It is documented as a simplification question; no speculative change was made.
-- `placeSchedulerSessionsAcrossHorizon` remains a likely superseded export: the live controller uses single-day placement plus independent future-day replanning. Full repository caller verification remains outstanding.
+- Historical note, superseded by the completed caller audit below: `placeSchedulerSessionsAcrossHorizon` was a legacy export with no production caller. It has since been removed together with its obsolete tests.
 
 ### Verification boundary
 
-The new pure-policy tests were committed but not executed in this environment. GitHub workflow lookup for the latest PR head returned no workflow runs; do not claim the fixes or browser synchronisation change have passed CI. The prior frontend failure was traced to a stale-visible runner panel and repaired with a session-ID marker and exact-session wait. The current exact-head result remains unverified.
+The pure-policy tests were committed but had not yet been executed at the time of this historical note. The initial hypothesis that the runner failure was caused by a stale-visible panel was incomplete: the session-ID marker is useful, but the confirmed test defect was selecting every ready session in the workspace, including unrelated sessions. The fixture now filters by its own Memory/Exam target IDs. Later, the account-lifecycle browser test passed on head `d811b18`; the workflow then failed in the unrelated onboarding delete-all test before later Scheduler browser suites ran. The delete-all test's wait was corrected, but no new workflow has executed that correction or the current code cut.
 
 
 ### Follow-up corrections within the watermark/lifecycle slice
