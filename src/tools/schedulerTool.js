@@ -27,7 +27,6 @@ import {
 import { SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, createSchedulerSourceWatermarks, compareSchedulerSourceWatermarks } from "./schedulerSourceWatermarkPolicy.js";
 import { diffSchedulerPlanRevisions } from "./schedulerRevisionDiffPolicy.js";
 import { buildSchedulerTodoFinishSuggestions } from "./schedulerTodoFinishPolicy.js";
-import { toDateKey } from "./tasksModel.js";
 import {
   normalizeSchedulerAvailability,
   buildSchedulerAvailabilitySnapshot,
