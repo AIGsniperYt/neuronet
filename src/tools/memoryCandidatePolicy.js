@@ -244,6 +244,7 @@ export function buildMemoryReviewCandidates({
   evidenceLimit = 6,
   heapSize = null,
   retentionCalibrationStates = null,
+  // Experimental forecast weighting stays off until it beats simple baselines.
   retentionRiskWeight = 0,
   retentionPredictorOptions = {}
 } = {}) {
