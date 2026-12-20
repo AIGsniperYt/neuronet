@@ -280,16 +280,19 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         timeout=10_000,
     )
     await guest_page.locator("#nnDialogInput").fill("DELETE")
-    await guest_page.evaluate(
+    clear_hook_installed = await guest_page.evaluate(
         """() => {
           const store = window.__neuronetTimerStore;
           const clear = store.clearData.bind(store);
-          store.clearData = () => {
+          const wrapped = () => {
             localStorage.setItem("__browser_test_timer_clear_called", "yes");
             return clear();
           };
+          store.clearData = wrapped;
+          return store.clearData === wrapped;
         }"""
     )
+    assert clear_hook_installed, "Could not instrument the active Timer store."
     await guest_page.locator("#nnDialogActions button:last-child").click()
     await guest_page.wait_for_function(
         """async () => {
