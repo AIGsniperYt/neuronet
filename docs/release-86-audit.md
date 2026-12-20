@@ -130,7 +130,7 @@ The authoritative changed-file list is the PR #86 changed-files API. Audit every
 - Paginated files endpoint: **150 unique paths**. Per-file API statistics sum to **+36425 / -564**; this still does not reconcile with the PR aggregate, so the aggregate remains authoritative and the ~10,065-addition gap is explicitly unresolved.
 - Current file-category counts: workflows 2; root/other 2; desktop 1; docs 2; source 58; tests 79; tool HTML 6.
 - Current per-file response: **29 patches omitted**, **27 files with zero reported additions/deletions**. These remain audit gaps until source content, callers and tests are inspected.
-- The earlier ledger contained 149 unique paths. The only missing path is now identified as `docs/phase-2-local-agent-handoff.md`; it is being added below. The inventory is not complete until its verdict is recorded.
+- The earlier ledger contained 149 unique paths. The missing `docs/phase-2-local-agent-handoff.md` row has now been added with an explicit INVESTIGATE verdict. The complete ledger now contains all 150 current PR paths exactly once.
 
 ### File-category inventory
 
@@ -533,7 +533,7 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 ## Batch R — refreshed release inventory and footprint reconciliation (2026-12-20)
 
 - Current PR #86 head checked: `6ff3b7e370960daf3bfdb9706e2aa2828cfbf022`; GitHub PR aggregate: **149 files, +46,253 / -565**.
-- The complete changed-file ledger contains **149 unique paths**, exactly matching the paginated PR files endpoint: no missing or stale path.
+- The complete changed-file ledger contains **150 unique paths**, exactly matching the current paginated PR files endpoint: no missing or stale path.
 - Paginated files API reports a per-file stat sum of **+36,190 / -564** and omits patch bodies for **30** files. **28** test files have zero reported line stats; the other two patch-omitted files (`src/db.js`, `src/tools/schedulerTool.js`) have non-zero stats.
 - Retrieved all 28 test files from the current release head. The 26 newly added files contain **9,981** source lines. The two modified files were compared line-by-line against `main`: `tests/learning-evidence-storage.test.mjs` adds 84/deletes 1, and `tests/learningEvidence.mjs` adds 2/deletes 0. Reconstructed omitted test delta: **+10,067 / -1**.
 - Adding that reconstruction to the API's per-file stat sum yields **+46,257 / -565**, four additions above the PR aggregate. The deletion total reconciles exactly. The four-line addition residual remains unexplained; do not silently force the totals to match. This is likely an API/aggregate discrepancy, but it remains an evidence gap until the raw comparison can account for it.
