@@ -193,16 +193,16 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/retentionCalibrationPolicy.js` | added | 364 | 0 | available | **KEEP / EXPERIMENTAL** — gradual, bounded item-local calibration consumes observed recall outcomes and confidence; it adjusts the forecast model only and does not alter `nextReview`. |
 | `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | **KEEP / EXPERIMENTAL** — produces forecast probabilities and evaluation evidence; explicit module contract prevents it from changing live SRS scheduling. Benchmark remains below simple baselines, so it must not be promoted to production scheduling. |
 | `src/tools/retentionSessionAdapter.js` | added | 183 | 0 | available | **KEEP / EXPERIMENTAL** — bridges Scheduler Memory session outcomes into forecast evaluation and deterministic calibration replay; it does not change SRS timestamps. |
-| `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | **KEEP** — live local-time and availability normalisation, DST-aware conversion and slot snapshots; separate from session placement and horizon orchestration. |
+| `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | **FIX / KEEP** — live local-time and availability normalisation, DST-aware conversion and slot snapshots; now shares strict date-only validation and handles years 0001–0099 without `Date.UTC` remapping. Separate from session placement and horizon orchestration. |
 | `src/tools/schedulerDecisionExplanation.js` | added | 46 | 0 | available | **KEEP** — Scheduler uses it to label policy-provided contributions without recalculating scores; six focused tests cover signs, missing values and malformed entries. |
 | `src/tools/schedulerHorizonPlanningPolicy.js` | added | 662 | 0 | available | **KEEP** — live multi-day plan orchestration and immutable revision-manifest construction; consumes trigger/watermark policy versions and delegates slot placement. |
 | `src/tools/schedulerReplanTriggerPolicy.js` | added | 135 | 0 | available | **KEEP** — live classification of expected session saves, remote refreshes and material source changes; separate from diff calculation and source watermark comparison. |
 | `src/tools/schedulerRevisionDiffPolicy.js` | added | 197 | 0 | available | **KEEP** — live semantic diff between Scheduler plan revisions; consumed by Scheduler history UI and distinct from reservation/trigger policies. |
 | `src/tools/schedulerRevisionReservationPolicy.js` | added | 188 | 0 | available | **KEEP** — live reservation collection and sequence-conflict detection for re-planning; distinct from session placement and manifest generation. |
 | `src/tools/schedulerSessionPlacementPolicy.js` | added | 356 | 0 | available | **KEEP** — live single-day and horizon-wide session placement; consumes availability snapshots and prevents overlapping/over-capacity placements. |
-| `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | **KEEP** — live normalisation of Todo, commitment, timer and mind-map source signals into Scheduler candidates; distinct from source-watermark materiality. |
+| `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | **FIX / KEEP** — live normalisation of Todo, commitment, timer and mind-map source signals into Scheduler candidates; now uses canonical date-only validation rather than a local Date round-trip that rejected early ISO years. Distinct from source-watermark materiality. |
 | `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | **KEEP** — live per-source watermarks and materiality comparison prevent unrelated/no-op changes from causing replans; tested independently and consumed by horizon manifests. |
-| `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | **KEEP** — live post-session Todo finish suggestions and response suppression; uses canonical Task/Suggestion models and does not convert obligations into timed blocks. |
+| `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | **FIX / KEEP** — live post-session Todo finish suggestions and response suppression; now uses ISO UTC day arithmetic rather than `Date.UTC`'s 0–99 year remapping. Does not convert obligations into timed blocks. |
 | `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **INVESTIGATE — NOT WIRED** — finite repair-sweep policy matches the requested “retry only missed/uncertain items” intent and has focused tests, but no production caller exists in Memory or Scheduler. Do not claim the repair sweep is delivered; decide whether to retain as groundwork or integrate in a later bounded feature. |
@@ -234,7 +234,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | **KEEP** — 314-line live user journey covers Topic CRUD/priority/weakness/revision, mapped assessments, Memory and Exam associations, reload and workspace persistence; actual source fetched. |
 | `tests/browser/tracker_question_analytics.py` | added | 0 | 0 | omitted | **KEEP** — verifies the new Exam Question analytics projection in Tracker with real persisted attempts and marks. |
 | `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — protects open/done/skipped/future commitment semantics, no invented time/duration, deterministic ordering and now the 0099 calendar boundary; 155 lines fetched. |
-| `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — focused invariants for the essential workload floor, available-capacity envelope and optional stretch. |
+| `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — 20 tests cover target/floor/stretch separation, variability, readiness, opt-in gates, unknown duration, duplicates, invalid thresholds and finite outputs. |
 | `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | **KEEP** — scenario matrix checks capacity boundaries, overload and mixed obligation combinations beyond individual unit cases. |
 | `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — tests candidate selection and ordering under the finite workload envelope. |
 | `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | **KEEP** — direct model coverage for Memory and Exam Question source links, taxonomy validation, inherited Topic/subject/part context and separate IDs per recorded mistake. |
@@ -266,7 +266,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | **KEEP** — verifies session-event mapping, item-local forecast evaluation and replay determinism. |
 | `tests/run.mjs` | modified | 109 | 10 | available | **FIX** — added missing coverage-breadth suite; runner now reports 1,331 assertions passing. |
 | `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | **KEEP** — IndexedDB persistence, sequence collisions, immutable manifests and replacement semantics for Scheduler plan revisions. |
-| `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | **KEEP** — covers local-time conversion, DST spring/autumn transitions, invalid dates, blocked windows and zero availability. |
+| `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | **KEEP / EXTEND** — covers local-time conversion, DST spring/autumn transitions, invalid dates, blocked windows, zero availability and the 0099 UTC wall-clock resolution boundary. |
 | `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | **KEEP** — six cases protect policy-contribution explanation, unknown values and safe fallbacks. |
 | `tests/schedulerHorizonPlanningPolicy.mjs` | added | 294 | 0 | available | **KEEP** — protects multi-day plan construction, source snapshots, revision manifests and bounded horizon behaviour. |
 | `tests/schedulerHorizonScenarioMatrix.mjs` | added | 609 | 0 | available | **KEEP** — broad scenario matrix for DST, unavailable days, commitments, overload, blocked windows and replan edge cases. |
@@ -275,10 +275,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/schedulerRevisionDiffPolicy.mjs` | added | 179 | 0 | available | **KEEP** — tests semantic revision diffs, unchanged/changed items and stable identifiers. |
 | `tests/schedulerRevisionReservationPolicy.mjs` | added | 215 | 0 | available | **KEEP** — tests reservation collection, conflict detection and deterministic sequence handling. |
 | `tests/schedulerSessionPlacementPolicy.mjs` | added | 323 | 0 | available | **KEEP** — covers non-overlap, capacity constraints, placement order and cross-horizon scheduling. |
-| `tests/schedulerSourceAdapter.mjs` | added | 235 | 0 | available | **KEEP** — tests source projection for Todo, commitments, timer workload and mind-map associations. |
+| `tests/schedulerSourceAdapter.mjs` | added | 235 | 0 | available | **KEEP / EXTEND** — tests source projection for Todo, commitments, timer workload and mind-map associations, including valid and impossible early-year due dates. |
 | `tests/schedulerSourceWatermarkMateriality.mjs` | added | 113 | 0 | available | **KEEP** — focused tests for material versus irrelevant source mutations. |
 | `tests/schedulerSourceWatermarkPolicy.mjs` | added | 583 | 0 | available | **KEEP** — protects source-specific watermarks, event identity, idempotence and replan materiality. |
-| `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | **KEEP** — tests finish suggestions, learner responses, suppression windows and idempotent lifecycle behaviour. |
+| `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | **KEEP / EXTEND** — tests finish suggestions, learner responses, suppression windows, idempotent lifecycle behaviour and response fairness across the 0099→0100 boundary. |
 | `tests/schema.mjs` | modified | 47 | 44 | available | **KEEP** — verifies schema 20 required collections, strict current dataset shape and rejection of retired Learning Target collections. |
 | `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | **KEEP** — seven cases distinguish queue exhaustion, unique first-pass work, graded requeues, surprise-pool and current-card states. |
 | `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | **KEEP / DESIGN CONTRACT** — protects the finite repair-sweep selection and classification rules; no live caller exists yet, so these tests currently specify an unintegrated policy. |
@@ -850,3 +850,18 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Reviewed the six changed tool templates against their controller modules. Each is loaded by the corresponding `main.js` tool mount and its new controls have matching selector/callback references. No orphan template or duplicated control was found.
 - The deterministic learning-allocation simulation remains a test-only validation artefact; it is not shipped as runtime logic and provides scenario evidence for the finite workload policy.
 - These remaining test/template paths are KEEP. No production changes were required in this batch.
+
+
+## Batch AP — finish the Scheduler date-validation and day-arithmetic audit (2026-12-20)
+
+- Found three more early-ISO-year edge cases in Scheduler-facing source projections:
+  - `schedulerAvailabilityPolicy.js` used local `new Date(year, month - 1, day)` validation and `Date.UTC(year, ...)` for wall-clock conversion.
+  - `schedulerSourceAdapter.js` used a local Date parse/round-trip that could reject year 0001–0099.
+  - `schedulerTodoFinishPolicy.js` used `Date.UTC` to calculate the age of prior responses for fairness ordering.
+- Replaced availability/source validation with the shared strict `parseDateOnly` contract. The availability converter now builds UTC timestamps with `setUTCFullYear`/`setUTCHours`, preserving literal years below 100 for both the target wall-clock and the offset-projection calculations. Removed the now-unused local date regex.
+- Replaced Todo-finish response-age arithmetic with ISO UTC date parsing after the existing strict validation. No fairness weights, cooldown lengths, availability windows, DST disambiguation or scheduling policy thresholds changed.
+- Added tests for 0099-12-31 in availability wall-clock resolution (UTC), Todo source due-date projection across 0100-01-01, and recent-response fairness age across the 0099→0100 boundary.
+- This is a consistent correctness fix across date-only Scheduler inputs; the separate time-zone conversion still owns IANA/DST semantics.
+- Changed files: `src/tools/schedulerAvailabilityPolicy.js`, `tests/schedulerAvailabilityPolicy.mjs`, `src/tools/schedulerSourceAdapter.js`, `tests/schedulerSourceAdapter.mjs`, `src/tools/schedulerTodoFinishPolicy.js`, `tests/schedulerTodoFinishPolicy.mjs`.
+- Exact-head CI pending.
+
