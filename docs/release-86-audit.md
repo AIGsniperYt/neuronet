@@ -1376,3 +1376,31 @@ This pass checks the feature claims against actual production call paths, rather
 **No production code changed in this batch.** The purpose was to establish faithful pseudocode and identify design decisions before editing implementation.
 
 **Next:** trace the Memory and Exam candidate scoring inputs and explainers; inspect availability/placement invariants; then source watermarks/replan triggers, persistence, and full Learning Session transitions. Do not mark a policy complete merely because its top-level formula has been documented.
+
+
+## Scheduler audit continuation — candidate policy source trace (20 December 2026)
+
+**Reviewed on audit branch head before this documentation commit:** `c05bc9d8a5f9a673a190ce53056e2f37c720916c`.
+
+**Files source-traced:** `memoryCandidatePolicy.js`, `memoryPolicy.js`, `memoryState.js`, `examQuestionSelectionPolicy.js`, `mixedLearningSessionPolicy.js`, `learningSessionLifecycle.js`, and the Scheduler's `buildMixedLearningSessionPlan` call sites for today and future dates.
+
+**Documentation added:** `docs/scheduler-algorithm-map.md` now records Memory eligibility, phase and priority formula, duration-estimate behaviour, Exam finite-scope matching, content-version handling, recent mark/confidence/skill signals, default weights and mode eligibility, cross-activity percentile conversion, fixed bonuses, and the current UI scope actually supplied.
+
+### Findings
+
+1. **Memory priority is reused, not replaced.** The candidate bridge reads current metadata state, excludes future-due items, applies the existing phase-aware priority formula and leaves the stored S/D/U state unchanged. Cards can use observed pace or the existing cold-start prior; Analyses without explicit duration estimates remain unestimated.
+2. **Retention forecast work is not unused.** The Scheduler calculates forecasts with zero ranking weight. Tracing the downstream first-pass path shows that saved predictions are later evaluated against subsequent retrieval evidence and used to rebuild calibration state. Forecast-derived ranking remains disabled, but the prediction itself is a calibration anchor. Do not remove it as “dead computation” without redesigning that evaluation path.
+3. **Exam score and eligibility are distinct.** A question can have a score but still be excluded by the chosen practice mode. Carried-forward obligations are the explicit exception. The policy's supported qualification/exam-board scope dimensions are not populated by the current Scheduler call; current UI scope is subject + Topic + specification + paper.
+4. **Mark and skill aggregation differ.** Recent overall mark ratio is weighted by available marks. Skill gaps are averaged per linked-part observation, then averaged across skills; this is not mark-weighted. Record this as a deliberate policy question for evidence-based calibration rather than changing it speculatively.
+5. **Cross-activity scores are relative to the current candidate set.** Percentile ranking preserves each activity's internal order but does not give absolute urgency across different planning runs. Exam +0.08 and future-obligation +0.18 are fixed strategic bonuses, not learned parameters.
+
+### Exact-head workflow result
+
+At audit head `c05bc9d8a5f9a673a190ce53056e2f37c720916c` (20 December 2026):
+- Qt desktop build: **PASS**.
+- Qt Linux desktop package: **PASS**.
+- Frontend sync syntax/model/schema/IndexedDB/mark-scheme stages: **PASS**.
+- Frontend workflow then **FAILED** in `tests/browser/account_lifecycle.py`, during the Exam Question attempt-history journey. The preview reported both expected Memory and Exam activities and the test confirmed both were saved in ready sessions, but the runner's `[data-action="open-activity"]` control did not appear before the 30-second timeout. The remaining browser suites, including Scheduler acceptance, were skipped.
+- This is a distinct current blocker from the earlier onboarding/sample-workspace failure recorded in the PR body. Do not describe the current frontend workflow as green. The next step is to inspect the runner resume/render transition and test wait condition, then rerun the exact head.
+
+**Verification boundary:** policy source tracing and documentation are complete for this slice; the broader Scheduler audit is not complete. No production code was changed in this slice.
