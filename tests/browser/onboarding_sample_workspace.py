@@ -419,6 +419,24 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator("#sidebarProfile").click()
     await page.locator("#sampleWorkspaceBtn").click()
     await page.wait_for_selector(".nn-demo-banner:not([hidden])", timeout=45_000)
+    sample_activation = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return {
+            database: db.getCurrentDBName(),
+            demoActive: db.isDemoWorkspaceActive(),
+            isolated: db.isIsolatedWorkspaceActive()
+          };
+        }"""
+    )
+    real_outbox_after_sample_entry = await read_store(page, real_database, "syncOutbox")
+    assert sample_activation["demoActive"] and sample_activation["isolated"], sample_activation
+    assert real_outbox_after_sample_entry == real_outbox_before_sample, {
+        "message": "entering sample workspace changed the real account outbox",
+        "before": real_outbox_before_sample,
+        "after": real_outbox_after_sample_entry,
+        "activation": sample_activation,
+    }
 
     await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
     await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
@@ -623,9 +641,12 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert not any(row.get("id") == SAMPLE_RECORD_ID for row in real_nodes)
     assert sample_outbox == [], sample_outbox
     assert real_outbox_after_sample is not None
-    assert real_outbox_after_sample == real_outbox_before_sample, (
-        "sample workspace mutation changed the real account's cloud outbox"
-    )
+    assert real_outbox_after_sample == real_outbox_before_sample, {
+        "message": "sample workspace mutation changed the real account's cloud outbox",
+        "before": real_outbox_before_sample,
+        "after": real_outbox_after_sample,
+        "sampleDatabase": sample_activation,
+    }
     assert SAMPLE_RECORD_ID not in repr(backend.push_batches), (
         "sample-only record appeared in a cloud push"
     )
