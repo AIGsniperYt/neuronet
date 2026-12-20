@@ -1090,3 +1090,13 @@ This pass checks the feature claims against actual production call paths, rather
 - Strengthened the browser fixture to persist a real question, a valid attempt and a later official-mark-scheme correction before entering the typed full-delete flow. The fixture uses the same model constructors and provenance values as the storage tests.
 - This avoids a superficial test that merely checks an empty question bank: it verifies the two immutable event projections are also removed. The existing storage suite separately verifies that the clear operation queues tombstones for both physical collections.
 - Current verification remains pending because no new GitHub Actions run has been reported for the latest audit head.
+
+
+## Batch BJ — make workspace deletion scope truthful (2026-12-20)
+
+- Compared the wipe operation against every IndexedDB object store. All canonical learning/content collections are now cleared through their domain clear operations: Nodes, Quotes, Cues, Cards, Tags, Heaps, Decks, Subjects, Tasks, Commitments, Topics and Topic revision events, Learning Evidence/Profile/Sessions, Exam Questions plus attempt/marking events, Scheduler revisions, Assessments, Error Log, Journals and workspace Activity Events.
+- The remaining stores are intentionally retained: `pinnedTools` is workspace UI configuration; `syncOutbox`, `syncState`, `syncMeta`, `syncConflicts` and `syncSnapshotRecords` preserve deletion tombstones and cloud reconciliation state. Other saved account/scratch workspaces are separate IndexedDB databases and are not touched by the active-workspace wipe.
+- Found that the old dialog said it deleted "everything from this browser" even though it only wipes the active workspace, preserves other workspaces and pinned-tool preferences, and preserves cloud-only records not present locally. The operation also clears device-wide Timer state/history on explicit full deletion.
+- Reworded the gate, optional backup prompt, final warning, typed confirmation and success toast to state the actual scope: learning data in the active workspace is deleted; other workspaces, pinned-tool preferences and account sign-in remain; cloud-only records not present in the workspace are not erased. The demo-only path separately preserves device Timer state/history.
+- Extended the browser acceptance to assert the scope disclosures as well as the actual data deletion. This is a correctness and user-consent improvement, not a cosmetic copy edit.
+- Verification remains pending at the current audit head; the workflow explicitly compiles and runs this browser test.
