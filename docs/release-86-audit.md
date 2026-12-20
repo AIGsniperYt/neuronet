@@ -1150,3 +1150,14 @@ This pass checks the feature claims against actual production call paths, rather
 - **Not repaired yet:** this requires a coordinated storage API and caller changes. Do not patch with compensating deletes; they cannot reliably undo sync tombstones or concurrent tab activity.
 - **Documentation:** added the issue and intended transaction pseudocode to `docs/scheduler-algorithm-map.md`. Until repaired, partial plan persistence is an explicit Scheduler correctness risk.
 - **Verification:** source-level tracing only. No failure-injection or exact-head CI verification has been run for this finding.
+
+
+## Batch BP — essential deadline classification ignored the Scheduler time zone (2026-12-20)
+
+- **Observed behaviour:** `essentialWorkPolicy.js` converted timestamp deadlines and the current time to calendar dates with JavaScript's local `Date#getFullYear/getMonth/getDate`. It did not accept a time zone.
+- **Conflicting source of truth:** the Scheduler has an explicit learner-selected IANA time zone and uses it for its availability calendar and local planning dates. `buildPlan` already computes `todayKey` in that configured zone.
+- **Failure case:** at 00:30 UTC on 20 December, an 08:00 UTC deadline is “today” in UTC but still “upcoming” in America/Los_Angeles (where the current local date is 19 December). The old essential-work rule could classify the same record differently from the Scheduler's selected calendar, depending on the browser computer's time zone.
+- **Repair:** essential-work date classification now accepts an optional IANA `timeZone`, formats both the current timestamp and timestamp deadlines in that zone, and rejects invalid explicit zones. `buildMixedLearningSessionPlan` passes the zone through to classification; Scheduler passes its configured zone for both today's plan and each future-day plan. Callers that omit it retain local-time behaviour.
+- **Meaningful coverage:** added a timezone-boundary regression at the essential-work policy level and a mixed-planner integration assertion that the explicit zone reaches the decision.
+- **Verification boundary:** tests are authored and registered through the existing essential-work suite. No exact-head CI or local runtime result is available yet.
+- **User-facing impact:** essential-work floor classification now agrees with the date displayed by the Scheduler when the learner has selected a time zone different from the browser's system zone.
