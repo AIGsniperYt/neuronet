@@ -176,7 +176,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
 | `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | **FIX / KEEP** — canonical parser now validates ISO calendar dates without local `Date(year,...)` remapping; reused by Todo, commitment and assessment date paths. Core essential-work classifier remains the source of truth. |
 | `src/tools/examQuestionEvidence.js` | added | 327 | 0 | available | **FIX** — marks and timing are correctly separated, but marked 0/0 evidence produced a null score; now scored outcomes require a positive denominator. |
-| `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **KEEP / SIMPLIFY** — versioned question snapshots are required for attempt interpretation; audit removes duplicate historical-part normalization. Version gaps are allowed only when no stored attempt references the missing snapshot. |
+| `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **SIMPLIFY / KEEP** — versioned question snapshots are required for attempt interpretation; historical parts are normalized once and reused when validating criteria, removing duplicate work without changing the snapshot contract. Version gaps remain allowed only when no stored attempt references the missing snapshot. |
 | `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
 | `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
@@ -699,4 +699,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The normalizer first validates every `record.items` entry and inserts its stable ID into `itemIds`. It then checked membership for the concatenation of `record.repairQueue` **and every ID just inserted from `record.items`**. The second half of that loop could never fail and repeated work without enforcing an additional invariant.
 - Restricted the membership check to `record.repairQueue`, which is the only untrusted list that can reference an item outside the session. Item identity validation remains unchanged.
 - Changed file: `src/db.js`. No schema or persisted data behaviour changed; the existing repair-queue membership check remains intact.
+
+
+
+## Batch AF — avoid normalizing historical exam parts twice (2026-12-20)
+
+- Audited the versioned exam-question model and its historical content snapshot path.
+- Each `contentHistory` entry called `normalizeParts(snapshot.parts, ...)` once to build the stored historical parts and a second time with identical inputs solely to validate `markSchemeCriteria` part links.
+- The normalized array is deterministic and immutable within this projection. Stored it once in `historicalParts` and passed the same result to both the snapshot and criteria validator.
+- This removes duplicate work without changing the content-version contract, historical payload shape or validation rules.
+- Changed file: `src/tools/examQuestionModel.js`.
 
