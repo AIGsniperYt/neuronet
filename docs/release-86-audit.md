@@ -1100,3 +1100,12 @@ This pass checks the feature claims against actual production call paths, rather
 - Reworded the gate, optional backup prompt, final warning, typed confirmation and success toast to state the actual scope: learning data in the active workspace is deleted; other workspaces, pinned-tool preferences and account sign-in remain; cloud-only records not present in the workspace are not erased. The demo-only path separately preserves device Timer state/history.
 - Extended the browser acceptance to assert the scope disclosures as well as the actual data deletion. This is a correctness and user-consent improvement, not a cosmetic copy edit.
 - Verification remains pending at the current audit head; the workflow explicitly compiles and runs this browser test.
+
+
+## Batch BK — report partial workspace-wipe failures instead of silently dropping them (2026-12-20)
+
+- The destructive-delete button previously invoked async `deleteAllData()` without awaiting or catching its promise. Any failure while loading the demo baseline, downloading the optional backup or clearing one of the sequential IndexedDB collections became an unhandled rejection with no reliable user-facing explanation.
+- Because each domain clear commits its own transaction to preserve the correct per-collection sync tombstones, a later clear can fail after earlier collections have already been cleared. The overall wipe is not atomic.
+- Changed the click handler to await the operation, log the failure and show an explicit alert explaining that deletion may be incomplete, some collections may already be cleared, and the learner should inspect/retry or restore from backup. This does not pretend to make the multi-transaction wipe atomic; it makes its failure mode visible.
+- This is a reliability safeguard around an existing destructive workflow. The deeper atomic-wipe question remains open because combining all stores into one transaction must preserve the outbox/tombstone semantics and avoid an oversized transaction.
+- Verification remains pending at the current audit head.
