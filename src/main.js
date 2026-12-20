@@ -1940,7 +1940,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry, journal entry and local activity history used for Scheduler workload estimates and device-wide Timer state/history from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, past paper, task, assessment-calendar entry, journal entry and local activity history and insights from this workspace, plus device-wide Timer state/history from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -2008,8 +2008,8 @@ async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
-  // Activity history is local-only and feeds Scheduler capacity estimates;
-  // it must not survive a full workspace wipe and influence a fresh dataset.
+  // Activity history is local-only and supports workspace activity summaries;
+  // it must not survive deletion of the workspace that owns those events.
   await clearActivityEvents();
   // Timer state/history is device-wide localStorage, not workspace data.
   // Preserve it when removing only the re-importable demo dataset.
