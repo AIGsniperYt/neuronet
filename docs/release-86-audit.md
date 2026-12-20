@@ -150,10 +150,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `docs/phase-2-repair-plan.md` | added | 202 | 0 | available | **INVESTIGATE** — useful repair scope, but stale baseline/status and conflicts with README's private-doc policy; decide whether to keep, refresh or remove from release. |
 | `index.html` | modified | 166 | 0 | available | PENDING |
 | `src/db.js` | modified | 2515 | 44 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — Topic activity allow-list now includes `topic` on the current integration head; no duplicate audit-branch edit retained. |
-| `src/interfaceTour.js` | added | 71 | 0 | available | **INVESTIGATE** — real tour step/skip UI exists, but full completion, replay, persistence, keyboard/focus and missing-target paths still lack end-to-end verification. |
+| `src/interfaceTour.js` | added | 71 | 0 | available | **KEEP** — current implementation has a live onboarding caller; browser coverage exercises five-step completion, back, Escape, replay and focus restoration. Visual review at all viewport sizes remains open. |
 | `src/learningEvidence.js` | modified | 3 | 0 | available | PENDING |
 | `src/main.js` | modified | 491 | 79 | available | PENDING |
-| `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable individual-pin handler and orphan tool-card CSS; persona presets/catalogue flows preserved. |
+| `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable tool-card CSS, unused `defaultStarterToolIds`/`STARTER_TOOLS`, and duplicate helper-only tests; canonical learner-path selection and catalogue flows preserved. |
 | `src/schema.js` | modified | 8 | 2 | available | PENDING |
 | `src/sync.js` | modified | 19 | 5 | available | PENDING |
 | `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
@@ -164,7 +164,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
 | `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
-| `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | PENDING |
+| `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | **KEEP / SIMPLIFY** — canonical strict date-only parser is now reused by Todo projection instead of duplicating calendar validation; core essential-work classifier remains the shared source of truth. |
 | `src/tools/examQuestionEvidence.js` | added | 327 | 0 | available | **FIX** — marks and timing are correctly separated, but marked 0/0 evidence produced a null score; now scored outcomes require a positive denominator. |
 | `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **KEEP / SIMPLIFY** — versioned question snapshots are required for attempt interpretation; audit removes duplicate historical-part normalization. Version gaps are allowed only when no stored attempt references the missing snapshot. |
 | `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
@@ -175,7 +175,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | PENDING |
 | `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
-| `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | PENDING |
+| `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | **KEEP** — Memory tool uses it to scope Scheduler-launched queues to the exact target and fail closed when the target is missing; five focused tests. |
 | `src/tools/memoryTool.js` | modified | 291 | 332 | available | PENDING |
 | `src/tools/microSessionPolicy.js` | added | 273 | 0 | available | PENDING |
 | `src/tools/mixedLearningSessionPolicy.js` | added | 572 | 0 | available | PENDING |
@@ -184,7 +184,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | PENDING |
 | `src/tools/retentionSessionAdapter.js` | added | 183 | 0 | available | PENDING |
 | `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | PENDING |
-| `src/tools/schedulerDecisionExplanation.js` | added | 46 | 0 | available | PENDING |
+| `src/tools/schedulerDecisionExplanation.js` | added | 46 | 0 | available | **KEEP** — Scheduler uses it to label policy-provided contributions without recalculating scores; six focused tests cover signs, missing values and malformed entries. |
 | `src/tools/schedulerHorizonPlanningPolicy.js` | added | 662 | 0 | available | PENDING |
 | `src/tools/schedulerReplanTriggerPolicy.js` | added | 135 | 0 | available | PENDING |
 | `src/tools/schedulerRevisionDiffPolicy.js` | added | 197 | 0 | available | PENDING |
@@ -194,15 +194,15 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | PENDING |
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
 | `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
-| `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | PENDING |
+| `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
 | `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | PENDING |
 | `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | PENDING |
 | `src/tools/tasksModel.js` | modified | 20 | 0 | available | PENDING |
 | `src/tools/tasksTool.js` | modified | 518 | 2 | available | PENDING |
-| `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | PENDING |
-| `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | **INVESTIGATE** — source-native Memory/exam evidence remains separate and does not imply mastery; multiple parts mapping to one Topic can overwrite the same-timestamp ratio according to part order. Define/ test aggregation semantics. |
+| `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | **KEEP / SIMPLIFY** — live Scheduler caller projects only qualifying open Todo obligations with unknown duration; reuses canonical date parser and keeps obligations out of timed sessions. |
+| `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | **FIX / KEEP** — live Scheduler projection; same-attempt parts mapped to one Topic now aggregate by awarded/available marks, with question-level ratio fallback when no Topic-specific part marks exist. |
 | `src/tools/topicModel.js` | added | 70 | 0 | available | **KEEP / TIDY** — canonical Topic identity/revision-event model; no mastery field. Revision-day calculation uses local wall-clock day, so confirm timezone semantics before using it for cross-device analytics. |
 | `src/tools/topicRevisionPolicy.js` | added | 94 | 0 | available | **KEEP** — called by Scheduler; ranks unrecorded/older revision, learner priority/weakness, explicitly mapped upcoming assessments and linked practice evidence, with subject spread and explanations. |
 | `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
@@ -214,7 +214,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | PENDING |
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | PENDING |
-| `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / REVIEW** — end-to-end account/scratch/demo isolation and onboarding; assess scenario duplication and expand tour assertions. |
+| `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **KEEP / INVESTIGATE** — extensive end-to-end account/scratch/demo coverage, but real-account outbox equality is flaky across concurrent sync; backend diagnostics added, isolation/data-preservation proof remains open. |
 | `tests/browser/scheduler_obligation_source_changes.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_replanning.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/scheduler_revision_history.py` | added | 0 | 0 | omitted | PENDING |
@@ -245,10 +245,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/learningSessionLifecycle.mjs` | added | 0 | 0 | omitted | **KEEP** — lifecycle tests include Topic completion without mastery/retrieval repair and stopping without a Memory obligation. |
 | `tests/memoryCandidatePolicy.mjs` | added | 360 | 0 | available | PENDING |
 | `tests/memoryPolicy.mjs` | added | 239 | 0 | available | PENDING |
-| `tests/memoryQueueScopePolicy.mjs` | added | 49 | 0 | available | PENDING |
+| `tests/memoryQueueScopePolicy.mjs` | added | 49 | 0 | available | **KEEP** — five distinct queue-scope invariants protect standalone behaviour and fail-closed Scheduler targeting. |
 | `tests/microSessionPolicy.mjs` | added | 273 | 0 | available | PENDING |
 | `tests/mixedLearningSessionPolicy.mjs` | added | 533 | 0 | available | PENDING |
-| `tests/onboarding.mjs` | added | 22 | 0 | available | **KEEP** — deterministic coverage of persona pin defaults, validation and first-use gating; limited to pure helpers. |
+| `tests/onboarding.mjs` | added | 22 | 0 | available | **SIMPLIFY / KEEP** — removed duplicate helper-only assertions; canonical path defaults and missing-tool filtering remain tested. |
 | `tests/retentionCalibrationHistory.mjs` | added | 199 | 0 | available | PENDING |
 | `tests/retentionCalibrationPolicy.mjs` | added | 266 | 0 | available | PENDING |
 | `tests/retentionPredictionBenchmark.mjs` | added | 959 | 0 | available | PENDING |
@@ -257,7 +257,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/run.mjs` | modified | 109 | 10 | available | **FIX** — added missing coverage-breadth suite; runner now reports 1,331 assertions passing. |
 | `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | PENDING |
 | `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | PENDING |
-| `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | PENDING |
+| `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | **KEEP** — six cases protect policy-contribution explanation, unknown values and safe fallbacks. |
 | `tests/schedulerHorizonPlanningPolicy.mjs` | added | 294 | 0 | available | PENDING |
 | `tests/schedulerHorizonScenarioMatrix.mjs` | added | 609 | 0 | available | PENDING |
 | `tests/schedulerPlanRevisionManifest.test.mjs` | added | 532 | 0 | available | PENDING |
@@ -270,7 +270,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/schedulerSourceWatermarkPolicy.mjs` | added | 583 | 0 | available | PENDING |
 | `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | PENDING |
 | `tests/schema.mjs` | modified | 47 | 44 | available | PENDING |
-| `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | PENDING |
+| `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | **KEEP** — seven cases distinguish queue exhaustion, unique first-pass work, graded requeues, surprise-pool and current-card states. |
 | `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | PENDING |
 | `tests/sync-recovery.test.mjs` | modified | 64 | 0 | available | PENDING |
 | `tests/systemMessages.mjs` | added | 76 | 0 | available | **KEEP** — pure message validation, priority, cooldown and rate-limit tests; browser integration is in `tests/browser/system_messages.py`. |
@@ -280,10 +280,10 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/taskEffortPolicy.mjs` | added | 351 | 0 | available | PENDING |
 | `tests/taskSuggestionResponseModel.mjs` | added | 120 | 0 | available | PENDING |
 | `tests/tasks.mjs` | modified | 21 | 1 | available | PENDING |
-| `tests/todoEssentialWorkloadPolicy.mjs` | added | 204 | 0 | available | PENDING |
+| `tests/todoEssentialWorkloadPolicy.mjs` | added | 204 | 0 | available | **KEEP** — covers qualification, exclusions, learner overrides, invalid dates, deterministic de-duplication and separation from timed sessions; now directly tests the shared date parser. |
 | `tests/topic-storage.test.mjs` | added | 233 | 0 | available | **KEEP** — broad storage/sync/merge/isolation suite; subject-merge test explicitly protects historical revision provenance. |
 | `tests/topicModel.mjs` | added | 44 | 0 | available | **KEEP / EXTEND** — covers identity, bounded priority, self-report semantics, timestamps and revision-day summary; add invalid timestamp/ timezone-edge cases if revisionDays becomes a key scheduling input. |
-| `tests/topicRevisionPolicy.mjs` | added | 78 | 0 | available | **KEEP / EXTEND** — covers active filtering, priority, weakness, subject distribution, mapped assessments, Memory/exam evidence and no mastery inference; add multi-part same-Topic case. |
+| `tests/topicRevisionPolicy.mjs` | added | 78 | 0 | available | **KEEP / EXTEND** — covers active filtering, priority, weakness, mapped assessments, source-specific evidence and no mastery inference; now covers mark-weighted same-Topic multi-part aggregation and question-level fallback. |
 | `tools/error-log.html` | added | 48 | 0 | available | PENDING |
 | `tools/exam.html` | added | 392 | 0 | available | PENDING |
 | `tools/memory.html` | modified | 14 | 2 | available | PENDING |
