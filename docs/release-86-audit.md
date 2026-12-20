@@ -1594,10 +1594,10 @@ The test now waits for both the Exam Question stores and the Timer history to be
 
 ## Current Scheduler audit checkpoint (20 December 2026)
 
-- PR #87 current head: `ab0de6600cf3852007cd3a722d56ef9da45b5bf6`; base: `66ab002518c860030c2d9e9a24af410cf19374e6`; 50 changed paths.
+- Latest code/test head assessed in this checkpoint: `ab0de6600cf3852007cd3a722d56ef9da45b5bf6`; base: `66ab002518c860030c2d9e9a24af410cf19374e6`; 50 changed paths. The audit-log additions after that code/test head are documentation-only.
 - The mistaken unslotted Topic persistence change was reverted in `a25e4cddc13b0c48aa3513ea12948536b1357a5b`. Current code preserves the existing acceptance contract: Memory/Exam may be unslotted; Topic sessions require a real permitted placement.
 - The mixed-plan account-lifecycle fixture now selects only its own Memory/Exam items and no longer assumes a fixed session count. The latest observed frontend run at `d811b18` passed that browser test.
 - The onboarding delete-all test now waits for both IndexedDB and Timer history to clear. This correction is not yet executed in a new workflow.
 - On `d811b18`, Qt desktop build and Qt Linux package passed. Frontend failed at the onboarding Timer-clear wait; Scheduler browser suites later in the workflow were skipped.
-- GitHub Actions has no run for current head `ab0de660`. The latest commits were made through the connected GitHub integration and did not trigger a new run. Do not claim current-head CI success.
+- GitHub Actions has no run for code/test head `ab0de660`; the later audit-log commit is documentation-only and also has no run. The latest commits were made through the connected GitHub integration and did not trigger a new run. Do not claim current-head CI success.
 - **Remaining to finish Scheduler audit:** complete repository-wide caller verification for `placeSchedulerSessionsAcrossHorizon`; obtain exact-head browser results for `topic_revision.py`, `scheduler_replanning.py`, `scheduler_source_watermark.py` and the remaining Scheduler browser scenarios; then reconcile any failures. Product questions and multi-record atomicity gaps remain documented rather than silently changed.
