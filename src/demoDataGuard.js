@@ -2,7 +2,6 @@ const EXACT_COLLECTIONS = Object.freeze([
   "nodes",
   "quotes",
   "cues",
-  "tags",
   "heaps",
   "decks",
   "subjects",
