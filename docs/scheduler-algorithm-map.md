@@ -941,3 +941,76 @@ Next, explicit Topic links are used to reduce repeated selection of already-cove
 - The default weights, thresholds, Exam bonus and obligation bonus are hand-set policy values. Their presence in decision provenance makes them inspectable, but does not establish that they are optimal.
 - The Scheduler currently builds Exam scope from subject/Topic/specification/paper selectors. Qualification and exam-board matching are supported by the pure policy but are not currently populated by this Scheduler UI call.
 - Candidate scoring and eligibility are separate stages. A high score cannot bypass the selected practice mode; a carried-forward obligation is the explicit exception.
+
+
+## Availability, time zones and placement
+
+Sources: `schedulerAvailabilityPolicy.js`, `schedulerSessionPlacementPolicy.js`, and `schedulerHorizonPlanningPolicy.js`.
+
+### What the learner declares
+
+- Weekly windows are permitted study times, expressed as weekday plus local `HH:mm` start/end. They must fit within one local calendar day; overnight windows are rejected.
+- A fixed event is a hard block only when it is explicitly learner-entered and confirmed. Imported or unconfirmed records cannot silently remove study time.
+- Fixed events must use the same IANA time zone as the Scheduler configuration. Changing the Scheduler zone therefore requires fixed events to be re-entered.
+- The configuration has explicit bounds (42 weekly windows and 500 fixed events) and unique IDs.
+- No weekly windows means availability is **unknown**, not a declaration that the learner has zero time. The separate available-minutes input remains the only capacity ceiling in that case.
+
+### Convert local times into real intervals
+
+The Scheduler derives the local date from the configured IANA time zone, not the computer's zone. It resolves each wall-clock date/time to one or more real timestamps:
+
+1. A normal local time resolves to one timestamp.
+2. A time skipped by the daylight-saving clock change has no valid timestamp and is excluded.
+3. A repeated local time resolves to two timestamps. The learner must choose the earlier or later occurrence; otherwise the record is excluded and explained.
+
+Weekly windows are projected only onto matching local weekdays. Overlapping permitted windows are merged into their union, so overlapping declarations do not double-count time. Confirmed fixed events are also merged, then subtracted from permitted windows. Overlapping fixed events are reported separately but their overlapping duration is subtracted only once.
+
+A confirmed fixed event with an unresolved local time causes the Scheduler to fail closed for that date: when weekly windows exist, it exposes no free intervals for that date until the event is corrected. It does not guess which portion of the day is free. An unresolved weekly window is excluded; other valid windows can still be used.
+
+The resulting snapshot distinguishes:
+- declared permitted-window duration;
+- time blocked by confirmed fixed events;
+- remaining hard-available duration;
+- unresolved events, overlaps and exclusions.
+
+A day can be declared even when it has no valid remaining interval. This is different from the entire weekly availability configuration being undeclared.
+
+### Place whole sessions
+
+The single-day placement policy receives sessions that have already been selected and packed. It does not select extra work, invent free time or split sessions.
+
+For each session in input order:
+- require a trustworthy positive duration;
+- scan permitted intervals from earliest to latest;
+- place the whole session in the earliest remaining interval that can contain it;
+- continue after a session that is too long, so a shorter later session can still use that interval;
+- otherwise defer it with a reason.
+
+Today's plan passes the current timestamp as `notBeforeAt`, clipping elapsed portions of today's windows. Future-day placement does not apply that threshold. Unknown availability and dates blocked by unresolved fixed-event times produce no placements. Input intervals that overlap or have invalid boundaries are rejected rather than silently repaired.
+
+Recovery breaks are not part of the placement calculation and do not reserve clock time. They remain recommendations attached to the plan.
+
+### Build future dates as separate plans
+
+The live Scheduler does not simply carry today's already-selected sessions forward. It calls `buildSchedulerHorizonDayPlans`, which asks the planner to rebuild each later date using that date's own source snapshot, capacity and workload envelope.
+
+A future date is skipped when availability is unknown, blocked by an unresolved fixed event, or has no positive hard-available time. For a usable date:
+
+1. Exclude item IDs already assigned today or successfully placed on an earlier date.
+2. Build that date's candidate plan and its own sessions.
+3. Place those sessions inside that date's confirmed free intervals.
+4. Validate session indexes, unique item IDs, placement-to-session duration, date identity, interval containment and non-overlap.
+5. Reserve an item's ID only when its whole session is successfully placed. An unplaced item remains eligible for a later date.
+6. Remap session indexes into one sequence across the horizon and attach breaks only to sessions that were actually placed.
+
+This is why a session that cannot fit on Monday can be reconsidered on Tuesday, while an item successfully placed on Monday cannot be planned again on Tuesday. The future-day policy's validation is intentionally stricter than trusting a callback's placement output.
+
+### A likely obsolete parallel path
+
+`schedulerSessionPlacementPolicy.js` also exports `placeSchedulerSessionsAcrossHorizon`. That function carries a preselected list of sessions across days under today's selected daily-budget ceiling. The current `schedulerTool.js` imports only `placeSchedulerSessionsInAvailability`; its future-date path instead uses `buildSchedulerHorizonDayPlans` and rebuilds each day's work. The across-horizon function is therefore not part of the current live planning path and may be a superseded design.
+
+Do not delete it yet: complete the repository-wide caller check and decide whether its separate tests are preserving a deliberately supported API or merely an obsolete implementation. If there is no production caller, the clean option is likely to remove the unused export and its tests together rather than maintain two competing future-placement models.
+
+### Verification boundary
+
+The focused availability and placement test files cover local-zone date boundaries, early ISO years, confirmed versus imported events, overlap union/subtraction, DST gaps and repeated times, unresolved-event fail-closed behaviour, whole-session placement, elapsed-time clipping, unknown availability, future-day capacity and horizon de-duplication. These are inspected test cases, not a claim that they passed on the current PR head: the current frontend workflow stopped in the earlier account-lifecycle browser test, so the Scheduler browser suites did not execute.
