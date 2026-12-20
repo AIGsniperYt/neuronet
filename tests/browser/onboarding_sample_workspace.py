@@ -436,6 +436,8 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         "before": real_outbox_before_sample,
         "after": real_outbox_after_sample_entry,
         "activation": sample_activation,
+        "backendPushBatches": backend.push_batches,
+        "backendRequestPaths": backend.request_paths,
     }
 
     await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
