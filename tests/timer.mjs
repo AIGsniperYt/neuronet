@@ -2,6 +2,7 @@
 // Pure functions only: no DOM, no localStorage, no ticking interval.
 import {
   DEFAULT_TIMER_SETTINGS,
+  TIMER_HISTORY_KEY,
   TIMER_MAX_MINUTES,
   TIMER_PRESETS,
   TIMER_SIZES,
@@ -290,7 +291,8 @@ export async function run() {
   store.dispose();
 
   clock = start;
-  const autoStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000 });
+  const autoStorage = memoryStorage();
+  const autoStore = createTimerStore({ storage: autoStorage, now: () => clock, tickMs: 10_000 });
   autoStore.updateSettings({ autoStart: true });
   autoStore.start();
   clock = start + 25 * 60 * 1000;
@@ -302,6 +304,7 @@ export async function run() {
   autoStore.clearData();
   eq("clearData resets the timer", autoStore.getState().status, "idle");
   eq("clearData empties history", autoStore.today(), { sessions: 0, ms: 0 });
+  eq("clearData removes persisted history", autoStorage.getItem(TIMER_HISTORY_KEY), null);
   eq("clearData keeps device preferences", autoStore.getSettings().autoStart, true);
   autoStore.dispose();
 
