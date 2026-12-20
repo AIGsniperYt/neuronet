@@ -1212,3 +1212,12 @@ This pass checks the feature claims against actual production call paths, rather
 - **Repair:** the obligation collector now finds the current question record and passes its content version into the success check. A later attempt only resolves the obligation when its recorded version matches the current version, in addition to the existing timestamp, full-marks and confidence requirements. If the question record no longer exists, the previous success behaviour remains.
 - **Documentation:** added plain-language pseudocode to `docs/scheduler-algorithm-map.md`.
 - **Verification:** source-level change only. The existing browser future-obligation scenario covers Memory requeue/retirement, not this Exam Question version boundary; a dedicated browser scenario remains outstanding.
+
+
+## Batch BV — onboarding deletion regression was a test race during asynchronous demo import (2026-12-20)
+
+- **CI evidence:** the exact-head frontend workflow passed browser syntax, zero-dependency model/schema suites, IndexedDB recovery/cross-tab locking, structured mark-scheme browser coverage and account-lifecycle browser coverage. It then failed in `onboarding_sample_workspace.py` before the Scheduler browser suites could run.
+- **Failure:** the test clicked “Import Demo Data” and immediately waited for `isPristineDemoDataset`. The diagnostic rerun showed that the workspace was not yet stable: immediately after Timer sync it had 112 nodes and 14 quotes but zero cards, heaps and tasks; shortly after opening the profile dropdown, cards and some other collections appeared. This is consistent with the test accepting a transient state while the asynchronous import was still in progress.
+- **Repair to the test:** it now waits for the explicit “Demo data imported” completion toast (shown only after `importPayload` resolves) before checking the imported dataset and exercising demo deletion. Temporary diagnostic logging was removed.
+- **Important distinction:** this was not evidence that the demo-delete implementation itself chose the wrong branch. The test had not reliably waited for the import operation it was trying to test.
+- **Verification:** the amended test has not yet been run in CI. The failed run's later Scheduler browser tests were skipped, so Scheduler browser verification is still outstanding.
