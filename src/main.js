@@ -1940,7 +1940,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, Exam Question bank, immutable attempts and marking corrections, past paper, task, assessment-calendar entry, journal entry and local activity history and insights from this workspace, plus device-wide Timer state/history from this browser. This is a danger zone.\n\nContinue?",
+    "Delete all learning data in the active workspace? This removes every subject, topic and topic-revision record, source, analysis, quote, cue, card, Memory or exam-practice mistake, adaptive learner profile, Exam Question bank, immutable attempts and marking corrections, past paper, task, assessment-calendar entry, journal entry and local activity history and insights from this workspace, plus device-wide Timer state/history from this browser. Other saved workspaces, pinned-tool preferences and your account sign-in are preserved; cloud-only records not present in this workspace are not erased. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1948,7 +1948,7 @@ async function deleteAllData() {
 
   // Optional backup — never forced.
   const makeBackup = await dialog.confirm(
-    "Back up your data first as a .json file? Recommended, optional.\n\nChoose whether to download a backup before deleting.\n\nYes = download backup now.  No = skip (delete without backup).",
+    "Back up this workspace's data first as a .json file? Recommended, optional.\n\nChoose whether to download a backup before deleting.\n\nYes = download backup now.  No = skip (delete without backup).",
     "Yes, back up",
     "primary",
     "No"
@@ -1961,7 +1961,7 @@ async function deleteAllData() {
   }
 
   const finalOk = await dialog.confirm(
-    "FINAL WARNING: This permanently deletes everything from this browser. There is no undo.\n\nProceed to delete?",
+    "FINAL WARNING: This permanently deletes the listed learning data from the active workspace on this browser. Other saved workspaces and pinned-tool preferences remain; cloud-only records not present here are preserved. There is no undo.\n\nProceed to delete?",
     "Delete all data",
     "danger"
   );
@@ -1969,7 +1969,7 @@ async function deleteAllData() {
 
   // Real typed double-check ("danger zone").
   const typeOk = await dialog.prompt(
-    "This is the danger area. Type the word DELETE to permanently erase all data, or Cancel to keep everything.",
+    "This is the danger area. Type the word DELETE to permanently erase this workspace's learning data, or Cancel to keep everything.",
     ""
   );
   if (typeOk == null || String(typeOk).trim().toUpperCase() !== "DELETE") {
@@ -1978,7 +1978,7 @@ async function deleteAllData() {
   }
 
   await wipeDatabase({ clearDeviceTimerData: true });
-  toast("All data deleted. Your database is now empty.");
+  toast("Workspace learning data deleted. Saved preferences remain.");
 }
 
 async function isOnDemoData(current = {}) {
