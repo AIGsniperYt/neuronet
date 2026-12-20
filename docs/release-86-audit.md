@@ -1307,3 +1307,11 @@ This pass checks the feature claims against actual production call paths, rather
 - Repeated the in-file reference scan after adding `buildTopicRevisionStage` and `buildFutureDayPlan`: 69 function declarations, with no unreferenced nested function. The only one-occurrence declaration is the exported `initSchedulerTool` entry point.
 - A simple declaration/reference scan also found no plausible unused local constants; its only apparent result was the `$` DOM lookup helper, which the scanner's word-boundary expression does not recognise.
 - This reinforces the earlier conclusion: the Scheduler's maintainability problem is concentration of responsibilities and a long orchestration path, not a collection of obviously dead functions.
+
+
+## Batch CF — Topic-only plans started their first session at index 1 (2026-12-20)
+
+- **Observed behaviour:** the shared Topic allocation stage chose the next session index with `Math.max(0, ...existingIndexes) + 1`. When the main Memory/Exam plan contained no sessions, the maximum was still forced to zero, so the first Topic session was assigned index 1 rather than 0.
+- **Consequence:** a plan containing only Topic revision could show a gap in its session numbering.
+- **Repair:** the baseline is now `-1`, so an empty session list produces index 0, while an existing list still produces the next index after its highest session.
+- The Topic session policy already accepts an explicit start index; no new module or broad test suite was needed. The caller boundary still needs exact-head browser verification.
