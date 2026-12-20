@@ -357,13 +357,19 @@ export function compareSchedulerSourceWatermarks(previous, current) {
   if (!Array.isArray(previous.sources) || !Array.isArray(current.sources)) {
     throw new TypeError("Scheduler source-watermark snapshots require source arrays.");
   }
-  if (Number(current.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
+  const currentVersion = Number(current.policyVersion);
+  const previousVersion = Number(previous.policyVersion);
+  if (currentVersion !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
     throw new RangeError("The current Scheduler source-watermark policy version is unsupported.");
   }
-  if (Number(previous.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
-    // A changed fingerprint contract makes the old snapshot incomparable.
-    // Return one explicit policy-level change so the learner can rebuild once,
-    // rather than throwing and leaving the old plan permanently uncheckable.
+  if (Number.isFinite(previousVersion) && previousVersion > currentVersion) {
+    throw new RangeError("The saved plan uses a newer Scheduler source-watermark policy; update NeuroNet before rebuilding it.");
+  }
+  if (!Number.isFinite(previousVersion) || previousVersion < currentVersion) {
+    // A changed fingerprint contract makes an older snapshot incomparable.
+    // Request one rebuild rather than leaving the saved plan permanently
+    // uncheckable. A future-version snapshot fails closed above to avoid
+    // silently downgrading a plan created by newer code.
     return [{
       store: "schedulerPolicy",
       previousRecordCount: 1,
