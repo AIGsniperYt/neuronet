@@ -226,7 +226,7 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             correctsAttemptId: "delete-test-attempt",
             questionVersion: 1,
             revisionNumber: 1,
-            awardedMarks: 1,
+            awardedMarks: 0,
             availableMarks: 1,
             markingStatus: "externally-confirmed",
             markingSource: "official-mark-scheme",
