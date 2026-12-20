@@ -166,7 +166,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/onboarding.js` | added | 237 | 0 | available | **SIMPLIFY** — removed unreachable tool-card CSS, unused `defaultStarterToolIds`/`STARTER_TOOLS`, and duplicate helper-only tests; canonical learner-path selection and catalogue flows preserved. |
 | `src/schema.js` | modified | 8 | 2 | available | **KEEP** — schema 20 enumerates every new export collection and rejects retired Learning Target collections; `tests/schema.mjs` covers the current backup contract. |
 | `src/sync.js` | modified | 19 | 5 | available | **KEEP** — adds all new cloud-synced collections to record counts and blocks sync/restore/metrics in sample and scratch workspaces; journals remain intentionally excluded from cloud sync. |
-| `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
+| `src/systemMessages.js` | added | 548 | 0 | available | **SIMPLIFY / KEEP** — removed the write-only `expiresAt` property (three writes, zero reads); timeout handle remains the sole expiry mechanism. The workspace-scoped guidance controller has live Scheduler callers and browser lifecycle/controls tests. |
 | `src/tools/assessmentModel.js` | added | 133 | 0 | available | **FIX** — strict date-only parsing now preserves literal four-digit years 0001–9999, rejects year zero/impossible dates, and round-trips the normalized UTC key without `Date.UTC`'s 0–99 remapping. |
 | `src/tools/assessmentPriorityPolicy.js` | added | 104 | 0 | available | **FIX / CALIBRATION OPEN** — corrected a second early-ISO-year bug in dateOrdinal; caller still caps live Topic contribution at 8 while default 80 remains explicitly provisional and uncalibrated. |
 | `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler; moved hierarchy JSDoc to the question estimator. |
@@ -623,4 +623,15 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Reviewed Topic and Assessment persistence paths in `db.js`: Topic IDs/names/subject ownership and revision-event references are validated; backup replacement uses one transaction for Topics + revision events and queues sync mutations in that transaction. Assessment saves validate subject and Topic associations inside a multi-store transaction. The rest of this 2,515-line changed file remains under review; it is not yet a full KEEP sign-off.
 - Documentation finding: `phase-2-repair-plan.md` and `phase-2-local-agent-handoff.md` contain valuable repair intent/continuity but the repository README says internal documentation should remain private. Keep them available while work is active; before merge, move them to the user's private documentation location or obtain an explicit decision to publish them.
 - Previous audit head `1bf5a335e6277347d810e40226974209e211487e` passed the complete frontend workflow (model/schema suites, IndexedDB tests and all browser workflows) and both Qt package builds. The current head after Batch W and the inventory refresh has fresh checks running; no pass is claimed until they complete.
+
+
+
+## Batch Y — remove write-only system-message expiry state (2026-12-20)
+
+- Re-audited all 549 lines of `src/systemMessages.js` against its unit suite and `tests/browser/system_messages.py`.
+- Confirmed the controller's scope switching, local preference persistence, priority/capacity selection, per-message cooldown, per-source frequency limits, quiet periods, accessible status/card rendering, action handling, dismissal, expiry timers and destroy lifecycle all have distinct responsibilities or test coverage. The Scheduler and onboarding integration provide live producers.
+- Found `expiresAt` was assigned when scheduling expiry and initialised on both new-entry paths, but was never read anywhere in the module and was not part of the public state/API. The actual expiry mechanism is the stored timeout handle and `ttlMs`.
+- Removed the dead property and its three writes. No timing, persistence, rendering, or public API behaviour changed; no new abstraction was added.
+- Changed file: `src/systemMessages.js`. This is a source-level bloat cut supported by complete reference search, not a speculative cleanup.
+- Exact-head verification is pending for this and the latest inventory/documentation commits.
 
