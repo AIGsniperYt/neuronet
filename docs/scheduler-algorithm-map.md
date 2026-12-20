@@ -221,7 +221,7 @@ The large `src/tools/schedulerTool.js` currently combines UI lifecycle, state lo
 
 - **Capacity is not simply the number of minutes entered.** Declared availability and fixed events constrain when work can occur. User-reported minutes must not override a hard availability conflict.
 - **A soft session target is not a hard daily cap.** It shapes session sizing; the available-time envelope constrains the total.
-- **Unknown availability is not permission to invent clock times.** Minute-based work can remain explicitly unslotted.
+- **Unknown availability is not permission to invent clock times.** Memory/Exam work can remain explicitly unslotted; Topic revisions remain unscheduled until clock availability is declared.
 - **Review/marking dwell is not automatically productive focus time.** Keep it as separate evidence.
 - **A future obligation is not a new candidate detached from its origin.** Preserve why it exists and which earlier sessions created it.
 - **A successful result must be defined by activity type.** Memory and Exam Question success criteria are not interchangeable.
@@ -436,45 +436,38 @@ For every proposed change, record:
 Do not add tests merely to inflate coverage. Do not remove tests merely to reduce counts. A test is worthwhile when it protects a meaningful invariant or a known failure mode.
 
 
-## Audit finding: minute-based Topic sessions must survive unknown clock availability
+## Audit finding: Topic sessions require declared clock availability
 
-**Observed implementation before the repair (audit head `91d26d8`):**
+**Author intent found in the existing browser acceptance test:**
 
-The Scheduler built Topic revision sessions from the remaining minute budget even when no weekly clock-time windows had been declared. It then used a special save filter:
+`tests/browser/topic_revision.py` explicitly states that a workspace without declared availability must not save Topic sessions that would become stranded ready reservations. It asserts that the Topic remains in `#schedulerUnscheduledTopics` and that no Topic Learning Session is saved. After the learner declares weekly availability, the same Topic must become a placed, persisted session.
 
-```text
-if clock availability is unknown:
-  save Memory and Exam sessions as unslotted work
-  discard Topic sessions
-otherwise:
-  save only sessions with a permitted clock-time placement
-```
-
-This was inconsistent with the surrounding contract. Topic sessions are ordinary finite Learning Sessions: the runner knows how to display them, mark their revision activity complete, and preserve their progress. A missing clock-time window means the Scheduler cannot assign a start/end time; it does not mean the learner cannot study a Topic for a chosen number of minutes.
-
-The filter also made the visible plan misleading: Topic sessions could be constructed and counted during planning, then disappear from the saved-session list. They had no saved session ID and therefore no usable Start action. They were not represented as deferred work with a clear reason either.
-
-**Intended rule:**
+The original source filter in `schedulerTool.js` implements that contract:
 
 ```text
 if clock availability is unknown:
-  preserve every session that was built within the learner's minute budget
-  save it as ready, with no fabricated clock-time slot
-  reserve all its item IDs against later horizon days
+  save Memory and Exam sessions as explicitly unslotted work
+  keep Topic revisions in the unscheduled list; do not save Topic sessions
 otherwise:
-  save only sessions that received a permitted placement
-  leave unplaced sessions visible as deferred
+  save only sessions that received a permitted clock-time placement
+  leave unplaced Topic work visible as unscheduled/deferred
 ```
 
-This applies equally to Memory, Exam Question and Topic revision sessions. It does not invent clock times or relax declared availability. If availability is declared but blocked, the existing placement/defer rules remain in force.
+This is an intentional activity-specific boundary, not a defect. Memory and Exam sessions can be started as unslotted work from their respective activity runners. Topic revision is exposed through a separate Scheduler workflow and is only converted into a Learning Session once a real permitted slot exists. Persisting an unslotted Topic session would create a ready reservation with no valid scheduled placement and could strand it.
 
-**Repair on the audit branch (commit `833c0b2`):**
+**Earlier audit mistake and correction:**
 
-- Unknown clock availability now preserves all today's planned sessions, including Topic revision, as unslotted saved sessions.
-- The set of item IDs reserved against later horizon days is now derived from the sessions actually saved today, not only sessions with clock-time placements. This prevents an unslotted item from being selected again on a later date in the same horizon.
-- The internal collection name was changed from `allPlacedSessions` to `allSavedSessions`, because it includes both clock-slotted and deliberately unslotted sessions.
+A source-only review initially treated the Topic exclusion as accidental and changed the unknown-availability branch to save every session. That interpretation contradicted the existing acceptance test and the product rationale in its comment. The change was reverted in commit `a25e4cdd`; the original Topic exclusion is preserved.
 
-**Verification boundary:** this is a source-traced correctness repair. No exact-head browser workflow or dedicated integration scenario has yet verified the unknown-availability Topic path. Add or adapt one focused scenario only if the existing Scheduler browser acceptance does not already exercise it. Do not claim it is verified until observed.
+The useful parts of that earlier edit remain: `todayAssignedItemIds` is derived from the sessions actually saved, and `allSavedSessions` is a more accurate name than `allPlacedSessions` because today's Memory/Exam sessions may be saved without clock slots.
+
+**Current rule:**
+
+- Unknown availability: Memory/Exam sessions may be saved as unslotted work; Topic revisions remain visible but unsaved and unreserved.
+- Declared availability: only sessions with a valid whole-session placement are saved; unplaced Topic work remains unscheduled.
+- No clock times are fabricated, and declared blocked availability is never relaxed.
+
+**Verification:** the existing `topic_revision.py` browser scenario already covers both sides of this contract: no Topic session without declared availability, then a placed Topic session after availability is declared. It must pass on the exact current PR head before this contract is considered verified.
 
 
 
@@ -512,13 +505,13 @@ This is a map of the current files, not a claim that every module is necessary. 
 2. **Retention prediction is not live SRS.** `retentionSessionAdapter.js` describes an experimental bridge and explicitly disclaims changing live SRS. Any claim that Scheduler or Memory intervals adapt from this predictor requires proof of a caller and a persisted policy effect.
 3. **The Scheduler's decision-explanation module does not make decisions.** It normalises factors. Ranking and selection occur in the relevant candidate and workload policies. The explanation layer must faithfully expose those decisions, not be mistaken for their source.
 4. **Topic revision is a separate allocation stage.** `topicRevisionPolicy.js` ranks Topics; `topicSessionPlanningPolicy.js` turns those recommendations into sessions. Neither currently makes Topic compete directly against Memory and Exam candidates in the shared ranking.
-5. **The horizon has a deliberate-looking but not yet fully justified reservation distinction.** The horizon policy says future items are reserved only after a whole session receives a real contiguous slot. Today's unknown-availability path now saves usable work as unslotted sessions and reserves those IDs. The audit must determine whether future dates should also retain unslotted work when their availability is unknown, or whether future dates should remain unavailable for planning until a clock window is declared. Record the product rule before changing it.
+5. **The horizon has a deliberate-looking but not yet fully justified reservation distinction.** The horizon policy says future items are reserved only after a whole session receives a real contiguous slot. Today's unknown-availability path saves Memory/Exam work as unslotted sessions and reserves those IDs; Topic revisions remain unscheduled and unreserved. The audit must determine whether future dates should also retain unslotted work when their availability is unknown, or whether future dates should remain unavailable for planning until a clock window is declared. Record the product rule before changing it.
 
 ### Current audit coverage
 
 - [x] Read the end-to-end Scheduler design map and record the primary planning stages.
 - [x] Inventory Scheduler policy and supporting-module responsibilities.
-- [x] Record and repair the unknown-clock Topic-session persistence defect.
+- [x] Trace the unknown-clock Topic-session exclusion to its existing acceptance test and preserve the intended rule.
 - [x] Trace every live `buildPlan` stage to its policy calls, source inputs and storage effects.
 - [ ] Complete repository-wide caller verification for every policy export; the older across-horizon placement export is the remaining known candidate.
 - [x] Trace the decision-explanation path against the ranking/selection policies; it labels supplied contributions and does not recalculate scores.
@@ -628,7 +621,7 @@ Topic recommendations are ranked, but Topic does not displace a Memory or Exam i
 The controller passes all today's sessions to `placeSchedulerSessionsInAvailability`, with the current time as a not-before threshold.
 
 - If availability is declared, only sessions with a valid full-duration placement are saved for today. Unplaced sessions remain deferrals.
-- If availability is unknown, all minute-budget sessions are saved without a clock slot. This includes Topic sessions after the audit repair.
+- If availability is unknown, Memory/Exam sessions are saved without a clock slot. Topic revisions remain in the unscheduled list and are not persisted as Learning Sessions until availability is declared.
 - No session is split to fit a smaller interval, and no clock time is fabricated.
 
 All item IDs in sessions actually saved today are reserved against later horizon dates. This is why the reservation set must be derived from `todaySessionsToSave`, not just from clock placements.
@@ -674,7 +667,7 @@ After successful saves, the controller reloads sessions and revisions from stora
 
 ### Trace review: findings and boundaries
 
-- **Confirmed:** today's unknown-availability path preserves unslotted Memory, Exam and Topic sessions; IDs are reserved against future dates.
+- **Confirmed:** today's unknown-availability path preserves unslotted Memory/Exam sessions; Topic revisions remain unscheduled until declared availability provides real slots.
 - **Confirmed:** future dates require declared, unblocked, positive hard availability; their sessions need real contiguous clock slots before they reserve items.
 - **Confirmed:** Topic revision is a residual-budget stage after Memory/Exam planning.
 - **Confirmed:** future Topic allocation uses each future date's selected workload target and hard availability, not today's reported available minutes.
