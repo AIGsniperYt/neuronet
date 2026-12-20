@@ -678,3 +678,6 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - This closes a real source-type asymmetry without introducing a new policy abstraction or changing standalone Memory behaviour.
 - Changed files: `src/tools/memoryTool.js`, `tests/browser/scheduler_replanning.py`. Exact-head verification pending.
 
+
+
+- Follow-up edge case: the stale-target renderer originally ran after the generic “select a subject” guard. If both the Topic/subject context and the planned analysis source had disappeared, the stale-target explanation could be hidden. Moved the explicit Scheduler-target guard ahead of the generic subject prompt so the saved-session recovery path is always shown first.
