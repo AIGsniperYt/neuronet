@@ -1291,3 +1291,12 @@ This pass checks the feature claims against actual production call paths, rather
 - That label implied a future or indirect capacity role that the implementation did not have.
 - Replaced it with the plain `role: "context-only"` in the daily aggregate and revision summary. Updated the source-adapter assertion to check the actual role.
 - This does not change scheduling behaviour or remove Timer history from informational summaries; it makes the recorded meaning faithful to the current implementation.
+
+
+## Batch CE — today and future dates now share the same Topic allocation logic (2026-12-20)
+
+- The first internal extraction left a second copy of the Topic recommendation and residual-budget calculation inside `buildFutureDayPlan`. That meant today's and future-day Topic planning could drift apart again.
+- Reused `buildTopicRevisionStage` for both paths. The caller supplies the date, available minutes, workload target, already allocated primary work, reserved item IDs and session target for that specific day.
+- The shared function now owns recommendation generation, residual-budget calculation and Topic-session creation for every day. The day-specific caller only adds the returned sessions and updates that day's summary.
+- This is not a line-count exercise: it removes two implementations of the same decision and guarantees that future-day Topic allocation uses the same rules as today's, with different inputs.
+- No new module or separate test suite was added. Existing Topic recommendation/session policy tests remain the underlying policy coverage; exact-head CI is still outstanding.
