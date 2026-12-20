@@ -2976,7 +2976,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         existingItemIds: [...reservedIds],
         availableMs: budgetMs,
         sessionTargetMs,
-        startSessionIndex: Math.max(0, ...existingSessions.map((session) => Number(session.index) || 0)) + 1
+        startSessionIndex: Math.max(-1, ...existingSessions.map((session) => Number(session.index) || 0)) + 1
       });
       return { recommendations, budgetMs, sessionPlan };
     }
