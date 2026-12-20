@@ -505,20 +505,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function handleSchedulerTimerChange(_timerState, event = {}) {
     if (state.disposed) return;
-    // Timer ticks and preference changes are not learning-time evidence.
-    // Generic change events are common, so compare the tiny normalized history
-    // snapshot before reloading the complete source set.
+    // Timer history is shown only as secondary context; it does not change
+    // workload, candidate ranking or session placement. Refresh that small
+    // snapshot in place rather than reloading every Scheduler source or
+    // marking a saved plan stale.
     if (!["finish", "change", "sync"].includes(String(event?.type || ""))) return;
     try {
       const currentHistory = typeof getTimerHistory === "function"
         ? getTimerHistory()
         : null;
       if (JSON.stringify(currentHistory) === JSON.stringify(state.timerHistory)) return;
+      state.timerHistory = currentHistory || null;
     } catch (error) {
       setStatus("Scheduler could not inspect updated timer history: " + error.message, true);
-      return;
     }
-    void refreshReplanAfterExternalSourceRefresh();
   }
 
   function handleSchedulerDBChange(event) {
