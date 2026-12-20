@@ -398,3 +398,8 @@ These are the few decisions that materially change the algorithm:
 5. Which learning signals should be exposed to the shared planner, and in what plain-English form?
 
 Do not expand this into an endless taxonomy. Resolve these decisions, test the model against realistic weeks, then write the exact priority and allocation rules. No production code until the user approves the complete design.
+
+
+## 16. Short instruction for future agents and the application
+
+> Help the learner start the right work, make a useful amount of progress within a clear boundary, and know honestly what remains. Never reward busyness over learning, fill time for its own sake, or confuse a timer with achievement. Keep the next action simple; keep the wider workload visible.
