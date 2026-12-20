@@ -157,7 +157,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/schema.js` | modified | 8 | 2 | available | PENDING |
 | `src/sync.js` | modified | 19 | 5 | available | PENDING |
 | `src/systemMessages.js` | added | 548 | 0 | available | **KEEP** — bounded workspace-scoped guidance controller has live Scheduler caller and browser lifecycle/controls tests; see Batch B. |
-| `src/tools/assessmentModel.js` | added | 133 | 0 | available | **FIX** — valid ISO years 0001–0099 were rejected because `Date.UTC` remaps them to 1901–1999; parser now preserves the literal four-digit year. |
+| `src/tools/assessmentModel.js` | added | 133 | 0 | available | **FIX** — strict date-only parsing now preserves literal four-digit years 0001–9999, rejects year zero/impossible dates, and round-trips the normalized UTC key without `Date.UTC`'s 0–99 remapping. |
 | `src/tools/assessmentPriorityPolicy.js` | added | 104 | 0 | available | **FIX / CALIBRATION OPEN** — corrected a second early-ISO-year bug in dateOrdinal; caller still caps live Topic contribution at 8 while default 80 remains explicitly provisional and uncalibrated. |
 | `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler; moved hierarchy JSDoc to the question estimator. |
 | `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; test suite covers its contract. |
@@ -208,7 +208,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
 | `tests/README.md` | modified | 39 | 17 | available | PENDING |
 | `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
-| `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; now covers years 0001 and 0099 as well as year zero rejection. |
+| `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; now directly covers years 0001, 0099, 0100 and year-zero rejection. |
 | `tests/assessmentPriorityPolicy.mjs` | added | 130 | 0 | available | **KEEP / EXTEND** — tests explicit associations, urgency monotonicity, status/provenance gates, tie-breaking, profile bounds and the 0099→0100 calendar boundary. |
 | `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | PENDING |
 | `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
@@ -575,4 +575,16 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The live Topic revision caller still supplies `maximumContribution: 8`; the standalone default of 80 remains explicitly provisional and uncalibrated. No weight tuning was attempted.
 - Changed files: `src/tools/assessmentPriorityPolicy.js`, `tests/assessmentPriorityPolicy.mjs`. Current release head remains `66ab002518c860030c2d9e9a24af410cf19374e6`; audit branch remains zero commits behind.
 - **Verification status: PENDING** exact-head test execution.
+
+
+
+## Batch V — complete the early-ISO-year fix across the assessment date pipeline (2026-12-20)
+
+- The first downstream fix in Batch U exposed an upstream dependency: `assessmentPriorityPolicy.dateOrdinal` correctly switched to ISO UTC parsing, but `assessmentModel.parseAssessmentDate` still rejected years 0001–0099 before the date could reach it. The earlier ledger statement that the parser already supported these years was incorrect for the current release base; this revalidation corrected the claim and the source.
+- Replaced `Date.UTC(year, month - 1, day)` validation with strict ISO UTC parsing of the four-digit date key, followed by an exact `toISOString().slice(0, 10)` round-trip. The existing explicit year >= 1 and month/day range checks remain. This supports years 0001–9999, rejects year zero, and rejects impossible dates without the 1900 remapping.
+- Added direct model tests for 0001-01-01, 0099-12-31, 0100-01-01 and rejection of 0000-01-01. The Batch U priority-policy test now exercises the 0099-12-31 → 0100-01-01 boundary end-to-end through assessment creation and urgency calculation.
+- This closes the entire date-only pipeline rather than fixing only its final arithmetic consumer.
+- Changed files: `src/tools/assessmentModel.js`, `tests/assessmentModel.mjs`, plus Batch U's `assessmentPriorityPolicy.js` and `tests/assessmentPriorityPolicy.mjs`.
+- Current release head remains `66ab002518c860030c2d9e9a24af410cf19374e6`; audit branch remains zero commits behind.
+- **Verification status: PENDING** exact-head execution. The test code is present and registered, but no run is claimed.
 
