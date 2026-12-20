@@ -551,3 +551,16 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Current audit head: `7a51468f99eb5cb9259a374e702946d30c88bbb3`; current release head: `66ab002518c860030c2d9e9a24af410cf19374e6`; direct compare shows zero commits behind.
 - No GitHub Actions run is associated with the current audit head. Do not claim exact-head verification.
 
+
+
+## Batch T — correct same-attempt Topic evidence aggregation (2026-12-20)
+
+- Reopened the earlier `topicEvidencePolicy.js` INVESTIGATE finding. Confirmed production caller: `schedulerTool.js:676` builds Topic evidence summaries; `topicRevisionPolicy.js` returns those summaries to Scheduler.
+- The projection counted multiple marked exam parts for a Topic, but assigned `latestExamScoreRatio` inside the part loop. If two or more parts in the same attempt mapped to one Topic, each had the same attempt timestamp and the final array element overwrote the prior result. The output therefore depended on part order, not the total marks earned for that Topic.
+- Corrected the event-level projection: collect valid Topic-linked part outcomes, sum awarded marks and available marks, then calculate one mark-weighted ratio for that attempt. When no Topic-specific marked parts exist, retain the question-level score ratio as the fallback. Invalid/non-finite marks and non-positive denominators are ignored.
+- `examAttemptCount` remains one per Topic per attempt; `examPartOutcomeCount` remains the number of valid Topic-linked marked parts. Memory grades and exam marks remain separate evidence, and no mastery inference was introduced.
+- Added two regression cases in `tests/topicRevisionPolicy.mjs`: (1) two parts for one Topic aggregate to 4/5 = 0.8 rather than taking the last part's 3/3 = 1.0, even when the question-level ratio is 0.4; (2) question-level ratio remains the fallback when no Topic-specific part marks exist.
+- The existing Topic evidence test suite is registered in the standard runner. No new abstraction or persistence field was introduced.
+- Changed files: `src/tools/topicEvidencePolicy.js`, `tests/topicRevisionPolicy.mjs`. Current release head remained `66ab002518c860030c2d9e9a24af410cf19374e6`; audit branch is zero commits behind.
+- **Verification status: PENDING.** No exact-head Actions run is available for the current audit branch. The new tests have been committed but are not yet claimed as executed.
+
