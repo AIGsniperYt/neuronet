@@ -402,7 +402,7 @@ Until that transaction exists, the UI must not imply that the whole plan was sav
 
 ## Current internal structure of the Scheduler controller
 
-The large controller remains one file for now, but its responsibilities are now visibly grouped with plain-language section headings. Topic revision allocation and future-date planning are now named nested functions, `buildTopicRevisionStage` and `buildFutureDayPlan`, rather than long anonymous blocks buried inside the orchestration flow.
+The large controller remains one file for now, but its responsibilities are now visibly grouped with plain-language section headings. Topic allocation and future-date planning are named nested functions, `buildTopicRevisionStage` and `buildFutureDayPlan`. Both today and later dates use the same Topic allocation function with their own date and capacity inputs, rather than maintaining two copies of the budget logic.
 
 The main `buildPlan` flow is labelled in order:
 
