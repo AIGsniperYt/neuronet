@@ -1161,3 +1161,15 @@ This pass checks the feature claims against actual production call paths, rather
 - **Meaningful coverage:** added a timezone-boundary regression at the essential-work policy level and a mixed-planner integration assertion that the explicit zone reaches the decision.
 - **Verification boundary:** tests are authored and registered through the existing essential-work suite. No exact-head CI or local runtime result is available yet.
 - **User-facing impact:** essential-work floor classification now agrees with the date displayed by the Scheduler when the learner has selected a time zone different from the browser's system zone.
+
+
+## Batch BQ — clarify Scheduler features that do and do not compete for timed capacity (2026-12-20)
+
+- Traced the live composition in `mixedLearningSessionPolicy.js`, `learningCoverageBreadthPolicy.js`, and `schedulerTool.js`.
+- Memory and Exam Questions are the only candidate types in the main mixed candidate ranking and micro-session allocator.
+- Topic revision recommendations are built after that plan and receive only the remaining workload budget. They do not compete directly with Memory/Exam candidates.
+- Todo Tasks and due Commitment occurrences contribute to essential-workload calculations, but the source adapter explicitly reports `affectsTimedPlacement: false`; they are not turned into timed Scheduler sessions. Todo finish suggestions are generated separately after the plan from residual workload.
+- Timer history appears in the source snapshot and can affect revision provenance/replan detection, but its source summary says `affectsScheduling: false`.
+- These are not automatically bugs: they may be deliberate scope boundaries. They are, however, important distinctions between “considered by the Scheduler” and “given a place in the timetable”. The algorithm map now states them directly and records the product decisions that remain open.
+- Also documented the actual mixed ranking sequence: within-activity percentile ranks, +0.08 Exam preference, +0.18 carried-forward preference, diminishing Topic coverage for discretionary candidates, essential-first allocation and finite session packing. The numerical preferences are explicit but not yet proven optimal.
+- No behaviour change in this batch. No extra tests added: this is a feature-truth and product-design finding.
