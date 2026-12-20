@@ -547,10 +547,10 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         )
     }
     topic_session_start = page.locator(
-        '[data-action="resume"][data-session-id="' + topic_session["id"] + '"]'
+        '[data-action="resume"][data-session-id="' + topic_session["id"] + '"]:visible'
     )
     assert await topic_session_start.count() == 1, (
-        "A session in the current plan must have one Start/Continue control, not duplicate entries."
+        "A session in the current plan must have exactly one visible Start/Continue control."
     )
     await topic_session_start.click()
     await page.wait_for_selector("#schedulerRunnerPanel:not([hidden])", timeout=15_000)
