@@ -31,14 +31,11 @@ export async function run() {
   const defaults = createDefaultUserLearningProfile(1234);
   check("default learner profile retains all baseline values", defaults, {
     learningSpeedFactor: 1,
-    retentionCurveSlope: 1,
     noiseTolerance: 0.65,
     stabilityGainRate: 1,
     forgettingResistance: 1,
-    optimalRepetitionRange: [3, 5],
     expectedTrialsToMastery: 5,
     heapSensitivity: 1,
-    baseRetentionStrength: 1,
     phaseThresholds: {
       warmingReviews: 2,
       stabilisingReviews: 5,
@@ -70,24 +67,17 @@ export async function run() {
 
   const extreme = normalizeUserLearningProfile({
     learningSpeedFactor: 99,
-    retentionCurveSlope: -10,
     noiseTolerance: -10,
     stabilityGainRate: 99,
     forgettingResistance: -10,
     expectedTrialsToMastery: 99,
     heapSensitivity: 99,
-    baseRetentionStrength: -10,
-    optimalRepetitionRange: [99, -10]
   }, createDefaultUserLearningProfile(7));
   check("normalisation clamps all scalar profile bounds", [
-    extreme.learningSpeedFactor, extreme.retentionCurveSlope, extreme.noiseTolerance,
+    extreme.learningSpeedFactor, extreme.noiseTolerance,
     extreme.stabilityGainRate, extreme.forgettingResistance, extreme.expectedTrialsToMastery,
-    extreme.heapSensitivity, extreme.baseRetentionStrength
-  ], [1.8, 0.5, 0.25, 1.8, 0.5, 12, 1.8, 0.5]);
-  check("normalisation repairs an inverted repetition range after clamping", extreme.optimalRepetitionRange, [8, 9]);
-  check("non-array repetition ranges fall back to defaults", normalizeUserLearningProfile({
-    optimalRepetitionRange: "invalid"
-  }, createDefaultUserLearningProfile(8)).optimalRepetitionRange, [3, 5]);
+    extreme.heapSensitivity
+  ], [1.8, 0.25, 1.8, 0.5, 12, 1.8]);
   const invalidNumbers = normalizeUserLearningProfile({
     learningSpeedFactor: "not-a-number",
     expectedTrialsToMastery: null
@@ -117,8 +107,8 @@ export async function run() {
   check("successful early retrieval moves current learner factors as expected", rounded([
     easy.learningSpeedFactor, easy.stabilityGainRate, easy.forgettingResistance,
     easy.noiseTolerance, easy.expectedTrialsToMastery, easy.heapSensitivity,
-    easy.optimalRepetitionRange, easy.phaseDistributionHistory.stable, easy.updatedAt
-  ]), [1.0144, 1.0084, 1.0048, 0.659, 4.9, 0.99, [4, 7], 3, 12345]);
+    easy.phaseDistributionHistory.stable, easy.updatedAt
+  ]), [1.0144, 1.0084, 1.0048, 0.659, 4.9, 0.99, 3, 12345]);
   approx("successful profile update recalculates uncertainty threshold", easy.phaseThresholds.stableUncertainty, 0.3518);
   approx("successful profile update recalculates mastery stability threshold", easy.phaseThresholds.masteredStability, 6.94);
   check("profile update does not mutate its input", easyInput, easyBefore);
