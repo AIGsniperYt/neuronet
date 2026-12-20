@@ -546,9 +546,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
               .map(session => ({status: session.status, subjectId: session.context?.subjectId, revision: session.context?.planning?.horizonPlanRevisionRef?.id, items: session.items?.map(item => ({activity: item.activity, targetId: item.targetId}))}))"""
         )
     }
-    await page.locator(
+    topic_session_start = page.locator(
         '[data-action="resume"][data-session-id="' + topic_session["id"] + '"]'
-    ).click()
+    )
+    assert await topic_session_start.count() == 1, (
+        "A session in the current plan must have one Start/Continue control, not duplicate entries."
+    )
+    await topic_session_start.click()
     await page.wait_for_selector("#schedulerRunnerPanel:not([hidden])", timeout=15_000)
     await page.locator('#schedulerRunner [data-action="record-topic-session-complete"]').click()
     await page.wait_for_function(
