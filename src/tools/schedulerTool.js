@@ -3884,7 +3884,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           " was saved, but only " + saved.length + " of " + sessionSaveEntries.length +
           " Learning Sessions were saved. The plan is incomplete; do not start it. " +
           "Refresh the Scheduler and rebuild after checking the saved sessions. " +
-          "Save error: " + String(error?.message || error);
+          "Session construction/save error: " + String(error?.message || error);
         setStatus(message, true);
         throw new Error(message, { cause: error });
       }
