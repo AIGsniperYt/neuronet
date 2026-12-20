@@ -3164,7 +3164,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         examEvidence: state.questionAttempts
       });
       const dayTopicRecommendations = dayTopicRevisionStage.recommendations;
-      const dayTopicBudgetMs = dayTopicRevisionStage.budgetMs;
       const dayTopicSessionPlan = dayTopicRevisionStage.sessionPlan;
       dayPlan.sessions = [...dayPlan.sessions, ...dayTopicSessionPlan.sessions];
       dayPlan.estimatedStudyMs = Math.max(0, Number(dayPlan.estimatedStudyMs) || 0) + dayTopicSessionPlan.allocatedMs;
