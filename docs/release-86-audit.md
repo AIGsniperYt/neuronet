@@ -1333,3 +1333,26 @@ This pass checks the feature claims against actual production call paths, rather
 - **Scope:** no ranking, duration, workload, availability or placement policy changed. Declared availability still requires a permitted clock-time placement; unplaced sessions remain deferred under the existing rules.
 - **Documentation:** the exact rule and before/after pseudocode are recorded in `docs/scheduler-algorithm-map.md`.
 - **Verification boundary:** source trace only. No exact-head browser workflow or dedicated unknown-availability Topic integration scenario has yet been observed. Treat the repair as implemented but unverified until the relevant workflow passes.
+
+
+## Scheduler documentation audit — live orchestration trace (2026-12-20)
+
+**Work completed**
+
+- Re-read the existing Scheduler algorithm map and checked its main claims against the live `buildPlan` controller at the audit head.
+- Inventoried the Scheduler's policy/supporting modules by exported API and dependencies.
+- Added a module responsibility map and explicit audit coverage checklist to `docs/scheduler-algorithm-map.md`.
+- Added a detailed pseudocode translation of the live controller: control validation, source loading, time-zone capacity, reservations, source projections, mixed Memory/Exam planning, residual Topic allocation, today's placement, future-day planning, reconciliation, revision/session persistence and refresh.
+- Recorded boundaries that could otherwise be misrepresented: Topic is not part of the common Memory/Exam ranking; future dates require declared availability and real slots; today's unknown-availability sessions can be unslotted; optional stretch is disabled for future days.
+- Recorded the distinction between Learning Session repair-result recording and the separate repair-sweep selection policy, which is not yet wired into the live Memory queue.
+- Recorded that the retention adapter is experimental and does not itself alter live SRS, and that the decision-explanation module normalises factors rather than making ranking decisions.
+
+**New product/design questions**
+
+1. Should future dates with unknown availability support unslotted work, or should future planning remain clock-window-dependent? Current code chooses the latter. This is a product rule to decide, not an automatic refactor.
+2. Should Topic revision compete in one common ranking with Memory and Exam Questions, or is residual-budget allocation intentional? Current code chooses residual allocation.
+3. Should future-day optional stretch remain disabled, or should the learner's stretch choice apply across the whole horizon? Current code disables it on future dates.
+
+**No claim of full Scheduler audit completion.** The orchestration is now documented, but the subordinate policies and the session lifecycle still require line-by-line review. The module map is an inventory of actual exports, not yet a redundancy verdict.
+
+**Current next work:** inspect `mixedLearningSessionPolicy.js`, `dailyWorkloadEnvelopePolicy.js`, `microSessionPolicy.js`, then trace the exact candidate ranking and capacity calculations into their source evidence and user-facing reasons. After that inspect availability/placement/horizon invariants, source watermarks/replanning, persistence and the complete Learning Session lifecycle. Keep the pseudocode and actual code aligned as findings are made.
