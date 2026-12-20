@@ -1600,7 +1600,7 @@ The test now waits for both the Exam Question stores and the Timer history to be
 - The onboarding delete-all test now waits for both IndexedDB and Timer history to clear. This correction is not yet executed in a new workflow.
 - On `d811b18`, Qt desktop build and Qt Linux package passed. Frontend failed at the onboarding Timer-clear wait; Scheduler browser suites later in the workflow were skipped.
 - GitHub Actions has no run for code/test head `ab0de660`; the later audit-log commit is documentation-only and also has no run. The latest commits were made through the connected GitHub integration and did not trigger a new run. Do not claim current-head CI success.
-- **Remaining to finish Scheduler audit:** obtain exact-head browser results for `topic_revision.py`, `scheduler_replanning.py`, `scheduler_source_watermark.py` and the remaining Scheduler browser scenarios; then reconcile any failures. Verify whether current backup/export includes every stored Scheduler decision field. Product questions and multi-record atomicity gaps remain documented rather than silently changed.
+- **Remaining to finish Scheduler audit:** obtain exact-head browser results for `topic_revision.py`, `scheduler_replanning.py`, `scheduler_source_watermark.py` and the remaining Scheduler browser scenarios; then reconcile any failures. Verified: JSON backup includes full Learning Session records, preserving `decisionInputs`; the in-app UI remains factor-level. Product questions and multi-record atomicity gaps remain documented rather than silently changed.
 
 
 ## Explainability audit — stored provenance versus visible explanation (20 December 2026)
