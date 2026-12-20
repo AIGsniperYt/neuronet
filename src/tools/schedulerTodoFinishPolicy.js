@@ -9,9 +9,10 @@ export const SCHEDULER_TODO_FINISH_POLICY_VERSION = 3;
 
 function dateKeyDistance(fromKey, toKey) {
   if (!isValidTaskDateKey(fromKey) || !isValidTaskDateKey(toKey)) return null;
-  const [fy, fm, fd] = fromKey.split("-").map(Number);
-  const [ty, tm, td] = toKey.split("-").map(Number);
-  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+  const fromUtc = Date.parse(fromKey + "T00:00:00.000Z");
+  const toUtc = Date.parse(toKey + "T00:00:00.000Z");
+  if (!Number.isFinite(fromUtc) || !Number.isFinite(toUtc)) return null;
+  return Math.round((toUtc - fromUtc) / 86_400_000);
 }
 
 function recentResponseSummary(task, schedulerDateKey) {
