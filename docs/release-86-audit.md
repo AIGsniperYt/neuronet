@@ -1184,3 +1184,13 @@ This pass checks the feature claims against actual production call paths, rather
 - **Coverage:** added a source-watermark assertion that Timer history is excluded and a replan-policy assertion that Timer writes do not produce a trigger. The existing event handler change is covered by the same source boundary but still needs browser-level verification.
 - **Product boundary:** Timer remains visible as secondary source context in a newly built plan. It is not treated as learning-time capacity evidence or a reason to rebuild an existing plan.
 - **Verification:** tests are authored and registered; no exact-head workflow result yet.
+
+
+## Batch BS — make Scheduler planning stages readable inside the controller (2026-12-20)
+
+- Added plain-language section headings throughout `schedulerTool.js` to group availability, replanning, source records, revision explanations, plan display, carried-forward work, plan construction and session execution.
+- Added ordered stage labels inside `buildPlan` so the full flow can be read from loading evidence through workload calculation, Topic allocation, today's placement, future dates, reconciliation, provenance and persistence.
+- Extracted the 137-line future-day callback into a named nested function, `buildFutureDayPlan`. It remains inside `buildPlan` so its dependencies stay visible and no artificial module boundary is introduced.
+- The extraction is intended to be behaviour-preserving; the actual future Topic budget correction is separately documented in Batch BN.
+- Updated `docs/scheduler-algorithm-map.md` to connect the pseudocode to the current named functions and explain the internal stage order.
+- No test suite was added solely for this organisation change. Exact-head CI syntax and full test results remain the verification requirement.
