@@ -1670,8 +1670,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       const subject = state.subjects.find((record) => record.id === plan.subjectId);
       const start = placement ? localClockLabel(placement.startAt, timeZone) : "";
       const end = placement ? localClockLabel(placement.endAt, timeZone) : "";
+      // dateKey is already a calendar date in the Scheduler zone. Format
+      // that date in UTC so zones east of UTC+12 cannot shift it to tomorrow.
       const dateLabel = dateKey === todayKey ? "Today" : new Intl.DateTimeFormat("en-GB", {
-        timeZone, weekday: "short", day: "numeric", month: "short"
+        timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
       }).format(new Date(dateKey + "T12:00:00Z"));
       return {
         dateKey,
