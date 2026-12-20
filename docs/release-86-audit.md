@@ -180,15 +180,15 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
 | `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
 | `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
-| `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | PENDING |
+| `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | **KEEP** — live Memory profile normalizer and learner-factor update; comments and tests explicitly preserve the pre-M1 heuristic pending a separately validated calibration redesign. |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
 | `src/tools/memoryCandidatePolicy.js` | added | 344 | 0 | available | **SIMPLIFY / KEEP** — live Scheduler producer for due card/analysis candidates and explainable Memory priority; removed an exported retention-risk weight constant that had no production or test references. The optional risk weight still defaults to zero. |
-| `src/tools/memoryPolicy.js` | added | 290 | 0 | available | PENDING |
+| `src/tools/memoryPolicy.js` | added | 290 | 0 | available | **KEEP** — live Memory S/D/U transition, phase classification, priority explanation and route policy; regression tests pin exact pre-M1 coefficients and outputs. |
 | `src/tools/memoryQueueScopePolicy.js` | added | 13 | 0 | available | **KEEP** — Memory tool uses it to scope Scheduler-launched queues to the exact target and fail closed when the target is missing; five focused tests. |
 | `src/tools/memoryTool.js` | modified | 291 | 332 | available | **FIX / KEEP — REVIEW OPEN** — policy extraction, explicit Topic associations, Error Log capture and Scheduler exact-target scoping are live. Added a fail-closed explanation for deleted scheduled analysis targets, matching the existing card path; broader changed-section review continues. |
-| `src/tools/microSessionPolicy.js` | added | 273 | 0 | available | PENDING |
-| `src/tools/mixedLearningSessionPolicy.js` | added | 572 | 0 | available | PENDING |
+| `src/tools/microSessionPolicy.js` | added | 273 | 0 | available | **KEEP** — live finite daily budget, mixed-activity session packing and recovery-break policy; separate from Memory retrieval mathematics and used by the mixed-session composer. |
+| `src/tools/mixedLearningSessionPolicy.js` | added | 572 | 0 | available | **KEEP / EXPERIMENTAL BOUNDARY** — live composition of Memory candidates, scoped exam questions, Topic coverage, essential obligations and finite micro-sessions; retention-risk priority remains explicitly disabled by default. |
 | `src/tools/retentionCalibrationHistory.js` | added | 107 | 0 | available | **KEEP / EXPERIMENTAL** — deterministic replay of retention observations reconstructs item-local calibration state; used by the session adapter and history tests, not the live SRS interval. |
 | `src/tools/retentionCalibrationPolicy.js` | added | 364 | 0 | available | **KEEP / EXPERIMENTAL** — gradual, bounded item-local calibration consumes observed recall outcomes and confidence; it adjusts the forecast model only and does not alter `nextReview`. |
 | `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | **KEEP / EXPERIMENTAL** — produces forecast probabilities and evaluation evidence; explicit module contract prevents it from changing live SRS scheduling. Benchmark remains below simple baselines, so it must not be promoted to production scheduling. |
@@ -205,7 +205,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
 | `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
-| `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
+| `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **INVESTIGATE — NOT WIRED** — finite repair-sweep policy matches the requested “retry only missed/uncertain items” intent and has focused tests, but no production caller exists in Memory or Scheduler. Do not claim the repair sweep is delivered; decide whether to retain as groundwork or integrate in a later bounded feature. |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
 | `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | PENDING |
 | `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | **FIX / KEEP** — Scheduler uses append-only response history to suppress repeated Todo suggestions; now reuses the shared date-only parser and avoids `Date.UTC` remapping for years 0001–0099. |
@@ -245,7 +245,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/examQuestionModel.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionTrackerAnalytics.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/learnerProfilePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/learnerProfilePolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — tests default profile, deep merge, scalar bounds, null/invalid handling, gradual factor updates and input immutability. |
 | `tests/learning-evidence-profile-merge.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learning-evidence-storage.test.mjs` | modified | 0 | 0 | omitted | PENDING |
 | `tests/learning-session-storage.test.mjs` | added | 0 | 0 | omitted | **KEEP / RESOLVED IN RELEASE BASE** — current integration already includes Topic-session save/read and sync-upsert coverage; audit branch no longer duplicates it. |
@@ -253,11 +253,11 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/learningCoverageBreadthPolicy.mjs` | added | 120 | 0 | omitted | **KEEP / FIXED** — meaningful coverage cases; was absent from `tests/run.mjs`, now wired into the standard harness on the audit branch. |
 | `tests/learningEvidence.mjs` | modified | 0 | 0 | omitted | PENDING |
 | `tests/learningSessionLifecycle.mjs` | added | 0 | 0 | omitted | **KEEP** — lifecycle tests include Topic completion without mastery/retrieval repair and stopping without a Memory obligation. |
-| `tests/memoryCandidatePolicy.mjs` | added | 360 | 0 | available | PENDING |
-| `tests/memoryPolicy.mjs` | added | 239 | 0 | available | PENDING |
+| `tests/memoryCandidatePolicy.mjs` | added | 360 | 0 | available | **KEEP** — protects due/future candidate filtering, explainable S/D/U ordering, item-local forecast evaluation and explicitly opt-in risk weighting. |
+| `tests/memoryPolicy.mjs` | added | 239 | 0 | available | **KEEP** — pins exact current phase thresholds, S/D/U transition math, interval multipliers, priority contributions and bounded reinsertion behaviour. |
 | `tests/memoryQueueScopePolicy.mjs` | added | 49 | 0 | available | **KEEP** — five distinct queue-scope invariants protect standalone behaviour and fail-closed Scheduler targeting. |
-| `tests/microSessionPolicy.mjs` | added | 273 | 0 | available | PENDING |
-| `tests/mixedLearningSessionPolicy.mjs` | added | 533 | 0 | available | PENDING |
+| `tests/microSessionPolicy.mjs` | added | 273 | 0 | available | **KEEP** — covers availability ceilings, historical capacity estimates, essential-first packing, finite session limits and recovery-break decisions. |
+| `tests/mixedLearningSessionPolicy.mjs` | added | 533 | 0 | available | **KEEP** — covers mixed Memory/Exam planning, topic coverage, workload floors, recurring commitments, unknown-duration obligations and optional stretch. |
 | `tests/onboarding.mjs` | added | 22 | 0 | available | **SIMPLIFY / KEEP** — removed duplicate helper-only assertions; canonical path defaults and missing-tool filtering remain tested. |
 | `tests/retentionCalibrationHistory.mjs` | added | 199 | 0 | available | **KEEP** — protects deterministic replay, source ordering, malformed-event rejection and item-local state reconstruction. |
 | `tests/retentionCalibrationPolicy.mjs` | added | 266 | 0 | available | **KEEP** — tests bounded updates, gradual convergence, confidence weighting and separation from live SRS intervals. |
@@ -281,7 +281,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | PENDING |
 | `tests/schema.mjs` | modified | 47 | 44 | available | PENDING |
 | `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | **KEEP** — seven cases distinguish queue exhaustion, unique first-pass work, graded requeues, surprise-pool and current-card states. |
-| `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | PENDING |
+| `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | **KEEP / DESIGN CONTRACT** — protects the finite repair-sweep selection and classification rules; no live caller exists yet, so these tests currently specify an unintegrated policy. |
 | `tests/sync-recovery.test.mjs` | modified | 64 | 0 | available | PENDING |
 | `tests/systemMessages.mjs` | added | 76 | 0 | available | **KEEP** — pure message validation, priority, cooldown and rate-limit tests; browser integration is in `tests/browser/system_messages.py`. |
 | `tests/task-checklist-storage.test.mjs` | added | 454 | 0 | available | PENDING |
@@ -777,4 +777,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Added regression coverage for the 0099-12-31 → 0100-01-01 → 0100-01-02 cooldown boundary and rejection of an impossible 0099 leap date.
 - The Task suggestion model remains a distinct append-only response-history contract; only its date validation/arithmetic was consolidated. No schema or cooldown policy changed.
 - Changed files: `src/tools/taskSuggestionResponseModel.js`, `tests/taskSuggestionResponseModel.mjs`. Exact-head CI pending.
+
+
+
+## Batch AK — distinguish live Memory policies from unintegrated repair groundwork (2026-12-20)
+
+- Re-audited the Memory policy stack and its production call graph. `memoryPolicy.js` supplies the current S/D/U transition, phase classification, explainable priority and route policy to Memory; `learnerProfilePolicy.js` supplies the current pre-M1 profile normalisation/adaptation; `memoryCandidatePolicy.js` bridges due cards/analyses into Scheduler; `microSessionPolicy.js` allocates finite sessions; and `mixedLearningSessionPolicy.js` composes Memory, Exam Questions, Topics, essential obligations and workload constraints.
+- The module boundaries are distinct and each has a live caller plus focused regression coverage. The current S/D/U and learner-profile heuristics are explicitly pinned as pre-M1 behaviour; no algorithm redesign was attempted in this audit batch.
+- `sessionRepairPolicy.js` is different: its finite repair-sweep rules are unit-tested and align with the requested reverse-blurt / retry-only-missed-items intent, but neither `memoryTool.js` nor `schedulerTool.js` imports it. It is not currently user-visible behaviour. Retain as an explicit INVESTIGATE item rather than pretending the repair sweep is delivered or deleting it against the stated learning workflow intent.
+- The retention risk-weight path is opt-in and defaults to zero in both the candidate builder and mixed-session composer. The Scheduler does not pass a non-zero value; forecast evaluation does not alter live S/D/U or candidate priority.
+- Changed ledger verdicts only; no further production logic changes in this batch.
 
