@@ -1421,18 +1421,15 @@ At audit head `c05bc9d8a5f9a673a190ce53056e2f37c720916c` (20 December 2026):
 
 ### Current frontend failure: root cause and repair
 
-The exact-head failure on `c05bc9d8a5f9a673a190ce53056e2f37c720916c` was not evidence that the mixed planner failed to save candidates. The browser log showed:
-- the mixed preview contained the expected Memory Card and Exam Question;
-- both activity kinds were present in saved ready Learning Sessions;
-- the test then clicked `open-activity` before the selected session's runner UI had rendered.
+The exact-head account-lifecycle failure was not evidence that the mixed planner failed to save candidates. The browser log showed the mixed preview contained the expected Memory Card and Exam Question, and the test confirmed both activity kinds were saved in ready Learning Sessions.
 
-The test waited only for `#schedulerRunnerPanel` to become visible. That panel can remain visible from a previously selected session while `selectSession` asynchronously starts the new session, reloads storage and renders the new runner. The wait therefore did not prove that the requested session had actually appeared.
+The first repair added a stable `data-session-id` marker to the runner header and made the test wait for the exact selected session. On the next exact-head run, that identity wait succeeded, but the following `open-activity` wait still failed. Tracing the test query exposed the actual fixture error: it selected **every ready Learning Session in the workspace**, including sessions left by earlier account-lifecycle scenarios. Topic sessions intentionally have no `open-activity` button, so the test could select an unrelated ready Topic session and wait for a control that should not exist.
 
 **Repair committed:**
-- `schedulerTool.js` now places the selected session ID on the runner header as `data-session-id`, a stable identity marker for the displayed session.
-- `tests/browser/account_lifecycle.py` waits for the header carrying the exact session ID before interacting with its activity control.
+- `schedulerTool.js` exposes the displayed session ID on the runner header. This gives the UI/test a reliable identity marker.
+- `tests/browser/account_lifecycle.py` now filters ready sessions to the exact Memory Card and Exam Question IDs created by the mixed-plan fixture, then waits for the matching session header and its activity control.
 
-This is a small production DOM identity attribute plus a test synchronisation correction. It does not alter planning, session ordering or learning policy.
+The confirmed defect was test-fixture isolation, not mixed planning or the Topic runner. The header identity marker remains a useful synchronisation guarantee.
 
 ### Exact-head verification status
 
