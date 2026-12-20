@@ -1370,7 +1370,7 @@ This pass checks the feature claims against actual production call paths, rather
 - Topic coverage only acts on explicit Topic links and does not measure mastery.
 - Essential classification is conservative; due status alone is insufficient, and carried-forward obligations cannot be erased by a discretionary override.
 - Capacity has two distinct uplift mechanisms: a provisional historical-to-reported capacity adjustment and a separately selected optional stretch band. Their combined effect needs evaluation and clear user-facing wording.
-- The Scheduler calculates experimental Memory retention forecasts when Memory is enabled even though the retention-risk weight is zero. This does not affect live candidate priority or SRS, but it adds compute and provenance. The audit records the distinction and leaves the keep/remove decision open pending caller/evaluation review.
+- The Scheduler calculates experimental Memory retention forecasts when Memory is enabled even though the retention-risk weight is zero. The forecast does not affect live candidate priority or SRS, but it is saved as the prediction anchor consumed by later first-pass evaluation and calibration replay. Its predictive quality remains experimental; do not remove the event path as dead computation or promote it into live SRS without new evidence.
 - The final micro-session allocator silently drops duplicate IDs after the first occurrence, while upstream policies generally reject duplicates. Need trace all callers before deciding whether to make this boundary fail loudly.
 
 **No production code changed in this batch.** The purpose was to establish faithful pseudocode and identify design decisions before editing implementation.
