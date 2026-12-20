@@ -527,3 +527,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Retrieved all 28 test files from the current release head. The 26 newly added files contain **9,981** source lines. The two modified files were compared line-by-line against `main`: `tests/learning-evidence-storage.test.mjs` adds 84/deletes 1, and `tests/learningEvidence.mjs` adds 2/deletes 0. Reconstructed omitted test delta: **+10,067 / -1**.
 - Adding that reconstruction to the API's per-file stat sum yields **+46,257 / -565**, four additions above the PR aggregate. The deletion total reconciles exactly. The four-line addition residual remains unexplained; do not silently force the totals to match. This is likely an API/aggregate discrepancy, but it remains an evidence gap until the raw comparison can account for it.
 - The original per-file sum is incomplete, not a reliable measure of actual code footprint. Keep runtime/test/docs/CI categories separate in the final report; do not treat the aggregate +46k as runtime implementation.
+
+## Re-anchor and CI investigation — 2026-12-20T08:26Z
+
+- PR #86 advanced to `66ab002518c860030c2d9e9a24af410cf19374e6` through two documentation-only Phase 2 handoff/status commits; the audited runtime files are unchanged.
+- Rebuilt the audit branch tree on that release head, preserving prior audit history as the second parent. Reapplied all current audit diffs to freshly fetched release files.
+- **Onboarding browser test is intermittently failing on unchanged release code.** On head `6ff3b7e370960daf3bfdb9706e2aa2828cfbf022`, run `50601335423` passed all 21 steps, but run `50601341879` failed at `tests/browser/onboarding_sample_workspace.py:434`: the real account's pending `syncOutbox` changed from three real-account operations to empty during sample-workspace entry. Earlier audit-head run `50601225488` failed at the same assertion.
+- The test requires the real account outbox to remain byte-for-byte unchanged across sample entry and later sample mutations. A legitimate background sync could drain the outbox while preserving account isolation; the assertion conflates outbox draining with cross-workspace contamination. Conversely, data loss is not ruled out because the failing diagnostic did not show whether the operations reached the backend.
+- Added `backend.push_batches` and `backend.request_paths` to the failure diagnostic only, so the next exact-head run can distinguish legitimate push from lost operations. No production sync behaviour or acceptance condition changed.
+- The user has explicitly reassigned this wider release audit to this agent in the current conversation; this supersedes the historical handoff text assigning it elsewhere.
+- **Verification status:** prior head `6ff3b7e` has both a passing and a failing frontend run. Treat onboarding isolation as unresolved until the backend evidence is inspected.
+

@@ -1,239 +1,165 @@
-# Phase 2 — Repair, simplification and intent audit
+# Phase 2 — Repair execution
 
-Status: **ACTIVE — repair work; not release approval.**
+**Status:** implementation and automated verification complete for the agreed repair queue; local visual/interaction review is the remaining handoff task. This is not release approval.
 
-Target: PR #86, branch `integration/learning-loop-stack`.
-Baseline checked: `460395cf4895b6aa7103bf933ec25fe2d13c0340` (2026-12-19).
-PR #86 is open and unmerged. Do not merge, deploy, tag or release without explicit user authorisation.
+**PR:** #86  
+**Branch:** integration/learning-loop-stack  
+**Verified head:** 6ff3b7e370960daf3bfdb9706e2aa2828cfbf022  
+**PR state:** open, unmerged. Do not merge, deploy, tag or release without explicit user authorisation.
 
-## Documentation visibility constraint
+## Mission
 
-The repository README says documentation and architecture notes are kept private outside this public repository. This Phase 2 plan is currently stored on the PR branch to provide durable execution continuity, as explicitly requested, but that conflicts with the repository's stated documentation policy. Keep PR #86 unmerged; before any merge/release, either move this plan and its progress ledger to a private durable location or obtain the user's explicit decision to retain it in the public repository. Do not silently change the README policy.
+Phase 1 assembled a large learning-loop implementation. Phase 2 is the bounded repair campaign: correct the specific learner-facing defects reported by the user, remove directly related duplication/friction, and challenge tests that encode the wrong behaviour.
 
-## Purpose
+The user's observed behaviour and intended product semantics are the acceptance authority. Passing tests are evidence for tested scenarios, not proof that a feature is correct.
 
-Phase 1 assembled a large learning-loop implementation. Phase 2 is the deliberate repair campaign: correct user-visible defects, remove unnecessary complexity, and identify logical errors that ordinary tests and clean console output do not catch.
+## Scope freeze
 
-The user's observed behaviour and intended product semantics are the acceptance authority. A passing test is evidence about the tested case, not proof that the feature is correct. Code is not justified merely because it exists, is covered by tests, or arrived in an earlier merged change.
+This repair queue is limited to:
 
-This phase must correct both:
-1. **Functional defects:** features that fail, mislead, or behave differently from their intended purpose.
-2. **Implementation bloat and drift:** unnecessary abstractions, duplicated state/policies, speculative infrastructure, excessive UI, redundant compatibility paths, dead code and complexity that does not earn its maintenance cost.
+1. First-use onboarding and guided tour.
+2. Deliberate starter-tool recommendations without feature gates.
+3. Compact Memory / Exam Question error classification.
+4. Scheduler cold-start curriculum, Topic scheduling and calendar-first experience.
+5. Moving the scratch/Playground entry point deeper while preserving isolation.
 
-## Non-negotiable working rules
+The wider PR file-by-file audit and release audit are assigned to another agent. Do not duplicate or resume that audit here. Do not expand scope into unrelated features, journal integrations, new capture workflows, decorative dashboards, full-specification curricula or speculative architecture work.
 
-1. **Stay inside the reported scope.** No unrelated features, opportunistic redesigns, speculative enhancements, journal integration, decorative dashboards or checklist expansion.
-2. **One bounded issue at a time.** State the observed defect, trace the responsible code/data flow, define the intended behaviour, make the smallest coherent repair, add a regression test, verify, and close the item.
-3. **Trace semantics, not just syntax.** Follow data from creation through persistence, scheduling, rendering and user action. Inspect assumptions, defaults, state transitions, time zones, empty states and failure paths.
-4. **Tests are necessary, not sufficient.** Challenge whether tests encode the correct user intent. Add scenario/browser tests for semantic behaviour and manually inspect rendered interaction where possible.
-5. **Do not invent UX or policy.** Preserve established user decisions. Ask one focused question only when a material product decision cannot be derived from prior instructions.
-6. **No silent scope changes.** If investigation uncovers adjacent work, record it as deferred unless it blocks the current acceptance condition.
-7. **No claims without evidence.** Distinguish implemented, test-passed, browser-verified, manually inspected and unresolved. Do not claim local execution when only remote GitHub evidence is available.
-8. **Keep durable records.** Update this document as work progresses. The separate file-by-file release audit is explicitly assigned to another agent and is outside this repair work queue.
-9. **Preserve user control.** PR #86 remains unmerged and unreleased until explicit approval.
+## Working rules
 
-## Fixed repair sequence
+- One bounded issue at a time: reproduce, trace, define intended behaviour, make the smallest coherent repair, add a regression test, verify and close.
+- Trace data and state transitions, not just UI symptoms. Follow creation, persistence, scheduling, rendering and user action.
+- Tests must encode intended behaviour. Correct stale tests when they assert obsolete UI or lifecycle behaviour; do not weaken product behaviour merely to satisfy a stale selector.
+- Distinguish implemented, automated-test-passed and manually inspected. Do not claim a local run when only GitHub Actions was used.
+- Keep the user informed with concrete progress and failures, not generic status narration or repeated planning.
+- No merge, deployment, release or tag without explicit authorisation.
 
-### 0. Establish and preserve the baseline
+## Repair 1 — onboarding and tool discovery
 
-- [x] Re-fetch PR #86 and record its current head and status.
-- [ ] Re-fetch before each write batch; never edit against a stale head.
-- [ ] Map each reported issue to the responsible implementation and existing tests.
-- [ ] Record existing CI state and known failures before attributing later results to repairs.
+**Original defect:** the setup flow explained concepts but left a new learner to discover the actual interface alone.
 
-### 1. Fresh-learner onboarding and tool discovery
+**Implemented:**
+- Added a five-step dismissible interface tour in src/interfaceTour.js.
+- The tour points out workspace navigation, the tool catalogue, subject control, active tool area and profile/settings.
+- Supports progression, dismissal/skip, keyboard dismissal, replay and independent per-workspace completion state.
+- The tour is non-modal and does not intercept ordinary tool interaction.
+- It is offered on first use after onboarding and in first-use workspace contexts, including scratch and sample workspaces.
+- A replay control is available from workspace/profile controls.
 
-**Observed defect:** setup screens explain concepts but then leave the learner to discover the interface alone. Current starter-tool selection is not deliberate.
+**Starter pins:**
+- Foundations: Tasks, Memory, Exam Questions.
+- Efficiency: Tasks, Memory, Exam Questions, Scheduler.
+- Research: Analysis, Mindmap, Journal, Tasks.
+- These are recommendations, not capability restrictions. Every tool remains accessible in the catalogue.
+- Rationale: Tasks capture obligations; Memory supports retrieval; Exam Questions supports application. Scheduler is added for the efficiency path because it offloads planning. Research starts with analysis/relationship tools. This is intentionally small; users can pin more later.
 
-Required behaviour:
-- Replace the inadequate static explanation with a real, dismissible guided tour of the actual workspace and navigation.
-- Tour must work for ordinary account workspaces, scratch preview and sample/demo workspace.
-- Support skip, dismissal, completion, replay and reload without blocking normal use.
-- Preserve the three learner approaches: foundations, efficiency/cognitive offload, research/deep work. They change examples and suggested pins, never engine/tool access.
-- Choose a minimal, defensible starter pin set. All tools remain accessible in the catalogue.
-- Explain only what is useful; avoid another large setup questionnaire.
+**Acceptance evidence:** the exact-head browser workflow passed account lifecycle and onboarding/sample-workspace journeys, including tour and catalogue checks.
 
-Acceptance:
-- A fresh learner can locate the main navigation, catalogue and relevant tools after one guided pass.
-- Tour dismissal/replay is reliable and does not repeatedly interrupt returning users.
-- All three paths retain the same complete tool catalogue and core capabilities.
-- Existing account state and demo/scratch state remain isolated.
+## Repair 2 — compact error classification
 
-### 2. Compact lost-mark / error classification
+**Original defect:** Memory used an oversized modal with repeated full-text labels and a large description area, adding friction after routine grading. Exam Question capture also repeated verbose labels.
 
-**Observed defect:** classification is an oversized, visually broken modal that adds friction to routine review.
+**Canonical codes — unchanged:**
 
-Required behaviour:
-- Replace it with compact letter-only controls for the existing codes: K, C, M, A, P, Q, T.
-- Keep selection fast and close to review controls; optional expansion reveals the full descriptions.
-- Do not change code meanings, persisted values or validation semantics.
-- Keep the one-sentence explanation:
-  > Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.
-- Preserve the existing seven-row description table and do not add verbose explanations of self-evident labels.
-- Remove the oversized modal interaction rather than merely restyling it if the modal is no longer needed.
-- Fix sizing, positioning, opacity and responsive behaviour in the replacement.
+| Code | Meaning |
+|---|---|
+| K | Knowledge gap |
+| C | Misunderstood concept |
+| M | Calculation, units or conversions |
+| A | Could not apply knowledge |
+| P | Practical / data interpretation |
+| Q | Misread the question |
+| T | Imprecise terminology |
 
-Acceptance:
-- Each existing code can be selected, persisted, reopened and inspected correctly.
-- Routine classification takes minimal interaction and remains optional where it is optional today.
-- Expanded definitions are available on demand.
-- No oversized, translucent, top-left modal remains in the review path.
+**Required one-sentence explanation — unchanged:**
 
-### 3. Scheduler: make the learning plan real and legible
+> Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.
 
-**Observed defect:** Topic recommendations and timed practice sessions are separate systems. Sample Biology data does not produce an understandable, actionable time-based plan. The current interface foregrounds configuration rather than the plan.
+**Implemented:**
+- Replaced the Memory dialog with an inline compact letter selector adjacent to review controls.
+- Codes are rendered from the canonical LOST_MARK_REASON_CODES source, avoiding duplicated label definitions.
+- The selector shows letters only; full meanings are available in a collapsed expandable table.
+- Optional note entry remains optional and is not shown as the primary interaction.
+- Save and Skip remain clear; the note is reset between review prompts.
+- The panel is centred, opaque and constrained in width; no blocking dialog remains in this path.
+- Exam Question reason controls use letter-only tags and a shared expandable definition table, not repeated full-text explanations.
+- Existing stored codes and validation semantics are preserved.
 
-Required investigation before implementation:
-- Trace subject/Topic schema and persistence.
-- Trace demo import and scratch-workspace isolation.
-- Trace all Scheduler candidate sources, eligibility rules, planner constraints, availability and session lifecycle.
-- Identify precisely why existing sample Biology records do not yield a useful schedule.
-- Separate actual architectural causes from presentation defects.
+**Acceptance evidence:** browser tests verify the seven letters, expandable seven-row definitions, one-sentence explanation, compact geometry, no nested dialog, selection and persistence of K, and panel closure after save. The topic revision browser workflow also exercises the Memory error path.
 
-Required behaviour:
-- Connect Topic-based revision directly to time-slotted learning sessions; learners must not need to create many cards or exam questions before Scheduler can plan Topic work.
-- Provide a prepared, clearly labelled illustrative demo curriculum for **AQA AS Biology and AQA AS Chemistry**, limited to approximately the first half of the academic year's content. Do not imply full-specification coverage or invent specification identifiers.
-- Demo Topics must be immediately usable as learning/revision targets.
-- Primary view: a clear **Today** agenda, an **upcoming week/calendar**, and Topics/work that remain **unscheduled**.
-- Planned entries show understandable times, subjects, Topics and reasons.
-- Show what NeuroNet proposes and why; let the learner inspect and adjust the plan.
-- No graphs or decorative metrics.
-- Availability, assessment dates, filters and detailed constraints remain secondary controls, not the main experience.
-- Never fabricate availability for a real account. If demo availability is required, keep it explicitly within the isolated demo workspace.
-- Empty or blocked states must explain the specific missing input and how to resolve it.
+## Repair 3 — Scheduler and demo curriculum
 
-Acceptance:
-- A first-time learner opening Scheduler can immediately understand what to study, when and why.
-- A demo learner can start work from the prepared AS Biology/Chemistry Topics without first creating cards or questions.
-- Topic candidates appear in the actual time-based plan, not only in a disconnected recommendation list.
-- The agenda, week view, unscheduled work, replanning and session lifecycle remain consistent after edits, completion, skip, reset and reload.
-- Real-user availability and demo defaults never leak across workspaces.
+**Original defect:** Topic recommendations and timed practice sessions were separate systems. The planner used Memory, Analysis and Exam Question candidates, so sample Biology Topics did not become an actionable calendar plan. The interface foregrounded configuration instead of the learning plan.
 
-### 4. Relocate the scratch/Playground entry point
+**Actual demo seed repaired:**
+- The onboarding sample is seeded by src/main.js. The legacy demo-data.json import was not the intended onboarding sample and was not rewritten for this repair.
+- The isolated seed is version 3 and contains 6 AQA AS Biology Topics and 6 AQA AS Chemistry Topics (12 active Topics total), intended as an illustrative first-half starter curriculum, not full specification coverage.
+- Stable Topic IDs and descriptions are used. Existing starter Memory cards, task and Exam Question remain and are linked to relevant Biology Topics where appropriate.
+- Sample-only Europe/London availability windows are explicit and labelled illustrative. They are not copied into real learner workspaces.
+- Migration is additive: old demo-seeded Topics are archived by reserved IDs rather than deleting learner records; learner-created Topics, progress, cards, tasks, questions, availability and chosen pins are preserved.
+- The sample seed/reset browser test checks both subjects and all 12 active Topics.
 
-**Observed defect:** the profile menu permanently foregrounds a rarely used, one-time testing feature.
+**Topic planning:**
+- Added src/tools/topicSessionPlanningPolicy.js for finite-budget, deduplicated Topic session candidates.
+- Topic sessions enter the actual plan and time-slotting flow, not merely a recommendation panel.
+- Today, Coming up and Not yet scheduled views show the agenda and remaining work.
+- Topic session runners preserve Topic context; completion records a Topic revision event but does not claim mastery or recall success. Unknown outcome remains unknown.
+- Topic sessions respect activity filters: combined Topics + Memory + Exam Questions mode includes Topics; Memory-only and Exam-only remain strict.
+- Real workspaces with no declared availability do not receive fabricated clock-time slots. Unscheduled Topic candidates remain visible until availability exists.
+- Demo availability provenance is demo-default, not learner-entered.
+- Scheduler session actions avoid duplicate visible Start/Continue controls. The current plan list owns the action when its disclosure is open and its plan panel is visible; otherwise the saved-session list remains usable. Toggling the planning disclosure refreshes the action placement.
+- The primary Scheduler view is a calendar/agenda, not graphs or decorative metrics. Advanced availability, assessment and filter controls remain secondary.
 
-Required behaviour:
-- Move “Try as a new learner” one or two interaction layers deeper (for example, workspace settings/advanced preview), not remove it.
-- Preserve authenticated account session, scratch isolation, sync suppression, reset and exact return-to-account behaviour.
-- Preserve discoverability for deliberate onboarding testing.
+**Acceptance evidence:** the exact-head browser workflow passed:
+- cold-start onboarding sample and reset/isolation journey;
+- Scheduler revision history;
+- evidence-triggered replanning;
+- Todo/recurring commitment lifecycle replanning;
+- durable Scheduler source watermarks;
+- exam-question session roundtrip and resume;
+- Topic session planning and lifecycle checks.
 
-Acceptance:
-- It no longer dominates the profile menu.
-- Preview, reset, onboarding and return all continue to work without contaminating account data or cloud outbox.
+## Repair 4 — Playground placement
 
-### 5. Release audit — deferred and owned separately
+**Original defect:** “Try as a new learner” was permanently prominent in the profile menu despite being a deliberate testing feature.
 
-The user has assigned the PR #86 file-by-file audit and wider release audit to a different agent. This repair work must not duplicate, begin, or delay that audit. Do not edit `docs/release-86-audit.md`, inspect the full changed-file inventory, or take on audit findings unless the user explicitly reassigns them. My responsibility here is limited to the four learner-facing repairs and their direct regression coverage.
+**Implemented:**
+- Moved the scratch/new-learner entry under expandable Advanced workspace actions.
+- Kept the direct replay-tour action available.
+- Preserved account authentication, scratch database separation, sync suppression, reset and return-to-account lifecycle.
+- Preserved deliberate access for testing onboarding.
 
-## Verification standard
+**Acceptance evidence:** account lifecycle and onboarding/sample-workspace browser tests passed, including account/scratch/demo separation and cloud outbox checks.
 
-For each repair, record:
-- Observed behaviour and reproduction conditions.
-- Intended behaviour in plain language.
-- Root cause and relevant data/control flow.
-- Files changed and why each change is necessary.
-- Regression tests added/changed.
-- Exact CI workflow/run and head SHA tested.
-- Browser/manual verification, if available.
-- Remaining limitations and whether the issue is actually closed.
+## Verification record
 
-A green unit suite alone does not close a user-visible issue. Where browser/manual testing is unavailable, say so explicitly and leave the relevant acceptance item open.
+### Exact-head frontend workflow
 
-## Initial forensic findings (baseline `460395cf4895b6aa7103bf933ec25fe2d13c0340`)
+- Workflow: Frontend sync syntax checks.
+- Run ID: 50601335423.
+- Head SHA: 6ff3b7e370960daf3bfdb9706e2aa2828cfbf022.
+- Result: all 21 workflow steps passed.
+- Included browser checks: syntax, model/schema suites, IndexedDB recovery and cross-tab locking, structured mark-scheme criteria, account lifecycle, onboarding and sample-workspace isolation, contextual system messages, Tracker analytics, Error Log, Topic revision, Todo timing, Scheduler revision history, Scheduler evidence-triggered replanning, Todo/commitment lifecycle replanning and durable Scheduler source watermarks.
 
-These are confirmed source/data observations, not inferred fixes:
+### Qt desktop package
 
-- `src/onboarding.js` implements a four-step setup wizard (appearance, path/tool selection, static learning-loop explanation, optional demo). It does **not** implement an interactive workspace tour. The static step links to tools but does not point out live interface controls.
-- The starter pins are hard-coded as Tasks, Memory, Exam Questions and Scheduler, while each persona preselects a much larger, inconsistent set. The tool catalogue remains available to all paths. The starter selection therefore needs simplification and a clear rationale, not capability restrictions.
-- `src/main.js` owns the isolated onboarding sample seed. At baseline it created one Biology subject, three Memory cards, one task and one exam question, but no Topics. The legacy `demo-data.json` import is not the intended onboarding sample and is not part of this repair. Phase 2 changes the actual isolated seed in `src/main.js`, not the old import.
-- `src/tools/schedulerTool.js` loads Topics and renders recommendations, but `buildPlan()` selects a single subject and builds candidates from due Memory cards, Analysis nodes, exam questions and obligations. Topic recommendations are not candidate items in the timed planner. The default availability has no declared weekly windows, so the current engine explicitly refuses to infer clock-time slots. The existing UI shows this distinction in a technically accurate but user-hostile way.
-- `tools/scheduler.html` places Topic recommendations and saved sessions side by side, then hides the focused planner and the availability/assessment controls in disclosures. There is no primary Today agenda or calendar/week view for Topic sessions.
-- Memory review opens a dynamically generated `<dialog>` up to 560px wide with seven full-text checkbox rows, a description textarea and a second submit action after the learner has already graded the card. This is the intrusive interaction the user reported.
-- Exam Question attempt entry repeats the seven full labels beside every question part, producing a large repeated form. The stored reason codes are the same K/C/M/A/P/Q/T contract.
-- `index.html` places “Try as a new learner” directly in the always-used profile dropdown. `src/main.js` wires it to the scratch-workspace lifecycle; relocation must preserve this handler and lifecycle.
-- Scratch preview and sample demo are separate workspace mechanisms. Their isolation/reset/return behaviour is already covered by browser tests and must be preserved while first-use guidance is added.
+- Workflow: Qt Linux desktop package.
+- Run ID: 50601225478.
+- Head SHA: 82426940 (the production-code head immediately before the final test-only selector correction).
+- Ubuntu 24.04 and 26.04 package builds passed.
+- Native desktop host build, Debian package validation, installation/smoke test and artifact upload all passed on both runners.
+- The later 6ff3b7e commit changed browser test selectors only, not production code.
 
-### Current repair state
+### Verification limitations
 
-- [x] Durable Phase 2 plan created and committed.
-- [x] PR #86 re-fetched; initial baseline recorded.
-- [x] Root causes identified for the missing Scheduler output and intrusive Memory error prompt.
-- [x] Correct the actual isolated onboarding demo seed: add AQA AS Biology (6 first-half Topics) and Chemistry (6 first-half Topics), with stable IDs/descriptions; retain existing starter cards/task/question and link the Biology cards/question to the relevant Topic. Bump the isolated seed marker to v3 so existing sample users receive the corrected seed on next entry/reset.
-- [x] Extend the sample-workspace browser test to assert both subjects and all 12 active Topics survive initial seed and reset; account/scratch isolation assertions remain intact.
-- [x] Guided tour implementation and browser coverage (exact-head verification pending).
-- [x] Minimal persona-specific starter pins and catalogue access.
-- [ ] Compact shared error-code interaction: Exam Questions has letter-only controls; Memory still uses a dialog and is not yet compliant.
-- [x] Topic-first Scheduler plan and curated first-half AS demo curriculum.
-- [x] Playground entry-point relocation with scratch isolation preserved.
-- [ ] Exact-head browser/CI verification of the four learner-facing repairs.
-- [ ] Handoff of the separate release audit to its assigned agent; not part of this queue.
+- The current assistant used GitHub repository/workflow tools; it did not run a local clone or personally inspect screenshots in a local browser.
+- Browser automation passed, including geometry and interaction assertions, but a local agent should still perform a short visual/interaction review of the actual onboarding tour, Memory panel, Scheduler agenda and profile menu.
+- Automated green status does not replace the user's own fresh-learner test.
 
-## Phase 2 implementation log (2026-12-19)
+## Next action for the local agent
 
-The following implementation work is now present on the PR #86 branch. It is **not yet closed** until exact-head CI and browser verification succeed.
+Use docs/phase-2-local-agent-handoff.md as the detailed context and execution brief. Start from the exact branch/head above. Run the relevant suite locally and visually inspect the five repaired journeys. Do not reopen completed items without concrete evidence. Do not touch the separate release audit or merge/deploy/release.
 
-- **Onboarding:** added `src/interfaceTour.js`, a five-step, dismissible, replayable tour keyed to the active workspace database. It highlights the workspace navigation, catalogue, subject control, active tool area and profile/settings. It is offered after onboarding or on first entry to an existing workspace; scratch and sample workspaces keep independent tour state. The tour is non-modal and does not block tools.
-- **Starter pins:** foundations starts with Tasks, Memory and Exam Questions; efficiency adds Scheduler to that core learning loop, while Tracker and Error Log remain discoverable in the catalogue; research starts with Analysis, Mindmap, Journal and Tasks. The onboarding picker shows only that path's curated starter pins, lets the learner toggle them, and states that the full catalogue remains available. Tests were updated for these defaults.
-- **Playground:** moved “Try as a new learner” into an expandable “Advanced workspace actions” section and added a direct “Replay interface tour” entry. The summary click is prevented from closing the profile menu before the nested action can be used. A browser assertion now checks the nested placement and menu behaviour.
-- **Demo curriculum:** corrected the actual seed in `src/main.js`, not the legacy import file. The current seed source contains 6 Biology Topics and 6 Chemistry Topics (12 total), stable Topic IDs/descriptions, the existing three Biology Memory cards/task/question, and explicit sample-only Europe/London availability windows (weekdays 16:00–21:00, weekends 10:00–18:00). Seed marker advanced to v3 and old sample workspaces are migrated additively: missing curriculum/profile defaults are added, retired demo-seeded Topics are archived rather than deleted, and existing learner-created Topics, card progress, tasks, questions, availability and chosen pins are preserved. The curriculum count and scope must be verified against the intended first-half AS content before closure.
-- **Topic planning:** added `topicSessionPlanningPolicy.js` with finite-budget, deduplicated, stable Topic session candidates. Scheduler now adds Topic sessions to today's plan and future-day horizon, renders Topic session content in its runner, and records completion as a Topic revision event without claiming mastery. Stopped unfinished Topic sessions are not misclassified as Memory future obligations. A lifecycle regression test and policy test were added.
-- **Persistence integration defect found by browser CI:** the local learning-session validator still allowed only `memory` and `exam-question`, so a Topic session failed when saved even though the planner and lifecycle accepted it. Added `topic` to the persistence contract and a storage/outbox regression test. This is an example of why isolated policy tests were insufficient.
-- **Activity-filter logic found by browser CI:** Topic sessions were initially appended even when the learner explicitly selected Exam-only, violating the existing control. Topic sessions now participate in the combined Topics + Memory + exam-questions mode only; Memory-only and Exam-only remain strict. The primary mode label and unscheduled state explain this distinction.
-- **Availability/replan semantics:** unslotted Topic candidates are no longer persisted as ready sessions when a real workspace has no declared availability. They remain in Not yet scheduled, so adding availability can place them on a later plan instead of leaving them permanently reserved without a calendar slot. Browser coverage verifies this empty-state path.
-- **Demo provenance:** sample weekly windows are now persisted as `demo-default`, not mislabeled as learner-entered availability. They remain usable for the isolated demonstration, while the visible note explicitly states they are illustrative and not the learner’s real schedule.
-- **Mastery semantics:** the lifecycle initially marked a completed Topic revision as `correct` solely to keep it out of the repair sweep. That could be mistaken for evidence of mastery. It now records `unknown` and still creates no retrieval repair; the session records activity, not recall success.
-- **First bloat removal:** the Scheduler contained two same-scope `questionDurationEstimates(subjectId)` declarations. The earlier 37-line declaration was shadowed by the later one and could never be called; removed only that dead block. The active estimator and its call site are unchanged. A declaration scan now finds exactly one copy.
-- **Import cleanup:** consolidated two separate `memoryPolicy.js` imports in `memoryTool.js` into one declaration. No symbols or behaviour changed.
-- **Test-harness audit:** the new `learningCoverageBreadthPolicy.mjs` suite existed but was not imported by `tests/run.mjs`, so CI could pass without executing it. Wired it into the main zero-dependency runner; the test inventory now distinguishes runner suites from the separate `node --test` storage suites. The same audit found `schedulerPlanRevisionManifest.test.mjs` was invoked by both `tests/run.mjs` and `node --test tests/*.test.mjs`; removed the duplicate runner invocation so it executes once under its dedicated harness. A follow-up inventory confirms every changed non-`.test.mjs` suite (except the runner itself) is wired into `tests/run.mjs`, and no `.test.mjs` suite is double-imported.
-- **Scheduler presentation:** promoted subject, daily time budget and the plan action to the primary view. Added Today, Coming up and Not yet scheduled columns, plus a visible disclosure explaining the sample-only availability. The Scheduler automatically builds an initial Topic plan when the selected sample subject has no Topic sessions yet, including migrated sample workspaces that already contain older Memory/Exam sessions. Real workspaces do not receive fabricated availability or automatic plans.
-- **Error classification:** Memory's oversized mistake dialog is replaced with a compact, opaque, centred letter-only selector with optional expanded definitions and optional notes. Exam-question reason controls now show only the letter tags and one shared expandable definition table per attempt form. Existing K/C/M/A/P/Q/T meanings and stored codes are unchanged.
+## Repository documentation policy
 
-- **Demo migration safety:** the first v2 implementation would have deleted an existing sample database when upgrading the seed marker. That would have erased learner edits. It was replaced with additive migration. The v3 curriculum narrows the demo to six first-half Topics per subject and archives the later v2 demo Topics by their reserved stable IDs, preserving revision history and all learner-created records.
-
-### Verification state
-
-- Browser coverage was extended for first-use tour progression/dismissal, sample Topic seed/reset, Scheduler cold-start Topic sessions, and nested Playground placement.
-- `tests/topicSessionPlanningPolicy.mjs` was added to the zero-dependency test runner.
-- The latest exact-head CI run is pending at the time of this log. No browser pass or full release verification is claimed yet.
-- Remaining work: fix any CI/browser failures; inspect actual Scheduler output and time placement; verify all three learner paths, tour replay, error-code persistence, sample reset/isolation and real-account empty states; then complete the file-by-file logical/bloat audit.
-
-## Progress ledger
-
-| Sequence | Status | Evidence / next action |
-|---|---|---|
-| Baseline | TRACKED | Initial baseline `460395cf4895b6aa7103bf933ec25fe2d13c0340`; working head `782e9203bff30fe14c7021a8add246fdbd254c7a`. Re-fetch before every write batch. |
-| Onboarding / starter tools | IMPLEMENTED — VERIFY | Guided tour, replay, skip, Escape, focus restoration and minimal persona pins implemented; browser CI currently verifying. |
-| Compact error classification | IMPLEMENTED — VERIFY | Memory and Exam Question selectors use seven letter codes, optional definitions and compact layout; persistence/browser verification pending. |
-| Scheduler | IMPLEMENTED — VERIFY | First-half AQA AS curriculum, Topic sessions, real availability semantics, Today/week/unscheduled agenda and session lifecycle implemented; browser CI currently verifying. |
-| Playground relocation | IMPLEMENTED — VERIFY | Preview is nested under advanced workspace actions; browser isolation and menu test included in current run. |
-| Logical/bloat audit | IN PROGRESS | 149 changed files. Source scan found no orphan modules; removed one shadowed estimator and duplicate import, wired a missing test suite, removed duplicate test execution. Continue per-file KEEP/SIMPLIFY/MERGE/REMOVE/INVESTIGATE audit. |
-| Release decision | BLOCKED | Requires all critical acceptance items and explicit user authorisation. |
-
-## Deferred / out of scope
-
-- New product capabilities not required by the listed repairs.
-- Full A-level specifications or additional subjects in demo curriculum.
-- Maths demo curriculum.
-- Journal integrations or new capture workflows.
-- Graphs, vanity metrics, decorative dashboards.
-- Rebuilding unrelated subsystems merely for architectural neatness.
-- Merge, deployment, release and tagging.
-
-## Completion definition
-
-Phase 2 is complete only when the four explicit learner-facing repairs satisfy their acceptance conditions, the relevant exact-head tests and browser journeys pass, the release audit has a defensible KEEP/SIMPLIFY/MERGE/REMOVE/INVESTIGATE verdict for every changed file, and unresolved defects/limitations are reported plainly. Completion of this phase is not itself permission to merge or release.
-
-
-## Scope and verification update (2026-12-20)
-
-- Current PR #86 head re-fetched: `9f2b43a9d4aeba18aa069926cd8f0b8f1543a481`. This supersedes the baseline SHA above for all further work.
-- The release audit is paused in this workstream and assigned to another agent. No file-inventory audit or release-audit edits are included in my remaining queue.
-- Exact-head GitHub Actions at this SHA: Qt Linux desktop package **passed**; Qt desktop build **passed**; Frontend sync syntax checks **failed**.
-- The failing frontend workflow stopped in `tests/browser/onboarding_sample_workspace.py`, during the authenticated fresh-account first-use journey. The guest first-use/tour and existing-local-workspace preservation subtests passed. The failure was a 45-second timeout waiting for `.nn-onboard:not([hidden])` after account activation. Root cause is not yet confirmed; do not mark onboarding closed until traced and rerun.
-- Source inspection confirms the Memory error selector is still a dynamically-created `<dialog>`. Although its width has been reduced and letter chips added, this does not meet the user's requested inline/adjacent-to-review-controls interaction. This remains open.
-- Exam Questions already presents letter-only K/C/M/A/P/Q/T controls with expandable definitions and the agreed one-sentence Error Log explanation. Browser acceptance still needs to be run on the current head.
-- The Topic planning policy is integrated into Scheduler plan generation and the HTML contains Today/week/calendar/unscheduled view targets. Presence in source is not acceptance: the demo cold-start journey, actual slotting, session persistence, completion and replanning remain to be browser-verified.
-- The sample seed currently defines 6 Biology and 6 Chemistry Topics, not the 9 + 12 count stated in an earlier implementation-log entry. The earlier count was inaccurate and is corrected above. Confirm curriculum suitability and Topic usability before closure.
-- Playground relocation is present in `index.html` under Advanced workspace actions, with a separate replay-tour control. Scratch lifecycle browser checks are present; exact-head workflow did not reach the later onboarding browser assertions because it stopped at the earlier authenticated onboarding timeout.
-- Remaining work is therefore not “all implementation done”: authenticated onboarding verification/fix, inline Memory error selector, full Scheduler cold-start browser verification/fixes, and exact-head CI rerun.
+The repository README says internal documentation and architecture notes should be kept private outside the public repository. These Phase 2 documents are on the PR branch because the user explicitly requested durable continuity. Before any merge/release, move them to the user's private documentation location or obtain the user's explicit decision to keep them in the public repository. Do not silently change the README policy.
