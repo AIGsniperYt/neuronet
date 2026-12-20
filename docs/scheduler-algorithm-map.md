@@ -1273,3 +1273,17 @@ Reservation is scoped by the revision series (subject + activity mode + Exam mod
 The full `decisionInputs` snapshot is retained with each saved session item, but this renderer does not display that snapshot. The current in-app explanation is therefore **factor-level**, not a complete input-by-input account. A learner may see that a deadline, coverage adjustment or carried-forward obligation affected priority, but not necessarily the exact source values and intermediate calculations that produced it. The raw snapshot remains in persisted Learning Session provenance. Whether the current backup/export flow includes every Scheduler decision field has not yet been verified; an inspectable in-app view is a separate product requirement.
 
 This distinction matters: storing an explanation is not the same as making it inspectable. Do not describe the current UI as exposing every underlying scheduling input.
+
+
+## Legacy across-horizon placement export — removal candidate, not yet deleted
+
+The exported `placeSchedulerSessionsAcrossHorizon` function in `schedulerSessionPlacementPolicy.js` is not part of the live Scheduler path:
+- `schedulerTool.js` imports and calls only `placeSchedulerSessionsInAvailability`;
+- `schedulerHorizonPlanningPolicy.js` builds future dates independently and does not call the across-horizon export;
+- the mixed planner and Exam data scheduler do not reference it;
+- a source scan found no reference outside its own module across 80 of 85 `src/**/*.js` / `.mjs` files. The remaining five files were not fetched because the GitHub tool-call limit was reached, so this is strong evidence, not yet an exhaustive proof.
+- `tests/schedulerSessionPlacementPolicy.mjs` still imports and exercises the old export.
+
+The old function takes today's selected sessions and tries to place them across later days using today's daily capacity as a provisional future-day ceiling. The live horizon planner instead rebuilds each future date from that date's own availability, candidate eligibility, workload and reservations. These are competing models; the old export does not describe current Scheduler behaviour.
+
+**Decision:** do not add new callers. Finish the remaining five-file scan before deleting the export and its dedicated tests together. Until then, retain it as a documented legacy candidate rather than claiming it is proven dead.
