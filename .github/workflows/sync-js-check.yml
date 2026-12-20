@@ -11,6 +11,7 @@ on:
       - "tests/**"
       - "scripts/**"
       - ".github/workflows/sync-js-check.yml"
+      - "docs/release-86-audit.md"
   pull_request:
     branches: [main, test/memory-policy-regression-baseline, integration/learning-loop-stack]
     paths:
