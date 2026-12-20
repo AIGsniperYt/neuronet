@@ -85,6 +85,24 @@ export async function run() {
     assert.equal(isPristineDemoDataset(linked, demo), false);
   });
 
+  check("canonical storage defaults and mutation timestamps do not make imported demo records look edited", () => {
+    const current = clone(demo);
+    current.cards[0].topicIds = [];
+    current.cards[0].meta = {
+      ...current.cards[0].meta,
+      nextReview: current.cards[0].meta.nextReview,
+      interval: current.cards[0].meta.interval,
+      ease: current.cards[0].meta.ease,
+      repetitions: current.cards[0].meta.repetitions,
+      confidence: current.cards[0].meta.confidence
+    };
+    current.tasks[0].updatedAt = 999;
+    current.tasks[0].importance = 3;
+    current.tasks[0].essentialOverride = null;
+    current.tasks[0].schedulerSuggestionEvents = [];
+    assert.equal(isPristineDemoDataset(current, demo), true);
+  });
+
   check("editing or adding a Task makes the workspace non-pristine", () => {
     const edited = clone(demo);
     edited.tasks[0].done = true;
