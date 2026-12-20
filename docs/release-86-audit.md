@@ -221,7 +221,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; early-year cases now protect the shared parser through the assessment API. |
 | `tests/assessmentPriorityPolicy.mjs` | added | 130 | 0 | available | **KEEP / EXTEND** — tests explicit associations, urgency monotonicity, status/provenance gates, tie-breaking, profile bounds and the 0099→0100 calendar boundary. |
 | `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | **KEEP** — protects trustworthy timing samples, hierarchical duration estimation, response-time bounds and the optional timing-change interpretation hook. |
-| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
+| `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **FIX / KEEP** — shared `open_tool()` waits for the asynchronously launched first-use tour before tool interaction; added failure-only activation diagnostics (readiness flags, active DB, token presence boolean, backend paths and browser errors) after two intermittent timeouts. The next run passed with the original 45-second assertion unchanged. |
 | `tests/browser/error_log.py` | added | 145 | 0 | available | **KEEP** — real-browser Error Log creation, filtering, editing/deletion and exam/memory-origin evidence flows. |
 | `tests/browser/exam_question_mark_scheme_criteria.py` | added | 256 | 0 | available | **KEEP** — real-browser structured mark-scheme criteria, alternative groups, awarded marks and marking revision behaviour. |
 | `tests/browser/onboarding_sample_workspace.py` | added | 557 | 0 | available | **FIX / KEEP — VERIFICATION PENDING** — test now waits for the explicit initial-sync success signal before snapshotting the account outbox and proves the real record reached the backend; strict outbox equality and sample-isolation assertions remain. |
@@ -928,15 +928,3 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - It failed when opening the separately prepared deleted-analysis session: the saved-session row was present and the runner panel was visible, but the expected `open-activity` button for `memory:scheduler-deleted-planned-analysis` was absent. This is not the same stale-copy assertion fixed in Batch AK.
 - Added a bounded failure diagnostic to the browser test that captures the persisted session's status/phase/current item and the rendered runner text/HTML before asserting the missing action. This will distinguish a lifecycle/state-selection defect from an item rendering or activity-kind defect.
 - No production code changed in this batch. Do not weaken the acceptance assertion; the deleted analysis must fail closed just like a deleted card and must never load unrelated Memory items.
-
-
-## Audit-only support changes (outside the 150-file PR #86 inventory)
-
-| Path | Disposition | Reason |
-|---|---|---|
-| `tests/browser/account_lifecycle.py` | **DIAGNOSTICS ONLY** | The existing account-activation browser test timed out twice at `assert_ready()` with no emitted page/console/request failure detail. Added failure-only diagnostics for app readiness flags, active database, token presence (boolean only), backend request paths, device-registration count and browser errors. The next full run passed the same test without changing its 45-second assertion; root cause remains intermittent/unconfirmed. Keep the diagnostics so a recurrence is actionable. |
-
-
-
-- Follow-up verification: the same account-activation scenario passed on the next full frontend run with the original 45-second readiness assertion unchanged. This confirms the two failures were intermittent, not a deterministic regression from the audit changes. The failure-only diagnostics remain useful if the race recurs; no production workaround or timeout inflation was introduced.
-
