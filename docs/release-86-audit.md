@@ -478,3 +478,14 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - Rebuilt the audit branch tree on the new release head and preserved the previous audit branch head as the second parent. The CSS cleanup was reapplied to the freshly fetched release file, not copied from a stale branch file.
 - The only intended source diff remains the four dead onboarding selector groups removed in Batch N. The ledger is the only added file.
 - Exact-head workflow verification remains pending; the GitHub Actions runs query returned no runs for the prior audit commit. Re-check after this re-anchor and do not imply test success.
+
+
+## Batch O — remove duplicate starter-tool helper (2026-12-20)
+
+- Current-source search found no production call sites for `defaultStarterToolIds`; repository code search returned zero matches, and `src/main.js` imports only `createOnboarding`. Its sole remaining consumer was `tests/onboarding.mjs`.
+- The helper and its `STARTER_TOOLS` constant duplicated the canonical foundations path list: both returned Tasks, Memory and Exam Questions. Production onboarding already derives starter pins through `learnerPathToolIds()` and `LEARNER_PATHS`; the duplicate helper was not part of the runtime flow.
+- Removed the unused exported helper and constant. Removed two tests that only exercised the duplicate helper; replaced the missing-tools assertion with a test of the production `learnerPathToolIds("foundations", ...)` filtering contract. Existing foundations-path test continues to protect the exact starter set.
+- Confirmed the onboarding suite remains in the standard runner: `tests/run.mjs` imports/registers `onboarding.mjs` (lines 73 and 153), and `.github/workflows/sync-js-check.yml` runs `node tests/run.mjs` (line 213).
+- Changed files: `src/onboarding.js`, `tests/onboarding.mjs`. Audit branch commits: `4e218951314df9922ad9a383c6af12e06f4b7d06` and `d00a5551409053f2692b55d5925c2f63d9185f99`.
+- This is a small API/code deletion with a replacement assertion on the canonical production helper. No learner-visible behaviour changes.
+- **Verification status: PENDING.** The exact audit head has no associated Actions run yet; do not call the change CI-verified.
