@@ -14,6 +14,7 @@ import {
 } from "./retentionCalibrationHistory.js";
 import { processMemoryRetentionAttempt } from "./retentionSessionAdapter.js";
 import { buildSchedulerSourceSnapshot } from "./schedulerSourceAdapter.js";
+import { collectSchedulerHistoricalDailySamples } from "./schedulerHistoricalCapacityPolicy.js";
 import { addDays } from "./commitmentsModel.js";
 import { COMMITMENT_LOOKAHEAD_DAYS, projectCommitmentWorkload } from "./commitmentWorkloadPolicy.js";
 import { projectTodoEssentialWorkCandidates } from "./todoEssentialWorkloadPolicy.js";
@@ -2601,89 +2602,6 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     };
   }
 
-  function collectHistoricalDailySamples({ windowDays = 30 } = {}) {
-    const now = Date.now();
-    const cutoff = now - Math.max(1, Number(windowDays) || 30) * 86400000;
-    const byDate = new Map();
-
-    const add = (occurredAt, answeringMs, reviewMs, sessionId, activity) => {
-      const timestamp = Number(occurredAt);
-      // Include real work completed in either Scheduler sessions or the
-      // existing standalone Memory/Exam workflows. A missing session ID cannot
-      // establish that the duration belongs to a genuine learning activity.
-      if (!sessionId) return;
-      if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now + 60000) return;
-      const validDuration = (value) => {
-        const duration = Number(value);
-        return Number.isFinite(duration) && duration >= 500 && duration <= 4 * 60 * 60 * 1000
-          ? duration
-          : 0;
-      };
-      const answer = validDuration(answeringMs);
-      const review = validDuration(reviewMs);
-      if (answer + review <= 0) return;
-
-      const date = new Date(timestamp);
-      const key = [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, "0"),
-        String(date.getDate()).padStart(2, "0")
-      ].join("-");
-      const sample = byDate.get(key) || {
-        date: key,
-        productiveStudyMs: 0,
-        elapsedLearningActivityMs: 0,
-        answeringMs: 0,
-        reviewMs: 0,
-        memoryAnsweringMs: 0,
-        memoryReviewMs: 0,
-        examAnsweringMs: 0,
-        examReviewMs: 0,
-        evidenceCount: 0
-      };
-      // Capacity is anchored to observed answer-phase duration only.
-      // Marking/review dwell remains valuable activity evidence, but is not
-      // treated as equivalent to focused answering capacity.
-      sample.productiveStudyMs += answer;
-      sample.elapsedLearningActivityMs += answer + review;
-      sample.answeringMs += answer;
-      sample.reviewMs += review;
-      if (activity === "memory") {
-        sample.memoryAnsweringMs += answer;
-        sample.memoryReviewMs += review;
-      } else {
-        sample.examAnsweringMs += answer;
-        sample.examReviewMs += review;
-      }
-      sample.evidenceCount += 1;
-      byDate.set(key, sample);
-    };
-
-    for (const evidence of state.memoryEvidence) {
-      const responseMs = Number(
-        evidence.outcome?.responseTimeMs ??
-        evidence.outcome?.observedResponseTimeMs ??
-        evidence.outcome?.responseTimeMsUsedForSrs
-      );
-      const reviewMs = Number(evidence.outcome?.answerReviewDwellMs ?? 0);
-      add(evidence.occurredAt, responseMs, reviewMs, evidence.sessionId, "memory");
-    }
-
-    for (const attempt of state.questionAttempts) {
-      add(
-        attempt.occurredAt,
-        attempt.timing?.answeringTimeMs,
-        attempt.timing?.markingDwellMs,
-        attempt.sessionId,
-        "exam"
-      );
-    }
-
-    return [...byDate.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([, sample]) => sample);
-  }
-
   async function buildPlan({ replanTriggers = [] } = {}) {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) throw new Error("Choose a subject before preparing sessions.");
@@ -2804,7 +2722,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const memoryDurationEstimates = includeMemory
       ? estimateMemoryActivityDurations(state.memoryEvidence)
       : {};
-    const historicalDailySamples = collectHistoricalDailySamples();
+    const historicalDailySamples = collectSchedulerHistoricalDailySamples({
+      memoryEvidence: state.memoryEvidence,
+      questionAttempts: state.questionAttempts
+    });
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
       memoryCards: eligibleCards,
