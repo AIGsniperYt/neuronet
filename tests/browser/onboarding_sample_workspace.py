@@ -591,11 +591,9 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     memory_error_panel = page.locator("#memoryErrorPanel")
     assert await memory_error_panel.locator(".memory-error-code").count() == 7
     assert await memory_error_panel.locator("dialog").count() == 0
-    await expect(memory_error_panel).to_contain_text(
-        "Error Logs turn mistakes from Memory and exam practice into searchable evidence"
-    )
+    assert "Error Logs turn mistakes from Memory and exam practice into searchable evidence" in await memory_error_panel.inner_text()
     await memory_error_panel.locator("details summary").first.click()
-    await expect(memory_error_panel.locator("[data-memory-error-definitions] tr")).to_have_count(7)
+    assert await memory_error_panel.locator("[data-memory-error-definitions] tr").count() == 7
     await memory_error_panel.locator('label.memory-error-code:has(input[name="memory-error-reason"][value="K"])').click()
     await memory_error_panel.locator("[data-memory-error-save]").click()
     await page.wait_for_function(
