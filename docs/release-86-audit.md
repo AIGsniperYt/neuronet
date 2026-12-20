@@ -1567,3 +1567,6 @@ The algorithm map now distinguishes the two policies:
 - Reservation series are scoped by subject + activity mode + Exam mode. Cross-device revision-number collisions are surfaced as conflicts rather than resolved by overwriting immutable revisions.
 
 **Design question:** whether the revision diff should expose decision-input/score/duration changes and more granular scope changes. The current implementation's limited purpose is clear in its module contract; do not expand it into a full decision diff without defining the user-facing comparison contract first.
+
+
+**Call-site cross-check:** the first normalisation edit covered today's candidate build but left the future-day build passing the raw profile. A second source trace found and corrected that asymmetry. Both today's and each future day's `buildMixedLearningSessionPlan` call now receive `normalizeUserLearningProfile(profile?.profile || {})`; the saved watermark uses the same normalised values.
