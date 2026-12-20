@@ -198,7 +198,7 @@ The large `src/tools/schedulerTool.js` currently combines UI lifecycle, state lo
 | Replanning | `queueSchedulerReplanTrigger`, `detectSavedPlanSourceChanges`, `reconcilePendingReplanTriggers`, timer/DB change handlers | Detect changed inputs and decide whether to rebuild |
 | Input and catalog UI | filter helpers, subject/topic/assessment render and save functions, `loadData` | Load and edit planning inputs |
 | Revision explanation | source watermark helpers, revision lookup, decision-trace and revision-diff renderers | Explain saved plan provenance and changes |
-| Plan orchestration | `buildPlan` | Coordinate validation, candidate assembly, planning, placement, horizon construction and persistence |
+| Plan orchestration | `buildPlan`, nested `buildFutureDayPlan` | Coordinate today's plan, then build each later date from its own evidence and capacity |
 | Session presentation | saved-session, calendar, plan, runner and retention-history renderers | Display plans and active learning work |
 | Session lifecycle | select/start, open activity, record Topic completion, first pass and repair | Turn planned activities into evidence and preserve progress |
 | Event wiring / cleanup | delegated action handler, form listeners, DB/timer subscriptions, cleanup | Connect user actions to the functions above |
@@ -366,6 +366,27 @@ Until that transaction exists, the UI should not imply that the whole plan was s
 5. Compare the implementation line-by-line with this map. Record deviations, dead branches, duplicated calculations, misleading explanations and unimplemented claims.
 6. Only after the flow is understood, choose whether any stage deserves a separate module. A module is justified by a stable responsibility and a clearer dependency boundary, not by line count.
 7. Optimise only against a stated objective and representative scenarios. Preserve the old behaviour where it is correct; where it is wrong, record the intended behaviour and why it changes.
+
+## Current internal structure of the Scheduler controller
+
+The large controller remains one file for now, but its responsibilities are now visibly grouped with plain-language section headings. The future-date callback has also become a named nested function, `buildFutureDayPlan`, rather than a long anonymous callback buried inside the horizon-planner call.
+
+The main `buildPlan` flow is labelled in order:
+
+1. Load due learning work and duration history.
+2. Establish today's date, the planning horizon and existing reservations.
+3. Gather Tasks, Commitments and source summaries.
+4. Rank Memory and Exam work and calculate today's workload target.
+5. Add Topic revision from the remaining budget.
+6. Place today's sessions.
+7. Prepare later dates using their own due work and availability.
+8. Combine placements, deferrals and unestimated work.
+9. Remove assigned items from deferred lists.
+10. Capture the decision record.
+11. Save the revision and its Learning Sessions.
+12. Refresh the screen from saved records.
+
+These labels do not change the algorithm. They make the order and purpose visible before deeper restructuring. The next useful extraction should be another named stage with clear inputs and outputs, not a module split for its own sake.
 
 ## Audit discipline
 
