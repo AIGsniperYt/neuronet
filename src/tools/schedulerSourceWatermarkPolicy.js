@@ -274,9 +274,8 @@ function projectMemoryEtaRecord(record) {
     : null;
   return {
     perCardMs,
-    // Match the candidate policy's observed-pace label check exactly.
-    hasObservedPace: actualMs > 0 &&
-      Number(record?.graded ?? record?.cards ?? 0) > 0
+    // Match the estimator's sample-validity rule exactly.
+    hasObservedPace: Number.isFinite(rawPerCardMs) && rawPerCardMs > 0
   };
 }
 
