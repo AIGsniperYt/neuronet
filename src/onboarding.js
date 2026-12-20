@@ -1,7 +1,6 @@
 import { createInterfaceTour } from "./interfaceTour.js";
 
 const STORAGE_PREFIX="neuronet:onboarding:v1:";
-const STARTER_TOOLS=["tasks","memory","exam"];
 export const LEARNER_PATHS={
  foundations:{
   title:"Build strong study foundations",
@@ -36,7 +35,6 @@ const FLOW=[
  {n:"04",title:"Decide what comes next",body:"Scheduler can organise reviews and other learning work into manageable sessions. You can inspect the plan, change it and return to the work without manually rebuilding the whole routine.",first:"Review the proposed sessions against your actual availability, then adjust anything that does not fit.",tools:["scheduler"]}
 ];
 export function onboardingStorageKey(name="neuronet"){return STORAGE_PREFIX+encodeURIComponent(String(name||"neuronet"));}
-export function defaultStarterToolIds(defs={}){return STARTER_TOOLS.filter(id=>Object.prototype.hasOwnProperty.call(defs,id));}
 export function normalizeToolSelection(selection,defs={}){const valid=new Set(Object.keys(defs||{}));return [...new Set((Array.isArray(selection)?selection:[]).map(x=>String(x||"").trim()).filter(x=>x&&valid.has(x)))];}
 export function shouldOfferOnboarding({status,hasData=false,pinnedCount=0}={}){return !["completed","skipped"].includes(status)&&!hasData&&Number(pinnedCount||0)===0;}
 function esc(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
