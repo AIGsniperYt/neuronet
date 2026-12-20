@@ -527,3 +527,157 @@ This is a map of the current files, not a claim that every module is necessary. 
 - [ ] Review source watermarks and replan triggers as one end-to-end change-detection system.
 - [ ] Review revision persistence and partial-write behaviour against the actual database transaction capabilities.
 - [ ] Run focused acceptance scenarios only after the intended behaviour is explicit.
+
+
+## Detailed trace: the live `buildPlan` orchestration
+
+The following is traced from `src/tools/schedulerTool.js` at audit head `47a71cc5fa08b4a8b95600634185f618f8b488a8`. This describes what the controller actually does, including where the design deliberately differs between today and future dates.
+
+### 1. Controls and scope
+
+The controller resolves one subject and reads the selected activity mode:
+
+- `memory-only`: Memory candidates only; Topic recommendations are disabled.
+- `exam-only`: Exam Question candidates only; Topic recommendations are disabled.
+- `mixed`: Memory and Exam candidates enter the mixed planner, then Topic revision is appended from the remaining budget.
+
+The revision-series identity is the combination of subject, activity mode and exam mode. Exam scope separately carries selected Topic IDs, specification references and paper ID. The controller validates positive available minutes and a positive soft session target. Recovery-break settings must either both be present or both be absent, and supplied values must be positive.
+
+**Important wording correction:** the activity mode does not currently mean “all selected activities compete together”. In mixed mode, Memory and Exam Questions compete in the shared planner; Topic revision is allocated afterwards from leftover budget.
+
+### 2. Load learning inputs and establish the planning date
+
+The controller loads due Cards and Analysis nodes only when Memory is enabled, and reads the learner profile and Memory ETA history. It then:
+
+1. Reads the configured Scheduler time zone.
+2. Converts the current timestamp into today's date in that time zone.
+3. Builds the availability snapshot for the configured look-ahead horizon.
+4. Reloads saved Learning Sessions and plan revisions immediately before planning, so changes made by another Scheduler tab are included.
+5. Collects reservations for the current revision series and horizon.
+
+The fresh reload is important: reservations based only on the page's initial state could allow two tabs to assign the same item.
+
+### 3. Resolve today's permitted capacity
+
+Let:
+
+- `R` = minutes reported by the learner, converted to milliseconds.
+- `H` = today's hard available time after fixed events, when availability is declared.
+
+Then:
+
+```text
+if availability is declared:
+  today's usable capacity = min(R, H)
+otherwise:
+  today's usable capacity = R
+```
+
+If today's availability has an ambiguous/nonexistent local-time resolution, planning stops and asks the learner to fix the event. If availability is declared but no permitted time remains, planning also stops. If availability is unknown, the minute budget remains usable but cannot be assigned clock times.
+
+The soft session target is capped at this effective capacity. It is not an independent extra allowance.
+
+### 4. Reconstruct source work and reservations
+
+The controller builds a read-only source snapshot for Tasks, Commitments, Timer history and linked knowledge records. It separately collects unresolved future obligations from earlier sessions.
+
+It removes reserved work from:
+
+- due Memory Cards,
+- due Analysis nodes,
+- Exam Questions,
+- carried-forward Memory obligations,
+- carried-forward Exam Question obligations,
+- the wider Memory pools used for candidate generation.
+
+The reservation check adds the activity prefix where necessary (for example, `memory:` or `exam-question:`). This prevents an item ID from one activity namespace being confused with another.
+
+The controller calculates Memory and Exam duration estimates and collects historical daily samples using the Scheduler's configured time zone.
+
+### 5. Build the primary Memory/Exam plan
+
+The controller calls `buildMixedLearningSessionPlan` with the filtered candidates, learner profile, duration evidence, retention calibration state, Tasks, Commitment occurrences, Assessments, Exam scope, future obligations, capacity, readiness, stretch choice, session target, break settings, current time and time zone.
+
+This policy returns the primary sessions, workload envelope, deferred and unestimated candidates, counts and decision factors.
+
+The key distinction is that the controller does not itself calculate the candidate ranking. It supplies the evidence and constraints; the mixed planner and its subordinate policies make those decisions.
+
+### 6. Append Topic revision from the remaining target
+
+The nested `buildTopicRevisionStage` is shared by today and future dates. It:
+
+1. Produces Topic recommendations only in mixed mode.
+2. Uses Topic revision history, Topic priority/weakness, assessment urgency and linked Memory/Exam activity evidence.
+3. Chooses a workload target from the selected target, then the daily budget, then available time.
+4. Caps that target at the date's available minutes.
+5. Subtracts the primary Memory/Exam workload already allocated.
+6. Converts the remaining minutes into finite Topic sessions using `buildTopicStudySessions`.
+
+Therefore:
+
+```text
+Topic budget =
+  max(0, min(date availability, date workload target)
+         - primary Memory/Exam workload)
+```
+
+Topic recommendations are ranked, but Topic does not displace a Memory or Exam item already selected by the primary planner. This is a sequential policy choice, not a common ranking.
+
+### 7. Place today's sessions
+
+The controller passes all today's sessions to `placeSchedulerSessionsInAvailability`, with the current time as a not-before threshold.
+
+- If availability is declared, only sessions with a valid full-duration placement are saved for today. Unplaced sessions remain deferrals.
+- If availability is unknown, all minute-budget sessions are saved without a clock slot. This includes Topic sessions after the audit repair.
+- No session is split to fit a smaller interval, and no clock time is fabricated.
+
+All item IDs in sessions actually saved today are reserved against later horizon dates. This is why the reservation set must be derived from `todaySessionsToSave`, not just from clock placements.
+
+### 8. Build future dates independently
+
+The future-day callback reconstructs the Memory/Exam candidate pool for each date using the items not already assigned earlier in the plan. It builds a source snapshot for that date and calls the same mixed planner with:
+
+- that date's hard available minutes,
+- that date's date key and end-of-day timestamp,
+- the same learner profile and relevant evidence,
+- the same activity and Exam scope,
+- optional stretch disabled,
+- that date's own session target.
+
+It then calls the shared Topic allocation stage with that date's capacity and selected workload target. This avoids leaking today's reported minute limit into future Topic allocation.
+
+The horizon policy processes only future dates whose availability is declared, not blocked, and greater than zero. It reserves an item's ID for a later date only after a whole session has a real permitted slot. A session that cannot fit is deferred and its items remain eligible on a later date. This future-date rule is intentionally different from today's unknown-availability rule: future dates are not saved as unslotted sessions when their clock availability is unknown.
+
+**Product question, not yet a defect:** should a future date with unknown availability be allowed to hold unslotted work in the same way as today? The current policy says no. Keep this as an explicit product decision; do not silently change it during refactoring.
+
+### 9. Reconcile and persist
+
+The controller combines today's saved sessions with placed future sessions, removes assigned IDs from visible deferral lists, and deduplicates deferred work by stable item ID. It then builds the revision manifest, including source watermarks, workload evidence, decision factors, future-obligation summaries, breaks, unestimated work and deferrals.
+
+The current persistence sequence is not atomic:
+
+```text
+save revision manifest
+for each session:
+  construct session record
+  save session record
+if a session fails:
+  reload what actually exists
+  report partial save and tell learner not to start the incomplete plan
+```
+
+This accurately reports partial persistence, but it does not prevent it. The revision can exist with only some of its sessions. The existing warning is damage containment, not an all-or-nothing transaction. A future storage repair must establish whether the session records, revision record and sync outbox can be committed in one transaction without breaking multi-tab revision numbering or append-only history.
+
+### 10. Refresh from durable records
+
+After successful saves, the controller reloads sessions and revisions from storage and renders the plan and saved-session list. This means the visible result is based on persisted records rather than assuming that the in-memory plan was fully written.
+
+### Trace review: findings and boundaries
+
+- **Confirmed:** today's unknown-availability path preserves unslotted Memory, Exam and Topic sessions; IDs are reserved against future dates.
+- **Confirmed:** future dates require declared, unblocked, positive hard availability; their sessions need real contiguous clock slots before they reserve items.
+- **Confirmed:** Topic revision is a residual-budget stage after Memory/Exam planning.
+- **Confirmed:** future Topic allocation uses each future date's selected workload target and hard availability, not today's reported available minutes.
+- **Confirmed:** optional stretch is disabled for future-day planning, even if selected for today. This avoids assuming that today's optional stretch preference is a repeating daily instruction.
+- **Confirmed:** future-day planning uses the same learner profile and historical daily samples as today, but recalculates the date-specific candidate plan and workload envelope.
+- **Still to inspect:** the full candidate ranking and workload-envelope formula; exact obligation resolution; revision manifest contents and watermark semantics; every session transition and the evidence it accepts; failure handling around revision-number allocation and storage.
