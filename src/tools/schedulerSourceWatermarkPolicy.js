@@ -209,8 +209,31 @@ function fnv1a64(text) {
 
 function projectLearnerProfile(record) {
   const availability = record?.schedulerAvailability || {};
+  const memoryProfile = record?.profile && typeof record.profile === "object"
+    ? record.profile
+    : {};
+  const phaseThresholds = memoryProfile.phaseThresholds &&
+      typeof memoryProfile.phaseThresholds === "object"
+    ? memoryProfile.phaseThresholds
+    : null;
+  const finiteProfileNumber = (value) =>
+    value == null || value === "" || !Number.isFinite(Number(value))
+      ? null
+      : Number(value);
   return {
     id: String(record?.id || ""),
+    // These are the only learner-profile settings read by the Scheduler's
+    // current Memory candidate phase/priority calculation.
+    memoryPlanning: {
+      expectedTrialsToMastery: finiteProfileNumber(memoryProfile.expectedTrialsToMastery),
+      phaseThresholds: phaseThresholds ? {
+        warmingReviews: finiteProfileNumber(phaseThresholds.warmingReviews),
+        stabilisingReviews: finiteProfileNumber(phaseThresholds.stabilisingReviews),
+        stableUncertainty: finiteProfileNumber(phaseThresholds.stableUncertainty),
+        masteredStability: finiteProfileNumber(phaseThresholds.masteredStability),
+        masteredEasyStreak: finiteProfileNumber(phaseThresholds.masteredEasyStreak)
+      } : null
+    },
     schedulerAvailability: {
       timeZone: String(availability.timeZone || ""),
       policyVersion: availability.policyVersion ?? null,
