@@ -2,7 +2,7 @@
 
 Status: design/audit document, 20 December 2026
 
-This document describes the Scheduler's intended logic before further restructuring. It is not a promise that every current implementation detail is correct. The implementation must be checked against this map; where code and intended behaviour disagree, record the discrepancy rather than silently treating the code as the specification.
+This document explains the Scheduler's current observed behaviour, from candidate construction through planning, persistence and session execution. It also records the intended contract where that differs from the implementation, and labels unresolved product or consistency decisions explicitly. It is a source-traced explanation, not a claim that every policy is optimal or every known limitation has been fixed.
 
 ## Design rule
 
@@ -525,7 +525,7 @@ This is a map of the current files, not a claim that every module is necessary. 
 - [x] Review source watermarks and replan triggers as one end-to-end change-detection system, including previously missing Memory profile and local Card-pace inputs.
 - [x] Align observed Card-pace validity across the estimator, ordinary candidates, carried-forward Memory obligations and source-watermark projection; add legacy-record regression tests.
 - [x] Review revision allocation, append-only session persistence, reservation rules and partial-write handling.
-- [ ] Run the focused Scheduler pure-policy and browser acceptance suites on the exact current PR head; no current-head workflow result is available yet.
+- [x] Run the focused Scheduler pure-policy and browser acceptance suites. Frontend workflow `50665337073` passed the Scheduler browser sequence at code/test head `1279eabe0a11e44446a11d368f281a87075628fe`; the full workflow later failed in the separate onboarding/full-delete scenario. The documentation-only PR head is `9e9f88f8bf4824692f8ac5b461b40308063fdec2`.
 
 
 ## Detailed trace: the live `buildPlan` orchestration
