@@ -386,11 +386,9 @@ export async function run() {
     const first = createSchedulerSourceWatermarks({ subjectId: "biology" });
     const other = createSchedulerSourceWatermarks({ subjectId: "chemistry" });
     assert.throws(() => compareSchedulerSourceWatermarks(first, other), /same subject/);
-    assert.deepEqual(compareSchedulerSourceWatermarks(
+    assert.throws(() => compareSchedulerSourceWatermarks(
       { ...first, policyVersion: 99 }, first
-    ), [
-      { store: "schedulerPolicy", previousRecordCount: 1, currentRecordCount: 1 }
-    ]);
+    ), /saved plan uses a newer Scheduler source-watermark policy/);
     assert.throws(() => compareSchedulerSourceWatermarks(
       first, { ...first, policyVersion: 99 }
     ), /current Scheduler source-watermark policy version is unsupported/);
