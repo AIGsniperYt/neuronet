@@ -249,7 +249,10 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
         timeout=10_000,
     )
-    assert "Exam Question bank" in await guest_page.locator("#nnDialogMsg").text_content()
+    full_delete_copy = await guest_page.locator("#nnDialogMsg").text_content()
+    assert "active workspace" in full_delete_copy, full_delete_copy
+    assert "Other saved workspaces" in full_delete_copy, full_delete_copy
+    assert "Exam Question bank" in full_delete_copy, full_delete_copy
     await guest_page.locator("#nnDialogActions button:last-child").click()
     await guest_page.wait_for_function(
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
@@ -261,7 +264,9 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
         timeout=10_000,
     )
-    assert "FINAL WARNING" in await guest_page.locator("#nnDialogMsg").text_content()
+    final_delete_copy = await guest_page.locator("#nnDialogMsg").text_content()
+    assert "FINAL WARNING" in final_delete_copy, final_delete_copy
+    assert "active workspace" in final_delete_copy, final_delete_copy
     await guest_page.locator("#nnDialogActions button:last-child").click()
     await guest_page.wait_for_function(
         "() => document.querySelector('#nnDialogRoot')?.style.display === 'flex'",
