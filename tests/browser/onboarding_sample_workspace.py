@@ -160,6 +160,39 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
         }""",
         timeout=45_000,
     )
+    demo_comparison = await guest_page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          const guard = await import("/src/demoDataGuard.js");
+          const schema = await import("/src/schema.js");
+          const response = await fetch("/demo-data.json", { cache: "no-store" });
+          const rawDemo = await response.json();
+          const normalizedDemo = schema.assertCurrentDataset(rawDemo);
+          const current = {
+            nodes: await db.getAllNodes(), quotes: await db.getAllQuotes(),
+            cues: await db.getAllCues(), cards: await db.getAllCards(),
+            heaps: await db.getAllHeaps(), decks: await db.getAllDecks(),
+            subjects: await db.getAllSubjects(), tasks: await db.getAllTasks(),
+            commitments: await db.getAllCommitments(), journals: await db.getAllJournals(),
+            learnerProfiles: await db.getAllLearnerProfiles(),
+            learningEvidence: await db.getAllLearningEvidence(),
+            topics: await db.getAllTopics(), topicRevisionEvents: await db.getAllTopicRevisionEvents(),
+            examQuestions: await db.getAllExamQuestions(),
+            examQuestionAttempts: await db.getAllExamQuestionAttempts(),
+            examQuestionMarkingRevisions: await db.getAllExamQuestionMarkingRevisions(),
+            learningSessions: await db.getAllLearningSessions(),
+            schedulerPlanRevisions: await db.getAllSchedulerPlanRevisions(),
+            assessments: await db.getAllAssessments(), errorLogEntries: await db.getAllErrorLogEntries()
+          };
+          return {
+            rawPristine: guard.isPristineDemoDataset(current, rawDemo),
+            normalizedPristine: guard.isPristineDemoDataset(current, normalizedDemo),
+            rawKeys: Object.keys(rawDemo).sort(),
+            normalizedKeys: Object.keys(normalizedDemo).sort()
+          };
+        }"""
+    )
+    print(f"DEMO DATASET COMPARISON: {demo_comparison}")
     timer_history = await guest_page.evaluate(
         """() => {
           const dateKey = new Date().toISOString().slice(0, 10);
