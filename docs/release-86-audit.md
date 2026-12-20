@@ -171,15 +171,15 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/assessmentPriorityPolicy.js` | added | 104 | 0 | available | **FIX / CALIBRATION OPEN** — corrected a second early-ISO-year bug in dateOrdinal; caller still caps live Topic contribution at 8 while default 80 remains explicitly provisional and uncalibrated. |
 | `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / INVESTIGATE** — live question- and analysis-duration estimators are used by Exam Questions/Scheduler. `interpretQuestionTimingChange` is tested but has no production caller; retain as the explicitly requested optional faster/stronger feedback hook, but do not claim that feedback is currently surfaced. |
 | `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **SIMPLIFY / KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; now reuses the canonical date-only parser rather than duplicating calendar validation. |
-| `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
+| `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | **KEEP** — live Scheduler workload envelope; combines essential floor, available capacity, optional stretch and history-based estimates without inventing hard blocks. |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | **KEEP** — canonical bounded Error Log entry model validates source/target kinds, existing mistake taxonomy, timestamps and Topic links; exam attempts produce separate per-part/category entries. Unit, IndexedDB and browser workflows cover creation, editing, deletion and backup. |
 | `src/tools/errorLogTool.js` | added | 191 | 0 | available | **KEEP** — live Error Log UI has subject/Topic/category/source filters, safe escaped rendering, edit and delete flows, and source-context navigation; browser acceptance covers filtering, editing, deletion and navigation. |
 | `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | **FIX / KEEP** — canonical parser now validates ISO calendar dates without local `Date(year,...)` remapping; reused by Todo, commitment and assessment date paths. Core essential-work classifier remains the source of truth. |
 | `src/tools/examQuestionEvidence.js` | added | 327 | 0 | available | **FIX** — marks and timing are correctly separated, but marked 0/0 evidence produced a null score; now scored outcomes require a positive denominator. |
 | `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **SIMPLIFY / KEEP** — versioned question snapshots are required for attempt interpretation; historical parts are normalized once and reused when validating criteria, removing duplicate work without changing the snapshot contract. Version gaps remain allowed only when no stored attempt references the missing snapshot. |
-| `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
-| `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | PENDING |
-| `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | PENDING |
+| `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | **KEEP** — live Exam Questions candidate ranking and filtering; separate from record normalisation and mark interpretation, with focused policy tests. |
+| `src/tools/examQuestionTool.js` | added | 1599 | 0 | available | **KEEP** — live Exam Questions UI, attempt capture, marking revisions, content-version handling, timing and Error Log integration; mounted by `main.js`. |
+| `src/tools/examQuestionTrackerAnalytics.js` | added | 360 | 0 | available | **KEEP** — live Tracker projection for exam attempts, topic/part performance and lost-mark reasons; imported by `trackerTool.js` and covered by unit/browser tests. |
 | `src/tools/learnerProfilePolicy.js` | added | 112 | 0 | available | **SIMPLIFY / KEEP** — live Memory profile normalizer and learner-factor update; removed three profile fields (`retentionCurveSlope`, `baseRetentionStrength`, `optimalRepetitionRange`) with no production readers. Legacy values remain preserved as unknown metadata, but are no longer created or updated. |
 | `src/tools/learningCoverageBreadthPolicy.js` | added | 142 | 0 | available | **KEEP** — imported by mixed-session policy; adds explicit-Topic coverage diversification while preserving base scores and protecting essential/selected/obligation work. |
 | `src/tools/learningSessionLifecycle.js` | added | 517 | 0 | available | **KEEP** — Topic completion now explicitly records `unknown`, not `correct`; no mastery/retrieval repair/Memory obligation is inferred, and lifecycle tests assert this. |
@@ -193,16 +193,16 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/retentionCalibrationPolicy.js` | added | 364 | 0 | available | **KEEP / EXPERIMENTAL** — gradual, bounded item-local calibration consumes observed recall outcomes and confidence; it adjusts the forecast model only and does not alter `nextReview`. |
 | `src/tools/retentionPredictionModel.js` | added | 586 | 0 | available | **KEEP / EXPERIMENTAL** — produces forecast probabilities and evaluation evidence; explicit module contract prevents it from changing live SRS scheduling. Benchmark remains below simple baselines, so it must not be promoted to production scheduling. |
 | `src/tools/retentionSessionAdapter.js` | added | 183 | 0 | available | **KEEP / EXPERIMENTAL** — bridges Scheduler Memory session outcomes into forecast evaluation and deterministic calibration replay; it does not change SRS timestamps. |
-| `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | PENDING |
+| `src/tools/schedulerAvailabilityPolicy.js` | added | 447 | 0 | available | **KEEP** — live local-time and availability normalisation, DST-aware conversion and slot snapshots; separate from session placement and horizon orchestration. |
 | `src/tools/schedulerDecisionExplanation.js` | added | 46 | 0 | available | **KEEP** — Scheduler uses it to label policy-provided contributions without recalculating scores; six focused tests cover signs, missing values and malformed entries. |
-| `src/tools/schedulerHorizonPlanningPolicy.js` | added | 662 | 0 | available | PENDING |
-| `src/tools/schedulerReplanTriggerPolicy.js` | added | 135 | 0 | available | PENDING |
-| `src/tools/schedulerRevisionDiffPolicy.js` | added | 197 | 0 | available | PENDING |
-| `src/tools/schedulerRevisionReservationPolicy.js` | added | 188 | 0 | available | PENDING |
-| `src/tools/schedulerSessionPlacementPolicy.js` | added | 356 | 0 | available | PENDING |
-| `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | PENDING |
-| `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | PENDING |
-| `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | PENDING |
+| `src/tools/schedulerHorizonPlanningPolicy.js` | added | 662 | 0 | available | **KEEP** — live multi-day plan orchestration and immutable revision-manifest construction; consumes trigger/watermark policy versions and delegates slot placement. |
+| `src/tools/schedulerReplanTriggerPolicy.js` | added | 135 | 0 | available | **KEEP** — live classification of expected session saves, remote refreshes and material source changes; separate from diff calculation and source watermark comparison. |
+| `src/tools/schedulerRevisionDiffPolicy.js` | added | 197 | 0 | available | **KEEP** — live semantic diff between Scheduler plan revisions; consumed by Scheduler history UI and distinct from reservation/trigger policies. |
+| `src/tools/schedulerRevisionReservationPolicy.js` | added | 188 | 0 | available | **KEEP** — live reservation collection and sequence-conflict detection for re-planning; distinct from session placement and manifest generation. |
+| `src/tools/schedulerSessionPlacementPolicy.js` | added | 356 | 0 | available | **KEEP** — live single-day and horizon-wide session placement; consumes availability snapshots and prevents overlapping/over-capacity placements. |
+| `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | **KEEP** — live normalisation of Todo, commitment, timer and mind-map source signals into Scheduler candidates; distinct from source-watermark materiality. |
+| `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | **KEEP** — live per-source watermarks and materiality comparison prevent unrelated/no-op changes from causing replans; tested independently and consumed by horizon manifests. |
+| `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | **KEEP** — live post-session Todo finish suggestions and response suppression; uses canonical Task/Suggestion models and does not convert obligations into timed blocks. |
 | `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **INVESTIGATE — NOT WIRED** — finite repair-sweep policy matches the requested “retry only missed/uncertain items” intent and has focused tests, but no production caller exists in Memory or Scheduler. Do not claim the repair sweep is delivered; decide whether to retain as groundwork or integrate in a later bounded feature. |
@@ -210,12 +210,12 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | **KEEP** — live Tasks/Scheduler recommendation uses explicit learner-supplied comparable groups, completed children and learner-confirmed intervals; robust median/MAD policy abstains on sparse or inconsistent evidence rather than inventing durations. |
 | `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | **FIX / KEEP** — Scheduler uses append-only response history to suppress repeated Todo suggestions; now reuses the shared date-only parser and avoids `Date.UTC` remapping for years 0001–0099. |
 | `src/tools/tasksModel.js` | modified | 20 | 0 | available | **KEEP** — shared local-date bucketing, ordering, explicit importance and essential override helpers are consumed by Tasks and effort policies; pure unit tests cover date boundaries, grouping and unknown-value semantics. |
-| `src/tools/tasksTool.js` | modified | 518 | 2 | available | PENDING |
+| `src/tools/tasksTool.js` | modified | 518 | 2 | available | **KEEP** — live Tasks UI for Todo/checklist lifecycle, recurring commitments, work timing, learner corrections and Scheduler integration; browser acceptance covers the distinct flows. |
 | `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | **KEEP / SIMPLIFY** — live Scheduler caller projects only qualifying open Todo obligations with unknown duration; reuses canonical date parser and keeps obligations out of timed sessions. |
 | `src/tools/topicEvidencePolicy.js` | added | 106 | 0 | available | **FIX / KEEP** — live Scheduler projection; same-attempt parts mapped to one Topic now aggregate by awarded/available marks, with question-level ratio fallback when no Topic-specific part marks exist. |
 | `src/tools/topicModel.js` | added | 70 | 0 | available | **KEEP / TIDY** — canonical Topic identity/revision-event model; no mastery field. Revision-day calculation uses local wall-clock day, so confirm timezone semantics before using it for cross-device analytics. |
 | `src/tools/topicRevisionPolicy.js` | added | 94 | 0 | available | **KEEP** — called by Scheduler; ranks unrecorded/older revision, learner priority/weakness, explicitly mapped upcoming assessments and linked practice evidence, with subject spread and explanations. |
-| `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
+| `src/tools/trackerTool.js` | modified | 214 | 1 | available | **KEEP** — live Tracker UI now consumes exam-question analytics alongside existing subject/course data; browser test verifies the new projection without duplicating the analytics model. |
 | `tests/README.md` | modified | 39 | 17 | available | **KEEP** — accurately documents the maintained model, IndexedDB, Playwright and Qt verification layers, their coverage and release boundaries; explicitly labels retention predictor experimental. |
 | `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
 | `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; early-year cases now protect the shared parser through the assessment API. |
@@ -234,17 +234,17 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | **KEEP** — 314-line live user journey covers Topic CRUD/priority/weakness/revision, mapped assessments, Memory and Exam associations, reload and workspace persistence; actual source fetched. |
 | `tests/browser/tracker_question_analytics.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — protects open/done/skipped/future commitment semantics, no invented time/duration, deterministic ordering and now the 0099 calendar boundary; 155 lines fetched. |
-| `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — focused invariants for the essential workload floor, available-capacity envelope and optional stretch. |
+| `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | **KEEP** — scenario matrix checks capacity boundaries, overload and mixed obligation combinations beyond individual unit cases. |
+| `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — tests candidate selection and ordering under the finite workload envelope. |
 | `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | **KEEP** — direct model coverage for Memory and Exam Question source links, taxonomy validation, inherited Topic/subject/part context and separate IDs per recorded mistake. |
 | `tests/essentialWorkPolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — existing workload-floor semantics plus direct tests for valid early ISO years, year-zero rejection and impossible dates in the shared parser. |
 | `tests/exam-question-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionEvidence.mjs` | added | 219 | 0 | available | **KEEP / EXTEND** — comprehensive attempt/marking/timing/provenance tests; added zero-denominator rejection for overall and part marks. |
 | `tests/examQuestionMarkingRevision.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionModel.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/examQuestionSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/examQuestionTrackerAnalytics.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/examQuestionSelectionPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — protects question eligibility, subject/Topic association, prioritisation and deterministic selection. |
+| `tests/examQuestionTrackerAnalytics.mjs` | added | 0 | 0 | omitted | **KEEP** — protects score/part aggregation, Topic evidence, lost-mark reasons and separation of attempted versus unattempted questions. |
 | `tests/learnerProfilePolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — tests default profile, deep merge, scalar bounds, null/invalid handling, gradual factor updates and input immutability. |
 | `tests/learning-evidence-profile-merge.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/learning-evidence-storage.test.mjs` | modified | 0 | 0 | omitted | PENDING |
@@ -266,19 +266,19 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/retentionSessionAdapter.mjs` | added | 234 | 0 | available | **KEEP** — verifies session-event mapping, item-local forecast evaluation and replay determinism. |
 | `tests/run.mjs` | modified | 109 | 10 | available | **FIX** — added missing coverage-breadth suite; runner now reports 1,331 assertions passing. |
 | `tests/scheduler-plan-revision-storage.test.mjs` | added | 263 | 0 | available | PENDING |
-| `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | PENDING |
+| `tests/schedulerAvailabilityPolicy.mjs` | added | 294 | 0 | available | **KEEP** — covers local-time conversion, DST spring/autumn transitions, invalid dates, blocked windows and zero availability. |
 | `tests/schedulerDecisionExplanation.mjs` | added | 81 | 0 | available | **KEEP** — six cases protect policy-contribution explanation, unknown values and safe fallbacks. |
-| `tests/schedulerHorizonPlanningPolicy.mjs` | added | 294 | 0 | available | PENDING |
-| `tests/schedulerHorizonScenarioMatrix.mjs` | added | 609 | 0 | available | PENDING |
+| `tests/schedulerHorizonPlanningPolicy.mjs` | added | 294 | 0 | available | **KEEP** — protects multi-day plan construction, source snapshots, revision manifests and bounded horizon behaviour. |
+| `tests/schedulerHorizonScenarioMatrix.mjs` | added | 609 | 0 | available | **KEEP** — broad scenario matrix for DST, unavailable days, commitments, overload, blocked windows and replan edge cases. |
 | `tests/schedulerPlanRevisionManifest.test.mjs` | added | 532 | 0 | available | PENDING |
-| `tests/schedulerReplanTriggerPolicy.mjs` | modified | 44 | 4 | available | PENDING |
-| `tests/schedulerRevisionDiffPolicy.mjs` | added | 179 | 0 | available | PENDING |
-| `tests/schedulerRevisionReservationPolicy.mjs` | added | 215 | 0 | available | PENDING |
-| `tests/schedulerSessionPlacementPolicy.mjs` | added | 323 | 0 | available | PENDING |
-| `tests/schedulerSourceAdapter.mjs` | added | 235 | 0 | available | PENDING |
-| `tests/schedulerSourceWatermarkMateriality.mjs` | added | 113 | 0 | available | PENDING |
-| `tests/schedulerSourceWatermarkPolicy.mjs` | added | 583 | 0 | available | PENDING |
-| `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | PENDING |
+| `tests/schedulerReplanTriggerPolicy.mjs` | modified | 44 | 4 | available | **KEEP** — protects trigger classification and guards against replanning on expected session saves or irrelevant remote refreshes. |
+| `tests/schedulerRevisionDiffPolicy.mjs` | added | 179 | 0 | available | **KEEP** — tests semantic revision diffs, unchanged/changed items and stable identifiers. |
+| `tests/schedulerRevisionReservationPolicy.mjs` | added | 215 | 0 | available | **KEEP** — tests reservation collection, conflict detection and deterministic sequence handling. |
+| `tests/schedulerSessionPlacementPolicy.mjs` | added | 323 | 0 | available | **KEEP** — covers non-overlap, capacity constraints, placement order and cross-horizon scheduling. |
+| `tests/schedulerSourceAdapter.mjs` | added | 235 | 0 | available | **KEEP** — tests source projection for Todo, commitments, timer workload and mind-map associations. |
+| `tests/schedulerSourceWatermarkMateriality.mjs` | added | 113 | 0 | available | **KEEP** — focused tests for material versus irrelevant source mutations. |
+| `tests/schedulerSourceWatermarkPolicy.mjs` | added | 583 | 0 | available | **KEEP** — protects source-specific watermarks, event identity, idempotence and replan materiality. |
+| `tests/schedulerTodoFinishPolicy.mjs` | added | 368 | 0 | available | **KEEP** — tests finish suggestions, learner responses, suppression windows and idempotent lifecycle behaviour. |
 | `tests/schema.mjs` | modified | 47 | 44 | available | PENDING |
 | `tests/sessionProgressPolicy.mjs` | added | 117 | 0 | available | **KEEP** — seven cases distinguish queue exhaustion, unique first-pass work, graded requeues, surprise-pool and current-card states. |
 | `tests/sessionRepairPolicy.mjs` | added | 97 | 0 | available | **KEEP / DESIGN CONTRACT** — protects the finite repair-sweep selection and classification rules; no live caller exists yet, so these tests currently specify an unintegrated policy. |
@@ -830,4 +830,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Scheduler now leaves both the primary and per-day mixed-session candidate builds at the `buildMixedLearningSessionPlan` default of zero. The forecast/evaluation data remains available for audit, but it cannot add candidate priority points.
 - This is a correction to Batch AN's completion statement: the second override is removed in this follow-up commit, not the first Batch AN commit.
 - Changed file: `src/tools/schedulerTool.js`. Exact-head CI pending.
+
+
+
+## Batch AM — verify the remaining live Scheduler, Exam and Task policy boundaries (2026-12-20)
+
+- Traced each Scheduler policy module into `schedulerTool.js`. Availability/timezone conversion, session placement, horizon orchestration, source adaptation, watermark materiality, replan-trigger classification, revision diffing, reservation conflict detection and Todo finish suggestions are distinct steps in the live plan lifecycle. No unused named imports or duplicate production caller were found.
+- The associated unit/scenario suites are registered in the standard model runner; browser acceptance separately covers Scheduler revision history, source-watermark persistence and Todo/commitment lifecycle replanning. The large horizon scenario matrix is not a duplicate of unit tests: it exercises cross-policy combinations and DST/availability edge cases.
+- Traced `examQuestionSelectionPolicy.js` into the live Exam Questions tool and `examQuestionTrackerAnalytics.js` into Tracker. Selection, immutable attempt/marking evidence and Tracker aggregation are separate responsibilities. The real-browser marking criteria and Tracker analytics scenarios protect the UI path.
+- Traced `tasksTool.js` and `trackerTool.js` to their single `main.js` mounts. The Task tool owns checklist/commitment timing interactions; the Tracker tool consumes the separate analytics projection. Both have browser acceptance.
+- These modules are retained as KEEP: each has a live caller, a distinct contract and focused tests. No production changes were necessary in this batch.
 
