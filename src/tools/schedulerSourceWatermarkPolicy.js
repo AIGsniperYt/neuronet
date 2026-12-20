@@ -2,7 +2,7 @@ import { normalizeEssentialOverride } from "./tasksModel.js";
 
 // Compact, content-redacted fingerprints let Scheduler notice source changes
 // that occurred while its view was not mounted, without copying study content.
-export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 5;
+export const SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION = 6;
 
 export const SCHEDULER_SOURCE_WATERMARK_STORES = Object.freeze([
   "learningSessions",
@@ -354,12 +354,21 @@ export function compareSchedulerSourceWatermarks(previous, current) {
   if (String(previous.subjectId || "") !== String(current.subjectId || "")) {
     throw new RangeError("Scheduler source watermarks must belong to the same subject.");
   }
-  if (Number(previous.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION ||
-      Number(current.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
-    throw new RangeError("Scheduler source-watermark policy versions are incompatible.");
-  }
   if (!Array.isArray(previous.sources) || !Array.isArray(current.sources)) {
     throw new TypeError("Scheduler source-watermark snapshots require source arrays.");
+  }
+  if (Number(current.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
+    throw new RangeError("The current Scheduler source-watermark policy version is unsupported.");
+  }
+  if (Number(previous.policyVersion) !== SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION) {
+    // A changed fingerprint contract makes the old snapshot incomparable.
+    // Return one explicit policy-level change so the learner can rebuild once,
+    // rather than throwing and leaving the old plan permanently uncheckable.
+    return [{
+      store: "schedulerPolicy",
+      previousRecordCount: 1,
+      currentRecordCount: 1
+    }];
   }
 
   const previousByStore = new Map(previous.sources.map((row) => [String(row?.store || ""), row]));
