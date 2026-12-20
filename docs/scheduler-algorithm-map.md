@@ -277,7 +277,7 @@ The word “Scheduler” can make several different features sound as though the
 | Topic revision | Gets recommendations after the main Memory/Exam plan. It can use only the remaining workload budget. It does not compete directly with those candidates. |
 | Tasks | Their importance/deadline signals can contribute to the essential workload floor. They are not currently turned into timed learning sessions. A separate “finish a task” suggestion can use remaining workload. |
 | Commitments | Due-today occurrences can contribute to the essential workload floor. They are not currently placed as timed Scheduler sessions. |
-| Timer history | Appears as secondary context in the source summary, but does not change workload, candidate order or session placement. Timer changes update that summary snapshot without making the plan stale. |
+| Timer history | Appears as secondary context in the source summary, but does not change workload, candidate order or session placement. Timer changes update the in-memory context used by a future plan build; they do not mutate the current revision's captured summary or make that plan stale. |
 
 This is important product truth. Tasks and Commitments are considered when judging how much work is important, but the Scheduler does not yet reserve clock time for them. Topic revision is included in the plan, but it is added after the Memory/Exam plan rather than competing on a common ranking.
 
@@ -1058,7 +1058,7 @@ The correction now fingerprints those two effective inputs. The Scheduler suppli
 
 ### Context can still be part of a revision's recorded evidence
 
-Timer history is context-only and does not trigger replanning. Mindmap associations are also marked `affectsScheduling: false`, so they do not change candidate eligibility, ranking, workload or placement. However, the source summary is displayed in the plan summary and copied into each immutable revision's day-plan record. A change to those associations therefore changes the explanation attached to the saved revision, even though it does not change the selected work.
+Timer history is context-only and does not trigger replanning. A Timer update refreshes the in-memory value used by the next plan build, while the current revision keeps the summary captured when it was created. Mindmap associations are also marked `affectsScheduling: false`, so they do not change candidate eligibility, ranking, workload or placement. However, the source summary is displayed in the plan summary and copied into each immutable revision's day-plan record. A change to those associations therefore changes the explanation attached to the saved revision, even though it does not change the selected work.
 
 **Audit conclusion:** retain the Mindmap source fingerprint for now. Replanning refreshes the user-visible source context and records the new context in a new immutable revision; silently changing the existing revision would weaken the history. Keep the distinction explicit: this is a provenance/context change, not a scheduling decision. Timer history is different because it is refreshed in place as device-wide secondary context and is deliberately excluded from revision watermarks.
 
