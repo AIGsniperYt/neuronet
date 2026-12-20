@@ -1,4 +1,5 @@
 import { formatCadence } from "./commitmentsModel.js";
+import { parseDateOnly } from "./essentialWorkPolicy.js";
 
 export const COMMITMENT_WORKLOAD_POLICY_VERSION = 1;
 export const COMMITMENT_LOOKAHEAD_DAYS = 7;
@@ -8,14 +9,7 @@ function text(value) {
 }
 
 function validDateKey(value) {
-  const key = text(value);
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-  if (!match) return false;
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day;
+  return parseDateOnly(text(value)) !== null;
 }
 
 /**
