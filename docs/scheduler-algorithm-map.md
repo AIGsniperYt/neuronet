@@ -1056,9 +1056,11 @@ The first learner-profile fingerprint projection contained Scheduler availabilit
 
 The correction now fingerprints those two effective inputs. The Scheduler supplies the same defaults as Memory when no profile exists, so the first creation of an otherwise-default profile does not create a false stale-plan warning. Tests were added for threshold changes, expected-trial changes and unrelated settings.
 
-### Remaining design question: context versus scheduling inputs
+### Context can still be part of a revision's recorded evidence
 
-Timer history is explicitly context-only and does not trigger replanning. Mindmap associations are also explicitly marked `affectsScheduling: false`, yet quote/cue/node/card manual-link metadata is included in source fingerprints and can trigger a replan. The reason appears to be refreshing the saved source summary, not changing candidate selection or placement. This is a candidate for simplifying the invalidation boundary, but it should be decided after checking how that summary is surfaced and whether users rely on its revision history.
+Timer history is context-only and does not trigger replanning. Mindmap associations are also marked `affectsScheduling: false`, so they do not change candidate eligibility, ranking, workload or placement. However, the source summary is displayed in the plan summary and copied into each immutable revision's day-plan record. A change to those associations therefore changes the explanation attached to the saved revision, even though it does not change the selected work.
+
+**Audit conclusion:** retain the Mindmap source fingerprint for now. Replanning refreshes the user-visible source context and records the new context in a new immutable revision; silently changing the existing revision would weaken the history. Keep the distinction explicit: this is a provenance/context change, not a scheduling decision. Timer history is different because it is refreshed in place as device-wide secondary context and is deliberately excluded from revision watermarks.
 
 
 ## Learning Session lifecycle and carried-forward work
