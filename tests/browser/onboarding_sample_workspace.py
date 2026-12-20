@@ -167,6 +167,27 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await seed_account(page, base_url, ACCOUNT_ID, TOKEN_A, records=[])
     await page.goto(base_url + "/")
     await assert_ready(page, ACCOUNT_ID)
+    await page.wait_for_function(
+        "() => typeof window.neuronetInitialSyncSucceeded === 'boolean'",
+        timeout=45_000,
+    )
+    activation_state = await page.evaluate(
+        """async () => {
+          const db = await import("/src/db.js");
+          return {
+            initialSyncSucceeded: window.neuronetInitialSyncSucceeded,
+            activeDatabase: db.getCurrentDBName(),
+            hasWorkspaceData: await db.hasCurrentWorkspaceData(),
+            pinnedTools: await db.getPinnedTools(),
+            lastSyncStatus: await db.getSyncState("lastSyncStatus")
+          };
+        }"""
+    )
+    print("AUTHENTICATED FIRST-USE ACTIVATION:", activation_state)
+    assert activation_state["initialSyncSucceeded"] is True, {
+        **activation_state,
+        "backendRequests": backend.request_paths,
+    }
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
 
     # Dismiss the account's own first-use setup; the scratch workspace must
