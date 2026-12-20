@@ -3067,9 +3067,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
     );
-    // Memory and Exam sessions can remain usable as unslotted work when
-    // clock availability is unknown. Topic revisions stay in the unscheduled
-    // list until a real permitted slot exists, avoiding stranded reservations.
+    // Memory/Exam runners support unslotted work. Topic revisions are
+    // different: keep them unsaved until a permitted clock-time placement
+    // exists, or a ready reservation could have no valid scheduled slot.
     const todayAssignedItemIds = todaySessionsToSave.flatMap((session) =>
       session.items.map((item) => String(item.id))
     );
