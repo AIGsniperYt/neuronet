@@ -1478,3 +1478,10 @@ The saved revision watermark did not include this localStorage input, and no Ind
 ### Verification boundary
 
 The new pure-policy tests were committed but not executed in this environment. GitHub workflow lookup for the latest PR head returned no workflow runs; do not claim the fixes or browser synchronisation change have passed CI. The prior frontend failure was traced to a stale-visible runner panel and repaired with a session-ID marker and exact-session wait. The current exact-head result remains unverified.
+
+
+### Follow-up corrections within the watermark/lifecycle slice
+
+- The first profile-watermark repair captured the relevant fields but still passed the raw stored profile to the Scheduler candidate builder. Memory itself calls `normalizeUserLearningProfile`, which merges partial phase-threshold objects with defaults and clamps the profile values. The Scheduler now calls that same normaliser before candidate scoring and when creating its fingerprint. This removes a real possibility that Memory and Scheduler classify the same item into different learning phases when stored profile data is partial or legacy-shaped.
+- The local Card-pace fingerprint is captured from the exact `etaHistory` array used for that plan's candidate estimates, rather than rereading localStorage at the end of planning. This avoids saving a fingerprint for pace data that the plan did not actually use if another tab updates history during a build.
+- First-pass and repair outcome buttons now have in-flight guards and are disabled while their save path runs. This prevents rapid repeated clicks from launching concurrent read/modify/write operations against the same Learning Session. The original control is re-enabled if the operation fails before the runner re-renders; a newly rendered control is unaffected.
