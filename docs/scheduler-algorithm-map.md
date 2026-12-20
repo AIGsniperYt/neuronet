@@ -222,7 +222,7 @@ The large `src/tools/schedulerTool.js` currently combines UI lifecycle, state lo
 
 - **Capacity is not simply the number of minutes entered.** Declared availability and fixed events constrain when work can occur. User-reported minutes must not override a hard availability conflict.
 - **A soft session target is not a hard daily cap.** It shapes session sizing; the available-time envelope constrains the total.
-- **Unknown availability is not permission to invent clock times.** Memory/Exam work can remain explicitly unslotted; Topic revisions remain unscheduled until clock availability is declared.
+- **Unknown availability is not permission to invent clock times.** Memory/Exam work can remain explicitly unslotted; Topic revisions remain unscheduled until a real permitted slot exists.
 - **Review/marking dwell is not automatically productive focus time.** Keep it as separate evidence.
 - **A future obligation is not a new candidate detached from its origin.** Preserve why it exists and which earlier sessions created it.
 - **A successful result must be defined by activity type.** Memory and Exam Question success criteria are not interchangeable.
@@ -464,7 +464,7 @@ The useful parts of that earlier edit remain: `todayAssignedItemIds` is derived 
 
 **Current rule:**
 
-- Unknown availability: Memory/Exam sessions may be saved as unslotted work; Topic revisions remain visible but unsaved and unreserved.
+- Unknown availability: Memory/Exam sessions may be saved as unslotted work; Topic revisions remain visible but unsaved and unreserved until a real permitted slot exists.
 - Declared availability: only sessions with a valid whole-session placement are saved; unplaced Topic work remains unscheduled.
 - No clock times are fabricated, and declared blocked availability is never relaxed.
 
@@ -622,7 +622,7 @@ Topic recommendations are ranked, but Topic does not displace a Memory or Exam i
 The controller passes all today's sessions to `placeSchedulerSessionsInAvailability`, with the current time as a not-before threshold.
 
 - If availability is declared, only sessions with a valid full-duration placement are saved for today. Unplaced sessions remain deferrals.
-- If availability is unknown, Memory/Exam sessions are saved without a clock slot. Topic revisions remain in the unscheduled list and are not persisted as Learning Sessions until availability is declared.
+- If availability is unknown, Memory/Exam sessions are saved without a clock slot. Topic revisions remain in the unscheduled list and are not persisted as Learning Sessions until a real permitted placement exists.
 - No session is split to fit a smaller interval, and no clock time is fabricated.
 
 All item IDs in sessions actually saved today are reserved against later horizon dates. This is why the reservation set must be derived from `todaySessionsToSave`, not just from clock placements.
