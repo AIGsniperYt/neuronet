@@ -2885,7 +2885,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       sessionTargetMs: effectiveSessionTargetMs,
       maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
       recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-      now
+      now,
+      timeZone: availabilitySnapshot.timeZone
     });
     const topicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
       now,
@@ -3044,7 +3045,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           sessionTargetMs: Math.min(sessionMinutes * 60000, dayAvailableMs),
           maxContinuousStudyMs: breakAfter == null ? null : breakAfter * 60000,
           recoveryBreakMs: breakLength == null ? null : breakLength * 60000,
-          now: dayNow
+          now: dayNow,
+          timeZone: availabilitySnapshot.timeZone
         });
         const dayTopicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
           now: dayNow,
