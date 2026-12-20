@@ -299,6 +299,8 @@ These rules are explicit in code, but their numerical choices still need product
 - **Is within-activity rank the right way to compare Memory and Exam work?** It prevents incompatible raw scores from being compared, but loses the strength of the original score differences. Alternatives should be compared against representative learner histories, not chosen for mathematical appearance.
 - **Does Topic coverage balancing improve learning outcomes?** It rewards breadth among explicitly linked Topics, but it can change the order of otherwise higher-scoring candidates. It should be evaluated against actual curriculum and question data.
 
+Historical capacity samples must use the same time zone too. Each Memory/Exam duration is grouped into the calendar day shown by the Scheduler, not the browser computer's local calendar. Otherwise evidence near midnight could be split across different days, changing the historical median and variability estimate. The collector now uses the configured Scheduler time zone when assigning evidence to a day.
+
 ## Important correction: deadline urgency must use the Scheduler's chosen time zone
 
 The Scheduler lets the learner choose the time zone used for availability and the planning calendar. The same local date must be used when deciding whether a deadline is today, overdue or upcoming.
