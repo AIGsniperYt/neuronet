@@ -1261,3 +1261,12 @@ Reservation is a separate policy from revision diff:
 - stopped sessions release their item IDs because unresolved Memory/Exam work is carried by future obligations.
 
 Reservation is scoped by the revision series (subject + activity mode + Exam mode). Conflicting reservations for the same item are surfaced rather than silently choosing one.
+
+
+### What the learner can inspect today
+
+`schedulerDecisionExplanation.js` translates stored factor codes into readable labels, effects and numeric contributions. The Scheduler UI's `renderDecisionTrace` displays those factors and the selection/defer reason. It does not recalculate the score.
+
+The full `decisionInputs` snapshot is retained with each saved session item, but this renderer does not display that snapshot. The current in-app explanation is therefore **factor-level**, not a complete input-by-input account. A learner may see that a deadline, coverage adjustment or carried-forward obligation affected priority, but not necessarily the exact source values and intermediate calculations that produced it. The raw snapshot remains available in persisted provenance/export paths; an inspectable in-app view is a separate product requirement.
+
+This distinction matters: storing an explanation is not the same as making it inspectable. Do not describe the current UI as exposing every underlying scheduling input.
