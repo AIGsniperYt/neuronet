@@ -1020,7 +1020,7 @@ The focused availability and placement test files cover local-zone date boundari
 
 Sources: `schedulerSourceWatermarkPolicy.js`, `schedulerReplanTriggerPolicy.js`, `schedulerSourceAdapter.js`, and the orchestration in `schedulerTool.js`.
 
-A saved plan revision stores one compact fingerprint for each source category. The fingerprint is computed from scheduling/evidence metadata, not full study content. Known content-bearing fields (question/card text, answers, mark schemes, notes, contact details, secrets, event histories and other private text) are omitted. Special projections retain only the fields that the relevant policy actually reads.
+A saved plan revision stores one compact fingerprint for each source category. The fingerprint is computed from scheduling/evidence metadata, not full study content. The current source-fingerprint contract is version 6. When the Scheduler encounters an older fingerprint version, it queues one policy-upgrade replan reason instead of throwing and leaving the old plan permanently incomparable. Known content-bearing fields (question/card text, answers, mark schemes, notes, contact details, secrets, event histories and other private text) are omitted. Special projections retain only the fields that the relevant policy actually reads.
 
 When the Scheduler reloads, it rebuilds the current fingerprint and compares it with the latest saved revision for the selected subject. A changed category produces a human-readable reason. The event itself is only a hint: the canonical records are reloaded and compared before the plan is declared stale. This prevents cosmetic database writes from automatically forcing a replan.
 
