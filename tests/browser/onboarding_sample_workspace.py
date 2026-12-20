@@ -429,6 +429,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           };
         }"""
     )
+    # A concurrent legitimate sync may drain this queue; diagnostics below distinguish that from lost/cross-workspace data.
     real_outbox_after_sample_entry = await read_store(page, real_database, "syncOutbox")
     assert sample_activation["demoActive"] and sample_activation["isolated"], sample_activation
     assert real_outbox_after_sample_entry == real_outbox_before_sample, {
