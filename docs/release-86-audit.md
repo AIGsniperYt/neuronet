@@ -1615,3 +1615,10 @@ This is a confirmed product/documentation boundary: current explainability is fa
 ### Availability/DST semantics clarified
 
 The availability explanation now distinguishes weekly windows from confirmed fixed events. A nonexistent or unresolved ambiguous weekly window is excluded while other valid windows may still be used. A repeated local time requires explicit `earlier`/`later` disambiguation. A confirmed fixed event whose local time cannot be resolved blocks all free intervals for that day, because it could overlap any permitted window. This is more precise than the earlier shorthand that any ambiguous/nonexistent constraint stops planning.
+
+
+## Caller audit — legacy across-horizon placement export (20 December 2026)
+
+The exported `placeSchedulerSessionsAcrossHorizon` in `schedulerSessionPlacementPolicy.js` has no caller in the live Scheduler path. `schedulerTool.js` imports only `placeSchedulerSessionsInAvailability`; `schedulerHorizonPlanningPolicy.js`, `mixedLearningSessionPolicy.js` and `examData/scheduler.js` do not reference the legacy export. A source scan found no reference outside its own module across 80 of 85 source JavaScript/ES-module files. The remaining five files were not fetched because the GitHub tool-call limit was reached, so the check is not exhaustive. The dedicated policy test still exercises the export.
+
+The legacy function places today's sessions across later dates using today's capacity as a provisional future-day ceiling. The live architecture rebuilds each future day independently from that date's own availability, workload and eligible candidates. This is strong evidence of a superseded model, but **no deletion has been made**: finish the five-file caller scan first, then remove the legacy export and its tests together only if no production caller exists.
