@@ -61,6 +61,7 @@ import { run as runMemoryCandidatePolicy } from "./memoryCandidatePolicy.mjs";
 import { run as runMixedLearningSessionPolicy } from "./mixedLearningSessionPolicy.mjs";
 import { run as runLearningSessionLifecycle } from "./learningSessionLifecycle.mjs";
 import { run as runSchedulerSourceAdapter } from "./schedulerSourceAdapter.mjs";
+import { run as runSchedulerHistoricalCapacityPolicy } from "./schedulerHistoricalCapacityPolicy.mjs";
 import { run as runLearningAllocationSimulation } from "./learningAllocationSimulation.mjs";
 import { run as runRetentionCalibrationPolicy } from "./retentionCalibrationPolicy.mjs";
 import { run as runRetentionPredictionModel } from "./retentionPredictionModel.mjs";
@@ -142,6 +143,7 @@ async function main() {
     { name: "mixedLearningSessionPolicy", fn: runMixedLearningSessionPolicy },
     { name: "learningSessionLifecycle", fn: runLearningSessionLifecycle },
     { name: "schedulerSourceAdapter", fn: runSchedulerSourceAdapter },
+    { name: "schedulerHistoricalCapacityPolicy", fn: runSchedulerHistoricalCapacityPolicy },
     { name: "learningAllocationSimulation", fn: runLearningAllocationSimulation },
     { name: "retentionCalibrationPolicy", fn: runRetentionCalibrationPolicy },
     { name: "retentionPredictionModel", fn: runRetentionPredictionModel },
