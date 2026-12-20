@@ -936,3 +936,14 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - The full frontend run on code commit `a8b1148a22c2b614473661bf23a42d077c19cfbd` has passed syntax, model/schema, IndexedDB recovery, structured marking, account lifecycle, onboarding/sample isolation, system messages, Tracker analytics, Error Log, Topic revision, Todo checklist timing and Scheduler revision-history browser scenarios. The evidence-triggered Scheduler replanning scenario (including the new deleted-analysis target case) is currently running; Todo/commitment lifecycle and source-watermark browser scenarios remain queued.
 - The onboarding isolation test now passes with the initial-sync readiness wait and backend acknowledgement assertion; the account lifecycle test also passed on this run with the original readiness timeout.
 
+
+
+## Batch AV — prevent user data from taking the pristine-demo deletion shortcut (2026-12-20)
+
+- Audited the complete destructive path behind `deleteAllData()`. The prior `isOnDemoData()` check compared exact nodes/quotes/cues, card IDs, assessments and Error Log count only. It ignored the shipped demo's existing Task collection and user-owned data in Topics/revision events, commitments, journals, profiles, learning evidence, Exam Questions/attempts/marking revisions, LearningSessions and Scheduler plan revisions. Editing a demo Task or adding one of those records could therefore still classify the workspace as "pristine demo" and bypass the full danger-zone confirmation/backup flow before `wipeDatabase()` erased everything.
+- Replaced the narrow positional check with a pure `isPristineDemoDataset(current, demo)` guard. It compares all shipped/user-owned collections as stable, order-independent record sets; collections absent from the shipped dataset must remain empty. Subject, deck, heap and Task edits are now detected as well.
+- Preserved the intentional exception for studying shipped demo cards: known SRS metadata and card `updatedAt` may change without blocking the easy path, but card content, links, tags, identity or count changes make the workspace non-pristine.
+- `deleteAllData()` now loads every relevant collection before deciding which confirmation flow to show. The actual wipe remains unchanged and still clears all stores.
+- Added `tests/demoDataGuard.mjs` and registered it in `tests/run.mjs`. Coverage includes pristine data, SRS-only changes, edited card content/links, Task edits/additions and an added record in every other protected collection.
+- This is a data-loss prevention fix, not a cosmetic prompt change. A false negative merely shows the safer full confirmation path; a false positive could have erased learner records without the expected warning.
+- Changed files: `src/demoDataGuard.js`, `tests/demoDataGuard.mjs`, `src/main.js`, `tests/run.mjs`. Exact-head CI pending.
