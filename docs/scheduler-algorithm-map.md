@@ -317,6 +317,23 @@ compare those two dates
 
 The Scheduler passes its configured time zone into both today's and future-day workload planning. Other callers can omit the option and retain their existing local-time behaviour.
 
+## Important correction: an Exam Question obligation belongs to a question version
+
+An unfinished Exam Question is carried forward from a particular piece of work. NeuroNet records the question's content version on each attempt. A perfect result on an older version should not silently resolve an obligation when the question has since changed.
+
+The rule is:
+
+```text
+when checking whether a later Exam attempt resolved an obligation:
+  require the same question ID
+  require the attempt to be after the obligation was created
+  if the question still exists:
+    require the attempt's content version to match the current question version
+  then apply the existing full-marks and confidence requirements
+```
+
+The Scheduler now checks the current question version before counting a later attempt as proof that the obligation is resolved. This prevents an old full-mark result from hiding work on changed question content.
+
 ## Important unresolved issue: saving a plan can stop halfway
 
 A plan revision and its Learning Sessions are currently saved in separate steps:
