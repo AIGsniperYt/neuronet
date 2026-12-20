@@ -286,6 +286,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     .map((part) => part.trim())
     .filter(Boolean);
 
+  // ---------------------------------------------------------------------------
+  // Filter controls: read and render the subject, Topic and specification choices.
+  // ---------------------------------------------------------------------------
   function selectedFilterValues(container) {
     return Array.from(container?.querySelectorAll('input[type="checkbox"]:checked') || [])
       .map((input) => String(input.value || "").trim())
@@ -323,6 +326,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     : [];
 
   const weekdayLabels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  // ---------------------------------------------------------------------------
+  // Availability settings: learner-declared study windows and fixed events.
+  // ---------------------------------------------------------------------------
   function defaultSchedulerAvailability() {
     let timeZone = "UTC";
     try {
@@ -449,6 +455,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     await persistSchedulerAvailability(next, "Scheduler time constraint removed.");
   }
 
+  // ---------------------------------------------------------------------------
+  // Replanning: notice meaningful changes to the inputs of a saved plan.
+  // ---------------------------------------------------------------------------
   function renderReplanNotice() {
     const reasons = [...new Set((state.pendingReplanTriggers || [])
       .map((trigger) => String(trigger.reason || "").trim())
@@ -571,6 +580,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Shared display helpers and responses to Todo suggestions.
+  // ---------------------------------------------------------------------------
   function setStatus(message, isError = false) {
     if (!el.status) return;
     if (statusClearTimer) clearTimeout(statusClearTimer);
@@ -622,6 +634,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return saved;
   }
 
+  // ---------------------------------------------------------------------------
+  // Topic, subject and Assessment controls.
+  // ---------------------------------------------------------------------------
   function localClockLabel(timestamp, timeZone) {
     return new Intl.DateTimeFormat("en-GB", {
       timeZone,
@@ -1041,6 +1056,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   }
 
 
+  // ---------------------------------------------------------------------------
+  // Source records: decide what belongs in this subject's planning history.
+  // ---------------------------------------------------------------------------
   function sourceBelongsToSubject(record, subject) {
     if (!record || typeof record !== "object") return true;
     const subjectIds = [
@@ -1187,6 +1205,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Replanning: compare current inputs with the saved revision's input record.
+  // ---------------------------------------------------------------------------
   function queueSchedulerReplanTrigger(trigger) {
     if (!trigger || state.disposed) return;
     const existing = (state.pendingReplanTriggers || []).find((item) =>
@@ -1283,6 +1304,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderReplanNotice();
   }
 
+  // ---------------------------------------------------------------------------
+  // Session lookup and explanations of saved planning decisions.
+  // ---------------------------------------------------------------------------
   function sessionFor(id) {
     return state.sessions.find((session) => session.id === id) || null;
   }
@@ -1334,6 +1358,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return (subject ? subject + " · " : "") + "Micro-session" + index;
   }
 
+  // ---------------------------------------------------------------------------
+  // Saved plan explanations: decision traces, revision changes and summaries.
+  // ---------------------------------------------------------------------------
   function renderDecisionTrace(item) {
     const reasons = Array.isArray(item?.priorityReasons) ? item.priorityReasons :
       Array.isArray(item?.reasons) ? item.reasons : [];
@@ -1539,6 +1566,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return node ? String(node.title || node.analysis || "Analysis item").replace(/\\s+/g, " ").slice(0, 115) : "Analysis item";
   }
 
+  // ---------------------------------------------------------------------------
+  // Plan display: saved sessions, calendar, agenda and selected work.
+  // ---------------------------------------------------------------------------
   function renderSavedSessions() {
     if (!el.saved) return;
     // Sessions created by the current plan already appear in Prepared
@@ -2179,6 +2209,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     el.planList.innerHTML = blocks.join("") || '<div class="scheduler-empty">No activities were eligible for this plan. Check the selected subject, due work and question scope.</div>';
   }
 
+  // ---------------------------------------------------------------------------
+  // Session display: show evidence and retention history for each activity.
+  // ---------------------------------------------------------------------------
   function evidenceFor(item, session) {
     if (item.activity === "topic") return [];
     const source = item.activity === "exam-question"
@@ -2402,6 +2435,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           "</section>");
   }
 
+  // ---------------------------------------------------------------------------
+  // Carried-forward work: keep unfinished items until later evidence resolves them.
+  // ---------------------------------------------------------------------------
   function scopeContainsQuestion(question, scope) {
     if (!question || question.status === "archived") return false;
     const context = question.context || {};
@@ -2684,6 +2720,11 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       .map(([, sample]) => sample);
   }
 
+  // ---------------------------------------------------------------------------
+  // Plan construction: coordinate inputs, workload, Topic work, time placement,
+  // future dates, revision history and saved Learning Sessions.
+  // Detailed stages are documented in docs/scheduler-algorithm-map.md.
+  // ---------------------------------------------------------------------------
   async function buildPlan({ replanTriggers = [] } = {}) {
     const subject = subjectFor(el.subject?.value || state.selectedSubjectId);
     if (!subject) throw new Error("Choose a subject before preparing sessions.");
@@ -3751,6 +3792,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       : "No timed sessions were created. Unestimated work and deferrals remain visible." );
   }
 
+  // ---------------------------------------------------------------------------
+  // Planning support: estimate Exam Question durations and export explanations.
+  // ---------------------------------------------------------------------------
   function questionDurationEstimates(subjectId) {
     const allSamples = state.questionAttempts
       .map((attempt) => attempt.timing?.answeringTimeMs)
@@ -3853,6 +3897,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       (sessions.length === 1 ? "." : "s."));
   }
 
+  // ---------------------------------------------------------------------------
+  // Session runner: refresh saved evidence, open activities and record outcomes.
+  // ---------------------------------------------------------------------------
   async function refreshEvidenceAndSessions() {
     const [sessions, memoryEvidence, questionAttempts] = await Promise.all([
       getAllLearningSessions(),
