@@ -297,6 +297,11 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
             return originalRemove.call(this, key);
           };
           Storage.prototype.removeItem = removeWrapped;
+          window.__neuronetTestHooks = {
+            onWorkspaceWipe(detail) {
+              sessionStorage.setItem("__browser_test_workspace_wipe", JSON.stringify(detail));
+            }
+          };
           return store.clearData === wrapped &&
             Storage.prototype.removeItem === removeWrapped;
         }"""
@@ -325,9 +330,16 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
           persistedHistory: localStorage.getItem("nn-timer-history-v1"),
           persistedState: localStorage.getItem("nn-timer-v1"),
           clearCalled: sessionStorage.getItem("__browser_test_timer_clear_called"),
-          removeCalled: sessionStorage.getItem("__browser_test_timer_history_remove_called")
+          removeCalled: sessionStorage.getItem("__browser_test_timer_history_remove_called"),
+          workspaceWipe: sessionStorage.getItem("__browser_test_workspace_wipe")
         })"""
     )
+    assert cleared_timer["workspaceWipe"], cleared_timer
+    assert json.loads(cleared_timer["workspaceWipe"]) == {
+        "clearDeviceTimerData": True,
+        "timerStoreMatchesGlobal": True,
+        "hasClearMethod": True,
+    }, cleared_timer
     assert cleared_timer["clearCalled"] == "yes", cleared_timer
     assert cleared_timer["removeCalled"] == "yes", cleared_timer
     assert cleared_timer["history"] == {"days": {}}, cleared_timer
