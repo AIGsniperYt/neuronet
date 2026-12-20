@@ -1594,7 +1594,7 @@ The test now waits for both the Exam Question stores and the Timer history to be
 
 ## Current Scheduler audit checkpoint (20 December 2026)
 
-- Latest code/test head assessed in this checkpoint: `0e266ed1520c131b43a79eddbba1a7ef7a4d0b3e`; base: `66ab002518c860030c2d9e9a24af410cf19374e6`. The later commits in this checkpoint update audit documentation only.
+- Latest code/test head assessed in this checkpoint: `89e249e3ce5a5784b34408fee70fb0c152b2e949`; base: `66ab002518c860030c2d9e9a24af410cf19374e6`. The later commits in this checkpoint update audit documentation only.
 - The mistaken unslotted Topic persistence change was reverted in `a25e4cddc13b0c48aa3513ea12948536b1357a5b`. Current code preserves the existing acceptance contract: Memory/Exam may be unslotted; Topic sessions require a real permitted placement. The proven-dead across-horizon placement export and its obsolete tests were removed in `995975b79e2acae9572d009bd8510a8fc32d773a` and `ab0e88eaf9ec351206584e9e5b72c280a99a1508`.
 - The mixed-plan account-lifecycle fixture now selects only its own Memory/Exam items and no longer assumes a fixed session count. The latest observed frontend run at `d811b18` passed that browser test.
 - The onboarding delete-all test now waits for both IndexedDB and Timer history to clear. This correction is not yet executed in a new workflow.
