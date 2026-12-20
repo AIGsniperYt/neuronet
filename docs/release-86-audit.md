@@ -1404,3 +1404,41 @@ At audit head `c05bc9d8a5f9a673a190ce53056e2f37c720916c` (20 December 2026):
 - This is a distinct current blocker from the earlier onboarding/sample-workspace failure recorded in the PR body. Do not describe the current frontend workflow as green. The next step is to inspect the runner resume/render transition and test wait condition, then rerun the exact head.
 
 **Verification boundary:** policy source tracing and documentation are complete for this slice; the broader Scheduler audit is not complete. No production code was changed in this slice.
+
+
+## Scheduler audit continuation — availability and runner verification (20 December 2026)
+
+**Source review:** `schedulerAvailabilityPolicy.js`, `schedulerSessionPlacementPolicy.js`, `schedulerHorizonPlanningPolicy.js`, their focused test files, and the live imports/call sites in `schedulerTool.js`.
+
+### Confirmed behaviour documented
+
+- Weekly availability is a permitted-time declaration; only learner-entered, confirmed fixed events are hard blocks.
+- Wall-clock resolution uses the configured IANA zone. DST gaps are excluded; repeated times require explicit earlier/later selection.
+- Overlapping windows and blocks are unioned before subtraction. Unresolved confirmed fixed events fail closed for the date.
+- Placement schedules whole sessions only, never splits them, clips elapsed time for today's plan and preserves deferrals with reasons.
+- Future dates are independently replanned with their own workload/capacity, and successfully placed item IDs are reserved across the horizon. Unplaceable items remain eligible later.
+- The live Scheduler uses the single-day placement function plus `buildSchedulerHorizonDayPlans`; it does not use the older `placeSchedulerSessionsAcrossHorizon` export. The latter is currently absent from `schedulerTool.js` imports/calls and appears to be a superseded parallel path. A repository-wide caller audit is still required before removing it and its tests.
+
+### Current frontend failure: root cause and repair
+
+The exact-head failure on `c05bc9d8a5f9a673a190ce53056e2f37c720916c` was not evidence that the mixed planner failed to save candidates. The browser log showed:
+- the mixed preview contained the expected Memory Card and Exam Question;
+- both activity kinds were present in saved ready Learning Sessions;
+- the test then clicked `open-activity` before the selected session's runner UI had rendered.
+
+The test waited only for `#schedulerRunnerPanel` to become visible. That panel can remain visible from a previously selected session while `selectSession` asynchronously starts the new session, reloads storage and renders the new runner. The wait therefore did not prove that the requested session had actually appeared.
+
+**Repair committed:**
+- `schedulerTool.js` now places the selected session ID on the runner header as `data-session-id`, a stable identity marker for the displayed session.
+- `tests/browser/account_lifecycle.py` waits for the header carrying the exact session ID before interacting with its activity control.
+
+This is a small production DOM identity attribute plus a test synchronisation correction. It does not alter planning, session ordering or learning policy.
+
+### Exact-head verification status
+
+- The correction is committed on PR #87; latest known head at this note: `309939afcfb0c8e85796d100d6b325e86f9749d1`.
+- A workflow lookup for that exact commit returned no runs. The current-head frontend workflow is therefore **not verified**; do not infer success from the previous commit or from the focused test source.
+- The earlier exact-head run had Qt desktop build and Qt Linux package PASS, but frontend FAIL; those successful package results belong to the earlier head only.
+- The Scheduler-focused browser suites were skipped after the account-lifecycle failure. The focused pure-policy tests were inspected but not executed in this environment.
+
+**Next:** continue with the source-watermark/replan-trigger system and session lifecycle/persistence. Then complete the repository-wide caller check for the older across-horizon placement export and reconcile the PR description's verification section against the actual current head.
