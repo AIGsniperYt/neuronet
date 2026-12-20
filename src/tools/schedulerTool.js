@@ -3014,8 +3014,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           examEvidence: state.questionAttempts,
           todayDateKey: day.dateKey
         }) : [];
+        // The entered minute value is explicitly today's availability. Future
+        // dates use their own declared availability and independently computed
+        // workload target; today's value must not cap another day's Topic work.
+        const dayTopicWorkloadTargetMs = Number.isFinite(Number(dayPlan.selectedWorkloadTargetMs))
+          ? Number(dayPlan.selectedWorkloadTargetMs)
+          : Number.isFinite(Number(dayPlan.dailyStudyBudgetMs))
+            ? Number(dayPlan.dailyStudyBudgetMs)
+            : dayAvailableMs;
         const dayTopicBudgetMs = Math.max(0,
-          Math.min(dayAvailableMs, availableMinutes * 60000, Number(dayPlan.selectedWorkloadTargetMs || dayPlan.dailyStudyBudgetMs || availableMinutes * 60000)) -
+          Math.min(dayAvailableMs, dayTopicWorkloadTargetMs) -
           Math.max(0, Number(dayPlan.estimatedStudyMs) || 0)
         );
         const dayTopicSessionPlan = buildTopicStudySessions({
