@@ -382,13 +382,18 @@ export async function run() {
     assert.deepEqual(compareSchedulerSourceWatermarks(before, after), []);
   });
 
-  check("snapshots must match subject and supported policy version", () => {
+  check("snapshots must match subject and unsupported current versions fail closed", () => {
     const first = createSchedulerSourceWatermarks({ subjectId: "biology" });
     const other = createSchedulerSourceWatermarks({ subjectId: "chemistry" });
     assert.throws(() => compareSchedulerSourceWatermarks(first, other), /same subject/);
-    assert.throws(() => compareSchedulerSourceWatermarks(
+    assert.deepEqual(compareSchedulerSourceWatermarks(
       { ...first, policyVersion: 99 }, first
-    ), /incompatible/);
+    ), [
+      { store: "schedulerPolicy", previousRecordCount: 1, currentRecordCount: 1 }
+    ]);
+    assert.throws(() => compareSchedulerSourceWatermarks(
+      first, { ...first, policyVersion: 99 }
+    ), /current Scheduler source-watermark policy version is unsupported/);
   });
 
   check("malformed inputs fail closed", () => {
