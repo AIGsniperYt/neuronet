@@ -1281,7 +1281,7 @@ The exported `placeSchedulerSessionsAcrossHorizon` function was removed from `sc
 
 **Evidence:**
 - All 85 first-party `src/tools/**/*.js` / `.mjs` modules and all 18 first-party root `src/**/*.js` modules were searched. The ten remaining `src` files are vendored third-party libraries and were excluded.
-- All 112 JavaScript/ES-module/Python test files were searched. The only external reference was in `tests/schedulerSessionPlacementPolicy.mjs`, where it was tested directly.
+- All 112 JavaScript/ES-module/Python test files and all eight JavaScript/Python code files outside `src/` and `tests/` were searched. The only external reference was in `tests/schedulerSessionPlacementPolicy.mjs`, where it was tested directly.
 - The live `schedulerTool.js` imports only `placeSchedulerSessionsInAvailability`. `schedulerHorizonPlanningPolicy.js` independently builds each future date; the mixed planner and Exam data scheduler do not call the old export.
 
 The removed function tried to place today's selected sessions across later days using today's daily capacity as a provisional future-day ceiling. The live horizon planner instead rebuilds each future date from that date's own availability, candidate eligibility, workload and reservations. The old function represented a superseded planning model, not current Scheduler behaviour.
