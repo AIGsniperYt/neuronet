@@ -1703,3 +1703,6 @@ At code/test head `e229b23e48bbeef4d4c107e69622cd302e433d79`, the frontend workf
 The earlier steps in the same workflow also passed structured mark-scheme criteria and account lifecycle. The workflow then stopped in the unrelated onboarding/full-delete scenario. Subsequent commits have only added diagnostics and documentation around that remaining deletion failure; the Scheduler production logic and acceptance scenarios have not changed since this successful Scheduler sequence.
 
 **Scheduler audit status:** source/specification trace and focused browser acceptance are complete. Remaining PR verification is for the wider frontend suite and full-delete path, not an unresolved Scheduler acceptance failure.
+
+
+The latest diagnostic run narrows this further: `wipeDatabase` is entered with `clearDeviceTimerData: true`, and its lexical Timer store is the same object as `window.__neuronetTimerStore`. The Timer clear call is nevertheless not reached. This rules out a wrong flag and a split Timer-store instance. A new step-by-step trace records the last successful IndexedDB/local-data clear and the exact failing operation before the Timer stage.
