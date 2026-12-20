@@ -203,7 +203,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/schedulerSourceAdapter.js` | added | 343 | 0 | available | **FIX / KEEP** — live normalisation of Todo, commitment, timer and mind-map source signals into Scheduler candidates; now uses canonical date-only validation rather than a local Date round-trip that rejected early ISO years. Distinct from source-watermark materiality. |
 | `src/tools/schedulerSourceWatermarkPolicy.js` | added | 342 | 0 | available | **KEEP** — live per-source watermarks and materiality comparison prevent unrelated/no-op changes from causing replans; tested independently and consumed by horizon manifests. |
 | `src/tools/schedulerTodoFinishPolicy.js` | added | 182 | 0 | available | **FIX / KEEP** — live post-session Todo finish suggestions and response suppression; now uses ISO UTC day arithmetic rather than `Date.UTC`'s 0–99 year remapping. Does not convert obligations into timed blocks. |
-| `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; latest upstream Scheduler changes preserved. |
+| `src/tools/schedulerTool.js` | added | 4320 | 0 | omitted | **SIMPLIFY / FIX** — removed 37-line shadowed duplicate `questionDurationEstimates()` declaration; removed both explicit retention-risk weight 15 overrides so provisional predictor evidence no longer affects live candidate ranking. Latest upstream Scheduler changes preserved. |
 | `src/tools/sessionProgressPolicy.js` | added | 37 | 0 | available | **KEEP** — Memory tool uses it to distinguish first-pass completion, queued-entry exhaustion and in-flight current-card work; seven focused tests. |
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | **INVESTIGATE — NOT WIRED** — finite repair-sweep policy matches the requested “retry only missed/uncertain items” intent and has focused tests, but no production caller exists in Memory or Scheduler. Do not claim the repair sweep is delivered; decide whether to retain as groundwork or integrate in a later bounded feature. |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | **KEEP** — canonical embedded checklist and learner-validated work-interval state machine; provisional elapsed time is not treated as effort evidence until confirmed/adjusted. `tasksTool` and DB normalisation/append-only validation call it directly. |
@@ -863,5 +863,15 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Added tests for 0099-12-31 in availability wall-clock resolution (UTC), Todo source due-date projection across 0100-01-01, and recent-response fairness age across the 0099→0100 boundary.
 - This is a consistent correctness fix across date-only Scheduler inputs; the separate time-zone conversion still owns IANA/DST semantics.
 - Changed files: `src/tools/schedulerAvailabilityPolicy.js`, `tests/schedulerAvailabilityPolicy.mjs`, `src/tools/schedulerSourceAdapter.js`, `tests/schedulerSourceAdapter.mjs`, `src/tools/schedulerTodoFinishPolicy.js`, `tests/schedulerTodoFinishPolicy.mjs`.
+- Exact-head CI pending.
+
+
+
+## Batch AQ — verify workload-envelope and Scheduler composition contracts (2026-12-20)
+
+- Traced `dailyWorkloadEnvelopePolicy.js` through `mixedLearningSessionPolicy.js`: it is the live owner of recommended target, essential floor and optional stretch bands. It does not manufacture extra demand, does not treat unestimated items as zero-minute tasks, respects hard reported availability, and only exposes stretch when history/readiness/useful-demand/availability gates pass. The 20-case suite covers the boundary conditions; no duplicate envelope logic was found in the caller.
+- Rechecked the Scheduler composition boundary after Batch AN/AO: `mixedLearningSessionPolicy.js` keeps retention-risk weighting at zero by default; `schedulerTool.js` no longer passes a non-zero override in either the primary-day or per-day planning path. The policy version and forecast evidence remain available for decision provenance, but the provisional predictor cannot alter candidate ranking.
+- The availability/source-adapter/Todo-finish date fixes in Batch AP are isolated to validation and ordinal arithmetic. The tests retain the existing DST, learner-confirmed hard-block, source-ownership, response-suppression and fairness semantics.
+- No further source changes were made in this batch. The daily envelope and the Scheduler orchestration/policy modules have separate responsibilities and are not redundant.
 - Exact-head CI pending.
 
