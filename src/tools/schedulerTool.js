@@ -260,6 +260,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     schedulerAvailability: null,
     selectedSubjectId: String(context.subjectId || ""),
     currentSessionId: null,
+    contextSessionApplied: false,
     latestPlan: null,
     pendingReplanTriggers: [],
     pendingSourceChangeEvents: [],
@@ -984,9 +985,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     state.memoryEvidence = memoryEvidence || [];
     state.assessments = assessments || [];
     state.sessions = sessions || [];
-    if (context.sessionId && state.sessions.some((session) =>
+    if (!state.contextSessionApplied && context.sessionId && state.sessions.some((session) =>
       String(session.id) === String(context.sessionId))) {
       state.currentSessionId = String(context.sessionId);
+      state.contextSessionApplied = true;
     }
     state.planRevisions = planRevisions || [];
     state.learnerProfile = learnerProfile || null;
@@ -4082,6 +4084,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         // A learner's explicit choice must win over the context session that
         // is automatically restored when this tool finishes loading.
         explicitSessionSelectionRequested = true;
+        state.contextSessionApplied = true;
         await selectSession(button.dataset.sessionId, { start: action === "resume" });
       }
       if (action === "close-runner") {
@@ -4315,6 +4318,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
   try {
     await loadData();
     if (context.sessionId && !explicitSessionSelectionRequested) {
+      state.contextSessionApplied = true;
       await selectSession(context.sessionId);
     } else if (!context.sessionId) {
       const resumable = state.sessions.find((session) => ["active", "paused"].includes(session.status));
