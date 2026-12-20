@@ -275,6 +275,33 @@ export async function run() {
     assert.equal(returnDay.selectedCount, 1);
   });
 
+  check("recent response fairness counts days correctly across the 0099-to-0100 boundary", () => {
+    const result = buildSchedulerTodoFinishSuggestions({
+      tasks: [
+        ...historyTasks(),
+        candidateTask("early-boundary", {
+          dueDate: "0100-01-03",
+          schedulerSuggestionEvents: [{
+            id: "early-response",
+            type: "dismissed",
+            at: 1,
+            localDate: "0099-12-31",
+            planId: "prior-plan",
+            policyVersion: 1,
+            suggestedDurationMs: minute(20),
+            deferredUntil: null,
+            completedChildIds: []
+          }]
+        })
+      ],
+      sourceTaskIds: ["early-boundary"],
+      residualWorkloadMs: minute(25),
+      todayKey: "0100-01-02",
+      now
+    });
+    assert.equal(result.suggestions[0].recentResponseCount, 1);
+  });
+
   check("equally urgent and important finishes favour tasks with fewer recent responses", () => {
     const repeatedResponses = [
       ["2026-12-10", "repeat-1"],
