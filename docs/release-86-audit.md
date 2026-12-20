@@ -1659,3 +1659,18 @@ The old `timerStore.clearData()` reset in-memory history and used the general be
 ## Source-watermark self-write handling verified (20 December 2026)
 
 The revision's source watermark is captured before the revision/session writes, but `buildSchedulerSourceWatermarkSnapshot` receives `plannedSessionEntries` and creates synthetic ready/first-pass session projections. These are fingerprinted alongside existing sessions so the newly saved sessions do not immediately make their own revision stale on the next reload. The same call receives the exact Card-pace history snapshot used by planning, avoiding a mismatch between the estimate and its recorded source fingerprint.
+
+
+## Scheduler watermark acceptance: stale Timer-history expectation corrected (20 December 2026)
+
+The reordered browser workflow reached the Scheduler suites. The following passed on the run before the watermark test stopped it:
+- Topic revision workflow, including unknown availability and later valid placement.
+- Scheduler revision history.
+- Evidence-triggered replanning.
+- Todo and recurring-commitment lifecycle replanning.
+
+The remaining failure was in `scheduler_source_watermark.py`, not the live Scheduler: the test expected a Timer-history change to create a new revision and a visible replan notice. The current implementation deliberately excludes Timer history from the 19 scheduling-source watermarks. Timer history is secondary context only; `handleSchedulerTimerChange` refreshes that in-memory context without changing candidate ranking, workload or placement and without staling a plan. This is also documented in the Scheduler module map and the source comment.
+
+**Test correction:** the browser scenario now asserts that Timer history is absent from the watermark-store list, that a cross-tab Timer update refreshes the Timer snapshot, and that the revision count and replan notice remain unchanged. All later expected revision counts have been reduced by one because the intentionally unnecessary Timer-triggered revision is no longer created. This preserves the intended distinction between scheduling inputs and contextual information.
+
+**Verification:** the corrected Scheduler watermark browser scenario has not yet completed on the exact current head.
