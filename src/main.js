@@ -1891,7 +1891,7 @@ async function importDemoData() {
 
 async function deleteAllData() {
   const [
-    nodes, quotes, cues, tags, cards, heaps, decks, subjects, topics, topicRevisionEvents,
+    nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents,
     tasks, commitments, journals, learnerProfiles, learningEvidence,
     examQuestions, examQuestionAttempts, examQuestionMarkingRevisions,
     learningSessions, schedulerPlanRevisions, assessments, errorLogEntries
@@ -1899,7 +1899,6 @@ async function deleteAllData() {
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
-    getAllTags(),
     getAllCards(),
     getAllHeaps(),
     getAllDecks(),
@@ -1920,7 +1919,7 @@ async function deleteAllData() {
     getAllErrorLogEntries()
   ]);
   const isDemo = await isOnDemoData({
-    nodes, quotes, cues, tags, cards, heaps, decks, subjects, topics, topicRevisionEvents,
+    nodes, quotes, cues, cards, heaps, decks, subjects, topics, topicRevisionEvents,
     tasks, commitments, journals, learnerProfiles, learningEvidence,
     examQuestions, examQuestionAttempts, examQuestionMarkingRevisions,
     learningSessions, schedulerPlanRevisions, assessments, errorLogEntries
