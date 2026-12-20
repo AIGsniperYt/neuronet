@@ -914,6 +914,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (typeof saveAssessmentRecord !== "function") throw new Error("Assessment storage is unavailable.");
     const previous = state.assessments.find((record) => record.id === state.editingAssessmentId) || null;
     const id = previous?.id || "assessment-" + crypto.randomUUID();
+    // Stage 2 — establish today's local date, the planning horizon and saved reservations.
     const now = Date.now();
     const topicIds = [...(el.assessmentTopics?.selectedOptions || [])]
       .map((option) => String(option.value || "").trim()).filter(Boolean);
@@ -2760,6 +2761,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       throw new Error("Recovery-break settings must be positive numbers.");
     }
 
+    // Stage 1 — load the due learning work and the learner's duration history.
     const [cards, analyses, profile, etaHistory] = await Promise.all([
       includeMemory ? getDueCardsForDeck(subject.key, { limit: 999 }) : Promise.resolve([]),
       includeMemory ? getDueAnalysisNodesForSubject(subject.key, { limit: 999 }) : Promise.resolve([]),
@@ -2817,6 +2819,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       );
     }
     const effectiveSessionTargetMs = Math.min(sessionMinutes * 60000, effectiveAvailableMs);
+    // Stage 3 — gather current Tasks, Commitments and source summaries for this subject.
     const sourceSnapshot = buildSchedulerSourceSnapshot({
       tasks: state.tasks,
       commitments: state.commitments,
@@ -2845,6 +2848,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ? estimateMemoryActivityDurations(state.memoryEvidence)
       : {};
     const historicalDailySamples = collectHistoricalDailySamples();
+    // Stage 4 — rank Memory and Exam work and calculate today's workload target.
     const plan = buildMixedLearningSessionPlan({
       memoryCandidates: includeMemory ? null : [],
       memoryCards: eligibleCards,
@@ -2887,6 +2891,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       now,
       timeZone: availabilitySnapshot.timeZone
     });
+    // Stage 5 — add Topic revision only after the main learning workload is known.
     const topicRecommendations = activityMode === "mixed" ? recommendTopicRevisions(state.topics, state.topicRevisionEvents, {
       now,
       limit: state.topics.length,
@@ -2921,6 +2926,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     plan.availabilitySnapshot = availabilitySnapshot;
     plan.reportedAvailableMs = reportedAvailableMs;
     plan.availabilityUsedMs = effectiveAvailableMs;
+    // Stage 6 — place today's sessions inside confirmed free time.
     const todayPlacement = placeSchedulerSessionsInAvailability({
       sessions: plan.sessions,
       availabilityDay: availabilitySnapshot.today,
@@ -2942,6 +2948,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       session.items.map((item) => String(item.id))
     );
 
+    // Stage 7 — prepare later dates from their own due work and availability.
     const subjectMemoryCards = includeMemory
       ? state.cards.filter((record) => String(record.deck || "") === subject.key &&
           !isReservedItem("memory:", record.id))
@@ -3106,6 +3113,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       })
     });
 
+    // Stage 8 — combine placed sessions, deferrals and unestimated work.
     const todayPlacementByIndex = new Map(
       todayPlacement.placements.map((slot) => [slot.sessionIndex, slot])
     );
@@ -3134,6 +3142,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       });
     }
 
+    // Stage 9 — remove anything already assigned from the visible deferred lists.
     const finalAssignedItemIds = new Set([...horizonPlan.assignedItemIds, ...todayAssignedItemIds]);
     const sessionDeferralRows = [
       ...todayPlacement.deferred.map((item) => {
@@ -3262,6 +3271,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       limit: 2
     });
 
+    // Stage 10 — capture the complete decision record before saving the revision.
     const planId = crypto.randomUUID();
     sessionSaveEntries.forEach((entry) => { entry.sessionId = crypto.randomUUID(); });
     plan.subjectId = subject.id;
@@ -3458,6 +3468,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             dailyWorkloadEnvelope: plan.workloadEnvelope?.policyVersion ?? null
           }
         });
+    // Stage 11 — save the revision record, then save its Learning Sessions.
     const previousSubjectRevision = latestSavedRevisionForSubject(subject);
     const revisionManifest = typeof saveSchedulerPlanRevision === "function"
       ? await saveSchedulerPlanRevision(revisionSeriesKey, buildRevisionManifest)
@@ -3770,6 +3781,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       saved.push(await saveLearningSession(session));
     }
 
+    // Stage 12 — refresh the view from the records that were actually saved.
     state.latestPlan = { ...plan, planId, planRevision: plan.planRevision, savedSessions: saved };
     renderReplanNotice();
     state.sessions = await getAllLearningSessions();
