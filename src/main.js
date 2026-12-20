@@ -1988,6 +1988,12 @@ async function isOnDemoData(current = {}) {
 }
 
 async function wipeDatabase({ clearDeviceTimerData = false } = {}) {
+  // Optional diagnostic hook used by the browser acceptance test only.
+  window.__neuronetTestHooks?.onWorkspaceWipe?.({
+    clearDeviceTimerData: Boolean(clearDeviceTimerData),
+    timerStoreMatchesGlobal: timerStore === window.__neuronetTimerStore,
+    hasClearMethod: typeof timerStore?.clearData === "function"
+  });
   await clearNodes();
   await clearQuotes();
   await clearCues();
