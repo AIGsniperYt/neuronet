@@ -2454,12 +2454,16 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     return true;
   }
 
-  function hasSuccessfulEvidenceAfter(obligation, activity, targetId) {
+  function hasSuccessfulEvidenceAfter(obligation, activity, targetId, currentQuestionVersion = null) {
     const createdAt = Math.max(0, Number(obligation.createdAt) || 0);
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
         if (String(attempt.target?.id || "") !== String(targetId) ||
             Number(attempt.occurredAt || 0) <= createdAt) return false;
+        // A perfect result on older wording cannot resolve an obligation for
+        // the current version of the question.
+        if (currentQuestionVersion != null &&
+            Math.max(1, Math.floor(Number(attempt.questionVersion) || 1)) !== currentQuestionVersion) return false;
         const outcome = attempt.outcome || {};
         const awarded = Number(outcome.awardedMarks);
         const available = Number(outcome.availableMarks);
@@ -2507,7 +2511,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           prefix === "memory" ? (obligation.activity || "memory") : null;
         if (!activity) continue;
 
-        if (hasSuccessfulEvidenceAfter(obligation, activity, targetId)) {
+        const obligationQuestion = activity === "exam-question"
+          ? state.questions.find((record) => record.id === targetId)
+          : null;
+        const currentQuestionVersion = obligationQuestion
+          ? Math.max(1, Math.floor(Number(obligationQuestion.contentVersion) || 1))
+          : null;
+        if (hasSuccessfulEvidenceAfter(
+          obligation,
+          activity,
+          targetId,
+          currentQuestionVersion
+        )) {
           countSatisfiedObligation(obligation, itemId);
           continue;
         }
@@ -2520,7 +2535,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
         if (activity === "exam-question") {
           if (!includeExam) continue;
-          const question = state.questions.find((record) => record.id === targetId);
+          const question = obligationQuestion;
           if (!scopeContainsQuestion(question, examScope)) {
             outOfScopeCount += 1;
             continue;
