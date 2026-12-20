@@ -1554,3 +1554,16 @@ The algorithm map now documents the exact Topic score (recency 0–30 or 4 if ne
 **Confirmed boundaries:** Topic revision is appended after Memory/Exam work and uses only residual daily workload. It does not compete in the shared percentile ranking, update Memory S/D/U, or claim mastery from activity evidence. The allocator excludes already assigned Topic IDs, never splits a Topic session, and reports unscheduled IDs.
 
 **Design questions recorded, not changed:** there is no same-day cooldown if weakness/priority/assessment still makes a just-revised Topic competitive; and Topic remains a residual-budget lane rather than a peer in the shared Memory/Exam selection. Both are product decisions, not obvious implementation defects.
+
+
+## Scheduler audit continuation — revision comparison and reservation semantics (20 December 2026)
+
+**Reviewed:** `schedulerRevisionDiffPolicy.js`, `schedulerRevisionReservationPolicy.js`, and their use in the saved-plan UI.
+
+The algorithm map now distinguishes the two policies:
+- Revision diff reports item membership and placement changes only. It does not compare score/factor/duration/decision-input deltas. “Retained” therefore means retained placement under that limited definition, not identical underlying decision evidence.
+- The scope summary currently names revision series, activity mode, Exam mode and horizon. Fine-grained Exam filters, readiness, capacity, availability and time-zone changes are not individually surfaced as scope flags.
+- Reservation is based on actual saved Learning Sessions: ready/active/paused reserve items; completed sessions reserve only inside the current horizon; stopped sessions release items because their unresolved Memory/Exam work is carried as obligations.
+- Reservation series are scoped by subject + activity mode + Exam mode. Cross-device revision-number collisions are surfaced as conflicts rather than resolved by overwriting immutable revisions.
+
+**Design question:** whether the revision diff should expose decision-input/score/duration changes and more granular scope changes. The current implementation's limited purpose is clear in its module contract; do not expand it into a full decision diff without defining the user-facing comparison contract first.
