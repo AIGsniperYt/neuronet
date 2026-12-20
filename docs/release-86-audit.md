@@ -1524,3 +1524,8 @@ The first-pass and repair controls previously had no in-flight guard. A rapid do
 - Exam partial marks alone do not automatically trigger a full-question repair; the learner must explicitly flag follow-up, while confidence/uncertainty can independently select it.
 - Memory obligations are retired by later `easy` evidence. Exam obligations require a perfect current-version attempt and confidence ≥0.7. Neither is a long-term mastery certificate.
 - The repair policy is used by Learning Sessions. It does not replace or directly mutate the live Memory SRS queue.
+
+
+### Source-fingerprint version compatibility
+
+The watermark contract changed when Memory profile inputs and local Card-pace history were added. The source policy is now version 6. Older saved revisions previously caused `compareSchedulerSourceWatermarks` to throw on a version mismatch, which would leave them uncheckable. Comparison now returns one explicit `schedulerPolicy` change so the old plan can be rebuilt once; the new revision then carries the current contract. A focused migration test and replan-reason test were added.
