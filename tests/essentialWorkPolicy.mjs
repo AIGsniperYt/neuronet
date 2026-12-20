@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   ESSENTIAL_WORK_POLICY_VERSION,
+  parseDateOnly,
   classifyEssentialWorkCandidate,
   classifyEssentialWorkCandidates
 } from "../src/tools/essentialWorkPolicy.js";
@@ -24,6 +25,14 @@ function check(name, fn) {
 }
 
 export async function run() {
+  check("date-only parser preserves early ISO years and rejects year zero/impossible dates", () => {
+    assert.equal(parseDateOnly("0001-01-01"), "0001-01-01");
+    assert.equal(parseDateOnly("0099-12-31"), "0099-12-31");
+    assert.equal(parseDateOnly("0100-01-01"), "0100-01-01");
+    assert.equal(parseDateOnly("0000-01-01"), null);
+    assert.equal(parseDateOnly("2026-02-30"), null);
+  });
+
   check("carried-forward obligations remain essential despite a discretionary override", () => {
     const result = classifyEssentialWorkCandidate({
       id: "unfinished",
