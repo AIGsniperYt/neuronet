@@ -467,6 +467,15 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         )
     ), "Sample Topic sessions were not placed into declared demo availability"
 
+    # The agenda becomes visible before the full save/reload cycle finishes.
+    # Wait for the build control to re-enable before switching subject; otherwise
+    # this test can click during the first asynchronous build and mistake a
+    # deliberately disabled button for a Scheduler defect.
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerBuild')?.disabled === false",
+        timeout=45_000,
+    )
+
     # Chemistry is independently selectable and produces its own Topic sessions.
     chemistry_id = await page.evaluate(
         """async () => (await (await import("/src/db.js")).getAllSubjects())
@@ -475,6 +484,14 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     await page.locator("#schedulerSubject").select_option(chemistry_id)
     assert await page.locator("#schedulerSubject").input_value() == chemistry_id
     await page.locator("#schedulerBuild").click()
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerBuild')?.disabled === true",
+        timeout=10_000,
+    )
+    await page.wait_for_function(
+        "() => document.querySelector('#schedulerBuild')?.disabled === false",
+        timeout=45_000,
+    )
     await page.wait_for_function(
         f"""async () => {{
           const db = await import("/src/db.js");
