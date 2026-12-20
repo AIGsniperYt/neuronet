@@ -276,8 +276,6 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
             newestId: newest?.id || null,
             newestTaskCount: newest?.sourceWatermarks?.sources
               ?.find((item) => item.store === "tasks")?.recordCount ?? null,
-            newestTimerFingerprint: newest?.sourceWatermarks?.sources
-              ?.find((item) => item.store === "timerHistory")?.fingerprint ?? null,
             newestReasons: (newest?.replanTriggers || []).map((item) => item.reason)
           };
         }""",
