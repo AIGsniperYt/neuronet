@@ -208,7 +208,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/sessionRepairPolicy.js` | added | 106 | 0 | available | PENDING |
 | `src/tools/taskChecklistModel.js` | added | 490 | 0 | available | PENDING |
 | `src/tools/taskEffortPolicy.js` | added | 308 | 0 | available | PENDING |
-| `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | PENDING |
+| `src/tools/taskSuggestionResponseModel.js` | added | 143 | 0 | available | **FIX / KEEP** — Scheduler uses append-only response history to suppress repeated Todo suggestions; now reuses the shared date-only parser and avoids `Date.UTC` remapping for years 0001–0099. |
 | `src/tools/tasksModel.js` | modified | 20 | 0 | available | PENDING |
 | `src/tools/tasksTool.js` | modified | 518 | 2 | available | PENDING |
 | `src/tools/todoEssentialWorkloadPolicy.js` | added | 91 | 0 | available | **KEEP / SIMPLIFY** — live Scheduler caller projects only qualifying open Todo obligations with unknown duration; reuses canonical date parser and keeps obligations out of timed sessions. |
@@ -766,4 +766,15 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 
 - Added concise comments at both policy boundaries to make the zero-weight default intentional: forecast-derived priority is experimental and stays disabled in live Scheduler plans until it beats simple baselines. This prevents a future maintainer from treating zero as an accidental omission.
 - The audit change therefore touches `memoryCandidatePolicy.js` and `mixedLearningSessionPolicy.js` for the opt-in boundary, in addition to removing the unused constant.
+
+
+
+## Batch AL — remove the remaining early-year bug in Task suggestion cooldowns (2026-12-20)
+
+- Cross-checked the Task suggestion response model after the shared date-parser consolidation and found one remaining copy of the same defect: `isValidTaskDateKey` used `new Date(year, month - 1, day)`, while `dateKeyDistance` used `Date.UTC(year, ...)`. Both remap years 0001–0099.
+- This affects persisted Scheduler response validation and opened/dismissed cooldown arithmetic. For example, a response dated 0099-12-31 could be misclassified when checking whether the two-/three-day cooldown has elapsed at the 0100 boundary.
+- Replaced the local validator with the shared `parseDateOnly` implementation. Replaced `Date.UTC` ordinal arithmetic with ISO UTC parsing of the already-validated date keys, including finite-result checks.
+- Added regression coverage for the 0099-12-31 → 0100-01-01 → 0100-01-02 cooldown boundary and rejection of an impossible 0099 leap date.
+- The Task suggestion model remains a distinct append-only response-history contract; only its date validation/arithmetic was consolidated. No schema or cooldown policy changed.
+- Changed files: `src/tools/taskSuggestionResponseModel.js`, `tests/taskSuggestionResponseModel.mjs`. Exact-head CI pending.
 
