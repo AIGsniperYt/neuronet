@@ -1622,6 +1622,7 @@ The availability explanation now distinguishes weekly windows from confirmed fix
 The caller search is now complete across first-party source and tests:
 - all 85 `src/tools/**/*.js` / `.mjs` modules were searched;
 - all 18 first-party root `src/**/*.js` modules were searched;
+- all eight JavaScript/Python code files outside `src/` and `tests/` were searched;
 - the ten remaining `src` files are vendored third-party libraries and were excluded;
 - all 112 JavaScript/ES-module/Python test files were searched.
 
