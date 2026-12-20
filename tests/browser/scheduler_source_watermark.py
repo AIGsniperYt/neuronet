@@ -312,12 +312,13 @@ async def test_offscreen_source_change_creates_append_only_replan(browser, base_
           const revisions = await db.getAllSchedulerPlanRevisions();
           return {
             revisionCount: revisions.length,
+            dateKey: new Date().toISOString().slice(0, 10),
             timerHistory: window.__neuronetTimerStore.getHistory()
           };
         }"""
     )
     assert timer_context["revisionCount"] == 3, timer_context
-    assert timer_context["timerHistory"]["days"], timer_context
+    assert timer_context["timerHistory"]["days"][timer_context["dateKey"]]["ms"] == 300000, timer_context
 
     # A profile write unrelated to availability must not prompt for a new plan.
     await page.evaluate(
