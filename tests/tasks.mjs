@@ -5,7 +5,9 @@ import {
   formatDueLabel,
   groupTasks,
   taskBucket,
-  toDateKey
+  toDateKey,
+  normalizeTaskImportance,
+  normalizeEssentialOverride
 } from "../src/tools/tasksModel.js";
 
 let passed = 0;
@@ -33,6 +35,24 @@ const tasks = [
   { id: "done-old", title: "Done old", dueDate: "2026-11-02", done: true, completedAt: 100, updatedAt: 100, subject: "Biology" },
   { id: "done-new", title: "Done new", dueDate: "2026-11-03", done: true, completedAt: 200, updatedAt: 200, subject: "Chemistry" }
 ];
+
+// ---- Explicit importance ---------------------------------------------------
+eq("blank importance remains unknown", normalizeTaskImportance(""), null);
+eq("null importance remains unknown", normalizeTaskImportance(null), null);
+eq("valid importance is retained", normalizeTaskImportance("5"), 5);
+eq("importance zero is rejected", normalizeTaskImportance(0), null);
+eq("out-of-range importance is rejected", normalizeTaskImportance(6), null);
+eq("fractional importance is rejected", normalizeTaskImportance(3.5), null);
+eq("non-numeric importance is rejected", normalizeTaskImportance("urgent"), null);
+eq("boolean values are not coerced into importance", normalizeTaskImportance(true), null);
+eq("padded numeric choice is normalised", normalizeTaskImportance(" 5 "), 5);
+eq("blank essential override stays automatic", normalizeEssentialOverride(""), null);
+eq("essential override is retained", normalizeEssentialOverride("essential"), "essential");
+eq("discretionary override is retained", normalizeEssentialOverride("discretionary"), "discretionary");
+eq("legacy true override normalises to essential", normalizeEssentialOverride(true), "essential");
+eq("legacy false override normalises to discretionary", normalizeEssentialOverride(false), "discretionary");
+eq("unknown override stays automatic", normalizeEssentialOverride("maybe"), null);
+
 
 // ---- Buckets ---------------------------------------------------------------
 eq("past date is overdue", taskBucket(tasks[3], today), "overdue");

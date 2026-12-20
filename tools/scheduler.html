@@ -1,0 +1,405 @@
+<div id="schedulerTool" class="scheduler-tool">
+  <style>
+    .scheduler-tool { display:grid; gap:16px; padding:22px; max-width:1100px; margin:0 auto; color:var(--text-main); }
+    .scheduler-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+    .scheduler-header h1 { margin:0; font-size:var(--text-2xl); }
+    .scheduler-header p { margin:5px 0 0; color:var(--text-muted); max-width:680px; line-height:1.5; }
+    .scheduler-panel { border:1px solid var(--glass-border); border-radius:14px; background:var(--panel-surface); padding:16px; }
+    .scheduler-panel h2 { margin:0 0 12px; font-size:var(--text-lg); }
+    .scheduler-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .scheduler-field { display:grid; gap:6px; color:var(--text-muted); font-size:var(--text-sm); }
+    .scheduler-field input,.scheduler-field select { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--text-main); background:var(--field-surface); font-size:16px; }
+    .scheduler-field textarea { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--text-main); background:var(--field-surface); font:inherit; font-size:16px; resize:vertical; }
+    .scheduler-field select[multiple] { min-height:108px; }
+    .scheduler-assessment-meta { color:var(--text-muted); font-size:var(--text-xs); margin-top:5px; line-height:1.45; }
+    .scheduler-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .scheduler-btn { border:1px solid var(--glass-border); border-radius:9px; padding:9px 13px; color:var(--text-main); background:rgba(var(--overlay-rgb),.05); cursor:pointer; font:inherit; }
+    .scheduler-btn.primary { background:var(--accent); color:var(--panel-bg); border-color:transparent; font-weight:650; }
+    .scheduler-btn.subtle { color:var(--text-muted); }
+    .scheduler-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .scheduler-status { min-height:20px; color:var(--accent); font-size:var(--text-sm); }
+    .scheduler-replan-notice { border:1px solid var(--accent); border-radius:12px; padding:13px 15px; background:rgba(var(--accent-rgb),.045); display:grid; gap:8px; }
+    .scheduler-replan-notice[hidden] { display:none; }
+    .scheduler-replan-notice p { margin:0; color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
+    .scheduler-note { margin:8px 0 0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .scheduler-summary { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+    .scheduler-stat { border:1px solid var(--glass-border); border-radius:9px; padding:7px 10px; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-session-list { display:grid; gap:10px; }
+    .scheduler-session-card { border:1px solid var(--glass-border); border-radius:12px; padding:12px; background:rgba(var(--overlay-rgb),.025); }
+    .scheduler-session-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .scheduler-session-head strong { font-size:var(--text-sm); }
+    .scheduler-session-head span { color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-session-items { display:grid; gap:6px; margin-top:9px; }
+    .scheduler-session-item { display:flex; justify-content:space-between; gap:10px; padding-top:7px; border-top:1px solid var(--glass-border); font-size:var(--text-sm); }
+    .scheduler-session-item span { color:var(--text-muted); font-size:var(--text-xs); text-align:right; }
+    .scheduler-chip { display:inline-flex; border:1px solid var(--glass-border); border-radius:999px; padding:3px 8px; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-break { color:var(--text-muted); font-size:var(--text-xs); padding:5px 2px; }
+    .scheduler-runner { display:grid; gap:12px; }
+    .scheduler-current-item { border:1px solid var(--glass-border); border-radius:12px; padding:14px; background:rgba(var(--accent-rgb),.035); }
+    .scheduler-current-item h3 { margin:0 0 7px; font-size:var(--text-base); }
+    .scheduler-current-item p { margin:0; white-space:pre-wrap; line-height:1.55; }
+    .scheduler-evidence { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .scheduler-workload-bands { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:10px 0; }
+    .scheduler-workload-band { min-width:0; border:1px solid var(--glass-border); border-radius:10px; padding:11px; background:rgba(var(--overlay-rgb),.025); }
+    .scheduler-workload-band.is-selected { border-color:var(--accent); background:rgba(var(--accent-rgb),.06); }
+    .scheduler-workload-band span { display:block; color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-workload-band strong { display:block; margin:5px 0; font-size:var(--text-base); }
+    .scheduler-workload-band p { margin:0; color:var(--text-muted); font-size:var(--text-xs); line-height:1.45; }
+    .scheduler-stretch-choice { display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:11px; border:1px solid var(--glass-border); border-radius:10px; cursor:pointer; }
+    .scheduler-stretch-choice input { width:18px; height:18px; margin:2px 0 0; accent-color:var(--accent); }
+    .scheduler-stretch-choice span { display:grid; gap:3px; }
+    .scheduler-stretch-choice small { color:var(--text-muted); line-height:1.45; }
+    .scheduler-empty { color:var(--text-muted); padding:14px 0; font-size:var(--text-sm); }
+
+    .scheduler-decision-table-wrap { width:100%; overflow-x:auto; margin-top:10px; }
+    .scheduler-decision-table { width:100%; border-collapse:collapse; font-size:var(--text-xs); text-align:left; }
+    .scheduler-decision-table th,.scheduler-decision-table td { padding:8px 10px; border-bottom:1px solid var(--glass-border); vertical-align:top; }
+    .scheduler-decision-table thead th { color:var(--text-muted); font-weight:650; }
+    .scheduler-decision-table tbody th { font-weight:600; min-width:150px; }
+    .scheduler-decision-table td small { display:block; margin-top:3px; color:var(--text-muted); }
+
+    .scheduler-availability-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .scheduler-availability-item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--glass-border); font-size:var(--text-sm); }
+    .scheduler-availability-item span { display:grid; gap:3px; min-width:0; }
+    .scheduler-availability-item span strong { font-size:var(--text-sm); }
+    .scheduler-availability-item span { color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-availability-help { margin:0 0 10px; color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; }
+    .scheduler-availability-issue { color:var(--warning); font-style:normal; font-size:var(--text-xs); }
+    .scheduler-disclosure { padding:0; overflow:hidden; }
+    .scheduler-disclosure > summary { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:16px; cursor:pointer; list-style:none; }
+    .scheduler-disclosure > summary::-webkit-details-marker { display:none; }
+    .scheduler-disclosure > summary::after { content:"＋"; color:var(--text-muted); font-size:var(--text-lg); }
+    .scheduler-disclosure[open] > summary::after { content:"−"; }
+    .scheduler-disclosure > summary span { font-weight:650; color:var(--text-main); }
+    .scheduler-disclosure > summary small { color:var(--text-muted); font-size:var(--text-xs); line-height:1.5; text-align:right; max-width:420px; }
+    .scheduler-disclosure-body { padding:0 16px 16px; }
+    .scheduler-inline-disclosure { border:1px solid var(--glass-border); border-radius:10px; padding:10px 12px; }
+    .scheduler-inline-disclosure > summary { cursor:pointer; color:var(--text-muted); font-size:var(--text-sm); }
+    .scheduler-overview { display:grid; gap:14px; }
+    .scheduler-overview-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+    .scheduler-overview-heading h2 { margin:0; }
+    .scheduler-overview-heading p { max-width:760px; }
+    .scheduler-overview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .scheduler-overview-card { min-width:0; border:1px solid var(--glass-border); border-radius:12px; padding:13px; background:rgba(var(--overlay-rgb),.025); }
+    .scheduler-overview-card h3 { margin:0 0 6px; font-size:var(--text-base); }
+    .scheduler-overview-card > .scheduler-note { margin:0 0 9px; }
+    .scheduler-overview-footer { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px; padding-top:10px; border-top:1px solid var(--glass-border); }
+    .scheduler-readiness-control { min-width:min(100%,320px); }
+    .scheduler-overview-audit-note { color:var(--text-muted); font-size:var(--text-xs); }
+    .scheduler-topic-recommendation:first-child { background:rgba(var(--accent-rgb),.045); border-radius:8px; padding-left:9px; padding-right:9px; }
+    .scheduler-filter-field { min-width:0; }
+    .scheduler-filter-options { display:grid; gap:5px; max-height:190px; overflow:auto; border:1px solid var(--glass-border); border-radius:9px; padding:7px; background:rgba(var(--overlay-rgb),.02); }
+    .scheduler-filter-option { display:flex; align-items:flex-start; gap:8px; padding:5px 6px; border-radius:6px; color:var(--text-main); font-size:var(--text-sm); cursor:pointer; }
+    .scheduler-filter-option:hover { background:rgba(var(--accent-rgb),.055); }
+    .scheduler-filter-option[hidden] { display:none; }
+    .scheduler-filter-option input { margin:2px 0 0; accent-color:var(--accent); }
+    .scheduler-filter-option span { overflow-wrap:anywhere; }
+    .scheduler-filter-field > input[type="search"] { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--glass-border); border-radius:9px; color:var(--text-main); background:var(--field-surface); font-size:16px; }
+    #schedulerRunnerPanel:not([hidden]) { border-top:1px solid var(--glass-border); padding-top:12px; }
+    @media(max-width:700px) {
+      .scheduler-overview-grid { grid-template-columns:1fr; }
+      .scheduler-overview-heading { display:grid; }
+      .scheduler-disclosure > summary { display:grid; }
+      .scheduler-disclosure > summary small { text-align:left; }
+    }
+    @media(max-width:680px) { .scheduler-availability-grid { grid-template-columns:1fr; } }
+    @media(max-width:680px) {
+      .scheduler-tool { padding:14px; }
+      .scheduler-header { display:block; }
+      .scheduler-grid,.scheduler-evidence,.scheduler-workload-bands { grid-template-columns:1fr; }
+    }
+    .scheduler-topic-row,.scheduler-topic-recommendation{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,rgba(127,127,127,.2))}
+    .scheduler-topic-row:last-child,.scheduler-topic-recommendation:last-child{border-bottom:0}
+    .scheduler-topic-row small,.scheduler-topic-recommendation small{display:block;color:var(--muted,#8b98a5);margin-top:4px}
+    .scheduler-topic-row .scheduler-actions{margin:0;flex-wrap:wrap}
+    .scheduler-topic-recommendations{display:grid;gap:0}
+    .scheduler-topic-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,2fr) auto;gap:10px;align-items:end;margin:12px 0}
+    .scheduler-topic-form label{display:grid;gap:6px}
+    .scheduler-topic-form input,.scheduler-topic-form select{width:100%;min-width:0}
+    @media(max-width:700px){.scheduler-topic-form{grid-template-columns:1fr}}
+
+    .scheduler-plan-start{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:12px 0 4px}
+    .scheduler-plan-start .scheduler-field{min-width:min(100%,240px);flex:1}
+    .scheduler-calendar-view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 4px}
+    .scheduler-calendar-column{min-width:0;border:1px solid var(--glass-border);border-radius:11px;padding:12px;background:rgba(var(--overlay-rgb),.025)}
+    .scheduler-calendar-column h3{margin:0 0 8px;font-size:var(--text-base)}
+    .scheduler-agenda-list{display:grid;gap:7px}
+    .scheduler-agenda-entry{border-left:3px solid var(--accent);padding:7px 9px;background:rgba(var(--overlay-rgb),.035);border-radius:0 8px 8px 0}
+    .scheduler-agenda-entry strong{display:block;font-size:var(--text-sm)}
+    .scheduler-agenda-entry small{display:block;color:var(--text-muted);font-size:var(--text-xs);line-height:1.4;margin-top:3px}
+    .scheduler-agenda-time{color:var(--accent);font-size:var(--text-xs);font-weight:700}
+    .scheduler-agenda-empty{color:var(--text-muted);font-size:var(--text-xs);line-height:1.5;padding:8px 0}
+    @media(max-width:850px){.scheduler-calendar-view{grid-template-columns:1fr 1fr}.scheduler-unscheduled{grid-column:1/-1}}
+    @media(max-width:620px){.scheduler-calendar-view{grid-template-columns:1fr}.scheduler-unscheduled{grid-column:auto}}
+  </style>
+
+  <header class="scheduler-header">
+    <div>
+      <h1>Scheduler</h1>
+      <p>Choose a subject and the time you have. NeuroNet turns relevant Topics and practice into manageable sessions, then shows what is planned today and across the coming week.</p>
+    </div>
+  </header>
+
+  <section class="scheduler-panel scheduler-overview" id="schedulerOverviewPanel">
+    <div class="scheduler-overview-heading"><div><h2>Your learning plan</h2>
+      <p id="schedulerEngineStatus" class="scheduler-note">NeuroNet chooses useful Topics and practice from your learning evidence, then fits finite sessions around the availability saved in this workspace. You can inspect why each item was selected.</p>
+    </div><button type="button" class="scheduler-btn subtle" id="schedulerExport">Export decision history</button></div>
+    <div class="scheduler-plan-start">
+      <label class="scheduler-field">Plan for
+        <select id="schedulerSubject"><option value="">Choose a subject</option></select>
+      </label>
+      <label class="scheduler-field">Time available today (minutes)
+        <input id="schedulerAvailable" type="number" min="1" step="1" value="45">
+      </label>
+      <button type="button" class="scheduler-btn primary" id="schedulerBuild">Build learning plan</button>
+    </div>
+    <div id="schedulerCalendarEmpty" class="scheduler-empty">Choose a subject and build a plan to see what NeuroNet recommends studying today and over the coming week.</div>
+    <p id="schedulerDemoAvailabilityNote" class="scheduler-note" hidden>Sample curriculum: AQA AS Biology and Chemistry, selected first-half Topics only (illustrative, not full specifications). Sample-only availability is prefilled so you can see a working calendar: weekdays 16:00–21:00 and weekends 10:00–18:00 (Europe/London). It is not a claim about your real schedule; edit or remove it in availability settings.</p>
+    <section id="schedulerCalendarView" class="scheduler-calendar-view" hidden>
+      <div class="scheduler-calendar-column"><h3>Today</h3><div id="schedulerTodayAgenda" class="scheduler-agenda-list"></div></div>
+      <div class="scheduler-calendar-column"><h3>Coming up</h3><div id="schedulerWeekAgenda" class="scheduler-agenda-list"></div></div>
+      <div class="scheduler-calendar-column scheduler-unscheduled"><h3>Not yet scheduled</h3><div id="schedulerUnscheduledTopics" class="scheduler-agenda-list"></div></div>
+    </section>
+    <div class="scheduler-overview-grid">
+      <section class="scheduler-overview-card"><h3>Topics to revisit</h3>
+        <p class="scheduler-note">A balanced selection across your subjects, with a reason for each suggestion.</p>
+        <div id="schedulerTopicRecommendations" class="scheduler-topic-recommendations"><div class="scheduler-empty">Add Topics to start building a rolling revision history.</div></div>
+      </section>
+      <section class="scheduler-overview-card"><h3>Continue learning</h3>
+        <div id="schedulerSavedSessions" class="scheduler-session-list"><div class="scheduler-empty">Loading saved sessions…</div></div>
+      </section>
+    </div>
+    <div class="scheduler-overview-footer">
+      <label class="scheduler-field scheduler-readiness-control">Today's study capacity
+        <select id="schedulerReadiness"><option value="unknown" selected>Use my usual recommendation</option><option value="low">Lower than usual</option><option value="normal">Typical</option><option value="good">Better than usual</option></select>
+        <small>This adjusts today's discretionary workload only; it does not overwrite your longer-term capacity estimate.</small>
+      </label>
+      <span class="scheduler-overview-audit-note">Decision-history export is available for reviewing and improving NeuroNet's recommendations.</span>
+    </div>
+    <div id="schedulerStatus" class="scheduler-status" role="status" aria-live="polite"></div>
+    <section id="schedulerReplanNotice" class="scheduler-replan-notice" role="status" aria-live="polite" hidden>
+    <strong>Your learning plan is out of date.</strong>
+    <p id="schedulerReplanReasons"></p>
+    <p>New learning evidence, changed Topics or availability can alter what should be studied. Rebuild the plan to refresh its Topic and practice sessions.</p>
+    <div class="scheduler-actions"><button type="button" class="scheduler-btn primary" id="schedulerReplanBuild">Rebuild learning plan</button></div>
+  </section>
+    <section id="schedulerRunnerPanel" hidden><div id="schedulerRunner"></div></section>
+  </section>
+
+  <section class="scheduler-panel" id="schedulerTopicsPanel">
+    <h2>Organise your subjects and Topics</h2>
+    <p class="scheduler-note">Organise each subject into Topics. Record revision here even when you study elsewhere; a revision entry records activity, not mastery.</p>
+    <div class="scheduler-topic-form">
+      <label>New topic
+        <input id="schedulerTopicTitle" type="text" maxlength="160" placeholder="e.g. Membrane transport">
+      </label>
+      <div>
+        <label><span> </span><input id="schedulerTopicWeakness" type="checkbox"> Weak area</label>
+        <button type="button" class="scheduler-btn primary" id="schedulerTopicAdd">Add topic</button>
+      </div>
+    </div>
+    <div id="schedulerTopicList" class="scheduler-session-list">
+      <div class="scheduler-empty">Choose a subject to view its topics.</div>
+    </div>
+  </section>
+
+
+
+  <details class="scheduler-panel scheduler-disclosure" id="schedulerPlanningControls">
+    <summary><span>Advanced planning controls</span><small>Optional filters and detailed constraints for Memory and Exam Question work.</small></summary>
+    <div class="scheduler-disclosure-body">
+    <p class="scheduler-note">Optional: refine Memory and Exam Question selection. Topic revision sessions are included in the combined mode; Memory-only and Exam-only modes deliberately exclude them.</p>
+    <div class="scheduler-grid">
+      <label class="scheduler-field">Activities
+        <select id="schedulerActivities">
+          <option value="mixed">Topics + Memory + exam questions</option>
+          <option value="memory-only">Memory only</option>
+          <option value="exam-only">Exam questions only</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Exam-question selection
+        <select id="schedulerExamMode">
+          <option value="mixed">Balanced priorities</option>
+          <option value="coverage">Untouched coverage</option>
+          <option value="weakness">Recent weaknesses</option>
+        </select>
+      </label>
+      <div class="scheduler-field scheduler-filter-field">
+        <label for="schedulerTopicFilterSearch">Topics to include (optional)</label>
+        <input id="schedulerTopicFilterSearch" type="search" placeholder="Search Topics by name…" autocomplete="off">
+        <div id="schedulerTopicIds" class="scheduler-filter-options" role="group" aria-label="Topics to include"><p class="scheduler-empty">Choose a subject to see available Topics.</p></div>
+        <small id="schedulerTopicScopeHelp">Leave all unchecked to include questions from any Topic.</small>
+      </div>
+      <div class="scheduler-field scheduler-filter-field">
+        <label for="schedulerSpecificationFilterSearch">Specification sections (optional)</label>
+        <input id="schedulerSpecificationFilterSearch" type="search" placeholder="Search specification references…" autocomplete="off">
+        <div id="schedulerSpecificationRefs" class="scheduler-filter-options" role="group" aria-label="Specification references"><p class="scheduler-empty">Choose a subject to see available references.</p></div>
+        <small>Leave all unchecked to include any specification section.</small>
+        <details class="scheduler-inline-disclosure" id="schedulerSpecificationRefsCustomPanel">
+          <summary>Enter exact specification references</summary>
+          <label class="scheduler-field">Additional references (comma-separated)
+            <input id="schedulerSpecificationRefsCustom" type="text" placeholder="e.g. 3.1.4, 4.2.1">
+          </label>
+        </details>
+      </div>
+      <div class="scheduler-field">
+        <label for="schedulerPaperId">Restrict to a paper (optional)</label>
+        <select id="schedulerPaperId"><option value="">Any available paper</option></select>
+        <details class="scheduler-inline-disclosure" id="schedulerPaperIdCustomPanel">
+          <summary>Enter an exact Paper ID</summary>
+          <label class="scheduler-field">Custom Paper ID (takes precedence over the selector)
+            <input id="schedulerPaperIdCustom" type="text" placeholder="Enter an exact stored Paper ID">
+          </label>
+        </details>
+      </div>
+      <label class="scheduler-field">Soft session target (minutes)
+        <input id="schedulerTarget" type="number" min="1" step="1" value="15">
+      </label>
+      <label class="scheduler-field">Recommend a recovery break after (minutes, optional)
+        <input id="schedulerBreakAfter" type="number" min="1" step="1" placeholder="e.g. 45">
+      </label>
+      <label class="scheduler-field">Recovery break length (minutes, optional)
+        <input id="schedulerBreakLength" type="number" min="1" step="1" placeholder="e.g. 10">
+      </label>
+    </div>
+    <label class="scheduler-stretch-choice">
+      <input id="schedulerIncludeStretch" type="checkbox">
+      <span>
+        <strong>Include optional stretch when eligible</strong>
+        <small>Off by default. This only extends the recommended target when stable history, remaining useful work, readiness, diminishing returns and your available-time ceiling all permit it.</small>
+      </span>
+    </label>
+    <p class="scheduler-note">Exam practice is selected within the chosen subject and can be narrowed by topic, specification reference or paper. Coverage and weakness modes let you emphasise new application or repair. Duration estimates use observed question/skill/subject timing and repeated Memory analysis evidence where available; missing estimates remain visible rather than being invented. Availability is a hard clock-time ceiling. Future dates are independently planned from their own due work, learning evidence and daily capacity history. These controls refine Memory and Exam Question candidates. Topic revision is planned alongside them in combined mode. Rebuild the learning plan after changing filters or availability.</p>
+    <div class="scheduler-actions">
+
+      <button type="button" class="scheduler-btn subtle" id="schedulerRefresh">Refresh session list</button>
+    </div>
+    <p class="scheduler-note">The audit export contains saved planning inputs, model versions, score factors, evidence references and session outcomes. It does not copy question prompts, mark schemes or Memory card answers.</p>
+
+
+  <section class="scheduler-panel" id="schedulerPlanPanel" hidden>
+    <h2>Prepared micro-sessions</h2>
+    <div id="schedulerPlanSummary" class="scheduler-summary"></div>
+    <section id="schedulerRevisionDiff" class="scheduler-revision-diff" hidden>
+      <h3>Changes since the previous plan</h3>
+      <p id="schedulerRevisionDiffSummary" class="scheduler-note"></p>
+      <p id="schedulerRevisionDiffScope" class="scheduler-note" hidden></p>
+      <details>
+        <summary>Review item-by-item changes</summary>
+        <div id="schedulerRevisionDiffItems" class="scheduler-session-list"></div>
+      </details>
+    </section>
+    <div id="schedulerPlanList" class="scheduler-session-list"></div>
+  </section>
+
+    </div>
+  </details>
+
+
+
+  <details class="scheduler-panel scheduler-disclosure" id="schedulerAvailabilityPanel">
+    <summary><span>Weekly availability and fixed events</span><small>Set permitted study windows and confirmed time blocks. Exact dates, times and time-zone handling are retained.</small></summary>
+    <div class="scheduler-disclosure-body">
+    <p class="scheduler-availability-help">Weekly windows are times you explicitly say study may happen. Confirmed fixed events block any overlap. Both use the selected IANA time zone. Each declared date receives its own candidate selection and workload envelope, then its selected sessions are placed into contiguous confirmed windows. Unavailable, ambiguous or unresolved dates are never guessed.</p>
+    <p class="scheduler-availability-help" id="schedulerAvailabilityTimeZoneSummary">Using your device time zone.</p>
+    <details class="scheduler-inline-disclosure" id="schedulerManualTimeZone">
+      <summary>Use a different time zone</summary>
+      <div class="scheduler-availability-grid">
+        <label class="scheduler-field">Time zone (IANA)
+          <input id="schedulerAvailabilityTimeZone" type="text" placeholder="e.g. Europe/London">
+        </label>
+        <div class="scheduler-field">
+          <span>Current time-zone setting</span>
+          <button type="button" class="scheduler-btn subtle" id="schedulerAvailabilitySaveTimeZone">Save time zone</button>
+        </div>
+      </div>
+    </details>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Weekly window day
+        <select id="schedulerAvailabilityWeekday">
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+          <option value="0">Sunday</option>
+        </select>
+      </label>
+      <label class="scheduler-field">Window starts
+        <input id="schedulerAvailabilityStart" type="time" value="16:00">
+      </label>
+      <label class="scheduler-field">Window ends
+        <input id="schedulerAvailabilityEnd" type="time" value="19:00">
+      </label>
+      <label class="scheduler-field">Repeated-clock-time handling
+        <select id="schedulerAvailabilityWindowDisambiguation">
+          <option value="">Require correction if ambiguous</option>
+          <option value="earlier">Earlier occurrence</option>
+          <option value="later">Later occurrence</option>
+        </select>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerAvailabilityWindowAdd">Add weekly window</button>
+    </div>
+    <div class="scheduler-availability-grid">
+      <label class="scheduler-field">Fixed event title
+        <input id="schedulerFixedEventTitle" type="text" maxlength="160" placeholder="e.g. Chemistry lesson">
+      </label>
+      <label class="scheduler-field">Event date
+        <input id="schedulerFixedEventDate" type="date">
+      </label>
+      <label class="scheduler-field">Event starts
+        <input id="schedulerFixedEventStart" type="time" value="09:00">
+      </label>
+      <label class="scheduler-field">Event ends
+        <input id="schedulerFixedEventEnd" type="time" value="10:00">
+      </label>
+      <label class="scheduler-field">Repeated-clock-time handling
+        <select id="schedulerFixedEventDisambiguation">
+          <option value="">Require correction if ambiguous</option>
+          <option value="earlier">Earlier occurrence</option>
+          <option value="later">Later occurrence</option>
+        </select>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerFixedEventAdd">Add confirmed fixed event</button>
+    </div>
+    <div id="schedulerAvailabilityList" class="scheduler-session-list" aria-live="polite"></div>
+    <p class="scheduler-note">Only items explicitly entered here as confirmed fixed events create hard blocks. Date-only Todo deadlines and recurring commitments do not become appointments. Times that do not exist during a daylight-saving clock change, or that occur twice without an explicit choice, are excluded instead of guessed.</p>
+
+    </div>
+  </details>
+
+  <details class="scheduler-panel scheduler-disclosure" id="schedulerAssessmentPanel">
+    <summary><span>Assessment calendar</span><small>Record confirmed dates and explicitly map the Topics they assess.</small></summary>
+    <div class="scheduler-disclosure-body">
+    <p class="scheduler-note">Record confirmed assessment dates and select the Topics covered. Those Topics can move up the rolling revision recommendations as the assessment approaches; subject membership alone never assumes coverage. Official timetable importing is not yet available.</p>
+    <div class="scheduler-grid">
+      <label class="scheduler-field">Assessment title
+        <input id="schedulerAssessmentTitle" type="text" maxlength="160" placeholder="e.g. Biology topic assessment">
+      </label>
+      <label class="scheduler-field">Confirmed assessment date
+        <input id="schedulerAssessmentDate" type="date">
+      </label>
+      <label class="scheduler-field">Topics covered
+        <select id="schedulerAssessmentTopics" multiple size="4" aria-describedby="schedulerAssessmentTopicHelp"></select>
+        <small id="schedulerAssessmentTopicHelp">Select the Topics that are explicitly assessed. Add Topics in the section above first.</small>
+      </label>
+      <label class="scheduler-field">Notes (optional)
+        <textarea id="schedulerAssessmentNotes" rows="3" maxlength="4000" placeholder="Private notes about the assessment scope or format"></textarea>
+      </label>
+    </div>
+    <div class="scheduler-actions">
+      <button type="button" class="scheduler-btn primary" id="schedulerAssessmentSave">Save assessment</button>
+      <button type="button" class="scheduler-btn subtle" id="schedulerAssessmentCancelEdit" hidden>Cancel editing</button>
+    </div>
+    <div id="schedulerAssessmentList" class="scheduler-session-list" aria-live="polite">
+      <div class="scheduler-empty">Choose a subject to view its assessment calendar.</div>
+    </div>
+
+    </div>
+  </details>
+</div>

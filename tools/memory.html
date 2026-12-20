@@ -1,7 +1,8 @@
 <div id="memoryTool">
   <div id="memoryHeader">
-    <h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1>
+    <div class="memory-heading"><h1><span class="tool-reference" title="Memory tool"><i class="fa-solid fa-brain" aria-hidden="true"></i><code>Memory</code></span> Tool</h1><p>Practise recalling your cards and ideas. Your grades help NeuroNet choose when to show them again.</p></div>
     <div id="memoryControls">
+      <button id="returnToSchedulerBtn" class="memory-btn" type="button" hidden>Back to Scheduler</button>
       <button id="quickAddHeaderBtn" class="memory-btn" title="Add a card without leaving this view">+ Card</button>
       <button id="backToDecksBtn" class="memory-btn" style="display: none;">Back to Decks</button>
       <button id="newSessionBtn" class="memory-btn" style="display: none;">New Session</button>
@@ -16,7 +17,6 @@
     </div>
     <div class="launchpad-controls">
       <button id="quickAddLaunchBtn" class="memory-btn primary">Add Cards +</button>
-      <button id="studyAllBtn" class="memory-btn" disabled title="Coming soon">Study All Subjects (WIP)</button>
       <button id="manualHeapsBtn" class="memory-btn">Heaps</button>
       <button id="createDeckBtn" class="memory-btn">Build Deck</button>
       <button id="editDecksBtn" class="memory-btn">Edit</button>
@@ -122,6 +122,11 @@
                     <label for="deckCardTags">Tags <span class="quick-add-optional">optional</span></label>
                     <input id="deckCardTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
                     <div id="deckCardTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="cardTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+                    <select id="cardTopicIds" class="builder-select" multiple size="4" aria-describedby="cardTopicHint"></select>
+                    <small id="cardTopicHint" data-topic-association-hint>Select Topics to connect this card to the curriculum.</small>
                   </div>
                 </div>
                 <div class="builder-sticky-actions">
@@ -271,6 +276,11 @@
               <input id="quickAddTags" class="builder-input" type="text" placeholder="cell-biology, exam-2026" autocomplete="off" />
               <div id="quickAddTagChips" class="tag-chips" role="group" aria-label="Tags used in this subject" hidden></div>
             </div>
+            <div class="form-group">
+              <label for="quickAddTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
+              <select id="quickAddTopicIds" class="builder-select" multiple size="3" aria-describedby="quickAddTopicHint"></select>
+              <small id="quickAddTopicHint" data-topic-association-hint>Connect this card to one or more Topics.</small>
+            </div>
           </div>
           <div class="quick-add-footer">
             <span id="quickAddStatus" class="quick-add-status">No cards added yet</span>
@@ -410,6 +420,23 @@
       <button id="gradeEasyBtn" class="grade-btn grade-easy">Easy</button>
     </div>
 
+    <section id="memoryErrorPanel" class="memory-error-panel" aria-label="Optional mistake classification" hidden>
+      <p>Error Logs turn mistakes from Memory and exam practice into searchable evidence, helping you spot recurring weaknesses and direct your next revision session.</p>
+      <div class="memory-error-codes" data-memory-error-codes role="group" aria-label="Mistake type"></div>
+      <details class="memory-error-help">
+        <summary>Show error-code definitions</summary>
+        <table><tbody data-memory-error-definitions></tbody></table>
+      </details>
+      <details class="memory-error-help">
+        <summary>Add a note (optional)</summary>
+        <textarea class="memory-error-note" name="memory-error-description" rows="2" placeholder="Only add detail if the code needs context"></textarea>
+      </details>
+      <div class="memory-error-actions">
+        <button type="button" data-memory-error-skip class="memory-btn">Skip</button>
+        <button type="button" data-memory-error-save class="memory-btn primary">Save</button>
+      </div>
+    </section>
+
     <div id="priorityControls" style="display: none;">
       <span class="priority-label">Priority:</span>
     </div>
@@ -468,6 +495,8 @@
     font-weight: 600;
     color: var(--accent);
   }
+
+  .memory-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.4; max-width: 560px; }
 
   #memoryControls {
     display: flex;
@@ -4008,4 +4037,21 @@
       width: 100%;
     }
   }
+
+  .memory-error-panel { width:min(100%,620px); margin:10px auto 0; padding:11px 13px; border:1px solid var(--glass-border); border-radius:12px; background:var(--panel-strong,var(--bg-2)); display:grid; gap:8px; }
+  .memory-error-panel[hidden] { display:none !important; }
+  .memory-error-panel > p { margin:0; color:var(--text-muted); font-size:var(--text-xs,0.78rem); line-height:1.4; }
+  .memory-error-codes { display:flex; flex-wrap:wrap; gap:6px; }
+  .memory-error-code { display:inline-flex; cursor:pointer; }
+  .memory-error-code input { position:absolute; opacity:0; pointer-events:none; }
+  .memory-error-code span { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--glass-border); border-radius:8px; background:var(--panel-bg); color:var(--text-main); font-size:12px; font-weight:800; }
+  .memory-error-code input:checked + span { border-color:var(--accent); color:var(--accent); background:rgba(var(--accent-rgb),.13); }
+  .memory-error-code input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+  .memory-error-help { color:var(--text-muted); font-size:var(--text-xs,0.78rem); }
+  .memory-error-help summary { cursor:pointer; }
+  .memory-error-help table { width:100%; border-collapse:collapse; margin-top:6px; }
+  .memory-error-help th,.memory-error-help td { text-align:left; padding:4px 7px; border-bottom:1px solid var(--glass-border); }
+  .memory-error-help th { width:28px; color:var(--accent); }
+  .memory-error-note { width:100%; box-sizing:border-box; margin-top:6px; padding:8px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); color:var(--text-main); font:inherit; }
+  .memory-error-actions { display:flex; justify-content:flex-end; gap:7px; }
 </style>

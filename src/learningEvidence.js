@@ -122,6 +122,9 @@ export function createMemoryAttemptEvidence({
     context: {
       subjectId: String(context.subjectId || ""),
       deckId: String(context.deckId || ""),
+      topicIds: Array.isArray(context.topicIds)
+        ? [...new Set(context.topicIds.map(String).map((id) => id.trim()).filter(Boolean))]
+        : [],
       studyMode: String(context.studyMode || ""),
       routeMode: String(context.routeMode || ""),
       activeQueueSize: Math.max(0, Math.floor(Number(context.activeQueueSize) || 0))

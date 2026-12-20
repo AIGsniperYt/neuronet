@@ -67,6 +67,7 @@ check("attempt evidence records typed outcome, exact timing semantics and interp
     context: {
       subjectId: "biology",
       deckId: "membranes",
+      topicIds: ["topic-membranes", "topic-membranes"],
       studyMode: "card-learning",
       routeMode: "repair_cycle",
       activeQueueSize: 12
@@ -78,6 +79,7 @@ check("attempt evidence records typed outcome, exact timing semantics and interp
   assert.equal(event.outcome.responseTimeMsUsedForSrs, 240000);
   assert.equal(event.outcome.answerReviewDwellMs, 8300);
   assert.equal(event.context.routeMode, "repair_cycle");
+  assert.deepEqual(event.context.topicIds, ["topic-membranes"]);
   assert.equal(event.interpretation.source, "learner-reported-grade");
   assert.match(event.interpretation.sentence, /not recalled/);
   assert.equal(event.provenance.source, "memory-review");

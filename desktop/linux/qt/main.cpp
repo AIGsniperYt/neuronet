@@ -5,6 +5,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QDesktopServices>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -359,6 +360,8 @@ private:
 
 class NeuroNetWindow final : public QMainWindow {
 public:
+    QWebEnginePage *mainPage() const { return page_; }
+
     explicit NeuroNetWindow(QWebEngineProfile *profile, const QUrl &homeUrl)
         : profile_(profile) {
         nativeAuthBridge_ = new NativeAuthBridge(this);
@@ -368,19 +371,19 @@ public:
         setMinimumSize(360, 480);
 
         auto *view = new QWebEngineView(this);
-        auto *page = new HostPage(
+        page_ = new HostPage(
             profile_, view,
             [this](QWebEnginePage::WebWindowType type) {
                 return createPopupPage(type);
             }
         );
-        view->setPage(page);
-        installNativeAuthBridge(page);
-        page->settings()->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
-        page->settings()->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
-        page->settings()->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
+        view->setPage(page_);
+        installNativeAuthBridge(page_);
+        page_->settings()->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
+        page_->settings()->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
+        page_->settings()->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
 
-        connect(page, &QWebEnginePage::loadFinished, this, [this](bool ok) {
+        connect(page_, &QWebEnginePage::loadFinished, this, [this](bool ok) {
             if (!ok) {
                 statusBar()->showMessage(
                     QStringLiteral("NeuroNet could not load its local frontend. Check the application log.")
@@ -397,7 +400,7 @@ public:
         });
 
         setCentralWidget(view);
-        view->load(homeUrl);
+        page_->load(homeUrl);
     }
 
 private:
@@ -474,6 +477,7 @@ private:
     }
 
     QWebEngineProfile *profile_;
+    QWebEnginePage *page_ = nullptr;
     NativeAuthBridge *nativeAuthBridge_ = nullptr;
 };
 } // namespace
@@ -496,11 +500,20 @@ int main(int argc, char *argv[]) {
     );
     parser.addHelpOption();
     parser.addOption(QCommandLineOption(
+        QStringList{QStringLiteral("smoke-test")},
+        QStringLiteral("Open the frontend and exit after its first successful load (automated smoke test).")
+    ));
+    parser.addOption(QCommandLineOption(
         QStringList{QStringLiteral("f"), QStringLiteral("frontend-dir")},
         QStringLiteral("Frontend directory containing index.html, src/ and tools/."),
         QStringLiteral("path")
     ));
     parser.process(app);
+
+    // Keep automated smoke-test data separate from a developer's real profile.
+    if (parser.isSet(QStringLiteral("smoke-test"))) {
+        QStandardPaths::setTestModeEnabled(true);
+    }
 
     const QString frontendRoot = resolveFrontendRoot(parser);
     if (frontendRoot.isEmpty()) {
@@ -576,6 +589,132 @@ int main(int argc, char *argv[]) {
             download->accept();
         }
     );
+
+    if (parser.isSet(QStringLiteral("smoke-test"))) {
+        auto *smokeTimer = new QTimer(&app);
+        smokeTimer->setInterval(100);
+        int smokeAttempts = 0;
+        bool probeInFlight = false;
+        bool schedulerClickIssued = false;
+
+        QObject::connect(
+            window.mainPage(), &QWebEnginePage::loadFinished, &app,
+            [&app, page = window.mainPage(), smokeTimer,
+             expectedUrl = server.homeUrl()](bool ok) {
+                if (page->url() != expectedUrl) {
+                    return;
+                }
+                if (!ok) {
+                    qCritical("NeuroNet frontend failed to load in smoke-test mode.");
+                    app.exit(5);
+                    return;
+                }
+                qInfo("NeuroNet frontend loaded successfully in smoke-test mode.");
+                smokeTimer->start();
+            }
+        );
+
+        QObject::connect(smokeTimer, &QTimer::timeout, &app,
+            [&app, page = window.mainPage(), smokeTimer,
+             &smokeAttempts, &probeInFlight, &schedulerClickIssued]() {
+                if (probeInFlight) {
+                    return;
+                }
+                if (++smokeAttempts > 300) {
+                    qCritical("NeuroNet Scheduler navigation timed out in smoke-test mode.");
+                    smokeTimer->stop();
+                    app.exit(6);
+                    return;
+                }
+
+                probeInFlight = true;
+                const QString expression = schedulerClickIssued
+                    ? QStringLiteral("Boolean(document.querySelector('#schedulerTool'))")
+                    : QStringLiteral(R"JS(
+                        (() => {
+                            const visible = (element) => Boolean(element && !element.hidden);
+                            if (document.querySelector("#schedulerTool")) return "ready";
+
+                            // A fresh workspace may be showing optional onboarding.
+                            // Dismiss it through its normal UI before continuing.
+                            const onboarding = document.querySelector(".nn-onboard");
+                            if (visible(onboarding)) {
+                                const skip = onboarding.querySelector("[data-skip]");
+                                if (skip) {
+                                    skip.click();
+                                    return "onboarding-dismissed";
+                                }
+                                return "waiting";
+                            }
+
+                            // Scheduler is no longer guaranteed to be pinned on a
+                            // fresh profile. Open it through the same full tool
+                            // catalogue available to a user instead.
+                            const catalogue = document.querySelector(".nn-catalogue");
+                            if (visible(catalogue)) {
+                                const scheduler = catalogue.querySelector('button[data-open="scheduler"]');
+                                if (scheduler) {
+                                    scheduler.click();
+                                    return "opened";
+                                }
+                                return "waiting";
+                            }
+
+                            const pinned = document.querySelector('.tool-btn[data-tool="scheduler"]');
+                            if (pinned) {
+                                pinned.click();
+                                return "opened";
+                            }
+
+                            const browse = document.querySelector("#browseToolsBtn");
+                            if (browse) {
+                                browse.click();
+                                return "catalogue";
+                            }
+                            return "waiting";
+                        })()
+                    )JS");
+
+                page->runJavaScript(expression,
+                    [&app, smokeTimer, &probeInFlight,
+                     &schedulerClickIssued](const QVariant &result) {
+                        if (schedulerClickIssued) {
+                            if (!result.toBool()) {
+                                probeInFlight = false;
+                                return;
+                            }
+                            qInfo("NeuroNet Scheduler opened successfully in native smoke-test mode.");
+                            smokeTimer->stop();
+                            app.exit(0);
+                            probeInFlight = false;
+                            return;
+                        }
+
+                        const QString action = result.toString();
+                        if (action == QStringLiteral("ready")) {
+                            qInfo("NeuroNet Scheduler opened successfully in native smoke-test mode.");
+                            smokeTimer->stop();
+                            app.exit(0);
+                        } else if (action == QStringLiteral("opened")) {
+                            schedulerClickIssued = true;
+                            qInfo("NeuroNet smoke test opened Scheduler through the available tool navigation.");
+                        } else if (action == QStringLiteral("catalogue")) {
+                            qInfo("NeuroNet smoke test opened the full tool catalogue.");
+                        } else if (action == QStringLiteral("onboarding-dismissed")) {
+                            qInfo("NeuroNet smoke test dismissed optional first-run onboarding.");
+                        }
+                        probeInFlight = false;
+                    }
+                );
+            }
+        );
+
+        QTimer::singleShot(30'000, &app, [&app, smokeTimer]() {
+            qCritical("NeuroNet native smoke test timed out.");
+            smokeTimer->stop();
+            app.exit(6);
+        });
+    }
 
     window.show();
     return app.exec();

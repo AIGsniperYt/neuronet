@@ -1,54 +1,57 @@
-// tests/schema.mjs — dataset contract for the current schema.
-// No IndexedDB needed; this only exercises the import guard.
+// tests/schema.mjs — current dataset contract and retired-collection boundary.
 import { SCHEMA_VERSION, assertCurrentDataset } from "../src/schema.js";
 
 let passed = 0;
 let failed = 0;
-const check = (name, cond, extra = "") => {
-  if (cond) { passed += 1; console.log(`ok   ${name}`); }
-  else { failed += 1; console.log(`FAIL ${name} ${extra}`); }
+const check = (name, condition) => {
+  if (condition) { passed += 1; console.log("[PASS] " + name); }
+  else { failed += 1; console.error("[FAIL] " + name); }
 };
-const eq = (name, a, b) => check(name, JSON.stringify(a) === JSON.stringify(b), `\n      got ${JSON.stringify(a)} want ${JSON.stringify(b)}`);
-const throws = (name, fn) => {
-  try {
-    fn();
-    check(name, false, "\n      expected a throw");
-  } catch {
-    check(name, true);
-  }
+const throws = (name, fn, pattern) => {
+  try { fn(); check(name, false); }
+  catch (error) { check(name, !pattern || pattern.test(error.message)); }
 };
 
 export async function run() {
-  eq("schema version is 13", SCHEMA_VERSION, 13);
-
-  const minimal = assertCurrentDataset({ schemaVersion: 13 });
-  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "learnerProfiles", "learningEvidence"].every((key) => Array.isArray(minimal[key])));
-  eq("commitments defaults to empty", minimal.commitments, []);
-  eq("journals defaults to empty", minimal.journals, []);
-  eq("learnerProfiles defaults to empty", minimal.learnerProfiles, []);
-  eq("learningEvidence defaults to empty", minimal.learningEvidence, []);
-
-  const withCommitments = assertCurrentDataset({
-    schemaVersion: 13,
-    commitments: [{ id: "c1", type: "commitment", title: "Biology recall" }]
-  });
-  eq("commitments are preserved", withCommitments.commitments.length, 1);
-  const withJournal = assertCurrentDataset({ schemaVersion: 13, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
-  eq("journals are preserved", withJournal.journals.length, 1);
-  const withLearningData = assertCurrentDataset({
-    schemaVersion: 13,
-    learnerProfiles: [{ id: "current", profile: { learningSpeedFactor: 1 } }],
-    learningEvidence: [{ id: "attempt-1", target: { kind: "card", id: "card-1" } }]
-  });
-  eq("learner profile is preserved", withLearningData.learnerProfiles.length, 1);
-  eq("learning evidence is preserved", withLearningData.learningEvidence.length, 1);
-
-  throws("old schema 12 export is rejected", () => assertCurrentDataset({ schemaVersion: 12 }));
-  throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
-  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 13, commitments: {} }));
-  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 13, journals: {} }));
-  throws("non-array learningEvidence is rejected", () => assertCurrentDataset({ schemaVersion: 13, learningEvidence: {} }));
-  throws("non-object payload is rejected", () => assertCurrentDataset([]));
-
+  check("current schema is version 20", SCHEMA_VERSION === 20);
+  const minimal = assertCurrentDataset({ schemaVersion: 20 });
+  const collections = [
+    "nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects",
+    "topics", "topicRevisionEvents", "tasks", "commitments", "journals",
+    "learnerProfiles", "learningEvidence", "examQuestions",
+    "examQuestionAttempts", "examQuestionMarkingRevisions", "learningSessions",
+    "schedulerPlanRevisions", "assessments", "errorLogEntries"
+  ];
+  check("all current collections default to arrays",
+    collections.every((key) => Array.isArray(minimal[key])));
+  const sample = {
+    schemaVersion: 20,
+    topics: [{ id: "topic-1", subjectId: "biology", title: "Membranes" }],
+    topicRevisionEvents: [{ id: "event-1", topicId: "topic-1", subjectId: "biology" }],
+    assessments: [{ id: "assessment-1", topicIds: ["topic-1"] }],
+    learningEvidence: [{ id: "memory-attempt-1" }],
+    examQuestionAttempts: [{ id: "exam-attempt-1" }]
+  };
+  const imported = assertCurrentDataset(sample);
+  check("canonical Topics and revision history are preserved",
+    imported.topics[0].id === "topic-1" && imported.topicRevisionEvents[0].id === "event-1");
+  check("assessment, Memory and Exam evidence are preserved",
+    imported.assessments.length === 1 && imported.learningEvidence.length === 1 &&
+    imported.examQuestionAttempts.length === 1);
+  check("Error Log is included in the current backup", Array.isArray(imported.errorLogEntries));
+  throws("legacy schema 19 exports are rejected",
+    () => assertCurrentDataset({ schemaVersion: 19 }), /expects schema 20/);
+  throws("retired Learning Target records are rejected",
+    () => assertCurrentDataset({ schemaVersion: 20, learningTargets: [] }), /retired collection/);
+  throws("retired Learning Target links are rejected",
+    () => assertCurrentDataset({ schemaVersion: 20, learningTargetLinks: [] }), /retired collection/);
+  throws("retired prerequisite records are rejected",
+    () => assertCurrentDataset({ schemaVersion: 20, learningTargetPrerequisites: [] }), /retired collection/);
+  throws("missing schema version is rejected",
+    () => assertCurrentDataset({ nodes: [] }), /missing schemaVersion/);
+  throws("non-array current collections are rejected",
+    () => assertCurrentDataset({ schemaVersion: 20, topics: {} }), /must be an array/);
+  throws("non-object payload is rejected",
+    () => assertCurrentDataset([]), /expected a JSON object/);
   return { passed, failed };
 }

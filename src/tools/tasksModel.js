@@ -16,6 +16,26 @@ export function toDateKey(date = new Date()) {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
+// Importance is an explicit learner judgement, not inferred from the title,
+ // deadline, subject or amount of work. Blank/invalid values stay unknown.
+export function normalizeTaskImportance(value) {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+  }
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  if (!/^[1-5]$/.test(normalized)) return null;
+  return Number(normalized);
+}
+
+// A learner may explicitly promote a task into, or exclude it from, the
+// Scheduler's essential-work floor. Null keeps the normal policy automatic.
+export function normalizeEssentialOverride(value) {
+  if (value === "essential" || value === true) return "essential";
+  if (value === "discretionary" || value === false) return "discretionary";
+  return null;
+}
+
 export function taskBucket(task, todayKey = toDateKey()) {
   if (task?.done) return "done";
   const dueDate = String(task?.dueDate || "");
