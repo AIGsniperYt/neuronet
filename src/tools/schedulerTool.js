@@ -1050,7 +1050,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderAssessmentCalendar();
     renderSchedulerAvailability();
     if (el.availabilityWeekday && !el.availabilityWeekday.value) {
-      el.availabilityWeekday.value = String(new Date().getDay());
+      const availabilityTimeZone = state.schedulerAvailability?.timeZone ||
+        defaultSchedulerAvailability().timeZone;
+      const todayInSchedulerZone = schedulerLocalDateKeyAt(Date.now(), availabilityTimeZone);
+      el.availabilityWeekday.value = String(
+        new Date(todayInSchedulerZone + "T12:00:00Z").getUTCDay()
+      );
     }
     renderSavedSessions();
     renderRunner();
