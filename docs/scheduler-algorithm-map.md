@@ -198,7 +198,7 @@ The large `src/tools/schedulerTool.js` currently combines UI lifecycle, state lo
 | Replanning | `queueSchedulerReplanTrigger`, `detectSavedPlanSourceChanges`, `reconcilePendingReplanTriggers`, timer/DB change handlers | Detect changed inputs and decide whether to rebuild |
 | Input and catalog UI | filter helpers, subject/topic/assessment render and save functions, `loadData` | Load and edit planning inputs |
 | Revision explanation | source watermark helpers, revision lookup, decision-trace and revision-diff renderers | Explain saved plan provenance and changes |
-| Plan orchestration | `buildPlan`, nested `buildFutureDayPlan` | Coordinate today's plan, then build each later date from its own evidence and capacity |
+| Plan orchestration | `buildPlan`, nested `buildTopicRevisionStage`, nested `buildFutureDayPlan` | Coordinate today's plan, then build each later date from its own evidence and capacity |
 | Session presentation | saved-session, calendar, plan, runner and retention-history renderers | Display plans and active learning work |
 | Session lifecycle | select/start, open activity, record Topic completion, first pass and repair | Turn planned activities into evidence and preserve progress |
 | Event wiring / cleanup | delegated action handler, form listeners, DB/timer subscriptions, cleanup | Connect user actions to the functions above |
@@ -388,7 +388,7 @@ Until that transaction exists, the UI must not imply that the whole plan was sav
 
 ## Current internal structure of the Scheduler controller
 
-The large controller remains one file for now, but its responsibilities are now visibly grouped with plain-language section headings. The future-date callback has also become a named nested function, `buildFutureDayPlan`, rather than a long anonymous callback buried inside the horizon-planner call.
+The large controller remains one file for now, but its responsibilities are now visibly grouped with plain-language section headings. Topic revision allocation and future-date planning are now named nested functions, `buildTopicRevisionStage` and `buildFutureDayPlan`, rather than long anonymous blocks buried inside the orchestration flow.
 
 The main `buildPlan` flow is labelled in order:
 
