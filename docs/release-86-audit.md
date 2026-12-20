@@ -1239,3 +1239,12 @@ This pass checks the feature claims against actual production call paths, rather
 - **Consequence:** with a non-system Scheduler time zone, assessment urgency in the Topic panel could disagree with the same Topic's assessment contribution during plan construction.
 - **Repair:** the panel now uses `schedulerLocalDateKeyAt` with the saved Scheduler time zone, falling back to the same default availability zone used elsewhere.
 - **Verification:** source-level change; no dedicated UI test yet. The shared date conversion is already covered by availability-policy tests.
+
+
+## Batch BY — Scheduler date labels and default weekday now follow the selected time zone (2026-12-20)
+
+- Extended the time-zone consistency review beyond the ranking logic. The Topic history list previously grouped revision events and displayed their dates using the browser's local time zone. Saved revision timestamps and retention forecast dates did the same.
+- The availability weekday default also used `new Date().getDay()`, which could preselect the wrong weekday when the Scheduler's chosen time zone was on the previous or next calendar day.
+- **Repairs:** Topic revision dates and distinct-day counts now use the Scheduler calendar; saved revision timestamps use the revision's time zone (falling back to the current Scheduler zone); retention forecast timestamps use the session's saved planning time zone; the initial weekday selection is derived from today's date in the Scheduler zone.
+- This keeps the calendar, assessment urgency, capacity grouping, deadline classification and visible history on one consistent local calendar.
+- No new tests added for each display field. Shared local-date conversion is covered by availability-policy tests; visual acceptance remains outstanding.
