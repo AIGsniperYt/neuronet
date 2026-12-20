@@ -752,3 +752,13 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - This makes the live boundary clearer: forecast evaluation/calibration is recorded, but default Memory candidate ranking remains the existing explainable S/D/U priority.
 - Changed file: `src/tools/memoryCandidatePolicy.js`. Exact-head CI pending.
 
+
+
+## Batch AK — repair the next exact-head Scheduler acceptance failure (2026-12-20)
+
+- Retrieved the complete failing frontend workflow log for audit head `ffab4ad9a40cb18c82ed10a4831810362d95d31c`.
+- All 1,316 zero-dependency model/schema assertions passed. IndexedDB recovery/cross-tab locking passed. The account lifecycle, onboarding/sample isolation (including the strengthened outbox synchronization), contextual system messages, Tracker analytics, Error Log, Topic revision, Todo timing and Scheduler revision-history browser scenarios all passed.
+- The Scheduler evidence-triggered replanning browser scenario then failed at one stale expected UI string: it still expected `No other cards have been loaded.`, while the already-updated Memory UI correctly rendered `No other Memory items have been loaded.`. The deleted-card stale-target explanation itself was present; the failure was in the assertion text, not the runtime behaviour.
+- Updated the one assertion to match the current generalized Memory wording. The same browser scenario continues after this assertion into the deleted-analysis target test, which has not yet been reached in a passing run.
+- No production code changed in this batch. Exact-head CI must rerun before treating the Scheduler stale-target work as verified.
+
