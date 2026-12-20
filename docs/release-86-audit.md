@@ -1722,3 +1722,14 @@ At code/test head `1279eabe0a11e44446a11d368f281a87075628fe`, GitHub Actions run
 The same run also passed the zero-dependency model/schema suite (1,332 assertions), IndexedDB recovery/cross-tab locking, structured mark-scheme criteria and account lifecycle. It then failed later in the separate onboarding/sample-workspace deletion scenario. The failure occurred after the Scheduler acceptance steps; it does not invalidate those completed Scheduler results, but the overall frontend workflow remains red. Qt desktop build and Linux package workflows passed on the same code/test head.
 
 This supersedes the earlier checkpoint saying the Scheduler browser tests were still pending. The current Scheduler audit now has source/specification tracing plus focused policy tests and a full set of Scheduler browser acceptance passes. Remaining Scheduler work is limited to the documented design/consistency decisions below; the outstanding workflow failure belongs to onboarding/full-delete, outside the Scheduler scope.
+
+
+### Final Scheduler lifecycle consistency finding
+
+A final pass over `learningSessionLifecycle.js`, `sessionRepairPolicy.js`, `recordCurrentTopicSession()` and the IndexedDB writers refined the documented lifecycle:
+
+- The pure lifecycle permits stopping a session from **ready**, **active** or **paused** state (unless already completed/stopped). The algorithm map's state diagram now shows all legal stop paths; this was a documentation omission, not a code defect.
+- Topic completion is a two-write operation. `recordTopicRevision()` commits a new random-ID event first; `saveLearningSession()` then commits the Learning Session outcome in a separate transaction. If the second write fails, the Topic event remains. Retrying the UI action currently creates another event ID, so the same intended session completion can inflate revision history. This is a concrete idempotency defect to address with a stable operation/event ID or coordinated transaction plus failure-injection coverage.
+- The lifecycle, storage and controller remain separate enforcement layers. The pure state machine validates phase/status transitions; the database protects immutable manifests and append-only event history but does not independently enforce every legal state transition. Browser callers must continue to use the lifecycle functions rather than treating a raw database write as a valid transition.
+
+This finding is recorded as an unresolved integrity issue, not patched speculatively during the documentation-first audit.
