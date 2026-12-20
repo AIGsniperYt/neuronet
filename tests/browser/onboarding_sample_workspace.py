@@ -601,7 +601,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
           .some(entry => entry.sourceKind === "memory" && entry.categoryCode === "K")""",
         timeout=15_000,
     )
-    await page.wait_for_selector("#memoryErrorPanel[hidden]", timeout=10_000)
+    assert await memory_error_panel.evaluate("(panel) => panel.hidden") is True
 
     # Mutations in the sample are local to its separate IndexedDB database.
     await page.evaluate(
