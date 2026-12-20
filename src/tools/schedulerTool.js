@@ -3857,10 +3857,20 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     renderRunner();
   }
 
+  // Session selection can overlap during tool re-entry: the context session
+  // may still be loading when the learner chooses another saved session.
+  // Only the most recent selection request may update the visible runner.
+  let sessionSelectionSequence = 0;
+
   async function selectSession(id, { start = false } = {}) {
-    let session = await sessionFor(id);
-    if (!session) session = await (deps.getLearningSession?.(id));
+    const selectionSequence = ++sessionSelectionSequence;
+    let session = sessionFor(id);
+    if (!session) {
+      session = await deps.getLearningSession?.(id);
+      if (selectionSequence !== sessionSelectionSequence) return;
+    }
     if (!session) throw new Error("This learning session is no longer available.");
+    if (selectionSequence !== sessionSelectionSequence) return;
     if (session.context?.subjectId) {
       state.selectedSubjectId = session.context.subjectId;
       if (el.subject) el.subject.value = state.selectedSubjectId;
@@ -3869,12 +3879,17 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     if (start && session.status === "ready") {
       session = startLearningSession(session);
       await saveLearningSession(session);
+      if (selectionSequence !== sessionSelectionSequence) return;
     } else if (start && session.status === "paused") {
       session = resumeLearningSession(session);
       await saveLearningSession(session);
+      if (selectionSequence !== sessionSelectionSequence) return;
     }
+    if (selectionSequence !== sessionSelectionSequence) return;
     state.currentSessionId = session.id;
-    state.sessions = await getAllLearningSessions();
+    const sessions = await getAllLearningSessions();
+    if (selectionSequence !== sessionSelectionSequence) return;
+    state.sessions = sessions;
     renderSavedSessions();
     renderRunner();
   }
