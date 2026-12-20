@@ -500,3 +500,30 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 - Current release advanced to `6ff3b7e370960daf3bfdb9706e2aa2828cfbf022` during the audit (one unrelated Scheduler browser-test selector change). The following re-anchor preserves all audited changes and the prior ledger history.
 - **Verification status: PENDING** exact-head frontend workflow; no CI pass is claimed yet.
 
+
+
+## Batch Q — small policy modules and contextual guidance necessity revalidation (2026-12-20)
+
+### Small policy modules
+
+- `memoryQueueScopePolicy.js` — **KEEP.** The Memory tool calls it at `memoryTool.js:3038` when launched from a Scheduler item. It returns the supplied queue unchanged for standalone Memory, but in Scheduler context filters to the exact target and fails closed when the target is missing. Five focused tests cover standalone preservation, exact target scoping, missing target, deleted target and identifier normalization; the suite is registered in `tests/run.mjs`.
+- `sessionProgressPolicy.js` — **KEEP.** The Memory tool calls it at `memoryTool.js:2378`. It deliberately reports three separate facts: unique first-pass work remaining, queued-entry exhaustion, and an in-flight current-card obligation. Seven tests protect edge cases including a current card after queue exhaustion, duplicate queue entries, graded requeues, surprise-pool items and missing stable IDs. This is not redundant with the Memory tool's queue length because those quantities have different meanings.
+- `schedulerDecisionExplanation.js` — **KEEP.** Scheduler calls it at `schedulerTool.js:1339` to convert policy-provided reasons into display-ready factors. It does not recalculate scores; it preserves actual contributions and marks missing contributions as informational. Six focused tests cover positive/negative/zero/unknown contributions, fallback labels and malformed values; registered in the standard runner.
+- `todoEssentialWorkloadPolicy.js` — **KEEP / SIMPLIFIED IN BATCH P.** Scheduler calls it at `schedulerTool.js:62`. It projects only open Todo tasks with qualifying learner-declared importance/deadline or explicit learner override into the essential-work check, while retaining unknown duration and refusing to create hard blocks or executable learning sessions. Eight tests cover qualification, exclusions, override, invalid dates, de-duplication and separation from timed sessions.
+
+These small files are not fragmentation for its own sake: each isolates a pure decision contract with a concrete production caller and distinct regression suite. No further inlining is justified by file size alone.
+
+### Contextual system messages
+
+- `src/systemMessages.js` — **KEEP.** Current app construction in `src/main.js:3714` creates one workspace-scoped controller; the current Scheduler caller publishes evidence-based first-Topic guidance at `main.js:3741`. The controller owns persistence, cooldown/rate limits, expiry, priority replacement, quiet/pause/disable preferences, action handling and safe text rendering.
+- `tests/browser/system_messages.py` is not a superficial smoke test. Its single end-to-end journey verifies the actual Scheduler guidance and action focus, persistent dismissal across reload, pause/resume, automatic pause expiry using a controlled clock, disable/enable, literal HTML-safe rendering, maximum four-card capacity, priority eviction and stable-ID refresh. `tests/systemMessages.mjs` separately covers pure normalization, suppression and stack policy.
+- Although the controller is larger than its current single Scheduler publisher, its behaviours are live, user-facing, workspace-scoped and tested. No safe simplification has been proven in this pass; keep rather than deleting capabilities simply because there is one current publisher.
+
+## Batch R — refreshed release inventory and footprint reconciliation (2026-12-20)
+
+- Current PR #86 head checked: `6ff3b7e370960daf3bfdb9706e2aa2828cfbf022`; GitHub PR aggregate: **149 files, +46,253 / -565**.
+- The complete changed-file ledger contains **149 unique paths**, exactly matching the paginated PR files endpoint: no missing or stale path.
+- Paginated files API reports a per-file stat sum of **+36,190 / -564** and omits patch bodies for **30** files. **28** test files have zero reported line stats; the other two patch-omitted files (`src/db.js`, `src/tools/schedulerTool.js`) have non-zero stats.
+- Retrieved all 28 test files from the current release head. The 26 newly added files contain **9,981** source lines. The two modified files were compared line-by-line against `main`: `tests/learning-evidence-storage.test.mjs` adds 84/deletes 1, and `tests/learningEvidence.mjs` adds 2/deletes 0. Reconstructed omitted test delta: **+10,067 / -1**.
+- Adding that reconstruction to the API's per-file stat sum yields **+46,257 / -565**, four additions above the PR aggregate. The deletion total reconciles exactly. The four-line addition residual remains unexplained; do not silently force the totals to match. This is likely an API/aggregate discrepancy, but it remains an evidence gap until the raw comparison can account for it.
+- The original per-file sum is incomplete, not a reliable measure of actual code footprint. Keep runtime/test/docs/CI categories separate in the final report; do not treat the aggregate +46k as runtime implementation.
