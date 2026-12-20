@@ -508,10 +508,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function handleSchedulerTimerChange(_timerState, event = {}) {
     if (state.disposed) return;
-    // Timer history is shown only as secondary context; it does not change
-    // workload, candidate ranking or session placement. Refresh that small
-    // snapshot in place rather than reloading every Scheduler source or
-    // marking a saved plan stale.
+    // Timer history is secondary context, not a scheduling input. Keep the
+    // latest device-wide value for a future plan build; do not mutate the
+    // current revision's captured source summary or mark that plan stale.
     if (!["finish", "change", "sync"].includes(String(event?.type || ""))) return;
     try {
       const currentHistory = typeof getTimerHistory === "function"
