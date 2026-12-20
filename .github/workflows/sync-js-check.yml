@@ -82,6 +82,8 @@ jobs:
           node --input-type=module --check < src/tools/mixedLearningSessionPolicy.js
           node --input-type=module --check < src/tools/learningSessionLifecycle.js
           node --input-type=module --check < src/tools/schedulerTool.js
+          node --input-type=module --check < src/tools/schedulerHistoricalCapacityPolicy.js
+          node --input-type=module --check < tests/schedulerHistoricalCapacityPolicy.mjs
           node --input-type=module --check < src/tools/topicModel.js
           node --input-type=module --check < src/tools/topicRevisionPolicy.js
           node --input-type=module --check < tests/topicModel.mjs
