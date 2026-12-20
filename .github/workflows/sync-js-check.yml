@@ -136,6 +136,7 @@ jobs:
         run: python tests/browser/exam_question_mark_scheme_criteria.py
       - name: Exercise account lifecycle in a real browser
         run: python tests/browser/account_lifecycle.py
+      # This test waits for the explicit demo-import completion toast before checking delete scope.
       - name: Exercise onboarding and sample-workspace isolation in a real browser
         run: python tests/browser/onboarding_sample_workspace.py
       - name: Exercise contextual system messages in a real browser
