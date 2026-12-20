@@ -167,14 +167,14 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/schema.js` | modified | 8 | 2 | available | **KEEP** — schema 20 enumerates every new export collection and rejects retired Learning Target collections; `tests/schema.mjs` covers the current backup contract. |
 | `src/sync.js` | modified | 19 | 5 | available | **KEEP** — adds all new cloud-synced collections to record counts and blocks sync/restore/metrics in sample and scratch workspaces; journals remain intentionally excluded from cloud sync. |
 | `src/systemMessages.js` | added | 548 | 0 | available | **SIMPLIFY / KEEP** — removed the write-only `expiresAt` property (three writes, zero reads); timeout handle remains the sole expiry mechanism. The workspace-scoped guidance controller has live Scheduler callers and browser lifecycle/controls tests. |
-| `src/tools/assessmentModel.js` | added | 133 | 0 | available | **FIX** — strict date-only parsing now preserves literal four-digit years 0001–9999, rejects year zero/impossible dates, and round-trips the normalized UTC key without `Date.UTC`'s 0–99 remapping. |
+| `src/tools/assessmentModel.js` | added | 133 | 0 | available | **SIMPLIFY / KEEP** — assessment-specific API now delegates to the shared strict date-only parser; year 0001–9999, year-zero rejection and impossible-date behaviour remain covered. |
 | `src/tools/assessmentPriorityPolicy.js` | added | 104 | 0 | available | **FIX / CALIBRATION OPEN** — corrected a second early-ISO-year bug in dateOrdinal; caller still caps live Topic contribution at 8 while default 80 remains explicitly provisional and uncalibrated. |
 | `src/tools/attemptTimingPolicy.js` | added | 232 | 0 | available | **KEEP / TIDY** — used by Exam Questions and Scheduler; moved hierarchy JSDoc to the question estimator. |
-| `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; test suite covers its contract. |
+| `src/tools/commitmentWorkloadPolicy.js` | added | 134 | 0 | available | **SIMPLIFY / KEEP** — called by Scheduler; projects recurring obligations without inventing duration or hard time blocks; now reuses the canonical date-only parser rather than duplicating calendar validation. |
 | `src/tools/dailyWorkloadEnvelopePolicy.js` | added | 284 | 0 | available | PENDING |
 | `src/tools/errorLogModel.js` | added | 93 | 0 | available | PENDING |
 | `src/tools/errorLogTool.js` | added | 191 | 0 | available | PENDING |
-| `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | **KEEP / SIMPLIFY** — canonical strict date-only parser is now reused by Todo projection instead of duplicating calendar validation; core essential-work classifier remains the shared source of truth. |
+| `src/tools/essentialWorkPolicy.js` | added | 311 | 0 | available | **FIX / KEEP** — canonical parser now validates ISO calendar dates without local `Date(year,...)` remapping; reused by Todo, commitment and assessment date paths. Core essential-work classifier remains the source of truth. |
 | `src/tools/examQuestionEvidence.js` | added | 327 | 0 | available | **FIX** — marks and timing are correctly separated, but marked 0/0 evidence produced a null score; now scored outcomes require a positive denominator. |
 | `src/tools/examQuestionModel.js` | added | 300 | 0 | available | **KEEP / SIMPLIFY** — versioned question snapshots are required for attempt interpretation; audit removes duplicate historical-part normalization. Version gaps are allowed only when no stored attempt references the missing snapshot. |
 | `src/tools/examQuestionSelectionPolicy.js` | added | 458 | 0 | available | PENDING |
@@ -218,7 +218,7 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `src/tools/trackerTool.js` | modified | 214 | 1 | available | PENDING |
 | `tests/README.md` | modified | 39 | 17 | available | PENDING |
 | `tests/assessment-storage.test.mjs` | added | 150 | 0 | available | PENDING |
-| `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; now directly covers years 0001, 0099, 0100 and year-zero rejection. |
+| `tests/assessmentModel.mjs` | added | 104 | 0 | available | **KEEP / EXTEND** — provenance, explicit Topic association, leap-date and invalid-input tests; early-year cases now protect the shared parser through the assessment API. |
 | `tests/assessmentPriorityPolicy.mjs` | added | 130 | 0 | available | **KEEP / EXTEND** — tests explicit associations, urgency monotonicity, status/provenance gates, tie-breaking, profile bounds and the 0099→0100 calendar boundary. |
 | `tests/attemptTimingPolicy.mjs` | added | 122 | 0 | available | PENDING |
 | `tests/browser/account_lifecycle.py` | modified | 1167 | 1 | available | **KEEP / FIX** — shared `open_tool()` now dismisses asynchronously launched first-use tour before interacting with tools. |
@@ -233,12 +233,12 @@ Every changed path is listed exactly once from the paginated PR #86 files endpoi
 | `tests/browser/tasks_checklist.py` | added | 0 | 0 | omitted | PENDING |
 | `tests/browser/topic_revision.py` | added | 0 | 0 | omitted | **KEEP** — 314-line live user journey covers Topic CRUD/priority/weakness/revision, mapped assessments, Memory and Exam associations, reload and workspace persistence; actual source fetched. |
 | `tests/browser/tracker_question_analytics.py` | added | 0 | 0 | omitted | PENDING |
-| `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP** — distinct tests for due, completed, skipped, future, past, malformed and duplicate commitment occurrences; 155 lines fetched. |
+| `tests/commitmentWorkloadPolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — protects open/done/skipped/future commitment semantics, no invented time/duration, deterministic ordering and now the 0099 calendar boundary; 155 lines fetched. |
 | `tests/dailyWorkloadEnvelopePolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/dailyWorkloadScenarioMatrix.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/dailyWorkloadSelectionPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/errorLogModel.mjs` | added | 0 | 0 | omitted | PENDING |
-| `tests/essentialWorkPolicy.mjs` | added | 0 | 0 | omitted | PENDING |
+| `tests/essentialWorkPolicy.mjs` | added | 0 | 0 | omitted | **KEEP / EXTEND** — existing workload-floor semantics plus direct tests for valid early ISO years, year-zero rejection and impossible dates in the shared parser. |
 | `tests/exam-question-storage.test.mjs` | added | 0 | 0 | omitted | PENDING |
 | `tests/examQuestionEvidence.mjs` | added | 219 | 0 | available | **KEEP / EXTEND** — comprehensive attempt/marking/timing/provenance tests; added zero-denominator rejection for overall and part marks. |
 | `tests/examQuestionMarkingRevision.mjs` | added | 0 | 0 | omitted | PENDING |
@@ -634,4 +634,16 @@ These small files are not fragmentation for its own sake: each isolates a pure d
 - Removed the dead property and its three writes. No timing, persistence, rendering, or public API behaviour changed; no new abstraction was added.
 - Changed file: `src/systemMessages.js`. This is a source-level bloat cut supported by complete reference search, not a speculative cleanup.
 - Exact-head verification is pending for this and the latest inventory/documentation commits.
+
+
+
+## Batch Z — unify date-only validation across workload and assessment policies (2026-12-20)
+
+- A cross-file audit of Scheduler workload policies found a second copy of strict date-only validation in `commitmentWorkloadPolicy.js`, using `new Date(year, month - 1, day)`. Like the earlier assessment parser, JavaScript remaps years 0001–0099 to 1901–1999, so valid four-digit dates in that range were rejected.
+- The shared `essentialWorkPolicy.parseDateOnly` also used the same local Date constructor. Corrected it to validate the exact ISO date key using UTC parsing and an exact ISO round-trip; year zero and impossible dates remain rejected. Date-only keys are returned unchanged, preserving their local-calendar meaning.
+- Exported parser is now the single implementation used by Todo workload, recurring commitment workload and assessment records. `assessmentModel.parseAssessmentDate` remains as the domain-facing API but delegates to the shared parser. `commitmentWorkloadPolicy.validDateKey` now delegates instead of maintaining its own calendar validator.
+- Added direct shared-parser tests for 0001, 0099, 0100, year zero and an impossible February date; added a commitment-workload test proving a 0099 date is accepted. Existing assessment tests continue to exercise the same behaviour through the assessment API.
+- This removes duplicate date validation and fixes the same year-remapping defect consistently across all current consumers. No new utility file or abstraction was added.
+- Changed files: `src/tools/essentialWorkPolicy.js`, `src/tools/commitmentWorkloadPolicy.js`, `src/tools/assessmentModel.js`, `tests/essentialWorkPolicy.mjs`, `tests/commitmentWorkloadPolicy.mjs`.
+- Exact-head CI is pending; do not claim this batch verified until the frontend test workflow completes.
 
