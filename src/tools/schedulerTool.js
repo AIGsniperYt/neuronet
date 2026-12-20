@@ -3031,12 +3031,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // usable but explicitly unslotted work. Never invent start times.
     const todayClockAvailabilityUnknown = todayPlacement.status === "availability-unknown";
     const todaySessionsToSave = todayClockAvailabilityUnknown
-      ? plan.sessions.filter((session) => !session.items.some((item) => item.activity === "topic"))
+      ? plan.sessions
       : todayPlacedSessions;
     const todayDeferralByIndex = new Map(
       todayPlacement.deferred.map((item) => [item.sessionIndex, item])
     );
-    const todayAssignedItemIds = todayPlacedSessions.flatMap((session) =>
+    // A saved session is a reservation even when its work has no clock-time
+    // slot. This includes minute-based Topic sessions when clock availability
+    // has not been declared.
+    const todayAssignedItemIds = todaySessionsToSave.flatMap((session) =>
       session.items.map((item) => String(item.id))
     );
 
@@ -3189,7 +3192,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     const horizonPlan = buildSchedulerHorizonDayPlans({
       days: availabilitySnapshot.days,
       todayDateKey: todayKey,
-      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds, ...todaySessionsToSave.flatMap((session) => session.items.map((item) => String(item.id)))],
+      initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds],
       startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1,
       buildDayPlan: buildFutureDayPlan,
       placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
@@ -3296,7 +3299,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       placedStudyMs: todayPlacement.placements.reduce((sum, item) => sum + item.durationMs, 0),
       unestimatedCount: plan.unestimated.length
     };
-    const allPlacedSessions = [
+    const allSavedSessions = [
       ...todaySessionsToSave,
       ...horizonPlan.entries.map((entry) => entry.session)
     ];
@@ -3306,10 +3309,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     ];
     plan.horizonDayPlans = [todayDaySummary, ...horizonPlan.daySummaries];
     plan.horizonPlanningPolicyVersion = horizonPlan.policyVersion;
-    plan.horizonEstimatedStudyMs = allPlacedSessions.reduce(
+    plan.horizonEstimatedStudyMs = allSavedSessions.reduce(
       (sum, session) => sum + Math.max(0, Number(session.estimatedStudyMs) || 0), 0
     );
-    plan.sessions = allPlacedSessions;
+    plan.sessions = allSavedSessions;
     plan.breaks = [
       ...plan.breaks.filter((item) => todayPlacedIndexes.has(item.afterSessionIndex)),
       ...horizonPlan.breaks
