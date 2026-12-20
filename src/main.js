@@ -526,8 +526,8 @@ async function seedOnboardingDemoWorkspace(){
     let availabilityChanged=false;
     const weeklyWindows=(Array.isArray(profile.schedulerAvailability.weeklyWindows)?profile.schedulerAvailability.weeklyWindows:[]).map(window=>{
       const expected=defaultWindows.get(window.id);
-      const isUneditedDefault=expected&&window.weekday===expected.weekday&&window.startTime===expected.startTime&&window.endTime===expected.endTime;
-      if(!isUneditedDefault||window.source==="demo-default")return window;
+      const isUnmarkedLegacyDefault=expected&&window.source==null&&window.weekday===expected.weekday&&window.startTime===expected.startTime&&window.endTime===expected.endTime;
+      if(!isUnmarkedLegacyDefault)return window;
       availabilityChanged=true;
       return {...window,source:"demo-default"};
     });
