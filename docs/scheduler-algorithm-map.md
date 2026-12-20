@@ -1186,3 +1186,54 @@ For each eligible task, the existing Task effort policy must supply a complete, 
 6. stable task ID.
 
 The Scheduler selects no more than two estimates that fit the remaining budget. The response event records whether the learner opened, deferred or dismissed a suggestion; the task itself is never marked complete by the Scheduler. This lane consumes only residual workload after learning sessions, so it cannot displace the planned learning work.
+
+
+## Topic revision recommendation and allocation
+
+Sources: `topicRevisionPolicy.js`, `topicSessionPlanningPolicy.js`, `topicEvidencePolicy.js`, and the residual-budget stage in `schedulerTool.js`.
+
+Topic revision is a separate stage after Memory and Exam selection. It receives only the workload budget left after the primary plan; it does not compete in the shared Memory/Exam percentile ranking.
+
+### Recommend Topics
+
+Archived Topics are excluded. The current Scheduler scopes recommendations to the selected subject. For each active Topic:
+
+- elapsed days since the last recorded Topic revision contribute 0–30 points; a Topic never recorded as revised starts at 4 points;
+- declared priority is clamped to 1–5 and contributes `(priority - 3) × 1.5`;
+- a weak Topic adds 4 points;
+- the linked-assessment priority policy adds its contribution when an assessment applies;
+- linked Memory retrieval and Exam attempt counts are included as context, explicitly labelled activity evidence rather than mastery evidence.
+
+The base score is therefore:
+
+```text
+recency (0–30, or 4 if never revised)
++ (priority − 3) × 1.5
++ 4 if weak
++ assessment contribution
+```
+
+Candidates are initially ordered by score, subject, Topic order, title and ID. Selection then iterates: each previously selected Topic from the same subject subtracts 2 points from the next candidate's adjusted score. This encourages subject diversity without a fixed quota. The default recommendation limit is five.
+
+The score is a hand-set prioritisation rule, not a probability of forgetting or a mastery estimate. A Topic revision event confirms that the Topic was revisited; it does not establish that the learner can retrieve or apply its content.
+
+### Allocate residual time
+
+The Topic allocator:
+- removes Topic IDs already present in the plan/reservations and duplicate recommendations;
+- uses a default target of 15 minutes per Topic session;
+- creates one finite session per Topic, never splitting one Topic across sessions;
+- caps each duration at the remaining daily workload budget;
+- stops when less than 5 minutes remain;
+- reports scheduled and unscheduled Topic IDs separately.
+
+For example, 32 minutes of residual budget can allocate 15 + 15 minutes and leave 2 minutes unused. A 4-minute residual budget produces no Topic session. Topic sessions are appended after Memory/Exam sessions and cannot push the total selected workload beyond the daily target.
+
+The Topic title, recommendation score, priority, weakness, revision count, last revision time and duration basis are saved with the session's decision inputs. The 15-minute duration is a study-session allocation target, not an estimate of time required to master the Topic.
+
+### Design boundaries to preserve
+
+- Memory/Exam evidence counts are contextual signals here; they are not converted into Topic mastery.
+- Topic revision does not update Memory S/D/U state.
+- The current algorithm can recommend a Topic revised earlier the same day if its weakness, priority or assessment contribution still makes its score competitive. There is no separate same-day cooldown in this policy.
+- Topic recommendations are not yet jointly optimised with Memory/Exam candidates. They consume only residual budget by design; changing that would alter the central ranking model and needs an explicit product decision.
