@@ -1556,7 +1556,7 @@ async def test_scheduler_deleted_memory_source(browser, base_url):
         "This planned Memory item is no longer available."
     )
     await expect(page.locator("#flashcardBackContent")).to_contain_text(
-        "No other cards have been loaded."
+        "No other Memory items have been loaded."
     )
     memory_text = await page.locator("#memoryTool").inner_text()
     assert "UNRELATED CARD MUST NEVER LEAK" not in memory_text, memory_text
