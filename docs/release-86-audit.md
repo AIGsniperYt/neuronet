@@ -1590,3 +1590,14 @@ That count assertion has been removed. The test still requires the fixture to co
 The onboarding browser test checked that Exam Question IndexedDB stores were empty, then immediately read device-local Timer history. The real `wipeDatabase` sequence clears IndexedDB stores first and calls `timerStore.clearData()` afterwards. The database predicate could therefore pass before the Timer clear had run. The failure was a test synchronisation race, not evidence that Timer data survived deletion.
 
 The test now waits for both the Exam Question stores and the Timer history to be empty before asserting full deletion. This is test-only and does not change Scheduler or deletion behaviour. The Scheduler acceptance tests remain pending until the workflow reaches them.
+
+
+## Current Scheduler audit checkpoint (20 December 2026)
+
+- PR #87 current head: `ab0de6600cf3852007cd3a722d56ef9da45b5bf6`; base: `66ab002518c860030c2d9e9a24af410cf19374e6`; 50 changed paths.
+- The mistaken unslotted Topic persistence change was reverted in `a25e4cddc13b0c48aa3513ea12948536b1357a5b`. Current code preserves the existing acceptance contract: Memory/Exam may be unslotted; Topic sessions require a real permitted placement.
+- The mixed-plan account-lifecycle fixture now selects only its own Memory/Exam items and no longer assumes a fixed session count. The latest observed frontend run at `d811b18` passed that browser test.
+- The onboarding delete-all test now waits for both IndexedDB and Timer history to clear. This correction is not yet executed in a new workflow.
+- On `d811b18`, Qt desktop build and Qt Linux package passed. Frontend failed at the onboarding Timer-clear wait; Scheduler browser suites later in the workflow were skipped.
+- GitHub Actions has no run for current head `ab0de660`. The latest commits were made through the connected GitHub integration and did not trigger a new run. Do not claim current-head CI success.
+- **Remaining to finish Scheduler audit:** complete repository-wide caller verification for `placeSchedulerSessionsAcrossHorizon`; obtain exact-head browser results for `topic_revision.py`, `scheduler_replanning.py`, `scheduler_source_watermark.py` and the remaining Scheduler browser scenarios; then reconcile any failures. Product questions and multi-record atomicity gaps remain documented rather than silently changed.
