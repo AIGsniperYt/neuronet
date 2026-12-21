@@ -32,6 +32,12 @@ Do not blur these categories. Do not describe a proposal as implemented, or a te
 
 **No production implementation changes are authorised by this design investigation until the user has reviewed and approved the complete design.** Documentation and read-only investigation are in scope. Existing audit work remains separate; do not merge or release either PR without explicit approval.
 
+## Binding learner feedback
+
+**Read [the consolidated learner-feedback requirements](./LEARNER-FEEDBACK-REQUIREMENTS.md) before doing any further Scheduler design work.** It gathers the full feedback set across the discussion and annotations into requirements A–I, including trade-offs, recoverability, estimates, target dates, rest/productivity, reservations and negotiation, allocations/sessions, evidence and the required scenario-first design method.
+
+This register is authoritative for the investigation. Mentioning a requirement in prose is not enough: the algorithm must show how it acts on the requirement, and realistic worked scenarios must demonstrate the expected behaviour. Any requirement not yet translated into a validated decision rule remains open. In particular, allocation pseudocode must not be treated as normative merely because it exists; scenario-derived reasoning comes first.
+
 ## Design standards
 
 - Explain the idea in ordinary, precise language before introducing technical terms.
