@@ -434,79 +434,29 @@ The first seven rules remain, with these additions:
 These cases strengthen the candidate model but do not close design review. In particular, the sustainable-capacity update rule still needs reconciliation with the existing boom/bust and workload-adaptation scenarios, and the Pareto comparison must be checked against the older daily-menu policy so that neither layer silently reintroduces a total priority order.
 
 
-## Trial 11 — a whole school day, not an abstract capacity bucket
+## Trial 11 — useful whole-day modelling without micromanagement
 
-The previous trials deliberately compressed each day into a net number of usable minutes. That is useful for checking allocation arithmetic, but it hides the actual shape of a student's day. This trial expands one illustrative weekday into its full timeline. The times are assumptions for the example, not a default timetable or a claim about every learner.
+The purpose of the time model is to identify when the learner can realistically act, not to create a diary entry for every five-minute transition. Consider this illustrative weekday:
 
-### The complete day ledger
-
-| Time | Activity | Planning treatment |
+| Broad period | Activity | Planning treatment |
 |---|---|---|
-| 06:45–07:15 | Wake, wash and get ready | Essential routine; not study capacity |
-| 07:15–07:40 | Breakfast | Meal / recovery |
-| 07:40–08:25 | Travel to school | Fixed journey; not available for ordinary written work |
-| 08:25–08:40 | Arrival / transition | Fixed transition |
-| 08:40–10:40 | Lessons | Fixed school commitments |
-| 10:40–11:00 | Break | Recovery; not silently reclaimed |
-| 11:00–13:00 | Lessons | Fixed school commitments |
-| 13:00–13:40 | Lunch | Meal / recovery |
-| 13:40–15:20 | Lessons | Fixed school commitments |
-| 15:20–16:05 | Travel home | Fixed journey |
-| 16:05–16:35 | Snack and decompression | Protected transition / recovery |
-| 16:35–17:20 | Homework block | 45-minute suitable work window |
-| 17:20–18:00 | Break / personal time | Discretionary recovery |
-| 18:00–18:40 | Dinner and family time | Meal / commitment |
-| 18:40–19:10 | Household responsibility | Fixed or firm commitment |
-| 19:10–19:55 | Study block | 45-minute suitable work window |
-| 19:55–20:10 | Break | Recovery / transition |
-| 20:10–20:40 | Study block | 30-minute suitable work window |
-| 20:40–21:30 | Recreation / social / personal time | Discretionary time, not default spare capacity |
-| 21:30–22:15 | Wind-down and preparation for sleep | Sleep-protecting routine |
-| 22:15–06:45 | Sleep | Essential recovery; hard boundary |
+| 06:45–07:40 | Wake, prepare and breakfast | Essential routine |
+| 07:40–08:40 | Travel and arrival | Unavailable for ordinary work |
+| 08:40–15:20 | School day | One fixed unavailable block; expand only if a known free period materially matters |
+| 15:20–16:35 | Travel home, snack and decompression | Protected transition / recovery |
+| 16:35–17:20 | Active window | 45 minutes potentially suitable for work |
+| 17:20–18:40 | Personal time, dinner and family | Protected / committed |
+| 18:40–19:10 | Household responsibility | Firm commitment |
+| 19:10–19:55 | Active window | 45 minutes potentially suitable for work |
+| 19:55–20:10 | Break | Recovery |
+| 20:10–20:40 | Active window | 30 minutes potentially suitable for work |
+| 20:40–22:15 | Recreation and wind-down | Learner-valued time / sleep preparation |
+| 22:15–06:45 | Sleep | Essential recovery |
 
-This ledger accounts for the full 24 hours. It does not pretend that every minute outside lessons is available for homework. It also does not count travel, meals, breaks or the same interval twice. If the learner explicitly wants to use a journey for audio review, that is a separate suitability decision; it does not make the journey a general-purpose study block.
+The table covers the whole day at a practical resolution. It deliberately does not split the school block into individual lessons or create separate records for every transition. The three active windows total 120 minutes of potential work opportunity; they do **not** imply that all 120 minutes must be filled.
 
-### Work competing for the actual windows
+Now suppose the learner has 45 minutes of homework due tomorrow, 30 minutes of assessment preparation, 15 minutes of source-due retrieval, and a flexible 30-minute personal project. The Scheduler compares the combined demand against the three active windows, preserving meaningful continuity and the learner's preference for recreation and recovery. It may allocate all four items if that is sustainable and genuinely preferred, or leave the project unallocated if retaining margin is better. It must show what remains outstanding without treating every open minute as an obligation.
 
-Assume the learner has:
+If school overruns and the journey home shifts the first active window, the Scheduler updates that window and reruns the affected allocation. It does not need to reconstruct every lesson transition. The change matters because it reduces or shifts a real opportunity for work.
 
-- 45 minutes of homework due tomorrow, needing a continuous enough block to complete a meaningful section;
-- 30 minutes of assessment preparation, divisible into two 15-minute meaningful pieces, with an assessment later in the week;
-- 15 minutes of source-due retrieval that should happen today;
-- a 30-minute personal project goal, valuable but flexible;
-- a stated preference to preserve the 20:40–21:30 recreation period and normal sleep.
-
-The suitable work windows are 16:35–17:20 (45 min), 19:10–19:55 (45 min) and 20:10–20:40 (30 min). The raw sum is 120 minutes, but suitability and sequence still matter. The 45-minute homework block is not interchangeable with three unrelated 15-minute fragments if the assignment requires continuity. The retrieval can fit a 15-minute piece. Assessment preparation can use two 15-minute pieces. The personal project needs a suitable 30-minute interval.
-
-### Candidate allocation
-
-| Time | Allocation | Why it fits |
-|---|---|---|
-| 16:35–17:20 | Homework 45 | Uses the longest early suitable window; protects tomorrow's deadline |
-| 19:10–19:25 | Source-due retrieval 15 | Completes the learning action inside today's source window |
-| 19:25–19:55 | Assessment preparation 30 | One meaningful preparation block |
-| 20:10–20:40 | Personal project 30 | Uses the final suitable window; flexible work is placed after protected work |
-
-This fills the three identified work windows exactly, but it is not automatically the best plan: it leaves no spare work capacity in the evening. If the learner's established preference is to retain some unallocated margin after a full school day, the Scheduler should not fill the final 30 minutes merely because it can. A reasonable alternative is to leave the project unallocated, preserve the 20:10–20:40 interval as discretionary recovery, and explain that the project remains a live goal rather than pretending it was completed or forgotten.
-
-The choice between these candidates depends on the learner's declared workload preference and relevant evidence about sustainable load—not an arbitrary daily maximum invented by the Scheduler. Both preserve sleep, meals and the stated recreation period. Neither can be assessed correctly from a single figure such as “120 minutes available” without the underlying timeline.
-
-### What if school overruns by 30 minutes?
-
-Suppose travel home and the decompression period shift the first homework window from 16:35 to 17:05, leaving only 15 minutes before the next fixed transition. The original 45-minute homework block no longer fits there. The Scheduler must not simply subtract 30 from a daily total and keep the same placement.
-
-It should:
-1. preserve the completed school day and the actual overrun;
-2. recalculate the real intervals, including transition time;
-3. place the 45-minute homework in 19:10–19:55 if it remains suitable;
-4. move or omit the 30-minute assessment/project allocation according to the deadline and learner-valued trade-offs;
-5. retain the source-due retrieval if its window still requires action, potentially using a suitable 15-minute segment only if that does not break the homework's minimum continuity;
-6. leave sleep and essential recovery untouched.
-
-If all material work no longer fits, the plan must expose the conflict and the specific displaced item. It must not manufacture a 15-minute fragment of the homework if that fragment is not meaningful.
-
-### What this trial changes
-
-The day is a chronological constraint system, not a daily bucket. Allocation must be grounded in intervals with real start/end times, suitability, transitions and firmness. Daily totals are derived summaries used for checks; they are not the source of truth for placement. A full-day model also reveals that the Scheduler is coordinating the learner's entire life, not maximising study minutes.
-
-**Rule confirmed:** construct the day from wake to sleep, account for every interval once, then derive suitable work opportunities. Never begin by assuming a small abstract number of study minutes and treating the rest of the day as outside the model.
+**What this trial establishes:** whole-life awareness and coarse representation are compatible. The model should capture the constraints that affect decisions, not every detail that can be observed. Active windows are the focus of allocation; periods with no meaningful scheduling decision remain background context.
