@@ -537,23 +537,25 @@ These are decision categories, not numeric scores. Store the evidence and rule t
 
 ### 11.7 Phase 5 — Compare candidates without a universal score
 
-This is the second decision pass. Compare actions within their cost-of-delay category first. Do not add deadline distance, Memory forecasts, Exam marks, Topic activity, Todo importance and minutes into one weighted total.
+Do not add deadline distance, Memory forecasts, Exam marks, Topic activity, Todo importance and minutes into one weighted total. The comparison is a **partial order**: it identifies a clear winner when one candidate is genuinely no worse on the relevant dimensions, and exposes a real trade-off when it is not.
 
-Use this comparison order:
+First, keep every action classified as **critical to act now** visible. It must not be silently hidden behind convenient flexible work. Then compare the credible next actions across these dimensions:
 
-1. **Cost of delay:** an action in a more consequential known category takes precedence over one in a lower category. Unknown risk is not ranked as flexible; its scoping action is considered separately as described above. When two different domains both report critical or time-sensitive work, do not assume their forecasts are numerically comparable.
-2. **Consequence and learner-endorsed commitments:** consider supported real-world consequences, the learner's ordinal importance and any explicit required/optional status as distinct signals. Do not silently make one a universal numeric hierarchy. Compare importance only when values share the same meaning and scale. A candidate clearly dominates only when its supported consequence and comparable learner signals are no worse, with at least one meaningfully better. If one candidate has a stronger consequence but another protects a more important or explicitly required learner goal, that is a real trade-off unless the learner has already specified which takes precedence. "Required" is a learner-endorsed commitment; it does not invent a hard deadline or fixed time block.
-3. **Trajectory evidence:** repeated deferral, a persistent decline in comparable learning outcomes or a growing backlog can justify reconsidering a flexible candidate and offering a bounded intervention. These are evidence that the current plan may not be working, not an automatic urgency bonus. They must be repeated, relevant and tied to a goal the learner endorses; they cannot silently displace a more consequential deadline.
-4. **Unblocking value:** use a known prerequisite relationship to distinguish otherwise comparable choices. Do not invent dependency links from loose topic associations.
-5. **Meaningful progress and fit:** among otherwise comparable actions, prefer the one that makes a useful, recognisable advance and can fit the current opportunity without distorting its scope.
-6. **Switching and setup cost:** use lower avoidable context-switching cost only when earlier considerations establish no meaningful difference.
+1. **Cost of delay:** critical, time-sensitive or flexible, based on the rules above. This is an ordered signal, but it is not by itself permission to ignore a material conflict on another dimension.
+2. **Supported consequence:** what actually happens if the work is delayed or not done? Use source facts or consequences the learner has supplied; do not invent severity.
+3. **Learner-endorsed importance and obligation status:** preserve ordinal importance and any explicit required/optional status separately. Compare importance only when values share the same meaning and scale. A required commitment is not automatically a hard deadline; it is a learner-endorsed responsibility.
+4. **Trajectory evidence:** repeated deferral, persistent decline in comparable learning outcomes or a growing backlog can justify reconsidering a candidate and offering a bounded intervention. The pattern must be repeated, relevant and connected to a learner-endorsed goal. It is evidence that the current plan may not be working, not an automatic urgency bonus or override.
 
-This is a **precedence-and-dominance comparison**, not a weighted sum. The known cost-of-delay category is considered first. Within that category, consequences, learner importance and required/optional status remain distinct; one candidate clearly dominates only when it is no worse on the comparable dimensions and meaningfully better on at least one. Trajectory evidence can justify reconsidering neglected work, but it does not create a hidden urgency tier. Later considerations break a genuine tie; they cannot cancel a material trade-off.
+Candidate A clearly dominates candidate B only when A is no worse on every decision-relevant dimension that can legitimately be compared, and is meaningfully better on at least one. Unknown or incomparable values do not count as proof that A is no worse.
 
-If two candidates remain materially balanced—for example, one protects a learner-valued goal while another protects a different learner-valued goal, and neither has a stronger delay category—show both options and explain the trade-off. Do not fabricate a winner. The learner's choice becomes the next action.
+This means a critical action is surfaced and its delay cost is made explicit, but it does not automatically defeat every other learner-valued goal. If one action is more urgent while another has a materially greater consequence or protects a more important/required goal, the candidates may be incomparable. Show the strongest alternatives and explain the trade-off; let the learner choose. Do not fabricate a winner.
+
+Only after the substantive comparison reveals no material trade-off may the Scheduler use these practical tie-breakers:
+- a known prerequisite relationship or action that unblocks other work;
+- meaningful progress and fit with the current opportunity;
+- lower avoidable switching/setup cost.
 
 A stable ID may be used as a final technical tie-break only when candidates are equivalent on every decision-relevant consideration. It exists for repeatability, not as a claim that one task is more valuable.
-
 ### 11.8 Phase 6 — Select and bound the next action
 
 Select the strongest actionable candidate under the comparison above. If the strongest candidates are genuinely balanced, request the learner's choice rather than concealing the tie.
@@ -649,7 +651,7 @@ Outstanding work:
 | Work | Due | Remaining effort | Evidence |
 |---|---|---:|---|
 | Memory retrieval | Today | 10 min | Memory policy says retrieval is due now and that missing this opportunity crosses a material retention-risk threshold; this is a forecast, not an observed failure. |
-| Biology worksheet | Tuesday | 20 min | Learner-confirmed estimate; learner says the consequence of lateness is important. |
+| Biology worksheet | Tuesday | 20 min | Learner-confirmed estimate; learner rates it as equally important as Memory but confirms there is no serious penalty if it is completed Tuesday. |
 | Chemistry homework | Wednesday | Unknown | The task exists and has a hard due date, but no reliable effort estimate. |
 | Maths extension | No deadline | 30 min | Learner-declared importance; flexible. |
 
@@ -672,7 +674,7 @@ This illustrates why the planner checks the combined workload before choosing se
 - Chemistry has **uncertain deadline risk**. A short scoping action can reveal its size; the underlying assignment must not be ranked as flexible merely because its duration is missing.
 - Maths is flexible and has no immediate time pressure.
 
-The strongest next action is therefore the 10-minute Memory retrieval. The reason is not that Memory always outranks homework; it is that this particular retrieval is due now, while the Biology task has a viable later opportunity. After the retrieval, the Scheduler should reconsider the remaining candidates rather than blindly execute a fixed queue.
+The strongest next action is therefore the 10-minute Memory retrieval. The reason is not that Memory always outranks homework; it is that this particular retrieval is critical in the current opportunity, while the Biology task has a viable later opportunity and no greater stated consequence or importance. After the retrieval, the Scheduler should reconsider the remaining candidates rather than blindly execute a fixed queue.
 
 A reasonable follow-on is the Biology worksheet, then a short Chemistry scoping action. Those are provisional until the learner completes the first action and the plan is refreshed. The Maths extension remains visible but is not selected ahead of work with a nearer cost of delay.
 
