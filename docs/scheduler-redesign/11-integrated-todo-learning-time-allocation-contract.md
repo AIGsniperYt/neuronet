@@ -205,6 +205,40 @@ Interleaving is useful only when it serves learning and the session context supp
 - Do not break a deep task into fragments solely to achieve visual variety.
 - A topic can receive multiple short sessions across the week when those sessions correspond to meaningful retrieval/reconstruction events, not arbitrary slices.
 
+### 4.6 Explicit coverage constraints and topic selection procedure
+
+The topic map becomes an allocation constraint only when a topic has a justified next action and a real boundary. For each active topic (i), the learning source (or an explicitly learner-approved curriculum goal) supplies a finite set of due work units (Q_i), each with its own completion evidence and latest useful boundary (D_{iu}). The allocator chooses binary placement variables (x_{iub}), where (x=1) means work unit (u) for topic (i) is allocated to suitable bucket (b).
+
+A required unit is covered when:
+
+[
+sum_{b le D_{iu}} x_{iub} = 1
+]
+
+subject to:
+- the unit is placed no earlier than its prerequisite/eligibility boundary;
+- it is placed in a suitable work-type window;
+- its minimum meaningful chunk and continuity rules hold;
+- the same unit is not allocated twice;
+- the shared daily and horizon capacity constraints hold.
+
+For a multi-session unit, use a set of learner/source-approved subunits and require each subunit exactly once; do not use fractional (x) to disguise arbitrary fragmentation. If the source says the next retrieval is due in a window rather than by a hard expiry, the allocation outcome records on-time, deferred-with-source-meaning, or overdue according to that source's semantics. It is not silently converted to a hard deadline.
+
+**Topic selection at each planning revision:**
+
+1. Materialise all source-required topic actions that are currently eligible or become eligible within the horizon.
+2. Remove completed, cancelled, out-of-scope and prerequisite-blocked actions from the schedulable set; keep blocked ones visible with their unblocker.
+3. For each remaining action, calculate its latest safe start by testing whether all remaining obligations can still fit if the action is postponed to the next suitable opportunity.
+4. Protect source-critical actions whose postponement has a source-defined consequence.
+5. Protect actions whose latest safe start has arrived, including newly taught content whose source says prompt reconstruction is useful.
+6. Among actions with equivalent boundary status, prefer the one that closes a documented coverage gap or repairs recent failed evidence; do not use topic popularity or a hidden weighted sum.
+7. If capacity cannot cover all source-required actions, expose the exact uncovered topic units and the shared capacity shortfall. Do not claim syllabus coverage or silently sacrifice a topic.
+8. If no source/learner coverage boundary exists for an otherwise in-scope topic, do not invent a review frequency. Keep it in the coverage map as “no next action defined” and ask for a target only if that missing target changes a real decision.
+
+For a curriculum-wide target such as “complete a first pass of all currently taught topics before the mock”, the learner or curriculum source defines the topic set and target boundary. The planner creates one meaningful first-pass unit per topic (or source-defined units), computes the capacity required to cover the set, and schedules those units across the horizon. It must not equate “touched once” with mastery: first-pass coverage and durable retrieval remain separate outcomes.
+
+This makes coverage measurable without arbitrary quotas. At any point, NeuroNet can report: topics with required actions completed by their boundary; topics with actions planned; topics whose latest safe start has arrived; blocked topics; and topics with no defined next action. That is a real coverage account, not a misleading percentage based on equal topic counts or minutes.
+
 ## 5. Shared time ledger and capacity mathematics
 
 ### 5.1 Time is modelled at two resolutions
