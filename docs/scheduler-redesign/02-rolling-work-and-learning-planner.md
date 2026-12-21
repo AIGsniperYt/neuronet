@@ -192,7 +192,7 @@ Use estimate sources in this order:
 
 Do not use a noisy or unrelated average as a precise promise. Ask for a rough estimate or create a short scoping session.
 
-Capacity should be based on real availability and the learner's chosen workload target, with room for breaks and ordinary life. Do not fill 100% of nominal free time. Keep an explicit buffer; calibrate it from actual plan overruns and missed sessions rather than assuming every free minute is usable.
+Capacity should be based on real availability and any explicit daily time ceiling the learner chooses, with room for breaks and ordinary life. A content-based work target must not be converted into an invented number of minutes. Do not fill 100% of nominal free time. Keep an explicit buffer; calibrate it from actual plan overruns and missed sessions rather than assuming every free minute is usable.
 
 A plan that fits only if every estimate is exact and every transition is instantaneous is not a realistic plan.
 
@@ -484,9 +484,9 @@ Build the real planning envelope before comparing preferences.
 
 Where the inputs support it, calculate a daily allocation ceiling as:
 
-`allocatable budget = max(0, min(usable available time − explicit unplanned margin, learner-chosen workload ceiling, conservative sustainable-capacity estimate))`
+`allocatable budget = max(0, min(usable available time − explicit unplanned margin, optional learner-set daily time ceiling, conservative sustainable-capacity estimate))`
 
-Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the learner's chosen ceiling and a conservative margin, labelled provisional. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
+Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the usable availability, any explicit learner-set daily time ceiling and a conservative margin, labelled provisional. A learner's finite content target remains the intended outcome; the time budget only constrains what can reasonably be attempted. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
 
 The result is a set of actions that are feasible now, feasible later, blocked or not yet assessable. **Do not remove important work merely because it cannot be placed.**
 
