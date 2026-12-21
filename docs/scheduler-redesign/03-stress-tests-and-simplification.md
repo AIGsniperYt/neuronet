@@ -330,7 +330,7 @@ The workload is not currently deadline-infeasible on these estimates. That does 
 | Tuesday | 20m finish Chemistry; 25m Biology exam question | Clear the remaining Chemistry estimate and complete assessment practice before its Wednesday target. |
 | Wednesday | 30m Maths; 20m Biology weak topic; 25m Biology assessment preparation | Start Friday work early while continuing the targeted Biology repair. |
 | Thursday | 30m Maths; 20m Biology preparation | Keep the Friday deadline safe and continue the next-Monday assessment preparation. The separate Relax Todo remains reserved. |
-| Friday | 30m Maths; 25m Biology preparation; 20m Biology weak-topic retrieval/application | Finish the known Maths estimate and continue Biology using retrieval/application rather than merely rereading. |
+| Friday | 25m Biology preparation; 20m Biology weak-topic retrieval/application | Continue Biology using retrieval/application rather than merely rereading. The 60-minute Maths estimate has already been allocated across Wednesday and Thursday. |
 | Weekend | Reassess remaining Biology preparation; use only the sessions still justified by the updated evidence | Do not blindly preserve the original 90-minute estimate after new evidence arrives. |
 
 This is a candidate sequence, not a rigid contract. The plan is intentionally not filled to every available minute. The later sessions are provisional and should be refreshed after meaningful outcomes.
@@ -339,7 +339,7 @@ This is a candidate sequence, not a rigid contract. The plan is intentionally no
 
 Suppose Wednesday loses 30 usable minutes to an unexpected event. The 100-minute opportunity becomes 70 minutes. The planner must not pretend the original 75-minute Wednesday plan still fits.
 
-It can preserve the most consequential work and move the least time-sensitive piece: complete the 30-minute Maths piece and 20-minute Biology topic session, then use the remaining 20 minutes for Biology preparation. The final 5 minutes of the original plan are not magically recovered; the rest of the Biology preparation moves to Thursday or Friday, where the full workload is checked again.
+It can preserve the most consequential work and move the least time-sensitive piece: complete the 30-minute Maths piece and 20-minute Biology topic session, then use the remaining 20 minutes for Biology preparation. The missing 5 minutes of Biology preparation move to Thursday. To keep Thursday within 50 minutes, reduce its Maths piece from 30 to 25 minutes; move those 5 Maths minutes to Friday. The revised Thursday is 25m Maths + 25m Biology preparation; Friday becomes 5m Maths + 25m Biology preparation + 20m Biology topic work. This preserves the 60-minute Maths estimate and the planned Biology preparation without double-booking time.
 
 If the Biology session overruns by 10 minutes, record planned duration and elapsed duration separately. Do not infer that the learner completed 30 minutes of effective study. Ask what was achieved and update remaining work from that answer. The next plan should account for the lost capacity rather than silently stacking the missed work on top of everything else.
 
