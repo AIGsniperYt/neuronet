@@ -304,6 +304,34 @@ export async function run() {
     assert.deepEqual(exhaustive(problem), []);
   });
 
+  check("post-shock replanning preserves early optionality when only remaining work is rescheduled", () => {
+    // The project reservation has already been removed from these capacities.
+    // These are remaining-work snapshots after Wednesday's disruption:
+    // A completed the assignment/consolidation early and has 3 reading units;
+    // B has 4 assignment and 4 reading units still outstanding.
+    const allocationA = {
+      days: 3,
+      capacities: [0, 4, 4],
+      jobs: [{ units: 3, deadline: 2 }]
+    };
+    const allocationB = {
+      days: 3,
+      capacities: [0, 4, 4],
+      jobs: [
+        { units: 4, deadline: 2 },
+        { units: 4, deadline: 2 }
+      ]
+    };
+    assert.ok(paretoDynamicProgramme(allocationA).length > 0);
+    assert.ok(paretoDynamicProgramme(allocationB).length > 0);
+
+    // A further Friday disruption removes the final recovery window.
+    const allocationAAfterSecondShock = { ...allocationA, capacities: [0, 4, 0] };
+    const allocationBAfterSecondShock = { ...allocationB, capacities: [0, 4, 0] };
+    assert.ok(paretoDynamicProgramme(allocationAAfterSecondShock).length > 0);
+    assert.deepEqual(paretoDynamicProgramme(allocationBAfterSecondShock), []);
+  });
+
   check("source-defined learning-window delay remains a separate accumulated outcome", () => {
     const problem = {
       days: 3,
