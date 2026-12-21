@@ -1130,6 +1130,8 @@ The Scheduler should not stop reading merely because the weekly target has been 
 
 This is a conditional stretch allocation, not a new daily quota. The Scheduler should compare the marginal value of extra progress with what the time would otherwise be used for, then preserve the option to stop.
 
+Now compare the *next* optional unit. The following 30 pages are a denser section expected to take 60 minutes, and there is no assessment or other source evidence that completing it this week has a special time-sensitive benefit. It may still be worthwhile for the learner's longer reading goal, but its marginal benefit is lower relative to the time it consumes. The Thursday plan should not turn the remaining 15 minutes into a forced extra task, nor should it automatically reserve another hour of reading later in the week. Preserve that capacity unless the learner's stated preference or new evidence justifies the next unit. This is the difference between being opportunistically ambitious and maximising work for its own sake.
+
 ### 22.3 Temporary discretionary sacrifice versus a repeated pattern
 
 Assume a week has 450 minutes of supported weekday work capacity after fixed commitments, breaks and essential recovery. A new assessment creates 435 minutes of schoolwork demand. The learner also has a 60-minute firm personal-project reservation on Thursday. Saturday has a confirmed 60-minute window that could hold the project instead.
