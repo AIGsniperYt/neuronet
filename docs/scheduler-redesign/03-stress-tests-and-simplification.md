@@ -733,6 +733,61 @@ Across several days, the learner repeatedly chooses meaningful 10–15-minute bu
 Correct response: treat the repeated selection as evidence that this effort profile is useful to the learner. Offer it more readily where the work supports it. Do not infer procrastination or force longer sessions merely because the learner often prefers shorter work.
 
 
+
+## 15. How to test the algorithm rather than merely narrate it
+
+A scenario is an acceptance oracle. It must be written before implementation and must state enough information that two reviewers can independently agree on the expected behaviour.
+
+For every scenario, record:
+
+1. **Initial state:** source obligations, source evidence types, learner goals/preferences and prior history.
+2. **Constraints:** deadlines, dependencies, confirmed events, real availability and capacity.
+3. **Unknowns:** missing effort, uncertain availability, unrecorded offline work and disputed interpretations.
+4. **Protected set:** which obligations must not silently slip, the boundary for each, and whether a safe later opportunity is actually established.
+5. **Daily list and choice menu:** which tasks appear, which effort profiles are offered, what is intentionally not offered and why.
+6. **Suggested start:** whether one is justified, and the evidence that makes it a suggestion rather than a command.
+7. **Learner response:** what changes when the learner selects an option, chooses a lighter day, corrects context or declines the suggestion.
+8. **Outcome and replan:** what remains, what is removed, what becomes protected, and which records must remain immutable.
+9. **Message behaviour:** whether a callout or acknowledgement is justified, its evidence, exact uncertainty and suppression behaviour.
+
+Then perturb one input at a time. Examples: make a deadline earlier; remove a later opportunity; change the learner's importance judgement; mark an estimate unknown; add an offline completion report; reduce today's available window; or show that the apparent deferral was caused by another commitment. The result should change only where the altered fact is causally relevant.
+
+### Cross-scenario invariants
+
+These are properties the algorithm must satisfy across the entire scenario suite, not special cases:
+
+- **Input-order invariance:** rearranging the order in which source records arrive must not change the result.
+- **Capacity conservation:** the same minute cannot be allocated twice, and the unplanned reserve is counted exactly once.
+- **No phantom availability:** unknown time is never treated as free or as a confirmed placement.
+- **Unknown is not zero:** missing effort or evidence cannot make an obligation appear safe, completed or unimportant.
+- **Protected visibility:** a protected obligation cannot disappear because optional quick wins are easier to estimate or complete.
+- **Choice neutrality:** choosing a different feasible option does not create a penalty, erase the original recommendation or trigger nagging.
+- **No false diagnosis:** screen inactivity, absent check-ins or one easy-task choice cannot establish procrastination or motive.
+- **Evidence-grounded messages:** every factual claim in a callout or acknowledgement must be traceable to recorded evidence and preserve its evidence type.
+- **Message restraint:** the same unchanged pattern cannot repeatedly trigger the same prompt; dismissal and quiet settings must be respected.
+- **Source ownership:** a Scheduler interpretation cannot rewrite a Memory forecast, Exam mark, Todo due date or Topic revision event.
+- **Selective replanning:** an unrelated source edit must not change the menu or invalidate sessions.
+- **Lifecycle preservation:** completed, stopped, active and paused work cannot be silently rewritten by a new menu.
+- **Idempotency:** retrying a learner action cannot duplicate sessions, source evidence or acknowledgement events.
+- **Preference isolation:** changing a learner's preference can change which option is suggested or chosen, but cannot change source facts or manufacture a different urgency signal.
+- **Stable reproducibility:** identical source snapshots, learner context and policy versions produce the same protected set, menu, explanations and message eligibility.
+
+### Load and interaction stress
+
+The same invariants must hold when the workload is large, not just in a three-task example:
+
+- many obligations share the same deadline;
+- several learning sources emit due work on the same day;
+- a large number of flexible tasks compete with a small protected set;
+- estimates are missing for a substantial proportion of work;
+- the learner repeatedly chooses among menu options throughout the day;
+- multiple interruptions and source updates arrive while a session is active;
+- several days of work are carried forward;
+- two devices produce competing immutable revisions;
+- message triggers coincide, but the visible stack remains bounded and low-value messages are suppressed.
+
+A large workload may make the plan incomplete or force explicit trade-offs. It must not make the algorithm invent capacity, hide obligations or flood the learner with prompts. Performance and menu-size limits should be measured during implementation; the semantic invariants above must not be relaxed to make a load test pass.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
