@@ -549,7 +549,7 @@ Do not add deadline distance, Memory forecasts, Exam marks, Topic activity, Todo
 First, keep every action classified as **critical to act now** visible. It must not be silently hidden behind convenient flexible work. Then compare the credible next actions across these dimensions:
 
 1. **Cost of delay:** critical, time-sensitive or flexible, based on the rules above. This is an ordered signal, but it is not by itself permission to ignore a material conflict on another dimension.
-2. **Supported consequence:** what actually happens if the work is delayed or not done? Use source facts or consequences the learner has supplied; do not invent severity.
+2. **Supported consequence:** what actually happens if the work is delayed or not done? Include a known downstream consequence when leaving this action undone blocks dependent work. Use source facts or consequences the learner has supplied; do not invent severity, and do not count the same downstream benefit again as a separate bonus.
 3. **Learner-endorsed importance and obligation status:** preserve ordinal importance and any explicit required/optional status separately. Compare importance only when values share the same meaning and scale. A required commitment is not automatically a hard deadline; it is a learner-endorsed responsibility.
 4. **Explicit trade-off preferences:** the learner may state which goal or type of consequence should take precedence in recurring conflicts (for example, a major assessment over optional wider reading). Apply only preferences they have actually supplied. A preference cannot change source facts or make an impossible placement feasible. If no preference resolves the conflict, ask rather than infer a personality or hidden weight.
 5. **Trajectory evidence:** repeated deferral, persistent decline in comparable learning outcomes or a growing backlog can justify reconsidering a candidate and offering a bounded intervention. The pattern must be repeated, relevant and connected to a learner-endorsed goal. It is evidence that the current plan may not be working, not an automatic urgency bonus or override. Where comparable history is absent, the trend is unknown; lack of a recorded decline is not proof that performance is stable.
@@ -561,7 +561,7 @@ Apply a sensitivity check before declaring a winner: if a plausible value for a 
 This means a critical action is surfaced and its delay cost is made explicit, but it does not automatically defeat every other learner-valued goal. If one action is more urgent while another has a materially greater consequence or protects a more important/required goal, the candidates may be incomparable. Show the strongest alternatives and explain the trade-off; let the learner choose. Do not fabricate a winner.
 
 Only after the substantive comparison reveals no material trade-off may the Scheduler use these practical tie-breakers:
-- a known prerequisite relationship or action that unblocks other work;
+- a known prerequisite relationship or action that unblocks other work, but only as a tie-breaker when its downstream consequence has not already made a material difference in the comparison;
 - meaningful progress and fit with the current opportunity;
 - lower avoidable switching/setup cost.
 
