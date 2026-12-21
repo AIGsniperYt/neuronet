@@ -273,3 +273,130 @@ This is a feasibility warning, not the whole priority formula. It does not tell 
 Do not pretend the estimates are exact. Use confirmed or learner-provided estimates with confidence labels, preserve unknowns, and show the inputs behind the warning. The first implementation can use simple minute totals; more elaborate probability models are not justified until evidence demonstrates a need.
 
 Learning reviews may have a due point rather than a conventional assignment deadline. Their domain policy should expose the time-sensitive work or estimated effort needed for the same capacity check, without forcing all learning into homework semantics.
+
+
+## 9. Worked school-week simulation
+
+This is a deliberately concrete test of the current rules. The numbers are illustrative, not user data or claims about a universal school timetable. "Usable minutes" below are already reduced for normal breaks and transitions; they are not every minute between school and bedtime.
+
+### Starting information
+
+The learner has these realistic opportunities:
+
+| Day | Usable time |
+|---|---:|
+| Monday | 100 min |
+| Tuesday | 50 min |
+| Wednesday | 100 min |
+| Thursday | 50 min |
+| Friday | 100 min |
+| Saturday | 90 min |
+| Sunday | 60 min |
+
+A learner-created **Relax — 60 minutes** Todo reserves Thursday 19:00–20:00. That time is not available for study. The Scheduler does not need to understand or approve the reason; the learner has reserved it.
+
+Outstanding work:
+
+| Work | Due | Remaining effort | Other signal |
+|---|---|---:|---|
+| Biology worksheet | Tuesday | 20 min | High consequence if late |
+| Memory retrieval | Monday | 15 min | Domain says due now |
+| Chemistry homework | Wednesday | 45 min | Important; estimate is learner-confirmed |
+| Biology exam question | Wednesday | 25 min | Useful assessment practice |
+| Maths problem set | Friday | 60 min | Important |
+| Biology assessment preparation | Following Monday | 90 min | Important; includes a weak topic |
+| Optional wider reading | No deadline | 30 min | Learner wants to do it |
+
+History adds a relevant warning: the weak Biology topic has been deferred on three recent planning cycles, and performance on comparable Biology questions has declined across recent attempts. This is stronger evidence than either signal alone. It does not prove why the decline happened.
+
+### Deadline feasibility before choosing sessions
+
+Use cumulative windows. Each row counts all usable time from Monday up to that deadline, and all known work due by then. Do **not** add the margins from different rows together: they are overlapping views of the same time.
+
+| Deadline | Cumulative usable time | Known work due by then | Margin |
+|---|---:|---:|---:|
+| Tuesday | 150 min | 35 min | +115 min |
+| Wednesday | 250 min | 105 min | +145 min |
+| Friday | 400 min | 165 min | +235 min |
+| Following Monday | 550 min | 255 min | +295 min |
+
+The workload is not currently deadline-infeasible on these estimates. That does not mean the planner should leave all work until later. It means the hard-deadline tasks do not need to monopolise Monday. The Biology trend is a separate reason to intervene now. The positive margins are also conditional on the estimates and availability being accurate.
+
+### One reasonable rolling plan
+
+| Day | Planned bounded work | Why this order |
+|---|---|---|
+| Monday | 15m Memory retrieval; 20m Biology worksheet; 25m Chemistry homework; 20m Biology weak-topic starter | Protect the due-now retrieval and Tuesday deadline, make progress on Wednesday's homework, and interrupt the repeated Biology deferral with a small concrete start. |
+| Tuesday | 20m finish Chemistry; 25m Biology exam question | Clear the remaining Chemistry estimate and complete assessment practice before its Wednesday target. |
+| Wednesday | 30m Maths; 20m Biology weak topic; 25m Biology assessment preparation | Start Friday work early while continuing the targeted Biology repair. |
+| Thursday | 30m Maths; 20m Biology preparation | Keep the Friday deadline safe and continue the next-Monday assessment preparation. The separate Relax Todo remains reserved. |
+| Friday | 30m Maths; 25m Biology preparation; 20m Biology weak-topic retrieval/application | Finish the known Maths estimate and continue Biology using retrieval/application rather than merely rereading. |
+| Weekend | Reassess remaining Biology preparation; use only the sessions still justified by the updated evidence | Do not blindly preserve the original 90-minute estimate after new evidence arrives. |
+
+This is a candidate sequence, not a rigid contract. The plan is intentionally not filled to every available minute. The later sessions are provisional and should be refreshed after meaningful outcomes.
+
+### Interruption and replan
+
+Suppose Wednesday loses 30 usable minutes to an unexpected event. The 100-minute opportunity becomes 70 minutes. The planner must not pretend the original 75-minute Wednesday plan still fits.
+
+It can preserve the most consequential work and move the least time-sensitive piece: complete the 30-minute Maths piece and 20-minute Biology topic session, then use the remaining 20 minutes for Biology preparation. The final 5 minutes of the original plan are not magically recovered; the rest of the Biology preparation moves to Thursday or Friday, where the full workload is checked again.
+
+If the Biology session overruns by 10 minutes, record planned duration and elapsed duration separately. Do not infer that the learner completed 30 minutes of effective study. Ask what was achieved and update remaining work from that answer. The next plan should account for the lost capacity rather than silently stacking the missed work on top of everything else.
+
+### What the simulation tells us
+
+1. **Cumulative feasibility is useful but insufficient.** It detects deadline pressure; it does not decide what deserves attention when there is plenty of capacity.
+2. **The trend signal changes the order without inventing urgency.** Biology is selected because repeated deferral and weakening learning evidence together justify a small intervention, not because it has an artificial bonus score.
+3. **A small intervention is not a permanent quota.** Once Biology follow-through and learning outcomes recover, the extra protection can be reduced. If they do not, the system should reconsider the activity or diagnosis rather than keep repeating the same block.
+4. **Capacity is consumed once.** Replanning after an interruption must remove lost time and recheck all affected deadlines; it must not count the same available minutes again.
+5. **User reservations are respected.** The Relax Todo simply removes that hour from availability. The Scheduler need not judge whether it is productive.
+6. **The plan is a useful timetable, not a compliance contract.** It gives the learner a clear picture of the day. Check-ins and timers improve evidence when used, but offline work and manual updates remain valid.
+7. **Optional work is genuinely optional.** Wider reading can be offered when capacity and the learner's goals support it; it must not displace obligations or be silently treated as mandatory.
+
+## 10. A second adaptation test: improvement versus boom-and-bust
+
+Imagine the Biology intervention produces a strong week: the learner completes the planned sessions and the next comparable question result improves. A naive optimiser might immediately add more Biology sessions, increase all workload targets and fill the newly perceived capacity.
+
+That is not justified. The system should ask whether the improvement persists and whether the rest of the workload remains stable. If the same week also produces more unfinished homework, repeated overruns and a sharp drop in follow-through the following week, the apparent gain was not a reliable increase in sustainable capacity.
+
+A better response is:
+- preserve the learning method that appears to have helped;
+- do not increase the total workload merely because of one strong period;
+- reduce or redistribute the next plan if backlog and overruns show that it was too aggressive;
+- continue checking Biology outcomes at an appropriate interval;
+- increase challenge or planned volume only after improvement is repeated and the wider workload remains manageable.
+
+Conversely, if Biology improves across several comparable checks, other obligations remain on track, and the learner consistently completes meaningful work without growing backlog, the system can cautiously reduce the special intervention and let ordinary planning take over. The goal is not to keep the learner permanently dependent on a protected Biology slot.
+
+## 11. Priority-rule correction
+
+The two-pass rule remains useful, but it needs one explicit safeguard: **trend-based intervention is a reason to reconsider a candidate, not a hidden override that always outranks deadlines.**
+
+Use this decision sequence:
+
+1. Respect fixed events, genuine blockers and hard constraints.
+2. Check cumulative feasibility for each upcoming deadline; identify work that is at risk or whose uncertainty needs scoping.
+3. Include domain-owned time-sensitive learning signals.
+4. Include persistent negative trends and repeated deferrals as evidence that the current plan is failing the learner.
+5. Compare the resulting candidates by real consequence, learner-declared importance and the value of preventing a larger future problem.
+6. Use fit and switching cost only when the choices are otherwise close.
+7. If the trade-off remains genuinely ambiguous, show the alternatives and let the learner choose.
+
+This avoids two opposite mistakes: ignoring a long-term decline because nothing is due tomorrow, and allowing a trend intervention to displace an urgent high-consequence obligation without justification.
+
+Mandatory obligations and optional goals must also remain distinct. A learner can mark a task as required, important or optional, but these labels should not be conflated. A mandatory deadline with real consequences receives protection; a high-importance personal goal deserves consideration even without a deadline; optional work is considered only when it does not create a hidden risk to required work. Missing importance remains unknown and should not be interpreted as optional.
+
+## 12. Minimum adaptive behaviour for a first version
+
+The first version does not need a market-prediction engine or dozens of weights. It needs to:
+
+- keep separate histories for learning outcomes, follow-through, workload pressure and estimate accuracy;
+- know which direction is favourable for each measure;
+- recognise repeated deferral and persistent deterioration rather than reacting to one bad day;
+- offer a small, relevant corrective action and explain why;
+- detect when a positive burst coincides with worsening backlog or follow-through;
+- avoid increasing workload on the strength of a short-lived spike;
+- test whether an adjustment helped and reverse it when it did not;
+- preserve learner choice and treat missing evidence as unknown.
+
+This is the minimum meaningful form of adaptation. More sophisticated forecasting should earn its place by outperforming this transparent baseline on real histories.
