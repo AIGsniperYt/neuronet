@@ -748,16 +748,15 @@ BUILD_TODAY_MENU(context):
     blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
 
     compatible_pool = placeable_today options that preserve protected boundaries
+    override_pool = individually feasible options that would displace a protected boundary
     ordinary_choices = select_up_to_three_options_from(compatible_pool):
         prefer one genuinely useful option per available effort profile
         within a profile, remove dominated candidates
         apply explicit learner preference when it resolves the choice
         if still incomparable, choose a display representative without claiming superiority
     menu = today_protected actions that are actionable/placeable plus ordinary_choices
+    show override_pool separately with the specific protected consequence and confirmation requirement
     keep all unfeatured worthwhile actions in the complete daily list
-    for option in menu:
-        option.protected_compatibility = check_whether_choice_preserves_protected_boundaries
-        label_conflicting_options_as_explicit_override_paths
     show future_protected obligations in the full daily list with their named later opportunity
     classify menu options by genuine effort profile:
         quick_win
