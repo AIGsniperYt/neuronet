@@ -574,6 +574,12 @@ The Scheduler recommends a task because it predicts the work will take 20 minute
 
 Correct response: recognise that the recommendation is sensitive to an uncertain estimate. Do not maintain it as clearly superior. Scope the task, choose a safer bounded piece or ask for a better estimate before committing the available window.
 
+### AM. The model cannot show the evidence behind its strategic recommendation
+
+The Scheduler says a prerequisite is at risk because of "weak results" and "repeated deferral", but the learner cannot inspect which results, dates, comparisons or deferrals produced those labels.
+
+Correct response: do not present the strategic recommendation as fully justified or insist that the learner accept the hidden interpretation. Show the missing transparency, invite correction and treat the recommendation as provisional until the decision-relevant inputs are inspectable.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
@@ -582,4 +588,5 @@ Correct response: recognise that the recommendation is sensitive to an uncertain
 - A short-term convenience recommendation should be easy to revise when challenged.
 - Transparency must expose assumptions and alternatives, not merely present a persuasive explanation.
 - A recommendation is robust only if its advantage survives reasonable changes to uncertain assumptions and does not conceal an important learner-valued trade-off.
+- A consequential recommendation cannot claim strong justification while hiding the evidence the learner needs to inspect and correct.
 - The system's willingness to resist must scale with evidence quality, goal alignment, stakes and uncertainty; it must remain corrigible.
