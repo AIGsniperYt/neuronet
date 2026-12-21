@@ -152,7 +152,7 @@ The aim is not to prove the algorithm perfect in the abstract. It is to establis
 
 ## Current next design task
 
-The learner-facing explanation contract is now specified in the rolling planner document. The next task is to integrate it into the end-to-end decision record and lifecycle: identify exactly when the record is created, which source evidence and policy versions it snapshots, how corrections invalidate affected decisions, and how replanning preserves unaffected work. This should close the loop between planning, explanation, learner correction and execution rather than creating a separate explanation feature.
+The learner-facing explanation contract and its lifecycle are now specified in the rolling planner document. A planning revision and item decisions are recorded before the plan is offered; explanations and the detailed trace derive from the same record; corrections append new events and trigger selective invalidation; completed/stopped and in-progress work are preserved; and partial persistence must be shown honestly. Stress cases AO–AW cover fabricated rationales, forecast/fact confusion, source correction, offline evidence, irrelevant edits, unexplained numeric scores, selective invalidation, active-session changes and partial plan persistence. The next task is to complete the end-to-end algorithm's hand-worked examples and resolve any contradictions they expose.
 
 ## Current design checkpoint
 
