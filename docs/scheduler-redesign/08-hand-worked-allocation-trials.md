@@ -138,7 +138,7 @@ Candidate B has completed 60 minutes of assignment work on Monday. Tuesday's rem
 | Wednesday | Assessment preparation 30 + assignment 30 |
 | Thursday | Assignment 30 + project 30 |
 
-The assignment reaches 120? No: Monday 60 + Wednesday 30 + Thursday 30 = 120, exceeding its 90-minute demand by 30. Therefore the correct revision is Monday assignment 60; Tuesday assessment 30; Wednesday assignment 30 + assessment 30; Thursday project 30 + reading 30 or free time. The assignment totals 90, assessment totals 60, and the project's remaining 60 minutes are not completed. This is a real compromise caused by the lost capacity. The Scheduler must say so and offer a later project recovery slot only if one is confirmed.
+The correct revision is Monday assignment 60; Tuesday assessment 30; Wednesday assignment 30 + assessment 30; Thursday project 60. The assignment totals 90, assessment totals 60 and the full 60-minute project is preserved by moving its soft reservation to Thursday with the learner's standing permission to negotiate. The 30-minute optional reading is displaced. This is a real compromise caused by the lost capacity. The Scheduler must say so and offer reading a later recovery slot only if one is confirmed.
 
 **Rule confirmed:** when capacity collapses, re-optimise the remaining obligations against their actual boundaries. Do not preserve every original allocation by double-counting time. Soft goals are candidates for displacement, but their loss must remain visible.
 
@@ -168,7 +168,7 @@ The scenarios support the existing architecture but expose three required clarif
 2. **A resilience claim must name the shock and the resulting shortfall.** “Has buffer” is not enough; a plan may survive one shock and fail under a shock-plus-overrun combination.
 3. **Soft-goal displacement must be explicit and reversible where possible.** A plan may rationally leave optional work unallocated to preserve margin, but it must retain the goal and identify what would make recovery possible.
 
-They also expose a correction to Trial 3's first draft: the shock revision must recompute totals from completed work rather than carrying forward the old table. The corrected allocation above does that. This is exactly why the arithmetic is shown rather than hidden behind a verbal claim.
+They also expose a correction to Trial 3's first draft: the shock revision must recompute totals from completed work rather than carrying forward the old table. The corrected allocation above does that: it preserves the more strongly endorsed project and displaces the optional reading, rather than accidentally favouring the lower-value item. This is exactly why the arithmetic is shown rather than hidden behind a verbal claim.
 
 ## Current conclusion
 
