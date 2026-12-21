@@ -40,10 +40,20 @@ function advance(state, allocation, dayIndex, capacity) {
   const completionDays = state.completionDays.map((value, i) =>
     value === null && remaining[i] === 0 ? dayIndex : value
   );
+  const learningDelayCosts = state.learningDelayCosts.map((cost, i) =>
+    state.remaining[i] > 0 &&
+    state.learningWindowEnds[i] !== null &&
+    dayIndex > state.learningWindowEnds[i]
+      ? cost + state.delayCostRates[i]
+      : cost
+  );
 
   return {
     remaining,
     deadlines: state.deadlines,
+    learningWindowEnds: state.learningWindowEnds,
+    delayCostRates: state.delayCostRates,
+    learningDelayCosts,
     currentFullRun,
     completionDays,
     peakLoad: Math.max(state.peakLoad, load),
@@ -53,7 +63,7 @@ function advance(state, allocation, dayIndex, capacity) {
 
 function outcome(state) {
   // The final frontier contains only completed schedules.
-  return [...state.completionDays, state.peakLoad, state.maximumFullRun];
+  return [...state.completionDays, ...state.learningDelayCosts, state.peakLoad, state.maximumFullRun];
 }
 
 function dominates(left, right) {
@@ -76,6 +86,9 @@ function exhaustive(problem) {
   const initial = {
     remaining: problem.jobs.map(job => job.units),
     deadlines: problem.jobs.map(job => job.deadline),
+    learningWindowEnds: problem.jobs.map(job => job.learningWindowEnd ?? null),
+    delayCostRates: problem.jobs.map(job => job.delayCostPerLateDay ?? 0),
+    learningDelayCosts: problem.jobs.map(() => 0),
     currentFullRun: 0,
     completionDays: problem.jobs.map(() => null),
     peakLoad: 0,
@@ -103,6 +116,9 @@ function paretoDynamicProgramme(problem) {
   const initial = {
     remaining: problem.jobs.map(job => job.units),
     deadlines: problem.jobs.map(job => job.deadline),
+    learningWindowEnds: problem.jobs.map(job => job.learningWindowEnd ?? null),
+    delayCostRates: problem.jobs.map(job => job.delayCostPerLateDay ?? 0),
+    learningDelayCosts: problem.jobs.map(() => 0),
     currentFullRun: 0,
     completionDays: problem.jobs.map(() => null),
     peakLoad: 0,
@@ -177,6 +193,9 @@ function countCompleteSchedules(problem) {
   const initial = {
     remaining: problem.jobs.map(job => job.units),
     deadlines: problem.jobs.map(job => job.deadline),
+    learningWindowEnds: problem.jobs.map(job => job.learningWindowEnd ?? null),
+    delayCostRates: problem.jobs.map(job => job.delayCostPerLateDay ?? 0),
+    learningDelayCosts: problem.jobs.map(() => 0),
     currentFullRun: 0,
     completionDays: problem.jobs.map(() => null),
     peakLoad: 0,
@@ -283,6 +302,23 @@ export async function run() {
     };
     assert.deepEqual(paretoDynamicProgramme(problem), []);
     assert.deepEqual(exhaustive(problem), []);
+  });
+
+  check("source-defined learning-window delay remains a separate accumulated outcome", () => {
+    const problem = {
+      days: 3,
+      capacity: 1,
+      jobs: [
+        { units: 1, deadline: 0 },
+        { units: 1, deadline: 1 },
+        { units: 1, deadline: 2, learningWindowEnd: 0, delayCostPerLateDay: 2 }
+      ]
+    };
+    const exhaustiveFrontier = exhaustive(problem);
+    assert.deepEqual(paretoDynamicProgramme(problem), exhaustiveFrontier);
+    assert.ok(exhaustiveFrontier.length > 0);
+    assert.ok(exhaustiveFrontier.every(result => result[5] === 4),
+      "the learning item should incur two late days at two cost units per day");
   });
 
   check("fixed reservations are represented as unavailable daily capacity", () => {
