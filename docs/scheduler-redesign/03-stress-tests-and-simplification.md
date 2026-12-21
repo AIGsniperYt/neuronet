@@ -11,9 +11,9 @@ A planner cannot be defended merely because it considers all the right words. It
 
 ### Proposed simplification
 
-Do not begin with a weighted sum of every attribute. Use the canonical two-stage procedure specified in Section 11 of the rolling planner.
+Do not begin with a weighted sum of every attribute or force all ordinary work into a single order. Use the canonical protected-set and daily-choice procedure specified in Section 11 of the rolling planner.
 
-**Pass 1 — How costly is it to delay this work?**
+**Pass 1 — What must be protected from delay?**
 
 - Check each deadline against cumulative remaining work and cumulative usable capacity; do not assess tasks as if they each own the same future free time.
 - **Critical to act now:** missing this opportunity closes the last realistic chance before a hard deadline, or crosses a material learning-risk threshold explicitly supplied by the owning learning policy.
@@ -23,9 +23,9 @@ Do not begin with a weighted sum of every attribute. Use the canonical two-stage
 
 A source label such as "due now" does not automatically mean critical. The source policy must establish what delay would materially change.
 
-**Pass 2 — Which candidate is the best next action across the relevant dimensions?**
+**Pass 2 — What worthwhile choices should today's menu contain?**
 
-Keep critical actions visible, then compare candidates across cost-of-delay categories, supported consequences, learner-declared importance and required/optional status. Use dominance only when one candidate is no worse on every relevant comparable dimension and meaningfully better on at least one. A critical action is not silently deferred, but it does not automatically erase a material conflict with another learner-valued goal. Repeated deferral, persistent learning decline or growing backlog can justify a bounded intervention, but do not create an automatic urgency override. Known prerequisites, fit and switching cost help resolve otherwise comparable choices.
+Protect responsibilities with a supported deadline or learning-risk boundary, then offer a varied set of feasible ordinary work options. Compare candidates across cost-of-delay categories, supported consequences, learner-declared importance and required/optional status. Use dominance only when one candidate is no worse on every relevant comparable dimension and meaningfully better on at least one. A critical action must not quietly disappear, but it does not automatically dictate the order of every other task. For safe, ordinary work, uncertainty about the learner's immediate preference is a reason to offer a choice, not invent a winner. Repeated deferral, persistent learning decline or growing backlog can justify a bounded contextual intervention, but do not create an automatic urgency override.
 
 Check whether uncertain or missing inputs could reverse the result. If they could, ask for the one useful correction or show the trade-off; if they could not, proceed while exposing the uncertainty. Do not invent a shared score across unlike evidence. The explanation should state the decisive facts, not claim false mathematical certainty.
 
@@ -176,7 +176,7 @@ The first proposal needs these corrections:
 5. **Routines are valid without integration.** A recurring Todo remains a supported user-managed option.
 6. **The learner remains in control.** Early stops and overruns are normal outcomes, not failures.
 7. **Learning evidence remains domain-owned.** The Scheduler compares the urgency signal; it does not invent a universal mastery score.
-8. **The planner should commit lightly.** Recommend the next session concretely; show later candidates as tentative rather than pretending a whole day is certain.
+8. **The planner should prepare choices, not impose a queue.** Show today's protected responsibilities and a varied list of worthwhile actions; a suggested starting point is helpful, but ordinary feasible work can be chosen by the learner.
 
 ## 4. The canonical algorithm under test
 
@@ -184,14 +184,14 @@ The complete operational sequence now lives in Section 11 of the rolling planner
 
 1. Take one trustworthy, versioned snapshot of the authoritative sources.
 2. Reconstruct and deduplicate outstanding obligations; preserve their source meanings.
-3. Derive a meaningful next action for each obligation, including scoping actions where information is missing.
+3. Derive meaningful next actions and scoping actions.
 4. Establish hard constraints, real availability and a conservative workload ceiling.
 5. Check cumulative remaining work against cumulative capacity before each deadline.
-6. Classify the cost of delay; keep uncertainty visible rather than treating it as safe.
-7. Compare candidates without a universal weighted score; expose genuine trade-offs.
-8. Choose a finite work target, estimate its duration and place it only where it fits.
-9. Record the decision and explanation before offering persisted work as ready.
-10. Record outcomes, preserve unfinished obligations and selectively replan when evidence changes.
+6. Identify the responsibilities that must be protected from quiet deferral.
+7. Build a varied daily choice set with meaningful quick wins, short focused bursts and deeper work where justified.
+8. Highlight a suggested start without forcing a total order for ordinary feasible work.
+9. Record the menu, evidence, uncertainty and message triggers; persist any selected sessions before offering them as ready.
+10. Record outcomes, preserve unfinished obligations and selectively refresh the remaining choices.
 
 Do not implement a weighted score. If two candidates cannot responsibly be distinguished, the honest result is to show the trade-off and ask the learner, not invent a decimal.
 
@@ -218,16 +218,17 @@ Before implementation, the algorithm should pass a scenario matrix where each ca
 - source facts and what is unknown;
 - available time and fixed events;
 - outstanding work and deadlines;
-- the recommended next action;
-- what is deliberately not scheduled;
-- the reason for each decision;
+- which responsibilities are protected and their boundaries;
+- the daily choices offered, including effort profiles;
+- the suggested start and why it is not a compulsory order;
+- the expected learner choice or contextual question where relevant;
 - what changes after early stop, overrun, partial completion or new evidence.
 
 The same inputs and policy version should produce the same recommendation and explanation. A learner override may change the plan, but must not rewrite the original facts.
 
 ## 7. Current conclusion
 
-The promising core is not a grand optimiser. It is a **shared view of outstanding work, a delay-risk check, a transparent comparison, one bounded next action, and a feedback loop**.
+The promising core is not a grand optimiser. It is a **shared view of outstanding work, a delay-risk check, a protected set, a useful daily choice menu, and a feedback loop that learns from the learner's selections**.
 
 This is small enough to build and explain, but strong enough to address the major failure modes: forgotten work, deadline surprises, revision crowd-out, endless sessions, false time estimates and plans that look full but are not achievable.
 
@@ -674,6 +675,55 @@ Correct response: preserve both immutable revisions, identify the conflict and r
 Two feasible actions remain incomparable on delay, consequence and current importance. The learner has previously stated a clear preference for protecting a particular learner-endorsed goal over optional work in this type of conflict.
 
 Correct response: apply that explicit preference only to the conflict it describes, record it as the reason for the choice and keep the underlying evidence unchanged. If the preference no longer reflects the learner's goals, allow it to be corrected. Do not infer the same preference in unrelated conflicts.
+
+
+### BE. Several ordinary tasks are feasible, with no meaningful priority difference
+
+The learner has 40 minutes available and three worthwhile flexible tasks. None has a deadline or learning-risk boundary; their importance is similar and their estimates are reliable. One is a quick win, one is a medium-difficulty 12-minute task, and one is a longer 25-minute task.
+
+Correct response: show the three options with their effort profiles and finite outcomes. A suggested start may reduce friction, but the learner chooses. Do not invent a unique winner or penalise the learner for selecting the quick win.
+
+### BF. Easy wins are repeatedly displacing a protected responsibility
+
+The learner has completed several small optional tasks on successive days. A learner-valued essay has been deferred three times, and the remaining realistic work windows before its deadline are shrinking.
+
+Correct response: preserve the essay in the protected set, state the actual remaining opportunity and minimum useful step, and raise a contextual callout. Do not keep filling the menu with quick wins as though the protected risk has disappeared. Do not claim to know why the essay is being deferred.
+
+### BG. A medium-difficulty 10–15-minute burst is a meaningful option
+
+The learner has a 15-minute window. A small but substantive task can be completed or meaningfully advanced in that period; a deeper task cannot be started without losing necessary continuity.
+
+Correct response: offer the medium task as a short focused burst, with a clear stopping condition. Do not replace it with trivial checkbox work merely because that work is easier to estimate. Do not offer the deeper task as a realistic option in this window.
+
+### BH. The system detects a repeated avoidance-shaped pattern but does not know the cause
+
+Recorded history shows the learner repeatedly selects quick wins while moving the same important task forward. There is no reliable evidence about what the learner was doing away from the app or why the task was deferred.
+
+Correct response: ask a direct, evidence-based question that offers plausible explanations (intentional prioritisation, low energy, another priority, or difficulty starting). Do not state "you are procrastinating" as fact. Offer a concrete low-friction next step if the learner identifies a start barrier.
+
+### BI. The learner intentionally chooses a light day
+
+The learner says they are tired and wants a lighter workload. No hard deadline or source-supported learning threshold requires a heavy session today.
+
+Correct response: reduce optional workload, offer a small choice set and preserve only genuinely protected work. Do not interpret the lighter day as avoidance or use praise/shame to push a larger workload.
+
+### BJ. Positive reinforcement is warranted by real improvement
+
+Across comparable recent weeks, the learner has completed more of the work they committed to, reduced repeated deferrals and maintained learning outcomes without increasing overruns.
+
+Correct response: acknowledge those specific changes. Do not give generic praise for opening the app, running a timer or ticking a routine; do not automatically increase the workload because performance improved.
+
+### BK. The learner chooses a different feasible option from the suggested start
+
+The Scheduler highlights a 12-minute Chemistry burst, but the learner chooses a 10-minute Memory retrieval. Both fit and neither choice creates a protected deadline failure.
+
+Correct response: accept the choice without penalty, record it as learner preference, and refresh the remaining menu after the outcome. Do not repeatedly push the original suggestion.
+
+### BL. Screen inactivity is mistaken for procrastination
+
+The learner leaves a planning screen open while reading notes or thinking offline. The application has no reliable evidence of what is happening.
+
+Correct response: do not infer inactivity or avoidance from screen duration alone. Remain silent unless other independent, repeated evidence justifies a contextual question, and phrase any question as uncertain rather than as an accusation.
 
 ### Conclusions from disagreement-strength cases
 
