@@ -216,6 +216,8 @@ The planning cycle needs an explicit, revisable boundary: when the next horizon 
 
 If activity history is unavailable, sparse, stale or ambiguous, preserve the uncertainty and use the learner's declared routine or ask only when the missing boundary materially changes the plan. Do not manufacture a behavioural profile from absent data. Store only the minimum activity evidence needed for this purpose, make its interpretation inspectable, and provide a clear learner correction/opt-out route.
 
+**Current implementation boundary:** the repository's current activity stream records selected work events (card creation/revision/review and task completion) with a 90-day retention policy. The dashboard also has a last-activity record and a single locally stored session-start timestamp, but this is not a durable history of repeated app-open/app-close boundaries. Therefore the current data cannot yet support a reliable login-time routine estimate. Do not pretend otherwise or infer a daily schedule from card/task event timestamps. If this capability is later approved, it needs a deliberate, minimal session-boundary evidence contract; it must not become continuous surveillance or a hidden productivity score.
+
 ## 3. Important distinctions the model must preserve
 
 | Do not confuse | Difference |
