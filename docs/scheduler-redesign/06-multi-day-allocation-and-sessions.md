@@ -921,7 +921,7 @@ For each work unit (i) and day (d), let (z_{i,d}) indicate whether that unit is 
 sum_i m_i z_{i,d} le C_d
 ]
 
-This is the daily capacity rule in plain language: the estimated work allocated to a day cannot exceed that day's supported work budget. Breaks and transitions must either already be excluded from (C_d) or be explicitly included in the left-hand side—never both.
+This is the daily capacity rule in plain language: the estimated work allocated to a day cannot exceed that day's supported work budget. Breaks and transitions must either already be excluded from (C_d) or be explicitly included in the left-hand side—never both. The value (m_i) is an estimate, not a fact: retain its source, confidence and (where supported) plausible range. Test feasibility under the baseline estimate and relevant higher-duration cases. If no defensible estimate or range exists, keep the unit uncertain and create a scoping action; never silently treat it as zero.
 
 Each unit may be allocated at most once:
 
@@ -947,9 +947,12 @@ A search state contains:
 - the next day to allocate;
 - the remaining work units for each obligation;
 - the remaining capacity in each relevant day/window;
-- which hard deadlines, artificial targets and source-defined learning windows have been met or passed;
+- which hard deadlines, artificial targets and source-defined learning windows have been met or passed, including when they were met;
+- carried-work age and repeated-deferral history where these change future learning or workload consequences;
+- cumulative and recent workload features needed by the validated sustainability policy (for example, consecutive demanding days), without inventing a health diagnosis;
 - reservation decisions and any required learner consent;
-- the accumulated outcome record for the partial allocation.
+- estimate ranges/confidence and any unresolved uncertainty that can change future feasibility;
+- the accumulated outcome record for the partial allocation, including completed-before-shock work, target margin, learning delay and remaining optional capacity.
 
 For each day, enumerate the valid combinations of meaningful units that fit that day's constraints. For each combination:
 
@@ -959,7 +962,7 @@ For each day, enumerate the valid combinations of meaningful units that fit that
 4. discard the state if a hard constraint is violated or a hard deadline has become mathematically impossible;
 5. merge states with identical future-relevant facts, retaining only the non-dominated accumulated outcome records.
 
-Two partial states are equivalent for future search only if they have the same remaining work, same future eligibility, same remaining capacities and same reservation/constraint state. Among equivalent states, discard one only when another is no worse on every comparable accumulated outcome and better on at least one. Do not discard a state merely because it has used more time earlier: that earlier use may have completed a deadline-bound task and created valuable later optionality.
+Two partial states are equivalent for future search only if they have the same remaining work, same future eligibility, same remaining capacities, same reservation/constraint state, and the same future-relevant learning-debt, workload-history and uncertainty state. Among equivalent states, discard one only when another is no worse on every comparable accumulated outcome and better on at least one. Do not discard a state merely because it has used more time earlier: that earlier use may have completed a deadline-bound task and created valuable later optionality. Conversely, do not merge two states merely because their remaining task totals match if one has accumulated a heavier run of demanding days or a more costly repeated deferral.
 
 At the end of the horizon, retain the non-dominated complete allocations. Then apply the common disruption stress set to each and compare the resulting resilience profiles as defined in Section 18.9.
 
