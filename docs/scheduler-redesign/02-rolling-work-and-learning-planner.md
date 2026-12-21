@@ -727,6 +727,92 @@ The shared explanation layer should therefore be a **translation**, not a replac
 
 
 
+### Learner-facing explanation contract
+
+The explanation has one job: let the learner understand the recommendation well enough to act on it, correct a mistaken input, or disagree with the trade-off. It is not a sales pitch and it is not a dump of every internal variable.
+
+#### The minimum explanation
+
+For each consequential recommendation, the learner-facing explanation must answer these questions, in this order:
+
+1. **What should I do?** Name one concrete action, its scope and the proposed time or window. Distinguish a recommendation from a confirmed appointment or obligation.
+2. **Why now?** State the immediate reason this item is being raised now: due date, planned review, prerequisite, observed difficulty, carry-forward obligation or another explicit trigger.
+3. **What does it protect or achieve?** Connect the action to a learner-endorsed goal or a concrete responsibility. If no such connection is known, say that the recommendation is based on local usefulness rather than inventing a strategic purpose.
+4. **What evidence supports this?** Show the smallest relevant set of facts, each with its source, date or freshness, and evidence type. Use ordinary descriptions, not unexplained field names.
+5. **How does that evidence lead to this choice?** Explain the causal steps between the facts and the recommendation. Separate observed facts from interpretations and forecasts.
+6. **What is the reasonable alternative?** Name the best credible alternative and its main benefit and cost. Do not pretend the alternative has no value.
+7. **How certain is this?** State the material unknowns and whether reasonable changes to them would change the recommendation. Use qualitative wording unless the underlying policy has a calibrated probability that genuinely means what the UI says it means.
+8. **What can I correct?** Provide direct routes to correct the relevant source fact, mark it unknown, or tell the planner the missing context. A correction must update the source of truth or a clearly labelled learner-provided planning fact; it must not silently edit a derived explanation.
+
+A short recommendation may omit sections that genuinely do not apply, but it must not omit a material uncertainty or a relevant alternative merely to sound decisive. The full evidence and numerical trace remain available as a deeper inspection layer.
+
+#### Evidence must retain its meaning
+
+Every fact used in the explanation should carry, where available:
+
+- **Value:** the actual date, result, status, estimate or observation.
+- **Origin:** the source record or learner report that supplied it.
+- **Time:** when it was recorded and the period it describes.
+- **Kind:** observed outcome, learner-declared fact, inferred state, model forecast or policy rule.
+- **Quality:** whether it is current, comparable, complete and sufficiently supported.
+- **Role:** what it changes in this decision—eligibility, urgency, priority, duration, placement or uncertainty.
+
+These are explanatory attributes, not a demand that every source be rewritten into one giant common data model. Keep source-specific fields and semantics. If an attribute is unavailable, display “not recorded” or “unknown”; do not infer it from a neighbouring field.
+
+Examples of faithful wording:
+- “Your last recorded attempt was 8/10 on 14 December” is an observed result, if that record says so.
+- “The latest result is lower than the previous one” is valid only if the attempts are comparable.
+- “The retention model estimates increased forgetting risk” is a forecast, not proof that the item has been forgotten.
+- “You revised this Topic twice” is activity evidence, not proof of mastery.
+- “This Todo task is due today” is a date-only deadline, not a fixed appointment.
+- “Timer recorded 90 minutes of focus today” is an aggregate; it does not establish which task received that time.
+
+#### One decision record, two levels of explanation
+
+The planner should produce a structured decision record once. The user-facing explanation and the detailed audit trace should both be projections of that same record.
+
+The record should preserve:
+- the selected action and decision outcome;
+- the credible alternatives actually considered;
+- the decision-relevant evidence references and source versions;
+- the rules, constraints and policy versions that affected the outcome;
+- material assumptions and unknowns;
+- the causal reasons for selection, deferral or exclusion;
+- the planned date/window and any placement result;
+- the learner corrections or overrides that changed the decision.
+
+The explanation renderer may translate codes and fields into readable language. It must not invent a reason, change a score, or claim a comparison that the decision policy did not perform. If the record does not contain enough information to explain a claim, omit or qualify the claim and record the missing provenance as a design/implementation defect.
+
+#### Correction must reach the right source
+
+When the learner says an explanation is wrong, offer the correction that matches the error:
+
+| What is wrong? | Correct response |
+|---|---|
+| Source fact is wrong (date, result, status, task detail) | Open or update the owning source record; then rebuild affected decisions. |
+| Source fact is missing (offline work, unrecorded commitment) | Capture it as a learner-provided fact with its origin and time; do not pretend it was independently observed. |
+| Evidence is stale or incomparable | Mark it stale/incomparable for this decision; do not silently delete history. |
+| Interpretation is wrong (e.g. revision mistaken for mastery) | Correct the policy interpretation, not the historical event. |
+| Goal or importance is wrong | Update the learner's stated goal/priority and reconsider affected decisions. |
+| Forecast is disputed | Show its inputs, model and uncertainty; allow the learner to provide contrary evidence, but do not rewrite the observed history. |
+| Learner simply prefers another feasible path | Record the choice as an override; preserve the recommendation and trade-off without penalising the learner. |
+
+A correction should trigger replanning only when it can materially affect the current plan. Unrelated edits must not cause noisy rebuilds. The interface should state what changed and which decisions were reconsidered.
+
+#### Explanation quality rule
+
+A learner should be able to answer, after reading the explanation:
+
+- What is being recommended?
+- Which facts made it relevant now?
+- Which of those facts are observed, reported or predicted?
+- Why does the recommendation follow?
+- What is the strongest alternative?
+- What could make the system change its mind?
+- How do I correct the relevant mistake?
+
+If they cannot answer these, the explanation is not complete, even if every raw input is technically visible.
+
 ### What makes a recommendation robust enough to maintain?
 
 "Robust" must not mean that the model can tell a convincing story for its preferred option. Use this practical test:
