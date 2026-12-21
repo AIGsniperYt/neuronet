@@ -287,7 +287,7 @@ The learner has these realistic opportunities:
 | Saturday | 10:00–11:30 | 90 min |
 | Sunday | 16:00–17:00 | 60 min |
 
-A learner-created **Relax — 60 minutes** Todo reserves Thursday 19:00–20:00. That time is not available for study. The Scheduler does not need to understand or approve the reason; the learner has reserved it. The timetable is generated inside the stated windows, not by assuming the learner is available at every hour of the day.
+A learner-created, confirmed fixed availability event labelled **Rest** reserves Thursday 19:00–20:00. That interval is not available for study. The Scheduler does not need to understand or approve the reason; the learner has reserved it. This is an availability constraint, not a date-only Todo. The timetable is generated inside the stated windows, not by assuming the learner is available at every hour of the day.
 
 Outstanding work:
 
@@ -345,7 +345,7 @@ If the Biology session overruns by 10 minutes, record planned duration and elaps
 2. **The trend signal changes the order without inventing urgency.** Biology is selected because repeated deferral and weakening learning evidence together justify a small intervention, not because it has an artificial bonus score.
 3. **A small intervention is not a permanent quota.** Once Biology follow-through and learning outcomes recover, the extra protection can be reduced. If they do not, the system should reconsider the activity or diagnosis rather than keep repeating the same block.
 4. **Capacity is consumed once.** Replanning after an interruption must remove lost time and recheck all affected deadlines; it must not count the same available minutes again.
-5. **User reservations are respected.** The Relax Todo simply removes that hour from availability. The Scheduler need not judge whether it is productive.
+5. **User reservations are respected.** The confirmed Rest availability event removes that hour from availability. The Scheduler need not judge whether it is productive.
 6. **The plan is a useful timetable, not a compliance contract.** It gives the learner a clear picture of the day. Check-ins and timers improve evidence when used, but offline work and manual updates remain valid.
 7. **Optional work is genuinely optional.** Wider reading can be offered when capacity and the learner's goals support it; it must not displace obligations or be silently treated as mandatory.
 
