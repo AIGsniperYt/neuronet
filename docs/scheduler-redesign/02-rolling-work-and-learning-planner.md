@@ -484,7 +484,7 @@ Build the real planning envelope before comparing preferences.
 
 Where the inputs support it, calculate a daily allocation ceiling as:
 
-`allocatable budget = max(0, min(usable available time − explicit unplanned margin, optional learner-set daily time ceiling, conservative sustainable-capacity estimate))`
+`allocatable budget = max(0, min(usable available time − explicit unplanned margin, daily_time_ceiling_if_supplied, sustainable_capacity_if_supported))`
 
 Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the usable availability, any explicit learner-set daily time ceiling and a conservative margin, labelled provisional. A learner's finite content target remains the intended outcome; the time budget only constrains what can reasonably be attempted. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
 
