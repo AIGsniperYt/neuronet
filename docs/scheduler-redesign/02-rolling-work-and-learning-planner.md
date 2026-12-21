@@ -793,6 +793,7 @@ BUILD_TODAY_MENU(context):
         protected_set_and_boundaries,
         complete_today_list,
         menu_and_effort_profiles,
+        override_paths_and_protected_consequences,
         suggested_start_and_reason,
         alternatives_and_predicted_outcomes,
         uncertainties,
