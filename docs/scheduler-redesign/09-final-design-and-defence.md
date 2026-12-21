@@ -496,6 +496,72 @@ Track separate errors:
 
 A policy change is adopted only when it improves relevant outcomes without introducing unacceptable regressions, and the evidence is inspectable. Auditability must support product improvement, not become a reason to postpone it indefinitely.
 
+### 13.1 Three distinct learning loops
+
+“Adaptive” has three different meanings. They must share evidence standards but must not be collapsed into one self-modifying model.
+
+**Loop A — individual learner adaptation (local and personal).** The Scheduler learns the current learner's context from their corrections, choices, estimates, completion/progress evidence, review outcomes, session durations and repeated workload outcomes. It may update personal duration estimates, suitable session lengths, sustainable capacity, routine boundaries, preference scope and the reliability of its own predictions. Updates are context-specific, gradual, reversible and inspectable. The learner can correct the underlying fact, change a preference, disable an inference or reset a personal estimate. A choice is not automatically proof of preference; a missed session is not automatically proof of low capacity or avoidance.
+
+**Loop B — product-level learning across learners (population evidence).** NeuroNet may improve general defaults or identify systematic failure patterns from evidence across participating users, but only through an explicitly governed, privacy-preserving evaluation process. Raw personal schedules, task names, journal text, school identity, free-form explanations and identifiable event histories are not required to estimate general policy performance and must not be collected for that purpose by default. Cross-user learning requires clear opt-in, data minimisation, separation of account identity from evaluation records, aggregation or an appropriately privacy-protective method, retention limits and a way to withdraw future contribution. If the evidence cannot be made sufficiently safe or representative, do not use it for population learning.
+
+Population findings are hypotheses, not direct instructions for an individual. A population-level improvement may propose a revised default, calibration prior or policy candidate. It must not overwrite a learner's personal estimates, preferences or constraints. Subgroup differences must be examined for systematic harm and sample bias; absence of evidence is not evidence that a policy works equally for everyone.
+
+**Loop C — developer and research learning (reviewed policy evolution).** Users, developers, researchers and automated evaluations may submit a proposed rule change, counterexample, new scenario, bug report or evidence-backed hypothesis. A proposal is not a live policy change. It must be translated into:
+1. a specific behavioural claim and the circumstances where it applies;
+2. a before/after decision trace showing what changes and why;
+3. new adversarial scenarios plus relevant existing regression scenarios;
+4. chronological, leakage-free evaluation against the current policy and simple baselines;
+5. an assessment of regressions, uncertainty, subgroup effects and computational cost;
+6. a versioned decision to accept, reject or defer, with a human-readable rationale.
+
+A developer may change the policy implementation, but the resulting policy must pass the same contract and evaluation gates. No developer note, user suggestion, population statistic or generated model output can silently rewrite policy while a learner is using it.
+
+### 13.2 Evidence ingestion: inside and outside NeuroNet
+
+The learning system must accept useful evidence from more than one interaction surface without treating every external signal as truth.
+
+- **Inside the app:** explicit corrections, task/session actions, learner estimates, completed work, source-owned learning results, chosen alternatives, overrides and feedback on recommendations.
+- **Outside the app:** learner-authorised imports or reports from supported calendars, learning platforms, documents, timers or other tools; manually reported offline work; and developer/research submissions of anonymised scenarios, evaluation results or proposed policy changes.
+- **Developer and test environments:** synthetic scenarios, replay fixtures, bug reproductions, benchmark histories and reviewed policy experiments.
+
+Every incoming record retains its origin, timestamp, scope, confidence, consent/permission basis and source authority. An imported calendar event may establish a commitment if its source and permission support that interpretation; a browser visit or device activity signal does not prove that learning happened. A learner's offline report is useful evidence but remains learner-reported until the relevant owning source's completion rule is satisfied. External data must never bypass the same provenance, uncertainty and correction rules as in-app data.
+
+The system must work without external integrations. If a connector is absent, disconnected or permission is withdrawn, preserve existing valid records and operate on available evidence with explicit uncertainty; do not invent a substitute signal.
+
+### 13.3 Promotion gates and policy safety
+
+Personal estimates can adapt within the learner's own profile under the rules above. Shared defaults and decision-policy logic require stronger gates:
+
+- no direct production learning from unreviewed free text, user prompts, imported content or a single learner's unusual case;
+- no policy promotion from training performance alone;
+- compare on held-out chronological periods or users not used to create the candidate;
+- use the same input snapshots and scenario sets for candidate and incumbent;
+- report outcome-specific gains and regressions, not one opaque aggregate score;
+- preserve hard constraints, source authority, learner consent, privacy and explainability as non-negotiable invariants;
+- version every policy, parameter set and evaluation dataset;
+- stage changes, monitor post-release behaviour and support immediate rollback;
+- retain the prior policy and enough provenance to reproduce why a past decision was made.
+
+A candidate that improves average completion but increases serious deadline failures, recovery violations, unexplained overrides or harm to a subgroup must not be promoted merely because its aggregate score is higher. Where evidence is insufficient, keep the incumbent and label the proposed improvement experimental.
+
+### 13.4 Feedback is not automatically a command
+
+The system classifies feedback before acting:
+- **fact correction:** update the relevant fact and recalculate affected decisions;
+- **preference or value correction:** update the scoped learner preference, then compare again;
+- **outcome evidence:** record what happened and update only the relevant personal estimate or evaluation record;
+- **disagreement without new evidence:** preserve the challenge, explain the current reasoning and keep the learner's right to choose;
+- **bug or counterexample:** add a reproducible case to the design/evaluation queue;
+- **policy proposal:** evaluate through the developer/research promotion process.
+
+This prevents a user saying “that recommendation was bad” from being interpreted as proof of a specific hidden cause, while still ensuring the feedback is not discarded. Ask a follow-up only when the missing distinction materially affects the correction.
+
+### 13.5 Portability, privacy and control
+
+A learner's personal adaptation state must be inspectable and exportable with its evidence, uncertainty and policy version. Where practical, personal calibration should remain usable locally and synchronise only through the user's authorised account settings. Cross-user evaluation contribution is separate from ordinary account sync and must never be assumed from simply using NeuroNet.
+
+The learner must be able to inspect and correct personal estimates and inferred routine, disable optional inference, withdraw from population-level contribution, and understand whether a recommendation came from personal evidence, a shared default or a newly staged policy. Deleting or disconnecting an external source must stop future ingestion; any retained derived record must follow the stated retention and deletion policy rather than being silently treated as source truth.
+
 ## 14. Failure handling and honest claims
 
 The Scheduler must have a useful response when:
@@ -517,7 +583,7 @@ In each case, preserve the obligation and authority boundaries, state what is kn
 |---|---|---|---|
 | A. Whole-life coordination, routine, mixed workload | Sections 2–4, 11; one ledger and one whole-horizon allocation | Reality model; Trials 11–12; current routine-evidence boundary in Stage 1 | Design specified; full production capability absent |
 | B. Trade-offs, delay, recovery, disruption | Sections 6–10; compare complete trajectories and replay ordered shocks | Trials 1–10 and 13; integrated trace in Stage 3 Sections 23–25 | Scenario-supported; personal stress-set calibration pending |
-| C. Estimates and adaptation | Sections 5 and 13; separate four time quantities and update from repeated comparable evidence | Trial 7; repeated-observation/adaptation case in Stage 3 | Rule specified; update thresholds/rates require chronological calibration |
+| C. Estimates and adaptation | Sections 5 and 13; personal adaptation, governed population evaluation and reviewed developer policy evolution | Trial 7; repeated-observation/adaptation case in Stage 3 | Three learning loops specified; personal calibration and population/policy evaluation require empirical evidence and governance |
 | D. Deadlines, artificial targets, pace, early progress | Section 6; external deadline distinct from learner target; assess future pace and marginal benefit | Trials 1, 8 and 12; Stage 3 target/ahead-of-pace cases | Scenario-supported; learner target is a preference, not a hard deadline |
 | E. Rest, recovery, productivity | Sections 4, 9 and 10; recovery hard, sustainable limits evidence-based, no forced filling | Trial 10; Stage 3 temporary/repeated sacrifice cases | Design specified; personal capacity calibration pending |
 | F. Reservations and negotiation | Section 7; firmness separate from value; explicit consent for firm move | Trial 6; Stage 3 soft/firm/rejected negotiation cases | Scenario-supported |
