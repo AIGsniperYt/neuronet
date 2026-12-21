@@ -616,14 +616,14 @@ For every consequential selection, deferral, exclusion, block or unestimated res
 
 Generate the learner-readable explanation and detailed audit trace from this same decision record. The explanation must not introduce a reason absent from the record.
 
-Persist before presenting a session as ready. If persistence is partial, report exactly what committed; only persisted sessions may be started or treated as reserved. A provisional preview must remain visibly provisional.
+Persist before presenting a session as ready. If persistence is partial, report exactly what committed; only persisted sessions may be started or treated as reserved. A provisional preview must remain visibly provisional. Retried writes must be idempotent: reuse stable operation/session identifiers so a retry cannot create duplicate sessions, completion events or source evidence. Where related writes cannot be atomic, record enough state to reconcile which part committed and safely resume without repeating it.
 
 ### 11.11 Phase 9 — Learn from execution and selectively replan
 
 At session end, record the learner's outcome and timer evidence separately.
 
 - Preserve the original plan decision.
-- Append the session outcome event.
+- Append the session outcome event using a stable event/idempotency key so retrying the same learner action cannot duplicate it.
 - Record timer duration as timing evidence only.
 - Send learning outcomes to the owning learning source.
 - Update task progress only under that task's completion rules.
@@ -632,7 +632,7 @@ At session end, record the learner's outcome and timer evidence separately.
 - Identify which later decisions depend on changed facts.
 - Rebuild only those decisions and dependent placements.
 
-A session ending does not itself prove completion. A timer does not prove effort, progress or learning. A learner-reported offline result remains learner-reported; do not manufacture telemetry or marks.
+A session ending does not itself prove completion. A timer does not prove effort, progress or learning. A learner-reported offline result remains learner-reported; do not manufacture telemetry or marks. If updating the source tool and completing the Scheduler session require separate writes, a retry must reconcile the first write and must not record the same source event twice.
 
 When information changes, identify the authoritative fact and the decisions that depend on it. If no current decision depends on it, do not rebuild the plan. Otherwise append a correction event, take a fresh source snapshot, rebuild affected decisions and dependent placements, preserve completed/stopped history, preserve active/paused work while flagging material conflicts, reconsider ready-but-not-started sessions, persist the new revision safely, and explain what changed and why.
 
