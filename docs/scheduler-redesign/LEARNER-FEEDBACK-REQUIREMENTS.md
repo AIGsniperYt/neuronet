@@ -25,6 +25,7 @@ The register is intentionally broader than any single algorithm stage. It must r
 - [ ] Plan the learner's use of time across the whole available day and week, not merely select the next task or append work into leftover capacity.
 - [ ] Bring school consolidation, revision, homework, ordinary tasks, supercurricular work, personal projects, reading goals, fixed commitments, rest, recreation and unallocated time into one coherent planning view.
 - [ ] Understand long-horizon objectives and distribute progress across days and weeks.
+- [ ] Use its ability to forecast across days to reduce the learner's cognitive load: anticipate conflicts, exploit suitable early opportunities and leave genuine future flexibility rather than repeatedly asking the learner to decide what to do next.
 - [ ] Distinguish the amount of time allocated to an activity from the focus sessions used to carry it out.
 - [ ] Let the learner express intentions through Todos and goals without requiring them to manually calendar every action.
 - [ ] Understand task, goal, commitment, recurrence, reservation and fixed-event types according to their actual meaning. Do not use a recurring Todo as a workaround for a missing allocation model.
@@ -72,6 +73,7 @@ Keep these four quantities distinct:
 - [ ] Missing the learner target triggers reassessment of remaining work and capacity; it must not be reported as missing the external deadline.
 - [ ] Do not repeatedly move the target simply to make the plan appear feasible.
 - [ ] Do not leave all work until the last technically possible day when earlier progress would create useful margin.
+- [ ] Treat early completion as protection against future disruption: when worthwhile and sustainable, allocate suitable work now so later capacity can absorb interruptions, overruns and newly appearing responsibilities. Do not automatically refill that capacity with more obligations.
 - [ ] For weekly, seasonal or other long-horizon goals, calculate remaining progress against remaining suitable opportunities and realistic capacity.
 - [ ] If the learner is ahead of pace, allow useful additional progress where its marginal benefit justifies the time. This may reduce future workload, create more free time, build skill or provide disruption margin.
 - [ ] Do not stop productive work solely because a nominal daily quota has been met; equally, do not fill every spare minute automatically.
