@@ -183,7 +183,7 @@ The current proposal is intentionally practical:
 - prioritise a useful daily choice set over elaborate abstractions;
 - use deterministic, contextual system messages to question repeated avoidance-shaped patterns and acknowledge genuine progress without pretending to know motives.
 
-This remains unapproved implementation scope. The canonical sequence now specifies the protected-set decision, cumulative feasibility check, daily choice menu, learner-choice handling, effort/capacity envelope, lifecycle, contextual message contract and explanation contract. These rules still need contradiction testing and user review; they are not production behaviour.
+This remains unapproved implementation scope. The normative procedure now specifies the input record, evidence-aware effort estimates, cumulative capacity mathematics, explicit protection tests, last-opportunity test, partial-order comparison, three-profile menu construction, override consent, deterministic tie-breaks and message eligibility. Eighteen hand-worked trials cover ordinary cases and extremes. This is a completed candidate design for user review, not production behaviour; no implementation is authorised.
 
 
 Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This includes a hand-worked school week with cumulative deadline checks, interruption replanning, learner-reserved rest time, repeated deferral and boom/bust adaptation. It now also tests daily choice menus, quick-win bias, 10–15-minute bursts, intentional light days, uncertain motives, grounded acknowledgement and learner-selected effort preferences. It remains design work, not implementation approval.
