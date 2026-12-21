@@ -1081,6 +1081,8 @@ This is a conditional proof, not permission to merge states because their remain
 
 Some outcomes, such as the maximum load on any day, are not simple additive totals. Either retain the necessary summary in X or define a valid monotone comparison for that outcome. If the correct state representation is uncertain, do not prune the path.
 
+The dominance comparison is **componentwise**, not lexicographic. Check each comparable outcome dimension separately. A lexicographic sort would allow a small improvement in one dimension to hide a material loss in another and could incorrectly discard a non-dominated plan. Unknown or genuinely incomparable dimensions block a dominance claim; they must not be converted to zero, a worst-case number or an arbitrary weight merely to make sorting possible.
+
 **Acceptance test for the pruning implementation:** for many small generated planning problems, run both an unpruned exhaustive enumerator and the pruned dynamic programme. After applying the same outcome and stress rules, their final non-dominated frontiers must be identical. Include cases with repeated deferral, different completion dates, consecutive high-load days, reservation rejection, uncertain durations and incomparable outcomes. A single counterexample invalidates the pruning rule until the missing state is represented.
 
 Additional property tests:
