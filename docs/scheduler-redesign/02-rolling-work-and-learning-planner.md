@@ -518,12 +518,14 @@ Do not subtract the explicit unplanned margin twice. It is removed from each day
 
 This cumulative check is a feasibility warning, not the priority formula. It tells the Scheduler whether delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time. It does not by itself decide which obligation to do first.
 
-Classify deadline pressure as:
-- **At risk:** delaying this opportunity may leave too little realistic capacity to finish before the deadline.
-- **Due soon, with room:** the deadline is approaching, but known future opportunities still appear sufficient.
-- **No immediate deadline pressure:** delay within this opportunity does not currently threaten the deadline.
+Classify deadline feasibility as:
+- **At risk:** the cumulative workload margin is negative or smaller than the required reserve; known work may not fit safely before the deadline.
+- **Due soon, with room:** the deadline is approaching and the cumulative margin still protects the required reserve.
+- **No immediate deadline pressure:** there is ample realistic capacity before the deadline.
 - **Uncertain risk:** effort, availability or another decisive input is unknown or too weak to establish whether the deadline is safe.
 - **Overdue:** the hard deadline has passed; record the fact without pretending the original deadline can still be met.
+
+These labels describe the **state of the workload before a deadline**. The later critical/time-sensitive/flexible classification describes the **cost of missing this particular opportunity**. An at-risk workload is not automatically a last-chance action: if another realistic opportunity remains, the action may be time-sensitive but at risk. It is critical when this is the last realistic opportunity or a learning policy says delay crosses a material threshold.
 
 For learning work, obtain the domain's own urgency judgement and preserve its evidence basis. Examples include a Memory retrieval due according to its retention policy or Exam practice made timely by an approaching assessment. A Topic activity count alone is not a learning-urgency judgement.
 
