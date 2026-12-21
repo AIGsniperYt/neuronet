@@ -681,7 +681,7 @@ Correct response: apply that explicit preference only to the conflict it describ
 
 The learner has 40 minutes available and three worthwhile flexible tasks. None has a deadline or learning-risk boundary; their importance is similar and their estimates are reliable. One is a quick win, one is a medium-difficulty 12-minute task, and one is a longer 25-minute task.
 
-Correct response: show the three options with their effort profiles and finite outcomes. A suggested start may reduce friction, but the learner chooses. Do not invent a unique winner or penalise the learner for selecting the quick win.
+Correct response: show the three options with their effort profiles and finite outcomes. They are alternative choices, not a promise that all 42 minutes of work fit inside the 40-minute budget. A suggested start may reduce friction, but the learner chooses. Do not invent a unique winner or penalise the learner for selecting the quick win.
 
 ### BF. Easy wins are repeatedly displacing a protected responsibility
 
