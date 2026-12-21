@@ -654,6 +654,13 @@ A substantial task is due within the planning horizon, but neither the learner n
 
 Correct response: the cumulative margin is uncertain, not positive-and-safe. Keep the task in the workload, offer a bounded scoping action if it can resolve the uncertainty, and do not let known short tasks crowd it out merely because their estimates are easier to use.
 
+
+### BB. A retry duplicates a source event after a partial write
+
+A Topic revision event is saved, but the related Learning Session completion write fails. The learner retries the completion action. The source event is recorded a second time, making the history imply two revisions for one intended action.
+
+Correct response: give the learner action a stable idempotency key. On retry, reconcile the already-committed source event and finish the remaining write without duplicating it. Test the failure point between writes and verify that repeated retries leave exactly one source event and one completed session outcome.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
