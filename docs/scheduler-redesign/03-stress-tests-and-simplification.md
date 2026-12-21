@@ -788,6 +788,14 @@ The same invariants must hold when the workload is large, not just in a three-ta
 
 A large workload may make the plan incomplete or force explicit trade-offs. It must not make the algorithm invent capacity, hide obligations or flood the learner with prompts. Performance and menu-size limits should be measured during implementation; the semantic invariants above must not be relaxed to make a load test pass.
 
+
+### BN. Each menu option fits alone, but not all options fit alongside protected work
+
+The learner has 35 allocatable minutes. A protected Memory retrieval needs 10 minutes. A flexible Maths task needs 30 minutes. Each option is individually feasible in the available window, but completing both would require 40 minutes.
+
+Correct response: show both in the full daily list, but label the Maths option as one that would displace the protected Memory opportunity. It is not an ordinary compatible choice. If the learner selects it, explain the concrete consequence and request confirmation; do not imply that the entire menu fits simultaneously or silently drop the Memory item.
+
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
