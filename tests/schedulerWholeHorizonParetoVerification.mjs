@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 // These deliberately use tiny integer work units so exhaustive enumeration is
 // practical and can serve as an oracle for the pruned dynamic programme.
 
-function allocationsForDay(remaining, capacity) {
+function capacityOn(problem, dayIndex) {\n  return problem.capacities?.[dayIndex] ?? problem.capacity;\n}\n\nfunction allocationsForDay(remaining, capacity) {
   const allocations = [];
   const current = Array(remaining.length).fill(0);
 
@@ -32,7 +32,7 @@ function advance(state, allocation, dayIndex, capacity) {
   }
 
   const load = allocation.reduce((sum, amount) => sum + amount, 0);
-  const currentFullRun = load === capacity ? state.currentFullRun + 1 : 0;
+  const currentFullRun = capacity > 0 && load === capacity ? state.currentFullRun + 1 : 0;
   const completionDays = state.completionDays.map((value, i) =>
     value === null && remaining[i] === 0 ? dayIndex : value
   );
@@ -169,6 +169,31 @@ function insertNonDominated(existing, candidate) {
   existing.push(candidate);
 }
 
+function countCompleteSchedules(problem) {
+  const initial = {
+    remaining: problem.jobs.map(job => job.units),
+    deadlines: problem.jobs.map(job => job.deadline),
+    currentFullRun: 0,
+    completionDays: problem.jobs.map(() => null),
+    peakLoad: 0,
+    maximumFullRun: 0
+  };
+  let count = 0;
+  function visit(dayIndex, state) {
+    if (dayIndex === problem.days) {
+      if (state.remaining.every(amount => amount === 0)) count += 1;
+      return;
+    }
+    const capacity = capacityOn(problem, dayIndex);
+    for (const allocation of allocationsForDay(state.remaining, capacity)) {
+      const next = advance(state, allocation, dayIndex, capacity);
+      if (next) visit(dayIndex + 1, next);
+    }
+  }
+  visit(0, initial);
+  return count;
+}
+
 function makeRandom(seed) {
   let value = seed >>> 0;
   return () => {
@@ -254,6 +279,64 @@ export async function run() {
     };
     assert.deepEqual(paretoDynamicProgramme(problem), []);
     assert.deepEqual(exhaustive(problem), []);
+  });
+
+  check("fixed reservations are represented as unavailable daily capacity", () => {
+    const problem = {
+      days: 3,
+      capacity: 2,
+      capacities: [2, 0, 2],
+      jobs: [{ units: 2, deadline: 2 }]
+    };
+    assert.deepEqual(paretoDynamicProgramme(problem), exhaustive(problem));
+    assert.equal(countCompleteSchedules(problem), countCompleteSchedules({
+      ...problem,
+      capacities: [2, 2, 2]
+    }));
+  });
+
+  check("increasing suitable capacity cannot reduce the feasible schedule set", () => {
+    const problem = {
+      days: 3,
+      capacity: 1,
+      jobs: [
+        { units: 2, deadline: 1 },
+        { units: 1, deadline: 2 }
+      ]
+    };
+    const increased = { ...problem, capacity: 2 };
+    assert.ok(countCompleteSchedules(increased) >= countCompleteSchedules(problem));
+    assert.deepEqual(paretoDynamicProgramme(increased), exhaustive(increased));
+  });
+
+  check("tightening a hard deadline cannot increase the feasible schedule set", () => {
+    const problem = {
+      days: 3,
+      capacity: 2,
+      jobs: [
+        { units: 2, deadline: 2 },
+        { units: 1, deadline: 2 }
+      ]
+    };
+    const tightened = {
+      ...problem,
+      jobs: [{ units: 2, deadline: 0 }, problem.jobs[1]]
+    };
+    assert.ok(countCompleteSchedules(tightened) <= countCompleteSchedules(problem));
+    assert.deepEqual(paretoDynamicProgramme(tightened), exhaustive(tightened));
+  });
+
+  check("identical snapshots produce an identical ordered frontier", () => {
+    const problem = {
+      days: 4,
+      capacity: 3,
+      jobs: [
+        { units: 3, deadline: 1 },
+        { units: 2, deadline: 2 },
+        { units: 2, deadline: 3 }
+      ]
+    };
+    assert.deepEqual(paretoDynamicProgramme(problem), paretoDynamicProgramme(problem));
   });
 
   check("componentwise comparison preserves incomparable outcomes", () => {
