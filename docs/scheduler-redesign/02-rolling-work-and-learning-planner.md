@@ -605,6 +605,8 @@ For each option, show:
 
 **Default selection policy:** the learner chooses among the offered feasible options. The Scheduler may highlight one suggested starting point based on fit, setup cost and current protected needs, but ordinary non-critical tasks do not require a unique algorithmic winner. If the learner chooses a different option, accept it and refresh the remaining menu after the outcome.
 
+For most ordinary work, order has no special value once prerequisites, genuine delay costs and continuity needs are respected. In those cases, a completed meaningful task is better than spending effort optimising whether it should have been first or second. Use the learner's immediate preference to resolve the remaining choice. This is not permission to hide protected work or to fill the day with trivial tasks; the protected set and the complete daily list prevent that.
+
 If a protected item is not chosen, do not silently mark the day successful merely because several quick wins were completed. Preserve its risk and the next realistic opportunity. If the learner's choice makes the protected work infeasible before its boundary, state that consequence plainly and ask whether they want to change the choice or accept the trade-off.
 
 Define each offered work piece:
