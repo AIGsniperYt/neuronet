@@ -466,11 +466,12 @@ Build the real planning envelope before comparing preferences.
 - Existing completed, stopped, active and paused sessions follow their lifecycle rules; they are not freely replaceable suggestions.
 
 **Availability**
-- Use only windows the learner or a trusted source has actually made available.
+- Use only windows the learner or a trusted source has actually made available for clock-time placement.
 - Unknown availability is not free time.
+- A learner-reported amount of available minutes can support a date-level workload budget even when no clock-time window is declared; it does not authorise an invented start/end time. The learner-reported amount must already account for fixed events that cannot be mapped to a known interval.
 - A date-only due item does not create a clock-time block.
-- A date-only opportunity can be recommended without inventing a start time.
-- If the horizon has no known usable window, report that no defensible placement can be made; do not manufacture one.
+- A date-only opportunity can be recommended or allocated at day level without inventing a start time.
+- If neither a usable clock window nor a reliable date-level available-minutes amount is known, report that no defensible placement can be made; keep the work visible as unplaced.
 
 **Capacity**
 - Availability is the outer limit, not a target to fill.
@@ -483,7 +484,7 @@ Build the real planning envelope before comparing preferences.
 
 Where the inputs support it, calculate a daily allocation ceiling as:
 
-`allocatable budget = min(usable available time − explicit unplanned margin, learner-chosen workload ceiling, conservative sustainable-capacity estimate)`
+`allocatable budget = max(0, min(usable available time − explicit unplanned margin, learner-chosen workload ceiling, conservative sustainable-capacity estimate))`
 
 Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the learner's chosen ceiling and a conservative margin, labelled provisional. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
 
