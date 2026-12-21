@@ -1083,6 +1083,22 @@ Some outcomes, such as the maximum load on any day, are not simple additive tota
 
 The dominance comparison is **componentwise**, not lexicographic. Check each comparable outcome dimension separately. A lexicographic sort would allow a small improvement in one dimension to hide a material loss in another and could incorrectly discard a non-dominated plan. Unknown or genuinely incomparable dimensions block a dominance claim; they must not be converted to zero, a worst-case number or an arbitrary weight merely to make sorting possible.
 
+Before applying that comparison, every outcome field needs an explicit direction and comparator:
+
+| Outcome | Comparison rule |
+|---|---|
+| Hard external deadline | A feasible result is better than an infeasible one. If both fail under a shock, compare the actual shortfall and consequences without relabelling the missed deadline. |
+| Artificial target | Meeting the target and retaining more margin is preferable, but the target never becomes a hard constraint merely because it is preferred. |
+| Source-defined learning delay | Less delay/cost is preferable only within the same source-defined measure. Do not compare a Memory retention signal with an unrelated homework score. |
+| Learner-endorsed goal progress | More progress toward the stated goal is better up to the meaningful target. Progress beyond it is a separate marginal-value decision, not an unlimited bonus. |
+| Displaced/recovery work | Less displaced work and less damage to later feasibility is preferable. The identity and deadline of the displaced work matter, not only its minutes. |
+| Reservation impact | Preserving a higher-firmness reservation is preferable when its learner-valued meaning is comparable. Hard, firm and soft are not converted into numeric values or treated as interchangeable. |
+| Sustainability | A violation of essential recovery or a supported workload limit makes the candidate invalid. Among valid candidates, cumulative/consecutive load is compared only using the validated capacity model. |
+| Future optional capacity | More suitable, uncommitted capacity before relevant boundaries is preferable when it does not conceal an unmet goal or stronger obligation. |
+| Uncertainty | A plan that resolves decisive uncertainty is preferable when the scoping action is worthwhile. Unknown evidence cannot be treated as a neutral score or used to claim dominance. |
+
+If an outcome has no defensible comparison rule, it remains incomparable and the relevant alternatives stay on the frontier. This is intentional: the algorithm must preserve a real trade-off rather than manufacture a winner.
+
 **Acceptance test for the pruning implementation:** for many small generated planning problems, run both an unpruned exhaustive enumerator and the pruned dynamic programme. After applying the same outcome and stress rules, their final non-dominated frontiers must be identical. Include cases with repeated deferral, different completion dates, consecutive high-load days, reservation rejection, uncertain durations and incomparable outcomes. A single counterexample invalidates the pruning rule until the missing state is represented.
 
 Additional property tests:
