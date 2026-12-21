@@ -895,9 +895,13 @@ BUILD_TODAY_MENU(selected_horizon_plan, current_snapshot, policy, learner_contex
 
     for each protected action:
         verify its boundary and minimum meaningful action
-        use the horizon plan's named later opportunity if one exists
+        if the action is protected today, retain it in protected
+
+    for each named future opportunity in safe_later:
+        verify the date, real availability, work suitability and source boundary
         if that opportunity is no longer real or suitable:
             replan the affected horizon; never assume it remains safe
+        otherwise classify its work as PROTECTED_LATER, not urgent today
 
     if protected work conflicts or cannot fit:
         show full conflict, shortfall, uncertainty and recovery choices
