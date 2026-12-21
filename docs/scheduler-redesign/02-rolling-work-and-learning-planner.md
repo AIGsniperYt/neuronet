@@ -497,7 +497,7 @@ The result is a set of actions that are feasible now, feasible later, blocked or
 
 This is the first decision pass. It asks: **what materially worsens if this action is not taken in the current opportunity?**
 
-Use hard deadlines for cumulative feasibility: a preferred/target date is a soft planning signal, not proof that the work becomes impossible or overdue on that date. It may still matter if the learner says missing it has a consequence. For deadline-bound obligations, assess both each task and the **combined workload competing for the same future capacity**. A per-task check alone is unsafe: several tasks may each appear to fit before Friday while their combined effort does not.
+Use hard deadlines for cumulative feasibility: a preferred/target date is a soft planning signal, not proof that the work becomes impossible or overdue on that date. It may still matter if the learner says missing it has a consequence. When a source supplies only a date for a hard deadline and no time, treat it as due by the end of that local date in the Scheduler's selected time zone, unless the source or learner specifies an earlier boundary. Do not invent a clock time. For deadline-bound obligations, assess both each task and the **combined workload competing for the same future capacity**. A per-task check alone is unsafe: several tasks may each appear to fit before Friday while their combined effort does not.
 
 For every upcoming hard deadline (and every domain-supplied learning due point that has a meaningful time boundary), calculate a cumulative feasibility margin:
 
