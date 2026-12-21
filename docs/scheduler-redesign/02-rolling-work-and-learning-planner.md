@@ -495,14 +495,14 @@ The result is a set of actions that are feasible now, feasible later, blocked or
 
 This is the first decision pass. It asks: **what materially worsens if this action is not taken in the current opportunity?**
 
-For deadline-bound obligations, assess both each task and the **combined workload competing for the same future capacity**. A per-task check alone is unsafe: several tasks may each appear to fit before Friday while their combined effort does not.
+Use hard deadlines for cumulative feasibility: a preferred/target date is a soft planning signal, not proof that the work becomes impossible or overdue on that date. It may still matter if the learner says missing it has a consequence. For deadline-bound obligations, assess both each task and the **combined workload competing for the same future capacity**. A per-task check alone is unsafe: several tasks may each appear to fit before Friday while their combined effort does not.
 
 For every upcoming hard deadline (and every domain-supplied learning due point that has a meaningful time boundary), calculate a cumulative feasibility margin:
 
 `remaining_capacity_margin = usable_available_time_before_deadline - known_estimated_work_due_by_deadline`
 
 Where:
-- usable available time is the sum of real future windows before that date, after fixed events, existing reservations, the daily capacity ceiling and the explicit unplanned margin;
+- usable available time is the sum of date-level allocatable budgets and/or real future windows before that date, after fixed events, existing reservations, the daily capacity ceiling and the explicit unplanned margin. A date-level minutes amount supports a workload budget only; it does not create a clock-time slot;
 - known estimated work is the remaining effort of all distinct obligations due by that date, including source-supplied learning work with a due point;
 - each underlying obligation is counted once, even if it has several planned work pieces or sessions.
 
