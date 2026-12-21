@@ -93,6 +93,24 @@ Capacity is not inferred from one good or bad session. Adjust it only from repea
 
 A day with no meaningful allocation decision remains unplanned. Do not create sessions or prompts merely to fill calendar gaps.
 
+### 4.1 Capacity provenance and adaptation
+
+Capacity is an evidence-backed planning limit, not a judgement about the learner's character or potential. Keep four quantities separate for each relevant day/horizon and work category:
+
+- **Available upper bound:** confirmed suitable active-window time after fixed events, protected recovery, reservations, breaks and transitions.
+- **Learner-declared limit or target:** the amount the learner says they are willing to allocate. A target is an intention; a maximum is a boundary. Do not conflate them.
+- **Observed sustainable envelope:** the range of workload repeatedly completed without a growing backlog, repeated overruns, repeated missed commitments or learner-reported unacceptable strain. This is estimated only from comparable periods and must retain sample size, recency and uncertainty.
+- **Planned allocation:** the amount this candidate actually uses. It is not evidence of capacity until outcomes are observed.
+
+For a work category and day, the usable envelope cannot exceed the available upper bound or a learner-declared maximum. Where a sufficiently supported observed sustainable envelope exists, it also constrains the plan. A learner's lower current limit takes precedence. A learner may explicitly choose a one-off exception, but the Scheduler must show the consequence and must not silently rewrite the standing envelope.
+
+**Cold start:** if no learner limit and no relevant history exist, the Scheduler knows only the available upper bound; it does not know sustainable capacity. Ask for a rough learner-set workload limit or offer a clearly labelled provisional plan for the learner to approve. Do not silently equate all active-window minutes with sustainable work. Until clarified, keep uncertain capacity conditional and do not claim the full workload is safely feasible.
+
+**Updating:** a direct learner correction takes effect immediately for the scope stated. Otherwise, change the observed envelope only after repeated comparable periods. Evidence of pressure includes repeated overruns, unfinished carry-over, missed planned obligations, or the learner reporting that the load was too much. Evidence supporting an increase requires repeated manageable periods with stable obligations and no growing backlog—not merely one productive day or a short burst of strong marks. Adjust gradually, preserve the prior estimate and evidence, and make the change reversible. If the evidence conflicts or is sparse, widen uncertainty or hold the estimate; do not force an update.
+
+There is no universal student workload quota. Initial values, evidence windows and adjustment rates are calibration parameters, not biological truths. They must be explicit, inspectable and evaluated on chronological histories. The algorithmic invariant is that uncertain capacity never becomes silently unlimited capacity, and one unusually good or bad period never defines the learner's normal limit.
+
+
 ## 5. Demand, estimates and work-piece construction
 
 ### 5.1 Meaningful work units
@@ -260,6 +278,9 @@ Control search growth by:
 - measuring frontier size and runtime on realistic workload sizes.
 
 If a resource limit forces approximation, preserve feasibility, label the result as a bounded/heuristic candidate set, disclose the limit, and retain a safe fallback. Do not silently present an approximate result as exhaustive.
+
+**Safe fallback contract:** if the search cannot establish a complete frontier within its budget, never promote the best-scoring partial result as a proven optimum. If the existing accepted plan remains valid under the new facts, preserve active work and accepted reservations, retain that plan provisionally, and show newly affected/unplaced obligations with the reason the search is incomplete. If the existing plan is no longer valid, preserve completed work, active-session safety and hard constraints; do not invent a replacement allocation. Return the verified feasible placements, leave unresolved work explicitly unallocated, identify the exact conflict/unknown, and ask for the smallest repair or clarification. A bounded search may improve this fallback only with candidates it has actually verified. It may not weaken hard constraints or discard incomparable candidates silently.
+
 
 
 ### 9.5 Reference search procedure
