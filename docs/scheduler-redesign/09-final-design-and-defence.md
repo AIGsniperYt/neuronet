@@ -1,0 +1,361 @@
+# Scheduler final design contract — operational specification and defence
+
+Status: **consolidated design candidate ready for learner review; not approved for production implementation**
+Authority: this document is the operational contract for the Scheduler redesign. Where an earlier investigation note is less precise or conflicts with this document, this contract governs. The earlier stages remain the evidence and derivation record.
+
+## 1. What this design is trying to deliver
+
+The Scheduler is one whole-life workload coordinator. It should understand the learner's routine and obligations across a useful horizon, decide what work deserves time, distribute it sustainably, construct real sessions only where clock-time placement matters, and keep the plan coherent as reality changes.
+
+It is not:
+- merely a queue that chooses the next revision item;
+- a calendar that turns every free minute into an appointment;
+- a collection of separate planners for Memory, exams, homework and projects;
+- a universal priority score that pretends unlike values are interchangeable;
+- a guarantee that every future disruption can be predicted or absorbed.
+
+The product outcome is a plan the learner can trust: meaningful work is anticipated, fixed commitments and recovery are respected, suitable progress is made early when that creates real future options, unresolved trade-offs remain visible, and the learner is not repeatedly asked to make decisions the system can already resolve.
+
+## 2. The single decision pipeline
+
+Every plan revision follows this order. Later stages may not silently redo decisions owned by earlier stages.
+
+1. **Read and reconcile source state.** Gather obligations, goals, progress, source-owned due rules, fixed events, reservations, availability, learner preferences, estimates and previous plan state. Deduplicate by source identity. Preserve origin and freshness.
+2. **Establish the planning horizon.** Use exact placement near-term, day-level allocation across the working horizon, and weekly/milestone pace for longer goals. Extend beyond the visible week whenever a material deadline or recovery opportunity requires it. Do not create artificial precision for distant dates.
+3. **Build the time ledger.** Represent broad unavailable blocks, active candidate windows, protected recovery/personal time, fixed or reserved intervals, and unknown periods. Use the coarsest detail that preserves a real scheduling consequence. A school day can be one unavailable block; do not model every lesson transition or short journey unless a known gap changes a decision.
+4. **Calculate sustainable, suitable capacity.** Derive capacity from confirmed active windows after fixed events, recovery, reservations, breaks, transitions, daily work limits and task suitability. Keep gross free time, potentially available time, sustainable capacity and allocated work distinct. Unknown time is not capacity.
+5. **Build the outstanding workload.** Represent each obligation once, with its source-owned completion rule, remaining demand, meaningful work units, deadline/target distinction, prerequisites, divisibility, continuity, value, firmness and uncertainty. Keep unestimated work visible; add a bounded scoping action when information could change the plan.
+6. **Check cumulative feasibility.** For every material deadline and milestone, compare all demand due by that boundary with the same dated suitable capacity. Account for competing work, reservations and uncertainty. Do not give each task a private copy of future free time.
+7. **Generate complete-horizon candidate allocations.** Allocate meaningful work units across the horizon, not merely today's next task. Enforce daily and window limits, prerequisites, source windows, continuity, reservation authority and no-double-counting rules.
+8. **Evaluate complete outcomes.** Compare deadline outcomes, unique opportunities, source-defined learning consequences, goal pace, reservation displacement, recovery, sustainability, future optionality and named disruption outcomes. Retain genuinely incomparable plans.
+9. **Resolve the remaining frontier.** Apply only learner preferences whose scope actually covers the conflict. Use deterministic low-stakes defaults for reversible, immaterial differences. Ask the learner only when a material conflict or missing fact cannot be resolved defensibly.
+10. **Project today's experience from that same plan.** Derive protected work, useful choices, a suggested start and alternatives from the selected horizon allocation. A daily choice is not extra work and cannot spend the same minutes twice.
+11. **Construct sessions after allocation.** Place clock-time sessions only inside known suitable windows. Add breaks and transitions to clock accounting. If no exact window is known, retain a date-level allocation rather than inventing an appointment.
+12. **Persist, explain and adapt.** Save the snapshot, alternatives, chosen allocation, policy version, assumptions, learner decisions and reasons. On material change, replan from actual remaining state while preserving completed work and history.
+
+This is one engine with multiple time resolutions—not a weekly planner bolted onto a separate daily planner.
+
+## 3. Canonical data and authority rules
+
+### 3.1 Source ownership
+
+A source remains authoritative for facts it owns:
+- Memory/learning sources own retrieval evidence, due windows, attempt outcomes and next-review rules.
+- Exam/question sources own question identity, marking evidence and completion/progress rules.
+- Todo/task sources own task identity, learner-entered details, declared deadline/importance and completion state.
+- Commitment/calendar sources own recurrence rules, dated occurrences and fixed time details they actually provide.
+- The learner owns corrections, goals, preferences, reservation firmness and explicit consent.
+
+The Scheduler may derive a planning projection, but it must not rewrite source truth or manufacture missing facts. A source item and its scheduled work are one obligation plus one or more allocations—not duplicate obligations.
+
+### 3.2 Obligation record
+
+Every schedulable obligation must be representable with:
+- stable source identity and source type;
+- intended outcome and source-owned completion evidence;
+- state: outstanding, partially complete, blocked, completed, cancelled or awaiting clarification;
+- remaining work/progress, including an explicit unknown state;
+- external deadline, learner target, source-defined useful window and milestone as separate fields;
+- learner estimate, Scheduler prediction, actual duration history and preferred session length as separate quantities;
+- uncertainty/range and provenance for estimates;
+- meaningful minimum work unit, divisibility, continuity and prerequisites;
+- learner value/importance and who supplied it;
+- reservation/commitment firmness and consent state;
+- prior deferrals, learner choices and the reason work remains outstanding.
+
+Do not force every ordinary Todo into a timed allocation. Keep reminders and background responsibilities lightweight unless duration, deadline, dependency, consequence or a real time conflict makes scheduling materially useful.
+
+### 3.3 Time and routine record
+
+Each time interval is classified as fixed/unavailable, confirmed active, tentative active, protected recovery/personal time, reserved, or unknown. Overlapping intervals are reconciled once. Unknown stays unknown.
+
+Declared routine and fixed commitments outrank inferred behaviour. Repeated, consented app-activity patterns may help estimate when to prepare, activate or close a planning cycle and may distinguish school days, weekends and holidays when evidence supports that distinction. Activity is weak evidence only: it does not prove availability, readiness, sleep, work or completion. Store sample size, confidence, freshness and correction/opt-out. Sparse or stale evidence must not create a routine.
+
+Planning-cycle boundaries are revisable and based on useful lead time and evidenced routine, not hard-coded midnight or first login. The full local day and overnight recovery still belong to the planning model.
+
+## 4. Capacity and the workload ledger
+
+The ledger must distinguish:
+
+1. total calendar time;
+2. broad unavailable/fixed blocks;
+3. protected essential recovery;
+4. learner-reserved personal time;
+5. active candidate windows;
+6. potentially available time within those windows;
+7. sustainable capacity by day and work type;
+8. actual allocated work;
+9. unallocated capacity.
+
+The Scheduler allocates only within the supported sustainable envelope. It must enforce both per-day and horizon-wide limits; a quiet day later in the week does not justify overloading today. Essential recovery, including adequate sleep, is never a balancing reserve.
+
+Capacity is not inferred from one good or bad session. Adjust it only from repeated relevant evidence or an explicit learner correction, gradually and with a visible explanation. A learner may choose to work more or less than the suggested amount; record that choice without rewriting the system's estimate of sustainable capacity.
+
+A day with no meaningful allocation decision remains unplanned. Do not create sessions or prompts merely to fill calendar gaps.
+
+## 5. Demand, estimates and work-piece construction
+
+### 5.1 Meaningful work units
+
+Split work only at a boundary the learner can recognise and report honestly: a question set, essay section, paragraph, chapter, retrieval batch, project milestone or bounded scoping action. Preserve the minimum meaningful chunk and any continuity requirement. Never fragment work into arbitrary tiny units just to make arithmetic fit.
+
+A work unit records remaining demand, minimum chunk, maximum useful uninterrupted duration where known, prerequisites, suitable windows and completion evidence. A single activity may advance more than one goal only when the same progress is not counted twice.
+
+### 5.2 Unknown effort
+
+Unknown effort is not zero. If it could reverse feasibility or the allocation choice, offer a short scoping/estimation action or ask for the smallest useful correction. If it cannot change the decision, proceed conservatively and disclose the uncertainty. Do not hide an unknown task behind known-duration work.
+
+### 5.3 Duration learning
+
+Keep separate:
+- the learner's estimate;
+- the Scheduler's prediction;
+- actual elapsed duration (timed or manually reported);
+- updated remaining effort based on progress;
+- preferred focus-session length.
+
+Elapsed time is not completed effort. Update remaining demand from reported progress and comparable evidence; never subtract elapsed minutes mechanically or add an overrun to the old estimate.
+
+For adaptation, compare repeated, context-matched observations. Use robust summaries (such as a median and observed spread), update gradually, retain old and new values and the evidence behind the change. Do not react strongly to one outlier. Evidence thresholds and update rates are calibration parameters: they must be selected by chronological replay and reported as provisional until validated, not disguised as universal constants.
+
+## 6. Deadline, target, learning and goal semantics
+
+- An external deadline is source-owned and cannot be silently moved.
+- A learner target is an earlier planning aim, not an external deadline. The learner's stated preference is to aim roughly a week early where feasible and preserve at least a two-day margin where realistic. Missing this target triggers reassessment, not a false claim that the external deadline was missed.
+- A source-defined learning window remains owned by its learning source. A deferral carries the same outstanding item and source state forward; it does not create a duplicate review or a generic Scheduler debt score.
+- A long-horizon goal has a measurable progress rule where one exists, a target/milestone and a required future pace diagnostic. It is not automatically urgent, but repeated deferral can make the target infeasible.
+- Ahead-of-pace progress is allowed when its marginal benefit—reduced future load, skill gain, meaningful quality improvement or future freedom—justifies its opportunity cost. Do not stop at an arbitrary daily quota; do not fill every spare minute.
+- Diminishing returns, fatigue, switching cost, task quality and displaced goals remain visible. If evidence does not establish a winner, preserve the choice.
+
+For every deadline, calculate cumulative demand from all work due by that boundary against suitable capacity available before it. Positive slack is only conditionally feasible when estimates and availability are sufficiently known; near-zero slack is fragile; negative slack is a known shortfall; unknown inputs make the result uncertain. Count any uncertainty allowance once, never in multiple places.
+
+## 7. Reservations and learner authority
+
+Reservation firmness and activity value are different facts.
+
+- **Hard reservation:** cannot be moved by the Scheduler. Only the learner can change it.
+- **Firm reservation:** may be proposed for negotiation, but stays in place until the learner explicitly accepts a named alternative.
+- **Soft reservation:** may be moved or partially reduced when a concrete whole-horizon advantage justifies it; explain the gain, loss and recovery.
+- **Aspirational allocation:** expresses desired progress, not already-booked time.
+
+A possible replacement window is not consent. When a firm move is accepted, record the original interval, replacement interval, displaced activity, learner's explicit agreement and resulting plan revision. When rejected, do not repeat the same proposal unless material new evidence changes the consequences. Never frame a legitimate learner choice as non-compliance.
+
+## 8. Candidate allocation and feasibility rules
+
+A candidate assigns each meaningful work unit to a dated day/window or leaves it explicitly unallocated/deferred with a reason. A candidate is rejected if it:
+- overlaps fixed/unavailable time or another allocation;
+- double-counts work, capacity, reservations, breaks or completed progress;
+- exceeds a daily, window or horizon sustainable limit;
+- violates prerequisites, continuity or minimum meaningful chunk;
+- assumes unknown time or effort is known;
+- silently moves a hard/firm reservation;
+- allocates more completion work than remains;
+- relies on a recovery slot that is not real, suitable, long enough, still useful and not already committed.
+
+External deadline failure is not hidden by rejecting every plan and returning nothing. First determine whether the deadline is feasible under hard constraints. If it is not, enter explicit infeasibility handling: quantify the shortfall, preserve the deadline fact, identify which obligations conflict, and present the smallest credible repairs (scope reduction, learner-authorised capacity change, consented reservation move, or external renegotiation). Do not pretend the deadline changed or schedule impossible minutes.
+
+A feasible and satisfactory plan is the normal outcome. A feasible compromise is appropriate when a soft target/goal/reservation is knowingly reduced. Call the workload genuinely infeasible only when no candidate satisfies the hard constraints and material requirements without an unauthorised change.
+
+## 9. Whole-horizon search and comparison
+
+### 9.1 Finite candidate generation
+
+Generate allocations over meaningful work units and dated capacity buckets. The planning quantum is the coarsest unit that preserves a real work boundary and decision consequence; exact durations remain available for session placement. Candidate generation must include:
+- allocations that meet every feasible external deadline and source-defined learning boundary;
+- worthwhile earlier progress that creates future optionality;
+- alternatives that preserve learner-valued reservations/goals;
+- leaving capacity unallocated;
+- partial allocation or scoping when demand/effort is uncertain;
+- explicit infeasible/compromise candidates when no fully satisfactory allocation exists.
+
+Do not make "earliest deadline first", "even spread", "maximum work" or "front-load everything" the algorithm. They are baselines to challenge against the same scenario.
+
+### 9.2 Hard validity before preference
+
+Apply hard time, safety, source-authority, consent, prerequisite, no-overlap and sustainable-capacity constraints before comparing preferences. Do not let a high benefit compensate for an invalid plan.
+
+Among candidates that pass those constraints, evaluate an outcome profile containing:
+- external deadline status and slack;
+- unique opportunities preserved/lost;
+- source-defined learning delay/consequence;
+- essential recovery and sustainable load;
+- learner-endorsed goal progress and pace;
+- reservation movement, firmness and consent;
+- displaced work and credibility of recovery;
+- future optionality and unallocated suitable capacity;
+- disruption-specific survival/shortfall;
+- marginal benefit versus displaced learner-valued time.
+
+Use exact quantities where meaningful and categorical facts where not. Do not collapse these dimensions into a universal weighted score.
+
+### 9.3 Dominance and the unresolved frontier
+
+Candidate A dominates B only when A is no worse on every relevant comparable material dimension and strictly better on at least one, without concealing a material incomparable loss. Remove only genuinely dominated candidates. Do not run a pairwise winner-takes-all tournament: unlike dimensions can create cycles and make the answer depend on iteration order.
+
+Resolve the remaining non-dominated frontier in this order:
+1. Apply a standing learner preference only to the dimension/conflict it actually covers.
+2. Apply a documented deterministic default only to low-stakes, reversible and materially equivalent differences.
+3. If a material value conflict remains, show a small set of distinct alternatives and ask the learner.
+4. If the search is incomplete or truncated, say so. Never claim a global optimum or complete Pareto frontier when the computation did not establish one.
+
+### 9.4 Search correctness and growth control
+
+Dynamic programming/Pareto pruning is an implementation technique, not a product requirement. A state may be merged only when it preserves every fact that can change any future feasible action or outcome: remaining demand, next planning position, source-owned state, deadlines/windows, prerequisites, reservation/consent state, capacity state, goal pace and any active run/continuity condition. Accumulated outcome dimensions must remain attached as Pareto labels.
+
+Two histories may be pruned against each other only when their future action sets are identical and one history is no worse on every accumulated comparable outcome. If future-state sufficiency cannot be demonstrated, do not merge them.
+
+Control search growth by:
+- using meaningful rather than arbitrary work quanta;
+- aggregating only interchangeable work units with identical constraints and outcome semantics;
+- using exact near-term windows and coarser day-level buckets further out;
+- decomposing only subproblems proven independent;
+- memoising identical future states;
+- measuring frontier size and runtime on realistic workload sizes.
+
+If a resource limit forces approximation, preserve feasibility, label the result as a bounded/heuristic candidate set, disclose the limit, and retain a safe fallback. Do not silently present an approximate result as exhaustive.
+
+## 10. Resilience and disruption replay
+
+The Scheduler does not forecast every future event. It tests whether a plan is brittle under a declared set of plausible changes.
+
+Build the stress set from:
+- observed lost windows, new obligations, overruns and disruption clusters, with sample size/context/freshness;
+- structural sensitivity cases when history is sparse, clearly labelled as tests rather than probability forecasts.
+
+Do not invent disruption probabilities from a handful of observations. Do not use arbitrary reserve percentages. For every candidate, replay the same scenarios with the same replanning policy.
+
+Apply events chronologically to one evolving state:
+1. preserve completed work and prior learner decisions;
+2. apply only the availability/estimate/obligation change that actually occurred;
+3. update remaining work and capacity;
+4. keep every unfinished obligation once;
+5. re-optimise the remaining horizon;
+6. record deadline outcomes, displaced work, remaining suitable capacity and any shortfall.
+
+A later shock acts on the plan already changed by an earlier shock. Never calculate each event against the original plan and add the shortfalls; that double-counts. A shock after completion cannot undo completed work.
+
+Report a resilience profile by scenario: survived, absorbed with compromise, or shortfall/unknown. A plan that survives one shock but fails another must show both. Unallocated capacity remains the learner's time, not a hidden emergency reservation. If the learner uses it for recreation or a project, accept the choice and update the remaining resilience profile.
+
+## 11. Today's view and session lifecycle
+
+The daily view is a projection of the chosen whole-horizon allocation:
+- **Protected:** actions whose last useful opportunity, external deadline or accepted reservation boundary is material.
+- **Recommended:** worthwhile work allocated today to protect pace, progress or future options.
+- **Choices:** mutually exclusive next actions that fit the remaining allocation and capacity.
+- **Unallocated/deferred:** work not placed, with reason and a real recovery date only when one is supported.
+- **Uncertain/blocked:** missing estimate, source fact, prerequisite or availability, with the smallest useful next action.
+
+The menu must not imply that alternatives can all be completed on top of one another. Suggest a starting option to reduce cognitive load, but accept another feasible learner choice and replan the same remaining work. A learner override is recorded, not treated as failure.
+
+Only after allocation, construct sessions:
+- use known suitable windows and actual task continuity;
+- respect preferred focus length as evidence, not an absolute;
+- use natural stopping points and meaningful work chunks;
+- include breaks/transitions in clock-time;
+- permit parallel activity only for genuinely independent work during real waiting periods, accounting for interference and switching cost;
+- do not invent exact times where only day-level capacity is known.
+
+Session lifecycle: planned → ready/reserved → active → paused/resumed → completed or stopped. Completion requires source-appropriate evidence. Partial work updates the same obligation. Stopping releases only the uncompleted allocation according to reservation rules; it never deletes the obligation. A persistence failure must not be reported as a successful save; retain recoverable local state and make the failure visible.
+
+## 12. Replanning and decision provenance
+
+Replan only when evidence can materially change feasibility, outcome or placement: source progress/result, new/changed deadline, availability change, commitment/reservation change, estimate/remaining-effort update, learner correction, capacity-policy update or a relevant disruption. Ignore irrelevant changes.
+
+Every material revision stores:
+- source snapshot/version and freshness;
+- time ledger and capacity assumptions;
+- work units, estimates and uncertainty;
+- learner preferences and reservation/consent state;
+- candidate set/frontier or search-limit metadata;
+- selected allocation and meaningful alternatives;
+- stress-set identity and scenario outcomes;
+- policy/version and deterministic inputs;
+- learner choice/override;
+- explanation, displaced work and recovery;
+- subsequent actual outcomes.
+
+The explanation must answer: what changed; what was allocated/protected/moved/left out; why; what was sacrificed; where displaced work can genuinely recover; which scenarios were tested; what remains uncertain; and what evidence would change the decision. Preserve old revisions rather than rewriting history.
+
+## 13. Learning from outcomes and evaluation
+
+Evaluate the Scheduler against simple baselines (earliest-deadline, latest-safe, even-spread, static priority, maximum-work and no-disruption planning) using the same historical snapshots and scenario set.
+
+Historical replay must be chronological and leakage-free: at each past decision point, use only facts that were available then. Do not train or tune a policy on future outcomes and then score it on those same outcomes as if they were unknown.
+
+Track separate errors:
+- learner-estimate error;
+- Scheduler-duration prediction error;
+- remaining-effort update error;
+- capacity forecast error;
+- deadline/learning-window outcome;
+- avoidable displacement and recovery failure;
+- unnecessary prompts/negotiations;
+- learner overrides and reasons;
+- resilience by scenario.
+
+A policy change is adopted only when it improves relevant outcomes without introducing unacceptable regressions, and the evidence is inspectable. Auditability must support product improvement, not become a reason to postpone it indefinitely.
+
+## 14. Failure handling and honest claims
+
+The Scheduler must have a useful response when:
+- availability is unknown or stale;
+- effort is unknown;
+- the source omits a duration or time-of-day;
+- the workload exceeds capacity;
+- two material outcomes are incomparable;
+- the learner rejects a reservation move;
+- the search reaches a resource limit;
+- a disruption invalidates the current allocation;
+- source data conflicts or persistence fails.
+
+In each case, preserve the obligation and authority boundaries, state what is known and unknown, offer the smallest useful correction/repair, and avoid false certainty. Never claim that a task is handled merely because it appears in a plan.
+
+## 15. Requirement-to-evidence closure
+
+| Learner requirement | Operational rule | Existing scenario/evidence | Honest status |
+|---|---|---|---|
+| A. Whole-life coordination, routine, mixed workload | Sections 2–4, 11; one ledger and one whole-horizon allocation | Reality model; Trials 11–12; current routine-evidence boundary in Stage 1 | Design specified; full production capability absent |
+| B. Trade-offs, delay, recovery, disruption | Sections 6–10; compare complete trajectories and replay ordered shocks | Trials 1–10; integrated trace in Stage 3 Sections 23–25 | Scenario-supported; personal stress-set calibration pending |
+| C. Estimates and adaptation | Sections 5 and 13; separate four time quantities and update from repeated comparable evidence | Trial 7; repeated-observation/adaptation case in Stage 3 | Rule specified; update thresholds/rates require chronological calibration |
+| D. Deadlines, artificial targets, pace, early progress | Section 6; external deadline distinct from learner target; assess future pace and marginal benefit | Trials 1, 8 and 12; Stage 3 target/ahead-of-pace cases | Scenario-supported; learner target is a preference, not a hard deadline |
+| E. Rest, recovery, productivity | Sections 4, 9 and 10; recovery hard, sustainable limits evidence-based, no forced filling | Trial 10; Stage 3 temporary/repeated sacrifice cases | Design specified; personal capacity calibration pending |
+| F. Reservations and negotiation | Section 7; firmness separate from value; explicit consent for firm move | Trial 6; Stage 3 soft/firm/rejected negotiation cases | Scenario-supported |
+| G. Allocation, sessions, breaks, parallel work | Sections 2, 5, 11; allocate first, place sessions second | Trial 11; Stage 3 session/parallel cases; end-to-end trace | Design specified; current production placement remains narrower |
+| H. Evidence, explanation, evaluation | Sections 12–13; provenance, replay, no future leakage, baseline comparison | Existing decision-trace audit; Stage 3 replay contract; reduced search harness | Contract specified; full historical replay not yet implemented |
+| I. Scenario-first, explainable method | This contract plus worked trials; no arbitrary universal score; explicit boundaries | Trials 1–12 and baseline comparisons in Stage 3 | Design package consolidated; learner review/approval remains |
+
+## 16. Defence: why these choices are justified
+
+**Why one whole-horizon allocator?** Because local daily choices can consume capacity needed by later deadlines and goals. The daily view must be a projection of the same allocation, or the system double-books time and repeatedly asks the learner to solve conflicts it could forecast.
+
+**Why not a single priority score?** Because deadline risk, source-defined learning loss, recovery, reservation consent and learner-valued goals are not naturally commensurable. A weighted sum hides value judgements and can reverse decisions for arbitrary coefficient changes. Hard constraints plus Pareto dominance remove clearly inferior plans while preserving genuine conflicts.
+
+**Why not always do the earliest deadline first?** Because a later task may have a unique expiring learning opportunity, a confirmed safe later slot may make apparent urgency false, and complete-week capacity is shared. Deadline feasibility is cumulative, not a sort key.
+
+**Why not front-load everything?** Early progress is valuable only when it creates real future options at an acceptable opportunity cost. Continuity, diminishing returns, current unique opportunities and learner-valued time can make front-loading inferior.
+
+**Why preserve unallocated capacity?** Because filling every minute creates brittle plans and treats free time as an error. Unallocated capacity has option value but is not a formal reservation; the learner remains free to use it.
+
+**Why model the whole day coarsely?** The objective is to coordinate meaningful opportunities, not reconstruct ordinary life minute by minute. Detail is added only when it changes feasibility, suitability or placement.
+
+**Why not claim the design handles every future?** No finite model can know every disruption or resolve every human value conflict. A defensible system declares its evidence and search limits, degrades safely under uncertainty, and asks only when the remaining conflict genuinely belongs to the learner.
+
+## 17. Design exit criteria and explicit non-claims
+
+The design is ready for learner review when:
+- the single pipeline, state vocabulary, authority rules and failure behaviour are internally consistent;
+- groups A–I map to operational rules and scenarios as shown above;
+- the full-week workload, competing allocations, disruption handling and daily/session projection are explained without double-counting;
+- search pruning conditions and approximation disclosure are explicit;
+- the current-code gap is stated honestly;
+- no unresolved product decision is disguised as a numeric constant or generic score.
+
+This document meets that **design-specification** standard for review. It does not claim:
+- that the current application already implements this Scheduler;
+- that the reduced test harness proves the complete algorithm;
+- that search scaling has been benchmarked on realistic production workloads;
+- that personal capacity, duration updates or disruption probabilities are empirically calibrated;
+- that every source currently supplies all required fields;
+- that the design has learner approval.
+
+The next gate is a focused learner review of this consolidated contract and its worked cases. If approved, implementation should proceed in bounded vertical slices with source contracts, exhaustive small-instance oracles, realistic benchmarks and acceptance scenarios. Do not reopen the conceptual design absent a concrete counterexample, missing source fact or failed acceptance test.
