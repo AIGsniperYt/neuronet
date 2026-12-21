@@ -761,7 +761,8 @@ These are properties the algorithm must satisfy across the entire scenario suite
 - **No phantom availability:** unknown time is never treated as free or as a confirmed placement.
 - **Unknown is not zero:** missing effort or evidence cannot make an obligation appear safe, completed or unimportant.
 - **Protected visibility:** a protected obligation cannot disappear because optional quick wins are easier to estimate or complete.
-- **Choice neutrality:** choosing a different feasible option does not create a penalty, erase the original recommendation or trigger nagging.
+- **Choice neutrality:** choosing a different feasible option does not create a penalty, erase the original suggestion or trigger nagging.
+- **Menu transparency:** limiting featured options to three must not hide other outstanding work; a representative chosen for variety must not be presented as objectively superior when the candidates are incomparable.
 - **No false diagnosis:** screen inactivity, absent check-ins or one easy-task choice cannot establish procrastination or motive.
 - **Evidence-grounded messages:** every factual claim in a callout or acknowledgement must be traceable to recorded evidence and preserve its evidence type.
 - **Message restraint:** the same unchanged pattern cannot repeatedly trigger the same prompt; dismissal and quiet settings must be respected.
