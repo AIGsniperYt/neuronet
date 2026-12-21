@@ -870,53 +870,58 @@ Acknowledge improvement only against a comparable personal baseline and a meanin
 #### 11.13.7 Complete pseudocode
 
 \`\`\`text
-BUILD_TODAY_MENU(snapshot, policy, learner_context):
+BUILD_TODAY_MENU(selected_horizon_plan, current_snapshot, policy, learner_context):
     if any required source failed to load:
         mark that source UNKNOWN; never treat it as an empty source
+        rebuild the affected horizon with the source marked UNKNOWN
 
-    obligations = NORMALISE_AND_DEDUP(snapshot)
-    actions = MAKE_FINITE_MEANINGFUL_ACTIONS(obligations)
-    add bounded scope actions only for decisive unknowns
+    if source versions, availability, reservations or policy version
+       materially differ from the selected_horizon_plan:
+        selected_horizon_plan = RUN_SCHEDULER(current_snapshot, policy)
 
-    for each date d:
-        G[d] = minimum of known usable availability and supported caps
-        A[d] = max(0, G[d] - explicit_reserve[d])
+    obligations = selected_horizon_plan.obligations
+    actions = selected_horizon_plan.meaningful_work_units
+    today = current_snapshot.local_date
 
-    for each hard boundary t:
-        W[t] = sum upper remaining effort for distinct obligations due by t
-        if decisive effort/availability unknown: feasibility[t] = UNCERTAIN
-        else if sum(A[d] for d <= t) < W[t]: feasibility[t] = INFEASIBLE
-        else: feasibility[t] = FEASIBLE
+    today_ledger = selected_horizon_plan.time_ledger[today]
+    validate today's real windows, fixed events and remaining capacity
+    if today's ledger is stale or no longer valid:
+        selected_horizon_plan = REPLAN_AFFECTED_HORIZON(current_snapshot, policy)
+        refresh today_ledger
 
-    for each action a:
-        derive delay class from its exact boundary and owning source policy
-        preserve consequence, importance, required status and preferences separately
-        preserve unknowns and evidence provenance
-        test dependencies, actual opportunities and continuity
+    today's_allocation = selected_horizon_plan.allocations[today]
+    protected = selected_horizon_plan.protected_actions[today]
+    safe_later = selected_horizon_plan.named_future_opportunities
 
-    protected = actions passing one or more explicit protection tests
     for each protected action:
-        find latest safe boundary and minimum meaningful protective action
-        verify any named later opportunity against combined protected workload
-        if no safe later opportunity is proved: classify as protected today
+        verify its boundary and minimum meaningful action
+        use the horizon plan's named later opportunity if one exists
+        if that opportunity is no longer real or suitable:
+            replan the affected horizon; never assume it remains safe
 
     if protected work conflicts or cannot fit:
         show full conflict, shortfall, uncertainty and recovery choices
         do not select a sacrifice automatically
 
     daily_list = all relevant obligations with truthful status and reason
-    startable = actionable actions with real opportunity and satisfied prerequisites
-    compatible = options that preserve protected boundaries and shared capacity
-    overrides = individually feasible options that would displace protected work
+    startable = actions allocated today with real opportunity and satisfied prerequisites
+    optional = worthwhile actions that fit today's unallocated capacity
+                without invalidating the selected horizon plan
+    compatible = next-action choices that preserve protected boundaries
+                 and the shared time ledger
+    overrides = individually feasible choices that would displace planned
+                work, a reservation or a future boundary
 
     for each pair in compatible:
-        calculate dominance using only comparable dimensions
+        calculate dominance componentwise using only comparable dimensions
     remove dominated items from featured candidates, not from daily_list
     classify remaining candidates by genuine effort profile
     choose up to one stable display representative per available profile
-    apply explicit preference where its scope matches
+    apply explicit learner preference where its scope matches
     label unresolved representatives as examples, not winners
     keep every unfeatured candidate in daily_list
+    state clearly that menu options are alternatives for the next action,
+        not additional appointments or additive allocations
 
     if exactly one protected action must use this opportunity:
         suggested_start = that action
@@ -927,276 +932,42 @@ BUILD_TODAY_MENU(snapshot, policy, learner_context):
 
     message = evaluate repeated-pattern rule using recorded evidence and cooldown
     acknowledgement = evaluate comparable positive-outcome rule
-    record inputs, rules, conflicts, options, exclusions, uncertainty and policy version
+    record inputs, selected horizon revision, rules, conflicts, options,
+           exclusions, uncertainty and policy version
     persist decision idempotently
     return daily_list, protected_set, menu, overrides, suggested_start, messages
 
 HANDLE_CHOICE(option):
     refresh source snapshot before committing if material facts may have changed
-    if option is ordinary and remains compatible:
+    if option remains inside today's allocation and fits a real window:
         persist chosen session idempotently
-    else if option is override:
-        show displaced protected work and exact consequence
-        require explicit confirmation
-        if confirmed: persist override and session idempotently
-        else: leave plan unchanged
+    else if option uses unallocated capacity without changing future feasibility:
+        update the horizon allocation, then persist the session
+    else if option changes a future allocation or is an override:
+        calculate displaced work, target/deadline impact and reservation changes
+        show the exact consequence and require confirmation where protected
+        if confirmed: re-run the affected horizon with the choice as a constraint
+        else: leave the selected plan unchanged
     else:
-        explain why option is no longer feasible and refresh menu
+        explain why the option is no longer feasible and refresh the horizon/menu
 
 HANDLE_OUTCOME(event):
     preserve original decision and learner choice
     record completion/progress/stop/unknown with correct evidence type
     update source-owned learning/task evidence only through its owner
     revise effort history only from comparable confirmed evidence
+    if work finishes early, release its unused allocation and reconsider
+        the remaining horizon; do not automatically fill the freed time
     rebuild only decisions dependent on changed facts
 
 HANDLE_CONTEXT_RESPONSE(response):
     record learner statement separately from observed evidence
     update only the stated preference, goal or constraint
-    if light day/tired: reduce optional load
-    if start friction: offer smaller meaningful first step
+    if light day/tired: reduce optional load while preserving essential recovery
+    if start friction: offer a smaller meaningful first step
     if task unclear: scope it
     if interpretation disputed: inspect and correct evidence
     never store an inferred motive as fact
-\`\`\`
-
-#### 11.13.8 What the algorithm can and cannot claim
-
-For identical source snapshots, learner context and policy versions, the procedure is deterministic: it returns the same classifications, protected set, menu representatives, explanations and message eligibility. The learner's later choice is a new input and may legitimately produce a different next plan.
-
-It is not mathematically optimal for every student's life. No algorithm can infer an unreported priority, guarantee uncertain effort, or objectively compare unlike human values without an agreed value rule. The correct output in those cases is an explicit uncertainty or a question—not a fabricated optimum.
-
-The policy is judged against the scenario oracles in Section 11.14 and the hand calculations in the stress-test document. A policy change is accepted only if it fixes a demonstrated failure without breaking an invariant or worsening another important outcome. Simpler rules win when they explain the same cases.
-
-### 11.14 Scenario-derived policy: expected behaviour before implementation
-
-The algorithm must be judged against scenarios with an explicit expected result. These are policy test cases, not stories written after the code exists. A candidate rule is accepted only when it produces the expected behaviour across the scenario and its relevant variations.
-
-| Scenario | Expected defensible behaviour |
-|---|---|
-| Several ordinary tasks are all feasible and none has material delay risk | Offer a varied choice set. Do not pretend there is one objectively correct order. |
-| One task is a quick win; another is a meaningful 10–15-minute challenge | Offer both when worthwhile. The learner may choose the quick win without being treated as avoiding work. |
-| A protected task is at risk, but optional work is easier | Keep the protected task visible, state its boundary and minimum useful step, and ensure it has a realistic opportunity. Do not let optional easy wins make the risk disappear. |
-| The learner completes several easy tasks while repeatedly deferring the same important task | Detect the repeated pattern only when evidence is sufficient; ask a direct, contextual question rather than silently forcing the hard task. |
-| The learner says today is intentionally light or they are tired | Respect the stated context, reduce optional load and preserve only realistic protected work. Do not diagnose avoidance. |
-| The learner says the important task feels difficult to start | Reduce activation energy: offer a smaller first action, clarify the task or open the relevant tool. |
-| The task is vague and effort is unknown | Offer a bounded scoping action if useful; do not fabricate a duration or mark the task low priority. |
-| A learner completes meaningful work earlier or more reliably than their baseline | Acknowledge the specific evidence; do not automatically increase workload or praise routine activity generically. |
-| The learner chooses a different feasible option from the suggested start | Accept the choice, record it without penalty, and refresh the menu after the outcome. |
-| The learner's choice would make a protected deadline impossible | State the actual consequence before confirmation; preserve agency, but do not conceal the trade-off. |
-
-The scenarios define the desired behaviour. The algorithm is the smallest explicit rule system that satisfies them without special-casing every story. When a scenario fails, identify which rule is missing or contradictory; do not patch the individual example with an unexplained exception.
-
-### 11.15 Contextual system messages: call out patterns without pretending to know motives
-
-The Scheduler's evidence can support a small deterministic system-message layer. This is not an AI chatbot and must not duplicate planning policy. It consumes source events, menu selections, deferrals, progress and learner corrections; it communicates a useful interpretation and offers a low-friction action.
-
-The message system should distinguish three jobs:
-
-1. **Pattern callout:** raise a repeated discrepancy the learner may not have noticed.
-2. **Context check:** ask whether the system's interpretation is right before treating it as a diagnosis.
-3. **Grounded acknowledgement:** recognise a real improvement or achievement using specific evidence, without generic praise or automatically increasing workload.
-
-#### When a callout is justified
-
-A callout requires a repeated, relevant pattern, not one skipped task or a period without mouse/keyboard activity. Examples include:
-- the same learner-valued task is repeatedly deferred while lower-consequence quick wins are selected;
-- the learner repeatedly spends recorded planning activity rearranging tasks without starting a meaningful action;
-- a protected task is approaching its boundary while the learner's choices repeatedly consume the remaining opportunities;
-- the learner reports a recurring start barrier or repeatedly abandons the same first step.
-
-The system must check for competing explanations already known: other commitments, interruptions, offline work, changed priorities, an intentionally light day, or missing/incomplete telemetry. A first-version callout should require at least two distinct deferrals/choice occasions or another repeated pattern, plus evidence that the same learner-valued task is being displaced by lower-consequence work. This is a conservative trigger to ask a question, not a threshold for declaring procrastination. If competing explanations are unresolved, ask rather than assert. Time spent on a screen is not proof of attention, avoidance or inactivity.
-
-#### Tone and example messages
-
-Messages should be direct, specific and perceptive. They may be slightly uncomfortable because they identify a real pattern, but they must not shame, insult, manipulate or claim access to the learner's private thoughts.
-
-Examples of the intended standard:
-
-- **Repeated quick wins:** "You've made progress on three smaller tasks, which is useful. The Biology essay you said mattered has now been moved back twice. Is that deliberate prioritisation, or is there something about starting it that you're avoiding?"
-- **Planning loop:** "Across the last few planning sessions, you've spent time reorganising the plan, but NeuroNet has no recorded start for the work. Is the plan still unclear, or has planning become easier than beginning?"
-- **Possible low-energy day:** "Your recent choices have mostly been short, low-effort tasks. Is that the lighter workload you intended, or is there something important you're finding difficult to start?"
-- **Protected work at risk:** "The remaining Biology window is getting tight. You can still choose another task, but doing so may leave too little time before the deadline. Do you want to protect a short Biology session now?"
-- **Grounded acknowledgement:** "You completed the two tasks you carried forward this week, and the repeated Biology deferral has stopped. That's a real change in follow-through. Keep the workload steady rather than automatically adding more."
-
-Copy must be generated from facts actually present in the decision record. If the system only knows that a task was deferred twice, it may say that; it must not claim the learner was distracted, lazy, anxious or deliberately avoiding it.
-
-#### Ask, then adapt the intervention
-
-Offer a small, understandable response set only when the answer changes what NeuroNet should do:
-- "I'm avoiding the start" → offer a smaller first step or open the relevant activity.
-- "I'm tired / today is intentionally light" → reduce optional workload and preserve only realistic protected work.
-- "There's another priority" → capture the missing goal or constraint and recalculate.
-- "The task is unclear or too large" → offer a scoping action or split at a meaningful boundary.
-- "That's not what happened" → allow correction of the evidence or interpretation.
-
-Do not force the learner to explain every choice. A choice of a quick win is not itself evidence of procrastination. A callout should help the learner regain agency, not make the system an authority figure.
-
-#### Message quality and delivery rules
-
-- Use deterministic triggers and authored templates in the first version; no generative model is required.
-- Record the evidence pattern, threshold, message template/version, uncertainty and offered actions.
-- Show one contextual prompt at a useful moment, not during an active session or on every app opening.
-- Suppress repeated identical prompts until new evidence arrives or a defined quiet/cooldown period passes.
-- Keep messages dismissible and configurable; respect quiet periods and user controls.
-- Keep the visible stack bounded (the existing product direction specifies at most four concurrent messages); suppress or replace low-value messages rather than accumulating a backlog.
-- Actions must be real and useful: start the small step, open the relevant tool, mark today as intentionally light, correct the context, or dismiss.
-- Acknowledgement requires meaningful evidence and should be rare enough to retain meaning. Do not praise every click, routine tick or timer completion.
-- Never infer mental-health states, moral character or private intent from application telemetry.
-
-This section integrates with the existing UX/system-message workstream, which owns the shared presentation surface and broader message lifecycle. The Scheduler owns the evidence and behavioural interpretation; the message layer owns presentation, suppression and user controls.
-
-
-## 12. Worked example — from workload to a protected daily menu
-
-It is Monday. The learner has a capacity ceiling of 45 minutes today, 40 minutes on Tuesday and 40 minutes on Wednesday, after fixed events and any supported sustainable-capacity limit but before the explicit unplanned reserve. The learner reserves 10 minutes per day as an unplanned margin, so the Scheduler can allocate at most 35, 30 and 30 minutes respectively.
-
-Outstanding work:
-
-| Work | Due | Remaining effort | Evidence |
-|---|---|---:|---|
-| Memory retrieval | Today | 10 min | Memory policy says retrieval is due now and that missing this opportunity crosses a material retention-risk threshold; this is a forecast, not an observed failure. |
-| Biology worksheet | Tuesday | 20 min | Learner-confirmed estimate; learner rates it as equally important as Memory but confirms there is no serious penalty if it is completed Tuesday. |
-| Chemistry homework | Wednesday | Unknown | The task exists and has a hard due date, but no reliable effort estimate. |
-| Maths extension | No deadline | 30 min | Learner-declared importance; flexible. |
-
-### First: establish the shared capacity picture
-
-Cumulative capacity before the reserve:
-- By Tuesday: 45 + 40 = 85 minutes.
-- By Wednesday: 45 + 40 + 40 = 125 minutes.
-
-Cumulative allocatable capacity after the reserve:
-- By Tuesday: 35 + 30 = 65 minutes.
-- By Wednesday: 35 + 30 + 30 = 95 minutes.
-
-Known work due by Tuesday is Memory (10) plus Biology (20): 30 minutes. The gross margin is 55 minutes; the explicit reserve is 20 minutes, leaving 35 minutes beyond the reserve. The Biology deadline is therefore not currently at risk on the supplied estimates, although it still needs to be completed by Tuesday.
-
-Known work due by Wednesday is still 30 minutes, but Chemistry is also due by then and its effort is unknown. The Scheduler must **not** report a safe surplus. The cumulative result is uncertain until Chemistry is scoped or estimated.
-
-This illustrates why the planner checks the combined workload before choosing sessions, and why unknown work remains visible rather than being treated as zero.
-
-### Then: establish protection and today's menu
-
-- Memory is **critical to act now** because its own learning policy says missing this opportunity crosses a material retention-risk threshold.
-- Biology is **time-sensitive**, but the cumulative check shows a realistic later opportunity before its Tuesday deadline.
-- Chemistry has **uncertain deadline risk**. A short scoping action can reveal its size; the underlying assignment must not be ranked as flexible merely because its duration is missing.
-- Maths is flexible and has no immediate time pressure.
-
-The Memory retrieval belongs in today's **protected set**: its source policy says that missing this opportunity crosses a material retention-risk threshold. That means it must not be crowded out or quietly carried forward. It does not mean the Scheduler should pretend to know the learner's preferred order when more than one action can still fit.
-
-Today's full list can therefore show:
-- **Protected — Memory retrieval (10 min):** complete within today's relevant retrieval opportunity.
-- **Scoping option — Chemistry (effort unknown):** inspect the instructions and establish the remaining effort. Offer this only as a bounded attempt whose available time the learner can choose or confirm; do not invent a duration. The assignment itself remains due Wednesday and its total effort is unknown until scoped.
-- **Deadline-bound work — Biology worksheet (20 min):** complete by Tuesday; current capacity evidence shows a later opportunity remains.
-- **Deeper optional work — Maths extension (30 min):** worthwhile under the learner's stated importance, but flexible. It fits as a standalone choice, but it cannot be combined with the 10-minute protected Memory retrieval inside today's 35-minute budget. Therefore it must be labelled as an explicit override path, not as a choice compatible with all protected work.
-
-The choice menu can offer Memory and Biology together because they fit within today's 35-minute allocatable budget. Chemistry scoping remains an option only if the learner can confirm a bounded inspection window that does not consume the Memory opportunity. Maths remains visible, but choosing it requires acknowledging that the protected Memory opportunity would be displaced. The Scheduler may suggest Memory as the starting option because its opportunity is time-sensitive; it must show the actual trade-off rather than forcing the choice. After each completed or abandoned action, refresh the menu from the new situation.
-
-### Update after scoping
-
-Suppose the learner spends five minutes inspecting the Chemistry instructions and confirms that the remaining work is approximately 45 minutes. The report is recorded as learner-confirmed, not as automatically observed effort.
-
-Known work due by Wednesday is now:
-- Memory: 10 minutes;
-- Biology: 20 minutes;
-- Chemistry: 45 minutes;
-- total: 75 minutes.
-
-Cumulative capacity before the reserve is 125 minutes, known work is 75 minutes, and the gross margin is 50 minutes. The 30-minute cumulative reserve leaves 20 minutes of additional headroom. The Scheduler can now plan the Chemistry work across Tuesday and Wednesday, while continuing to protect the Biology deadline. It must still refresh after actual progress; the 45-minute estimate is not a guarantee.
-
-### What if the two strongest actions are genuinely incomparable?
-
-Suppose instead that the Biology deadline also becomes critical because Tuesday's only usable window disappears. Memory and Biology are now both critical to act in the current opportunity. If the evidence does not establish that one consequence is more serious, and their learner-declared importance points in different directions, the Scheduler must show the trade-off and ask the learner which goal to protect first.
-
-It must not manufacture a winner by assigning arbitrary weights to a Memory forecast, a homework consequence and an importance label. Once the learner chooses, record that choice and replan the remaining work. The original evidence and the system's initial comparison remain intact.
-
-The example demonstrates the intended sequence: **check cumulative feasibility, protect genuine time-sensitive responsibilities, offer worthwhile choices with different effort profiles, respect the learner's selection, and refresh from what actually happens.**
-## 13. Why this is a defensible starting algorithm
-
-It addresses common planning failures without assuming every learner has the same habits:
-- **Vague intention:** converts "study Biology" into an actionable next piece.
-- **Unbounded work:** gives the current attempt a stopping point.
-- **Deadline blindness:** considers remaining realistic opportunities, not just date labels.
-- **Easy-task bias:** protects consequential work while still letting the learner choose among ordinary feasible tasks; repeated displacement triggers a contextual question, not an automatic override.
-- **Revision crowd-out:** compares learning and homework in one decision process.
-- **False precision:** keeps unknown effort and uncertain availability visible.
-- **Overplanning:** prepares a bounded daily choice set rather than a rigid queue or a fully booked calendar.
-- **Activity mistaken for achievement:** separates time spent, work completed and learning evidence.
-- **All-or-nothing thinking:** preserves partial progress and allows early stops or overruns.
-- **No feedback loop:** uses confirmed outcomes to improve estimates and policy cautiously.
-
-It is not yet proven optimal. It is a small, testable policy whose decisions can be inspected and challenged.
-
-## 14. Evidence and limits
-
-Research supports some parts of the learning policy, but it does not prove that 20-minute sessions are universally best or validate this complete algorithm.
-
-A 2026 meta-analysis of 53 studies in authentic primary and secondary classrooms found average benefits for retrieval/testing, distributed practice and interleaving, while also finding that their effects depend on the knowledge, test format, spacing and feedback conditions. This supports context-sensitive learning policies rather than one fixed study recipe: https://link.springer.com/article/10.1007/s10648-026-10225-5
-
-A 2021 meta-analysis found time management moderately related to academic achievement and wellbeing, and described it as structuring, protecting and adapting time. It does not establish that filling more hours causes better learning: https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745/
-
-The algorithm should be tested against actual learner outcomes, not justified by research citations alone. Useful outcomes include:
-- proportion of chosen sessions that start;
-- meaningful progress per session;
-- deadline completion and late-work rate;
-- quality of retrieval / question performance over time;
-- estimate error and plan overrun;
-- amount of work repeatedly deferred;
-- learner-reported clarity and workload pressure;
-- whether free time is genuinely protected rather than merely displaced.
-
-## 15. Decisions to close before implementation
-
-These are the remaining choices that materially shape the first usable baseline. The following are the recommended resolutions, not silently approved requirements.
-
-| Decision | Recommended baseline | Why this is the simplest faithful choice | What must be tested |
-|---|---|---|---|
-| How to present today's plan | Show the complete daily list, a separate protected set and up to three ordinary choice options for the next work period. Highlight a suggested start only when justified; do not force a total order for ordinary feasible work. Recalculate after meaningful new evidence or the learner's selection. | The learner needs to know what matters today and have a few worthwhile ways to begin, not inherit a brittle queue. Human judgement can resolve harmless preference uncertainty. | Protected work must not disappear; options must not falsely appear jointly feasible; interruptions and new deadlines must update the list without rewriting the learner's choices. |
-| Session length versus work target | Define a finite, meaningful work target first. Estimate its duration and check that it fits the available window. A learner's preferred focus length may guide the size of the piece, but time is a boundary/estimate, not the measure of success. | The goal is meaningful progress, not filling 20 minutes. This avoids arbitrary timers and allows a task to finish early or require another bounded piece. | A short task, a long task, an unknown-effort task and an overrun must all produce honest outcomes. |
-| Learner-declared importance | Preserve the learner's ordinal judgement as its own signal, including unknown. Do not convert it into an apparently objective score or let it override hard deadlines, dependencies or learning urgency by itself. Use it to distinguish otherwise comparable feasible work and to reveal goals the planner may not know. | Importance is a value judgement supplied by the learner; urgency, consequence and effort are different properties. Combining them prematurely hides trade-offs. | High importance without a deadline must not vanish; low importance must not suppress a genuine hard consequence; unknown must not mean unimportant. |
-| Learner trade-off preferences | Allow the learner to state an explicit ordering for recurring value conflicts. Do not infer hidden weights; if no stated preference resolves a material trade-off, show the alternatives and ask. | One shared algorithm can reflect different learner goals without pretending unlike evidence has a common numerical scale. | A stated preference must resolve only the conflict it addresses, remain editable and never change source facts or hard feasibility. |
-| Capacity buffer | Use comparable, confirmed session outcomes and learner-confirmed work/effort evidence as a cautious guide, not a fixed universal percentage. Aggregate Timer history is context only, not proof of productive capacity. Plan below demonstrated sustainable capacity when uncertainty or recent volatility is high; increase only after sustained evidence. Keep availability as a hard ceiling and preserve an explicit unplanned margin. | Capacity is individual and changes with context. A fixed percentage would imply evidence we do not have. | Strong bursts must not cause overplanning; weak weeks must not permanently depress capacity; unobserved time must not count as zero effort. |
-| Shared learning signals | Keep source-native evidence and explanations. The planner receives only decision-relevant outputs from Memory, Exam Questions and Topics, each labelled as forecast, observed result, learner report or activity evidence. No universal learning score in the first version. | A forecast, a marked answer and a revision event do not measure the same thing. Source tools own educational diagnosis; the Scheduler coordinates their outputs. | Missing, stale, incomparable and conflicting evidence must remain visible and must not be flattened into false certainty. |
-
-
-### Parameters that require measurement, not more conceptual expansion
-
-The decision structure is now explicit. Some numerical values cannot be defended from theory alone and should be treated as implementation parameters to test, not reasons to keep expanding the design:
-
-- **Unplanned reserve:** start from an explicit learner-controlled setting or a clearly labelled conservative default. Adjust cautiously from actual overruns and interruptions; do not impose a universal percentage.
-- **Sustainable-capacity estimate:** use comparable, confirmed session outcomes and learner-confirmed work evidence. Do not use unattributed Timer totals as productive capacity. If there is not enough history to support an estimate, omit this cap and rely on declared availability, any learner-set daily time ceiling and the explicit reserve.
-- **Estimate-error allowance:** derive it only from comparable estimated-versus-confirmed work. If there is insufficient history, do not invent a confidence interval; mark the feasibility result provisional and keep the reserve visible.
-- **Learner preference policy:** the first version uses explicit, editable preference ordering to resolve recurring value conflicts. Numeric weights are not forbidden forever, but they should be introduced only for dimensions with a defensible common meaning; each weight and its effect must be visible, adjustable and recorded. Never use weights to make unlike source scores appear comparable.
-- **Persistent-trend threshold:** require repeated, comparable evidence. One poor result, one missed session or one unusually strong week is not enough to declare a trend.
-- **Default session boundary:** use a modest fallback only when the learner has not chosen a focus length and the work does not imply a better boundary. It remains subordinate to the content target.
-- **Learning urgency:** each learning source must define what its due/urgency signal means. If it cannot establish that missing this opportunity crosses a material threshold, the Scheduler must not label it critical.
-
-The first implementation should expose these assumptions, compare the simplest estimator against a transparent baseline and collect evidence. It should not delay implementation approval while trying to discover universal constants that do not exist. Reopen the conceptual model only if a measured result or concrete scenario shows that one of its rules is wrong or incomplete.
-### Proposed first-version operating rule
-
-The Scheduler should show the learner the full picture of today's work, protect genuine deadline/learning-risk boundaries, and offer up to three worthwhile ways to spend the next work period. It may suggest a starting point, but ordinary feasible work should remain the learner's choice when order has no material consequence. Each option needs a meaningful target and honest effort boundary; after the learner chooses, record the outcome and refresh the menu. The timer may inform duration evidence; it must never define whether the work was successful.
-
-These recommendations should be challenged against the worked examples and realistic school-week simulations. If a recommendation depends on an unsupported assumption, keep it open rather than disguising it as settled. Do not add more categories or controls unless a concrete scenario demonstrates the need. No production code until the user approves the complete design.
-
-
-## 16. Short instruction for future agents and the application
-
-> Show the learner what matters today, protect genuine risks, and offer a few worthwhile ways to begin. Let human judgement choose among safe ordinary options; intervene when repeated patterns threaten important work, and never pretend to know the learner's motives. Never reward busyness over learning, fill time for its own sake, or confuse a timer with achievement.
-
-
-## 17. Diagnose the cause before choosing the intervention
-
-A decline is an observation, not an explanation. The Scheduler must not respond to every decline by adding more study time. Different causes require different actions, and the Scheduler does not own every diagnosis.
-
-Keep the responsibility boundary clear:
-
-- **Scheduler:** notices patterns across workload, timing, follow-through and outcomes; identifies uncertainty; chooses whether to ask, adjust the plan or route the learner to another tool.
-- **Memory / Exam Questions / Topic tools:** diagnose educational errors using the actual answers, marking criteria, retrieval attempts, prerequisite relationships and learning history. They own recommendations about what to practise and how to repair understanding.
-- **Learner:** can supply context unavailable to the app, correct mistaken assumptions and identify goals or constraints.
-
-### Minimal diagnostic sequence
-
 ```text
 observe a meaningful negative trend
     |
