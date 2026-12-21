@@ -1,6 +1,6 @@
 # Scheduler redesign — working design investigation
 
-Status: **normative decision procedure and hand-worked scenario pass completed; awaiting user review and approval**  
+Status: **consolidated learner feedback recorded; requirements-to-algorithm traceability and scenario validation still under audit**  
 Started: 20 December 2026  
 Branch: `design/scheduler-from-first-principles`
 
@@ -37,6 +37,8 @@ Do not blur these categories. Do not describe a proposal as implemented, or a te
 **Read [the consolidated learner-feedback requirements](./LEARNER-FEEDBACK-REQUIREMENTS.md) before doing any further Scheduler design work.** It gathers the full feedback set across the discussion and annotations into requirements A–I, including trade-offs, recoverability, estimates, target dates, rest/productivity, reservations and negotiation, allocations/sessions, evidence and the required scenario-first design method.
 
 This register is authoritative for the investigation. Mentioning a requirement in prose is not enough: the algorithm must show how it acts on the requirement, and realistic worked scenarios must demonstrate the expected behaviour. Any requirement not yet translated into a validated decision rule remains open. In particular, allocation pseudocode must not be treated as normative merely because it exists; scenario-derived reasoning comes first.
+
+**Current audit state:** the existence of the broader stress-test suite and a candidate daily decision procedure does not establish that the full feedback set has been faithfully translated. The learner has specifically challenged that gap. The current priority is a requirement-by-requirement trace from this register into concrete decision rules and worked multi-day outcomes. Until that trace is complete and challenged, the candidate allocation procedure is provisional and the design is not being presented as ready for approval.
 
 ## Design standards
 
