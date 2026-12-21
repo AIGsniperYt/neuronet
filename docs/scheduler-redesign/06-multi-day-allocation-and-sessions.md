@@ -1265,6 +1265,8 @@ If the next seven days are already congested, the Scheduler must calculate wheth
 
 This demonstrates the target preference as a planning margin: aim for about a week early where realistic, preserve at least two days where feasible, and never confuse either target with the externally imposed deadline.
 
+A fallback variant makes the two margins distinct: suppose only 120 minutes of capacity exist in the first seven days, but 60 minutes are available on each of days 8–12. The week-ahead target is infeasible because only 120 of the required 240 minutes fit by day 7. The two-day-early target on day 12 is feasible because 120 + (5 × 60) = 420 minutes are available by then. The Scheduler should therefore use the two-day margin rather than either falsely claim the week-ahead target is feasible or wait until the final two days.
+
 ### 22.12 A genuinely incomparable choice should be asked once, not scored secretly
 
 Thursday has 60 minutes of suitable unallocated capacity. There is no urgent deadline or source-defined learning window. Two learner-endorsed options fit and are sustainable:
