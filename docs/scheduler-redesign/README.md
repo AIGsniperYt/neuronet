@@ -184,7 +184,7 @@ The contradiction review and normative logic pass have now been completed. The c
 
 Early Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md). This remains useful for the work-piece and session layer, but is not a complete model of the learner's time. The [reality model](./04-reality-and-objective-model.md) supersedes and expands its scope.
 
-Stage 2–5 working proposal: [The rolling work-and-learning planner](./02-rolling-work-and-learning-planner.md). This proposes the end-to-end behavioural algorithm, protected daily responsibilities, a learner-choice menu, bounded work options, timer use, contextual interventions and cautious adaptation. It remains unapproved and must be tested against realistic scenarios.
+Daily decision-layer proposal: [The rolling work-and-learning planner](./02-rolling-work-and-learning-planner.md). This specifies protected daily responsibilities, the complete daily list, learner-choice menu, bounded work options, timer use, contextual interventions and cautious adaptation. It is a subroutine of the integrated whole-horizon Scheduler defined in [the multi-day allocation and sessions design](./06-multi-day-allocation-and-sessions.md), not a separate planner. Both remain unapproved and must be tested together against realistic scenarios.
 
 The current proposal is intentionally practical:
 - prepare a complete daily list and a smaller varied choice set against actual outstanding work;
