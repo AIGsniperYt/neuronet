@@ -898,6 +898,8 @@ For each obligation or goal, construct a set of remaining work units:
 - If a task is not known to be divisible, keep it as one unit with its continuity requirement.
 - If neither effort nor a meaningful next piece is known, schedule a bounded scoping action; do not invent a duration for the whole task.
 - Keep non-time quantities (pages, questions, cards, chapters) in their native units. Convert them to time only where comparable evidence supports that conversion.
+- Separate required work needed to meet an external obligation or learner-endorsed target from optional stretch units. A weekly pace target does not silently make every possible extra unit mandatory.
+- For long-horizon goals, retain target progress, current pace and optional additional progress as distinct fields. The search may compare stretch units, but it must not invent extra demand or maximise completed minutes for their own sake.
 
 A unit is not automatically a focus session. The allocation search decides the day-level distribution; the placement stage later decides whether the units can fit into actual clock windows and how they should be grouped into sessions.
 
