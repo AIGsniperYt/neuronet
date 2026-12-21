@@ -629,7 +629,7 @@ Place a learner-chosen action or an explicitly committed protected action only w
 
 If only the date is known, place it at date level. If no defensible slot exists, retain the action as selected but unplaced, with the reason and next useful step.
 
-After the next action, construct at most two likely follow-on actions by repeating the same process against remaining obligations and provisional future opportunities. These are previews, not reservations. Do not treat them as guaranteed appointments or let them displace a newly arrived fact.
+After the learner chooses and completes, stops or defers an action, refresh the remaining menu from the changed workload. The full daily list remains visible; any suggested follow-on is a suggestion, not a reservation. Do not let an old preview displace a newly arrived fact.
 
 For a longer horizon, simulate each date using that date's own availability, constraints and outstanding work. Do not copy today's capacity or availability into future dates. Recalculate the next decision when meaningful new evidence arrives.
 
