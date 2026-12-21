@@ -517,15 +517,15 @@ This is a feasible candidate, not automatically the uniquely best plan. For exam
 
 ### Saturday disruption
 
-Suppose Saturday loses 60 minutes unexpectedly. The baseline has 60 minutes of Saturday margin, so the disruption does not immediately invalidate the plan. Recalculate the actual state:
+Suppose Saturday loses 90 minutes unexpectedly. The baseline had 60 minutes of Saturday margin, so 30 minutes of its planned work no longer fit. Recalculate the actual state:
 
 - preserve work already completed and the remaining 180-minute project/assessment/retrieval commitments accurately;
-- remove only the 60 minutes of Saturday capacity actually lost;
+- remove the 90 minutes of Saturday capacity actually lost;
 - keep the project, assessment and retrieval obligations distinct;
-- use Sunday's remaining capacity if suitable, while preserving the next assessment boundary;
+- move 30 minutes of flexible project work to Sunday's remaining suitable capacity; the assessment and source-due retrieval remain on their required days;
 - do not count the same displaced work twice or assume that the original Saturday allocation still exists.
 
-The plan can recover because Sunday has sufficient capacity. If a later disruption consumes that recovery opportunity too, the Scheduler must expose the new conflict rather than silently overloading the learner or erasing the project.
+The plan can recover because Sunday has 120 minutes of capacity left after its original 60-minute allocation, enough to absorb the displaced 30 minutes. If a later disruption consumes that recovery opportunity too, the Scheduler must expose the new conflict rather than silently overloading the learner or erasing the project.
 
 ### What this trial establishes
 
