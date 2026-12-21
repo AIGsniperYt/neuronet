@@ -728,7 +728,7 @@ G_d=\min(\text{known usable availability},\text{reported available minutes},
 \text{learner daily ceiling},\text{supported sustainable capacity})
 \]
 
-Omit genuinely unavailable limits from the minimum. Do not treat unknown availability as free time. Where no sustainable-capacity estimate is supported, omit that limit and mark the result provisional.
+Omit genuinely unavailable limits from the minimum. Do not treat unknown availability as free time. Where no sustainable-capacity estimate is supported, omit that limit and mark the result provisional. If no usable availability input is known at all, capacity is UNKNOWN and no clock-time placement may be claimed.
 
 Let \(R_d\) be the explicit unplanned reserve for that date. Then:
 
@@ -763,6 +763,8 @@ An obligation is **protected** only when at least one of these tests is true:
 3. **Unavoidable dated responsibility:** the source identifies a genuine required occurrence or consequence that must be met today. A generic Todo, high importance label or preferred date alone does not qualify.
 4. **Known cumulative infeasibility:** it belongs to a set of obligations competing for a boundary whose known combined work exceeds allocatable capacity. Protect the whole conflicting set from silent omission; do not pretend the algorithm has solved which one can be sacrificed.
 5. **Decisive unknown risk:** a hard-boundary obligation has unknown effort or availability and the unknown could change whether it fits. Protect the *risk-resolution step* (a bounded scope/estimate request) where one can still resolve it in time; keep the underlying obligation visible as unresolved risk.
+
+To test “last realistic opportunity”, remove the current opportunity from the capacity profile and rerun the same cumulative and actual-window checks for the affected boundary. If the remaining work no longer fits, the current opportunity is necessary. If this makes several obligations compete for the same current capacity, protect the whole competing set and ask; do not guess which one needs the slot. If the later profile still fits, name the actual later date/window and protect the obligation there instead.
 
 For each protected obligation, record: the exact reason, evidence owner, latest safe boundary, minimum meaningful protective action, and the next verified opportunity (if one exists).
 
@@ -833,15 +835,15 @@ The **choice menu** is not a queue and its entries are alternatives for the next
 If \(x\) is individually feasible but makes protected work infeasible, it is an OVERRIDE option, not an ordinary choice. State exactly what it displaces and require explicit confirmation.
 
 Effort labels are descriptive, not priority ranks:
-- QUICK WIN: meaningful finite work with low setup and a small effort estimate (default display boundary: at most 10 minutes);
-- SHORT BURST: a meaningful bounded action estimated at 10–15 minutes, where the work genuinely supports that boundary;
-- DEEPER/CONTINUITY: work that needs a longer or uninterrupted opportunity;
-- LEARNING-DUE: a source-defined retrieval/practice action whose timing matters;
-- SCOPE/UNBLOCK: a bounded action that resolves a decisive unknown or prerequisite.
+- QUICK WIN: meaningful finite work with low setup and an estimate of at most 10 minutes;
+- SHORT BURST: a meaningful bounded action estimated at more than 10 and at most 15 minutes, where the work genuinely supports that boundary;
+- DEEPER/CONTINUITY: work estimated above 15 minutes or requiring a longer uninterrupted opportunity.
+
+Learning-due and scope/unblock are **tags**, not extra effort profiles. They may apply to any of the three profiles. This keeps the menu to three comparable effort shapes rather than inventing five competing categories.
 
 The 10- and 15-minute boundaries classify presentation only; they do not determine value. Learner-configured focus preferences may refine the labels, but may not make an impossible option feasible.
 
-Show up to three ordinary featured options. Select at most one representative from each available effort profile. Within a profile, remove dominated candidates; then apply a relevant explicit preference. If several incomparable candidates remain, select the lowest stable ID for display reproducibility and label it “one suitable option”, not “the best”. All other candidates remain visible and selectable in the full list. Do not pad empty profiles or duplicate an action.
+Show up to three ordinary featured options: at most one QUICK WIN, one SHORT BURST and one DEEPER/CONTINUITY option. Within each profile, remove dominated candidates; then apply a relevant explicit preference. If several incomparable candidates remain, select the lowest stable ID for display reproducibility and label it “one suitable option”, not “the best”. All other candidates remain visible and selectable in the full list. Do not pad empty profiles or duplicate an action.
 
 A suggested start is produced only when:
 - exactly one protected action must use the current opportunity; OR
