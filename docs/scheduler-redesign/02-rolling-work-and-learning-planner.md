@@ -746,6 +746,50 @@ For each consequential recommendation, the learner-facing explanation must answe
 
 A short recommendation may omit sections that genuinely do not apply, but it must not omit a material uncertainty or a relevant alternative merely to sound decisive. The full evidence and numerical trace remain available as a deeper inspection layer.
 
+#### Hand-worked example: from evidence to an understandable recommendation
+
+The following is an illustrative test case, not a claim about the learner's real records.
+
+**Planning context**
+- The learner has a Chemistry mock in ten days and has said that doing well in it matters.
+- There is one usable 30-minute window this evening.
+- Two recent, marked questions assessed the same equilibrium skill: 4/10 and 5/10. Both mark schemes identify the same Le Chatelier reasoning error.
+- A Biology essay plan is also outstanding, due in six days. It has not been identified as blocked or at immediate risk.
+- The learner has not reported additional offline Chemistry practice.
+
+**Decision**
+Recommend one bounded Chemistry repair session in the available 30-minute window: reconstruct the Le Chatelier reasoning, then attempt one short question and check the marking criteria. Do not claim that this will guarantee improvement or mastery. Keep the Biology essay visible as the next competing item.
+
+**What the learner should see**
+
+> **Recommended: Chemistry equilibrium repair — 30 minutes this evening.**
+>
+> **Why now:** Your Chemistry mock is in ten days, and two recent marked questions on the same equilibrium skill showed the same Le Chatelier reasoning error.
+>
+> **What this protects:** You have said that the mock matters. Repairing this prerequisite now gives you another opportunity to practise it before the assessment.
+>
+> **Evidence:** The two recorded results were 4/10 and 5/10. Both mark schemes identified the same reasoning error. These are observed results from two questions, not proof that you cannot do the skill or that all your Chemistry is weak.
+>
+> **Why this over the alternative:** The Biology essay plan is due in six days and remains important. The Chemistry issue is more time-sensitive because it concerns a repeated error in a skill relevant to the nearer mock. The essay remains in the plan; this recommendation does not mean abandoning it.
+>
+> **Uncertainty:** Two questions are a small sample. If you have practised this skill successfully offline, or if the questions were not genuinely comparable, tell me and I will reconsider the evidence.
+>
+> **You can correct:** the question results, the skill/error classification, the mock date, your available time, or the report of offline practice.
+
+**Why this explanation is faithful**
+- It uses only facts present in the illustrative decision record.
+- It distinguishes marked outcomes from the interpretation that the same error may need repair.
+- It connects the action to the learner's stated goal and a real assessment date.
+- It compares a real alternative without pretending Biology is unimportant.
+- It states the sample-size limitation and gives concrete correction routes.
+- It does not invent a probability of success, a mastery claim, or a numerical priority score.
+
+**Challenge and re-evaluation**
+
+Suppose the learner replies: "I did another hour of equilibrium questions yesterday and got them right; I forgot to record it."
+
+The planner should not dismiss this report or rewrite the two saved attempts. It should capture the additional practice as learner-reported evidence, ask for a more precise result only if that would change the decision, and reconsider whether another Chemistry repair session is still the best use of tonight's window. If the learner cannot recall exact marks, record the result qualitatively rather than inventing a score. The original decision remains in history; the revised decision explains how the new information changed the recommendation.
+
 #### Evidence must retain its meaning
 
 Every fact used in the explanation should carry, where available:
