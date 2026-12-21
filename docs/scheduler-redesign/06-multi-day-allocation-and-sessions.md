@@ -1105,6 +1105,8 @@ If an outcome has no defensible comparison rule, it remains incomparable and the
 
 **Acceptance test for the pruning implementation:** for many small generated planning problems, run both an unpruned exhaustive enumerator and the pruned dynamic programme. After applying the same outcome and stress rules, their final non-dominated frontiers must be identical. Include cases with repeated deferral, different completion dates, consecutive high-load days, reservation rejection, uncertain durations and incomparable outcomes. A single counterexample invalidates the pruning rule until the missing state is represented.
 
+**Exploratory scratch check:** a separate three-day toy model with three obligations, a hard day-two deadline, four work units of capacity per day and objectives for each task's completion day, peak daily load and maximum consecutive full-capacity days produced 153 feasible complete allocations. Exhaustive enumeration and a Pareto dynamic programme retaining the previous full-day/run state returned the same seven non-dominated outcomes. This is evidence that the state-and-frontier structure can work on a tiny model; it is not a repository test, a proof for the full Scheduler or a realistic performance benchmark. The exercise also exposed why the comparator must be componentwise rather than lexicographic.
+
 Additional property tests:
 - adding genuinely usable capacity must not make a previously feasible allocation infeasible;
 - adding required work must not improve the same deadline's remaining-capacity margin;
