@@ -430,7 +430,7 @@ For each source record, derive the underlying obligation and its current state. 
 Rules:
 - A Todo and a session working on that Todo are one obligation, not two.
 - A recurring routine creates an opportunity or intention; it does not prove all underlying homework is complete.
-- A recurring Commitment occurrence is a dated responsibility, not a timed appointment unless its source supplies a time.
+- A recurring Commitment occurrence is a dated responsibility, not a timed appointment unless its source supplies a time. If it requires effort but has no estimate, keep it as unestimated work; it does not block a clock-time slot, but it may make cumulative workload feasibility uncertain.
 - Memory review, Exam Question practice and Topic revision remain different kinds of learning work. Do not turn their evidence into one generic mastery value.
 - A stopped or interrupted session may preserve future work, but must not duplicate an obligation already represented by its source.
 - Completed, archived, out-of-scope or otherwise ineligible work is excluded only under the owning source's rules. Keep a reason where exclusion could otherwise look like disappearance.
@@ -474,7 +474,8 @@ Build the real planning envelope before comparing preferences.
 
 **Capacity**
 - Availability is the outer limit, not a target to fill.
-- Estimate sustainable workload from comparable, confirmed productive-work history where enough evidence exists.
+- Estimate sustainable workload from comparable, confirmed session outcomes and learner-confirmed work/effort evidence where enough history exists.
+- Do not treat aggregate Timer history as proof of productive capacity: it is not reliably attributed to a particular task or learning activity. It may provide context, but cannot by itself set the capacity ceiling.
 - Reduce planned load when estimates are uncertain, follow-through is volatile, or work has repeatedly overrun.
 - Do not permanently lower capacity after one poor period, or increase it after one exceptional burst.
 - With insufficient history, use the learner's explicit workload choice and a conservative unplanned margin; label the capacity assumption provisional.
