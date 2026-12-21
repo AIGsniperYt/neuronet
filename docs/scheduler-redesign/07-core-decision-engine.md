@@ -269,32 +269,31 @@ Instead, evaluate every candidate against the same material outcome dimensions, 
 The comparison's hard-constraint and source-evidence rules may be ordered where their authority is explicit. The remaining material trade-offs must not be smuggled into an undocumented lexicographic ranking. In particular, a generic rule such as “deadline always beats learning” or “recovery always beats goals” is not supported by the scenarios.
 
 
-## 11. The planning day is the whole day
+## 11. The planning day is the whole day—but not every minute is a scheduling decision
 
-The canonical time model is a chronological ledger spanning the learner's full local day, from wake to sleep—not a preselected bucket of study minutes. It must represent, where relevant:
+The Scheduler must understand the learner's routine well enough to know when meaningful work can happen. It must not turn that requirement into a minute-by-minute reconstruction of ordinary life.
 
-- sleep and sleep-protecting routines;
-- waking, washing, dressing and preparation;
-- meals and necessary household responsibilities;
-- travel and transitions;
-- lessons, work, appointments and other fixed commitments;
-- breaks, decompression and recovery;
-- recreation, social time and personal projects;
-- confirmed, tentative, unavailable and unknown intervals;
-- suitable windows for each kind of work.
+Represent time at the coarsest useful resolution:
 
-Each interval has one primary time-accounting status at a given revision. Do not count an interval both as available study capacity and as a meal, journey, reservation or recovery period. A journey may support a specific compatible activity only when the learner confirms it is suitable; it does not become general-purpose free time.
+- large unavailable blocks for school, work, sleep and other fixed commitments;
+- active planning windows where the learner can realistically undertake work;
+- protected recovery and personal time where material;
+- unknown periods that cannot safely be counted as available;
+- exact clock-time intervals only when a task, commitment or session genuinely requires them.
 
-The daily work budget is **derived** from the interval ledger after fixed events, essential routines, recovery, transitions, learner reservations and suitability constraints are represented. Do not start with an arbitrary “90 minutes available” assumption and leave the rest of the day invisible. Nor should the model equate all uncommitted time with work capacity. Keep these distinct:
+For example, a school day can be represented as one unavailable block. The Scheduler does not need to model every lesson transition or the walk between classrooms unless a known free period or event materially changes the available opportunities. Do not split adjacent periods with the same practical status merely to make the timeline look detailed.
 
-1. total chronological time;
-2. fixed and unavailable time;
-3. protected recovery and necessary routines;
-4. discretionary or learner-reserved time;
-5. candidate available intervals;
-6. intervals suitable for a particular work type;
-7. sustainable work capacity within those intervals.
+The daily work budget is derived from active windows after material commitments, recovery, reservations and suitability constraints are applied. Keep distinct:
 
-A day-level total is a derived diagnostic. Feasibility must be established by placing work into actual suitable intervals, respecting continuity, start/end times, transitions and focus-session constraints. Two plans with the same total work minutes can have very different feasibility because their windows are shaped differently.
+1. total time in the planning horizon;
+2. meaningful unavailable blocks;
+3. protected recovery and learner-reserved time;
+4. active candidate windows;
+5. sustainable capacity within those windows;
+6. work actually allocated and placed.
 
-The Scheduler's objective is to coordinate the learner's whole day and longer-term life, not to maximise study minutes. A full-day timeline must therefore preserve meals, sleep, recovery, recreation and other endorsed activities as real parts of the plan. A disruption changes the intervals it actually affects; recalculate placement from the revised timeline rather than subtracting an amount from a daily bucket.
+A day-level total is a diagnostic, not the source of truth. Exact placement is required where continuity, timing or a real commitment makes it consequential; otherwise day-level allocation is sufficient. Never turn unknown time into capacity, and never assume all time outside fixed commitments is productive.
+
+The Scheduler should concentrate on the periods where the learner can act and on the workload that needs coordination. If a period contains no meaningful work decision, leave it alone. Ordinary to-dos, low-stakes reminders and background responsibilities should remain lightweight unless their deadline, duration, dependency or consequence makes allocation materially useful. Do not create sessions or prompts merely to occupy empty calendar space.
+
+The objective is to coordinate a student's workload and routine so they can trust the plan and rest—not to maximise study minutes or micromanage their day. Recovery remains protected; a disruption changes only the meaningful windows and obligations it actually affects.
