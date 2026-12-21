@@ -22,15 +22,13 @@ Do not blur these categories. Do not describe a proposal as implemented, or a te
 
 | Stage | Question | Exit condition |
 |---|---|---|
-| 0. Purpose and boundaries | What job must the Scheduler do, and what must it account for? | Complete responsibility and input/output inventory; user agrees scope. |
-| 1. Fundamental concepts | What are the things being planned, and how do they relate? | Terms, entities, states and relationships are unambiguous. |
-| 2. Constraints and time | What makes work possible, impossible, fixed, flexible or uncertain? | Complete constraint model, including availability and deadlines. |
-| 3. Priority and trade-offs | How should competing obligations be compared? | Explicit objective, precedence rules and justified trade-offs. |
-| 4. Effort and capacity | How do we estimate work and avoid unrealistic plans? | Evidence-aware estimates, uncertainty and workload limits. |
-| 5. Allocation and placement | How do we choose work and assign it to days / time slots? | End-to-end pseudocode and deterministic tie-breaking. |
-| 6. Lifecycle and replanning | How do plans respond to completion, failure and changed inputs? | State transitions, obligation carry-forward and consistency rules. |
-| 7. UI and interaction contract | Can the user capture, understand, correct and act on everything? | Learner-facing explanation contract, correction paths, workflow map and UI acceptance criteria. |
-| 8. Verification | Does the design survive realistic and adversarial scenarios? | Scenario suite, hand-worked examples and approval. |
+| 0. Purpose and boundaries | What job must the Scheduler do, and what must it account for? | Responsibility boundary and input/output inventory are coherent. |
+| 1. Reality model | What actually occupies, competes for or creates opportunities in the learner's time? | Time, events, availability, goals, obligations, allocations and sessions are distinct and can represent realistic days. |
+| 2. Time economics and trade-offs | What is gained, lost or recoverable when one use of time displaces another? | Scenario-derived comparison rules explain what to preserve, move, sacrifice and recover. |
+| 3. Allocation and session construction | How should time be distributed across days and real clock-time windows? | Mathematical allocation procedure, session splitting, breaks, feasibility and uncertainty are explicit. |
+| 4. Adaptation and evaluation | How should estimates and policies learn from real outcomes? | Evidence, calibration, replay, baselines and policy-change safeguards are specified. |
+| 5. Integrated algorithm and verification | Does one end-to-end procedure survive realistic and adversarial weeks? | Normative pseudocode, hand-worked scenarios, explanation contract and approval. |
+| 6. Lifecycle and interface contract | Can the learner capture, inspect, correct and act on every decision safely? | State transitions, provenance, UI workflows and acceptance criteria are complete. |
 
 **No production implementation changes are authorised by this design investigation until the user has reviewed and approved the complete design.** Documentation and read-only investigation are in scope. Existing audit work remains separate; do not merge or release either PR without explicit approval.
 
@@ -209,6 +207,10 @@ Stress cases AB–AE test these distinctions. No implementation has been authori
 ### Refinement — a repeatable disagreement procedure
 
 A challenged recommendation now follows an ordered process: preserve the original reasoning; identify whether the challenge supplies a new fact, corrects a goal, disputes evidence, expresses a preference or remains unexplained; test whether it materially changes the decision; re-check feasibility; compare credible paths; and maintain the recommendation only when its case remains robust across plausible assumptions and aligned with the learner's goals. The learner retains the choice. A recommendation may be maintained as clearly stronger only if it remains feasible, serves a learner-endorsed goal, rests on reviewed evidence, survives reasonable changes to uncertain assumptions and does not conceal a material learner-valued trade-off. The current UI exposes the full `decisionInputs` snapshot as raw JSON, but does not yet translate the important fields into a learner-oriented explanation of their meaning, source, freshness and uncertainty. The redesign must make the relevant evidence understandable and correctable while preserving the detailed snapshot. The learner-facing explanation contract now specifies the minimum recommendation, evidence, causal explanation, alternative, uncertainty and correction information. The explanation and detailed audit trace must be projections of the same decision record; neither may invent reasons. Source-specific meaning remains intact across Memory forecasts, Exam attempts, Topic activity, Todo deadlines, recurring commitments and aggregate Timer history. Stress cases AF–AN cover goal correction, evidence correction, preference-only disagreement, fragile forecasts, personal constraints the app cannot independently verify, robust versus assumption-sensitive choices, raw inputs that are visible but not adequately explained, and misleading normalization of unlike evidence.
+
+## Current work — time economics and trade-offs
+
+[Stage 2: Time allocation and trade-offs](./05-time-allocation-and-tradeoffs.md) derives a candidate comparison method from concrete cases: unique opportunities, external deadlines, source-defined learning urgency, accumulating workload, recoverability, reservation firmness, marginal value and recovery. It explicitly avoids a universal weighted priority score. This is a working policy investigation; multi-day mathematical allocation remains the next stage.
 
 ## Whole-life reality model — first foundation drafted
 
