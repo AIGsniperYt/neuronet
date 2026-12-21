@@ -640,6 +640,12 @@ A plan revision is saved, but one of its proposed Learning Sessions fails to sav
 
 Correct response: distinguish planned from actually persisted work. Show exactly which sessions exist and which failed; do not label the incomplete plan ready or allow the learner to start unsaved sessions. A retry must not duplicate already persisted sessions or obligations.
 
+### AX. A complete explanation must survive a real evidence correction
+
+Use the hand-worked Chemistry example in the rolling planner: two comparable marked equilibrium questions show the same error before a mock, while a Biology essay is also due later. The learner then reports additional successful offline Chemistry practice.
+
+Correct response: the original recommendation must be explainable from the two recorded attempts and the assessment goal, without claiming mastery or certainty. When the learner reports offline practice, preserve the original attempts, add clearly labelled learner-reported evidence, and reconsider the recommendation. If the exact result is unknown, do not invent a mark. The new explanation must state what changed and whether the recommendation remains stronger.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
