@@ -163,3 +163,7 @@ Diagnostic cases U–Z and long-horizon case AA have been added to the stress su
 The planner no longer treats "long-term" as an automatic trump card. It distinguishes local convenience recommendations, evidence-backed strategic recommendations and speculative future claims. Concrete immediate facts may outweigh forecasts; a strong forecast tied to the learner's stated goals may justify maintaining a recommendation despite immediate preference. The system must expose its assumptions, alternatives and uncertainty so disagreement can be resolved collaboratively.
 
 Stress cases AB–AE test these distinctions. No implementation has been authorised.
+
+### Refinement — a repeatable disagreement procedure
+
+A challenged recommendation now follows an ordered process: preserve the original reasoning; identify whether the challenge supplies a new fact, corrects a goal, disputes evidence, expresses a preference or remains unexplained; test whether it materially changes the decision; re-check feasibility; compare credible paths; and maintain the recommendation only when its case remains robust across plausible assumptions and aligned with the learner's goals. The learner retains the choice. Stress cases AF–AJ cover goal correction, evidence correction, preference-only disagreement, fragile forecasts and personal constraints the app cannot independently verify.
