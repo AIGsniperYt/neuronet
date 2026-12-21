@@ -374,7 +374,11 @@ The daily view is a projection of the chosen whole-horizon allocation:
 - **Unallocated/deferred:** work not placed, with reason and a real recovery date only when one is supported.
 - **Uncertain/blocked:** missing estimate, source fact, prerequisite or availability, with the smallest useful next action.
 
-The menu must not imply that alternatives can all be completed on top of one another. Suggest a starting option to reduce cognitive load, but accept another feasible learner choice and replan the same remaining work. A learner override is recorded, not treated as failure.
+Keep the **complete daily work list** distinct from the **smaller choice menu**. The menu should normally contain no more than three ordinary, mutually exclusive next actions, with useful effort variety when the available work supports it (for example, a quick action, a meaningful short burst and a deeper piece). Do not manufacture variety or tiny fragments when no suitable option exists. Protected responsibilities remain visible outside that ordinary choice limit.
+
+The menu must not imply that alternatives can all be completed on top of one another. Suggest a starting option only when evidence and the learner's standing preferences justify it; otherwise present the choices neutrally. Accept another feasible learner choice and replan the same remaining work. A learner override is recorded, not treated as failure.
+
+Repeated deferral or a persistent gap between intended and actual progress may justify a contextual question or a smaller starting piece. The Scheduler must ask rather than diagnose the learner's motive. Acknowledgement of improvement must be grounded in observed evidence and must not automatically increase the learner's workload.
 
 Only after allocation, construct sessions:
 - use known suitable windows and actual task continuity;
