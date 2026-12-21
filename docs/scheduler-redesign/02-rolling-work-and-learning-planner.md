@@ -487,7 +487,7 @@ Build the real planning envelope before comparing preferences.
 
 Where the inputs support it, calculate a daily allocation ceiling as:
 
-`allocatable budget = max(0, min(usable available time − explicit unplanned margin, daily_time_ceiling_if_supplied, sustainable_capacity_if_supported))`
+`allocatable budget = max(0, min(usable available time, daily_time_ceiling_if_supplied, sustainable_capacity_if_supported) − explicit unplanned margin)`
 
 Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the usable availability, any explicit learner-set daily time ceiling and a conservative margin, labelled provisional. A learner's finite content target remains the intended outcome; the time budget only constrains what can reasonably be attempted. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
 
@@ -504,17 +504,17 @@ For every upcoming hard deadline (and every domain-supplied learning due point t
 `remaining_capacity_margin = usable_available_time_before_deadline - known_estimated_work_due_by_deadline`
 
 Where:
-- usable available time is the sum of each date's single allocatable time budget before that date, after fixed events, existing reservations, the daily capacity ceiling and the explicit unplanned margin. Where both windows and a reported minutes amount exist, use the lower value for that date rather than adding them. A date-level minutes amount supports a workload budget only; it does not create a clock-time slot;
+- usable available time is the sum of each date's single capacity ceiling before the explicit unplanned margin, after fixed events and existing reservations. For each date, the ceiling is the lower of usable clock-window duration (if supplied), reported available minutes (if supplied), the learner-set daily time ceiling (if supplied) and supported sustainable capacity (if available). Where windows and a reported minutes amount both exist, use the lower value rather than adding them. A date-level minutes amount supports a workload budget only; it does not create a clock-time slot;
 - known estimated work is the remaining effort of all distinct obligations due by that date, including source-supplied learning work with a due point;
 - each underlying obligation is counted once, even if it has several planned work pieces or sessions.
 
 Interpret the result:
-- **Negative margin:** known work already exceeds the estimated capacity. The workload is infeasible as currently understood; the Scheduler must identify which obligations or assumptions need attention.
-- **Margin smaller than the required uncertainty/buffer allowance:** the plan is fragile; a modest overrun or interruption could make it fail.
-- **Margin comfortably above that allowance:** the known work appears feasible, subject to the estimates and availability remaining valid.
+- **Negative margin:** known work already exceeds the capacity ceiling even before the unplanned reserve is protected. The workload is infeasible as currently understood; the Scheduler must identify which obligations or assumptions need attention.
+- **Margin smaller than the required reserve:** the plan is fragile. The required reserve is the sum of explicit unplanned margins before the deadline plus any separately evidenced estimate-error allowance.
+- **Margin at or above the required reserve:** the known workload appears feasible under the current estimates, subject to availability and estimates remaining valid.
 - **Unknown effort or availability:** the cumulative result is uncertain, not safe. Do not omit the unknown obligation from the explanation or silently treat its effort as zero.
 
-The uncertainty/buffer allowance must come from the explicit unplanned margin and the reliability of comparable estimates; it must not be an invented universal percentage. A first version can use transparent minute totals and qualitative confidence labels. It does not need a probability model.
+Do not subtract the explicit unplanned margin twice. It is removed from each day's allocatable budget for placement, and it is compared with the gross cumulative margin in this deadline check. Any additional estimate-error allowance must come from comparable estimation history; do not invent a universal percentage. If there is not enough history to quantify that error, label the result provisional and preserve the uncertainty. A first version can use transparent minute totals and qualitative confidence labels; it does not need a probability model.
 
 This cumulative check is a feasibility warning, not the priority formula. It tells the Scheduler whether delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time. It does not by itself decide which obligation to do first.
 
