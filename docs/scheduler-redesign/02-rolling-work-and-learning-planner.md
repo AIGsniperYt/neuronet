@@ -411,7 +411,8 @@ Do not collapse these output categories:
 - **Quick win / short burst / deeper work** describe useful effort profiles, not priority classes. An easy task does not become more important merely because it is easy.
 - **Provisional** means a plausible later option, not a promise or reservation.
 - **Placed** means a session has a supported date/time placement and has been persisted.
-- **Deferred** means the work remains valid but another action currently has a stronger case.
+- **Not selected today** means the action remains on the outstanding list but the learner chose another option; this is not automatically a deferral or failure.
+- **Deferred** means the learner or an explicit planning rule deliberately moves the work to a later opportunity, with the reason and next review/boundary recorded.
 - **Blocked** means a known dependency or constraint prevents progress.
 - **Unestimated** means effort or fit cannot responsibly be predicted.
 - **Unplaced** means the action is selected or worth doing, but no defensible slot is currently known.
@@ -619,7 +620,7 @@ The session boundary is a limit for reassessment, not a guarantee of completion.
 
 ### 11.9 Phase 7 — Place work and construct a provisional horizon
 
-Place the selected action only where:
+Place a learner-chosen action or an explicitly committed protected action only where:
 - a real availability window is known;
 - prerequisites are satisfied;
 - the session fits the window and does not conflict with fixed events or reservations;
@@ -805,7 +806,7 @@ HANDLE_CHANGE(change):
     persist_idempotently_and_explain_what_changed
 ```
 
-The learner's selection is part of the algorithm's input, not a failure to follow it. The system remains responsible for protecting deadlines and surfacing consequences; the learner remains responsible for choosing among feasible ordinary work options.
+The learner's selection is part of the algorithm's input, not a failure to follow it. Record which option they chose, the effort profile they selected and whether they later completed or changed it. Across repeated days this can help the planner offer more suitable choices, but selection history must not become a moral score or a diagnosis. The system remains responsible for protecting deadlines and surfacing consequences; the learner remains responsible for choosing among feasible ordinary work options.
 
 ### 11.14 Scenario-derived policy: expected behaviour before implementation
 
@@ -844,7 +845,7 @@ A callout requires a repeated, relevant pattern, not one skipped task or a perio
 - a protected task is approaching its boundary while the learner's choices repeatedly consume the remaining opportunities;
 - the learner reports a recurring start barrier or repeatedly abandons the same first step.
 
-The system must check for competing explanations already known: other commitments, interruptions, offline work, changed priorities, an intentionally light day, or missing/incomplete telemetry. If those explanations are unresolved, ask rather than assert. Time spent on a screen is not proof of attention, avoidance or inactivity.
+The system must check for competing explanations already known: other commitments, interruptions, offline work, changed priorities, an intentionally light day, or missing/incomplete telemetry. A first-version callout should require at least two distinct deferrals/choice occasions or another repeated pattern, plus evidence that the same learner-valued task is being displaced by lower-consequence work. This is a conservative trigger to ask a question, not a threshold for declaring procrastination. If competing explanations are unresolved, ask rather than assert. Time spent on a screen is not proof of attention, avoidance or inactivity.
 
 #### Tone and example messages
 
