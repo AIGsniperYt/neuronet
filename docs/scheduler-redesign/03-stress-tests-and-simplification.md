@@ -242,8 +242,8 @@ The simplest useful check is cumulative:
 
 For each upcoming deadline:
 1. Add the estimated remaining effort of all known work due on or before that date.
-2. Add the learner's realistically usable available time before that date, after fixed events, existing commitments and a sensible buffer.
-3. Compare the two totals.
+2. Add the learner's realistically usable capacity before that date, after fixed events, existing reservations and any supported daily capacity ceiling, but **before** subtracting the explicit unplanned reserve.
+3. Subtract known work from that capacity to obtain the gross margin, then compare the margin with the explicit unplanned reserve and any separately evidenced estimate-error allowance.
 
 ```text
 remaining_capacity_margin =
@@ -257,14 +257,14 @@ remaining_capacity_margin =
 - Unknown task effort or unknown availability: the result is uncertain, not safe. Do not treat missing work as zero.
 
 Example:
-- By Thursday evening, the learner has 90 usable minutes.
+- By Thursday evening, the learner has 90 usable minutes before the explicit unplanned reserve.
 - Known work due by then is estimated at 75 minutes.
-- The margin is 15 minutes: fragile, not comfortably safe.
+- The gross margin is 15 minutes, while the learner's explicit reserve is 20 minutes: the plan is fragile because the reserve cannot be protected.
 - A further unestimated Chemistry task is also due Thursday. The planner must not claim the workload fits; it should surface the unknown and seek an estimate or scoping session.
 
 This is a feasibility warning, not the whole priority formula. It does not tell us which task to do first by itself. It tells us when delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time.
 
-Do not pretend the estimates are exact. Use confirmed or learner-provided estimates with confidence labels, preserve unknowns, and show the inputs behind the warning. The first implementation can use simple minute totals; more elaborate probability models are not justified until evidence demonstrates a need.
+Do not subtract the explicit reserve twice: daily placement budgets subtract it, while the cumulative deadline check compares gross margin against it. Do not pretend the estimates are exact. Use confirmed or learner-provided estimates with confidence labels, preserve unknowns, and show the inputs behind the warning. The first implementation can use simple minute totals; more elaborate probability models are not justified until evidence demonstrates a need.
 
 Learning reviews may have a due point rather than a conventional assignment deadline. Their domain policy should expose the time-sensitive work or estimated effort needed for the same capacity check, without forcing all learning into homework semantics.
 
