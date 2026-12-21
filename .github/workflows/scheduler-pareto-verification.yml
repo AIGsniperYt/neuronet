@@ -29,3 +29,5 @@ jobs:
         run: node --check tests/schedulerWholeHorizonParetoVerification.mjs
       - name: Compare pruned DP with exhaustive enumeration
         run: node --input-type=module -e "import('./tests/schedulerWholeHorizonParetoVerification.mjs').then(({ run }) => run())"
+      - name: Run complete zero-dependency test suite
+        run: node tests/run.mjs
