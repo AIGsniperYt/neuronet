@@ -271,7 +271,7 @@ Learning reviews may have a due point rather than a conventional assignment dead
 
 ## 9. Worked school-week simulation
 
-This is a deliberately concrete test of the current rules. The numbers are illustrative, not user data or claims about a universal school timetable. "Usable minutes" below are already reduced for normal breaks and transitions; they are not every minute between school and bedtime.
+This is a deliberately concrete test of the current rules. The numbers are illustrative, not user data or claims about a universal school timetable. "Usable work capacity" below is already reduced for fixed events, normal breaks/transitions and the explicit unplanned reserve. It is the daily allocatable budget, so the cumulative margins in this simulation are net headroom; do not subtract the reserve again. These are not every minute between school and bedtime.
 
 ### Starting information
 
