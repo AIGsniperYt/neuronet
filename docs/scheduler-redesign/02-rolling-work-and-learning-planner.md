@@ -709,6 +709,24 @@ Do not expose irrelevant raw data merely for volume. Show the smallest faithful 
 
 Until the decision-relevant inputs are translated well enough to understand and challenge, the system should be cautious about presenting a consequential long-horizon recommendation as conclusively justified. It may state its provisional concern and point to the raw details, but must not mistake the mere presence of JSON for successful communication.
 
+#### Current evidence is source-specific, not one universal record
+
+The source audit shows that the current snapshots contain different kinds of evidence. A future explanation layer must preserve those differences rather than pretending every obligation has the same fields.
+
+| Work type | Evidence currently represented | Important limit |
+|---|---|---|
+| Memory | Memory state snapshot; retention forecast and model/policy versions; predicted recall/forgetting risk; calibration count; recall timing; evidence references | Forecast availability and quality vary. A prediction is not an observed result or a guaranteed forgetting date. |
+| Exam Questions | Selected scope; question version; attempt counts; recent score and confidence; weak skills; mark-level attempt references | Comparisons must respect question version, marking status and whether attempts are genuinely comparable. |
+| Topic revision | Declared priority, weakness flag, revision count, last revision time and duration basis | A revision event is activity evidence, not proof of recall or mastery. |
+| Carried-forward learning work | Original reason/time, source session IDs, planning scope and duration-estimate source | The original reason must not be silently replaced by a new generic priority label. |
+| Todo tasks | Source-owned due date/state, learner-declared importance and essential override in the source projection | Date-only signals; duration and fixed time are unknown. Not every Todo appears in the current essential-work candidate set. |
+| Recurring commitments | Occurrence date/status, recurrence rule and source identity | Dated responsibilities, not appointments; no time of day or duration is authored. |
+| Timer history | Daily aggregate focus sessions and duration | No task or activity attribution; context only, not proof of capacity or effort on a particular obligation. |
+
+The shared explanation layer should therefore be a **translation**, not a replacement schema for the source records. It should answer common questions—what fact matters, where it came from, how certain it is, and how it affects this decision—while allowing each source type to retain its own meaning. If a source does not provide a value, show it as unknown or unavailable; do not manufacture a comparable field.
+
+
+
 ### What makes a recommendation robust enough to maintain?
 
 "Robust" must not mean that the model can tell a convincing story for its preferred option. Use this practical test:
