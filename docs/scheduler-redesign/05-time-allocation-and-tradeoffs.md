@@ -350,6 +350,8 @@ A useful default to test is to aim to finish at least two days before the extern
 
 The Scheduler should not reserve all work until the target date. If useful capacity exists earlier and starting sooner reduces future pressure, early progress may be the better allocation.
 
+The reason is not merely to make the target date look safer. **Early completion creates future optionality.** Once an important obligation is genuinely complete, later capacity can absorb an interruption, an underestimated task or a new responsibility—or remain free for the learner. When two allocations are otherwise defensible, prefer the one that creates this protection if its early work has worthwhile marginal value and does not displace a more time-sensitive opportunity, a stronger learner-valued commitment or essential recovery. Do not fill the margin automatically. Assess a plan under plausible disruption as well as under its expected, uninterrupted week; a plan that only works when every estimate and appointment behaves perfectly is fragile, not robust.
+
 ## 11. Worked decision cases
 
 These cases reconstruct the expected reasoning. They are not yet the final scenario suite; the allocation stage will add multi-day arithmetic and interacting commitments.
