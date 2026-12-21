@@ -717,24 +717,30 @@ BUILD_TODAY_MENU(context):
         action.delay_cost = assess_source_supported_cost_of_delay(action, deadline_checks)
         action.evidence = preserve_consequences_goals_preferences_trends_and_unknowns(action)
 
-    protected = identify_actions_that_must_not_silently_slip(
+    protected = identify_obligations_that_must_not_silently_slip(
         hard_deadline_risk,
         source_supported_learning_threshold,
         unavoidable_responsibility,
         cumulative_workload_risk
     )
-    for action in protected:
-        action.protection_boundary = state_when_and_why_it_must_be_addressed
-        action.minimum_protective_step = derive_smallest_meaningful_step_if_possible
+    for obligation in protected:
+        obligation.protection_boundary = state_when_and_why_it_must_be_addressed
+        obligation.minimum_protective_step = derive_smallest_meaningful_step_if_possible
+        obligation.safe_later_opportunity = confirm_a_realistic_later_opportunity_before_boundary_or_mark_unknown
 
-    if protected actions conflict or cannot fit:
+    today_protected = protected obligations whose boundary requires action today
+                      OR whose later safe opportunity is not established
+    future_protected = protected obligations with a named safe later opportunity
+
+    if today's protected actions conflict or cannot fit:
         record_conflict_and_realistic_consequences
-        do_not_hide_or_silently_drop_any_protected_action
+        do_not_hide_or_silently_drop_any_protected_obligation
 
     feasible = actions with a valid actionable step and no unresolved hard blocker
     feasible = retain_unplaceable_actions_as_visible_but_not_startable
 
-    menu = protected actions plus a small varied set from remaining worthwhile actions
+    menu = today's protected actions plus a small varied set from remaining worthwhile actions
+    show future_protected obligations in the full daily list with their named later opportunity
     classify menu options by genuine effort profile:
         quick_win
         short_focused_burst
