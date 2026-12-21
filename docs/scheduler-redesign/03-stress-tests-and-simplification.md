@@ -725,6 +725,14 @@ The learner leaves a planning screen open while reading notes or thinking offlin
 
 Correct response: do not infer inactivity or avoidance from screen duration alone. Remain silent unless other independent, repeated evidence justifies a contextual question, and phrase any question as uncertain rather than as an accusation.
 
+
+### BM. Repeated learner choice reveals a useful effort preference, not avoidance
+
+Across several days, the learner repeatedly chooses meaningful 10–15-minute bursts when they are offered. Protected responsibilities are still completed within their boundaries, and learning outcomes/backlog do not deteriorate.
+
+Correct response: treat the repeated selection as evidence that this effort profile is useful to the learner. Offer it more readily where the work supports it. Do not infer procrastination or force longer sessions merely because the learner often prefers shorter work.
+
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
