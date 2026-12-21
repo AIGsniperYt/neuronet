@@ -532,6 +532,36 @@ The Scheduler claims that an optional activity will benefit the learner's future
 
 Correct response: the long horizon grants no extra authority. Mark the forecast as weak, ask whether the goal matters to the learner if relevant, and do not displace better-supported work on the strength of speculation.
 
+### AF. The learner corrects the goal behind the recommendation
+
+The Scheduler recommends optional advanced Biology work because it assumes the learner wants to pursue a particular future pathway. The learner says that goal is no longer relevant.
+
+Correct response: update the goal context and remove the recommendation's assumed strategic value. Do not defend it using a goal the learner no longer endorses. Reconsider the work only if another valid reason supports it.
+
+### AG. The learner corrects the evidence
+
+The Scheduler recommends Biology because recent scores appear to be falling. The learner points out that the latest result was from a harder, non-comparable question set, or that offline practice was not recorded.
+
+Correct response: inspect the source and comparability, correct or qualify the evidence, then rebuild the forecast. Do not treat the original trend as established until the measurements support it.
+
+### AH. The learner expresses a preference but no new fact
+
+The Scheduler recommends a prerequisite task. The learner understands the reason but would rather do optional work.
+
+Correct response: do not pretend the evidence changed. If the strategic case remains robust, retain the recommendation and explain the opportunity cost. Respect the learner's feasible choice and record the override without penalty.
+
+### AI. The recommendation only wins under one fragile assumption
+
+The Scheduler predicts that a task should be done tonight, but the advantage disappears if its uncertain effort estimate is slightly wrong or if a likely interruption occurs.
+
+Correct response: do not present the recommendation as clearly superior. Reduce confidence, choose a more robust alternative or ask for the smallest useful clarification.
+
+### AJ. The learner supplies a plausible personal constraint the app cannot verify
+
+The learner says an important family or school commitment occupies the only proposed slot. The app has no independent record of it.
+
+Correct response: treat the learner's schedule information as authoritative enough to remove that slot from their available time. Do not demand evidence. Replan around it, while keeping any remaining deadline risk visible.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
