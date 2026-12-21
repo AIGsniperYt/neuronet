@@ -522,8 +522,8 @@ Classify deadline pressure as:
 For learning work, obtain the domain's own urgency judgement and preserve its evidence basis. Examples include a Memory retrieval due according to its retention policy or Exam practice made timely by an approaching assessment. A Topic activity count alone is not a learning-urgency judgement.
 
 Then classify the **known cost of delay for this opportunity**, using both individual deadlines and the cumulative workload margin:
-1. **Critical to act now:** a known deadline risk or source-supported learning risk would materially worsen if the current viable opportunity is missed.
-2. **Time-sensitive:** there is a genuine near-term deadline or learning trigger, but some reasonable opportunity remains.
+1. **Critical to act now:** missing this opportunity would close the last realistic chance to meet a hard deadline, or the owning learning policy explicitly indicates that waiting beyond this opportunity crosses a material learning-risk threshold.
+2. **Time-sensitive:** there is a genuine near-term deadline or learning trigger, but another realistic opportunity remains. A source label such as "due now" is not automatically critical unless its policy defines a material cost to missing this opportunity.
 3. **Flexible:** the work remains worthwhile, but waiting for another opportunity does not presently create material risk.
 
 Uncertainty is **not a fourth, low-priority category**. It is a separate evidence flag. If effort, availability or a decisive source signal is unknown, the Scheduler cannot conclude that delay is safe. Keep the obligation visible as an unresolved risk and, where possible, create a bounded scoping action to resolve it. Rank that scoping action by the time available to obtain the information and the consequence of remaining ignorant—not by pretending the underlying task is flexible.
@@ -646,7 +646,7 @@ Outstanding work:
 
 | Work | Due | Remaining effort | Evidence |
 |---|---|---:|---|
-| Memory retrieval | Today | 10 min | Memory policy says retrieval is due now; this is a source forecast, not an observed failure. |
+| Memory retrieval | Today | 10 min | Memory policy says retrieval is due now and that missing this opportunity crosses a material retention-risk threshold; this is a forecast, not an observed failure. |
 | Biology worksheet | Tuesday | 20 min | Learner-confirmed estimate; learner says the consequence of lateness is important. |
 | Chemistry homework | Wednesday | Unknown | The task exists and has a hard due date, but no reliable effort estimate. |
 | Maths extension | No deadline | 30 min | Learner-declared importance; flexible. |
@@ -665,7 +665,7 @@ This illustrates why the planner checks the combined workload before choosing se
 
 ### Then: compare the next actions
 
-- Memory is **critical to act now** because its own learning policy says the retrieval is due in this opportunity.
+- Memory is **critical to act now** because its own learning policy says missing this opportunity crosses a material retention-risk threshold.
 - Biology is **time-sensitive**, but the cumulative check shows a realistic later opportunity before its Tuesday deadline.
 - Chemistry has **uncertain deadline risk**. A short scoping action can reveal its size; the underlying assignment must not be ranked as flexible merely because its duration is missing.
 - Maths is flexible and has no immediate time pressure.
