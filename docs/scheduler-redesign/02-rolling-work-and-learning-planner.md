@@ -122,7 +122,7 @@ Use the canonical decision procedure in Section 11. In short:
 
 1. Check the combined workload against real future capacity, including cumulative demand before each deadline.
 2. Classify the cost of delay for the current opportunity using deadline risk and source-owned learning urgency.
-3. Compare candidates in the same delay category using supported consequences, learner-declared importance and required/optional status without flattening them into one score.
+3. Compare candidates across delay categories using supported consequences, learner-declared importance and required/optional status without flattening them into one score.
 4. Consider repeated deferral, persistent learning decline or growing backlog as evidence for a bounded intervention—not as an automatic urgency override.
 5. Use known prerequisite/unblocking value, meaningful progress, fit and switching cost only to resolve otherwise comparable choices.
 6. If the strongest candidates remain genuinely incomparable, show the trade-off and let the learner choose.
