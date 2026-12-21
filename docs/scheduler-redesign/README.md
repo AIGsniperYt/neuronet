@@ -152,9 +152,11 @@ Once these conditions are met, stop expanding the conceptual design. Convert the
 
 The aim is not to prove the algorithm perfect in the abstract. It is to establish a coherent, explainable baseline whose assumptions are visible, whose decisions are reproducible, whose failures are contained and whose performance can be measured and improved against real outcomes.
 
-## Current next design task
+## Historical checkpoint — daily-menu correction
 
-A substantive correction is underway: the earlier algorithm still forced the day's work into a single recommended next action. That is not the intended product behaviour. The planner is being revised to produce a **protected daily work list and a varied choice set**, with a suggested starting point but no compulsory order for ordinary feasible tasks.
+The following records the design change that replaced the earlier single-next-action assumption. It is a historical checkpoint, not the current unfinished task.
+
+A substantive correction was made: the earlier algorithm still forced the day's work into a single recommended next action. That is not the intended product behaviour. The planner is being revised to produce a **protected daily work list and a varied choice set**, with a suggested starting point but no compulsory order for ordinary feasible tasks.
 
 The revised rolling-planner document now defines:
 - a complete daily list and a smaller choice menu, rather than a compulsory task queue;
@@ -167,7 +169,7 @@ The revised rolling-planner document now defines:
 
 This direction reuses the earlier UX/system-message workstream (PR #77), rather than inventing a separate chatbot or duplicating its message surface. The stress suite now includes BE–BP and a scenario-oracle method covering initial state, constraints, unknowns, protected set, menu, learner response, outcome/replan and message behaviour. BN specifically checks options that are individually feasible but mutually incompatible with protected work. Cross-scenario properties include capacity conservation, choice neutrality, no false diagnosis, evidence-grounded messages, source ownership, selective replanning and reproducibility.
 
-The current revision is **still under contradiction review**. The next step is to check every earlier worked example and lifecycle rule against the new choice model, then present the coherent result for user criticism. Production implementation remains unauthorised until the user reviews and explicitly approves the complete design.
+The contradiction review and normative logic pass have now been completed. The canonical procedure has explicit input semantics, capacity equations, protection tests, a last-opportunity test, partial-order comparison, menu construction, override handling and deterministic display rules. Eighteen hand-worked trials cover normal use and edge cases. The next step is user review of this coherent candidate; production implementation remains unauthorised until the user explicitly approves it.
 ## Current design checkpoint
 
 Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
