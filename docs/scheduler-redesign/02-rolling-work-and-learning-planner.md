@@ -616,7 +616,7 @@ For every consequential selection, deferral, exclusion, block or unestimated res
 
 Generate the learner-readable explanation and detailed audit trace from this same decision record. The explanation must not introduce a reason absent from the record.
 
-Persist before presenting a session as ready. If persistence is partial, report exactly what committed; only persisted sessions may be started or treated as reserved. A provisional preview must remain visibly provisional. Retried writes must be idempotent: reuse stable operation/session identifiers so a retry cannot create duplicate sessions, completion events or source evidence. Where related writes cannot be atomic, record enough state to reconcile which part committed and safely resume without repeating it.
+Persist before presenting a session as ready. If persistence is partial, report exactly what committed; only persisted sessions may be started or treated as reserved. A provisional preview must remain visibly provisional. Retried writes must be idempotent: reuse stable operation/session identifiers so a retry cannot create duplicate sessions, completion events or source evidence. Where related writes cannot be atomic, record enough state to reconcile which part committed and safely resume without repeating it. If two devices create competing revisions for the same planning series, preserve both immutable records and surface the sequence conflict; never overwrite one revision merely to restore a tidy counter.
 
 ### 11.11 Phase 9 — Learn from execution and selectively replan
 
