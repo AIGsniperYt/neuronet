@@ -4,6 +4,8 @@ Status: design/audit document, 20 December 2026
 
 This document explains the Scheduler's current observed behaviour, from candidate construction through planning, persistence and session execution. It also records the intended contract where that differs from the implementation, and labels unresolved product or consistency decisions explicitly. It is a source-traced explanation, not a claim that every policy is optimal or every known limitation has been fixed.
 
+**Scope boundary:** this file describes the current implementation and its observed behaviour. The current horizon code sequences learning-session plans across dates; it is not the proposed whole-life allocator for all schoolwork, goals, projects, reservations and discretionary time. The first-principles target design is maintained in [the Scheduler redesign](./scheduler-redesign/README.md), especially [the integrated multi-day allocation design](./scheduler-redesign/06-multi-day-allocation-and-sessions.md). Do not read current implementation coverage as proof that the proposed whole-life capability already exists.
+
 ## Design rule
 
 Pseudocode is the primary explanation of the algorithm. JavaScript is the executable translation. Keep policy decisions explainable in domain language, with explicit inputs, constraints, outputs and reasons. Do not introduce a new module, abstraction or test suite merely to make the file smaller or the architecture look fashionable.
