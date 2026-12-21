@@ -239,6 +239,200 @@ For a curriculum-wide target such as “complete a first pass of all currently t
 
 This makes coverage measurable without arbitrary quotas. At any point, NeuroNet can report: topics with required actions completed by their boundary; topics with actions planned; topics whose latest safe start has arrived; blocked topics; and topics with no defined next action. That is a real coverage account, not a misleading percentage based on equal topic counts or minutes.
 
+## 4A. Topic-native learning record and permanent coverage campaign
+
+This section makes topic identity native to every relevant learning activity. A topic must not be trapped inside a separate “Topic revision” tool or become invisible when the learner studies through homework, exam questions, Memory, lesson consolidation or another study block.
+
+### 4A.1 One topic identity across all learning modes
+
+Maintain a canonical topic catalogue for every in-scope subject. Each topic has a stable ID, subject, syllabus/curriculum position where known, parent/child relationships where useful, aliases, scope status and links to prerequisite topics. The learner must be able to inspect the complete subject map and correct it. Do not assume every subject has the same hierarchy or that topic names are unique.
+
+Every learning activity/session/work unit can link to:
+- one topic;
+- several topics, where the work genuinely spans them;
+- a skill/concept that maps to one or more topics;
+- no topic yet, if the work is exploratory or its scope is not known.
+
+This applies equally to:
+- lesson consolidation and newly taught content;
+- homework and assignments;
+- ordinary study blocks;
+- topic revision;
+- Memory retrieval;
+- exam-question attempts and marking;
+- practical/application work;
+- supercurricular learning when it genuinely develops a curriculum topic or related skill.
+
+A study block is therefore a container for an activity, not a separate kind of learning evidence. The block can hold several bounded activities, each with its own topic links and outcome. A single block spanning three topics must not be recorded as three full successful revisions merely because all three IDs are attached.
+
+### 4A.2 Topic activity ledger
+
+For each topic, derive a chronological activity ledger from the source events. Preserve event provenance; do not replace source records with a single mutable “last studied” field.
+
+Each event should carry, where applicable:
+- stable event and source IDs;
+- topic IDs and subject;
+- activity mode (lesson, reconstruction, homework, retrieval, exam question, marking/feedback, explanation, application, practical, supercurricular, other);
+- event time/date and whether it was app-recorded, learner-reported or imported;
+- work attempted and completion/progress outcome;
+- duration if observed or confirmed, clearly distinguished from estimated duration;
+- retrieval result/confidence where an actual retrieval occurred;
+- marks/errors/misconceptions where the relevant source provides them;
+- evidence quality and source version.
+
+From this ledger, compute distinct topic timestamps and outcomes:
+- **last meaningful contact:** latest confirmed or learner-reported learning activity linked to the topic;
+- **last lesson/new-content exposure;**
+- **last reconstruction/explanation;**
+- **last retrieval attempt and its result;**
+- **last successful retrieval** (only when source evidence supports success);
+- **last exam/application practice and result;**
+- **last feedback/repair action.**
+
+Do not collapse these into one date. “I did homework on this topic yesterday” is evidence of contact, not proof that the learner can retrieve it. “I attempted a question and got it wrong” is evidence of an attempt and a gap, not successful revision. A timer alone is not evidence of topic coverage. Offline work can be added as learner-reported evidence and labelled accordingly; absence of app telemetry must never be treated as proof that no study occurred.
+
+The topic overview should answer, at a glance: when it was last meaningfully touched, in what way, what the last genuine retrieval showed, what remains weak/uncertain, and when the next useful action is due. The learner can open the evidence trail behind every summary.
+
+### 4A.3 Permanent rolling memory campaign
+
+The system maintains an ongoing campaign for all in-scope topics, not a finite checklist that disappears once each topic has been revised once.
+
+The campaign's purpose is durable, usable knowledge over time. It continuously:
+1. incorporates newly taught or newly added topics;
+2. ensures first-pass understanding/reconstruction is completed where required;
+3. schedules retrieval and application according to the learning source's evidence and retention policy;
+4. revisits weak or failed material with an appropriate repair action;
+5. lengthens or shortens review intervals only when observed outcomes support calibration;
+6. keeps secure topics in maintenance rather than repeatedly over-practising them;
+7. rotates attention across the whole in-scope curriculum so that urgent homework does not permanently starve older topics;
+8. reports topics with no recorded evidence, overdue source actions, weak evidence, secure maintenance status and no defined next action.
+
+“Oldest topic first” is a useful candidate-generation signal, not the entire decision rule. The next review should consider:
+- time since the last **successful retrieval**, not merely time since any activity;
+- source-predicted retention/forgetting risk and uncertainty;
+- observed retrieval quality and confidence;
+- whether the last event was exposure, practice, successful recall or repair;
+- source-owned next-review window and intended retention horizon;
+- topic importance/syllabus scope and upcoming assessment;
+- prerequisites and whether a more foundational gap should be repaired first;
+- the number of other topics whose review windows are converging;
+- available session length and the minimum meaningful retrieval set.
+
+A topic with yesterday's homework but no successful retrieval may still need a retrieval check. A topic successfully retrieved yesterday should not automatically be repeated just because another topic is older by calendar date. The learning source's retention model and actual evidence decide.
+
+The scheduler asks the learning source for a finite, meaningful retrieval/repair unit and its due window. It does not invent a review interval or generate an endless generic “revise Biology” task. The rolling campaign is permanent, but each individual session is bounded and has a completion condition.
+
+### 4A.4 Selecting today's revision across all subjects
+
+At each planning revision, obtain eligible next actions for every in-scope subject/topic. Build a candidate set containing source-defined retrieval, reconstruction, repair and application actions. For each candidate, retain its topic, evidence, due window, latest safe start, estimated effort range, minimum useful session and suitable work type.
+
+Then:
+1. protect hard deadlines and source-critical learning boundaries according to their authority;
+2. protect failed/weak-topic repair and topics approaching latest safe start;
+3. compare source-predicted retention risk and last successful retrieval across the remaining topics;
+4. detect review-window clustering and distribute work before several topics become simultaneously urgent;
+5. choose a small coherent set that fits the learner's next available focus session;
+6. across the rolling horizon, check that the selected subject does not monopolise capacity while other in-scope topics have more consequential review windows;
+7. retain a visible backlog/coverage explanation for every topic not selected.
+
+The learner should see recommendations such as “Biology — retrieve the transport mechanism without notes; 15 minutes; last successful recall 11 days ago; review window is approaching” rather than an opaque score or a generic subject label. Dates and risk statements must come from actual records/model outputs.
+
+### 4A.5 Topic coverage is not the same as syllabus mastery
+
+Report separate states:
+- curriculum/topic scope recorded;
+- content encountered/captured;
+- meaningful study contact recorded;
+- retrieval attempted;
+- retrieval evidence secure/weak/failed/unknown;
+- application/exam evidence recorded;
+- next maintenance action due.
+
+A permanent campaign cannot promise that every topic is “solid” merely because each appears in a schedule. It can systematically maintain opportunities, measure retrieval and application evidence, identify weak areas and adapt the next action. Mastery claims require the learning source's evidence threshold.
+
+## 4B. Todo as a structured control surface for the Scheduler
+
+The learner must be able to use Todo to express scheduling intent without writing a long explanation or expecting the algorithm to understand arbitrary prose. Todo is both a task source and a lightweight way to communicate new constraints/requests to the shared planner.
+
+### 4B.1 Explicit Todo intent types
+
+Every schedulable Todo has a structured intent type, selected explicitly or inferred only from a safe, unambiguous UI action:
+
+| Intent type | Meaning | Scheduler effect |
+|---|---|---|
+| Work task | A finite piece of work to complete | Adds remaining demand and a completion condition |
+| Learning task | A learning action linked to topic/source evidence | Adds or references source-owned learning demand; never duplicates it |
+| Fixed event | Something that occurs at a specified time | Reserves an exact interval |
+| Time reservation | Learner requests a block for a purpose | Reserves requested time subject to declared flexibility |
+| Rest / protected personal time | Learner asks to preserve recovery or personal time | Protects the interval; does not treat it as spare study capacity |
+| Availability change | Learner says a period is unavailable or newly available | Updates the capacity ledger |
+| Recurring responsibility/reservation | Repeated task or protected interval | Generates stable dated occurrences |
+| Goal / milestone | A larger outcome with meaningful substeps | Creates bounded work units and a target boundary |
+
+A rest request is a legitimate planning input, not a low-priority task competing against homework. By default it is protected. The learner may explicitly mark a request flexible or cancellable; the scheduler cannot silently consume it.
+
+### 4B.2 Structured scheduling metadata
+
+For a work task, expose fields only where useful:
+- intent/category;
+- due date/time and deadline authority (hard external, negotiable external, learner target, none);
+- earliest start and latest acceptable time/window;
+- estimated total and remaining effort (or unknown);
+- estimate confidence/range;
+- minimum useful chunk and divisibility;
+- difficulty/energy demand (for matching the task to a suitable session, not as a proxy for importance);
+- importance/consequence (learner-declared, with an optional short reason);
+- priority override (explicit learner instruction, visibly distinguished from inferred policy);
+- work type (focused, light, admin, practical, recovery, etc.);
+- topic/subject/project links where relevant;
+- prerequisite/blocker and a concrete next step;
+- recurrence rule and whether each occurrence is fixed-time or flexible;
+- flexibility/consent for moving or reducing the request.
+
+Do not require every field for every Todo. Defaults may be unknown. Ask for a missing value only if it could change the schedule or feasibility decision. A simple reminder should remain simple.
+
+Difficulty, importance, urgency and duration are separate. A difficult task may require a higher-energy window or more preparation; it is not automatically more important. Importance expresses consequence/value; deadline authority expresses what cannot be moved; duration expresses effort; difficulty/energy expresses suitable conditions. Do not collapse them into one numeric weight.
+
+### 4B.3 One-off and recurring requests
+
+The learner can create:
+- “Keep 7–8 pm free today” as a one-off protected reservation;
+- “I need an hour of rest after school on Tuesdays” as a recurring protected interval;
+- “I cannot study Wednesday evening” as an availability constraint;
+- “Give me two 30-minute supercurricular sessions this week” as a bounded goal with a count/effort target;
+- “Finish this assignment by Friday” as a work obligation with an external or learner-owned deadline clearly typed.
+
+Exact clock-time requests create exact intervals. Date-only requests create day-level constraints. Flexible requests create preferred windows, not immovable events. If the request is underspecified and materially affects feasibility, ask one concise clarification rather than guessing.
+
+### 4B.4 Todo edits trigger a controlled replan
+
+When a new or changed Todo has scheduling intent:
+1. validate its structured fields and source authority;
+2. reconcile it by stable ID, avoiding duplicate obligations;
+3. update the shared capacity or demand ledger;
+4. re-evaluate affected deadlines, latest safe starts, topic windows and sustainable capacity;
+5. preserve already-valid sessions where they remain good;
+6. move only the sessions necessary to accommodate the new request;
+7. if no valid plan remains, show the exact conflict and ask which movable item/request may change.
+
+An ordinary note or non-schedulable reminder must not trigger an expensive full-horizon replan. A new rest reservation or availability constraint must trigger one because it changes usable time. A new work task triggers one if it has a meaningful scheduling consequence.
+
+### 4B.5 Learner–Scheduler collaboration and control
+
+The learner is not forced to communicate through free text. Todo's structured controls let them indirectly negotiate the plan:
+- add work;
+- reserve time;
+- request rest;
+- declare unavailability;
+- set or change a deadline;
+- mark a task important;
+- lower scope or cancel a task;
+- ask for recurring time;
+- correct duration/difficulty;
+- link work to a topic or project.
+
+The Scheduler responds with the resulting plan and a plain-language explanation. It can say that a request fits, that another session moved, or that the total workload is now infeasible. It must never silently reject a request or quietly sacrifice another obligation.
+
 ## 5. Shared time ledger and capacity mathematics
 
 ### 5.1 Time is modelled at two resolutions
