@@ -100,7 +100,9 @@ The redesigned Scheduler must be evaluated against all of these responsibilities
    - Avoid double booking, impossible placements and unrealistic daily loads.
    - Keep unestimated or unplaceable work visible with reasons and a next action.
 6. **Support the learner during execution**
-   - Show what to do now, next and later, and why.
+   - Show today's protected responsibilities and a useful choice set, not merely a rigid now/next/later queue.
+   - Offer effort profiles such as quick wins, meaningful 10–15-minute bursts and deeper work where appropriate.
+   - Use contextual, evidence-based callouts and grounded acknowledgement without claiming to know motives.
    - Allow start, pause, resume, complete, skip, defer, edit and correct-estimate actions where appropriate.
    - Do not mark work complete merely because it was suggested or scheduled.
    - Record evidence and preserve unfinished obligations.
@@ -137,12 +139,12 @@ Design is complete enough to approve when all of the following are true:
 
 1. **Closed responsibility boundary:** the Scheduler's job, inputs, outputs and explicit non-responsibilities are agreed. No source is silently treated as authoritative for information it does not own.
 2. **Shared vocabulary:** every core planning concept, item state, obligation, estimate, constraint and relationship has one unambiguous meaning.
-3. **End-to-end decision procedure:** pseudocode starts from source records and learner context and ends with selected, unplaced, deferred and excluded work, including deterministic tie-breaking and reasons.
+3. **End-to-end decision procedure:** pseudocode starts from source records and learner context and ends with a protected set, a varied daily choice menu, a suggested starting option, learner-choice handling, placed/unplaced/deferred work and reasons. It must not force a total order where no defensible winner exists.
 4. **Feasibility before optimisation:** hard constraints, fixed commitments, deadlines, dependencies and unknown availability are handled before preferences or score comparisons.
 5. **Evidence-aware trade-offs:** priority, effort, capacity, uncertainty and long-horizon value have explicit rules. Unlike evidence types are not flattened into a false common scale.
 6. **Safe lifecycle:** completion, partial work, interruption, deferral, override, correction, replanning and persistence failure cannot silently lose obligations or rewrite history.
-7. **Understandable explanations:** each consequential recommendation can be explained from the same decision record that produced it; the learner can inspect and correct the relevant facts and understand alternatives and uncertainty.
-8. **Adversarial coverage:** hand-worked examples cover normal operation, conflicting constraints, missing/stale evidence, estimation error, user disagreement, changed goals, interrupted work, repeated replans and persistence failure. Each example has an expected result and rationale.
+7. **Understandable explanations and interventions:** each protected item, menu option, suggestion and contextual message can be traced to evidence and policy; the learner can inspect/correct relevant facts, understand alternatives and uncertainty, and correct a mistaken behavioural interpretation.
+8. **Adversarial coverage:** scenario-derived expected outcomes cover ordinary choice, protected deadlines, quick-win bias, short bursts, deliberate light days, repeated deferral, uncertain motives, genuine improvement, missing/stale evidence, estimation error, disagreement, interruptions and persistence failure. Each scenario has an expected result and rationale.
 9. **No unresolved design blocker:** remaining questions are either answered, explicitly bounded as non-goals, or recorded as implementation-time measurements that cannot be responsibly settled on paper.
 10. **User approval:** the complete model is explained to the user, challenged, revised where needed and explicitly approved before production implementation begins.
 
@@ -152,13 +154,17 @@ The aim is not to prove the algorithm perfect in the abstract. It is to establis
 
 ## Current next design task
 
-The contradiction/completeness audit of the candidate algorithm is complete. The rolling planner now contains a canonical sequence and compact pseudocode from source snapshot through obligation reconstruction, action generation, feasibility, cumulative deadline checks, partial-order comparison, work-target selection, placement, explanation, persistence and selective replanning.
+A substantive correction is underway: the earlier algorithm still forced the day's work into a single recommended next action. That is not the intended product behaviour. The planner is being revised to produce a **protected daily work list and a varied choice set**, with a suggested starting point but no compulsory order for ordinary feasible tasks.
 
-The audit reconciled the overview and stress-test rules with that sequence. It corrected the priority checklist and allocation order, removed rigid urgency overrides, separated deadline feasibility from the cost of missing one opportunity, made unknown effort an explicit risk, corrected capacity-reserve arithmetic, distinguished date-level minutes from clock-time availability, clarified hard versus preferred and date-only deadlines, preserved source-specific evidence meanings, and corrected the school-week rest reservation. It also added idempotent retries, concurrent-revision conflict handling and predicted outcomes for both recommended and alternative paths.
+The revised rolling-planner document now defines:
+- a protected set for real deadline/learning-risk boundaries and unavoidable responsibilities;
+- a menu of worthwhile actions with different effort profiles (quick win, meaningful 10–15-minute burst, deeper work, learning maintenance and scoping);
+- learner choice as an input to the algorithm, not a failure to follow a recommendation;
+- a contextual, deterministic anti-avoidance message policy that asks about repeated patterns without asserting motives;
+- grounded acknowledgement for meaningful improvement, without generic praise or automatic workload increases;
+- scenario-derived expected behaviour before implementation.
 
-**No structural design blocker remains identified.** The values that cannot be settled responsibly on paper are explicitly bounded as measurement/configuration work: the unplanned reserve, sustainable-capacity estimator, estimate-error allowance, repeated-trend threshold, fallback session boundary and source-owned learning-urgency thresholds. Learner trade-off preferences are explicit and editable; hidden numeric weights are not part of the first-version baseline.
-
-The candidate model is now ready for user review. The next step is to challenge the sequence and its first-version operating choices, not to expand the conceptual scope. If approved, convert it into an implementation specification and acceptance tests. Production implementation remains unauthorised until the user explicitly approves the complete design.
+This direction reuses the earlier UX/system-message workstream (PR #77), rather than inventing a separate chatbot or duplicating its message surface. The current revision is **not yet ready for final approval**. Next, reconcile all existing scenario cases with the new menu model, run additional adversarial examples against the protected-set/choice rules, and check that no section still implies a compulsory total order. Production implementation remains unauthorised until the user reviews and explicitly approves the complete design.
 ## Current design checkpoint
 
 Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
@@ -170,7 +176,7 @@ The current proposal is intentionally practical:
 - distinguish the underlying obligation, the next piece of work, the session and an optional recurring routine;
 - allow a learner-managed recurring Todo as a valid routine, without mistaking it for whole-workload planning;
 - make the Timer available across work types where useful, while keeping timing optional and elapsed time distinct from effort/completion;
-- prioritise a useful next action over elaborate abstractions.
+- prioritise a useful daily choice set over elaborate abstractions.
 
 This remains unapproved implementation scope. The canonical sequence now specifies the proposed priority comparison, cumulative feasibility check, effort/capacity envelope, allocation, lifecycle and explanation contract. These rules still need contradiction testing and user review; they are not production behaviour.
 
