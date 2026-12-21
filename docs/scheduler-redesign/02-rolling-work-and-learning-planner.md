@@ -376,11 +376,11 @@ Change policy cautiously. Prefer a small reversible adjustment, evaluate it acro
 
 The learner's feedback can reveal missing context; observed outcomes can reveal inaccurate self-estimates; internal evaluation can reveal systematic model errors. The three sources should correct one another.
 
-## 11. Canonical end-to-end algorithm
+## 11. Canonical daily decision procedure — a subroutine of the integrated Scheduler
 
-This is the operational centre of the proposal. Earlier sections explain the concepts and policy boundaries; this section specifies the order in which the Scheduler applies them. If another paragraph appears to prescribe a different order, reconcile it against this sequence.
+This section specifies the daily decision layer: how today's protected responsibilities, complete daily list, choice menu, suggested start and learner-facing explanations are derived. It is not, by itself, the whole-life allocation algorithm. Stage 3 Section 23 defines the outer Scheduler that allocates across the full horizon first, then invokes this daily procedure as a projection of that selected allocation. Both layers use one source snapshot, one time ledger and one policy version; they must not allocate the same capacity independently.
 
-The algorithm separates **understanding the work**, **protecting important responsibilities**, **constructing a useful daily choice set**, and **placing chosen work in time**. These are different questions. A task can be important but impossible to place now; a task can fit perfectly but not deserve protection; a session can be offered without being a confirmed appointment.
+The integrated Scheduler separates **whole-horizon allocation** from **today's choice and session construction**. This section specifies the latter. A task can be important but impossible to place now; a task can fit perfectly but not deserve protection; a session can be offered without being a confirmed appointment. The daily layer must not undo the selected horizon allocation without an explicit learner override and replan.
 
 The default output is **today's useful work menu, not a compulsory sequence**. The Scheduler must establish what cannot safely be neglected, then offer a small, varied set of worthwhile actions the learner can choose between. For most feasible, non-critical work, completing a good task matters more than enforcing one supposedly optimal order. The system should still guide against repeated avoidance of important work, but it must not turn every ordinary choice into a command.
 
@@ -641,7 +641,7 @@ If only the date is known, place it at date level. If no defensible slot exists,
 
 After the learner chooses and completes, stops or defers an action, refresh the remaining menu from the changed workload. The full daily list remains visible; any suggested follow-on is a suggestion, not a reservation. Do not let an old preview displace a newly arrived fact.
 
-For a longer horizon, simulate each date using that date's own availability, constraints and outstanding work. Do not copy today's capacity or availability into future dates. Recalculate the next decision when meaningful new evidence arrives.
+For a longer horizon, use the Stage 3 whole-horizon allocator to distribute work across dates using each date's own availability and constraints. This daily layer must not independently create a second future allocation. Recalculate the affected horizon when meaningful new evidence arrives, then rebuild today's projection from the revised allocation.
 
 ### 11.10 Phase 8 — Explain, record and persist
 
@@ -697,7 +697,7 @@ If the Scheduler cannot answer one of these, it must expose the gap rather than 
 
 ### 11.13 Normative decision procedure — exact rules, not helper names
 
-This is the single authoritative decision procedure. The words **MUST**, **MUST NOT** and **MAY** describe policy requirements. A helper in the pseudocode is permitted only where its rule is defined in this section. If an input is missing, the algorithm follows the stated unknown path; it does not guess.
+This is the authoritative daily decision procedure within the integrated Scheduler. The outer whole-horizon procedure is specified in Stage 3 Section 23. The words **MUST**, **MUST NOT** and **MAY** describe policy requirements for this daily layer. A helper in the pseudocode is permitted only where its rule is defined in this section. If an input is missing, the algorithm follows the stated unknown path; it does not guess.
 
 #### 11.13.1 Decision record for one action
 
