@@ -895,3 +895,137 @@ The next design pass must specify how candidate allocations are actually generat
 A finite search needs a principled unit of choice. Natural work pieces and source-defined milestones are preferable to arbitrary five-minute slices. If the task is divisible only by duration, the minimum useful chunk and time granularity must be explicit policy inputs. The solver must never manufacture precision by silently rounding a task into fragments that cannot be recognised or completed.
 
 This is a candidate architecture, not yet the final optimiser specification. Open questions remain: how to bound the candidate search without omitting materially different plans; how to derive disruption magnitudes from actual history without pretending a small history is a reliable probability distribution; how to handle uncertain task durations; and how to keep the Pareto set small enough to explain. These questions must be settled before the pseudocode can be called complete.
+
+
+## 21. A concrete finite search model for whole-horizon allocation
+
+The previous section identified candidate strategies but did not yet define the search that constructs them. The Scheduler needs a finite, reproducible search over meaningful work units—not a vague instruction to "distribute" work and not an arbitrary score.
+
+### 21.1 Convert obligations into allocatable units
+
+For each obligation or goal, construct a set of remaining work units:
+
+- Prefer source-defined milestones or learner-recognisable pieces.
+- If a task is divisible, use its documented minimum meaningful chunk and a supported duration estimate for each chunk.
+- If a task is not known to be divisible, keep it as one unit with its continuity requirement.
+- If neither effort nor a meaningful next piece is known, schedule a bounded scoping action; do not invent a duration for the whole task.
+- Keep non-time quantities (pages, questions, cards, chapters) in their native units. Convert them to time only where comparable evidence supports that conversion.
+
+A unit is not automatically a focus session. The allocation search decides the day-level distribution; the placement stage later decides whether the units can fit into actual clock windows and how they should be grouped into sessions.
+
+### 21.2 Decision variables and constraints
+
+For each work unit (i) and day (d), let (z_{i,d}) indicate whether that unit is allocated to that day. For a divisible work item, each meaningful chunk is a separate unit. Let (m_i) be its supported estimated duration and (C_d) the realistic work capacity for that day after fixed commitments and essential recovery.
+
+[
+sum_i m_i z_{i,d} le C_d
+]
+
+This is the daily capacity rule in plain language: the estimated work allocated to a day cannot exceed that day's supported work budget. Breaks and transitions must either already be excluded from (C_d) or be explicitly included in the left-hand side—never both.
+
+Each unit may be allocated at most once:
+
+[
+sum_d z_{i,d} le 1
+]
+
+For a hard external deadline (D_i), all required units must be allocated no later than that date, or the plan must report the shortfall. For an artificial target date, record whether the target is achieved and how much margin remains; do not turn it into a hard deadline. Source-defined last-useful learning windows are handled according to their actual consequence, not automatically treated as assignment deadlines.
+
+Additional constraints:
+- A unit can only be allocated to an eligible day/window.
+- A prerequisite must be satisfied before its dependent unit.
+- A fixed event, hard reservation or essential recovery interval cannot be displaced by ordinary allocation.
+- A firm reservation is preserved by default; a candidate that moves it is a proposed negotiation and cannot be silently selected.
+- The sum of demanding work must remain within the supported daily and cumulative workload envelope.
+- A work unit requiring a continuous interval must later fit one real suitable window; a daily total alone cannot validate it.
+
+### 21.3 Search by day, retaining only non-dominated partial states
+
+The finite search can be expressed as a dynamic programme over the ordered planning days.
+
+A search state contains:
+- the next day to allocate;
+- the remaining work units for each obligation;
+- the remaining capacity in each relevant day/window;
+- which hard deadlines, artificial targets and source-defined learning windows have been met or passed;
+- reservation decisions and any required learner consent;
+- the accumulated outcome record for the partial allocation.
+
+For each day, enumerate the valid combinations of meaningful units that fit that day's constraints. For each combination:
+
+1. subtract the allocated units from the remaining work;
+2. update cumulative progress and deadline/target status;
+3. calculate whether the remaining demand can still fit into the remaining eligible capacity;
+4. discard the state if a hard constraint is violated or a hard deadline has become mathematically impossible;
+5. merge states with identical future-relevant facts, retaining only the non-dominated accumulated outcome records.
+
+Two partial states are equivalent for future search only if they have the same remaining work, same future eligibility, same remaining capacities and same reservation/constraint state. Among equivalent states, discard one only when another is no worse on every comparable accumulated outcome and better on at least one. Do not discard a state merely because it has used more time earlier: that earlier use may have completed a deadline-bound task and created valuable later optionality.
+
+At the end of the horizon, retain the non-dominated complete allocations. Then apply the common disruption stress set to each and compare the resulting resilience profiles as defined in Section 18.9.
+
+This is a finite search because the work units and planning days are finite. Its practical size depends on how finely divisible work is represented. That is why natural work units and minimum meaningful chunks are important: arbitrary one-minute fragments would create a huge search space and false precision.
+
+### 21.4 Search pseudocode
+
+```
+SEARCH_ALLOCATIONS(days, work_units, constraints):
+
+    states = { initial_state(days, work_units, constraints) }
+
+    for day in days in chronological order:
+        next_states = {}
+
+        for state in states:
+            choices = enumerate_valid_unit_combinations(
+                remaining_units = state.remaining_units,
+                eligible_windows = day.eligible_windows,
+                capacity = state.remaining_capacity,
+                prerequisites = state.prerequisites,
+                reservations = state.reservations
+            )
+
+            for choice in choices:
+                candidate = apply_choice(state, day, choice)
+
+                if violates_hard_constraint(candidate):
+                    continue
+
+                if any_hard_deadline_cannot_fit(candidate, future_days):
+                    continue
+
+                key = future_relevant_state(candidate)
+
+                next_states[key] = pareto_insert(
+                    next_states[key],
+                    candidate
+                )
+
+        states = all_retained_states(next_states)
+
+    complete = states_that_resolve_or_explicitly_report_all_demand(states)
+    return pareto_frontier(complete)
+```
+
+The pseudocode says exactly what is searched: valid combinations of meaningful work units are considered day by day; impossible branches are removed early; partial branches with the same future possibilities are compared; the result is a set of non-dominated complete allocations, not one arbitrary schedule.
+
+### 21.5 What happens when the search cannot produce one clear winner?
+
+The search must not hide uncertainty or return a false optimum.
+
+- If one allocation dominates the others across the relevant comparable outcomes and disruption set, select it automatically.
+- If several remain and the learner's standing preference for sustainable early progress resolves the difference without a hidden material loss, select the matching allocation and explain the trade-off.
+- If the remaining plans trade off genuinely incomparable learner-valued outcomes, present only the materially distinct alternatives and ask about that unresolved value choice.
+- If no candidate satisfies the hard constraints, report the shortfall and the smallest meaningful changes that could restore feasibility.
+- If a computational search limit is reached before the frontier is established, label the result as the best candidate found so far, not as optimal. Prefer a known-feasible, transparent baseline over a fabricated claim of optimality.
+
+### 21.6 Remaining proof obligations
+
+This search model is now specific enough to test, but it is not yet approved. It still needs:
+- a worked trace of the state transitions for the five-day example, showing why Allocation A survives and why the later-loaded alternatives are dominated or remain incomparable;
+- a complexity test using realistic counts of work units and days;
+- proof that the pruning rule never discards a future-relevant alternative;
+- a clear treatment of duration ranges and uncertain work units;
+- a rule for when clock-window placement failure sends the allocation back into the search;
+- evidence-based limits for disruption scenarios and search effort.
+
+Do not move to production code until these checks and the remaining requirement groups are complete.
