@@ -748,7 +748,7 @@ BUILD_TODAY_MENU(context):
     blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
 
     compatible_pool = placeable_today options that preserve protected boundaries
-    ordinary_choices = select_up_to_three_options:
+    ordinary_choices = select_up_to_three_options_from(compatible_pool):
         prefer one genuinely useful option per available effort profile
         within a profile, remove dominated candidates
         apply explicit learner preference when it resolves the choice
