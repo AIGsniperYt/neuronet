@@ -30,6 +30,7 @@ The register is intentionally broader than any single algorithm stage. It must r
 - [ ] Let the learner express intentions through Todos and goals without requiring them to manually calendar every action.
 - [ ] Understand task, goal, commitment, recurrence, reservation and fixed-event types according to their actual meaning. Do not use a recurring Todo as a workaround for a missing allocation model.
 - [ ] Offer a feasible plan, alternatives and explanations; do not pretend an impossible workload fits.
+- [ ] Minimise the learner's planning burden: make routine, well-supported allocation decisions automatically using their standing preferences; ask only when a material conflict cannot be resolved from the available evidence and preferences.
 
 ## B. Trade-offs: what to preserve, move, sacrifice and recover
 
