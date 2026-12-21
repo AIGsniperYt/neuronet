@@ -496,14 +496,14 @@ Build the real planning envelope before comparing preferences.
 - Do not treat aggregate Timer history as proof of productive capacity: it is not reliably attributed to a particular task or learning activity. It may provide context, but cannot by itself set the capacity ceiling.
 - Reduce planned load when estimates are uncertain, follow-through is volatile, or work has repeatedly overrun.
 - Do not permanently lower capacity after one poor period, or increase it after one exceptional burst.
-- With insufficient history, use the learner's explicit workload choice and a conservative unplanned margin; label the capacity assumption provisional.
+- With insufficient history, use the learner's explicit workload choice. Do not invent a fixed percentage or minute reserve. If the learner specifies an unplanned margin, use it; otherwise mark capacity provisional and evaluate structural stress cases derived from declared availability.
 - Never count unobserved time as productive work or proof of low capacity.
 
 Where the inputs support it, calculate a daily allocation ceiling as:
 
 `allocatable budget = max(0, min(usable available time, daily_time_ceiling_if_supplied, sustainable_capacity_if_supported) − explicit unplanned margin)`
 
-Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the usable availability, any explicit learner-set daily time ceiling and a conservative margin, labelled provisional. A learner's finite content target remains the intended outcome; the time budget only constrains what can reasonably be attempted. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
+Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use usable availability and any explicit learner-set daily time ceiling. Apply an unplanned margin only when the learner has specified one or evidence supports it; otherwise do not subtract guessed minutes, mark the reserve model provisional and test loss of real availability windows. A learner's finite content target remains the intended outcome; the time budget only constrains what can reasonably be attempted. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
 
 The result is a set of actions that are feasible now, feasible later, blocked or not yet assessable. **Do not remove important work merely because it cannot be placed.**
 
@@ -732,7 +732,7 @@ G_d=\min(\text{known usable availability},\text{reported available minutes},
 
 Omit genuinely unavailable limits from the minimum. Do not treat unknown availability as free time. Where no sustainable-capacity estimate is supported, omit that limit and mark the result provisional. If no usable availability input is known at all, capacity is UNKNOWN and no clock-time placement may be claimed.
 
-Let \(R_d\) be the explicit unplanned reserve for that date. Then:
+Let \(R_d\) be an explicit learner-specified or evidence-supported unplanned margin for that date. If it exists, calculate:
 
 \[
 A_d=\max(0,G_d-R_d)
@@ -740,7 +740,7 @@ A_d=\max(0,G_d-R_d)
 A(t)=\sum_{d\le t}A_d
 \]
 
-\(A_d\) is the allocatable workload budget, not a clock-time slot. Actual placement still requires a real window. The reserve is subtracted exactly once.
+If no defensible (R_d) exists, use (A_d=G_d) only for the baseline arithmetic, mark the plan provisional, and do not describe the unallocated remainder as a calibrated reserve. Structural stress tests must still be run. (R_d) is not a universal percentage and does not replace the per-scenario resilience profile in Stage 3 Section 25. (A_d) is the allocatable workload budget, not a clock-time slot. Actual placement still requires a real window. Any supplied reserve is subtracted exactly once.
 
 For each hard boundary \(t\), let \(W(t)\) be the sum of the upper remaining-effort estimates for distinct obligations due by \(t\). Do not count sessions and their parent tasks twice.
 
