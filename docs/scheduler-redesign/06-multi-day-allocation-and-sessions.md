@@ -1340,13 +1340,13 @@ The tested Wednesday interruption leaves A's assignment and consolidation comple
 Monday's selected horizon allocation contains 75 minutes of assignment work and 45 minutes of consolidation.
 
 The daily projection distinguishes:
-- **Assignment:** 75 minutes are allocated today to create progress before the Wednesday target. The external deadline remains Friday. This is a strategic early-progress allocation, not a claim that all 75 minutes are a new hard obligation that cannot move.
-- **Consolidation:** 45 minutes are allocated today because Monday is the preferred opportunity. Tuesday is the named safe fallback under the current learning evidence.
+- **Assignment:** 75 minutes are allocated today as strategic early progress toward the Wednesday artificial target. Friday remains the external deadline. The Wednesday target is a soft planning preference, not a hard boundary or an automatic reason to override the learner.
+- **Consolidation:** 45 minutes are allocated today because Monday is preferred. Tuesday is the named safe fallback under the current learning evidence.
 - **Reading:** not allocated today; its named opportunities are Tuesday and Wednesday.
 - **Personal project:** remains reserved for Thursday.
 - **Fixed meeting:** remains on Tuesday and has already been accounted for in the capacity ledger.
 
-The complete daily list shows both Monday work pieces and their purpose. The protected set states the real boundaries: preserve enough assignment progress to keep the Wednesday target feasible, and do not let consolidation drift beyond its source-supported recovery window. If the learner chooses a different order or amount, the horizon allocation is recalculated; the daily view does not silently insist on the original 75/45 split.
+The complete daily list shows both Monday work pieces and their purpose. The protected set preserves the actual learning boundary for consolidation and the Friday external deadline. The early assignment allocation is a recommended strategy for protecting the soft Wednesday target and creating margin, not a new hard obligation. The capacity calculation makes the choice concrete: if consolidation is moved to Tuesday, Tuesday would need 120 minutes of assignment plus 45 minutes of consolidation, so at least 45 minutes of assignment must be completed Monday for both to fit by Tuesday. If consolidation is completed Monday, the assignment can instead use up to Tuesday's full 120-minute budget and reading can move to Wednesday. The daily menu can offer a meaningful assignment piece or consolidation as the next action; either choice triggers a reallocation of the remaining work, not a forced queue. The daily view does not silently insist on the original 75/45 split.
 
 ### 24.4 Construct the daily choice menu without double-counting
 
