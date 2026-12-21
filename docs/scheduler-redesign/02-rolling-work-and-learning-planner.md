@@ -690,6 +690,26 @@ Do not assign a single numerical "authority score" to the learner and the model.
    counterfactual path that was not taken.
 ```
 
+### What makes a recommendation robust enough to maintain?
+
+"Robust" must not mean that the model can tell a convincing story for its preferred option. Use this practical test:
+
+A recommendation may be maintained as the clearly stronger path only when all of the following hold:
+
+1. **Feasibility:** it remains possible after the learner's new facts and constraints are included.
+2. **Goal legitimacy:** the important outcome it protects is one the learner has endorsed or is an unavoidable responsibility, not a goal invented by the model.
+3. **Evidence survives review:** its key facts are current and relevant; its causal steps are explicit; and its advantage does not depend on treating uncertain estimates as facts.
+4. **Sensitivity check:** modest, reasonable changes to uncertain assumptions do not reverse the conclusion. If a small change would make the alternative better, the recommendation is fragile, not robust.
+5. **Trade-off check:** the alternative does not offer a clearly important benefit that the learner values and that the model has failed to account for. A genuine value trade-off cannot be settled by pretending one option dominates.
+
+This is not a requirement that one path be best on every dimension. It is a test that the recommendation's claimed advantage is material and survives reasonable scrutiny. For example, if prerequisite practice protects an upcoming assessment across a range of plausible effort estimates, while optional work can safely move to another day, the strategic recommendation may remain stronger. If the assessment date, prerequisite link or available time is uncertain enough to reverse that judgement, the system should say so and soften its recommendation.
+
+Use three possible conclusions, not a forced binary:
+
+- **Robustly stronger:** maintain the recommendation, explain the evidence and trade-off, and preserve the learner's choice.
+- **Sensitive or genuinely balanced:** explain what the choice depends on; ask for the missing fact only if it could resolve the uncertainty; otherwise let the learner choose.
+- **No longer supported:** revise or withdraw the recommendation and explain what changed.
+
 This procedure has several important consequences:
 
 - **A fact can change the plan without disproving the strategic concern.** For example, an unrecorded practical tomorrow can take tonight's available time; the prerequisite weakness still needs a later opportunity.
