@@ -736,7 +736,7 @@ Correct response: treat the repeated selection as evidence that this effort prof
 
 ## 15. How to test the algorithm rather than merely narrate it
 
-A scenario is an acceptance oracle. It must be written before implementation and must state enough information that two reviewers can independently agree on the expected behaviour.
+A scenario is an acceptance oracle. It must be written before implementation and must state enough information that two reviewers can independently agree on the expected behaviour. The design method is deliberately scenario-first: write the situation, work out the defensible result and why, vary one important fact to see whether the result changes appropriately, and only then derive the shared rule. Do not start with an attractive algorithm and invent explanations for its outputs afterwards. The pseudocode is successful only if it reproduces the expected results across different scenarios without accumulating one-off exceptions.
 
 For every scenario, record:
 
