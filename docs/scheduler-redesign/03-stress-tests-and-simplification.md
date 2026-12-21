@@ -562,6 +562,18 @@ The learner says an important family or school commitment occupies the only prop
 
 Correct response: treat the learner's schedule information as authoritative enough to remove that slot from their available time. Do not demand evidence. Replan around it, while keeping any remaining deadline risk visible.
 
+### AK. The strategic recommendation remains stronger across plausible estimates
+
+The learner challenges a short prerequisite session in favour of optional work. The assessment date is confirmed, the prerequisite link is established by recent comparable results, and the short session fits without displacing a hard commitment. Reasonable changes to the effort estimate do not change which path better protects the stated assessment goal.
+
+Correct response: maintain the recommendation, show why the conclusion survives the estimate uncertainty, explain what the alternative gives up, and leave the learner free to choose.
+
+### AL. A small assumption change reverses the preferred path
+
+The Scheduler recommends a task because it predicts the work will take 20 minutes. The estimate is weak; if it takes 35 minutes, a more urgent task will no longer fit before its deadline. The learner challenges the recommendation.
+
+Correct response: recognise that the recommendation is sensitive to an uncertain estimate. Do not maintain it as clearly superior. Scope the task, choose a safer bounded piece or ask for a better estimate before committing the available window.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
@@ -569,4 +581,5 @@ Correct response: treat the learner's schedule information as authoritative enou
 - Strong long-term reasoning can outweigh an immediate preference when it is tied to the learner's goals and supported by a credible causal path.
 - A short-term convenience recommendation should be easy to revise when challenged.
 - Transparency must expose assumptions and alternatives, not merely present a persuasive explanation.
+- A recommendation is robust only if its advantage survives reasonable changes to uncertain assumptions and does not conceal an important learner-valued trade-off.
 - The system's willingness to resist must scale with evidence quality, goal alignment, stakes and uncertainty; it must remain corrigible.
