@@ -843,7 +843,7 @@ Learning-due and scope/unblock are **tags**, not extra effort profiles. They may
 
 The 10- and 15-minute boundaries classify presentation only; they do not determine value. Learner-configured focus preferences may refine the labels, but may not make an impossible option feasible.
 
-Show up to three ordinary featured options: at most one QUICK WIN, one SHORT BURST and one DEEPER/CONTINUITY option. Within each profile, remove dominated candidates; then apply a relevant explicit preference. If several incomparable candidates remain, select the lowest stable ID for display reproducibility and label it “one suitable option”, not “the best”. All other candidates remain visible and selectable in the full list. Do not pad empty profiles or duplicate an action.
+Show up to three ordinary featured options: at most one QUICK WIN, one SHORT BURST and one DEEPER/CONTINUITY option. Within each profile, remove dominated candidates; then apply a relevant explicit preference. If several incomparable candidates remain, select the lowest stable ID for display reproducibility and label it “one suitable option”, not “the best”. All other candidates remain visible and selectable in the full list. Do not pad empty profiles or duplicate an action. Sort the complete list by status group (protected today, protected later, ordinary actionable, uncertain/unestimated, blocked/unplaced, overdue/recovery), then by earliest relevant boundary, then stable action ID. This is display order only; it does not override the partial-order decision or imply that every earlier row must be completed first.
 
 A suggested start is produced only when:
 - exactly one protected action must use the current opportunity; OR
