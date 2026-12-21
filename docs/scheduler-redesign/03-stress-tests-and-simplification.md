@@ -574,11 +574,11 @@ The Scheduler recommends a task because it predicts the work will take 20 minute
 
 Correct response: recognise that the recommendation is sensitive to an uncertain estimate. Do not maintain it as clearly superior. Scope the task, choose a safer bounded piece or ask for a better estimate before committing the available window.
 
-### AM. The model cannot show the evidence behind its strategic recommendation
+### AM. The model exposes raw inputs but does not explain them
 
-The Scheduler says a prerequisite is at risk because of "weak results" and "repeated deferral", but the learner cannot inspect which results, dates, comparisons or deferrals produced those labels.
+The Scheduler says a prerequisite is at risk because of "weak results" and "repeated deferral". An expandable panel contains the full numerical `decisionInputs` JSON, but the learner cannot readily tell which fields matter, where they came from, whether the results are comparable or how the values support the recommendation.
 
-Correct response: do not present the strategic recommendation as fully justified or insist that the learner accept the hidden interpretation. Show the missing transparency, invite correction and treat the recommendation as provisional until the decision-relevant inputs are inspectable.
+Correct response: preserve the detailed snapshot, but add a concise plain-language explanation of the relevant facts, sources, freshness, uncertainty and causal link. Do not treat raw JSON availability as proof that the reasoning has been communicated successfully. Until the learner can understand and correct the key inputs, keep the strategic claim appropriately provisional.
 
 ### Conclusions from disagreement-strength cases
 
