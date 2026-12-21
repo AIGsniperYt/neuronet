@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 // These deliberately use tiny integer work units so exhaustive enumeration is
 // practical and can serve as an oracle for the pruned dynamic programme.
 
-function capacityOn(problem, dayIndex) {\n  return problem.capacities?.[dayIndex] ?? problem.capacity;\n}\n\nfunction allocationsForDay(remaining, capacity) {
+function capacityOn(problem, dayIndex) {
+  return problem.capacities?.[dayIndex] ?? problem.capacity;
+}
+
+function allocationsForDay(remaining, capacity) {
   const allocations = [];
   const current = Array(remaining.length).fill(0);
 
