@@ -459,7 +459,10 @@ BUILD_ROLLING_ALLOCATION(snapshot, horizon, learner_context):
        compare marginal progress and displaced time
        apply dominance only across comparable consequences
        if no defensible winner:
-           retain the alternatives and ask the learner
+           apply a standing learner preference if it resolves the trade-off
+           otherwise choose a transparent default for low-stakes,
+           reversible decisions and allow easy correction
+           ask only when a material conflict remains unresolved
 
     8. CONSTRUCT FOCUS SESSIONS
        divide allocations into meaningful work pieces
