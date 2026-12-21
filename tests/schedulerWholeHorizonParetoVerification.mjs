@@ -44,7 +44,9 @@ function advance(state, allocation, dayIndex, capacity) {
     state.remaining[i] > 0 &&
     state.learningWindowEnds[i] !== null &&
     dayIndex > state.learningWindowEnds[i]
-      ? cost + state.delayCostRates[i]
+      ? cost + state.delayCostRates[i] +
+        state.delayCostGrowthRates[i] *
+          (dayIndex - state.learningWindowEnds[i] - 1)
       : cost
   );
 
@@ -53,6 +55,7 @@ function advance(state, allocation, dayIndex, capacity) {
     deadlines: state.deadlines,
     learningWindowEnds: state.learningWindowEnds,
     delayCostRates: state.delayCostRates,
+    delayCostGrowthRates: state.delayCostGrowthRates,
     learningDelayCosts,
     currentFullRun,
     completionDays,
@@ -88,6 +91,7 @@ function exhaustive(problem) {
     deadlines: problem.jobs.map(job => job.deadline),
     learningWindowEnds: problem.jobs.map(job => job.learningWindowEnd ?? null),
     delayCostRates: problem.jobs.map(job => job.delayCostPerLateDay ?? 0),
+    delayCostGrowthRates: problem.jobs.map(job => job.delayCostGrowth ?? 0),
     learningDelayCosts: problem.jobs.map(() => 0),
     currentFullRun: 0,
     completionDays: problem.jobs.map(() => null),
@@ -119,6 +123,7 @@ function paretoDynamicProgramme(problem) {
     deadlines: problem.jobs.map(job => job.deadline),
     learningWindowEnds: problem.jobs.map(job => job.learningWindowEnd ?? null),
     delayCostRates: problem.jobs.map(job => job.delayCostPerLateDay ?? 0),
+    delayCostGrowthRates: problem.jobs.map(job => job.delayCostGrowth ?? 0),
     learningDelayCosts: problem.jobs.map(() => 0),
     currentFullRun: 0,
     completionDays: problem.jobs.map(() => null),
@@ -197,6 +202,7 @@ function countCompleteSchedules(problem) {
     deadlines: problem.jobs.map(job => job.deadline),
     learningWindowEnds: problem.jobs.map(job => job.learningWindowEnd ?? null),
     delayCostRates: problem.jobs.map(job => job.delayCostPerLateDay ?? 0),
+    delayCostGrowthRates: problem.jobs.map(job => job.delayCostGrowth ?? 0),
     learningDelayCosts: problem.jobs.map(() => 0),
     currentFullRun: 0,
     completionDays: problem.jobs.map(() => null),
@@ -341,14 +347,14 @@ export async function run() {
       jobs: [
         { units: 1, deadline: 0 },
         { units: 1, deadline: 1 },
-        { units: 1, deadline: 2, learningWindowEnd: 0, delayCostPerLateDay: 2 }
+        { units: 1, deadline: 2, learningWindowEnd: 0, delayCostPerLateDay: 2, delayCostGrowth: 1 }
       ]
     };
     const exhaustiveFrontier = exhaustive(problem);
     assert.deepEqual(paretoDynamicProgramme(problem), exhaustiveFrontier);
     assert.ok(exhaustiveFrontier.length > 0);
-    assert.ok(exhaustiveFrontier.every(result => result[5] === 4),
-      "the learning item should incur two late days at two cost units per day");
+    assert.ok(exhaustiveFrontier.every(result => result[5] === 5),
+      "the learning item should incur two late days with marginal costs of two then three");
   });
 
   check("fixed reservations are represented as unavailable daily capacity", () => {
