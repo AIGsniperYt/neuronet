@@ -805,11 +805,16 @@ BUILD_TODAY_MENU(context):
 
 
 HANDLE_LEARNER_CHOICE(choice):
-    if choice is feasible:
-        if choice would make a protected boundary infeasible:
-            explain the concrete trade_off and ask whether learner accepts it
-        respect the learner's confirmed choice
+    if choice is an ordinary compatible option:
+        respect the learner's choice
         create_and_persist_the_chosen_session_idempotently
+    else if choice is an explicit override path:
+        explain the protected boundary and concrete consequence
+        require explicit learner confirmation
+        if learner confirms:
+            record_the_override_and_persist_the_chosen_session_idempotently
+        else:
+            return to the unchanged choice menu
     else:
         explain the actual constraint and offer feasible alternatives
 
