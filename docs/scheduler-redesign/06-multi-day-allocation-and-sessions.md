@@ -1438,3 +1438,81 @@ Additional property tests:
 - replaying a disruption must never duplicate work, consume a reservation twice or erase the original decision.
 
 If the unpruned comparison is too large even for the small verification cases, the pruning proof is not yet established. If the production search uses a bounded heuristic, its output must be labelled best-found rather than globally optimal.
+
+
+## 25. Disruption set and future optionality — no arbitrary reserve percentage
+
+The user's central resilience requirement is not "leave 20% of every day empty". It is: complete suitable work early enough that later life can change without the entire plan collapsing. The Scheduler should create and preserve **future optionality** where the consequences justify it.
+
+A fixed reserve percentage would be arbitrary, could waste capacity on a quiet week and could still be too small for a disruptive week. The design therefore distinguishes:
+
+- **Unallocated capacity:** time not assigned to known obligations. It remains the learner's time; it is not a hidden appointment.
+- **Future optionality:** the useful choices that remain because suitable capacity has not been consumed by known work.
+- **Stress-tested resilience:** the outcomes after applying a declared disruption scenario and replanning.
+- **A formal reservation:** time the learner has explicitly protected for an activity. Unallocated capacity is not automatically a reservation.
+
+### 25.1 Constructing a defensible stress set
+
+Use two sources of scenarios:
+
+**Observed disruptions and estimation errors**
+- Record unplanned lost windows, shortened availability, newly appearing obligations, overruns and repeated clusters.
+- Retain the actual duration, timing, affected work, context and confidence.
+- Use the observed range and relevant upper cases to test plans. Do not infer a probability distribution from a handful of events.
+- Compare only events that are genuinely similar; a one-off medical appointment, a routine late start and an assignment overrun are different event types.
+
+**Structural sensitivity scenarios**
+- If the learner has little or no history, test the loss of one entire declared free interval on each materially relevant day, rather than inventing a 30- or 60-minute disruption.
+- Where the whole day is a meaningful planning unit, test one full day becoming unavailable as a separate severe sensitivity case.
+- Test an overrun using the supported upper estimate range. If no range exists, mark the outcome uncertain instead of fabricating one.
+- Test a new obligation using an observed unplanned-work unit where one exists. Without such evidence, test only the arrival of an unestimated/scoping obligation and report that its capacity impact is unknown.
+- Test combinations that have occurred historically; while evidence is sparse, include at least one combined availability-loss plus overrun case and label it as a sensitivity test, not a forecast.
+
+Apply disruptions at the time they would actually affect the plan: before a work unit begins, during a continuity-sensitive session, or after the work has already been completed. A disruption after completion must not retroactively erase that work.
+
+The stress set is a declared test boundary, not a promise that every future event is covered. Record its source, date range, sample size, assumptions and omissions. If the stress set changes, compare the same candidates under the same new set before changing the selected policy.
+
+### 25.2 Measuring the value of optionality
+
+For each candidate allocation, retain the unallocated suitable capacity by day and window. Under each disruption scenario, simulate the same replan procedure and calculate, for each affected deadline:
+
+```text
+resilience_margin(scenario, deadline) =
+    suitable_capacity_remaining_before_deadline
+    - required_work_remaining_before_deadline
+```
+
+A non-negative margin means the known remaining work still fits under that scenario's assumptions. A negative margin is a shortfall. Unknown effort or availability makes the result uncertain, not safe.
+
+Also record:
+- which obligations were already completed before the disruption;
+- which work was displaced and how much;
+- whether the remaining time is suitable for that work's continuity and source-defined learning window;
+- which reservations would need negotiation;
+- how much unallocated capacity remains after recovery;
+- whether the plan still respects daily and cumulative sustainable-work limits.
+
+Do not average these results into one "resilience score". A plan that survives a Wednesday shock but fails a Monday shock is different from one with the reverse profile. Keep the differences visible and use robust dominance only where the outcomes are comparable.
+
+### 25.3 What happens to the reserve after the plan is chosen?
+
+Unallocated capacity remains genuinely uncommitted. The Scheduler may explain that preserving it improves the plan's resilience, but it must not pretend the learner has booked that time for hypothetical emergencies.
+
+If the learner chooses to use that time for recreation, a personal project or extra reading, accept the choice and update the remaining optionality. If a new obligation later arrives, replan from the actual state. The Scheduler should not scold the learner for using free time that was never a formal reservation.
+
+The value of early completion is therefore twofold:
+1. it reduces the amount of known work exposed to future disruption;
+2. it leaves more suitable capacity available for whatever the future actually brings—or for the learner to enjoy if nothing arrives.
+
+This is the intended opportunistic strategy: take worthwhile early progress when it is sustainable and does not sacrifice a stronger unique opportunity, then let the resulting freedom remain real.
+
+### 25.4 Acceptance checks
+
+A stress-set/resilience implementation is not ready until:
+- every scenario is traceable to observed evidence or an explicitly labelled structural sensitivity assumption;
+- all candidate allocations are tested against the same scenarios;
+- the replan procedure is identical across candidates;
+- completed work is never undone by a later disruption;
+- unallocated capacity is not double-counted as both free time and a formal reservation;
+- the result distinguishes "survived the tested scenarios" from "guaranteed to survive disruption";
+- a change in the stress set cannot silently make a previously selected plan appear to have been robust under scenarios it was never tested against.
