@@ -917,17 +917,17 @@ A unit is not automatically a focus session. The allocation search decides the d
 
 For each work unit (i) and day (d), let (z_{i,d}) indicate whether that unit is allocated to that day. For a divisible work item, each meaningful chunk is a separate unit. Let (m_i) be its supported estimated duration and (C_d) the realistic work capacity for that day after fixed commitments and essential recovery.
 
-[
-sum_i m_i z_{i,d} le C_d
-]
+```text
+sum over i (m_i * z[i,d]) <= C[d]
+```
 
 This is the daily capacity rule in plain language: the estimated work allocated to a day cannot exceed that day's supported work budget. Breaks and transitions must either already be excluded from (C_d) or be explicitly included in the left-hand side—never both. The value (m_i) is an estimate, not a fact: retain its source, confidence and (where supported) plausible range. Test feasibility under the baseline estimate and relevant higher-duration cases. If no defensible estimate or range exists, keep the unit uncertain and create a scoping action; never silently treat it as zero.
 
 Each unit may be allocated at most once:
 
-[
-sum_d z_{i,d} le 1
-]
+```text
+sum over d z[i,d] <= 1
+```
 
 For a hard external deadline (D_i), all required units must be allocated no later than that date, or the plan must report the shortfall. For an artificial target date, record whether the target is achieved and how much margin remains; do not turn it into a hard deadline. Source-defined last-useful learning windows are handled according to their actual consequence, not automatically treated as assignment deadlines.
 
