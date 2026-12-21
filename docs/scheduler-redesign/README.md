@@ -36,6 +36,10 @@ Do not blur these categories. Do not describe a proposal as implemented, or a te
 
 [Stage 7 — Core decision engine](./07-core-decision-engine.md) condenses the reality, trade-off and allocation work into one finite end-to-end algorithm, with explicit success classes, hard validity conditions, a non-scalar outcome comparison, disruption replay and pseudocode. It is the current synthesis for scrutiny, not approved implementation. The next step is to reconcile it against the existing worked scenarios and hand-calculate representative student weeks; do not expand the test harness unless that review exposes a concrete gap.
 
+## Latest hand-worked reality check
+
+[Stage 8 — Hand-worked allocation trials](./08-hand-worked-allocation-trials.md) calculates four complete choices: early completion versus delayed work under a lost day; a safe later slot versus false urgency; a fully loaded multi-goal week with a disruption-driven reallocation; and a genuinely incomparable critical conflict. It records exact day totals, future recovery paths and the work displaced. One arithmetic inconsistency found while writing the disruption case was corrected before acceptance. The results refine the core engine: compare future trajectories, state resilience per named shock, and preserve displaced soft goals without pretending they were completed. These are hand-worked design cases, not proof or implementation approval.
+
 ## Binding learner feedback
 
 **Read [the consolidated learner-feedback requirements](./LEARNER-FEEDBACK-REQUIREMENTS.md) before doing any further Scheduler design work.** It gathers the full feedback set across the discussion and annotations into requirements A–I, including trade-offs, recoverability, estimates, target dates, rest/productivity, reservations and negotiation, allocations/sessions, evidence and the required scenario-first design method.
