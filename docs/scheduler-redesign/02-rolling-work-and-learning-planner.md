@@ -409,7 +409,7 @@ Do not collapse these output categories:
 
 ### 11.2 Phase 0 — Take a trustworthy snapshot
 
-Read authoritative sources for the requested scope and horizon. Record the time, time zone, source identities/versions, policy versions and freshness of each input.
+Read authoritative sources for the requested scope and horizon. Record the time, the Scheduler's selected IANA time zone, source identities/versions, policy versions and freshness of each input. Interpret date-only deadlines and local planning days in that selected time zone; do not let the browser/device time zone silently move a due date.
 
 Do not mix records from different snapshots as though they were simultaneous. If a source cannot be read, mark it unavailable; do not interpret its missing records as an empty workload. If a material source change is detected while the plan is being built, refresh the affected inputs and decisions before offering the plan; do not persist a decision as current when it is already based on stale facts.
 
