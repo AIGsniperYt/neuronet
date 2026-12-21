@@ -706,7 +706,7 @@ BUILD_PLAN(context):
         selection = learner_choice_required(frontier)
 
     if selection is a learner choice not yet supplied:
-        decision = record_choice_required_revision(frontier, reasons, uncertainties)
+        decision = record_choice_required_revision(frontier, predicted_outcomes_for_each_path, reasons, uncertainties)
         persist_revision_idempotently(decision)
         return persisted_choice_request, all_unresolved_work
 
@@ -722,7 +722,7 @@ BUILD_PLAN(context):
         blocked,
         unestimated,
         unplaced,
-        alternatives,
+        alternatives_and_predicted_outcomes,
         evidence,
         policy_versions
     )
