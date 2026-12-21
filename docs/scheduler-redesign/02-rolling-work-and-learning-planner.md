@@ -685,6 +685,7 @@ BUILD_PLAN(context):
             supported_consequence,
             learner_importance,
             required_or_optional_status,
+            explicit_learner_trade_off_preferences_if_supplied,
             relevant_trajectory_evidence,
             unknowns_and_conflicts
         )
@@ -692,6 +693,7 @@ BUILD_PLAN(context):
     candidates = actions with a valid next step and no unresolved prerequisite blocker
     # Lack of a time slot does not remove a candidate; it may be selected but unplaced.
     frontier = candidates not dominated by another candidate under the partial-order rule
+    frontier = apply_only_explicit_learner_preference_ordering(frontier)
 
     if frontier is empty:
         selection = none
