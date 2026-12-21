@@ -23,6 +23,8 @@ The proposed method is a **rolling, bounded-work planner with learner choice**:
 
 The planner should show today's useful work list, not a rigid queue. It may highlight a suggested start, but the learner chooses among feasible ordinary options. Refresh the remaining list after meaningful new evidence rather than treating a morning plan as immutable.
 
+> **Scope boundary:** this candidate procedure specifies a daily protected-work list and learner-choice menu. It is not yet a complete whole-life allocator. It does not fully decide how weekly or multi-week goals receive time, how flexible reservations for projects or discretionary activities compete with schoolwork, or how a total allocation is divided across days before sessions are constructed. The [Stage 1 reality model](./04-reality-and-objective-model.md) now defines the missing objects. The priority and allocation stages must integrate them before this procedure can be treated as the final Scheduler algorithm.
+
 ## 2. What good studying and good time management look like
 
 A good study day is not necessarily a long day. It is a day in which the learner:
