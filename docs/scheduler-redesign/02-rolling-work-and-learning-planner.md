@@ -856,6 +856,19 @@ These are the remaining choices that materially shape the first usable baseline.
 | Capacity buffer | Use comparable, confirmed session outcomes and learner-confirmed work/effort evidence as a cautious guide, not a fixed universal percentage. Aggregate Timer history is context only, not proof of productive capacity. Plan below demonstrated sustainable capacity when uncertainty or recent volatility is high; increase only after sustained evidence. Keep availability as a hard ceiling and preserve an explicit unplanned margin. | Capacity is individual and changes with context. A fixed percentage would imply evidence we do not have. | Strong bursts must not cause overplanning; weak weeks must not permanently depress capacity; unobserved time must not count as zero effort. |
 | Shared learning signals | Keep source-native evidence and explanations. The planner receives only decision-relevant outputs from Memory, Exam Questions and Topics, each labelled as forecast, observed result, learner report or activity evidence. No universal learning score in the first version. | A forecast, a marked answer and a revision event do not measure the same thing. Source tools own educational diagnosis; the Scheduler coordinates their outputs. | Missing, stale, incomparable and conflicting evidence must remain visible and must not be flattened into false certainty. |
 
+
+### Parameters that require measurement, not more conceptual expansion
+
+The decision structure is now explicit. Some numerical values cannot be defended from theory alone and should be treated as implementation parameters to test, not reasons to keep expanding the design:
+
+- **Unplanned reserve:** start from an explicit learner-controlled setting or a clearly labelled conservative default. Adjust cautiously from actual overruns and interruptions; do not impose a universal percentage.
+- **Sustainable-capacity estimate:** use comparable, confirmed session outcomes and learner-confirmed work evidence. Do not use unattributed Timer totals as productive capacity. If there is not enough history to support an estimate, omit this cap and rely on declared availability, any learner-set daily time ceiling and the explicit reserve.
+- **Estimate-error allowance:** derive it only from comparable estimated-versus-confirmed work. If there is insufficient history, do not invent a confidence interval; mark the feasibility result provisional and keep the reserve visible.
+- **Persistent-trend threshold:** require repeated, comparable evidence. One poor result, one missed session or one unusually strong week is not enough to declare a trend.
+- **Default session boundary:** use a modest fallback only when the learner has not chosen a focus length and the work does not imply a better boundary. It remains subordinate to the content target.
+- **Learning urgency:** each learning source must define what its due/urgency signal means. If it cannot establish that missing this opportunity crosses a material threshold, the Scheduler must not label it critical.
+
+The first implementation should expose these assumptions, compare the simplest estimator against a transparent baseline and collect evidence. It should not delay implementation approval while trying to discover universal constants that do not exist. Reopen the conceptual model only if a measured result or concrete scenario shows that one of its rules is wrong or incomplete.
 ### Proposed first-version operating rule
 
 The Scheduler should make one useful next action easy to start, preserve a short provisional view of what may follow, and keep the wider unresolved workload visible. It should choose a meaningful work target, estimate a realistic boundary, and stop when that target is achieved or the learner chooses to stop. The timer may inform duration evidence; it must never define whether the work was successful.
