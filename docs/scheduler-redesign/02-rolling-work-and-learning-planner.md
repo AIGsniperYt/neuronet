@@ -595,6 +595,8 @@ The menu should normally include different effort profiles where the work genuin
 
 These are menu roles, not fixed quotas. Do not manufacture one of each if the learner has no suitable candidate. Do not disguise the same task as several options just to fill the menu. A task may appear in more than one effort profile only when it has genuinely different meaningful work-piece boundaries.
 
+Keep the two views distinct: the **daily list** is the complete set of obligations and useful work relevant to today; the **choice menu** is a set of alternative ways to spend the next available work period. Menu options are not additive appointments and must not be read as a promise that the learner should complete every option. After one is chosen and attempted, refresh the menu while keeping the full daily list visible.
+
 A choice menu is not a promise that every option can be completed today. Each option may be feasible on its own while competing with another for the same limited time. For each option, calculate whether it can coexist with the protected work and the other relevant choices. Label an option as an ordinary choice only when it leaves the protected boundaries feasible. If choosing it would displace protected work, show it as an explicit trade-off/override path and state what becomes infeasible before the learner confirms.
 
 For each option, show:
