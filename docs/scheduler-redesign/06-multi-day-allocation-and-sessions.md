@@ -548,7 +548,7 @@ This scenario tests a central purpose of artificial target dates: complete suita
 
 ### 15.1 Starting facts
 
-Five days (Monday–Friday) each contain 120 minutes of usable discretionary work capacity. This is capacity **after** fixed events, immovable commitments and essential recovery have been removed. A 60-minute meeting on Tuesday is therefore already excluded; it must not be subtracted again. The learner has also reserved 60 minutes for a personal project on Thursday. That reservation is firm and is included in the 120-minute Thursday budget; it cannot be silently displaced.
+Five days (Monday–Friday) each have a supported maximum of 120 minutes of planned work. For this hypothetical test, assume this is a realistic daily ceiling after fixed events, immovable commitments and essential recovery have been accounted for; it is not a claim that every free minute is productive. A 60-minute meeting on Tuesday is already excluded from the 120-minute budget and must not be subtracted again. The learner has also reserved 60 minutes for a personal project on Thursday. That reservation is firm and is included in Thursday's 120-minute budget; it cannot be silently displaced.
 
 | Work or commitment | Remaining amount | Boundary / meaning |
 |---|---:|---|
@@ -564,9 +564,9 @@ Total planned work and reservation demand is 315 minutes against 600 minutes of 
 
 | Day | Allocation | Used | Unallocated capacity |
 |---|---|---:|---:|
-| Monday | Assignment 60 + consolidation 45 | 105 | 15 |
-| Tuesday | Assignment 60 + reading 60 | 120 | 0 |
-| Wednesday | Reading 30 | 30 | 90 |
+| Monday | Assignment 75 + consolidation 45 | 120 | 0 |
+| Tuesday | Assignment 45 + reading 45 | 90 | 30 |
+| Wednesday | Reading 45 | 45 | 75 |
 | Thursday | Personal project 60 | 60 | 60 |
 | Friday | No required work | 0 | 120 |
 
@@ -577,7 +577,7 @@ Results before disruption:
 - The firm project reservation is preserved.
 - Thursday and Friday retain substantial capacity; it is not silently converted into more mandatory work.
 
-Now apply the 60-minute Wednesday disruption. Wednesday's capacity falls from 120 to 60 minutes. The planned reading takes 30 minutes, so it still fits. The assignment is already complete, consolidation is complete, and the project reservation is untouched. The disruption consumes 60 minutes of spare capacity; it does not trigger a cascade or threaten the Friday deadline.
+Now apply the 60-minute Wednesday disruption. Wednesday's capacity falls from 120 to 60 minutes. The planned reading takes 45 minutes, so it still fits within the 60 minutes that remain. The assignment is already complete, consolidation is complete, and the project reservation is untouched. The disruption consumes 60 minutes of spare capacity; it does not trigger a cascade or threaten the Friday deadline.
 
 ### 15.3 Allocation B — defer the assignment because it still appears feasible
 
@@ -587,7 +587,7 @@ Now apply the 60-minute Wednesday disruption. Wednesday's capacity falls from 12
 | Tuesday | Assignment 30 + reading 30 | 60 | 60 |
 | Wednesday | Assignment 30 + reading 30 | 60 | 60 |
 | Thursday | Assignment 30 + reading 30 + personal project 60 | 120 | 0 |
-| Friday | Assignment 30 | 30 | 90 |
+| Friday | No required work | 0 | 120 |
 
 Without disruption, the assignment finishes Thursday: the official deadline is met, but the artificial target is missed and the Thursday plan is full.
 
@@ -595,7 +595,7 @@ Apply the same 60-minute Wednesday disruption. The Wednesday assignment and read
 - preserve the firm project and move the displaced work into Friday, leaving the assignment with no remaining deadline margin; or
 - ask whether the learner is willing to renegotiate the project reservation, showing exactly what is gained and lost.
 
-The first option can still meet Friday on the stated numbers, but it uses Friday as recovery capacity and leaves only 30 minutes of unallocated capacity after the displaced work is absorbed. That is materially less protection against a further interruption or an underestimated task. The second option requires the learner's agreement. Neither is as robust as Allocation A.
+The first option can still meet Friday on the stated numbers, but it uses 60 minutes of Friday as recovery capacity. A further 60-minute disruption on Friday would then endanger the work; the original target margin has disappeared. Allocation A, by contrast, has already completed the assignment and reading before that disruption. The second option requires the learner's agreement. Neither is as robust as Allocation A.
 
 ### 15.4 What the comparison proves
 
