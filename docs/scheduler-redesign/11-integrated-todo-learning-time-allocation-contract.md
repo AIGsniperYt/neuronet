@@ -1,0 +1,626 @@
+# Integrated Scheduler–Todo–Learning Allocation Contract
+
+Status: **final integrated design candidate for learner review; no production implementation authorised by this document**
+Authority: this document closes the integration contract between Todo obligations, learning/topic coverage, whole-horizon allocation, and exact session placement. Read it together with `09-final-design-and-defence.md` and `10-practical-next-action-and-deferral-policy.md`. Where this document gives more specific integration rules, it governs those interfaces. It is intended to be the final design handoff, not a new invitation to expand scope.
+
+## 1. The product in one sentence
+
+NeuroNet takes every real obligation and learning need, determines what meaningful progress is required and by when, shares the learner's genuinely usable time across all of it, selects the best work for each opportunity, constructs short suitable sessions inside actual time windows, and continuously replans from real outcomes.
+
+The learner should not have to operate separate Todo, revision, topic-coverage and calendar planners. They should be able to capture a task, receive learning content from the learning system, declare when they are unavailable, and then see a coherent answer to:
+
+- What matters across the coming days and weeks?
+- What should I do in the next suitable opportunity?
+- What is a sensible amount to attempt?
+- When should I start longer work?
+- Which topics need attention to maintain coverage and retrieval?
+- Does the work genuinely fit the time available?
+- If it does not fit, what exactly must change?
+
+The system must be useful in ordinary manageable life. It must not claim impossible certainty, but it must not use edge cases as an excuse to avoid making a good practical recommendation.
+
+## 2. The unified architecture
+
+There is one allocator and one capacity ledger. Todo, learning, exams and commitments are source adapters, not independent schedulers.
+
+```
+Source records
+  ├─ Todo tasks and recurring commitments
+  ├─ Learning targets, topic records and retrieval evidence
+  ├─ Exam/question practice and marked outcomes
+  ├─ Goals/projects/milestones
+  └─ Availability, reservations and learner preferences
+          ↓
+1. Reconcile identity, authority, progress and remaining demand
+          ↓
+2. Build meaningful work units and topic-level learning demand
+          ↓
+3. Build dated availability + sustainable capacity ledger
+          ↓
+4. Test cumulative feasibility and latest safe starts
+          ↓
+5. Allocate work across days and topic coverage windows
+          ↓
+6. Select today's next useful action from that same allocation
+          ↓
+7. Pack allocations into real, short, suitable clock-time sessions
+          ↓
+8. Record actual progress, update estimates and replan
+```
+
+A task is never counted once as a Todo and again as a Scheduler obligation. A learning target is never counted once as a topic requirement and again as an independent review obligation. A session is an allocation of existing demand, not new demand. The same minutes cannot be sold to two tasks.
+
+## 3. Canonical obligation model and Todo integration
+
+### 3.1 Todo remains the source of truth
+
+Todo owns task identity, title, notes, user-entered deadline, importance, completion state, recurrence and learner edits. Scheduler reads a projection and returns allocations/recommendations. It does not silently rewrite a Todo's due date, importance, recurrence or completion status.
+
+Every Todo task maps to exactly one canonical obligation while outstanding. Its canonical identity is `(source, sourceId)`. Repeated projections update that obligation; they do not create another copy.
+
+A Todo task is schedulable only to the degree its data supports. Missing duration is **unknown**, not zero. A date-only due date is a deadline boundary, not an appointment. An ordinary low-stakes reminder may remain an unscheduled Todo and should not be forced into the allocator.
+
+### 3.2 Required Todo-to-obligation projection
+
+| Field | Meaning | Rule |
+|---|---|---|
+| `sourceId` | Stable Todo task ID | Required; never derive identity from title |
+| `title` / `notes` | Learner-authored task description | Preserve source text |
+| `status` | Open, in progress, blocked, done, cancelled | Source-owned |
+| `dueAt` / `dueDate` | Exact or date-only external boundary | Preserve precision and timezone; do not invent time |
+| `targetAt` | Optional learner target | Never report as external deadline |
+| `importance` | Learner-declared importance | Unknown remains unknown |
+| `estimatedRemaining` | Learner or system estimate of work remaining | Unknown is explicit |
+| `estimateRange` | Lower/central/upper plausible effort | Preserve uncertainty |
+| `workType` | Focused, light retrieval, admin, practical, etc. | Controls window suitability |
+| `minimumChunk` | Smallest meaningful session | Must be learner/source validated |
+| `divisibility` | Divisible at named boundaries or indivisible | Never split merely to fill a gap |
+| `continuity` | Maximum interruption / contiguous requirement | Enforce in placement |
+| `prerequisites` | Actual blocking dependencies | Generic associations are not dependencies |
+| `completionRule` | What counts as done | A timer ending is not completion |
+| `progress` | Completed units / remaining units | Partial work updates the same task |
+| `provenance` | Learner, source, estimate model, timestamp | Every derived fact is explainable |
+
+The first implementation may expose a small set of optional Todo fields: estimated duration, minimum session/chunk, work type, and a structured next step. Existing tasks without them continue to work; they are simply less precisely schedulable.
+
+### 3.3 What to do with an unestimated Todo
+
+The allocator must not pretend every Todo can be scheduled. Use this decision:
+
+1. If the task is a simple reminder or has no meaningful time consequence, keep it visible in Todo without consuming timed capacity.
+2. If a deadline or dependency makes the task material, but duration is unknown, create a short scoping/estimate action when that action can be done meaningfully.
+3. If the learner supplies an estimate, use it as a learner estimate, not established truth.
+4. If comparable history exists, create a separate Scheduler prediction and uncertainty range.
+5. If uncertainty could change whether the deadline is feasible, mark feasibility conditional and request the smallest missing fact.
+6. If uncertainty cannot change the choice, schedule conservatively and disclose it.
+
+A task can therefore be present in the workload ledger without being assigned a fabricated number of minutes.
+
+### 3.4 Recurring commitments
+
+A recurrence rule generates dated occurrences. It does not by itself generate a fixed clock-time block.
+
+- If the source contains exact start/end times, project a fixed interval.
+- If it contains a duration but no time, project a dated workload obligation, not an appointment.
+- If it contains neither, preserve the occurrence as an unscheduled responsibility until the learner supplies the missing detail or it is irrelevant to allocation.
+- Completed/skipped occurrences follow Todo's source rules; do not backfill old occurrences as new overdue work.
+- A commitment's occurrence ID is stable across replans.
+
+The current source adapter explicitly projects Todo durations as null and recurring commitment time/duration as null. This contract therefore identifies required source work; it does not claim the current adapter already supplies it.
+
+## 4. Learning demand: topic coverage and retrieval are related but distinct
+
+The learning system owns learning evidence and retrieval rules. Scheduler owns the distribution of available time. Topic coverage is the bridge between them.
+
+For each subject, maintain a topic map containing the learner's required curriculum/content scope and the source-owned learning state for each topic. A topic may have:
+- not yet encountered / newly taught;
+- captured but not yet understood;
+- understanding or reconstruction in progress;
+- retrieval due / retrieval window open;
+- secure enough for maintenance;
+- weak or recently failed;
+- awaiting application / exam practice;
+- excluded or not currently in scope.
+
+These are not universal mastery labels. They are projections of source evidence and should retain the underlying evidence. The Scheduler must not infer mastery from elapsed time, number of sessions, or a task being ticked off.
+
+### 4.1 Topic work units
+
+Topic-level work is created only when a source or learner defines a real learning action. Examples:
+- reconstruct a just-taught concept from memory;
+- answer a bounded set of retrieval prompts;
+- diagnose and repair a specific misconception;
+- complete and mark a set of exam questions;
+- revisit only failed retrieval items;
+- explain/apply a concept in a new context.
+
+Each unit has a clear completion rule and source link. A session may advance several related topic items only if the source records the progress separately and no learning evidence is double-counted.
+
+### 4.2 Coverage is a time-distribution constraint, not a quota
+
+The aim is not to touch every topic every day. The aim is to prevent important topics from disappearing from the plan while urgent homework consumes all capacity.
+
+For topic (i), let:
+- (D_i) = next source-recommended retrieval boundary or useful learning window;
+- (L_i) = latest safe start for the next meaningful retrieval action;
+- (R_i) = remaining meaningful retrieval/application work currently justified by evidence;
+- (S_i) = source-provided consequence of delaying beyond its preferred window;
+- (E_i) = evidence state (recent success, partial success, failure, uncertainty);
+- (P_i) = learner-endorsed scope/priority.
+
+The scheduler must not invent (D_i) or (S_i). They come from the learning source. Where only a due point exists and no expiry/consequence is provided, the item remains due/visible but is not treated as an irreversible deadline.
+
+For every topic, test whether postponing its next action to the next suitable opportunity changes:
+- source-owned retrieval outcome;
+- the chance of maintaining coverage across the horizon;
+- a milestone or exam preparation target;
+- a future bottleneck or the feasibility of the remaining topic set.
+
+If postponement changes none of these materially, the topic is flexible. If postponement removes the last useful opportunity or causes several topics to cluster into the same future window, it becomes an earlier allocation candidate.
+
+### 4.3 Coverage balance without a black-box topic score
+
+Do not use a single weighted score such as `urgency + weakness + importance + recency`. Those quantities have different meanings and source authority.
+
+Use this explicit ordering:
+
+1. **Source-critical retrieval:** a source-owned expiry or stated high-consequence learning window is protected according to its own rule.
+2. **Failed/weak evidence repair:** if a retrieval result identifies a gap, schedule the smallest useful repair and retest according to the learning source.
+3. **Newly taught content:** capture/reconstruct newly taught material while it is still a live learning obligation, without assuming every new topic needs the same duration.
+4. **Latest-safe-start coverage:** select topics whose next meaningful action must begin now to avoid a future cluster or missed milestone.
+5. **Maintenance:** schedule topics whose maintenance window is approaching, but only at the amount the source recommends.
+6. **Flexible enrichment/application:** use remaining suitable capacity where it advances an endorsed goal and does not displace a more consequential obligation.
+
+Within one class, compare like with like: same source consequence, same boundary type, or same goal. If two topics have incomparable consequences and neither learner preference nor source rule resolves them, preserve the alternatives rather than manufacturing a universal ranking.
+
+### 4.4 Coverage across a rolling horizon
+
+For every planning horizon, produce a coverage ledger:
+
+| Topic | Last meaningful evidence | Next source window | Latest safe start | Planned action | Status |
+|---|---|---|---|---|---|
+| Topic A | Retrieval success/failure and date | Source-owned | Calculated from suitable opportunities | Specific unit/session | Protected / planned / flexible / blocked |
+| Topic B | New lesson captured | Source-owned or unknown | Calculated if meaningful | Reconstruct / retrieve | Planned / due / unknown |
+| Topic C | Application evidence | Milestone-owned | Calculated | Exam question / application | Planned / flexible |
+
+Coverage is assessed by **whether justified actions are placed before their relevant boundaries**, not by equal minutes per topic or a percentage of topics touched.
+
+At each horizon boundary:
+- no source-critical item may disappear silently;
+- weak topics must remain visible until the learning source records adequate evidence;
+- secure topics may move to maintenance at the source's direction;
+- newly taught content must be captured as a learning obligation if the learner/source says it is in scope;
+- optional topics may remain unallocated when capacity is better used elsewhere;
+- unallocated does not mean forgotten; it must have a reason and a re-entry condition.
+
+The scheduler should avoid both extremes: repeatedly drilling the same weak topic while neglecting the rest of the syllabus, and shallowly touching every topic without enough retrieval to produce evidence.
+
+### 4.5 Interleaving and switching
+
+Interleaving is useful only when it serves learning and the session context supports it. It is not a command to switch subjects every few minutes.
+
+- Keep one coherent activity within a focus session unless the learner/source explicitly defines a mixed set.
+- Across sessions, avoid repeatedly allocating all available time to one subject when other in-scope topics have earlier learning boundaries or latest-safe-start risks.
+- Prefer a different subject/topic after a natural session boundary when alternatives are materially equivalent and switching has low cost.
+- Do not break a deep task into fragments solely to achieve visual variety.
+- A topic can receive multiple short sessions across the week when those sessions correspond to meaningful retrieval/reconstruction events, not arbitrary slices.
+
+## 5. Shared time ledger and capacity mathematics
+
+### 5.1 Time is modelled at two resolutions
+
+Use:
+- **day-level buckets** for whole-horizon demand, pace and capacity;
+- **exact intervals** for near-term placement where confirmed clock-time data exists.
+
+Do not fabricate minute-level availability weeks ahead. Distant capacity may be estimated as a day-level envelope only when the learner has declared a stable routine or enough evidence supports it. Unknown days remain unknown.
+
+Every interval is assigned exactly one effective state after reconciliation:
+- fixed/unavailable;
+- protected recovery/personal;
+- confirmed suitable active window;
+- tentative possible window;
+- reserved;
+- unknown.
+
+Declared facts override inferred routine. Overlapping intervals are merged/reconciled, never counted twice.
+
+### 5.2 Capacity calculation
+
+For date (d) and work category (c):
+
+[
+U_{d,c} = sum_{w in W_{d,c}} max(0, |w| - B_w - T_w)
+]
+
+where:
+- (W_{d,c}) are confirmed active windows suitable for category (c);
+- (B_w) is required break time within the window;
+- (T_w) is transition/setup time that genuinely consumes the opportunity.
+
+Then:
+
+[
+C_{d,c} = min(U_{d,c}, M_{d,c}, H_{d,c})
+]
+
+where:
+- (M_{d,c}) is the learner-declared maximum, if one exists;
+- (H_{d,c}) is the evidence-backed sustainable envelope, if one exists.
+
+If either bound is unknown, do not silently replace it with infinity and claim full capacity is safe. The plan is conditional or provisional until the learner accepts a reasonable cap. A declared target is not a maximum.
+
+Daily, category and horizon caps all apply. The same interval cannot contribute its full duration to multiple categories simultaneously. If a window is suitable for several work types, its minutes are a shared resource assigned once.
+
+Keep these quantities separate in the UI and audit:
+- gross free time;
+- confirmed suitable time;
+- sustainable capacity;
+- allocated focused work;
+- breaks/transitions;
+- unallocated time.
+
+Unallocated time is a legitimate result. The scheduler is not rewarded for filling it.
+
+### 5.3 Cumulative feasibility
+
+For every deadline/milestone boundary (t), calculate shared suitable capacity before (t), after earlier allocations and constraints:
+
+[
+Slack(t) = Capacity_{le t}^{suitable} - Demand_{le t}^{required}
+]
+
+This is a diagnostic, not a proof by itself. A positive total can still be infeasible if a task needs a contiguous interval, a work-type-specific window, a prerequisite, or a particular ordering. Exact candidate validation must enforce those constraints.
+
+- (Slack < 0): known shortfall under the current assumptions.
+- (Slack = 0): fragile; no room for estimation error or disruption.
+- (Slack > 0): conditionally feasible only if interval, work type, estimate and source facts also fit.
+- unknown demand/capacity: conditional or unresolved, never silently feasible.
+
+Count uncertainty once. Do not add the same safety margin to every task and again subtract it from capacity.
+
+### 5.4 Latest safe start
+
+For each meaningful unit (u), find the latest date/window (l_u) at which starting it still leaves a valid allocation for:
+- the remaining units of that obligation;
+- all other material obligations;
+- source-owned learning windows;
+- daily and horizon capacity;
+- continuity and prerequisites.
+
+Operationally:
+
+[
+l_u = max{t : 	ext{a valid completion allocation exists when }u	ext{ starts no earlier than }t}
+]
+
+If no valid allocation exists even when started now, report infeasibility/unknown; do not call the latest safe start “today” as though that solves it.
+
+For a divisible long assignment, latest safe start is found over its meaningful milestone sequence, not just its total minutes. The first action should create real progress and unlock the next unit.
+
+## 6. Allocating the total workload across days
+
+### 6.1 What is being allocated
+
+The planner allocates work units, not raw Todo records and not undifferentiated minutes. Each unit has:
+- remaining effort range;
+- minimum meaningful chunk;
+- work type;
+- eligible dates/windows;
+- deadline/learning/milestone boundary;
+- prerequisites and continuity;
+- completion evidence;
+- source identity.
+
+The total allocation includes:
+- external obligations and homework;
+- learning retrieval/reconstruction/application;
+- exam practice;
+- learner-endorsed goals/projects;
+- recurring responsibilities with real workload;
+- explicitly reserved learner activities.
+
+It excludes completed work, duplicates, irrelevant reminders and unknown time.
+
+### 6.2 Allocation decision hierarchy
+
+First reject every candidate violating hard constraints, source authority, consent, prerequisites, actual availability or sustainable capacity.
+
+Then compare complete-horizon candidates in this order:
+
+1. Avoid any external deadline miss that another valid candidate can avoid.
+2. Preserve source-owned learning outcomes using their stated semantics.
+3. Protect latest-safe-start work and milestone feasibility, including long tasks that must begin before their due date.
+4. Maintain a defensible spread of in-scope topic coverage over time; do not let optional easy work repeatedly crowd out due/weak/newly taught learning.
+5. Preserve sustainable workload, recovery and accepted reservations.
+6. Make useful progress toward learner-endorsed goals.
+7. Minimise unnecessary switching and churn.
+8. Leave time unallocated when no further work has a justified marginal benefit.
+
+This is lexicographic only where a higher rule has an objectively comparable consequence. If two obligations are genuinely incomparable, keep both non-dominated alternatives and ask only for that material value choice. Do not sum marks, minutes, importance, review delay and personal value into one score.
+
+### 6.3 Workload distribution
+
+The allocator must avoid:
+- back-loading all long work until it becomes fragile;
+- front-loading so aggressively that today's workload exceeds the learner's sustainable envelope;
+- spreading every task evenly when deadlines and learning windows differ;
+- always choosing the shortest task;
+- filling every gap with optional work;
+- allocating the same free capacity independently to multiple tasks.
+
+For each candidate, compare at least:
+- deadline-first baseline;
+- latest-safe-start baseline;
+- even-spread baseline;
+- current accepted plan;
+- candidate that preserves more future optionality.
+
+The chosen plan should be no worse on all material comparable outcomes and better on at least one, or be selected through an applicable learner preference / explicitly disclosed trade-off.
+
+## 7. Constructing small, high-quality sessions and exact time slots
+
+Allocation decides **what work belongs on a day**. Placement decides **where it fits on the clock**. Do not reverse the order: do not fill the calendar with slots and then force tasks into them.
+
+### 7.1 Preferred session length is personal evidence
+
+For each learner and work type, maintain:
+- preferred focus duration;
+- minimum useful duration;
+- maximum duration with reliable quality;
+- observed duration and completion outcomes;
+- uncertainty/sample size;
+- learner override.
+
+Use the learner's declared preference first. Otherwise infer only from repeated, comparable successful sessions. Do not assume a universal Pomodoro duration.
+
+A session length should be selected from the meaningful work unit and the learner's observed focus envelope. If a 50-minute task can be divided into two meaningful 20–30-minute units, prefer separate sessions when that improves concentration and leaves a natural stopping point. If the task requires uninterrupted continuity, preserve the required block even if it is longer than the usual preference, and make that exception explicit.
+
+### 7.2 Session construction
+
+For each day's allocated units:
+
+1. Sort confirmed suitable intervals by start time.
+2. Apply the current time boundary; never schedule in the past.
+3. Place protected/time-critical units in a window that preserves their deadline/source outcome.
+4. Pack compatible units into sessions without crossing fixed events or exceeding the focus envelope.
+5. Split only at validated meaningful boundaries.
+6. Add breaks and transitions to clock-time, not to study-effort totals.
+7. Keep a coherent task/topic inside a session unless a mixed retrieval set is itself the intended work unit.
+8. Leave unusable fragments empty; do not turn every leftover 5–10 minutes into a task.
+9. If only date-level availability is known, return a date-level allocation, not an invented start time.
+
+A session record must contain start/end (if known), work effort, break/transition time, work-unit IDs, completion condition, window source, placement reason and reservation state.
+
+### 7.3 Concentration and switching cost
+
+The system maximises useful concentration by avoiding unnecessary fragmentation, not by maximising the number of short sessions.
+
+For each candidate session, account for:
+- setup/context-switch cost;
+- whether the task can be resumed easily;
+- the minimum useful chunk;
+- the learner's observed focus duration;
+- the consequence of interruption;
+- whether a natural break is available.
+
+If two tasks can fit a window, do not split one coherent focus block merely to alternate subjects. Prefer a clean stopping point. Break length and transition time are visible clock costs and configurable, not forced lockouts.
+
+### 7.4 Multiple windows and indivisible tasks
+
+A 40-minute indivisible task cannot be placed into two 25-minute windows. A divisible task may use both only if its source/learner-defined work boundaries permit the split and each piece meets the minimum chunk.
+
+Placement must never:
+- overlap sessions;
+- exceed a window;
+- cross a fixed commitment;
+- use unknown availability;
+- double-count break time;
+- claim an allocation is placed when it only exists at day level.
+
+## 8. Choosing today's topic/task and next action
+
+Today's recommendation is derived from the same whole-horizon allocation. It is not a second independent priority list.
+
+For each currently available opportunity:
+1. List only actions whose prerequisites are satisfied and whose next step is clear.
+2. Confirm each action fits the current opportunity and learner focus envelope.
+3. Compare doing it now against its next suitable opportunity.
+4. Identify material consequences of postponement: hard deadline, source window, latest safe start, topic coverage cluster, lost unique window, or future capacity bottleneck.
+5. Select the action that protects the most consequential valid outcome without violating the hierarchy above.
+6. If several are materially equivalent, offer a small choice set (normally up to three mutually exclusive actions) and state the reason each is useful.
+7. If no action is justified, recommend no scheduled work. Do not manufacture a session.
+
+The first recommendation should state:
+- the specific topic/task and work unit;
+- why now is a good opportunity;
+- the amount to attempt;
+- what completed progress looks like;
+- what follows next;
+- what would change the recommendation.
+
+A small action must be substantive: “write the thesis and three paragraph headings” is valid; “work on essay for 10 minutes” is not, unless 10 minutes itself produces a defined outcome.
+
+## 9. Replanning and feedback
+
+Replan when a material source fact changes: completion/progress, retrieval result, deadline, estimate, availability, commitment, learner correction, accepted reservation, or a real disruption. Do not replan on irrelevant UI activity.
+
+### 9.1 Actual work and remaining effort
+
+At session end, distinguish:
+- completed work units;
+- partial progress with evidence;
+- attempted but not completed work;
+- elapsed duration;
+- learner-reported remaining effort;
+- updated Scheduler prediction.
+
+Never mark work complete because its timer ended. Never subtract elapsed minutes from estimated remaining effort mechanically. If an essay section is half drafted, record that progress and estimate the remaining section; do not create a duplicate task.
+
+### 9.2 Learning feedback
+
+A planned retrieval is not a successful retrieval. The learning source records the result and determines the next review window. Scheduler then updates the topic coverage ledger and reallocates future opportunities.
+
+If retrieval fails:
+- preserve the failed evidence;
+- schedule a meaningful repair action;
+- retest according to source rules;
+- do not simply increase all future revision time.
+
+If retrieval succeeds:
+- use the source's updated review rule;
+- do not keep drilling the same topic merely because it is familiar to the scheduler;
+- allow capacity to move to other topics or obligations.
+
+### 9.3 Todo feedback
+
+A task may be completed, partially completed, blocked, cancelled or deliberately deferred. Only source-valid completion updates Todo state. A deferral preserves the same obligation and remaining demand. If a task is repeatedly deferred despite valid opportunities, use the non-accusatory interpretation policy in document 10. The system may ask whether the next step is unclear or starting is difficult; it must not infer motive or nag.
+
+### 9.4 Personal calibration
+
+Update duration/focus/capacity estimates only from repeated comparable evidence or explicit learner correction. Keep learner estimate, system prediction and actual duration separate. Adjust gradually and reversibly. A successful high-output day does not automatically raise the workload target. A difficult day does not permanently lower expected capacity.
+
+## 10. Ordinary and infeasible operating modes
+
+### Normal mode
+A useful valid allocation exists. Give the learner a practical plan and a next action. Do not overwhelm them with the entire search frontier.
+
+### Compromise mode
+A valid plan exists but a soft target, goal pace or soft reservation must be reduced. Explain the trade-off and recovery route. Do not call this impossible.
+
+### Distress / infeasibility mode
+No valid plan can satisfy all material hard requirements under current assumptions. State:
+- the exact obligations in conflict;
+- the dated suitable capacity available;
+- the demand and shortfall;
+- whether the cause is time, work type, contiguity, missing estimate, prerequisite, or authority;
+- the smallest credible repairs.
+
+Ask the learner to choose among authorised repairs: reduce scope, drop/defer an obligation, negotiate an external deadline, or explicitly change a movable reservation. Never silently choose what the learner should abandon. Do not schedule imaginary time.
+
+If the search budget is exhausted, say **search incomplete**, not infeasible. Preserve the existing plan if still valid; otherwise return only verified valid allocations and unresolved items. Approximation must never break hard constraints.
+
+## 11. Worked integrated example
+
+A student has:
+- Maths homework, 30 minutes, external deadline Tuesday;
+- Chemistry homework, 30 minutes, external deadline Wednesday;
+- History essay, 60 minutes in four meaningful 15-minute milestones, external deadline Friday;
+- Biology topic retrieval, 15 minutes in a light-review window Monday;
+- Physics topic retrieval, 15 minutes with a source-recommended window Wednesday;
+- optional coding goal, 30 minutes, no deadline.
+
+Confirmed focused capacity:
+- Monday 45 minutes;
+- Tuesday 45 minutes;
+- Wednesday 30 minutes;
+- Thursday 30 minutes.
+
+Separate light capacity:
+- Monday 15 minutes;
+- Wednesday 15 minutes.
+
+Required focused work is 120 minutes against 150 minutes of confirmed focused capacity. The remaining 30 minutes is unallocated; it is not automatically assigned to coding. Light retrieval has separate suitable capacity and is not falsely charged to focused capacity.
+
+A sensible whole-horizon allocation:
+- Monday: Maths 30 + History outline 15; Biology retrieval 15 light.
+- Tuesday: Chemistry 30 + History thesis/structure 15.
+- Wednesday: History introduction 15; Physics retrieval 15 light.
+- Thursday: History body paragraph 15.
+- Remaining focused capacity stays unallocated.
+
+Why this is defensible:
+- Maths and Chemistry meet external deadlines.
+- History starts early enough to create resilience and avoid a late bottleneck.
+- Biology and Physics retain their source-owned learning windows.
+- No topic is counted twice; retrieval has its own source-owned work unit.
+- No optional coding is forced into the remaining 30 minutes.
+- Every session is a meaningful unit; exact clock times are assigned only if actual windows are known.
+- If Wednesday is lost, the planner replays the remaining state. It does not assume planned work was completed; it reports the real shortfall or recovers only if Thursday capacity permits.
+
+If the learner has only 25-minute windows, a 30-minute indivisible unit cannot be placed. The scheduler may split it only if the work is confirmed divisible into meaningful chunks. If the student has only 90 suitable focused minutes before the relevant deadlines, it must report the 30-minute shortfall and ask for an authorised repair.
+
+## 12. Required acceptance suite for the integrated system
+
+These are end-to-end requirements. Tests must run against the actual source projections and planner, not only a hand-built reduced model.
+
+| ID | Scenario | Required result |
+|---|---|---|
+| I-01 | Todo with no duration and no material deadline | Remains visible but does not consume invented minutes |
+| I-02 | Todo with hard deadline and unknown effort | Conditional feasibility; request smallest useful estimate/scope |
+| I-03 | Todo with partial completion | Same obligation updated; no duplicate demand |
+| I-04 | Todo date-only deadline | No invented appointment time |
+| I-05 | Recurring commitment with exact times | Dated fixed intervals, no double-counting |
+| I-06 | Recurring commitment without time/duration | Dated unscheduled responsibility, not fake block |
+| I-07 | Topic with source-critical learning window | Protected using source semantics |
+| I-08 | Topic due point without expiry | Visible and schedulable; not falsely hard |
+| I-09 | Failed retrieval | Repair/retest created by learning source; coverage ledger updated |
+| I-10 | Successful retrieval | Source's next window used; no unnecessary repeated drill |
+| I-11 | Multiple topics competing with homework | Shared capacity; source windows and deadlines respected |
+| I-12 | One subject repeatedly consumes all capacity | Other in-scope topics with earlier latest-safe-start remain visible and are allocated where justified |
+| I-13 | Long essay vs short optional Todo | Latest-safe-start test prevents easy-task bias |
+| I-14 | Several meaningful short windows | Divisible work may split; indivisible work may not |
+| I-15 | Learner focus preference | Sessions fit preference when meaningful; exceptions explained |
+| I-16 | Breaks/transitions | Counted in clock placement, not as completed study effort |
+| I-17 | Unknown future availability | No invented exact slots |
+| I-18 | Unexpected lost day | Replan from actual remaining work; no assumed completion |
+| I-19 | Genuine workload overload | Exact shortfall and authorised repair request |
+| I-20 | Search budget exhausted | Search-incomplete status; only verified valid plan retained |
+| I-21 | Repeated deferral of long task | Evidence-qualified neutral prompt; cooldown and refusal respected |
+| I-22 | Productive early starts | Specific acknowledgement; no automatic workload inflation |
+| I-23 | No useful work justified | No session generated; capacity remains unallocated |
+| I-24 | Existing valid plan and immaterial source change | No needless plan churn |
+
+### 12.1 Required comparison and proof
+
+For small generated instances, compare the production allocator's result against exhaustive enumeration of the same meaningful work units, time buckets and constraints. The oracle checks:
+- no hard-constraint violation;
+- no duplicated work or capacity;
+- no missed deadline where another valid candidate meets it;
+- correct source-window treatment;
+- correct topic coverage boundaries;
+- correct Pareto/non-dominance result for comparable outcomes.
+
+For realistic workloads, compare the bounded planner against the exact oracle where tractable and against explicit baselines (earliest deadline, latest safe start, even spread, static priority, maximum work). Report feasibility rate, avoidable deadline misses, source-window misses, coverage gaps, unnecessary switches, plan churn, shortfall accuracy, runtime and search truncation.
+
+Replay must be chronological and leakage-free. The policy cannot use future retrieval outcomes, future actual durations or future disruptions at an earlier decision point.
+
+A passing reduced integer-unit test is useful evidence, but it does not prove the full Todo/topic/session integration. The complete gate is source-to-session end-to-end evidence.
+
+## 13. Implementation boundary and handoff
+
+The production implementation should be delivered as one integrated vertical capability, not as separate competing schedulers:
+
+1. Extend source projections to expose supported Todo effort/work-structure fields and timed recurring occurrences without inventing missing values.
+2. Build a canonical obligation/work-unit model that preserves source identity and completion authority.
+3. Integrate learning-topic demand and source-owned retrieval windows into that same workload.
+4. Use one shared time/capacity ledger and whole-horizon allocation.
+5. Derive next action and topic coverage from the chosen allocation.
+6. Construct exact short sessions only inside confirmed suitable intervals.
+7. Persist provenance, actual progress, deferrals and replanning outcomes.
+8. Prove the end-to-end acceptance suite and realistic runtime bounds.
+
+Do not implement topic selection as a second independent priority queue. Do not implement Todo scheduling as a separate calendar. Do not build a minute-by-minute routine predictor before the declared availability and source facts work. Do not add more design layers unless a concrete failing case requires them.
+
+### Explicit limitations that remain honest
+
+- If a Todo has no estimate, the system cannot know its exact time demand.
+- If future availability is unknown, the system cannot promise a clock slot.
+- If learning source provides no expiry/consequence, Scheduler cannot invent one.
+- If the learner's sustainable capacity is unknown, full workload feasibility is conditional until a cap is supplied or accepted.
+- If the workload truly exceeds suitable capacity, no algorithm can make it fit without changing a constraint.
+- If search is bounded, the system can provide a valid good plan but cannot claim a global optimum unless verified.
+
+These are not design failures; pretending otherwise would be. The algorithm's job is to make the best supported decision, explain uncertainty, and ask only for the missing fact or authorised trade-off that genuinely matters.
+
+## 14. Closure rule
+
+This document, together with documents 09 and 10, is the complete intended design handoff for the first integrated whole-life Scheduler: Todo obligations, learning/topic coverage, total workload allocation, next-action choice, small session construction, time-slot placement, adaptation, disruption handling and honest infeasibility.
+
+Do not restart first-principles design or add another milestone ladder. Further design changes require one of:
+- a concrete counterexample that the contract cannot resolve;
+- a source fact or interface that the implementation cannot supply;
+- a failed acceptance test;
+- a measured performance or quality regression.
+
+Otherwise, implement the contract, test it end to end, and improve it from evidence.
