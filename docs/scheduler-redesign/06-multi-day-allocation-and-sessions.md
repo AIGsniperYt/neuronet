@@ -684,6 +684,8 @@ Allocation B can reach the same revised allocation from the same interruption. I
 
 If the assignment cannot be divided into the stated pieces, or if Tuesday's 120-minute load is not sustainable, this replan is invalid. The Scheduler must then construct another feasible option and report whether the artificial target is lost. It must not quietly assume divisibility or capacity.
 
+A more severe structural test removes the entire Monday window (120 minutes), not just 60. Both allocations can still be rebuilt: Tuesday assignment 75 + consolidation 45 = 120; Wednesday assignment 45 + reading 75 = 120; Thursday reading 15 + project 60 = 75. The assignment still finishes Wednesday, reading finishes Thursday, and Friday remains free. This result depends on Tuesday/Wednesday capacity being genuinely available and the work being divisible as assumed; it is not a guarantee for a week with additional shocks.
+
 ### 18.2 Midweek interruption: Wednesday loses 60 minutes
 
 This is the original comparison.
@@ -691,7 +693,7 @@ This is the original comparison.
 - Allocation A has completed the assignment and consolidation; its 45 minutes of Wednesday reading still fit in the remaining 60 minutes.
 - Allocation B loses 30 minutes of assignment and 30 minutes of reading. Keeping the firm Thursday project reservation means the displaced 60 minutes move to Friday.
 
-The official Friday deadline remains achievable in the stated case, but the artificial Wednesday target is missed. Friday now carries 60 minutes of recovery work rather than remaining entirely free.
+The official Friday deadline remains achievable in the stated case, but the artificial Wednesday target is missed. Friday now carries 60 minutes of recovery work rather than remaining entirely free. If the entire Wednesday window is lost instead of 60 minutes, A can move its 45-minute reading piece to Thursday's 60 minutes of non-project capacity and still finish before Friday. B loses its 60 minutes of assignment and reading; Thursday is already full, so the 60 minutes move to Friday. A further full-day Friday loss would then make B's recovery impossible while A has no remaining required work. The result is specific to the stated windows and the preserved Thursday project reservation.
 
 ### 18.3 Two separated interruptions: Wednesday and Friday each lose 60 minutes
 
