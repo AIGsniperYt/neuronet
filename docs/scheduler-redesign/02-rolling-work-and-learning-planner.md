@@ -491,7 +491,26 @@ The result is a set of actions that are feasible now, feasible later, blocked or
 
 This is the first decision pass. It asks: **what materially worsens if this action is not taken in the current opportunity?**
 
-For deadline-bound obligations, compare remaining work with realistic future opportunities before the deadline—not just calendar days. Use the current effort estimate, its confidence, actual availability and the sustainable workload envelope.
+For deadline-bound obligations, assess both each task and the **combined workload competing for the same future capacity**. A per-task check alone is unsafe: several tasks may each appear to fit before Friday while their combined effort does not.
+
+For every upcoming hard deadline (and every domain-supplied learning due point that has a meaningful time boundary), calculate a cumulative feasibility margin:
+
+`remaining_capacity_margin = usable_available_time_before_deadline - known_estimated_work_due_by_deadline`
+
+Where:
+- usable available time is the sum of real future windows before that date, after fixed events, existing reservations, the daily capacity ceiling and the explicit unplanned margin;
+- known estimated work is the remaining effort of all distinct obligations due by that date, including source-supplied learning work with a due point;
+- each underlying obligation is counted once, even if it has several planned work pieces or sessions.
+
+Interpret the result:
+- **Negative margin:** known work already exceeds the estimated capacity. The workload is infeasible as currently understood; the Scheduler must identify which obligations or assumptions need attention.
+- **Margin smaller than the required uncertainty/buffer allowance:** the plan is fragile; a modest overrun or interruption could make it fail.
+- **Margin comfortably above that allowance:** the known work appears feasible, subject to the estimates and availability remaining valid.
+- **Unknown effort or availability:** the cumulative result is uncertain, not safe. Do not omit the unknown obligation from the explanation or silently treat its effort as zero.
+
+The uncertainty/buffer allowance must come from the explicit unplanned margin and the reliability of comparable estimates; it must not be an invented universal percentage. A first version can use transparent minute totals and qualitative confidence labels. It does not need a probability model.
+
+This cumulative check is a feasibility warning, not the priority formula. It tells the Scheduler whether delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time. It does not by itself decide which obligation to do first.
 
 Classify deadline pressure as:
 - **At risk:** delaying this opportunity may leave too little realistic capacity to finish before the deadline.
@@ -502,7 +521,7 @@ Classify deadline pressure as:
 
 For learning work, obtain the domain's own urgency judgement and preserve its evidence basis. Examples include a Memory retrieval due according to its retention policy or Exam practice made timely by an approaching assessment. A Topic activity count alone is not a learning-urgency judgement.
 
-Then classify the **known cost of delay for this opportunity**:
+Then classify the **known cost of delay for this opportunity**, using both individual deadlines and the cumulative workload margin:
 1. **Critical to act now:** a known deadline risk or source-supported learning risk would materially worsen if the current viable opportunity is missed.
 2. **Time-sensitive:** there is a genuine near-term deadline or learning trigger, but some reasonable opportunity remains.
 3. **Flexible:** the work remains worthwhile, but waiting for another opportunity does not presently create material risk.
