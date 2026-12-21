@@ -31,6 +31,11 @@ The register is intentionally broader than any single algorithm stage. It must r
 - [ ] Understand task, goal, commitment, recurrence, reservation and fixed-event types according to their actual meaning. Do not use a recurring Todo as a workaround for a missing allocation model.
 - [ ] Offer a feasible plan, alternatives and explanations; do not pretend an impossible workload fits.
 - [ ] Minimise the learner's planning burden: make routine, well-supported allocation decisions automatically using their standing preferences; ask only when a material conflict cannot be resolved from the available evidence and preferences.
+- [ ] Infer likely engagement and planning-cycle boundaries from repeated, consented activity history (including common app login/start/stop patterns) where available; distinguish school days, weekends and holidays when supported by evidence.
+- [ ] Treat login/online activity as weak behavioural evidence only: it must not silently create availability, prove readiness to study, infer sleep, or count work as completed. Preserve confidence, freshness, sample size, correction and opt-out.
+- [ ] Decide when to prepare, activate and close a planning cycle using the learner's evidenced routine and useful planning lead time, rather than assuming midnight or the first login defines the day. Still account for the entire local day and overnight recovery.
+- [ ] Demonstrate the allocator against a genuinely substantial, mixed workload across multiple subjects and work types, recurring commitments, long-horizon goals and several deadlines—not only a handful of tasks or the final one or two study hours. Include ordinary days, the full week and a longer horizon where goals require it.
+- [ ] Show the total workload, total sustainable capacity, per-day and per-window constraints, and what remains unallocated or infeasible before choosing a plan. Do not use a small example to imply whole-life workload capability.
 
 ## B. Trade-offs: what to preserve, move, sacrifice and recover
 
