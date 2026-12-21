@@ -747,8 +747,14 @@ BUILD_TODAY_MENU(context):
     unplaced = actionable actions without a defensible opportunity; keep visible but do not present as startable now
     blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
 
-    ordinary_choices = select_up_to_three_genuinely_useful_options_with_different_effort_profiles
+    compatible_pool = placeable_today options that preserve protected boundaries
+    ordinary_choices = select_up_to_three_options:
+        prefer one genuinely useful option per available effort profile
+        within a profile, remove dominated candidates
+        apply explicit learner preference when it resolves the choice
+        if still incomparable, choose a display representative without claiming superiority
     menu = today_protected actions that are actionable/placeable plus ordinary_choices
+    keep all unfeatured worthwhile actions in the complete daily list
     for option in menu:
         option.protected_compatibility = check_whether_choice_preserves_protected_boundaries
         label_conflicting_options_as_explicit_override_paths
