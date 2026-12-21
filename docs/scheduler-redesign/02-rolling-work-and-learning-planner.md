@@ -745,7 +745,7 @@ BUILD_TODAY_MENU(context):
     unplaced = actionable actions without a defensible opportunity; keep visible but do not present as startable now
     blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
 
-    menu = today's protected actions that are actionable/placeable plus a small varied set from
+    menu = today_protected actions that are actionable/placeable plus a small varied set from
            remaining worthwhile placeable actions
     for option in menu:
         option.protected_compatibility = check_whether_choice_preserves_protected_boundaries
@@ -767,7 +767,10 @@ BUILD_TODAY_MENU(context):
         suggested_start = none
         show_the_conflict_and_ask_the_learner_to_choose
     else if ordinary_feasible_options_remain:
-        suggested_start = learner_preferred_or_lowest_friction_option
+        suggested_start = learner_preferred_option_if_known
+                          OR best_fit_to_current_window_and_work_continuity_if_clearly_better
+        if no_option_has_a_defensible_advantage:
+            suggested_start = none
     else:
         suggested_start = none
 
@@ -780,6 +783,7 @@ BUILD_TODAY_MENU(context):
 
     decision = record(
         protected_set_and_boundaries,
+        complete_today_list,
         menu_and_effort_profiles,
         suggested_start_and_reason,
         alternatives_and_predicted_outcomes,
@@ -788,7 +792,7 @@ BUILD_TODAY_MENU(context):
         source_and_policy_versions
     )
     persist_revision_idempotently(decision)
-    return today's_menu, protected_risks, optional_suggested_start, message, acknowledgement
+    return complete_today_list, choice_menu, protected_risks, optional_suggested_start, message, acknowledgement
 
 
 HANDLE_LEARNER_CHOICE(choice):
