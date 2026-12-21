@@ -448,6 +448,8 @@ An obligation is not automatically a session. Derive the smallest action that wo
 
 Do not invent detailed subtasks and treat them as verified facts. The action must link to the obligation it advances and have a clear completion or stopping condition.
 
+Estimate the **remaining effort of the whole obligation** separately from the effort of this next action. Deadline risk depends on the whole amount of work still outstanding; today's session estimate is not a substitute. Use source-defined remaining units or a learner-confirmed estimate where available. If the total is unknown, preserve it as unknown and do not claim the deadline is safe.
+
 For learning work, the source domain chooses the educational action and defines what evidence means. The Scheduler may choose when to attempt it and how much to include; it must not invent a Memory grade, Exam mark or Topic mastery judgement.
 
 ### 11.5 Phase 3 — Establish feasibility before ranking
@@ -477,6 +479,12 @@ Build the real planning envelope before comparing preferences.
 - With insufficient history, use the learner's explicit workload choice and a conservative unplanned margin; label the capacity assumption provisional.
 - Never count unobserved time as productive work or proof of low capacity.
 
+Where the inputs support it, calculate a daily allocation ceiling as:
+
+`allocatable budget = min(usable available time − explicit unplanned margin, learner-chosen workload ceiling, conservative sustainable-capacity estimate)`
+
+Omit a ceiling from the minimum when that input is genuinely unavailable; do not replace it with a guessed number. If there is no defensible sustainable-capacity estimate, use the learner's chosen ceiling and a conservative margin, labelled provisional. The budget is a ceiling, not a target that must be filled. Every placed session must also fit its actual availability window; a daily total alone does not prove that the placements fit.
+
 The result is a set of actions that are feasible now, feasible later, blocked or not yet assessable. **Do not remove important work merely because it cannot be placed.**
 
 ### 11.6 Phase 4 — Assess the cost of delay
@@ -494,11 +502,14 @@ Classify deadline pressure as:
 
 For learning work, obtain the domain's own urgency judgement and preserve its evidence basis. Examples include a Memory retrieval due according to its retention policy or Exam practice made timely by an approaching assessment. A Topic activity count alone is not a learning-urgency judgement.
 
-Then classify the **cost of delay for this opportunity**:
+Then classify the **known cost of delay for this opportunity**:
 1. **Critical to act now:** a known deadline risk or source-supported learning risk would materially worsen if the current viable opportunity is missed.
 2. **Time-sensitive:** there is a genuine near-term deadline or learning trigger, but some reasonable opportunity remains.
 3. **Flexible:** the work remains worthwhile, but waiting for another opportunity does not presently create material risk.
-4. **Uncertain:** the Scheduler cannot responsibly tell whether delay is safe.
+
+Uncertainty is **not a fourth, low-priority category**. It is a separate evidence flag. If effort, availability or a decisive source signal is unknown, the Scheduler cannot conclude that delay is safe. Keep the obligation visible as an unresolved risk and, where possible, create a bounded scoping action to resolve it. Rank that scoping action by the time available to obtain the information and the consequence of remaining ignorant—not by pretending the underlying task is flexible.
+
+An overdue obligation is also a separate status, not an automatic priority rank. Record that the original deadline was missed, then assess the consequence of further delay and the next recovery action. Do not pretend the original deadline can still be met, and do not let the overdue label alone displace every current responsibility.
 
 These are decision categories, not numeric scores. Store the evidence and rule that produced each classification. If source policies disagree, preserve both signals and mark the conflict; do not silently average them.
 
@@ -510,16 +521,15 @@ This is the second decision pass. Compare actions within their cost-of-delay cat
 
 Use this comparison order:
 
-1. **Cost of delay:** an action whose delay is more consequential for this opportunity takes precedence over one in a lower category. If evidence does not support a clear ordering, retain the uncertainty.
-2. **Known consequence:** within the same category, consider the concrete consequence of not doing the work. Use only consequences supported by the source or explicitly supplied by the learner; do not invent severity.
-3. **Learner-endorsed importance:** use the learner's ordinal judgement when compared values share the same meaning and scale. Preserve unknown as unknown. Do not compare unrelated source-specific numbers as though they were equivalent.
-4. **Unblocking value:** prefer an action that satisfies a real prerequisite or prevents another important obligation becoming blocked, where that relationship is known.
-5. **Meaningful progress and fit:** among otherwise comparable actions, prefer the one that makes a useful, recognisable advance and can fit the current opportunity without distorting its scope.
-6. **Switching and setup cost:** use lower avoidable context-switching cost only when earlier considerations establish no meaningful difference.
+1. **Cost of delay:** an action in a more consequential known category takes precedence over one in a lower category. Unknown risk is not ranked as flexible; its scoping action is considered separately as described above. When two different domains both report critical or time-sensitive work, do not assume their forecasts are numerically comparable.
+2. **Consequence and learner-endorsed importance:** consider these together, not as a hidden universal hierarchy. A candidate is clearly stronger on this pair only when its supported consequence is no worse and its comparable learner-declared importance is no worse, with at least one meaningfully better. Compare importance only when values share the same meaning and scale. Preserve unknown values. If one candidate has a stronger consequence but the other has greater learner-declared importance, that is a real trade-off unless the learner has already specified which should take precedence.
+3. **Unblocking value:** use a known prerequisite relationship to distinguish otherwise comparable choices. Do not invent dependency links from loose topic associations.
+4. **Meaningful progress and fit:** among otherwise comparable actions, prefer the one that makes a useful, recognisable advance and can fit the current opportunity without distorting its scope.
+5. **Switching and setup cost:** use lower avoidable context-switching cost only when earlier considerations establish no meaningful difference.
 
-This is a **lexicographic comparison**, not a weighted sum: a later consideration cannot quietly cancel an earlier distinction. It is not permission to force a comparison where the values are genuinely incomparable.
+This is a **precedence-and-dominance comparison**, not a weighted sum. The known cost-of-delay category is considered first. Within that category, consequence and learner importance remain separate dimensions: one candidate clearly dominates only when it is no worse on both and meaningfully better on at least one. Later considerations break a genuine tie; they cannot cancel a material trade-off.
 
-If two candidates remain materially balanced—for example, one protects a learner-valued goal while another protects a different learner-valued goal, and neither has a stronger delay consequence—show both options and explain the trade-off. Do not fabricate a winner. The learner's choice becomes the next action.
+If two candidates remain materially balanced—for example, one protects a learner-valued goal while another protects a different learner-valued goal, and neither has a stronger delay category—show both options and explain the trade-off. Do not fabricate a winner. The learner's choice becomes the next action.
 
 A stable ID may be used as a final technical tie-break only when candidates are equivalent on every decision-relevant consideration. It exists for repeatability, not as a claim that one task is more valuable.
 
