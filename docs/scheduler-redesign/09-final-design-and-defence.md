@@ -188,6 +188,39 @@ Among candidates that pass those constraints, evaluate an outcome profile contai
 
 Use exact quantities where meaningful and categorical facts where not. Do not collapse these dimensions into a universal weighted score.
 
+### 9.2.1 Exact meaning of outcome comparison
+
+The outcome profile is a structured partial order, not a list of vague factors and not a hidden weighted score. Each candidate is evaluated on the same named obligations, goals, reservations and declared stress scenarios. Comparisons are made within a dimension's own meaning; minutes, marks, learning consequences, recovery and personal value are never added together.
+
+Use these rules:
+
+1. **Hard validity is not a preference dimension.** A candidate that violates a hard constraint, source authority, required consent, prerequisite, confirmed unavailability or sustainable limit is rejected before outcome comparison.
+2. **External deadlines are compared obligation by obligation.** For each obligation record met, missed or uncertain, plus its supported slack classification. Candidate A is no worse than B on this dimension only if it does not turn any deadline met by B into a miss/uncertain result, and it improves at least one obligation's result or slack without worsening another. Slack is compared only for the same obligation; ten spare minutes on one assignment cannot compensate for missing another.
+3. **Source-owned learning outcomes are compared item by item using the owning source's stated window/consequence.** The Scheduler may compare source-provided outcomes, but may not invent a common penalty for different learning items or replace their due rules.
+4. **Goal progress is compared separately for each learner-endorsed goal.** Record progress, milestone status and pace against that goal's own target. Progress on one goal does not numerically cancel lost progress on another.
+5. **Recovery and sustainable load are first validity constraints, then descriptive outcomes.** Essential recovery cannot be traded away. Among valid plans, lower supported overload risk or fewer consecutive high-load periods may be better only where the capacity model has evidence to distinguish them.
+6. **Reservations are compared by the learner's recorded firmness and consent.** A hard reservation cannot move. A firm reservation remains unchanged unless explicit consent exists. Soft-reservation movement is a visible loss, not a free capacity gain.
+7. **Disruption results are compared scenario by scenario.** For each declared scenario record survived, recovered with named compromise, shortfall or unknown, alongside the affected obligations and remaining capacity. Do not average unlike scenarios or assign probabilities without calibrated evidence.
+8. **Unallocated capacity and future optionality are reported, not automatically rewarded.** They matter when they preserve a real recovery opportunity or learner-valued freedom. They are not a universal bonus for leaving time empty.
+
+A candidate is no worse on a dimension only when the evidence supports that relation. Unknown, incomparable or differently owned outcomes are not silently ordered. Candidate A dominates B only if A is no worse on every material comparable dimension and strictly better on at least one, with no hidden worsening of a learner-valued or source-owned outcome. If A protects one deadline while B protects a different, equally unresolved deadline, neither dominates.
+
+**Material difference rule:** a difference is material if it changes a hard/soft boundary status, source-defined learning outcome, milestone/goal pace, reservation or consent state, sustainable-load classification, a meaningful work unit, or a real future recovery opportunity. Differences smaller than the model's justified planning resolution and with no such consequence are treated as equivalent. Do not invent a universal minute threshold.
+
+### 9.2.2 When deadlines cannot all be met
+
+“Minimise unavoidable deadline damage” does not mean minimise the number of missed tasks, sum lateness minutes, or rank by a generic urgency score.
+
+First establish whether at least one physically and authority-valid candidate meets **all** external deadlines whose remaining work and suitable capacity are sufficiently known. If yes, a candidate that misses one of those deadlines is avoidably worse and cannot be selected over an all-deadlines-met candidate merely because it makes more optional progress.
+
+If no candidate can meet all deadlines, compare the per-obligation deadline outcome vectors using the partial order above. Preserve incomparable conflict plans. Explain:
+- which deadlines cannot jointly be met;
+- the known minimum shortfall or uncertainty for each affected obligation;
+- which work/capacity/constraint creates the conflict;
+- the smallest credible repairs and the learner decision each repair requires.
+
+Do not choose “one missed deadline is better than two” unless the learner has supplied a preference or the owning source supplies a defensible consequence ordering. If one deadline is objectively more consequential according to its owner or explicit learner instruction, that evidence may resolve that dimension; otherwise the learner chooses between the irreducible alternatives. The Scheduler may still recommend a plan when one candidate dominates or a scoped standing preference resolves the conflict.
+
 ### 9.3 Dominance and the unresolved frontier
 
 Candidate A dominates B only when A is no worse on every relevant comparable material dimension and strictly better on at least one, without concealing a material incomparable loss. Remove only genuinely dominated candidates. Do not run a pairwise winner-takes-all tournament: unlike dimensions can create cycles and make the answer depend on iteration order.
@@ -197,6 +230,20 @@ Resolve the remaining non-dominated frontier in this order:
 2. Apply a documented deterministic default only to low-stakes, reversible and materially equivalent differences.
 3. If a material value conflict remains, show a small set of distinct alternatives and ask the learner.
 4. If the search is incomplete or truncated, say so. Never claim a global optimum or complete Pareto frontier when the computation did not establish one.
+
+### 9.3.1 Preference scope and ordinary tie resolution
+
+A preference is usable only when its recorded scope matches the actual conflict. Examples: “keep Sunday free” applies to Sunday allocations; “prefer short sessions” applies to session construction where both work pieces are suitable; “protect this project during this month” applies to that project and period. A preference must not be stretched into a universal ranking of schoolwork, learning, rest and personal goals.
+
+Resolve a non-dominated frontier as follows:
+
+1. Remove candidates that are worse on a material outcome and not better on any other material outcome (the dominance rule above).
+2. Apply explicit, current learner preferences only to the dimensions they cover. A preference can choose among valid plans but cannot authorise a hard-constraint violation or rewrite source facts.
+3. Preserve existing active work, accepted firm reservations and already-started sessions when alternatives are otherwise materially equivalent and preserving them does not create a new material loss. This avoids churn, not legitimate replanning.
+4. For remaining low-stakes equivalent candidates, use a stable deterministic default: minimise unnecessary changes to the existing plan; then minimise avoidable context switches and fragmented work; then choose the earliest suitable placement only where it does not create a material loss elsewhere. Record the tie-break reason.
+5. Ask the learner only if materially different, non-dominated alternatives remain and no applicable preference resolves them. Present the smallest set that represents the distinct trade-offs, not every search result.
+
+The system should not ask the learner to adjudicate trivial differences. It should also not disguise a meaningful value conflict as a default. If the learner declines to choose, preserve the current valid arrangement where possible; otherwise use the least-disruptive valid candidate, label the unresolved trade-off and make the decision easy to revisit.
 
 ### 9.4 Search correctness and growth control
 
@@ -337,7 +384,7 @@ EVALUATE_DECLARED_STRESS_SET(candidate, model):
 
 The state key is not allowed to be a convenient subset chosen for speed. It is a correctness claim: two states may share a key only when every possible future action and every future outcome is identical apart from the accumulated outcome labels being compared. If this cannot be proved for a state field, include it in the key or disable that merge.
 
-Deadline handling is deliberately two-stage. First search under physical and authority constraints while recording each external deadline outcome. If at least one candidate meets all deadlines, candidates that miss a deadline unnecessarily are not retained as preferred solutions. If none can meet all deadlines, the workload is genuinely infeasible under current constraints; compare the unavoidable shortfalls and show concrete repairs rather than fabricating a feasible plan.
+Deadline handling is deliberately two-stage. First search under physical and authority constraints while recording each external deadline outcome. If at least one candidate meets all deadlines, candidates that miss a deadline unnecessarily are not retained as preferred solutions. If none can meet all deadlines, the workload is genuinely infeasible under current constraints; compare per-obligation deadline outcome vectors using Section 9.2.2, preserve incomparable conflict plans, and show concrete repairs rather than fabricating a feasible plan.
 
 A disruption replay is a forecast conditional on the stated execution assumptions. In live replanning, only observed completed progress counts as complete. In a forecast, work scheduled before a future shock may be treated as completed only in a clearly labelled adherence scenario; where execution uncertainty matters, test partial/non-completion as a separate scenario. A planned retrieval does not imply a successful retrieval, and must not generate a new source-owned review window without the source's actual result or a valid source forecast.
 
