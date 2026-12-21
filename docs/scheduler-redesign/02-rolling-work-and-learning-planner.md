@@ -688,26 +688,46 @@ BUILD_PLAN(context):
             unknowns_and_conflicts
         )
 
-    actionable = actions with a feasible next action or a useful scoping action
-    frontier = actions not dominated by another candidate under the partial-order rule
+    candidates = actions with a valid next step and no unresolved prerequisite blocker
+    # Lack of a time slot does not remove a candidate; it may be selected but unplaced.
+    frontier = candidates not dominated by another candidate under the partial-order rule
 
     if frontier is empty:
-        result = show_blocked_unestimated_and_unplaced_work_with_reasons
+        selection = none
     else if one candidate clearly dominates:
-        selected = that candidate
+        selection = that candidate
     else if frontier candidates are genuinely equivalent:
-        selected = apply_unblocking_fit_switching_and_stable_id_tie_breaks
+        selection = apply_unblocking_fit_switching_and_stable_id_tie_breaks
     else:
-        result = show_the_material_trade_off_and_request_learner_choice
+        selection = learner_choice_required(frontier)
 
-    if selected exists:
-        piece = define_finite_content_target(selected)
+    if selection is a learner choice not yet supplied:
+        decision = record_choice_required_revision(frontier, reasons, uncertainties)
+        persist_revision_idempotently(decision)
+        return persisted_choice_request, all_unresolved_work
+
+    if selection exists:
+        piece = define_finite_content_target(selection)
         duration = estimate_piece_duration_or_keep_unknown(piece)
         placement = place_only_within_supported_date_time_and_capacity
-        record_decisions_explanations_and_alternatives
-        persist_idempotently_before_showing_session_as_ready
+        # If no supported slot exists, retain the selected action as unplaced.
 
-    build_at_most_two_provisional_follow_ons_by_repeating_the_same_process
+    decision = record_all_candidate_decisions_and_explanations(
+        selected_or_choice_required,
+        deferred,
+        blocked,
+        unestimated,
+        unplaced,
+        alternatives,
+        evidence,
+        policy_versions
+    )
+    persist_revision_idempotently(decision)
+
+    if selection exists:
+        persist_session_idempotently_before_showing_it_as_ready
+        build_at_most_two_provisional_follow_ons_by_repeating_the_same_process
+
     return persisted_next_action_or_choice, provisional_preview, all_unresolved_work
 
 
