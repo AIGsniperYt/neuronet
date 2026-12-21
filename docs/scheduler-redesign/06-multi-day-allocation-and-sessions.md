@@ -812,3 +812,86 @@ COMPARE_RESILIENCE_PROFILES(candidate_allocations, stress_set):
 ```
 
 This is still a candidate comparison rule. The generation of a sufficiently representative stress set, the policy for selecting disruption magnitudes, and the method for limiting candidate-allocation search remain open design questions.
+
+
+## 19. Baseline challenge: why common scheduling strategies are insufficient
+
+A scenario-first design should compare the candidate policy with simple alternatives. Otherwise, a complicated explanation can merely rationalise a result that a simpler rule would achieve.
+
+Use the same work totals and 120-minute daily ceilings from Section 15.
+
+### 19.1 Evenly spread everything
+
+A mechanical even-spread policy allocates 24 minutes of the assignment and 18 minutes of reading to each weekday, keeps consolidation on Monday and the project on Thursday.
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Assignment 24 + reading 18 + consolidation 45 | 87 |
+| Tuesday | Assignment 24 + reading 18 | 42 |
+| Wednesday | Assignment 24 + reading 18 | 42 |
+| Thursday | Assignment 24 + reading 18 + project 60 | 102 |
+| Friday | Assignment 24 + reading 18 | 42 |
+
+The totals reconcile: assignment 120, reading 90, consolidation 45 and project 60. Nothing exceeds the daily ceiling.
+
+But the assignment has only 72 of its 120 minutes completed by Wednesday, so the artificial target is missed by 48 minutes despite ample earlier capacity. The policy has spread work evenly without showing why that distribution is better. It also leaves 42 minutes of required work on Friday, when the front-loaded plan has already finished.
+
+A 60-minute Wednesday interruption does not displace this plan's 42-minute Wednesday allocation, and a separate 60-minute Friday interruption still leaves 60 minutes for the 42-minute Friday allocation. So even-spreading survives those two exact shocks. That does not make it equivalent to Allocation A: it misses the learner's target and keeps work alive until Friday. If the Friday interruption were 90 minutes, only 30 minutes would remain and the final 12 minutes would be short. The point is not that even-spreading always fails; it is that equal daily quantities are not themselves a reasoned objective.
+
+### 19.2 Latest-safe / just-in-time allocation
+
+A latest-safe policy could allocate the assignment's full 120 minutes on Friday, put reading at 30 minutes on Monday, Tuesday and Wednesday, keep consolidation on Monday, and preserve the Thursday project reservation.
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Reading 30 + consolidation 45 | 75 |
+| Tuesday | Reading 30 | 30 |
+| Wednesday | Reading 30 | 30 |
+| Thursday | Project 60 | 60 |
+| Friday | Assignment 120 | 120 |
+
+This is nominally feasible, but it deliberately puts the entire externally bounded assignment on the final day. It misses the artificial target and has no tolerance for a Friday interruption: even a 30-minute loss leaves only 90 minutes for a 120-minute assignment. It is the clearest example of confusing "there is a theoretical slot before the deadline" with "the plan is resilient".
+
+### 19.3 Static priority ordering
+
+A fixed ranking such as "assignment first, consolidation second, reading third" might allocate 120 minutes to the assignment on Monday, move consolidation to Tuesday and complete reading on Wednesday. That happens to fit the original case because Tuesday remains acceptable for consolidation.
+
+Change one fact: suppose the learning source says Monday is the last useful consolidation opportunity. The same static ranking now sacrifices that opportunity even though a split allocation of assignment 75 + consolidation 45 on Monday, followed by assignment 45 on Tuesday, preserves both. A static rank cannot express the changed consequence unless it is replaced by the source-aware comparison already required by Stage 2.
+
+This does not prove that assignment-first is always wrong. It proves that a fixed task-type ranking cannot be the governing rule.
+
+### 19.4 Maximum-work allocation
+
+The known obligations total 315 minutes. There is no evidence that the remaining 285 minutes should become additional work. A policy that fills all 600 minutes would need to invent extra practice, extend goals beyond their targets or displace unallocated/free time without establishing marginal benefit.
+
+The correct output is not "315 minutes is too little". It is "the known goals are satisfied; the remaining capacity is uncommitted and may remain free". If the learner is ahead of pace and an additional meaningful activity has genuine value, it can be considered as a separate optional candidate. The Scheduler must not maximise hours as a proxy for outcomes.
+
+### 19.5 Baseline conclusion
+
+The same facts produce different failure modes:
+
+- even-spread ignores the artificial target and keeps required work alive later than necessary;
+- latest-safe leaves the assignment exposed to a late interruption;
+- static priority cannot adapt when the source-defined learning window changes;
+- maximum-work confuses available capacity with worthwhile demand.
+
+The preferred policy is therefore not "always front-load". It is: **complete suitable, consequential work early when the full allocation remains sustainable and doing so does not sacrifice a stronger time-sensitive opportunity or learner-valued commitment.** Then preserve the resulting capacity rather than automatically filling it.
+
+## 20. Allocation construction remains the next mathematical blocker
+
+The scenario comparisons now provide a direction, but the current pseudocode still says only "distribute meaningful work units across eligible days". That phrase is not an implementation-ready decision rule.
+
+The next design pass must specify how candidate allocations are actually generated. The defensible starting structure is:
+
+1. Convert each obligation into source-valid, recognisable work units. Do not invent arbitrary fragments. If effort or divisibility is unknown, create a bounded scoping action rather than pretending the task can be allocated precisely.
+2. For each unit, derive eligible days and windows from its external deadline, artificial target, source-defined learning window, prerequisites, continuity and learner reservations.
+3. Generate materially different complete-horizon candidates, including an early-progress candidate, a latest-safe candidate, a pace-preserving candidate and any candidate needed to preserve a meaningful reservation or unique learning opportunity. These are comparison candidates, not pre-ranked strategies.
+4. Reject candidates that violate hard constraints, essential recovery, daily/weekly workload limits, work-unit rules or cumulative deadline feasibility.
+5. Apply the same declared disruption set to each surviving candidate. Replan each candidate after each shock using the same policy; do not compare one plan's original timetable with another plan's intelligently revised timetable.
+6. Compare the resulting outcome profiles: hard-deadline results, artificial-target results, source-defined learning loss, goal progress, displaced work, remaining suitable capacity, reservation impact and sustainability.
+7. Remove candidates that are robustly dominated on comparable outcomes. If one candidate remains and no material learner-valued loss is hidden, select it automatically. If the remaining candidates trade off incomparable values, use a relevant standing preference if it genuinely resolves the trade-off; otherwise ask one focused question.
+8. Preserve unallocated capacity as uncommitted. Only allocate it to extra progress when a separate candidate has a demonstrated marginal benefit and remains sustainable.
+
+A finite search needs a principled unit of choice. Natural work pieces and source-defined milestones are preferable to arbitrary five-minute slices. If the task is divisible only by duration, the minimum useful chunk and time granularity must be explicit policy inputs. The solver must never manufacture precision by silently rounding a task into fragments that cannot be recognised or completed.
+
+This is a candidate architecture, not yet the final optimiser specification. Open questions remain: how to bound the candidate search without omitting materially different plans; how to derive disruption magnitudes from actual history without pretending a small history is a reliable probability distribution; how to handle uncertain task durations; and how to keep the Pareto set small enough to explain. These questions must be settled before the pseudocode can be called complete.
