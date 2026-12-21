@@ -651,7 +651,7 @@ If the Scheduler cannot answer one of these, it must expose the gap rather than 
 
 ## 12. Worked example — from workload to next action
 
-It is Monday. The learner has 45 minutes of usable time today, 40 minutes on Tuesday and 40 minutes on Wednesday. After the learner's explicit unplanned margin and sustainable-capacity limit, the Scheduler can allocate at most 35, 30 and 30 minutes respectively.
+It is Monday. The learner has a capacity ceiling of 45 minutes today, 40 minutes on Tuesday and 40 minutes on Wednesday, after fixed events and any supported sustainable-capacity limit but before the explicit unplanned reserve. The learner reserves 10 minutes per day as an unplanned margin, so the Scheduler can allocate at most 35, 30 and 30 minutes respectively.
 
 Outstanding work:
 
@@ -664,13 +664,17 @@ Outstanding work:
 
 ### First: establish the shared capacity picture
 
-Cumulative allocatable capacity:
+Cumulative capacity before the reserve:
+- By Tuesday: 45 + 40 = 85 minutes.
+- By Wednesday: 45 + 40 + 40 = 125 minutes.
+
+Cumulative allocatable capacity after the reserve:
 - By Tuesday: 35 + 30 = 65 minutes.
 - By Wednesday: 35 + 30 + 30 = 95 minutes.
 
-Known work due by Tuesday is Memory (10) plus Biology (20): 30 minutes. The known margin is 35 minutes. The Biology deadline is therefore not currently at risk on the supplied estimates, although it still needs to be completed by Tuesday.
+Known work due by Tuesday is Memory (10) plus Biology (20): 30 minutes. The gross margin is 55 minutes; the explicit reserve is 20 minutes, leaving 35 minutes beyond the reserve. The Biology deadline is therefore not currently at risk on the supplied estimates, although it still needs to be completed by Tuesday.
 
-Known work due by Wednesday is still 30 minutes, but Chemistry is also due by then and its effort is unknown. The Scheduler must **not** report a safe 65-minute surplus. The cumulative result is uncertain until Chemistry is scoped or estimated.
+Known work due by Wednesday is still 30 minutes, but Chemistry is also due by then and its effort is unknown. The Scheduler must **not** report a safe surplus. The cumulative result is uncertain until Chemistry is scoped or estimated.
 
 This illustrates why the planner checks the combined workload before choosing sessions, and why unknown work remains visible rather than being treated as zero.
 
@@ -695,7 +699,7 @@ Known work due by Wednesday is now:
 - Chemistry: 45 minutes;
 - total: 75 minutes.
 
-Cumulative allocatable capacity is 95 minutes, leaving a 20-minute margin under the current assumptions. The Scheduler can now plan the Chemistry work across Tuesday and Wednesday, while continuing to protect the Biology deadline. It must still refresh after actual progress; the 45-minute estimate is not a guarantee.
+Cumulative capacity before the reserve is 125 minutes, known work is 75 minutes, and the gross margin is 50 minutes. The 30-minute cumulative reserve leaves 20 minutes of additional headroom. The Scheduler can now plan the Chemistry work across Tuesday and Wednesday, while continuing to protect the Biology deadline. It must still refresh after actual progress; the 45-minute estimate is not a guarantee.
 
 ### What if the two strongest actions are genuinely incomparable?
 
