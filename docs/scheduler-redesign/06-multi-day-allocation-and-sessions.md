@@ -1149,6 +1149,36 @@ Now apply a 60-minute Monday interruption instead. Both allocations can be repla
 The trace demonstrates how the search should reason: the same remaining-work state is not enough to describe a plan. The day on which a target was achieved, the work completed before a shock, the remaining future capacity and the displaced-work profile all matter. They must be retained in the accumulated outcome record or future-relevant state used by Pareto pruning.
 
 
+### 22.7 A soft reservation has value even when it is movable
+
+Suppose an assignment needs 60 minutes by Wednesday. Only 15 minutes of suitable capacity exist on Monday and 15 on Tuesday. Wednesday has 60 minutes, including a learner-declared 45-minute soft recreation reservation. Assume the assignment can be divided into meaningful 15-minute pieces and Thursday has a confirmed 15-minute window for the displaced recreation.
+
+The assignment can meet its deadline if 15 minutes are done Monday, 15 Tuesday and 30 Wednesday. That requires moving only 15 minutes of the Wednesday reservation to Thursday, leaving 30 minutes of the original recreation block intact. The Scheduler should explain the exact 15-minute displacement and offer the Thursday recovery.
+
+If the learner declines, preserve the 45-minute reservation and report that only 45 of the 60 assignment minutes can fit by Wednesday under the known capacity. Do not treat "soft" as zero value, and do not erase the reservation without consent. The decision is a real trade-off, not an automatic override.
+
+### 22.8 Parallel activity is allowed only during genuine passive waiting
+
+A software build is confirmed to run for 15 minutes without requiring attention or interaction. During that wait, the learner can read a 10-minute passage, pause immediately if the build needs attention, and resume without losing either task's state.
+
+The two activities may overlap in wall-clock time because the build is genuinely passive and the reading is independently pausable. Record 15 minutes of elapsed build time and 10 minutes of active reading effort; do not count 25 minutes of elapsed time or pretend that two demanding focus tasks were performed simultaneously.
+
+If the build requires monitoring, interactive input or rapid response, it is not passive. Treat the tasks sequentially and include switching/setup time. The default is no parallel allocation unless the waiting condition and independence are evidenced.
+
+### 22.9 A rejected recovery slot is not a real recovery opportunity
+
+A 45-minute consolidation piece is useful Monday and can normally move to Tuesday. The Scheduler identifies a 45-minute Tuesday window, but the learner says that window is unavailable for this work and asks not to be offered it again.
+
+That slot must be removed from the recovery candidates. The Scheduler must not keep saying "do it tomorrow" simply because the calendar contains 45 free minutes. It must look for another source-valid opportunity before the learning boundary, use Monday if a competing task can safely move, or report that no safe recovery is currently established. If the learner rejects every available slot, record the resulting learning risk rather than treating a rejected slot as spare capacity.
+
+### 22.10 Historical replay must not leak future evidence
+
+To evaluate a Scheduler policy, replay each historical decision from the exact source snapshot that existed at that decision time.
+
+For a Monday decision, the replay may use the Monday task estimate, availability, deadlines, learning evidence and preferences. It must not use the actual duration reported on Tuesday, the completion event from Wednesday or the interruption that only became known later. Those later events are used only to evaluate the Monday prediction after the fact.
+
+Compare the candidate policy with the previous policy and simple baselines on held-out periods. Record both successful outcomes and regressions. A counterfactual schedule that was not selected remains a forecast; do not label its imagined completion or learning result as observed. A policy change is accepted only when the evidence supports improvement on the intended outcomes without hiding material regressions elsewhere.
+
 ## 23. One integrated Scheduler: whole-horizon allocation feeds today's choices
 
 The Scheduler must not become two independent planners: one that allocates the week and another that separately chooses today's tasks. They are two stages of **one decision engine**, using one source snapshot, one obligation model, one time ledger and one policy version.
