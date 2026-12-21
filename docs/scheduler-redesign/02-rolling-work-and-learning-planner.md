@@ -1397,7 +1397,7 @@ Create it after the planner has read its source snapshot, applied constraints, c
 
 Use three related records conceptually; reuse existing storage where it safely represents them rather than creating redundant tables:
 
-- **Planning revision:** the planning scope, time window, relevant source snapshot/version references, policy versions, availability/commitment context and the ordered decisions made in that revision.
+- **Planning revision:** the planning scope, time window, relevant source snapshot/version references, policy versions, availability/commitment context and the protected set, full daily list, menu options, suggested start, learner selection (if any), placements and item decisions made in that revision.
 - **Item decision:** why a particular work item was selected, placed, deferred, excluded or left unestimated; its relevant evidence references, assumptions, alternatives considered and explanation facts.
 - **Lifecycle events:** what happened afterwards—learner correction, start, pause, completion, partial result, skip, defer, override, source change, replan or persistence failure.
 
