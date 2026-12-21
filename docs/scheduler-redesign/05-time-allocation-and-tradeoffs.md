@@ -249,8 +249,15 @@ COMPARE_ALLOCATION(option_A, option_B, context):
     8. If one option is clearly better on the relevant consequences
        and does not hide a material value trade-off:
            recommend it and explain why.
-       Otherwise:
-           present the real alternatives and let the learner choose.
+       Otherwise, consult the learner's standing decision preferences:
+           apply an explicit preference if it resolves this kind of trade-off
+           and no stronger constraint is violated.
+       If the choice is low-stakes and reversible:
+           use the declared default policy, explain the choice,
+           and make correction easy rather than demanding a decision.
+       Ask the learner only when a material conflict remains unresolved,
+       especially where a firm reservation or a high-consequence goal
+       would be sacrificed. Do not repeatedly ask about a settled preference.
 
     9. For every displaced activity:
        name a feasible recovery opportunity, or state that recovery
@@ -261,6 +268,8 @@ COMPARE_ALLOCATION(option_A, option_B, context):
 ```
 
 This is not yet a complete allocation optimiser. It defines how a pair of competing uses should be compared. The allocation stage must extend this to several days and many interacting activities without making pairwise choices that create a globally impossible week.
+
+**The Scheduler must not outsource routine planning decisions to the learner.** The learner's declared standing preference in this redesign is to make suitable progress early when it buys future resilience, while avoiding burnout and protecting essential recovery. Where the scenario evidence supports that preference and the candidate allocations do not conceal a material loss elsewhere, the Scheduler should select the stronger plan and explain it; it should not ask the learner to choose between two plans merely to avoid making a decision. Ask only when a genuinely material value conflict remains unresolved or new information is needed. This keeps the learner in control without making them perform the Scheduler's work.
 
 ## 7. Reservation firmness and negotiation
 
