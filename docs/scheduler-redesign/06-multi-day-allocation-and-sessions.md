@@ -1334,10 +1334,12 @@ RUN_SCHEDULER(snapshot, horizon, learner_context, policy):
        record what is protected, deferred, unplaced or infeasible
        do not turn date-level allocations into invented appointments
 
-    8. PROJECT_TODAY_FROM_SELECTED_ALLOCATION
-       derive today's complete work list
+    8. BUILD_TODAY_MENU(selected_horizon_plan, current_snapshot,
+                        policy, learner_context)
+       invoke the daily procedure in Stage 2 Section 11
+       derive today's complete work list from the shared obligation set
        identify what must receive action today
-       identify what has a named safe later opportunity
+       verify named safe-later opportunities from the selected allocation
        build a choice menu that coexists with today's protected work
        suggest a starting option when the evidence supports one
        label any option that would change the horizon plan as an override
