@@ -157,14 +157,17 @@ The aim is not to prove the algorithm perfect in the abstract. It is to establis
 A substantive correction is underway: the earlier algorithm still forced the day's work into a single recommended next action. That is not the intended product behaviour. The planner is being revised to produce a **protected daily work list and a varied choice set**, with a suggested starting point but no compulsory order for ordinary feasible tasks.
 
 The revised rolling-planner document now defines:
-- a protected set for real deadline/learning-risk boundaries and unavoidable responsibilities;
-- a menu of worthwhile actions with different effort profiles (quick win, meaningful 10–15-minute burst, deeper work, learning maintenance and scoping);
-- learner choice as an input to the algorithm, not a failure to follow a recommendation;
+- a complete daily list and a smaller choice menu, rather than a compulsory task queue;
+- a protected set across the planning horizon, distinguishing work that needs action today from work with a named safe later opportunity;
+- genuine effort profiles (quick win, meaningful 10–15-minute burst, deeper work, learning maintenance and scoping) without fixed quotas;
+- learner choice as an input to the algorithm, with a suggested start only when the evidence justifies one;
 - a contextual, deterministic anti-avoidance message policy that asks about repeated patterns without asserting motives;
 - grounded acknowledgement for meaningful improvement, without generic praise or automatic workload increases;
-- scenario-derived expected behaviour before implementation.
+- scenario-derived expected behaviour and cross-scenario invariants before implementation.
 
-This direction reuses the earlier UX/system-message workstream (PR #77), rather than inventing a separate chatbot or duplicating its message surface. The current revision is **not yet ready for final approval**. Next, reconcile all existing scenario cases with the new menu model, run additional adversarial examples against the protected-set/choice rules, and check that no section still implies a compulsory total order. Production implementation remains unauthorised until the user reviews and explicitly approves the complete design.
+This direction reuses the earlier UX/system-message workstream (PR #77), rather than inventing a separate chatbot or duplicating its message surface. The stress suite now includes BE–BM and a scenario-oracle method covering initial state, constraints, unknowns, protected set, menu, learner response, outcome/replan and message behaviour. Cross-scenario properties include capacity conservation, choice neutrality, no false diagnosis, evidence-grounded messages, source ownership, selective replanning and reproducibility.
+
+The current revision is **still under contradiction review**. The next step is to check every earlier worked example and lifecycle rule against the new choice model, then present the coherent result for user criticism. Production implementation remains unauthorised until the user reviews and explicitly approves the complete design.
 ## Current design checkpoint
 
 Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
