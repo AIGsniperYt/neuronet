@@ -1147,3 +1147,147 @@ The same disruption therefore leaves A with no displaced required work and leave
 Now apply a 60-minute Monday interruption instead. Both allocations can be replanned to the same path: Monday consolidation 45 + assignment 15; Tuesday assignment 105 + reading 15; Wednesday reading 75; Thursday project 60. Both still meet the Wednesday assignment target under the stated divisibility and capacity assumptions. This is why the comparison must test different shock timings rather than declaring one allocation universally superior.
 
 The trace demonstrates how the search should reason: the same remaining-work state is not enough to describe a plan. The day on which a target was achieved, the work completed before a shock, the remaining future capacity and the displaced-work profile all matter. They must be retained in the accumulated outcome record or future-relevant state used by Pareto pruning.
+
+
+## 23. One integrated Scheduler: whole-horizon allocation feeds today's choices
+
+The Scheduler must not become two independent planners: one that allocates the week and another that separately chooses today's tasks. They are two stages of **one decision engine**, using one source snapshot, one obligation model, one time ledger and one policy version.
+
+Stage 3 owns the whole-horizon allocation. The daily procedure in Stage 2, Section 11, owns the protected set, daily list, choice menu and learner-facing explanation for the current date. The daily procedure must consume the selected horizon allocation; it must not silently rebuild a competing allocation or count the same capacity again.
+
+### 23.1 What the horizon allocator decides
+
+The outer allocation layer decides:
+- which meaningful work units should receive time within the planning horizon;
+- the total amount of work assigned to each day or milestone;
+- which obligations need an action today and which have a named safe later opportunity;
+- how early progress changes future deadline margin and optional capacity;
+- what work is displaced, what recovery opportunity it consumes and which reservations are affected;
+- which allocations are robustly preferable, incomparable or infeasible.
+
+A day-level allocation is not automatically a clock-time appointment. Exact clock-time placement is created only where the availability and work-continuity evidence supports it. Future allocations remain provisional until they are selected/committed under the session lifecycle rules.
+
+### 23.2 What the daily layer decides
+
+After the horizon allocation has been selected, the daily layer decides:
+- the complete list of responsibilities and worthwhile actions relevant today;
+- which boundaries require action today and which are protected by a credible later allocation;
+- the small set of ordinary, individually feasible choices that can coexist with today's protected work;
+- a suggested starting option where the learner's standing preferences and current evidence support one;
+- which alternatives would displace protected work and therefore require an explicit override.
+
+The menu options are alternatives, not extra allocations. Choosing one consumes the corresponding part of today's capacity. If the learner chooses an option that changes the selected horizon allocation, the Scheduler must re-run the affected allocation and show what moved; it must not leave the old weekly plan in place as though nothing changed.
+
+### 23.3 Integrated end-to-end procedure
+
+```
+RUN_SCHEDULER(snapshot, horizon, learner_context, policy):
+
+    1. TAKE_TRUSTWORTHY_SNAPSHOT
+       read authoritative sources and versions
+       preserve observed, reported, forecast, estimated and unknown facts
+       refresh any material source that changes during the build
+
+    2. RECONSTRUCT_WORK_UNIVERSE
+       deduplicate obligations and existing sessions
+       derive meaningful work units and scoping actions
+       preserve source-owned completion rules and learning evidence
+       keep goals, fixed events, reservations and routines distinct
+
+    3. BUILD_ONE_TIME_LEDGER
+       generate fixed-event occurrences
+       reconcile availability and reservations
+       protect essential recovery
+       calculate daily and window capacity once
+       leave unknown availability outside the capacity total
+
+    4. BUILD_DEMAND_AND_DELAY_MODEL
+       preserve learner estimates, Scheduler predictions and uncertainty
+       identify external deadlines and separate artificial target dates
+       obtain source-defined learning windows and delay consequences
+       calculate cumulative demand, pace deficits and carried-work debt
+       identify unique opportunities and prerequisites
+
+    5. SEARCH_WHOLE_HORIZON_ALLOCATIONS
+       enumerate meaningful work-unit allocations across eligible days
+       enforce hard constraints and sustainable workload limits
+       prune only equivalent future states using proven Pareto dominance
+       report infeasibility or uncertainty instead of inventing capacity
+
+    6. TEST_RESILIENCE_AND_COMPARE
+       apply the same declared disruption set to each candidate
+       replan each candidate using the same policy after each shock
+       compare deadline, target, learning, goal, reservation,
+              sustainability and remaining-capacity outcomes
+       remove robustly dominated allocations
+       apply the learner's standing preference when it resolves
+              the remaining comparable trade-off
+       ask only about a genuinely unresolved learner-valued conflict
+
+    7. SELECT_ONE_HORIZON_ALLOCATION
+       preserve named future opportunities and uncommitted capacity
+       record what is protected, deferred, unplaced or infeasible
+       do not turn date-level allocations into invented appointments
+
+    8. PROJECT_TODAY_FROM_SELECTED_ALLOCATION
+       derive today's complete work list
+       identify what must receive action today
+       identify what has a named safe later opportunity
+       build a choice menu that coexists with today's protected work
+       suggest a starting option when the evidence supports one
+       label any option that would change the horizon plan as an override
+
+    9. CONSTRUCT_AND_PLACE_SESSIONS
+       convert only selected/committed work into finite focus sessions
+       respect work-piece boundaries and continuity
+       include breaks and transitions in clock-time accounting
+       place sessions only in real suitable windows
+       if placement fails, return the affected allocation to search
+       or report the work as unplaced; never double-book it
+
+    10. EXPLAIN_AND_PERSIST
+        create one decision record linking the horizon choice,
+               today's menu, placements, assumptions and alternatives
+        persist the revision before presenting sessions as ready
+        preserve the previous revision unchanged
+
+    11. EXECUTE_AND_REPLAN
+        record actual duration and outcome separately
+        accept manual duration reports with their evidence precision
+        update estimates only from comparable repeated observations
+        preserve unfinished work and the original decision
+        on material new evidence, re-run only the affected horizon
+        and dependent daily choices
+```
+
+### 23.4 The critical interface between the two layers
+
+The hand-off must be explicit:
+
+| Horizon allocator output | Daily layer interpretation |
+|---|---|
+| Work allocated to today with a boundary today | Protected today; it must receive a realistic opportunity or its risk must be surfaced. |
+| Work allocated to a named later day before its latest safe boundary | Protected by a future opportunity; it need not crowd today's menu unless new evidence changes the plan. |
+| Flexible work allocated today | May appear as an ordinary choice if it coexists with protected work. |
+| Work not allocated because effort/availability is unknown | Remains visible as uncertain/unestimated; a scoping action may be offered. |
+| Work displaced by a selected alternative | Carry it into the next horizon revision with its origin, consequence and recovery requirement. |
+| Unallocated capacity | Remains uncommitted; it is not a hidden task or a promise that more work must be done. |
+
+The daily menu must never imply that several mutually exclusive choices can all be completed in addition to the horizon allocation. It is a way to choose the next action within the selected plan, not a second source of demand.
+
+### 23.5 Single-engine invariants
+
+The integrated design is invalid if any of these occur:
+
+- the daily menu offers work that makes a protected deadline infeasible without labelling it as an override;
+- the daily layer allocates minutes already assigned by the horizon layer;
+- a future date-level allocation is presented as a confirmed clock-time appointment without a real window;
+- a learner's ordinary choice silently invalidates a future allocation without triggering a replan;
+- a deferred obligation disappears or is duplicated when moving between the horizon and daily views;
+- the same reserve, break or fixed event is subtracted twice;
+- the Scheduler asks the learner to choose between routine plans that the standing preference and evidence already resolve;
+- the Scheduler claims one globally optimal plan when the search was truncated or materially incomparable allocations remain.
+
+This is the architecture that makes the Scheduler one engine with multiple time resolutions. The learner should not have to operate a daily planner and a weekly planner separately; the daily view is a projection of the same whole-life allocation.
+
+**Status:** the integration contract is now explicit. It still requires a full worked trace through snapshot → allocation search → resilience comparison → today's protected set/menu → session placement → interruption/replan, plus proof of search pruning and review of all remaining requirements. Until those checks pass, the integrated algorithm remains provisional.
