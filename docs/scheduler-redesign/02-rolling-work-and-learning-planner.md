@@ -516,7 +516,7 @@ Interpret the result:
 
 Do not subtract the explicit unplanned margin twice. It is removed from each day's allocatable budget for placement, and it is compared with the gross cumulative margin in this deadline check. Any additional estimate-error allowance must come from comparable estimation history; do not invent a universal percentage. If there is not enough history to quantify that error, label the result provisional and preserve the uncertainty. A first version can use transparent minute totals and qualitative confidence labels; it does not need a probability model.
 
-This cumulative check is a feasibility warning, not the priority formula. It tells the Scheduler whether delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time. It does not by itself decide which obligation to do first.
+Calculate each upcoming deadline as a separate cumulative view. Do not add the margins from different deadlines together: their time windows overlap, so doing so would count the same capacity repeatedly. This cumulative check is a feasibility warning, not the priority formula. It tells the Scheduler whether delay is becoming dangerous and prevents each task from being assessed as if it had exclusive access to the same free time. It does not by itself decide which obligation to do first.
 
 Classify deadline feasibility as:
 - **At risk:** the cumulative workload margin is negative or smaller than the required reserve; known work may not fit safely before the deadline.
