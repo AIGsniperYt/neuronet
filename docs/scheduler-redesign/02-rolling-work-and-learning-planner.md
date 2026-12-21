@@ -750,9 +750,19 @@ BUILD_TODAY_MENU(context):
     do_not_invent_missing_categories_or_duplicate_options
 
     comparison = apply_partial_order_and_explicit_learner_preferences(menu)
-    suggested_start = choose_a_low_friction_option_that_does_not_hide_protected_risk
-    if material trade_off remains:
-        show alternatives and the consequences; do not fabricate a winner
+
+    if exactly_one_protected_action_must_use_the_current_opportunity:
+        suggested_start = that_action
+    else if multiple_protected_actions_compete_for_the_same_limited_opportunity:
+        suggested_start = none
+        show_the_conflict_and_ask_the_learner_to_choose
+    else if ordinary_feasible_options_remain:
+        suggested_start = learner_preferred_or_lowest_friction_option
+    else:
+        suggested_start = none
+
+    if material_trade_off_remains:
+        show_alternatives_and_consequences; do_not_fabricate_a_winner
 
     behaviour = inspect_repeated_selection_deferral_and_progress_patterns(snapshot)
     message = create_contextual_intervention_only_if_evidence_and_timing_warrant_it
