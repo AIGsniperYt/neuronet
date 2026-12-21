@@ -690,6 +690,25 @@ Do not assign a single numerical "authority score" to the learner and the model.
    counterfactual path that was not taken.
 ```
 
+### Inspectability is a condition of justified disagreement
+
+A recommendation cannot be meaningfully challenged if the learner can see only a label such as "deadline pressure" or "weak topic" without seeing the underlying fact that produced it.
+
+For a consequential recommendation—especially one the system intends to maintain after disagreement—the explanation must expose the decision-relevant inputs in a form the learner can correct:
+
+- the actual date, result, estimate, status or availability fact being relied on;
+- where it came from and when it was last confirmed;
+- whether it is observed, learner-provided, inferred or forecast;
+- any comparison or threshold applied, in plain language;
+- which uncertain assumptions materially affect the conclusion;
+- the credible alternative and the trade-off it creates.
+
+Do not expose irrelevant raw data merely for volume. Show the smallest faithful set of inputs that lets the learner inspect the causal argument and correct a mistake.
+
+**Current implementation gap (observed, not proposed behaviour):** `docs/scheduler-algorithm-map.md` records that saved Learning Session item provenance retains the full `decisionInputs` snapshot and JSON backup preserves it, but the current `renderDecisionTrace` displays factor-level labels and contributions rather than the complete input snapshot. Therefore, storage exists for deeper inspection, but the in-app explanation is not yet sufficient for the full disagreement contract described here. This redesign must not imply that the current UI already provides that transparency.
+
+Until the relevant inputs can be inspected, the system should not present a consequential long-horizon recommendation as conclusively justified. It may state its provisional concern, disclose what it cannot show, and invite correction; it must not use hidden stored data as unchallengeable authority.
+
 ### What makes a recommendation robust enough to maintain?
 
 "Robust" must not mean that the model can tell a convincing story for its preferred option. Use this practical test:
