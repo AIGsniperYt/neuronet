@@ -587,6 +587,43 @@ Record the prediction before the intervention. Afterwards distinguish:
 
 If the intervention changes starts but not learning, it has only solved the start problem. If marks improve but the workload becomes unsustainable, it is not an unqualified success.
 
+
+
+### When should the planner resist disagreement?
+
+Do not give recommendations extra authority merely because the model labels them "long-term". A distant forecast can be weaker than a concrete fact about tonight. The relevant question is **how well-supported the reasoning is**, including its time horizon.
+
+Distinguish three cases:
+
+1. **Immediate, local recommendation.** The planner is choosing what seems most useful in the next session or short window. If the learner challenges it, give substantial weight to their immediate context and ask what the model may have missed. Unless a hard constraint or strong evidence says otherwise, adapt readily. The planner should not defend a merely convenient short-term choice as though it were a strategic necessity.
+2. **Long-horizon recommendation with a credible causal path.** The planner can show how today's action protects a stated goal, prerequisite, deadline or future opportunity; why the alternative creates a material risk; and what evidence supports each step. It may maintain its recommendation through initial disagreement, while explaining the trade-off and offering a feasible alternative.
+3. **Long-horizon recommendation built on weak assumptions.** A far-off benefit, vague prediction or generic claim about what is "best for the learner" is not stronger just because it concerns the future. Treat it as uncertain, invite correction and avoid overriding concrete learner context.
+
+The strength of a recommendation should depend on:
+- **Goal alignment:** is the future outcome connected to a goal or responsibility the learner actually values?
+- **Evidence quality:** are the learning results, deadlines, effort estimates and constraints valid and current?
+- **Causal explanation:** can the system explain the intermediate steps from this decision to the predicted consequence?
+- **Alternative comparison:** has it considered a credible competing path, including its benefits and costs?
+- **Uncertainty:** how much of the conclusion depends on assumptions or unknown information?
+- **Reversibility and stakes:** how costly is it to be wrong, and can the decision be revisited safely?
+
+A short-term fact can outweigh a long-term forecast. For example, a learner may know about an unrecorded practical assessment tonight. Conversely, a short-term preference does not automatically outweigh strong evidence that neglecting a prerequisite will threaten a later assessment. Neither "the user said so" nor "the algorithm predicted so" is a complete argument.
+
+### Make disagreement understandable and resolvable
+
+When challenged, show the reasoning in ordinary language:
+- **What I recommend:** the specific action.
+- **Why now:** the evidence and constraints behind the timing.
+- **What I am protecting:** the stated longer-term outcome or risk.
+- **What I expect under each path:** the predicted consequences of following the recommendation or choosing the alternative.
+- **What could change my view:** missing facts, weak assumptions or new evidence.
+
+Invite the learner to correct the factual inputs or explain the trade-off they see. Recalculate when a material assumption changes. If the evidence still supports the recommendation, say so plainly without pretending certainty. If both paths are reasonable, expose the trade-off and reach a shared choice rather than manufacturing a single objectively correct answer.
+
+The purpose of transparency is not to persuade the learner to accept whatever the model says. It is to make the reasoning inspectable so that learner and system can identify where they agree, where assumptions differ and what evidence would settle the disagreement.
+
+This creates a graduated response: **adapt readily to challenges to weak local recommendations; explain and, where justified, maintain strong strategic recommendations; revise either when better evidence arrives.** The learner remains in control of consequential actions.
+
 ## 18. Long-horizon judgement: do not mistake immediate disagreement for a failed decision
 
 The learner experiences the next step; the planner must evaluate the path that step creates.
