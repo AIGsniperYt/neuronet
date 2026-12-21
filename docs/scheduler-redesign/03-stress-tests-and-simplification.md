@@ -283,17 +283,17 @@ This is a deliberately concrete test of the current rules. The numbers are illus
 
 The learner has these realistic opportunities:
 
-| Day | Usable time |
-|---|---:|
-| Monday | 100 min |
-| Tuesday | 50 min |
-| Wednesday | 100 min |
-| Thursday | 50 min |
-| Friday | 100 min |
-| Saturday | 90 min |
-| Sunday | 60 min |
+| Day | Available window | Usable work capacity |
+|---|---|---:|
+| Monday | 16:00–17:40 | 100 min |
+| Tuesday | 16:30–17:20 | 50 min |
+| Wednesday | 16:00–17:40 | 100 min |
+| Thursday | 16:30–17:20, plus a separate 19:00–20:00 rest reservation | 50 min |
+| Friday | 16:00–17:40 | 100 min |
+| Saturday | 10:00–11:30 | 90 min |
+| Sunday | 16:00–17:00 | 60 min |
 
-A learner-created **Relax — 60 minutes** Todo reserves Thursday 19:00–20:00. That time is not available for study. The Scheduler does not need to understand or approve the reason; the learner has reserved it.
+A learner-created **Relax — 60 minutes** Todo reserves Thursday 19:00–20:00. That time is not available for study. The Scheduler does not need to understand or approve the reason; the learner has reserved it. The timetable is generated inside the stated windows, not by assuming the learner is available at every hour of the day.
 
 Outstanding work:
 
@@ -324,13 +324,15 @@ The workload is not currently deadline-infeasible on these estimates. That does 
 
 ### One reasonable rolling plan
 
-| Day | Planned bounded work | Why this order |
+The following are example placements inside those windows. Short gaps are left for transitions; unused capacity remains free rather than being filled automatically.
+
+| Day | Example timetable | Why this order |
 |---|---|---|
-| Monday | 15m Memory retrieval; 20m Biology worksheet; 25m Chemistry homework; 20m Biology weak-topic starter | Protect the due-now retrieval and Tuesday deadline, make progress on Wednesday's homework, and interrupt the repeated Biology deferral with a small concrete start. |
-| Tuesday | 20m finish Chemistry; 25m Biology exam question | Clear the remaining Chemistry estimate and complete assessment practice before its Wednesday target. |
-| Wednesday | 30m Maths; 20m Biology weak topic; 25m Biology assessment preparation | Start Friday work early while continuing the targeted Biology repair. |
-| Thursday | 30m Maths; 20m Biology preparation | Keep the Friday deadline safe and continue the next-Monday assessment preparation. The separate Relax Todo remains reserved. |
-| Friday | 25m Biology preparation; 20m Biology weak-topic retrieval/application | Continue Biology using retrieval/application rather than merely rereading. The 60-minute Maths estimate has already been allocated across Wednesday and Thursday. |
+| Monday | 16:00–16:15 Memory retrieval; 16:20–16:40 Biology worksheet; 16:45–17:10 Chemistry homework; 17:15–17:35 Biology weak-topic starter | Protect the due-now retrieval and Tuesday deadline, make progress on Wednesday's homework, and interrupt the repeated Biology deferral with a small concrete start. |
+| Tuesday | 16:30–16:50 finish Chemistry; 16:55–17:20 Biology exam question | Clear the remaining Chemistry estimate and complete assessment practice before its Wednesday target. |
+| Wednesday | 16:00–16:30 Maths; 16:40–17:00 Biology weak topic; 17:10–17:35 Biology assessment preparation | Start Friday work early while continuing the targeted Biology repair. |
+| Thursday | 16:30–17:00 Maths; 17:00–17:20 Biology preparation; 19:00–20:00 Relax Todo remains reserved | Keep the Friday deadline safe and continue the next-Monday assessment preparation. The separate Relax Todo remains reserved. |
+| Friday | 16:00–16:25 Biology preparation; 16:35–16:55 Biology weak-topic retrieval/application | Continue Biology using retrieval/application rather than merely rereading. The 60-minute Maths estimate has already been allocated across Wednesday and Thursday. |
 | Weekend | Reassess remaining Biology preparation; use only the sessions still justified by the updated evidence | Do not blindly preserve the original 90-minute estimate after new evidence arrives. |
 
 This is a candidate sequence, not a rigid contract. The plan is intentionally not filled to every available minute. The later sessions are provisional and should be refreshed after meaningful outcomes.
