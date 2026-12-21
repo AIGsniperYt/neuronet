@@ -624,6 +624,82 @@ The purpose of transparency is not to persuade the learner to accept whatever th
 
 This creates a graduated response: **adapt readily to challenges to weak local recommendations; explain and, where justified, maintain strong strategic recommendations; revise either when better evidence arrives.** The learner remains in control of consequential actions.
 
+### A repeatable procedure for resolving a challenged recommendation
+
+Do not assign a single numerical "authority score" to the learner and the model. That would hide unlike things—facts, goals, evidence, preferences and uncertainty—inside an arbitrary total. Use this ordered procedure instead.
+
+**Input:** the current recommendation, its evidence and assumptions, the learner's challenge (which may be brief or unexplained), current constraints, and the credible alternatives.
+
+```text
+1. Preserve the original decision.
+   Keep the recommendation, reasons, evidence snapshot and forecast as they
+   stood before the challenge. Do not rewrite history after learning the answer.
+
+2. Identify what the challenge changes.
+   A. New fact or constraint: an event, deadline, available window, completed
+      work, dependency, interruption or other circumstance.
+   B. Goal or value correction: the learner says the system has misunderstood
+      what matters or how much it matters.
+   C. Evidence correction: a result, estimate, status or source record is wrong,
+      stale, incomparable or incomplete.
+   D. Preference or trade-off: the learner understands the recommendation
+      but would rather choose another feasible path.
+   E. Unclear or unexplained rejection: the reason is not known.
+
+   A challenge can contain more than one type. Do not force it into one label.
+
+3. Check whether the challenge is material.
+   Would accepting it change feasibility, urgency, expected consequences,
+   goal alignment or the ranking of the credible alternatives?
+   If not, retain it as context without pretending it changes the decision.
+   If yes, update the affected input and recalculate.
+
+4. Re-check constraints before preferences.
+   A confirmed fixed event, genuine deadline, prerequisite or unavailable
+   period changes what can be done. Never preserve a placement that has
+   become impossible. If the learner supplies a plausible personal fact that
+   the app cannot independently verify, treat it as learner-provided context;
+   do not demand proof as a condition of respecting their schedule.
+
+5. Recompare the best credible paths.
+   For each path, state the important expected benefits, costs and risks.
+   Include the learner's corrected goals and constraints. Separate observed
+   facts from forecasts. Do not treat the unchosen path's outcome as known.
+
+6. Test whether the original recommendation is robust.
+   Ask whether it remains preferable under reasonable changes to uncertain
+   assumptions, not just under the model's single best guess.
+   - If a material new fact removes its basis, revise it.
+   - If the recommendation depends on a weak or unverified assumption,
+     reduce confidence and do not defend it as strategic necessity.
+   - If one path remains clearly better supported across plausible
+     assumptions and protects a goal the learner values, maintain it as
+     the recommendation and explain why.
+   - If the paths are close, sensitive to assumptions, or involve a genuine
+     value trade-off, present the trade-off and let the learner decide.
+
+7. Respect the learner's choice and preserve the unresolved concern.
+   The learner may choose a feasible alternative even when the system still
+   recommends another path. Record the choice without labelling it failure.
+   If useful, identify the next opportunity to reduce the risk that remains.
+
+8. Learn from what happens.
+   Compare later observations with the original forecast and the updated
+   forecast. Record which assumptions held, which failed and whether the
+   recommendation policy needs correction. Never claim to observe the
+   counterfactual path that was not taken.
+```
+
+This procedure has several important consequences:
+
+- **A fact can change the plan without disproving the strategic concern.** For example, an unrecorded practical tomorrow can take tonight's available time; the prerequisite weakness still needs a later opportunity.
+- **A preference can change the learner's choice without changing the evidence.** The system can honestly retain its recommendation while respecting the learner's decision.
+- **A correction to a goal can invalidate the recommendation's purpose.** The system must not keep optimising for a goal the learner says is not theirs.
+- **A correction to evidence requires recalculation, not argument.** If the Biology results were entered incorrectly or are not comparable, the forecast must be rebuilt.
+- **Unexplained rejection is not permission to nag.** Keep the uncertainty visible, avoid repeating the same unchanged prompt, and ask one useful question only when the answer could change the next decision.
+
+The test for maintaining a strategic recommendation is therefore not "the model is confident" or "the learner gave no reason". It is: **after incorporating the challenge, does the recommendation still have a materially stronger, goal-aligned case across plausible assumptions, with no newly revealed constraint making the action infeasible?** If not, soften, revise or defer it.
+
 ## 18. Long-horizon judgement: do not mistake immediate disagreement for a failed decision
 
 The learner experiences the next step; the planner must evaluate the path that step creates.
