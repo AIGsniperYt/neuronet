@@ -934,7 +934,7 @@ Known work due by Wednesday is still 30 minutes, but Chemistry is also due by th
 
 This illustrates why the planner checks the combined workload before choosing sessions, and why unknown work remains visible rather than being treated as zero.
 
-### Then: compare the next actions
+### Then: establish protection and today's menu
 
 - Memory is **critical to act now** because its own learning policy says missing this opportunity crosses a material retention-risk threshold.
 - Biology is **time-sensitive**, but the cumulative check shows a realistic later opportunity before its Tuesday deadline.
@@ -945,11 +945,11 @@ The Memory retrieval belongs in today's **protected set**: its source policy say
 
 Today's menu can therefore show:
 - **Protected — Memory retrieval (10 min):** complete within today's relevant retrieval opportunity.
-- **Short scoping burst — Chemistry (about 5 min):** inspect the instructions and establish the remaining effort; the assignment itself remains due Wednesday and its total effort is unknown until scoped.
+- **Scoping option — Chemistry (effort unknown):** inspect the instructions and establish the remaining effort. Offer this only as a bounded attempt whose available time the learner can choose or confirm; do not invent a five-minute estimate. The assignment itself remains due Wednesday and its total effort is unknown until scoped.
 - **Deadline-bound work — Biology worksheet (20 min):** complete by Tuesday; current capacity evidence shows a later opportunity remains.
 - **Deeper optional work — Maths extension (30 min):** worthwhile under the learner's stated importance, but flexible.
 
-The Scheduler may suggest Memory as the starting option because its opportunity is time-sensitive. The learner can still choose the Chemistry scoping action first if it does not consume the remaining Memory opportunity. If the available window is so short that doing one would make the other impossible, the conflict must be shown before the choice. After each completed or abandoned action, refresh the menu from the new situation.
+The Scheduler may suggest Memory as the starting option because its opportunity is time-sensitive. The learner can still choose the Chemistry scoping action first if the available time allows both before the Memory threshold. If the available window is so short that doing one would make the other impossible, the conflict must be shown before the choice. After each completed or abandoned action, refresh the menu from the new situation.
 
 ### Update after scoping
 
@@ -976,10 +976,10 @@ It addresses common planning failures without assuming every learner has the sam
 - **Vague intention:** converts "study Biology" into an actionable next piece.
 - **Unbounded work:** gives the current attempt a stopping point.
 - **Deadline blindness:** considers remaining realistic opportunities, not just date labels.
-- **Easy-task bias:** considers importance, consequence and learning value, not only what is easiest.
+- **Easy-task bias:** protects consequential work while still letting the learner choose among ordinary feasible tasks; repeated displacement triggers a contextual question, not an automatic override.
 - **Revision crowd-out:** compares learning and homework in one decision process.
 - **False precision:** keeps unknown effort and uncertain availability visible.
-- **Overplanning:** commits to a small next queue and replans from reality.
+- **Overplanning:** prepares a bounded daily choice set rather than a rigid queue or a fully booked calendar.
 - **Activity mistaken for achievement:** separates time spent, work completed and learning evidence.
 - **All-or-nothing thinking:** preserves partial progress and allows early stops or overruns.
 - **No feedback loop:** uses confirmed outcomes to improve estimates and policy cautiously.
