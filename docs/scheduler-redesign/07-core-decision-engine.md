@@ -30,6 +30,7 @@ At each planning revision, construct one snapshot:
 - **Learning consequences:** source-provided retrieval/consolidation windows and evidence, not Scheduler-invented urgency.
 - **Capacity:** sustainable work envelope, required recovery, breaks, transitions and uncertainty reserve.
 - **History:** prior deferrals, displaced work, learner decisions and the reason each item remains outstanding.
+- **Routine evidence:** declared routines and commitments, plus consented repeated app-activity patterns (common engagement start/stop times, day-type differences, sample size, freshness and confidence). Treat this as weak evidence about likely engagement windows, never as proof of availability, readiness, sleep or completion.
 
 Unknown is a real state. Unknown availability is not free time; unknown effort is not zero; a target date is not an external deadline; elapsed time is not proof of progress.
 
@@ -137,7 +138,17 @@ Work is divided only at meaningful boundaries. For flexible divisible work, use 
 PLAN(snapshot):
 
     state = NORMALISE(snapshot)
-    ledger = BUILD_TIME_AND_RECOVERY_LEDGER(state)
+    routine = ESTIMATE_ROUTINE_AND_CYCLE_BOUNDARIES(
+        declared_routines,
+        fixed_commitments,
+        consented_activity_history,
+        day_type,
+        evidence_freshness_and_confidence
+    )
+    # Activity patterns suggest when to prepare/show a plan; they never create availability by themselves.
+    ledger = BUILD_TIME_AND_RECOVERY_LEDGER(state, routine)
+    # Include the complete local day and planning horizon; derive work capacity only after
+    # fixed events, declared availability, unknown periods, recovery and suitability are reconciled.
     work = BUILD_OUTSTANDING_MEANINGFUL_WORK(state)
 
     CHECK_SOURCE_FACTS_AND_UNKNOWNs(work, ledger)
