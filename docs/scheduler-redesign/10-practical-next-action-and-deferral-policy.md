@@ -283,9 +283,9 @@ A required indivisible activity needs 40 uninterrupted minutes. The only suitabl
 
 ### Case C — a review due point is not silently promoted to a hard deadline
 
-A learning source says a 20-minute retrieval review is due Monday but supplies no expiry or penalty. A 30-minute externally assessed task must be completed by Tuesday. Only one 30-minute focused opportunity exists Monday and one Tuesday.
+A learning source says a 20-minute retrieval review is due Monday but supplies no expiry or penalty. A 30-minute externally assessed task must be completed by Tuesday morning. The only suitable focused opportunity before that deadline is Monday; the next suitable light-review opportunity is Tuesday.
 
-The external task's latest safe start may require Monday. The review remains due and visible, but its date alone does not make it an irreversible deadline. The Scheduler may place the review Tuesday if suitable and explain the deferral; it must not claim the learning source says the opportunity expires Monday. If the learning source supplies a consequence or a true expiry, use that evidence.
+The external task must use Monday's focused opportunity. The review remains due and visible, but its date alone does not make it an irreversible deadline. The Scheduler may place the review in Tuesday's suitable light-review opportunity and explain the deferral; it must not claim the learning source says the opportunity expires Monday. If the learning source supplies a consequence or a true expiry, use that evidence.
 
 ### Case D — genuine infeasibility and repair request
 
