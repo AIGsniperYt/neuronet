@@ -684,105 +684,145 @@ If the Scheduler cannot answer one of these, it must expose the gap rather than 
 
 ### 11.13 Compact pseudocode — the complete decision path
 
-The following is the implementation-facing summary. The numbered phases above define each operation; this pseudocode must not be read as permission to hide complexity inside an unexplained scoring function.
+This is the compact algorithm. It deliberately produces a **protected daily menu and learner choice**, not a rigid queue or a supposedly perfect single next task.
 
 ```text
-BUILD_PLAN(context):
+BUILD_TODAY_MENU(context):
     snapshot = read_authoritative_sources(context.scope, context.horizon)
-    record_source_versions_freshness_and_unavailable_sources(snapshot)
+    preserve_source_meaning_freshness_and_unknowns(snapshot)
 
     obligations = reconstruct_outstanding_obligations(snapshot)
-    obligations = reconcile_progress_and_deduplicate(obligations)
-
-    actions = derive_next_meaningful_action_for_each(obligations)
+    obligations = reconcile_progress_dependencies_and_duplicates(obligations)
+    actions = derive_finite_next_actions(obligations)
     actions += useful_scoping_actions_for_decisive_unknowns(obligations)
 
-    constraints = derive_fixed_events_dependencies_and_availability(snapshot)
-    capacity = calculate_one_daily_capacity_ceiling_per_date(
-        availability,
-        learner_time_ceiling_if_supplied,
-        supported_sustainable_capacity_if_available
+    constraints = derive_fixed_events_deadlines_and_real_availability(snapshot)
+    capacity = calculate_daily_capacity_once(
+        declared_available_time,
+        supported_sustainable_capacity,
+        explicit_unplanned_reserve
     )
-    deadline_checks = compare_cumulative_work_with_capacity(
+    deadline_checks = compare_cumulative_remaining_work_with_capacity(
         each_deadline,
-        before_unplanned_reserve
+        reserve_already_accounted_for = true
     )
 
     for action in actions:
-        action.feasibility = check_constraints_and_real_opportunities(action)
-        action.delay_status = assess_deadline_and_learning_delay(action, deadline_checks)
-        action.comparison_evidence = preserve(
-            supported_consequence,
-            learner_importance,
-            required_or_optional_status,
-            explicit_learner_trade_off_preferences_if_supplied,
-            relevant_trajectory_evidence,
-            unknowns_and_conflicts
-        )
+        action.feasibility = check_dependencies_availability_and_real_opportunities(action)
+        action.delay_cost = assess_source_supported_cost_of_delay(action, deadline_checks)
+        action.evidence = preserve_consequences_goals_preferences_trends_and_unknowns(action)
 
-    candidates = actions with a valid next step and no unresolved prerequisite blocker
-    # Lack of a time slot does not remove a candidate; it may be selected but unplaced.
-    frontier = candidates not dominated by another candidate under the partial-order rule
-    frontier = apply_only_explicit_learner_preference_ordering(frontier)
+    protected = identify_actions_that_must_not_silently_slip(
+        hard_deadline_risk,
+        source_supported_learning_threshold,
+        unavoidable_responsibility,
+        cumulative_workload_risk
+    )
+    for action in protected:
+        action.protection_boundary = state_when_and_why_it_must_be_addressed
+        action.minimum_protective_step = derive_smallest_meaningful_step_if_possible
 
-    if frontier is empty:
-        selection = none
-    else if one candidate clearly dominates:
-        selection = that candidate
-    else if frontier candidates are genuinely equivalent:
-        selection = apply_unblocking_fit_switching_and_stable_id_tie_breaks
-    else:
-        selection = learner_choice_required(frontier)
+    if protected actions conflict or cannot fit:
+        record_conflict_and_realistic_consequences
+        do_not_hide_or_silently_drop_any_protected_action
 
-    if selection is a learner choice not yet supplied:
-        decision = record_choice_required_revision(frontier, predicted_outcomes_for_each_path, reasons, uncertainties)
-        persist_revision_idempotently(decision)
-        return persisted_choice_request, all_unresolved_work
+    feasible = actions with a valid actionable step and no unresolved hard blocker
+    feasible = retain_unplaceable_actions_as_visible_but_not_startable
 
-    if selection exists:
-        piece = define_finite_content_target(selection)
-        duration = estimate_piece_duration_or_keep_unknown(piece)
-        placement = place_only_within_supported_date_time_and_capacity
-        # If no supported slot exists, retain the selected action as unplaced.
+    menu = protected actions plus a small varied set from remaining worthwhile actions
+    classify menu options by genuine effort profile:
+        quick_win
+        short_focused_burst
+        deeper_or_continuity_sensitive_work
+        learning_maintenance_or_time_sensitive_retrieval
+        scoping_or_unblock
+    do_not_invent_missing_categories_or_duplicate_options
 
-    decision = record_all_candidate_decisions_and_explanations(
-        selected_or_choice_required,
-        deferred,
-        blocked,
-        unestimated,
-        unplaced,
+    comparison = apply_partial_order_and_explicit_learner_preferences(menu)
+    suggested_start = choose_a_low_friction_option_that_does_not_hide_protected_risk
+    if material trade_off remains:
+        show alternatives and the consequences; do not fabricate a winner
+
+    behaviour = inspect_repeated_selection_deferral_and_progress_patterns(snapshot)
+    message = create_contextual_intervention_only_if_evidence_and_timing_warrant_it
+    acknowledgement = create_specific_positive_message_only_for_genuine_evidence
+
+    decision = record(
+        protected_set_and_boundaries,
+        menu_and_effort_profiles,
+        suggested_start_and_reason,
         alternatives_and_predicted_outcomes,
-        evidence,
-        policy_versions
+        uncertainties,
+        behavioural_hypotheses_and_message_basis,
+        source_and_policy_versions
     )
     persist_revision_idempotently(decision)
+    return today's_menu, protected_risks, optional_suggested_start, message, acknowledgement
 
-    if selection exists:
-        persist_session_idempotently_before_showing_it_as_ready
-        build_at_most_two_provisional_follow_ons_by_repeating_the_same_process
 
-    return persisted_next_action_or_choice, provisional_preview, all_unresolved_work
+HANDLE_LEARNER_CHOICE(choice):
+    if choice is feasible:
+        if choice would make a protected boundary infeasible:
+            explain the concrete trade_off and ask whether learner accepts it
+        respect the learner's confirmed choice
+        create_and_persist_the_chosen_session_idempotently
+    else:
+        explain the actual constraint and offer feasible alternatives
+
+    after outcome:
+        preserve original decision and learner choice
+        record observed_or_reported_outcome_with_correct_evidence_type
+        rebuild today's remaining menu from current facts
+
+
+HANDLE_BEHAVIOURAL_RESPONSE(response):
+    if response indicates tiredness_or_intentional_light_day:
+        reduce today's optional load; preserve only realistic protected work
+    else if response indicates avoidance_or_start_friction:
+        offer a smaller concrete first step and reduce setup friction
+    else if response indicates task_unclear_or_too_large:
+        offer a bounded scoping action
+    else if response reveals a missing_priority_or_constraint:
+        update learner-provided context and rebuild affected decisions
+    else if response says interpretation_is_wrong:
+        inspect evidence and policy; revise the hypothesis when unsupported
+
+    do_not_label_the_learner_or_treat_the_response_as_proof_of_motive
 
 
 HANDLE_CHANGE(change):
     affected = find_decisions_depending_on(change)
-
     if affected is empty:
         retain_source_change_as_needed
         do_not_rebuild_the_plan
         return
-
     append_correction_event
-    fresh_plan = BUILD_PLAN(read_fresh_authoritative_sources)
-
-    preserve_completed_and_stopped_history
-    preserve_active_and_paused_work_and_flag_material_conflicts
-    reconsider_ready_but_not_started_sessions
-    persist_changed_records_idempotently
-    explain_what_changed_what_stayed_and_why
+    rebuild_the_daily_menu_from_fresh_authoritative_sources
+    preserve_completed_stopped_active_and_paused_history
+    reconsider_only_affected_ready_but_not_started_sessions
+    persist_idempotently_and_explain_what_changed
 ```
 
-The `frontier` is the set of candidates that no other candidate clearly dominates. If it contains materially different options, the Scheduler asks rather than inventing a winner. If the options are genuinely equivalent, the practical tie-breakers make the result repeatable.
+The learner's selection is part of the algorithm's input, not a failure to follow it. The system remains responsible for protecting deadlines and surfacing consequences; the learner remains responsible for choosing among feasible ordinary work options.
+
+### 11.14 Scenario-derived policy: expected behaviour before implementation
+
+The algorithm must be judged against scenarios with an explicit expected result. These are policy test cases, not stories written after the code exists. A candidate rule is accepted only when it produces the expected behaviour across the scenario and its relevant variations.
+
+| Scenario | Expected defensible behaviour |
+|---|---|
+| Several ordinary tasks are all feasible and none has material delay risk | Offer a varied choice set. Do not pretend there is one objectively correct order. |
+| One task is a quick win; another is a meaningful 10–15-minute challenge | Offer both when worthwhile. The learner may choose the quick win without being treated as avoiding work. |
+| A protected task is at risk, but optional work is easier | Keep the protected task visible, state its boundary and minimum useful step, and ensure it has a realistic opportunity. Do not let optional easy wins make the risk disappear. |
+| The learner completes several easy tasks while repeatedly deferring the same important task | Detect the repeated pattern only when evidence is sufficient; ask a direct, contextual question rather than silently forcing the hard task. |
+| The learner says today is intentionally light or they are tired | Respect the stated context, reduce optional load and preserve only realistic protected work. Do not diagnose avoidance. |
+| The learner says the important task feels difficult to start | Reduce activation energy: offer a smaller first action, clarify the task or open the relevant tool. |
+| The task is vague and effort is unknown | Offer a bounded scoping action if useful; do not fabricate a duration or mark the task low priority. |
+| A learner completes meaningful work earlier or more reliably than their baseline | Acknowledge the specific evidence; do not automatically increase workload or praise routine activity generically. |
+| The learner chooses a different feasible option from the suggested start | Accept the choice, record it without penalty, and refresh the menu after the outcome. |
+| The learner's choice would make a protected deadline impossible | State the actual consequence before confirmation; preserve agency, but do not conceal the trade-off. |
+
+The scenarios define the desired behaviour. The algorithm is the smallest explicit rule system that satisfies them without special-casing every story. When a scenario fails, identify which rule is missing or contradictory; do not patch the individual example with an unexplained exception.
 
 ## 12. Worked example — from workload to next action
 
