@@ -548,6 +548,8 @@ First, keep every action classified as **critical to act now** visible. It must 
 
 Candidate A clearly dominates candidate B only when A is no worse on every decision-relevant dimension that can legitimately be compared, and is meaningfully better on at least one. Unknown or incomparable values do not count as proof that A is no worse.
 
+Apply a sensitivity check before declaring a winner: if a plausible value for a missing or uncertain input could reverse the comparison, the candidates are not yet distinguishable. Ask for the missing fact only if it could resolve the choice; otherwise show the trade-off. If the recommendation remains stronger across the reasonable values the missing input could take, it may proceed, but the uncertainty must remain visible in the explanation.
+
 This means a critical action is surfaced and its delay cost is made explicit, but it does not automatically defeat every other learner-valued goal. If one action is more urgent while another has a materially greater consequence or protects a more important/required goal, the candidates may be incomparable. Show the strongest alternatives and explain the trade-off; let the learner choose. Do not fabricate a winner.
 
 Only after the substantive comparison reveals no material trade-off may the Scheduler use these practical tie-breakers:
