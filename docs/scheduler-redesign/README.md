@@ -146,4 +146,4 @@ The current proposal is intentionally practical:
 This is not approved implementation scope. Priority rules, effort/capacity, allocation, lifecycle and UI still need to be designed and reviewed.
 
 
-Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This challenges the candidate policy against ordinary student scenarios and proposes a simple cumulative deadline-feasibility check. It remains design work, not implementation approval.
+Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This now includes a hand-worked school week with cumulative deadline checks, interruption replanning, learner-reserved rest time, repeated Biology deferral and a boom/bust adaptation test. It remains design work, not implementation approval.
