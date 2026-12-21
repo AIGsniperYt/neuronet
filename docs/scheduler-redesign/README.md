@@ -29,7 +29,7 @@ Do not blur these categories. Do not describe a proposal as implemented, or a te
 | 4. Effort and capacity | How do we estimate work and avoid unrealistic plans? | Evidence-aware estimates, uncertainty and workload limits. |
 | 5. Allocation and placement | How do we choose work and assign it to days / time slots? | End-to-end pseudocode and deterministic tie-breaking. |
 | 6. Lifecycle and replanning | How do plans respond to completion, failure and changed inputs? | State transitions, obligation carry-forward and consistency rules. |
-| 7. UI and interaction contract | Can the user capture, understand, correct and act on everything? | Screen/workflow map and UI acceptance criteria. |
+| 7. UI and interaction contract | Can the user capture, understand, correct and act on everything? | Learner-facing explanation contract, correction paths, workflow map and UI acceptance criteria. |
 | 8. Verification | Does the design survive realistic and adversarial scenarios? | Scenario suite, hand-worked examples and approval. |
 
 **No production implementation changes are authorised by this design investigation until the user has reviewed and approved the complete design.** Documentation and read-only investigation are in scope. Existing audit work remains separate; do not merge or release either PR without explicit approval.
@@ -130,6 +130,30 @@ This inventory is a starting proposal. It is deliberately broad; later stages mu
 
 Stage 0 must be completed by checking the inventory against the existing source tools and UI, identifying missing or duplicate concepts, and agreeing the Scheduler's responsibility boundary. Only then should Stage 1 define the fundamental planning concepts.
 
+
+## Definition of design completion
+
+Design is complete enough to approve when all of the following are true:
+
+1. **Closed responsibility boundary:** the Scheduler's job, inputs, outputs and explicit non-responsibilities are agreed. No source is silently treated as authoritative for information it does not own.
+2. **Shared vocabulary:** every core planning concept, item state, obligation, estimate, constraint and relationship has one unambiguous meaning.
+3. **End-to-end decision procedure:** pseudocode starts from source records and learner context and ends with selected, unplaced, deferred and excluded work, including deterministic tie-breaking and reasons.
+4. **Feasibility before optimisation:** hard constraints, fixed commitments, deadlines, dependencies and unknown availability are handled before preferences or score comparisons.
+5. **Evidence-aware trade-offs:** priority, effort, capacity, uncertainty and long-horizon value have explicit rules. Unlike evidence types are not flattened into a false common scale.
+6. **Safe lifecycle:** completion, partial work, interruption, deferral, override, correction, replanning and persistence failure cannot silently lose obligations or rewrite history.
+7. **Understandable explanations:** each consequential recommendation can be explained from the same decision record that produced it; the learner can inspect and correct the relevant facts and understand alternatives and uncertainty.
+8. **Adversarial coverage:** hand-worked examples cover normal operation, conflicting constraints, missing/stale evidence, estimation error, user disagreement, changed goals, interrupted work, repeated replans and persistence failure. Each example has an expected result and rationale.
+9. **No unresolved design blocker:** remaining questions are either answered, explicitly bounded as non-goals, or recorded as implementation-time measurements that cannot be responsibly settled on paper.
+10. **User approval:** the complete model is explained to the user, challenged, revised where needed and explicitly approved before production implementation begins.
+
+Once these conditions are met, stop expanding the conceptual design. Convert the approved model into an implementation specification and acceptance tests. Do not keep adding hypothetical features unless a concrete contradiction, uncovered failure mode or user requirement demonstrates a genuine gap.
+
+The aim is not to prove the algorithm perfect in the abstract. It is to establish a coherent, explainable baseline whose assumptions are visible, whose decisions are reproducible, whose failures are contained and whose performance can be measured and improved against real outcomes.
+
+## Current next design task
+
+The learner-facing explanation contract is now specified in the rolling planner document. The next task is to integrate it into the end-to-end decision record and lifecycle: identify exactly when the record is created, which source evidence and policy versions it snapshots, how corrections invalidate affected decisions, and how replanning preserves unaffected work. This should close the loop between planning, explanation, learner correction and execution rather than creating a separate explanation feature.
+
 ## Current design checkpoint
 
 Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
@@ -166,4 +190,4 @@ Stress cases AB–AE test these distinctions. No implementation has been authori
 
 ### Refinement — a repeatable disagreement procedure
 
-A challenged recommendation now follows an ordered process: preserve the original reasoning; identify whether the challenge supplies a new fact, corrects a goal, disputes evidence, expresses a preference or remains unexplained; test whether it materially changes the decision; re-check feasibility; compare credible paths; and maintain the recommendation only when its case remains robust across plausible assumptions and aligned with the learner's goals. The learner retains the choice. A recommendation may be maintained as clearly stronger only if it remains feasible, serves a learner-endorsed goal, rests on reviewed evidence, survives reasonable changes to uncertain assumptions and does not conceal a material learner-valued trade-off. The current UI exposes the full `decisionInputs` snapshot as raw JSON, but does not yet translate the important fields into a learner-oriented explanation of their meaning, source, freshness and uncertainty. The redesign must make the relevant evidence understandable and correctable while preserving the detailed snapshot. The explanation layer must preserve source-specific meaning: Memory forecasts, Exam attempts, Topic activity, Todo deadlines, recurring commitments and aggregate Timer history are not interchangeable evidence. Stress cases AF–AN cover goal correction, evidence correction, preference-only disagreement, fragile forecasts, personal constraints the app cannot independently verify, robust versus assumption-sensitive choices, raw inputs that are visible but not adequately explained, and misleading normalization of unlike evidence.
+A challenged recommendation now follows an ordered process: preserve the original reasoning; identify whether the challenge supplies a new fact, corrects a goal, disputes evidence, expresses a preference or remains unexplained; test whether it materially changes the decision; re-check feasibility; compare credible paths; and maintain the recommendation only when its case remains robust across plausible assumptions and aligned with the learner's goals. The learner retains the choice. A recommendation may be maintained as clearly stronger only if it remains feasible, serves a learner-endorsed goal, rests on reviewed evidence, survives reasonable changes to uncertain assumptions and does not conceal a material learner-valued trade-off. The current UI exposes the full `decisionInputs` snapshot as raw JSON, but does not yet translate the important fields into a learner-oriented explanation of their meaning, source, freshness and uncertainty. The redesign must make the relevant evidence understandable and correctable while preserving the detailed snapshot. The learner-facing explanation contract now specifies the minimum recommendation, evidence, causal explanation, alternative, uncertainty and correction information. The explanation and detailed audit trace must be projections of the same decision record; neither may invent reasons. Source-specific meaning remains intact across Memory forecasts, Exam attempts, Topic activity, Todo deadlines, recurring commitments and aggregate Timer history. Stress cases AF–AN cover goal correction, evidence correction, preference-only disagreement, fragile forecasts, personal constraints the app cannot independently verify, robust versus assumption-sensitive choices, raw inputs that are visible but not adequately explained, and misleading normalization of unlike evidence.
