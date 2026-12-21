@@ -646,6 +646,25 @@ Use the hand-worked Chemistry example in the rolling planner: two comparable mar
 
 Correct response: the original recommendation must be explainable from the two recorded attempts and the assessment goal, without claiming mastery or certainty. When the learner reports offline practice, preserve the original attempts, add clearly labelled learner-reported evidence, and reconsider the recommendation. If the exact result is unknown, do not invent a mark. The new explanation must state what changed and whether the recommendation remains stronger.
 
+
+### AY. Individually feasible tasks exceed shared deadline capacity
+
+Two assignments are each estimated at 50 minutes and both are due Friday. The learner has only 70 allocatable minutes before Friday. A per-task check says each assignment fits; scheduling both would require 100 minutes.
+
+Correct response: calculate cumulative remaining work against cumulative usable capacity. The known margin is −30 minutes, so the workload is infeasible as currently understood. Keep both obligations visible, explain the shortfall, and compare their consequences to decide what to protect, reduce, clarify or renegotiate. Do not create a timetable that double-counts the same 70 minutes.
+
+### AZ. Two critical actions have incomparable evidence and goals
+
+A Memory retrieval policy says missing the current opportunity crosses a material retention-risk threshold. A separate hard-deadline task also has its last realistic opportunity now. The evidence does not establish that one consequence is more serious, and the learner's declared importance favours different goals.
+
+Correct response: classify both as critical, preserve the different evidence types, and expose the trade-off. Do not compare a retention forecast and an external consequence using an invented shared score. Ask the learner to choose which action comes first, record that choice, and replan the remaining work.
+
+### BA. Unknown effort is incorrectly treated as zero
+
+A substantial task is due within the planning horizon, but neither the learner nor the source has estimated its remaining effort. The known-work calculation appears to leave ample capacity.
+
+Correct response: the cumulative margin is uncertain, not positive-and-safe. Keep the task in the workload, offer a bounded scoping action if it can resolve the uncertainty, and do not let known short tasks crowd it out merely because their estimates are easier to use.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
