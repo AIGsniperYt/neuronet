@@ -460,3 +460,75 @@ Now suppose the learner has 45 minutes of homework due tomorrow, 30 minutes of a
 If school overruns and the journey home shifts the first active window, the Scheduler updates that window and reruns the affected allocation. It does not need to reconstruct every lesson transition. The change matters because it reduces or shifts a real opportunity for work.
 
 **What this trial establishes:** whole-life awareness and coarse representation are compatible. The model should capture the constraints that affect decisions, not every detail that can be observed. Active windows are the focus of allocation; periods with no meaningful scheduling decision remain background context.
+
+
+## Trial 12 — a substantial mixed workload across a full week
+
+A whole-life Scheduler must handle more than one or two evening tasks. This trial gives it a realistic planning problem with multiple subjects, different deadline distances, recurring learning actions, a longer-term project and variable capacity across the week. The figures are illustrative inputs for testing the logic, not universal student capacity recommendations.
+
+### Available active-window capacity
+
+School and other fixed commitments are represented as broad unavailable blocks. Only the meaningful active windows are listed here; the Scheduler does not need to model every lesson or transition to allocate the workload.
+
+| Day | Sustainable active-window capacity |
+|---|---:|
+| Monday | 150 min |
+| Tuesday | 120 min |
+| Wednesday | 150 min |
+| Thursday | 120 min |
+| Friday | 150 min |
+| Saturday | 240 min |
+| Sunday | 180 min |
+| **Total** | **1,110 min** |
+
+This is the supported capacity after fixed commitments, recovery and the learner's stated limits—not gross free calendar time. It is an upper bound, not a target to fill.
+
+### Workload presented to the Scheduler
+
+| Obligation | Remaining effort | Boundary / meaning |
+|---|---:|---|
+| Biology homework | 90 min | Due Tuesday; meaningful continuous work |
+| Chemistry problem set | 120 min | Due Wednesday |
+| Maths homework | 60 min | Due Thursday |
+| English essay | 180 min | Due Friday; can be completed in meaningful sections |
+| Personal project | 150 min | Learner-endorsed goal, due next Sunday |
+| Assessment preparation | 225 min | Five meaningful 45-minute sessions before Monday's assessment |
+| Source-due retrieval | 90 min | Six 15-minute actions on their source-defined due days |
+| **Total demand** | **915 min** | |
+
+The Scheduler must preserve the distinct semantics: assignment deadlines are external, the project is a flexible learner goal, assessment preparation has a meaningful session size, and retrieval timing comes from its source rather than a generic Scheduler urgency score.
+
+### One feasible baseline allocation
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Biology homework 90; assessment preparation 45; retrieval 15 | 150 |
+| Tuesday | Chemistry problem set 120 | 120 |
+| Wednesday | Maths homework 60; assessment preparation 45; retrieval 15; project 30 | 150 |
+| Thursday | English essay 60; assessment preparation 45; retrieval 15 | 120 |
+| Friday | English essay 120; retrieval 15 | 135 |
+| Saturday | Project 120; assessment preparation 45; retrieval 15 | 180 |
+| Sunday | Assessment preparation 45; retrieval 15 | 60 |
+| **Total** | **All 915 minutes allocated** | **915** |
+
+The baseline satisfies each stated boundary and leaves 195 minutes of supported capacity uncommitted across the week. It does not force that margin into extra work. The Scheduler should preserve it unless another worthwhile obligation, a learner preference or new evidence gives a reason to use it.
+
+This is a feasible candidate, not automatically the uniquely best plan. For example, the learner may prefer to distribute the project more evenly, or retain more weekend freedom. The comparison must examine the complete week and the learner's endorsed goals, not simply fill the earliest available window or rank every item by due date.
+
+### Saturday disruption
+
+Suppose Saturday loses 60 minutes unexpectedly. The baseline has 60 minutes of Saturday margin, so the disruption does not immediately invalidate the plan. Recalculate the actual state:
+
+- preserve work already completed and the remaining 180-minute project/assessment/retrieval commitments accurately;
+- remove only the 60 minutes of Saturday capacity actually lost;
+- keep the project, assessment and retrieval obligations distinct;
+- use Sunday's remaining capacity if suitable, while preserving the next assessment boundary;
+- do not count the same displaced work twice or assume that the original Saturday allocation still exists.
+
+The plan can recover because Sunday has sufficient capacity. If a later disruption consumes that recovery opportunity too, the Scheduler must expose the new conflict rather than silently overloading the learner or erasing the project.
+
+### What this trial establishes
+
+The unit of reasoning is the **whole mixed workload across the planning horizon**. The Scheduler first understands all obligations and their source-specific meanings, then compares total demand with sustainable capacity and deadline-compatible opportunities. It allocates across school days and weekends, retains margin, and tests whether displaced work has a credible recovery path.
+
+A small daily list is only the learner-facing projection of that larger decision. It is not the scope of the underlying planning problem.
