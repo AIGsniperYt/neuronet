@@ -446,12 +446,15 @@ BUILD_ROLLING_ALLOCATION(snapshot, horizon, learner_context):
        avoid pushing all flexible work to the last possible day
        preserve alternative allocations when values are incomparable
 
-    7. COMPARE COMPLETE ALLOCATIONS
+    7. TEST AND COMPARE COMPLETE ALLOCATIONS
        discard hard-constraint violations
+       test each serious candidate against plausible disruption scenarios
+       record which deadlines remain safe and how much reserve is consumed
        compare unique-opportunity loss
-       compare external deadline risk
+       compare external deadline risk and artificial-target margin
        compare source-defined learning loss
        compare cumulative workload and goal pace
+       compare future flexibility and disruption resilience
        compare learner-valued goals and reservation firmness
        compare marginal progress and displaced time
        apply dominance only across comparable consequences
