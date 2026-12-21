@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   SCHEDULER_SESSION_PLACEMENT_POLICY_VERSION,
+  buildSchedulerOwnedTimeline,
   placeSchedulerSessionsInAvailability,
 } from "../src/tools/schedulerSessionPlacementPolicy.js";
 
@@ -35,6 +36,62 @@ export async function run() {
       [base, base + 30 * minute], [base + 30 * minute, base + 75 * minute]
     ]);
     assert.deepEqual(result.placements[0].windowSourceIds, ["window-a"]);
+  });
+
+  check("recovery is a real timeline interval and consumes permitted clock time", () => {
+    const result = placeSchedulerSessionsInAvailability({
+      sessions: [session(1, 30), session(2, 20)],
+      recoveryBreaks: [{ afterSessionIndex: 1, recommendedDurationMs: 10 * minute, reason: "sustained-study-recovery" }],
+      availabilityDay: day(), timeZone: "Europe/London"
+    });
+    assert.deepEqual(result.timeline.map((row) => [row.type, row.startAt, row.endAt]), [
+      ["work", base, base + 30 * minute],
+      ["recovery", base + 30 * minute, base + 40 * minute],
+      ["work", base + 40 * minute, base + 60 * minute]
+    ]);
+    assert.equal(result.recoveryBreaks[0].durationMs, 10 * minute);
+  });
+
+  check("a session is deferred when its required recovery cannot fit before the window ends", () => {
+    const result = placeSchedulerSessionsInAvailability({
+      sessions: [session(1, 30)],
+      recoveryBreaks: [{ afterSessionIndex: 1, recommendedDurationMs: 10 * minute }],
+      availabilityDay: day({ freeIntervals: [
+        { startAt: base, endAt: base + 35 * minute, windowSourceIds: ["window-a"] }
+      ] }),
+      timeZone: "Europe/London"
+    });
+    assert.equal(result.placements.length, 0);
+    assert.equal(result.recoveryBreaks.length, 0);
+    assert.equal(result.deferred[0].reason, "session-and-required-recovery-do-not-fit-one-permitted-window");
+  });
+
+  check("owned timeline includes fixed blocks, placed recovery and deliberately unallocated permitted time", () => {
+    const programmeStart = base + 7 * 60 * minute;
+    const result = buildSchedulerOwnedTimeline({
+      timeZone: "Europe/London",
+      days: [{
+        dateKey: "2026-12-16",
+        availabilityDeclared: true,
+        availabilityResolutionBlocked: false,
+        freeIntervals: [
+          { startAt: programmeStart, endAt: programmeStart + 60 * minute, windowSourceIds: ["window-a"] },
+          { startAt: programmeStart + 80 * minute, endAt: programmeStart + 240 * minute, windowSourceIds: ["window-a"] }
+        ],
+        fixedEvents: [
+          { sourceId: "event-a", label: "Lesson", startAt: programmeStart + 60 * minute, endAt: programmeStart + 75 * minute },
+          { sourceId: "event-b", label: "Travel", startAt: programmeStart + 70 * minute, endAt: programmeStart + 80 * minute }
+        ]
+      }],
+      placements: [{ dateKey: "2026-12-16", startAt: programmeStart, endAt: programmeStart + 30 * minute, durationMs: 30 * minute }],
+      recoveryBreaks: [{ dateKey: "2026-12-16", startAt: programmeStart + 30 * minute, endAt: programmeStart + 40 * minute, durationMs: 10 * minute }]
+    });
+    assert.deepEqual(result.map((row) => row.type), ["work", "recovery", "unallocated", "fixed", "unallocated"]);
+    assert.equal(result.reduce((sum, row) => sum + row.durationMs, 0), 240 * minute);
+    assert.equal(result[2].durationMs, 20 * minute);
+    assert.equal(result[3].endAt - result[3].startAt, 20 * minute);
+    assert.deepEqual(result[3].sourceIds, ["event-a", "event-b"]);
+    assert.ok(result.every((row) => row.timeZone === "Europe/London"));
   });
 
   check("fixed-event gaps remain hard boundaries and sessions are never split across them", () => {

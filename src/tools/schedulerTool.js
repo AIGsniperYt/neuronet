@@ -34,7 +34,7 @@ import {
   schedulerLocalDateKeyAt,
   resolveSchedulerLocalDateTime
 } from "./schedulerAvailabilityPolicy.js";
-import { placeSchedulerSessionsInAvailability } from "./schedulerSessionPlacementPolicy.js";
+import { placeSchedulerSessionsInAvailability, buildSchedulerOwnedTimeline } from "./schedulerSessionPlacementPolicy.js";
 import {
   buildSchedulerHorizonDayPlans,
   createSchedulerPlanRevisionManifest
@@ -1715,7 +1715,47 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         placed: Boolean(placement),
         topicId: item.activity === "topic" ? item.targetId : null
       };
-    }).sort((left, right) => left.dateKey.localeCompare(right.dateKey) || left.startAt - right.startAt || left.title.localeCompare(right.title));
+    });
+    for (const recovery of plan.sessionPlacement?.recoveryBreaks || []) {
+      const dateLabel = recovery.dateKey === todayKey ? "Today" : new Intl.DateTimeFormat("en-GB", {
+        timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
+      }).format(new Date(recovery.dateKey + "T12:00:00Z"));
+      const start = localClockLabel(recovery.startAt, timeZone);
+      const end = localClockLabel(recovery.endAt, timeZone);
+      rows.push({
+        dateKey: recovery.dateKey,
+        startAt: recovery.startAt,
+        title: "Recovery break",
+        detail: "Protected time in the planned programme",
+        time: recovery.dateKey === todayKey ? start + "–" + end : dateLabel + " · " + start + "–" + end,
+        duration: durationLabel(recovery.durationMs),
+        reason: "",
+        placed: true,
+        topicId: null
+      });
+    }
+    for (const interval of plan.sessionPlacement?.timeline || []) {
+      if (interval.type !== "fixed" && interval.type !== "unallocated") continue;
+      const dateLabel = interval.dateKey === todayKey ? "Today" : new Intl.DateTimeFormat("en-GB", {
+        timeZone: "UTC", weekday: "short", day: "numeric", month: "short"
+      }).format(new Date(interval.dateKey + "T12:00:00Z"));
+      const start = localClockLabel(interval.startAt, timeZone);
+      const end = localClockLabel(interval.endAt, timeZone);
+      rows.push({
+        dateKey: interval.dateKey,
+        startAt: interval.startAt,
+        title: interval.type === "fixed" ? interval.title : "Unallocated permitted time",
+        detail: interval.type === "fixed"
+          ? "Fixed commitment · protected"
+          : "Left open; no additional work was justified",
+        time: interval.dateKey === todayKey ? start + "–" + end : dateLabel + " · " + start + "–" + end,
+        duration: durationLabel(interval.durationMs),
+        reason: "",
+        placed: true,
+        topicId: null
+      });
+    }
+    rows.sort((left, right) => left.dateKey.localeCompare(right.dateKey) || left.startAt - right.startAt || left.title.localeCompare(right.title));
     const availabilityDeclared = plan.availabilitySnapshot?.today?.availabilityDeclared === true;
     const emptyMessage = availabilityDeclared
       ? "No sessions are placed in this part of the week."
@@ -2109,9 +2149,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       );
       const recovery = plan.breaks.find((item) => item.afterSessionIndex === session.index);
       if (recovery) {
-        blocks.push('<div class="scheduler-break">Suggested recovery after this session: ' +
-          escapeHtml(durationLabel(recovery.recommendedDurationMs)) +
-          '. This is guidance, not a compulsory cooldown.</div>');
+        const placedRecovery = (plan.sessionPlacement?.recoveryBreaks || [])
+          .find((item) => item.afterSessionIndex === session.index);
+        blocks.push('<div class="scheduler-break">' +
+          (placedRecovery
+            ? 'Scheduled recovery: ' + escapeHtml(localClockLabel(placedRecovery.startAt, placedRecovery.timeZone) + '–' +
+              localClockLabel(placedRecovery.endAt, placedRecovery.timeZone)) + ' · ' +
+              escapeHtml(durationLabel(placedRecovery.durationMs))
+            : 'Recovery requested: ' + escapeHtml(durationLabel(recovery.recommendedDurationMs)) +
+              ' · no permitted interval was available for it') + '</div>');
       }
     }
     if (plan.sessionPlacement?.deferred?.length) {
@@ -3051,6 +3097,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
     // Stage 6 — place today's sessions inside confirmed free time.
     const todayPlacement = placeSchedulerSessionsInAvailability({
       sessions: plan.sessions,
+      recoveryBreaks: plan.breaks,
       availabilityDay: availabilitySnapshot.today,
       timeZone: availabilitySnapshot.timeZone,
       notBeforeAt: now
@@ -3225,8 +3272,9 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       initiallyAssignedItemIds: [...todayAssignedItemIds, ...revisionReservations.reservedItemIds],
       startSessionIndex: Math.max(0, ...plan.sessions.map((session) => Number(session.index) || 0)) + 1,
       buildDayPlan: buildFutureDayPlan,
-      placeDaySessions: ({ day, sessions }) => placeSchedulerSessionsInAvailability({
+      placeDaySessions: ({ day, dayPlan, sessions }) => placeSchedulerSessionsInAvailability({
         sessions,
+        recoveryBreaks: dayPlan.breaks || [],
         availabilityDay: day,
         timeZone: availabilitySnapshot.timeZone
       })
@@ -3254,6 +3302,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         placement: entry.placement,
         deferral: null,
         dateKey: entry.day.dateKey,
+        sourceSessionIndex: entry.sourceSessionIndex,
         availabilityDay: entry.day,
         sourceSnapshot: entry.dayPlan.sourceSnapshot,
         sourceAdapterSummary: entry.dayPlan.sourceAdapterSummary,
@@ -3337,6 +3386,10 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ...todayPlacement.placements,
       ...horizonPlan.entries.map((entry) => entry.placement)
     ];
+    const allRecoveryBreaks = [
+      ...todayPlacement.recoveryBreaks,
+      ...horizonPlan.recoveryBreaks
+    ];
     plan.horizonDayPlans = [todayDaySummary, ...horizonPlan.daySummaries];
     plan.horizonPlanningPolicyVersion = horizonPlan.policyVersion;
     plan.horizonEstimatedStudyMs = allSavedSessions.reduce(
@@ -3359,6 +3412,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       dateKey: todayKey,
       timeZone: availabilitySnapshot.timeZone,
       placements: allPlacements,
+      recoveryBreaks: allRecoveryBreaks,
+      timeline: buildSchedulerOwnedTimeline({
+        days: availabilitySnapshot.days,
+        placements: allPlacements,
+        recoveryBreaks: allRecoveryBreaks,
+        timeZone: availabilitySnapshot.timeZone
+      }),
       deferred: sessionDeferralRows,
       daySummaries: plan.horizonDayPlans,
       futureDaysUsed: new Set(allPlacements.filter((item) => item.dateKey !== todayKey)
@@ -3560,6 +3620,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             itemIds: entry.planSession.items.map((item) => String(item.id)),
             estimatedStudyMs: entry.planSession.estimatedStudyMs,
             slot: entry.placement,
+            recovery: (entry.dayPlan.sessionPlacement?.recoveryBreaks || [])
+              .find((item) => item.afterSessionIndex === (entry.sourceSessionIndex ?? entry.planSession.index)) || null,
             deferral: entry.deferral
           })),
           deferred: [
@@ -3628,6 +3690,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           placement: sessionSlot,
           deferral: sessionDeferral,
           dateKey: sessionDateKey,
+          sourceSessionIndex,
           availabilityDay: sessionAvailabilityDay,
           sourceSnapshot: sessionSourceSnapshot,
           sourceAdapterSummary: sessionSourceAdapterSummary,
@@ -3657,6 +3720,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
                 dateKey: sessionDateKey,
                 timeZone: sessionPlan.sessionPlacement.timeZone,
                 slot: sessionSlot || null,
+                recovery: (sessionPlan.sessionPlacement.recoveryBreaks || [])
+                  .find((item) => item.afterSessionIndex === (sourceSessionIndex ?? planSession.index)) || null,
                 deferred: sessionDeferral ? { ...sessionDeferral } : null
               },
               planningInputs: {
