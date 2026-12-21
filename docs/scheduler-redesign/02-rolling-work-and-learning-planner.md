@@ -739,10 +739,14 @@ BUILD_TODAY_MENU(context):
         record_conflict_and_realistic_consequences
         do_not_hide_or_silently_drop_any_protected_obligation
 
-    feasible = actions with a valid actionable step and no unresolved hard blocker
-    feasible = retain_unplaceable_actions_as_visible_but_not_startable
+    actionable = actions with a valid next step and no unresolved prerequisite blocker
+    placeable_today = actionable actions with a supported opportunity and sufficient remaining capacity
+        # A date-level budget may support an un-timed choice; it does not create a clock-time placement.
+    unplaced = actionable actions without a defensible opportunity; keep visible but do not present as startable now
+    blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
 
-    menu = today's protected actions plus a small varied set from remaining worthwhile actions
+    menu = today's protected actions that are actionable/placeable plus a small varied set from
+           remaining worthwhile placeable actions
     for option in menu:
         option.protected_compatibility = check_whether_choice_preserves_protected_boundaries
         label_conflicting_options_as_explicit_override_paths
