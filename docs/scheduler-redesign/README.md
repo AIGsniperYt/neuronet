@@ -152,7 +152,9 @@ The aim is not to prove the algorithm perfect in the abstract. It is to establis
 
 ## Current next design task
 
-The learner-facing explanation contract and its lifecycle are now specified in the rolling planner document. A planning revision and item decisions are recorded before the plan is offered; explanations and the detailed trace derive from the same record; corrections append new events and trigger selective invalidation; completed/stopped and in-progress work are preserved; and partial persistence must be shown honestly. A hand-worked Chemistry example now demonstrates the full explanation contract and how a learner-reported offline practice result changes the evidence without rewriting history. Stress cases AO–AX cover fabricated rationales, forecast/fact confusion, source correction, offline evidence, irrelevant edits, unexplained numeric scores, selective invalidation, active-session changes, partial plan persistence and end-to-end explanation correction. The next task is to complete the end-to-end algorithm's hand-worked examples and resolve any contradictions they expose.
+The canonical end-to-end sequence is now written in the rolling planner document. It specifies the order from source snapshot and obligation reconstruction through action generation, feasibility, cumulative deadline checks, cost-of-delay classification, cross-domain comparison, bounded work, placement, explanation, persistence and selective replanning. It explicitly prevents unknown effort from being treated as zero or low priority, separates overdue status from the cost of further delay, and requires learner choice when critical candidates are genuinely incomparable.
+
+A numeric worked example now traces the decision from cumulative capacity through a due-now learning action, a deadline-bound task and an unknown-effort task. Stress cases AY–BA cover cumulative infeasibility, incomparable critical actions and unknown effort. The remaining task is a contradiction and completeness audit against the existing school-week simulation, all prior stress cases, source-evidence contracts and lifecycle rules. Do not add new dimensions unless that audit finds a concrete gap.
 
 ## Current design checkpoint
 
@@ -167,7 +169,7 @@ The current proposal is intentionally practical:
 - make the Timer available across work types where useful, while keeping timing optional and elapsed time distinct from effort/completion;
 - prioritise a useful next action over elaborate abstractions.
 
-This is not approved implementation scope. Priority rules, effort/capacity, allocation, lifecycle and UI still need to be designed and reviewed.
+This remains unapproved implementation scope. The canonical sequence now specifies the proposed priority comparison, cumulative feasibility check, effort/capacity envelope, allocation, lifecycle and explanation contract. These rules still need contradiction testing and user review; they are not production behaviour.
 
 
 Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This now includes a hand-worked school week with cumulative deadline checks, interruption replanning, learner-reserved rest time, repeated Biology deferral and a boom/bust adaptation test. It also stress-tests learner/model disagreement, contextual questions at relevant Scheduler review moments, forecast calibration and policy regressions. It remains design work, not implementation approval.
