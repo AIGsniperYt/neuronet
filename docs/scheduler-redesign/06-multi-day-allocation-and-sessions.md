@@ -601,6 +601,8 @@ The first option can still meet Friday on the stated numbers, but it uses 60 min
 
 The two plans complete the same total work and obey the same hard constraints before disruption. A simple feasibility check would accept both. The difference is the **shape of the remaining capacity**: Allocation A finishes the externally bounded assignment early and leaves later capacity uncommitted; Allocation B carries avoidable assignment demand into the busiest part of the week.
 
+The Scheduler should choose Allocation A automatically in this scenario. It completes the assignment earlier, reaches the reading target earlier, preserves the same consolidation and project commitment, and performs better under the stated disruption test. The learner has already expressed a standing preference for this kind of early progress when it creates future resilience. Asking them to choose between A and B would return routine computational work to the learner for no meaningful benefit. The Scheduler should explain the decision and allow correction, not ask for permission to make an evidently better allocation. If the early plan required displacing a firm reservation, exceeding the supported daily workload ceiling or sacrificing a time-sensitive opportunity, those changed facts could make the comparison genuinely unresolved.
+
 Therefore, when two allocations are otherwise defensible, the Scheduler should prefer the one that:
 1. completes work with meaningful external consequences earlier when doing so does not create a greater material loss elsewhere;
 2. leaves usable capacity after the work is complete, rather than merely proving that the work fits in a disruption-free forecast;
