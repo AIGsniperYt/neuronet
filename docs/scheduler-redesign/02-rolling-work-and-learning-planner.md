@@ -705,9 +705,9 @@ For a consequential recommendation—especially one the system intends to mainta
 
 Do not expose irrelevant raw data merely for volume. Show the smallest faithful set of inputs that lets the learner inspect the causal argument and correct a mistake.
 
-**Current implementation gap (observed, not proposed behaviour):** `docs/scheduler-algorithm-map.md` records that saved Learning Session item provenance retains the full `decisionInputs` snapshot and JSON backup preserves it, but the current `renderDecisionTrace` displays factor-level labels and contributions rather than the complete input snapshot. Therefore, storage exists for deeper inspection, but the in-app explanation is not yet sufficient for the full disagreement contract described here. This redesign must not imply that the current UI already provides that transparency.
+**Current implementation gap (observed, not proposed behaviour):** `renderDecisionTrace` already displays both factor-level labels/contributions and the full saved `decisionInputs` as formatted JSON in an expandable panel. The learner can inspect the numerical snapshot. However, raw JSON is not a substitute for a plain-language explanation of the important fields, their sources, freshness, evidence quality and causal role. The current UI provides technical access; this redesign requires understandable, attributable and correctable presentation. Keep the detailed snapshot available as a deeper inspection layer.
 
-Until the relevant inputs can be inspected, the system should not present a consequential long-horizon recommendation as conclusively justified. It may state its provisional concern, disclose what it cannot show, and invite correction; it must not use hidden stored data as unchallengeable authority.
+Until the decision-relevant inputs are translated well enough to understand and challenge, the system should be cautious about presenting a consequential long-horizon recommendation as conclusively justified. It may state its provisional concern and point to the raw details, but must not mistake the mere presence of JSON for successful communication.
 
 ### What makes a recommendation robust enough to maintain?
 
