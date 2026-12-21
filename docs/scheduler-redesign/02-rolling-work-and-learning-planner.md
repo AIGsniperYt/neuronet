@@ -504,7 +504,7 @@ For every upcoming hard deadline (and every domain-supplied learning due point t
 `remaining_capacity_margin = usable_available_time_before_deadline - known_estimated_work_due_by_deadline`
 
 Where:
-- usable available time is the sum of date-level allocatable budgets and/or real future windows before that date, after fixed events, existing reservations, the daily capacity ceiling and the explicit unplanned margin. A date-level minutes amount supports a workload budget only; it does not create a clock-time slot;
+- usable available time is the sum of each date's single allocatable time budget before that date, after fixed events, existing reservations, the daily capacity ceiling and the explicit unplanned margin. Where both windows and a reported minutes amount exist, use the lower value for that date rather than adding them. A date-level minutes amount supports a workload budget only; it does not create a clock-time slot;
 - known estimated work is the remaining effort of all distinct obligations due by that date, including source-supplied learning work with a due point;
 - each underlying obligation is counted once, even if it has several planned work pieces or sessions.
 
