@@ -298,7 +298,7 @@ Outstanding work:
 | Chemistry homework | Wednesday | 45 min | Important; estimate is learner-confirmed |
 | Biology exam question | Wednesday | 25 min | Useful assessment practice |
 | Maths problem set | Friday | 60 min | Important |
-| Biology assessment preparation | Following Monday | 90 min | Important; includes a weak topic |
+| Biology assessment preparation | Before Monday assessment | 90 min | Important; assessment is Monday morning and includes a weak topic |
 | Optional wider reading | No deadline | 30 min | Learner wants to do it |
 
 History adds a relevant warning: the weak Biology topic has been deferred on three recent planning cycles, and performance on comparable Biology questions has declined across recent attempts. This is stronger evidence than either signal alone. It does not prove why the decline happened.
@@ -312,7 +312,7 @@ Use cumulative windows. Each row counts all usable time from Monday up to that d
 | Tuesday | 150 min | 35 min | +115 min |
 | Wednesday | 250 min | 105 min | +145 min |
 | Friday | 400 min | 165 min | +235 min |
-| Following Monday | 550 min | 255 min | +295 min |
+| Before Monday assessment | 550 min | 255 min | +295 min |
 
 The workload is not currently deadline-infeasible on these estimates. That does not mean the planner should leave all work until later. It means the hard-deadline tasks do not need to monopolise Monday. The Biology trend is a separate reason to intervene now. The positive margins are also conditional on the estimates and availability being accurate.
 
