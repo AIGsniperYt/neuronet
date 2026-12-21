@@ -1,9 +1,9 @@
 # Scheduler core decision engine — compact normative proposal
 
-Status: **integrated algorithm proposal for scrutiny; not approved for implementation**  
+Status: **historical synthesis; the operational contract is consolidated in [the final design and defence](./09-final-design-and-defence.md)**  
 Purpose: replace disconnected priority rules with one finite, explainable decision procedure for allocating a student's time and effort across a rolling horizon.
 
-This document is deliberately a synthesis, not another scenario catalogue. Stages 1–3 supply the vocabulary, evidence and worked cases. This document states the smallest coherent algorithm those cases imply.
+This document is deliberately a synthesis, not another scenario catalogue. Stages 1–3 supply the vocabulary, evidence and worked cases. It records the compact reasoning model; the linked final design contract resolves its operational details and supersedes any provisional or underspecified wording below.
 
 ## 1. The standard of success
 
