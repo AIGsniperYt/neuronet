@@ -383,6 +383,23 @@ Those questions depend on the objects and relationships defined here. They belon
 
 
 
+## 11. Stage 1 exit conditions
+
+This stage is ready to move forward when the model can represent, without conflation:
+
+- [ ] fixed events and recurring fixed occurrences;
+- [ ] confirmed, tentative, unknown and unavailable time;
+- [ ] obligations, goals, activities and their completion/progress evidence;
+- [ ] flexible allocations and their firmness;
+- [ ] focus sessions as subdivisions of allocated work;
+- [ ] recovery, breaks, discretionary and unallocated time;
+- [ ] external deadlines, learner target dates and milestones;
+- [ ] compoundable progress and expiring opportunities;
+- [ ] source ownership and learner correction;
+- [ ] time conservation without double booking.
+
+The next stage should use realistic examples to determine how these objects compete and what the Scheduler should sacrifice, preserve or recover. It must not jump straight to a weighted priority score.
+
 ## 12. Reality-model checks
 
 These checks validate that the model can describe the situation without deciding the eventual priority winner. They are deliberately about representation and time accounting.
@@ -401,20 +418,3 @@ These checks validate that the model can describe the situation without deciding
 | Declared availability overlaps a fixed event | The time intervals are reconciled so the event is not also counted as usable availability. | That the same minutes can be allocated to both. |
 
 A later scenario suite must add numerical workloads and compare competing choices. That belongs to the allocation and trade-off stages; this table only checks that the world being modelled is not distorted before those decisions begin.
-
-## 11. Stage 1 exit conditions
-
-This stage is ready to move forward when the model can represent, without conflation:
-
-- [ ] fixed events and recurring fixed occurrences;
-- [ ] confirmed, tentative, unknown and unavailable time;
-- [ ] obligations, goals, activities and their completion/progress evidence;
-- [ ] flexible allocations and their firmness;
-- [ ] focus sessions as subdivisions of allocated work;
-- [ ] recovery, breaks, discretionary and unallocated time;
-- [ ] external deadlines, learner target dates and milestones;
-- [ ] compoundable progress and expiring opportunities;
-- [ ] source ownership and learner correction;
-- [ ] time conservation without double booking.
-
-The next stage should use realistic examples to determine how these objects compete and what the Scheduler should sacrifice, preserve or recover. It must not jump straight to a weighted priority score.
