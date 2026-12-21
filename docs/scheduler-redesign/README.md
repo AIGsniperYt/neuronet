@@ -156,3 +156,10 @@ The planner now distinguishes noticing a decline from diagnosing its cause. It c
 The design also makes the long-horizon principle explicit: a recommendation can be temporarily unattractive while protecting a better later outcome. NeuroNet should be able to maintain that recommendation through disagreement, explain the forecast and later test it. It must not force the learner or confuse model confidence with certainty.
 
 Diagnostic cases U–Z and long-horizon case AA have been added to the stress suite. This remains documentation-only and unapproved for implementation.
+
+
+### Refinement — disagreement should be proportional to justification
+
+The planner no longer treats "long-term" as an automatic trump card. It distinguishes local convenience recommendations, evidence-backed strategic recommendations and speculative future claims. Concrete immediate facts may outweigh forecasts; a strong forecast tied to the learner's stated goals may justify maintaining a recommendation despite immediate preference. The system must expose its assumptions, alternatives and uncertainty so disagreement can be resolved collaboratively.
+
+Stress cases AB–AE test these distinctions. No implementation has been authorised.
