@@ -325,7 +325,7 @@ The following are example placements inside those windows. Short gaps are left f
 | Monday | 16:00–16:15 Memory retrieval; 16:20–16:40 Biology worksheet; 16:45–17:10 Chemistry homework; 17:15–17:35 Biology weak-topic starter | Protect the due-now retrieval and Tuesday deadline, make progress on Wednesday's homework, and interrupt the repeated Biology deferral with a small concrete start. |
 | Tuesday | 16:30–16:50 finish Chemistry; 16:55–17:20 Biology exam question | Clear the remaining Chemistry estimate and complete assessment practice before its Wednesday target. |
 | Wednesday | 16:00–16:30 Maths; 16:40–17:00 Biology weak topic; 17:10–17:35 Biology assessment preparation | Start Friday work early while continuing the targeted Biology repair. |
-| Thursday | 16:30–17:00 Maths; 17:00–17:20 Biology preparation; 19:00–20:00 Relax Todo remains reserved | Keep the Friday deadline safe and continue the next-Monday assessment preparation. The separate Relax Todo remains reserved. |
+| Thursday | 16:30–17:00 Maths; 17:00–17:20 Biology preparation; 19:00–20:00 Rest event remains blocked | Keep the Friday deadline safe and continue the next-Monday assessment preparation. The confirmed Rest availability event remains in place. |
 | Friday | 16:00–16:25 Biology preparation; 16:35–16:55 Biology weak-topic retrieval/application | Continue Biology using retrieval/application rather than merely rereading. The 60-minute Maths estimate has already been allocated across Wednesday and Thursday. |
 | Weekend | Reassess remaining Biology preparation; use only the sessions still justified by the updated evidence | Do not blindly preserve the original 90-minute estimate after new evidence arrives. |
 
