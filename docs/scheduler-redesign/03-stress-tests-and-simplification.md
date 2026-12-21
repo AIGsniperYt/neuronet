@@ -282,7 +282,7 @@ The learner has these realistic opportunities:
 | Monday | 16:00–17:40 | 100 min |
 | Tuesday | 16:30–17:20 | 50 min |
 | Wednesday | 16:00–17:40 | 100 min |
-| Thursday | 16:30–17:20, plus a separate 19:00–20:00 rest reservation | 50 min |
+| Thursday | 16:30–17:20 and 19:00–20:00 (the second interval is blocked by the confirmed Rest event) | 50 min |
 | Friday | 16:00–17:40 | 100 min |
 | Saturday | 10:00–11:30 | 90 min |
 | Sunday | 16:00–17:00 | 60 min |
