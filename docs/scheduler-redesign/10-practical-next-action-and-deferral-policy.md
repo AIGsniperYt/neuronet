@@ -231,3 +231,91 @@ Minimum acceptance suite:
 12. search-budget exhaustion preserves a valid plan and reports incompleteness.
 
 The design is practically complete when these behaviours are specified and the reference cases pass. Further complexity requires a concrete counterexample or measured failure, not another speculative category.
+
+
+## 13. Concrete acceptance cases
+
+These cases turn the policy into falsifiable behaviour. Durations below are learner/task estimates for the scenario, not universal defaults. A test passes only if the selected plan is feasible, the stated decision follows from the evidence, and the explanation identifies the decisive constraint.
+
+### Case A — a later-deadline long task can need an earlier start
+
+Confirmed focused capacity:
+
+| Day | Capacity |
+|---|---:|
+| Monday | 45 min |
+| Tuesday | 45 min |
+| Wednesday | 30 min |
+| Thursday | 30 min |
+
+Required work:
+
+- Maths homework: 30 min, hard deadline Tuesday; two meaningful 15-minute units.
+- Chemistry homework: 30 min, hard deadline Wednesday; two meaningful 15-minute units.
+- History essay: 60 min, hard deadline Friday; four learner-validated units: make an outline/evidence map; write the thesis and paragraph structure; draft the introduction; draft the first body paragraph.
+- Biology retrieval: 15 min in a separate light-review window on Monday.
+- Optional coding: 30 min, no deadline and no protected opportunity.
+
+Two feasible allocations demonstrate why deadline order alone is insufficient:
+
+| Day | Deadline-first allocation | Early-start allocation |
+|---|---|---|
+| Monday | Maths 30 | Maths 30 + History outline 15 |
+| Tuesday | Chemistry 30 + History thesis/structure 15 | Chemistry 30 + History thesis/structure 15 |
+| Wednesday | History introduction + first body paragraph (30) | History introduction 15 |
+| Thursday | — | History first body paragraph 15 |
+
+Biology retrieval fits its separate Monday light-review window in either plan. The deadline-first plan leaves Monday's spare 15 minutes unused and starts the essay Tuesday; the early-start plan uses that otherwise spare opportunity and leaves 15 focused minutes unused on both Wednesday and Thursday. It does not fill all capacity.
+
+**Disruption test:** if Wednesday becomes unavailable after Monday and Tuesday are completed, the deadline-first plan has 30 minutes of essay work left? No: its Wednesday allocation contained two 15-minute units, so 30 minutes remain, and Thursday has 30 minutes. It still completes. Therefore this particular scenario does **not** prove a resilience advantage for the early-start plan. The earlier illustrative claim that it did was incorrect and is withdrawn.
+
+To test a real resilience difference, make the deadline-first plan allocate 45 minutes of essay work on Wednesday (three validated 15-minute units), leaving 15 minutes Thursday; then losing Wednesday leaves 45 minutes but only 30 minutes on Thursday. The early-start plan must move at least one of those Wednesday units to Monday or Tuesday without violating the Maths/Chemistry deadlines. This requires a different capacity/work-unit setup and must be separately enumerated before claiming superiority. The scheduler must not infer a robustness win from an example whose arithmetic does not establish one.
+
+**Acceptance:** it may choose the early-start plan if its stated objective values earlier progress and the learner has no contrary preference, but it must not claim the plan is uniquely optimal or more disruption-resilient on these numbers. It must preserve valid alternatives when the trade-off is immaterial.
+
+### Case B — contiguous work versus fragmented availability
+
+A required indivisible activity needs 40 uninterrupted minutes. The only suitable opportunities are 25 minutes in the morning and 25 minutes in the afternoon, separated by an unavailable period.
+
+- Correct: report no valid placement for the 40-minute indivisible activity.
+- Incorrect: add 25 + 25 and claim a 50-minute slot exists.
+- If the source/learner confirms the activity can be split into two meaningful units of at least 20 minutes, 20 minutes may be placed in each window; the remaining 5 minutes in each window stays unallocated.
+
+### Case C — a review due point is not silently promoted to a hard deadline
+
+A learning source says a 20-minute retrieval review is due Monday but supplies no expiry or penalty. A 30-minute externally assessed task must be completed by Tuesday. Only one 30-minute focused opportunity exists Monday and one Tuesday.
+
+The external task's latest safe start may require Monday. The review remains due and visible, but its date alone does not make it an irreversible deadline. The Scheduler may place the review Tuesday if suitable and explain the deferral; it must not claim the learning source says the opportunity expires Monday. If the learning source supplies a consequence or a true expiry, use that evidence.
+
+### Case D — genuine infeasibility and repair request
+
+Three non-divisible 30-minute obligations have hard completion deadlines on successive days (Tuesday, Wednesday, Thursday). There is only one 30-minute suitable opportunity before Tuesday, none on Wednesday, and one 30-minute opportunity before Thursday. Total required work is 90 minutes; only 60 suitable minutes exist before the respective deadlines.
+
+The Scheduler must identify which obligation cannot fit and the 30-minute shortfall. It must not overlap sessions, schedule into unavailable time, or quietly move an external deadline. It asks the learner which authorised repair to pursue (reduce/drop/defer scope or seek a deadline change); it does not choose unilaterally.
+
+### Case E — deferral signal eligibility
+
+A long assignment has a clear 10-minute meaningful first step. On multiple separate occasions, the learner had a confirmed suitable 20-minute opportunity, the task was visible and unblocked, and the learner chose optional low-priority work instead. The remaining slack is shrinking.
+
+This is eligible evidence for a gentle check-in after the personalised repeated-pattern threshold is met. It is not proof of procrastination. The prompt asks whether starting feels difficult and offers the 10-minute first step. A single deferral, a blocked task, or a window shorter than the meaningful minimum must not trigger this interpretation.
+
+### Case F — distinguish avoidance from a broken task definition
+
+The learner repeatedly postpones an assignment, but inspection shows no specified next action or missing prerequisite material.
+
+Correct response: recommend a short scoping/unblocking action and repair the task definition. Do not label the pattern as avoidance or repeatedly ask why the learner is not doing it.
+
+### Case G — informed refusal and prompt cooldown
+
+After a neutral check-in, the learner says they understand the consequence and deliberately want to defer the assignment. The Scheduler records the decision and updated feasibility, then respects it. It does not repeat the same prompt at every subsequent session. Reopen the question only if material circumstances change or the learner asks.
+
+### Case H — positive pattern without workload inflation
+
+Across enough comparable observations, the learner starts long tasks before their latest safe start and completes meaningful units steadily. The Scheduler may give a specific acknowledgement and use the evidence to improve future estimates. It must not automatically increase workload, session length, or goals.
+
+### Case I — bounded search exhaustion
+
+The planner reaches its search budget after finding a valid complete plan but before proving that no better plan exists.
+
+Correct response: return the valid plan, label the search result as approximate/incomplete, and avoid claiming optimality. If no valid plan was found, it must not present a partial invalid allocation as feasible; report that feasibility was not established and explain the unresolved constraints.
+
