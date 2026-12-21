@@ -1213,6 +1213,16 @@ For a Monday decision, the replay may use the Monday task estimate, availability
 
 Compare the candidate policy with the previous policy and simple baselines on held-out periods. Record both successful outcomes and regressions. A counterfactual schedule that was not selected remains a forecast; do not label its imagined completion or learning result as observed. A policy change is accepted only when the evidence supports improvement on the intended outcomes without hiding material regressions elsewhere.
 
+### 22.11 A week-ahead target when the workload makes it feasible
+
+An assignment has an external deadline 14 days from now and 240 minutes of supported remaining work. The learner's preferred artificial target is seven days before the external deadline. Assume 60 minutes of suitable capacity are available on each of the next seven days, with no stronger obligation competing for those windows.
+
+The week-ahead target is feasible: 240 minutes can be completed across four of those days, leaving three days of margin before the target and a full week before the external deadline. A latest-safe policy that waits until the final three days has only 180 minutes of capacity and cannot complete the assignment on time under the same assumptions.
+
+If the next seven days are already congested, the Scheduler must calculate whether the week-ahead target is genuinely feasible. If not, it should retain the preferred target as missed/at risk and test the two-day-early fallback. If even that is infeasible, report the actual external-deadline risk. Do not repeatedly move the artificial target forward just to make the plan appear successful.
+
+This demonstrates the target preference as a planning margin: aim for about a week early where realistic, preserve at least two days where feasible, and never confuse either target with the externally imposed deadline.
+
 ## 23. One integrated Scheduler: whole-horizon allocation feeds today's choices
 
 The Scheduler must not become two independent planners: one that allocates the week and another that separately chooses today's tasks. They are two stages of **one decision engine**, using one source snapshot, one obligation model, one time ledger and one policy version.
