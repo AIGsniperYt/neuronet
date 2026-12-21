@@ -949,13 +949,13 @@ This illustrates why the planner checks the combined workload before choosing se
 
 The Memory retrieval belongs in today's **protected set**: its source policy says that missing this opportunity crosses a material retention-risk threshold. That means it must not be crowded out or quietly carried forward. It does not mean the Scheduler should pretend to know the learner's preferred order when more than one action can still fit.
 
-Today's menu can therefore show:
+Today's full list can therefore show:
 - **Protected — Memory retrieval (10 min):** complete within today's relevant retrieval opportunity.
-- **Scoping option — Chemistry (effort unknown):** inspect the instructions and establish the remaining effort. Offer this only as a bounded attempt whose available time the learner can choose or confirm; do not invent a five-minute estimate. The assignment itself remains due Wednesday and its total effort is unknown until scoped.
+- **Scoping option — Chemistry (effort unknown):** inspect the instructions and establish the remaining effort. Offer this only as a bounded attempt whose available time the learner can choose or confirm; do not invent a duration. The assignment itself remains due Wednesday and its total effort is unknown until scoped.
 - **Deadline-bound work — Biology worksheet (20 min):** complete by Tuesday; current capacity evidence shows a later opportunity remains.
-- **Deeper optional work — Maths extension (30 min):** worthwhile under the learner's stated importance, but flexible.
+- **Deeper optional work — Maths extension (30 min):** worthwhile under the learner's stated importance, but flexible. It fits as a standalone choice, but it cannot be combined with the 10-minute protected Memory retrieval inside today's 35-minute budget. Therefore it must be labelled as an explicit override path, not as a choice compatible with all protected work.
 
-The Scheduler may suggest Memory as the starting option because its opportunity is time-sensitive. The learner can still choose the Chemistry scoping action first if the available time allows both before the Memory threshold. If the available window is so short that doing one would make the other impossible, the conflict must be shown before the choice. After each completed or abandoned action, refresh the menu from the new situation.
+The choice menu can offer Memory and Biology together because they fit within today's 35-minute allocatable budget. Chemistry scoping remains an option only if the learner can confirm a bounded inspection window that does not consume the Memory opportunity. Maths remains visible, but choosing it requires acknowledging that the protected Memory opportunity would be displaced. The Scheduler may suggest Memory as the starting option because its opportunity is time-sensitive; it must show the actual trade-off rather than forcing the choice. After each completed or abandoned action, refresh the menu from the new situation.
 
 ### Update after scoping
 
