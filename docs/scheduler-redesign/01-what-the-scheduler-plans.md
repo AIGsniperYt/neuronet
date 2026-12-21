@@ -198,3 +198,22 @@ Keep the purpose simple: help the learner make useful progress on real work in f
 A recurring Todo is allowed as a user-managed routine; it is not a substitute for understanding actual assignments. The Timer should be usable across work types, but timing is optional and elapsed time is not proof of effort or completion. Preserve early stops, overruns and partial progress honestly.
 
 Before implementing anything, read this design and the later approved stages. Do not infer approval from the existence of this document. The user must approve the complete design first.
+
+## 10. Scope correction — sessions are not the whole planning model
+
+This document established a useful distinction between outstanding work, work pieces, sessions and routines. It did **not** establish a complete model of the learner's time. In particular, it did not yet define long-horizon goals, allocations of time across days, the firmness of flexible reservations, discretionary time, recovery, or the trade-off between compoundable progress and opportunities that expire.
+
+The newer [Stage 1 reality model](./04-reality-and-objective-model.md) supplies those missing concepts. Read this document as an early proposal about the work/session layer, not as the complete ontology or as a decision that all planning should begin by selecting a bounded session.
+
+The corrected relationship is:
+
+```text
+goals and obligations
+    -> activities and required progress
+    -> time allocations across a planning horizon
+    -> placements into real available intervals
+    -> bounded focus sessions and breaks
+    -> evidence, updated progress and replanning
+```
+
+The Scheduler may still recommend a next session during execution. That is one operation within the larger allocation system, not the entirety of scheduling.
