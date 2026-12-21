@@ -384,7 +384,7 @@ Only after allocation, construct sessions:
 - use known suitable windows and actual task continuity;
 - respect preferred focus length as evidence, not an absolute;
 - use natural stopping points and meaningful work chunks;
-- include breaks/transitions in clock-time;
+- include breaks/transitions in clock-time; optional break reminders may be configurable and dismissible, not forced lockouts or a universal fixed interval;
 - permit parallel activity only for genuinely independent work during real waiting periods, accounting for interference and switching cost;
 - do not invent exact times where only day-level capacity is known.
 
