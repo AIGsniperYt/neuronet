@@ -869,7 +869,7 @@ Acknowledge improvement only against a comparable personal baseline and a meanin
 
 #### 11.13.7 Complete pseudocode
 
-\`\`\`text
+```text
 BUILD_TODAY_MENU(selected_horizon_plan, current_snapshot, policy, learner_context):
     if any required source failed to load:
         mark that source UNKNOWN; never treat it as an empty source
