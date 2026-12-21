@@ -548,7 +548,7 @@ This scenario tests a central purpose of artificial target dates: complete suita
 
 ### 15.1 Starting facts
 
-Five days (Monday–Friday) each have a supported maximum of 120 minutes of planned work. For this hypothetical test, assume this is a realistic daily ceiling after fixed events, immovable commitments and essential recovery have been accounted for; it is not a claim that every free minute is productive. A 60-minute meeting on Tuesday is already excluded from the 120-minute budget and must not be subtracted again. The learner has also reserved 60 minutes for a personal project on Thursday. That reservation is firm and is included in Thursday's 120-minute budget; it cannot be silently displaced.
+Five days (Monday–Friday) each have a supported maximum of 120 minutes of planned work. For this hypothetical test, assume this is a realistic daily ceiling after fixed events, immovable commitments and essential recovery have been accounted for; it is not a claim that every free minute is productive. Also assume the learner has confirmed that the proposed 120-minute Monday allocation is sustainable and that the work's quality does not materially deteriorate at that load. If comparable evidence showed fatigue, poorer learning or reduced follow-through, Allocation A would need to be recalculated; early completion does not justify burnout. A 60-minute meeting on Tuesday is already excluded from the 120-minute budget and must not be subtracted again. The learner has also reserved 60 minutes for a personal project on Thursday. That reservation is firm and is included in Thursday's 120-minute budget; it cannot be silently displaced.
 
 | Work or commitment | Remaining amount | Boundary / meaning |
 |---|---:|---|
