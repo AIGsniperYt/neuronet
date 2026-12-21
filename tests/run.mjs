@@ -42,6 +42,7 @@ import { run as runSchedulerRevisionDiffPolicy } from "./schedulerRevisionDiffPo
 import { run as runSchedulerDecisionExplanation } from "./schedulerDecisionExplanation.mjs";
 import { run as runSystemMessages } from "./systemMessages.mjs";
 import { run as runSchedulerHorizonScenarioMatrix } from "./schedulerHorizonScenarioMatrix.mjs";
+import { run as runSchedulerWholeHorizonParetoVerification } from "./schedulerWholeHorizonParetoVerification.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -123,6 +124,7 @@ async function main() {
     { name: "schedulerDecisionExplanation", fn: runSchedulerDecisionExplanation },
     { name: "systemMessages", fn: runSystemMessages },
     { name: "schedulerHorizonScenarioMatrix", fn: runSchedulerHorizonScenarioMatrix },
+    { name: "schedulerWholeHorizonParetoVerification", fn: runSchedulerWholeHorizonParetoVerification },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },
