@@ -102,8 +102,9 @@ function exhaustive(problem) {
       return;
     }
 
-    for (const allocation of allocationsForDay(state.remaining, problem.capacity)) {
-      const next = advance(state, allocation, dayIndex, problem.capacity);
+    const capacity = capacityOn(problem, dayIndex);
+    for (const allocation of allocationsForDay(state.remaining, capacity)) {
+      const next = advance(state, allocation, dayIndex, capacity);
       if (next) visit(dayIndex + 1, next);
     }
   }
@@ -133,8 +134,9 @@ function paretoDynamicProgramme(problem) {
     const nextStates = new Map();
     for (const entries of states.values()) {
       for (const state of entries) {
-        for (const allocation of allocationsForDay(state.remaining, problem.capacity)) {
-          const next = advance(state, allocation, dayIndex, problem.capacity);
+        const capacity = capacityOn(problem, dayIndex);
+        for (const allocation of allocationsForDay(state.remaining, capacity)) {
+          const next = advance(state, allocation, dayIndex, capacity);
           if (!next) continue;
           const key = stateKey(next, dayIndex + 1);
           const existing = nextStates.get(key) ?? [];
