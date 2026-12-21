@@ -92,7 +92,7 @@ For each candidate, preserve only facts that are actually known:
 - source and identity;
 - what outcome is needed;
 - due date and its meaning;
-- learner-declared importance;
+- learner-declared importance and required/optional status, where supplied;
 - remaining work or progress;
 - effort estimate and its evidence/confidence;
 - prerequisites or blockers;
@@ -541,12 +541,13 @@ This is the second decision pass. Compare actions within their cost-of-delay cat
 Use this comparison order:
 
 1. **Cost of delay:** an action in a more consequential known category takes precedence over one in a lower category. Unknown risk is not ranked as flexible; its scoping action is considered separately as described above. When two different domains both report critical or time-sensitive work, do not assume their forecasts are numerically comparable.
-2. **Consequence and learner-endorsed importance:** consider these together, not as a hidden universal hierarchy. A candidate is clearly stronger on this pair only when its supported consequence is no worse and its comparable learner-declared importance is no worse, with at least one meaningfully better. Compare importance only when values share the same meaning and scale. Preserve unknown values. If one candidate has a stronger consequence but the other has greater learner-declared importance, that is a real trade-off unless the learner has already specified which should take precedence.
-3. **Unblocking value:** use a known prerequisite relationship to distinguish otherwise comparable choices. Do not invent dependency links from loose topic associations.
-4. **Meaningful progress and fit:** among otherwise comparable actions, prefer the one that makes a useful, recognisable advance and can fit the current opportunity without distorting its scope.
-5. **Switching and setup cost:** use lower avoidable context-switching cost only when earlier considerations establish no meaningful difference.
+2. **Consequence and learner-endorsed commitments:** consider supported real-world consequences, the learner's ordinal importance and any explicit required/optional status as distinct signals. Do not silently make one a universal numeric hierarchy. Compare importance only when values share the same meaning and scale. A candidate clearly dominates only when its supported consequence and comparable learner signals are no worse, with at least one meaningfully better. If one candidate has a stronger consequence but another protects a more important or explicitly required learner goal, that is a real trade-off unless the learner has already specified which takes precedence. "Required" is a learner-endorsed commitment; it does not invent a hard deadline or fixed time block.
+3. **Trajectory evidence:** repeated deferral, a persistent decline in comparable learning outcomes or a growing backlog can justify reconsidering a flexible candidate and offering a bounded intervention. These are evidence that the current plan may not be working, not an automatic urgency bonus. They must be repeated, relevant and tied to a goal the learner endorses; they cannot silently displace a more consequential deadline.
+4. **Unblocking value:** use a known prerequisite relationship to distinguish otherwise comparable choices. Do not invent dependency links from loose topic associations.
+5. **Meaningful progress and fit:** among otherwise comparable actions, prefer the one that makes a useful, recognisable advance and can fit the current opportunity without distorting its scope.
+6. **Switching and setup cost:** use lower avoidable context-switching cost only when earlier considerations establish no meaningful difference.
 
-This is a **precedence-and-dominance comparison**, not a weighted sum. The known cost-of-delay category is considered first. Within that category, consequence and learner importance remain separate dimensions: one candidate clearly dominates only when it is no worse on both and meaningfully better on at least one. Later considerations break a genuine tie; they cannot cancel a material trade-off.
+This is a **precedence-and-dominance comparison**, not a weighted sum. The known cost-of-delay category is considered first. Within that category, consequences, learner importance and required/optional status remain distinct; one candidate clearly dominates only when it is no worse on the comparable dimensions and meaningfully better on at least one. Trajectory evidence can justify reconsidering neglected work, but it does not create a hidden urgency tier. Later considerations break a genuine tie; they cannot cancel a material trade-off.
 
 If two candidates remain materially balanced—for example, one protects a learner-valued goal while another protects a different learner-valued goal, and neither has a stronger delay category—show both options and explain the trade-off. Do not fabricate a winner. The learner's choice becomes the next action.
 
