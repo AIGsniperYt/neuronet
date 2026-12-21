@@ -182,3 +182,139 @@ The core procedure is directionally consistent across these cases:
 - incomparable high-consequence outcomes remain a learner decision.
 
 This is still a small scenario sample. It does not prove the whole-life algorithm. The next hand-work should target the remaining hard interactions: repeated learning deferral across multiple windows, firm-reservation consent, and a task-duration overrun arriving after partial completion. Do not add tests until those hand calculations reveal a stable rule.
+
+
+## Trial 5 — repeated learning deferral is not a generic accumulating penalty
+
+### Facts
+
+A learning source reports:
+- Topic A retrieval: 15 minutes, useful window closes Monday evening.
+- Topic B retrieval: 15 minutes, useful window closes Tuesday evening.
+- A successful Topic A retrieval on Monday resets its next review window according to the learning source. A missed retrieval does not create a second independent 15-minute task; it remains the same outstanding source obligation with changed evidence.
+
+Usable capacity:
+- Monday: 15 minutes.
+- Tuesday: 20 minutes.
+- Wednesday: 30 minutes.
+
+A 30-minute school assignment is due Wednesday.
+
+### Candidate 1 — complete Topic A on Monday
+
+| Day | Work |
+|---|---|
+| Monday | Topic A retrieval 15 |
+| Tuesday | Topic B retrieval 15 |
+| Wednesday | Assignment 30 |
+
+All source windows and the assignment are satisfied.
+
+### Candidate 2 — defer Topic A
+
+| Day | Work |
+|---|---|
+| Monday | Leave the 15 minutes unused |
+| Tuesday | Topic A 15 + Topic B 15 would require 30 minutes, but only 20 exist |
+| Wednesday | Assignment 30 |
+
+At least one learning opportunity now competes for insufficient Tuesday capacity. The deferral has created a real collision; it is not necessary to invent a generic “deferral penalty” to explain why Monday was better.
+
+### State consequence
+
+The Scheduler must retain the source's actual learning state:
+- whether the retrieval was attempted;
+- its result, if known;
+- the source-defined next due window;
+- the number and timing of prior deferrals as contextual history.
+
+A successful retrieval changes the source-owned schedule. A deferral does not create a duplicate review item. Repeated deferral matters only through a consequence the source or learner context supports: a narrowing window, increased backlog, deteriorating evidence, or a lost opportunity.
+
+**Rule confirmed:** do not implement “learning debt” as a free-floating Scheduler score. Carry the source-owned obligation and evidence forward. Recalculate its next opportunity after a real outcome. If the source cannot say how delay changes learning value, the Scheduler must not manufacture a mathematical decay curve.
+
+## Trial 6 — a firm reservation requires consent, not silent optimisation
+
+### Facts
+
+A school assignment needs 120 minutes and is due Thursday evening. A personal-project block is reserved for Wednesday and marked **firm**, 45 minutes. The learner has also declared a confirmed Friday 45-minute recovery window for the project.
+
+| Day | Usable capacity before assignment deadline |
+|---|---:|
+| Monday | 30 min |
+| Tuesday | 30 min |
+| Wednesday | 60 min |
+| Thursday | 15 min |
+| **Total** | **135 min** |
+
+The Wednesday 60-minute window currently contains the 45-minute firm project reservation, leaving 15 minutes for other work.
+
+### Without consent
+
+Available assignment capacity is:
+
+[
+30 + 30 + 15 + 15 = 90\text{ minutes}
+]
+
+The assignment needs 120 minutes, so the shortfall is 30 minutes. The Scheduler must preserve the firm reservation, explain the shortfall, and show that the deadline cannot be met under the current commitments and estimates. It may present the proposed move, but must not apply it.
+
+### With explicit consent
+
+The Scheduler proposes moving the 45-minute project block from Wednesday to the confirmed Friday recovery window. The learner explicitly agrees.
+
+Assignment capacity before Thursday's deadline becomes:
+
+[
+30 + 30 + 60 + 15 = 135\text{ minutes}
+]
+
+The assignment can receive 120 minutes, leaving 15 minutes of margin. The project remains scheduled for Friday; it is moved, not erased.
+
+The consent is part of the decision record. If the learner declines, the planner returns to the no-consent state and does not repeat the same proposal without materially new evidence.
+
+**Rule confirmed:** reservation firmness is a constraint on the Scheduler's authority, not a hidden cost coefficient. Firm time may be renegotiated only through explicit informed consent; a confirmed recovery slot makes the proposal actionable but does not itself grant permission.
+
+## Trial 7 — actual elapsed time is not remaining effort
+
+### Facts
+
+An assignment is due Friday. The Scheduler predicts 60 minutes remaining; the learner's own estimate is 75 minutes. The first session is planned for 30 minutes on Monday. Afterward, the learner reports:
+- 30 minutes elapsed;
+- one meaningful section completed;
+- approximately 50 minutes of work remains.
+
+The original estimate is now stale. Elapsed time does not mean 30 minutes of the estimated work was completed.
+
+Remaining usable capacity is:
+
+| Day | Capacity remaining |
+|---|---:|
+| Tuesday | 30 min |
+| Wednesday | 30 min |
+| Thursday | 30 min |
+| Friday before deadline | 15 min |
+| **Total** | **105 min** |
+
+The updated 50-minute remaining estimate fits with 55 minutes of margin. The Scheduler should allocate a suitable 30-minute Tuesday block and a 20-minute Wednesday block, then leave the remaining capacity free or available for other goals. It should not preserve the old 60-minute estimate or add the 30 elapsed minutes back onto the task.
+
+### Overrun variant
+
+If the learner instead reports that the work is less complete than expected and now needs 80 minutes, the same remaining horizon still has 105 minutes. It remains feasible, but margin falls to 25 minutes. The plan should become less aggressive with optional work and preserve some recovery capacity.
+
+If the updated remaining effort is 115 minutes, the known shortfall is 10 minutes. The Scheduler must show the exact deficit and compare scope reduction, extra capacity or renegotiation; it must not schedule 115 minutes into 105.
+
+**Rule confirmed:** maintain four separate facts—learner estimate, Scheduler prediction, elapsed actual duration and updated remaining effort. Re-estimate from observed progress and comparable evidence; never infer completion from time spent.
+
+## Consolidated rules earned by the hand-work
+
+These seven trials now support the following compact operational rules:
+
+1. **Feasibility is cumulative and shared.** Every obligation competes for the same dated capacity; no task receives a private copy of the week.
+2. **Protect the last useful opportunity.** A safe, confirmed later slot prevents false urgency; a source-defined threshold or unique opportunity can make “later” unsafe.
+3. **Prefer early progress when it creates real optionality.** Compare the future plans that remain possible, not a front-loading bonus.
+4. **Replan from the actual remaining state.** Preserve completed work, update remaining effort, retain displaced obligations, and never replay an old plan as if no time had passed.
+5. **Preserve the learner's authority over reservations.** Hard and firm commitments cannot be silently displaced; explicit consent changes the state and must be recorded.
+6. **Treat learning delay through source-owned evidence.** Do not invent an additive debt score or duplicate review items.
+7. **Use explicit resilience profiles.** State which named shock a plan survives, which combination causes a shortfall, and what gets displaced.
+
+The next synthesis task is to encode these rules in the core pseudocode without adding another ranking layer. The search must preserve any state that can change future feasibility or outcomes, but no additional state variable should be introduced unless one of these hand-worked cases requires it.
