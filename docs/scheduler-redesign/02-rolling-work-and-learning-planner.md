@@ -371,56 +371,243 @@ Change policy cautiously. Prefer a small reversible adjustment, evaluate it acro
 
 The learner's feedback can reveal missing context; observed outcomes can reveal inaccurate self-estimates; internal evaluation can reveal systematic model errors. The three sources should correct one another.
 
-## 11. End-to-end pseudocode
+## 11. Canonical end-to-end algorithm
 
-```text
-function buildNextPlan(now, learner, sourceRecords):
-    work = collectOutstandingWork(sourceRecords)
-    constraints = collectAvailabilityEventsAndDeadlines(sourceRecords)
-    routines = collectLearnerRoutines(sourceRecords)
+This is the operational centre of the proposal. Earlier sections explain the concepts and policy boundaries; this section specifies the order in which the Scheduler applies them. If another paragraph appears to prescribe a different order, reconcile it against this sequence.
 
-    work = reconcileProgressAndRemoveResolvedPieces(work)
-    work = markUnknownsAndBlockers(work)
-    feasible = applyHardConstraints(work, constraints)
+The algorithm separates **understanding the work**, **deciding what deserves attention**, and **placing work in time**. These are different questions. A task can be important but impossible to place now; a task can fit perfectly but not deserve priority; a session can be recommended without being a confirmed appointment.
 
-    pressure = assessDeadlinePressure(feasible, remainingEffort, futureAvailableWindows)
-    learningNeed = obtainDomainLearningUrgency(feasible)
-    ranked = compareUsingTransparentRules(
-        pressure,
-        learningNeed,
-        declaredImportance,
-        consequences,
-        progressValue,
-        fit,
-        switchingCost
-    )
+### 11.1 Inputs and outputs
 
-    candidate = chooseBestActionableCandidate(ranked)
-    piece = chooseMeaningfulWorkPiece(candidate)
+Inputs:
+- current date/time and planning time zone;
+- selected planning scope and horizon;
+- authoritative source records and their versions;
+- learner-endorsed goals, importance judgements and preferences;
+- availability, fixed events and existing session reservations;
+- current and historical session lifecycle events;
+- current policy versions and supported estimate models.
 
-    if piece is unclear:
-        piece = createScopingAction(candidate)
+Outputs:
+- one recommended next action, or an explicit choice if the decision is genuinely balanced;
+- up to two provisional follow-on actions;
+- placed sessions only where date/time and capacity evidence support placement;
+- visible outstanding work that is deferred, blocked, unestimated or not currently placeable;
+- resolved/excluded work with a reason where that distinction matters;
+- an immutable decision record and a learner-readable explanation.
 
-    duration = chooseBoundedDuration(
-        learnerPreferredFocusLength,
-        piece,
-        nextAvailableWindow,
-        confidenceInEffort
-    )
+Do not collapse these output categories:
+- **Recommended** means the next action the Scheduler thinks is strongest.
+- **Provisional** means a plausible follow-on, not a promise or reservation.
+- **Placed** means a session has a supported date/time placement and has been persisted.
+- **Deferred** means the work remains valid but another action currently has a stronger case.
+- **Blocked** means a known dependency or constraint prevents progress.
+- **Unestimated** means effort or fit cannot responsibly be predicted.
+- **Unplaced** means the action is selected or worth doing, but no defensible slot is currently known.
+- **Resolved/excluded** means it is no longer eligible under an owning source rule, with the reason recorded.
 
-    explainWhy(candidate, piece, duration, alternatives, deferredWork)
-    return oneOrTwoActionableSessions plus visible unresolvedWork
+### 11.2 Phase 0 — Take a trustworthy snapshot
 
+Read authoritative sources for the requested scope and horizon. Record the time, time zone, source identities/versions, policy versions and freshness of each input.
 
-function finishSession(session, learnerReport, timerEvidence):
-    recordElapsedTimeAsEvidenceOnly(timerEvidence)
-    recordLearnerOutcome(learnerReport)
+Do not mix records from different snapshots as though they were simultaneous. If a source cannot be read, mark it unavailable; do not interpret its missing records as an empty workload.
 
-    updateSourceProgressUsingDomainRules(session, learnerReport)
-    preserveAnyRemainingWork(session)
-    updateComparableEffortEvidenceOnlyIfConfirmed()
-    replanIfTheNewEvidenceCanChangeTheNextDecision()
-```
+Preserve the distinction between observed events (such as a marked answer), learner-reported facts (such as offline work), source-generated forecasts (such as predicted retention), activity records (such as a Topic revision), system estimates (such as expected effort), and unknown or stale information.
+
+A forecast may influence a decision, but it must never be rewritten as an observed result. A learner report may be useful evidence, but it must retain its reported status.
+
+### 11.3 Phase 1 — Reconstruct outstanding obligations
+
+For each source record, derive the underlying obligation and its current state. Reconcile it with later source evidence and saved Scheduler sessions.
+
+1. Preserve source identity and the original reason the work exists.
+2. Determine whether the record represents an obligation, learning opportunity, fixed event, availability window, routine or contextual evidence.
+3. Apply the source's own completion and eligibility rules.
+4. Connect existing sessions and carried-forward work.
+5. Remove duplicate representations of the same underlying work.
+
+Rules:
+- A Todo and a session working on that Todo are one obligation, not two.
+- A recurring routine creates an opportunity or intention; it does not prove all underlying homework is complete.
+- A recurring Commitment occurrence is a dated responsibility, not a timed appointment unless its source supplies a time.
+- Memory review, Exam Question practice and Topic revision remain different kinds of learning work. Do not turn their evidence into one generic mastery value.
+- A stopped or interrupted session may preserve future work, but must not duplicate an obligation already represented by its source.
+- Completed, archived, out-of-scope or otherwise ineligible work is excluded only under the owning source's rules. Keep a reason where exclusion could otherwise look like disappearance.
+
+At the end of this phase, the Scheduler has a deduplicated list of **outstanding obligations**, not yet a ranked list of sessions.
+
+### 11.4 Phase 2 — Derive the next meaningful action
+
+An obligation is not automatically a session. Derive the smallest action that would make recognisable progress:
+
+1. Use a learner-defined checklist step or source-defined unit where available.
+2. Otherwise use a natural unit the learner can identify: a question, paragraph, diagram, card set or worked example.
+3. If the whole task is indivisible, define a bounded attempt and state that the remainder will be checked afterwards.
+4. If the task is too vague or its size is unknown, derive a scoping action that gathers the missing information.
+5. If a prerequisite is incomplete, the next action is the prerequisite or an explicit unblock action—not the dependent work.
+
+Do not invent detailed subtasks and treat them as verified facts. The action must link to the obligation it advances and have a clear completion or stopping condition.
+
+For learning work, the source domain chooses the educational action and defines what evidence means. The Scheduler may choose when to attempt it and how much to include; it must not invent a Memory grade, Exam mark or Topic mastery judgement.
+
+### 11.5 Phase 3 — Establish feasibility before ranking
+
+Build the real planning envelope before comparing preferences.
+
+**Hard constraints**
+- Fixed events occupy their actual intervals.
+- A session cannot overlap a fixed event, another reserved session or a prohibited period.
+- A dependent action cannot begin before its prerequisite is satisfied.
+- A hard deadline is not interchangeable with a preferred date.
+- A session cannot exceed the available window in which it is placed.
+- Existing completed, stopped, active and paused sessions follow their lifecycle rules; they are not freely replaceable suggestions.
+
+**Availability**
+- Use only windows the learner or a trusted source has actually made available.
+- Unknown availability is not free time.
+- A date-only due item does not create a clock-time block.
+- A date-only opportunity can be recommended without inventing a start time.
+- If the horizon has no known usable window, report that no defensible placement can be made; do not manufacture one.
+
+**Capacity**
+- Availability is the outer limit, not a target to fill.
+- Estimate sustainable workload from comparable, confirmed productive-work history where enough evidence exists.
+- Reduce planned load when estimates are uncertain, follow-through is volatile, or work has repeatedly overrun.
+- Do not permanently lower capacity after one poor period, or increase it after one exceptional burst.
+- With insufficient history, use the learner's explicit workload choice and a conservative unplanned margin; label the capacity assumption provisional.
+- Never count unobserved time as productive work or proof of low capacity.
+
+The result is a set of actions that are feasible now, feasible later, blocked or not yet assessable. **Do not remove important work merely because it cannot be placed.**
+
+### 11.6 Phase 4 — Assess the cost of delay
+
+This is the first decision pass. It asks: **what materially worsens if this action is not taken in the current opportunity?**
+
+For deadline-bound obligations, compare remaining work with realistic future opportunities before the deadline—not just calendar days. Use the current effort estimate, its confidence, actual availability and the sustainable workload envelope.
+
+Classify deadline pressure as:
+- **At risk:** delaying this opportunity may leave too little realistic capacity to finish before the deadline.
+- **Due soon, with room:** the deadline is approaching, but known future opportunities still appear sufficient.
+- **No immediate deadline pressure:** delay within this opportunity does not currently threaten the deadline.
+- **Uncertain risk:** effort, availability or another decisive input is unknown or too weak to establish whether the deadline is safe.
+- **Overdue:** the hard deadline has passed; record the fact without pretending the original deadline can still be met.
+
+For learning work, obtain the domain's own urgency judgement and preserve its evidence basis. Examples include a Memory retrieval due according to its retention policy or Exam practice made timely by an approaching assessment. A Topic activity count alone is not a learning-urgency judgement.
+
+Then classify the **cost of delay for this opportunity**:
+1. **Critical to act now:** a known deadline risk or source-supported learning risk would materially worsen if the current viable opportunity is missed.
+2. **Time-sensitive:** there is a genuine near-term deadline or learning trigger, but some reasonable opportunity remains.
+3. **Flexible:** the work remains worthwhile, but waiting for another opportunity does not presently create material risk.
+4. **Uncertain:** the Scheduler cannot responsibly tell whether delay is safe.
+
+These are decision categories, not numeric scores. Store the evidence and rule that produced each classification. If source policies disagree, preserve both signals and mark the conflict; do not silently average them.
+
+**Unknown effort or availability must never be classified as safe.** If a short scoping action could resolve uncertainty in time to change the plan, consider that action as a candidate. If it cannot resolve the issue, show the risk and ask for the one missing fact that could change the decision.
+
+### 11.7 Phase 5 — Compare candidates without a universal score
+
+This is the second decision pass. Compare actions within their cost-of-delay category first. Do not add deadline distance, Memory forecasts, Exam marks, Topic activity, Todo importance and minutes into one weighted total.
+
+Use this comparison order:
+
+1. **Cost of delay:** an action whose delay is more consequential for this opportunity takes precedence over one in a lower category. If evidence does not support a clear ordering, retain the uncertainty.
+2. **Known consequence:** within the same category, consider the concrete consequence of not doing the work. Use only consequences supported by the source or explicitly supplied by the learner; do not invent severity.
+3. **Learner-endorsed importance:** use the learner's ordinal judgement when compared values share the same meaning and scale. Preserve unknown as unknown. Do not compare unrelated source-specific numbers as though they were equivalent.
+4. **Unblocking value:** prefer an action that satisfies a real prerequisite or prevents another important obligation becoming blocked, where that relationship is known.
+5. **Meaningful progress and fit:** among otherwise comparable actions, prefer the one that makes a useful, recognisable advance and can fit the current opportunity without distorting its scope.
+6. **Switching and setup cost:** use lower avoidable context-switching cost only when earlier considerations establish no meaningful difference.
+
+This is a **lexicographic comparison**, not a weighted sum: a later consideration cannot quietly cancel an earlier distinction. It is not permission to force a comparison where the values are genuinely incomparable.
+
+If two candidates remain materially balanced—for example, one protects a learner-valued goal while another protects a different learner-valued goal, and neither has a stronger delay consequence—show both options and explain the trade-off. Do not fabricate a winner. The learner's choice becomes the next action.
+
+A stable ID may be used as a final technical tie-break only when candidates are equivalent on every decision-relevant consideration. It exists for repeatability, not as a claim that one task is more valuable.
+
+### 11.8 Phase 6 — Select and bound the next action
+
+Select the strongest actionable candidate under the comparison above. If the strongest candidates are genuinely balanced, request the learner's choice rather than concealing the tie.
+
+Define the work piece:
+- keep the target finite and recognisable;
+- use a source-defined unit where possible;
+- use a scoping action when uncertainty blocks a responsible estimate;
+- do not enlarge the work merely to fill available time;
+- do not split work in a way that destroys necessary continuity.
+
+Estimate time needed for that piece separately from its importance and learning value. Use, in order:
+1. a current learner estimate;
+2. stable, comparable, learner-confirmed history;
+3. a cautious domain estimate with an explicit basis;
+4. otherwise unknown.
+
+Keep planned duration, elapsed duration and remaining effort separate. If the estimate is unknown, do not assign a precise duration. Use a short scoping action if that action itself can be bounded; otherwise leave the work unestimated and visible.
+
+The session boundary must fit the next real opportunity and the learner's chosen focus preference. It is a limit for reassessment, not a guarantee that the work will be completed.
+
+### 11.9 Phase 7 — Place work and construct a provisional horizon
+
+Place the selected action only where:
+- a real availability window is known;
+- prerequisites are satisfied;
+- the session fits the window and does not conflict with fixed events or reservations;
+- planned workload remains within the evidence-supported capacity envelope;
+- date/time precision does not exceed the source data.
+
+If only the date is known, place it at date level. If no defensible slot exists, retain the action as selected but unplaced, with the reason and next useful step.
+
+After the next action, construct at most two likely follow-on actions by repeating the same process against remaining obligations and provisional future opportunities. These are previews, not reservations. Do not treat them as guaranteed appointments or let them displace a newly arrived fact.
+
+For a longer horizon, simulate each date using that date's own availability, constraints and outstanding work. Do not copy today's capacity or availability into future dates. Recalculate the next decision when meaningful new evidence arrives.
+
+### 11.10 Phase 8 — Explain, record and persist
+
+For every consequential selection, deferral, exclusion, block or unestimated result, retain enough information to reconstruct:
+- the source obligation and next action;
+- source facts and their freshness/type;
+- constraints and availability considered;
+- cost-of-delay classification and evidence;
+- decisive comparisons and any unresolved trade-off;
+- effort estimate, confidence and capacity assumption;
+- selected placement or reason no placement was made;
+- alternatives and what would change the decision;
+- policy versions and stable tie-break result, if used.
+
+Generate the learner-readable explanation and detailed audit trace from this same decision record. The explanation must not introduce a reason absent from the record.
+
+Persist before presenting a session as ready. If persistence is partial, report exactly what committed; only persisted sessions may be started or treated as reserved. A provisional preview must remain visibly provisional.
+
+### 11.11 Phase 9 — Learn from execution and selectively replan
+
+At session end, record the learner's outcome and timer evidence separately.
+
+- Preserve the original plan decision.
+- Append the session outcome event.
+- Record timer duration as timing evidence only.
+- Send learning outcomes to the owning learning source.
+- Update task progress only under that task's completion rules.
+- Preserve unfinished work and its original reason.
+- Update comparable effort evidence only when confirmed.
+- Identify which later decisions depend on changed facts.
+- Rebuild only those decisions and dependent placements.
+
+A session ending does not itself prove completion. A timer does not prove effort, progress or learning. A learner-reported offline result remains learner-reported; do not manufacture telemetry or marks.
+
+When information changes, identify the authoritative fact and the decisions that depend on it. If no current decision depends on it, do not rebuild the plan. Otherwise append a correction event, take a fresh source snapshot, rebuild affected decisions and dependent placements, preserve completed/stopped history, preserve active/paused work while flagging material conflicts, reconsider ready-but-not-started sessions, persist the new revision safely, and explain what changed and why.
+
+A changed source fact can invalidate a recommendation; it does not rewrite the historical decision. A learner preference or override can change what they choose without changing the underlying evidence. Record the distinction.
+
+### 11.12 Required result of every planning run
+
+Every run must end with a truthful answer to these questions:
+
+1. What is the recommended next action—or which genuine choice must the learner make?
+2. Why is it more deserving of this opportunity than the strongest alternative?
+3. What remains outstanding, including work that is blocked, unestimated or unplaced?
+4. Which assumptions are uncertain, and what single correction could materially change the result?
+5. Which sessions were actually persisted and may safely be started?
+
+If the Scheduler cannot answer one of these, it must expose the gap rather than disguise it with a confident-looking timetable.
+
 
 ## 12. Worked example
 
