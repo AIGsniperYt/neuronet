@@ -411,7 +411,7 @@ Do not collapse these output categories:
 
 Read authoritative sources for the requested scope and horizon. Record the time, time zone, source identities/versions, policy versions and freshness of each input.
 
-Do not mix records from different snapshots as though they were simultaneous. If a source cannot be read, mark it unavailable; do not interpret its missing records as an empty workload.
+Do not mix records from different snapshots as though they were simultaneous. If a source cannot be read, mark it unavailable; do not interpret its missing records as an empty workload. If a material source change is detected while the plan is being built, refresh the affected inputs and decisions before offering the plan; do not persist a decision as current when it is already based on stale facts.
 
 Preserve the distinction between observed events (such as a marked answer), learner-reported facts (such as offline work), source-generated forecasts (such as predicted retention), activity records (such as a Topic revision), system estimates (such as expected effort), and unknown or stale information.
 
@@ -458,7 +458,8 @@ For learning work, the source domain chooses the educational action and defines 
 Build the real planning envelope before comparing preferences.
 
 **Hard constraints**
-- Fixed events occupy their actual intervals.
+- Only confirmed fixed events occupy their actual intervals. Unconfirmed imported events may be shown as context, but must not silently remove availability.
+- If a confirmed fixed event has an unresolved or ambiguous time, fail closed for the affected date rather than guessing which intervals remain free.
 - A session cannot overlap a fixed event, another reserved session or a prohibited period.
 - A dependent action cannot begin before its prerequisite is satisfied.
 - A hard deadline is not interchangeable with a preferred date.
