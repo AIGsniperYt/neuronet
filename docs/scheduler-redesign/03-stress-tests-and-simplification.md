@@ -580,6 +580,12 @@ The Scheduler says a prerequisite is at risk because of "weak results" and "repe
 
 Correct response: preserve the detailed snapshot, but add a concise plain-language explanation of the relevant facts, sources, freshness, uncertainty and causal link. Do not treat raw JSON availability as proof that the reasoning has been communicated successfully. Until the learner can understand and correct the key inputs, keep the strategic claim appropriately provisional.
 
+### AN. The explanation layer flattens unlike evidence into misleading common fields
+
+The Scheduler compares a Memory retention forecast, an Exam Question mark, a Topic revision event and a date-only Todo deadline. A proposed generic explanation displays each as a single "confidence" or "urgency" value, hiding the fact that these signals mean different things and have different evidence quality.
+
+Correct response: preserve source-specific meaning. Translate each relevant fact into a common readable explanation only where the comparison is legitimate. Keep unknown fields unknown; do not turn activity into mastery, forecast into fact, or a date-only deadline into a timed appointment.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
