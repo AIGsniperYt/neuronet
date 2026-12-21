@@ -638,30 +638,61 @@ Every run must end with a truthful answer to these questions:
 If the Scheduler cannot answer one of these, it must expose the gap rather than disguise it with a confident-looking timetable.
 
 
-## 12. Worked example
+## 12. Worked example — from workload to next action
 
-A learner has roughly one hour of usable study time today:
-- Biology worksheet due tomorrow; clear, likely 20 minutes;
-- Chemistry homework due tomorrow; amount of work unknown;
-- an essay due Friday; several steps remain;
-- due Memory retrieval;
-- one weak Topic the learner wants to improve.
+It is Monday. The learner has 45 minutes of usable time today, 40 minutes on Tuesday and 40 minutes on Wednesday. After the learner's explicit unplanned margin and sustainable-capacity limit, the Scheduler can allocate at most 35, 30 and 30 minutes respectively.
 
-A poor planner might fill the hour with the easiest revision candidates, or choose whichever task has the nearest date, or create a single one-hour "homework" block.
+Outstanding work:
 
-The proposed planner:
-1. Keeps all five demands visible.
-2. Recognises the two homework deadlines but does not assume Chemistry is short.
-3. Checks whether Memory retrieval is time-sensitive according to its evidence.
-4. Checks how much real opportunity remains before the essay deadline.
-5. Chooses the strongest next action under the current constraints.
-6. If Biology is selected, proposes a bounded attempt on a meaningful part of the worksheet, perhaps 20 minutes.
-7. If Chemistry is selected but unclear, proposes a short scoping action rather than inventing a duration.
-8. At the boundary, records actual progress and asks whether more work remains.
-9. Reconsiders the other candidates using the new information.
+| Work | Due | Remaining effort | Evidence |
+|---|---|---:|---|
+| Memory retrieval | Today | 10 min | Memory policy says retrieval is due now; this is a source forecast, not an observed failure. |
+| Biology worksheet | Tuesday | 20 min | Learner-confirmed estimate; learner says the consequence of lateness is important. |
+| Chemistry homework | Wednesday | Unknown | The task exists and has a hard due date, but no reliable effort estimate. |
+| Maths extension | No deadline | 30 min | Learner-declared importance; flexible. |
 
-The exact order depends on the actual due dates, assessment context, importance, learning evidence and remaining capacity. The algorithm must explain that order; this document does not pretend the example contains enough information to calculate it.
+### First: establish the shared capacity picture
 
+Cumulative allocatable capacity:
+- By Tuesday: 35 + 30 = 65 minutes.
+- By Wednesday: 35 + 30 + 30 = 95 minutes.
+
+Known work due by Tuesday is Memory (10) plus Biology (20): 30 minutes. The known margin is 35 minutes. The Biology deadline is therefore not currently at risk on the supplied estimates, although it still needs to be completed by Tuesday.
+
+Known work due by Wednesday is still 30 minutes, but Chemistry is also due by then and its effort is unknown. The Scheduler must **not** report a safe 65-minute surplus. The cumulative result is uncertain until Chemistry is scoped or estimated.
+
+This illustrates why the planner checks the combined workload before choosing sessions, and why unknown work remains visible rather than being treated as zero.
+
+### Then: compare the next actions
+
+- Memory is **critical to act now** because its own learning policy says the retrieval is due in this opportunity.
+- Biology is **time-sensitive**, but the cumulative check shows a realistic later opportunity before its Tuesday deadline.
+- Chemistry has **uncertain deadline risk**. A short scoping action can reveal its size; the underlying assignment must not be ranked as flexible merely because its duration is missing.
+- Maths is flexible and has no immediate time pressure.
+
+The strongest next action is therefore the 10-minute Memory retrieval. The reason is not that Memory always outranks homework; it is that this particular retrieval is due now, while the Biology task has a viable later opportunity. After the retrieval, the Scheduler should reconsider the remaining candidates rather than blindly execute a fixed queue.
+
+A reasonable follow-on is the Biology worksheet, then a short Chemistry scoping action. Those are provisional until the learner completes the first action and the plan is refreshed. The Maths extension remains visible but is not selected ahead of work with a nearer cost of delay.
+
+### Update after scoping
+
+Suppose the learner spends five minutes inspecting the Chemistry instructions and confirms that the remaining work is approximately 45 minutes. The report is recorded as learner-confirmed, not as automatically observed effort.
+
+Known work due by Wednesday is now:
+- Memory: 10 minutes;
+- Biology: 20 minutes;
+- Chemistry: 45 minutes;
+- total: 75 minutes.
+
+Cumulative allocatable capacity is 95 minutes, leaving a 20-minute margin under the current assumptions. The Scheduler can now plan the Chemistry work across Tuesday and Wednesday, while continuing to protect the Biology deadline. It must still refresh after actual progress; the 45-minute estimate is not a guarantee.
+
+### What if the two strongest actions are genuinely incomparable?
+
+Suppose instead that the Biology deadline also becomes critical because Tuesday's only usable window disappears. Memory and Biology are now both critical to act in the current opportunity. If the evidence does not establish that one consequence is more serious, and their learner-declared importance points in different directions, the Scheduler must show the trade-off and ask the learner which goal to protect first.
+
+It must not manufacture a winner by assigning arbitrary weights to a Memory forecast, a homework consequence and an importance label. Once the learner chooses, record that choice and replan the remaining work. The original evidence and the system's initial comparison remain intact.
+
+The example demonstrates the intended sequence: **check cumulative feasibility, classify the cost of delay, compare only what can responsibly be compared, choose a meaningful action, and refresh from what actually happens.**
 ## 13. Why this is a defensible starting algorithm
 
 It addresses common planning failures without assuming every learner has the same habits:
