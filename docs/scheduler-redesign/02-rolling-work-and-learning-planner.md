@@ -213,7 +213,7 @@ For a day, allocate in this order:
 
 This is not a category quota. Memory, Exam, Topic, Todo and other work compete in the same decision process, while retaining their source-specific evidence and completion rules. A learning activity is not automatically placed after homework, and homework does not automatically outrank a source-supported time-sensitive learning action.
 
-The planner should not pre-fill the whole day with low-confidence sessions. It can recommend the next one or two sessions and refresh after each. This reduces the cost of wrong estimates and lets new evidence influence the next choice.
+The planner should not pre-fill the whole day with low-confidence sessions. It should prepare today's meaningful work menu and enough capacity context to support choice, while leaving ordinary ordering flexible. A suggested starting option can reduce decision friction, but the learner may choose another offered option. Refresh the remaining menu after meaningful new evidence or a completed/abandoned session; do not make every task wait behind a rigid queue.
 
 A session may be:
 - placed at a real time if availability and timing data support it;
@@ -376,7 +376,9 @@ The learner's feedback can reveal missing context; observed outcomes can reveal 
 
 This is the operational centre of the proposal. Earlier sections explain the concepts and policy boundaries; this section specifies the order in which the Scheduler applies them. If another paragraph appears to prescribe a different order, reconcile it against this sequence.
 
-The algorithm separates **understanding the work**, **deciding what deserves attention**, and **placing work in time**. These are different questions. A task can be important but impossible to place now; a task can fit perfectly but not deserve priority; a session can be recommended without being a confirmed appointment.
+The algorithm separates **understanding the work**, **protecting important responsibilities**, **constructing a useful daily choice set**, and **placing chosen work in time**. These are different questions. A task can be important but impossible to place now; a task can fit perfectly but not deserve protection; a session can be offered without being a confirmed appointment.
+
+The default output is **today's useful work menu, not a compulsory sequence**. The Scheduler must establish what cannot safely be neglected, then offer a small, varied set of worthwhile actions the learner can choose between. For most feasible, non-critical work, completing a good task matters more than enforcing one supposedly optimal order. The system should still guide against repeated avoidance of important work, but it must not turn every ordinary choice into a command.
 
 ### 11.1 Inputs and outputs
 
@@ -390,16 +392,22 @@ Inputs:
 - current policy versions and supported estimate models.
 
 Outputs:
-- one recommended next action, or an explicit choice if the decision is genuinely balanced;
-- up to two provisional follow-on actions;
+- a **today list** of worthwhile actions, with each action's purpose, finite target, estimated effort or explicit unknown, and any deadline/learning constraint;
+- a clearly identified **protected set** of responsibilities that must not be displaced by optional easy wins;
+- a small, varied **choice set** of feasible actions (for example, quick win, short focused burst, and longer/deeper work where justified), with a suggested starting option but no forced order for ordinary work;
+- a contextual anti-avoidance intervention only when repeated, relevant evidence supports raising a pattern for the learner to inspect;
+- grounded acknowledgement messages when meaningful progress or improvement is evidenced;
 - placed sessions only where date/time and capacity evidence support placement;
 - visible outstanding work that is deferred, blocked, unestimated or not currently placeable;
 - resolved/excluded work with a reason where that distinction matters;
 - an immutable decision record and a learner-readable explanation.
 
 Do not collapse these output categories:
-- **Recommended** means the next action the Scheduler thinks is strongest.
-- **Provisional** means a plausible follow-on, not a promise or reservation.
+- **Protected** means work with a supported consequence or time-sensitive learning need that must remain visible and receive a realistic opportunity today or by its relevant boundary; it is not automatically the only thing the learner may choose.
+- **Suggested** means the Scheduler's preferred starting option, not a compulsory order.
+- **Choice option** means a feasible, worthwhile action offered because the learner's immediate context or preference can reasonably decide among alternatives.
+- **Quick win / short burst / deeper work** describe useful effort profiles, not priority classes. An easy task does not become more important merely because it is easy.
+- **Provisional** means a plausible later option, not a promise or reservation.
 - **Placed** means a session has a supported date/time placement and has been persisted.
 - **Deferred** means the work remains valid but another action currently has a stronger case.
 - **Blocked** means a known dependency or constraint prevents progress.
@@ -542,11 +550,15 @@ These are decision categories, not numeric scores. Store the evidence and rule t
 
 **Unknown effort or availability must never be classified as safe.** If a short scoping action could resolve uncertainty in time to change the plan, consider that action as a candidate. If it cannot resolve the issue, show the risk and ask for the one missing fact that could change the decision.
 
-### 11.7 Phase 5 — Compare candidates without a universal score
+### 11.7 Phase 5 — Establish what must be protected, then compare the rest without a universal score
 
 Do not add deadline distance, Memory forecasts, Exam marks, Topic activity, Todo importance and minutes into one weighted total. The comparison is a **partial order**: it identifies a clear winner when one candidate is genuinely no worse on the relevant dimensions, and exposes a real trade-off when it is not.
 
-First, keep every action classified as **critical to act now** visible. It must not be silently hidden behind convenient flexible work. Then compare the credible next actions across these dimensions:
+First, identify the **protected set**: actions whose delay would cross a source-supported learning threshold, miss a hard deadline, create a material cumulative feasibility problem, or neglect an unavoidable responsibility. State what boundary each item must meet and what minimum meaningful action would protect it. A protected item must receive a realistic opportunity in today's plan or a named later opportunity before its risk boundary; merely displaying it is not enough. If it cannot fit, expose the conflict and ask the learner to resolve the trade-off.
+
+The protected set is not a blanket override of learner choice. It distinguishes "this must not quietly disappear" from "the learner must do this exact task first". When more than one protected responsibility conflicts, preserve the conflict visibly and use the same evidence/goal comparison; do not silently discard one.
+
+For actions outside the protected set, compare credible alternatives across these dimensions:
 
 1. **Cost of delay:** critical, time-sensitive or flexible, based on the rules above. This is an ordered signal, but it is not by itself permission to ignore a material conflict on another dimension.
 2. **Supported consequence:** what actually happens if the work is delayed or not done? Include a known downstream consequence when leaving this action undone blocks dependent work. Use source facts or consequences the learner has supplied; do not invent severity, and do not count the same downstream benefit again as a separate bonus.
@@ -566,26 +578,42 @@ Only after the substantive comparison reveals no material trade-off may the Sche
 - lower avoidable switching/setup cost.
 
 A stable ID may be used as a final technical tie-break only when candidates are equivalent on every decision-relevant consideration. It exists for repeatability, not as a claim that one task is more valuable.
-### 11.8 Phase 6 — Select and bound the next action
+### 11.8 Phase 6 — Construct today's choice set
 
-Select the strongest actionable candidate under the comparison above. If the strongest candidates are genuinely balanced, request the learner's choice rather than concealing the tie.
+Do not force every candidate into one total ranking. First remove actions that are impossible, blocked or not actionable; keep them visible with the reason. Retain the protected set from Phase 5. Then construct a choice set from the remaining worthwhile candidates.
 
-Define the work piece:
+The menu should normally include different effort profiles where the work genuinely supports them:
+
+- **Quick win:** a small, clearly finishable action with low setup cost. It is useful for momentum or a constrained day, but must not crowd out protected work.
+- **Short focused burst:** a meaningful, bounded action that can make real progress in roughly 10–15 minutes when that duration is supported by the work and learner preference. It is not merely a tiny checkbox task.
+- **Deeper work:** a larger or continuity-sensitive action for a learner who has the time and appetite for it. Do not offer it as though the learner has a suitable window when that is unknown.
+- **Learning maintenance / time-sensitive retrieval:** a source-defined learning action whose value or delay threshold warrants a place in today's menu.
+- **Scoping / unblock action:** a short action that resolves an uncertainty or prerequisite blocking better planning.
+
+These are menu roles, not fixed quotas. Do not manufacture one of each if the learner has no suitable candidate. Do not disguise the same task as several options just to fill the menu. A task may appear in more than one effort profile only when it has genuinely different meaningful work-piece boundaries.
+
+For each option, show:
+- the concrete outcome or stopping condition;
+- estimated effort or "unknown";
+- why it belongs on today's list;
+- whether it is protected, optional or a useful choice;
+- what is likely to happen if it is delayed;
+- the best available alternative or the fact that alternatives are genuinely equivalent.
+
+**Default selection policy:** the learner chooses among the offered feasible options. The Scheduler may highlight one suggested starting point based on fit, setup cost and current protected needs, but ordinary non-critical tasks do not require a unique algorithmic winner. If the learner chooses a different option, accept it and refresh the remaining menu after the outcome.
+
+If a protected item is not chosen, do not silently mark the day successful merely because several quick wins were completed. Preserve its risk and the next realistic opportunity. If the learner's choice makes the protected work infeasible before its boundary, state that consequence plainly and ask whether they want to change the choice or accept the trade-off.
+
+Define each offered work piece:
 - keep the target finite and recognisable;
 - use a source-defined unit where possible;
 - use a scoping action when uncertainty blocks a responsible estimate;
 - do not enlarge the work merely to fill available time;
 - do not split work in a way that destroys necessary continuity.
 
-Estimate time needed for that piece separately from its importance and learning value. Use, in order:
-1. a current learner estimate;
-2. stable, comparable, learner-confirmed history;
-3. a cautious domain estimate with an explicit basis;
-4. otherwise unknown.
+Estimate time needed for each piece separately from its importance and learning value. Use, in order: a current learner estimate; stable comparable learner-confirmed history; a cautious domain estimate with an explicit basis; otherwise unknown. Never assign a precise duration to unknown work.
 
-Keep planned duration, elapsed duration and remaining effort separate. If the estimate is unknown, do not assign a precise duration. Use a short scoping action if that action itself can be bounded; otherwise leave the work unestimated and visible.
-
-The session boundary must fit the next real opportunity and the learner's chosen focus preference. It is a limit for reassessment, not a guarantee that the work will be completed.
+The session boundary is a limit for reassessment, not a guarantee of completion. A suggested 10–15-minute burst is an option, not a universal optimum or a compulsory timer.
 
 ### 11.9 Phase 7 — Place work and construct a provisional horizon
 
@@ -644,11 +672,12 @@ A changed source fact can invalidate a recommendation; it does not rewrite the h
 
 Every run must end with a truthful answer to these questions:
 
-1. What is the recommended next action—or which genuine choice must the learner make?
-2. Why is it more deserving of this opportunity than the strongest alternative?
-3. What remains outstanding, including work that is blocked, unestimated or unplaced?
-4. Which assumptions are uncertain, and what single correction could materially change the result?
-5. Which sessions were actually persisted and may safely be started?
+1. What responsibilities are protected today or by a stated future boundary, and why?
+2. What worthwhile choices are available today, including different effort profiles where they genuinely exist?
+3. Which option is suggested as a starting point, and why is that only a suggestion rather than a forced order?
+4. What remains outstanding, including work that is blocked, unestimated or unplaced?
+5. What uncertainty or behavioural pattern is worth asking the learner about, if any—and why now?
+6. Which sessions were actually persisted and may safely be started?
 
 If the Scheduler cannot answer one of these, it must expose the gap rather than disguise it with a confident-looking timetable.
 
