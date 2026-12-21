@@ -318,3 +318,117 @@ These seven trials now support the following compact operational rules:
 7. **Use explicit resilience profiles.** State which named shock a plan survives, which combination causes a shortfall, and what gets displaced.
 
 The next synthesis task is to encode these rules in the core pseudocode without adding another ranking layer. The search must preserve any state that can change future feasibility or outcomes, but no additional state variable should be introduced unless one of these hand-worked cases requires it.
+
+
+## Trial 8 — interacting deadlines, a learning window, a firm reservation, overrun and successive disruption
+
+This case deliberately combines constraints that earlier trials isolated. The purpose is to see whether one shared allocation rule handles the interaction without inventing a special priority score.
+
+### Facts and assumptions
+
+Five days remain. The capacities below are **net usable work capacity** after ordinary breaks, protected recovery and the learner's current sustainable daily ceiling. They are not gross free time.
+
+| Day | Net usable capacity |
+|---|---:|
+| Monday | 90 min |
+| Tuesday | 90 min |
+| Wednesday | 90 min |
+| Thursday | 60 min |
+| Friday | 60 min |
+
+Outstanding obligations:
+
+| Work | Remaining effort | Boundary |
+|---|---:|---|
+| Assignment | 120 min | External deadline Thursday evening; plausible +30 min overrun |
+| Assessment preparation | 60 min | Must be completed before Wednesday's assessment |
+| Learning retrieval | 20 min | Source-defined useful window closes Tuesday evening |
+| Personal project | 30 min | Firm Wednesday reservation; learner has confirmed Friday 30 min as a possible replacement, but has not yet consented to move it |
+| Optional reading | 30 min | No deadline; low consequence if deferred |
+
+The firm reservation is already excluded from Wednesday's 90-minute work capacity: the 90 minutes are available *in addition to* the 30-minute project block. This prevents counting the reservation as both free capacity and a competing work item. The learner's confirmed Friday replacement window is only a possible alternative until consent is given.
+
+### Candidate A — complete deadline work early
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Assignment 60 + retrieval 20 + assessment preparation 10 | 90 |
+| Tuesday | Assignment 60 + assessment preparation 30 | 90 |
+| Wednesday | Assessment preparation 20 + optional reading 30 | 50 |
+| Thursday | Unallocated | 0 |
+| Friday | Unallocated | 0 |
+
+Assessment preparation and the retrieval are completed within their respective boundaries. The assignment is complete Tuesday, two days before its deadline. The firm Wednesday project reservation remains untouched. Reading is only partly allocated (30 minutes) and can be omitted if the learner prefers to retain more free time; it is not a protected obligation.
+
+### Candidate B — delay assignment work
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Retrieval 20 + assessment preparation 60 | 80 |
+| Tuesday | Assignment 60 | 60 |
+| Wednesday | Assignment 60 + optional reading 30 | 90 |
+| Thursday | Unallocated | 0 |
+| Friday | Unallocated | 0 |
+
+This is feasible under the original 120-minute estimate, and it preserves the firm project reservation. It is nevertheless more exposed to assignment-duration error because only 60 minutes of assignment capacity have been used before Wednesday.
+
+### Shock sequence: Wednesday is lost, then the assignment overruns
+
+Assume Wednesday becomes unavailable for study due to an unexpected obligation. The firm project block is not silently converted into study time; the learner must decide separately whether to keep, cancel or move it. The assessment and retrieval have already been completed in both plans.
+
+Now the learner's progress report indicates that the assignment needs **30 minutes more** than the original estimate.
+
+- **Candidate A:** the original 120 minutes were completed by Tuesday. The additional 30 minutes can be placed on Thursday (60 minutes remain available). The assignment still meets its Thursday deadline with 30 minutes of Thursday capacity left. The Wednesday loss does not reopen completed work.
+- **Candidate B:** only 60 of the original 120 minutes were completed by Tuesday. The remaining 60 plus the 30-minute overrun require 90 minutes on or before Thursday. Wednesday is lost and Thursday has only 60 minutes. The assignment is short by 30 minutes. Friday is too late for the external deadline.
+
+Candidate A survives this particular *combined* sequence; Candidate B does not. This is not a generic preference for early work: it follows from the exact remaining demand and the remaining dated capacity. If the overrun had not occurred, Candidate B would have met the deadline on Thursday exactly, with no margin. If Wednesday remained available, both plans could absorb the overrun. The explanation must name the actual sequence rather than claim that A is universally robust.
+
+### What if the firm project reservation is also disrupted?
+
+The loss of Wednesday study capacity does not authorise the Scheduler to move the project reservation. If the unexpected obligation actually conflicts with that reservation, the system records the conflict and asks the learner what to do. If the learner then consents to Friday's confirmed 30-minute replacement, record the original Wednesday block, replacement Friday block and explicit consent. If consent is declined, preserve the original commitment state and show the resulting conflict; do not quietly treat Friday as an approved recovery slot.
+
+### What this combined case establishes
+
+1. **One cumulative ledger handles the interaction.** The retrieval, assessment, assignment and reservation each retain their own source semantics, but all work draws from the same dated capacity.
+2. **Completion changes the future state.** Once the assignment is completed, later shocks cannot make those same 120 minutes outstanding again. Only the newly evidenced 30-minute remainder is added.
+3. **A sequence of shocks is replayed in order.** Apply the Wednesday loss, update the remaining state, then apply the new duration evidence. Do not evaluate each shock against the original untouched snapshot or add their effects twice.
+4. **Consent is independent of capacity arithmetic.** A free Friday window makes a move possible, not authorised.
+5. **Recovery is not spare capacity.** The daily capacities already exclude essential recovery. If the learner's sustainable ceiling falls after repeated overloaded days, future capacity must be recalculated from that evidence; the Scheduler must not borrow from recovery to make the arithmetic look feasible.
+
+**Rule confirmed:** evaluate complete plans by replaying ordered, explicitly named changes against a single evolving state. Preserve completed work, update only affected facts, and recalculate all remaining obligations and capacity before making the next decision.
+
+## Trial 9 — why pairwise preference must not become a hidden tournament
+
+Consider three feasible allocations with the same hard-constraint status:
+
+- Plan A preserves a unique deadline opportunity better than B, but sacrifices more protected recovery.
+- Plan B preserves more recovery than C, but incurs more source-defined learning delay.
+- Plan C preserves the learning window better than A, but has less deadline slack.
+
+If the Scheduler uses ad-hoc pairwise rules, it can produce a cycle: A beats B on deadline outcome, B beats C on recovery, and C beats A on learning outcome. A sequential tournament would then depend on comparison order, not on the plans' merits.
+
+The correct result is **not** to invent a hidden tie-break weight or let iteration order decide. First reject hard-constraint violations. Then compare all remaining plans on the same set of material, evidence-backed dimensions. A plan dominates another only if it is no worse on every comparable material dimension and better on at least one, without concealing an incomparable learner-valued loss. In the example, all three may remain on the Pareto frontier. Apply a standing learner preference only if it actually resolves the dimensions in conflict; otherwise present the small set of materially distinct alternatives and ask.
+
+This is not indecision: the inputs genuinely do not establish one best plan. The Scheduler's job is to remove dominated choices and make the remaining consequences legible, not manufacture certainty.
+
+**Rule confirmed:** comparison must be global and order-independent. Never implement pairwise winner-takes-all selection over a non-transitive set of unlike outcomes.
+
+## Trial 10 — gross free time is not sustainable work capacity
+
+A learner has 150 minutes of nominally free evening time across three days. However, 30 minutes each day are protected for meals, rest and transition, and the learner's current sustainable work ceiling is 40 minutes per day. The correct usable work capacity is therefore 40 minutes per day, not 50 and certainly not 150 across a single evening.
+
+A plan requiring 120 minutes across those three days can fit at 40 minutes per day. A plan that allocates 80 minutes on day one and leaves the next two days light is not valid merely because the weekly total is the same: it exceeds the learner's supported daily ceiling. If repeated evidence shows that even 40 minutes is followed by poor recovery or repeated missed sessions, the Scheduler should lower the future envelope cautiously and explain the evidence. It must not diagnose fatigue from one missed session or increase workload automatically after a good day.
+
+Essential recovery remains a hard boundary. A learner may voluntarily change a discretionary preference, but the Scheduler must not present sleep, meals or essential recovery as ordinary spare capacity or recommend chronic overwork to rescue a plan.
+
+**Rule confirmed:** capacity is time that is both available and sustainably usable. Enforce daily and horizon-level limits; do not equate calendar gaps with work capacity or use unused recovery as a balancing item.
+
+## Consolidated rules after the interacting trials
+
+The first seven rules remain, with these additions:
+
+8. **Replay successive disruptions against evolving state.** Each event is applied once, in order; completed work stays complete and only updated remaining effort is replanned.
+9. **Keep comparison order-independent.** Use dominance/Pareto filtering across material dimensions, not pairwise tournament selection that can cycle.
+10. **Use sustainable net capacity.** Gross free time is not automatically usable work time; essential recovery and evidenced daily workload ceilings constrain allocation.
+
+These cases strengthen the candidate model but do not close design review. In particular, the sustainable-capacity update rule still needs reconciliation with the existing boom/bust and workload-adaptation scenarios, and the Pareto comparison must be checked against the older daily-menu policy so that neither layer silently reintroduces a total priority order.
