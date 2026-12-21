@@ -155,3 +155,31 @@ For every requirement group A–I, the design review must record:
 - whether the rule is merely described, scenario-validated, or approved.
 
 A requirement is not complete merely because it appears in this register. The register makes omissions visible; the scenario work proves whether the algorithm honours it.
+
+
+## Review ledger — audit checkpoint, 21 December 2026
+
+This is a progress snapshot, not an approval checklist. **No group A–I is marked complete.** The distinction between a documented rule, a scenario-tested rule and an implemented capability must be preserved.
+
+| Group | Current design evidence | Status and remaining proof |
+|---|---|---|
+| A. Whole-life job | Reality model and Stage 3 define a shared multi-day time ledger and early optionality. | **Open.** Current implementation still sequences learning sessions by date; it does not allocate the complete set of schoolwork, goals, projects, reservations and discretionary time. |
+| B. Trade-offs and recovery | Stage 2 defines unique opportunities, cumulative deadlines, recoverability, consolidation carry-over and reservation firmness. Stage 3 Sections 15–18 compare competing five-day allocations. | **Partial.** Early/mid/clustered disruption and repeated-deferral cases are now covered. More cases are needed for last-useful learning windows, rejected recovery slots and genuine incomparable values. |
+| C. Estimates and adaptation | Four time quantities are distinguished; Stage 3 includes a 30-minute overrun case. | **Open.** No worked multi-observation example yet proves gradual adaptation of learner estimates and Scheduler predictions without overreacting to one result. |
+| D. Deadlines, targets and pace | Stage 3 distinguishes the Wednesday artificial target from the Friday external deadline and tests target loss under disruption. | **Partial.** The target-margin behaviour is demonstrated in one week. The roughly-one-week preference, minimum-two-day aim, ahead-of-pace extra progress and diminishing returns still need worked comparisons. |
+| E. Rest and productivity | Stage 2 separates essential recovery, discretionary recreation and breaks. Stage 3's 120-minute daily ceiling explicitly assumes essential recovery is already protected. | **Open.** The ceiling is a scenario assumption, not a learned capacity model. Need a demanding-week comparison that tests temporary discretionary sacrifice against cumulative fatigue and unsustainable repetition. |
+| F. Reservations and negotiation | The worked week preserves a firm Thursday project reservation and requires consent before moving it. | **Partial.** Need explicit scenarios for a learner rejecting the same proposal, a new material fact reopening it, and a soft reservation whose value is not negligible. |
+| G. Allocations, sessions and parallel activity | Stage 3 separates day-level allocation from session construction; current placement policy enforces whole-session interval fit and non-overlap. | **Partial.** Placement mechanics are implemented and tested. Whole-life allocation, work-piece splitting, break accounting in the allocator and legitimate parallel activity remain unproven. |
+| H. Evidence and evaluation | Existing code records plan revisions, source watermarks and decision provenance; Stage 3 defines per-scenario outcome records. | **Partial.** The current code tests data integrity and placement, not resilience quality. Need historical replay without future leakage, baseline comparison and evidence-backed stress-set calibration. |
+| I. Scenario-first method | Stage 3 now includes numerical alternatives and adversarial disruption cases; an arithmetic error in the earlier case was corrected. | **Partial.** Continue with scenario-derived rules. Greedy urgency, static priority, even spreading and maximum-work baselines have not yet all been compared against the same complete scenario suite. |
+
+### Implementation boundary established by source review
+
+The following current modules were inspected at this checkpoint:
+
+- src/tools/schedulerHorizonPlanningPolicy.js: sequentially builds each future date, excludes items already assigned earlier and records only whole sessions that obtain a real slot. It does not search competing complete-horizon allocations or apply disruption scenarios.
+- src/tools/schedulerSessionPlacementPolicy.js: places whole sessions in the earliest suitable permitted interval; it does not split work or decide which goal should receive the time.
+- src/tools/schedulerSourceAdapter.js: Todo deadlines are date-only signals without duration; recurring commitments are dated occurrences without authored time-of-day or duration. These projections do not themselves create timed placements.
+- tests/schedulerHorizonPlanningPolicy.mjs, tests/schedulerHorizonScenarioMatrix.mjs and tests/schedulerSessionPlacementPolicy.mjs: exercise horizon sequencing, date and availability handling, DST, non-overlap, de-duplication and whole-session placement. They do not yet test the new whole-week trade-off or resilience outcomes.
+
+This means the existing implementation is useful infrastructure, but **must not be described as already satisfying the whole-life allocation requirement**. This audit made no production code, schema or UI changes.
