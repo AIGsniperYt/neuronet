@@ -480,16 +480,23 @@ The algorithm should be tested against actual learner outcomes, not justified by
 - learner-reported clarity and workload pressure;
 - whether free time is genuinely protected rather than merely displaced.
 
-## 15. Decisions still requiring review
+## 15. Decisions to close before implementation
 
-These are the few decisions that materially change the algorithm:
-1. Is the next one session or a short queue of two or three?
-2. Should the default focus length be 20 minutes, or should the learner choose it during setup?
-3. How should learner-declared importance be represented and how much should it influence the ordering?
-4. How conservative should the daily capacity buffer be?
-5. Which learning signals should be exposed to the shared planner, and in what plain-English form?
+These are the remaining choices that materially shape the first usable baseline. The following are the recommended resolutions, not silently approved requirements.
 
-Do not expand this into an endless taxonomy. Resolve these decisions, test the model against realistic weeks, then write the exact priority and allocation rules. No production code until the user approves the complete design.
+| Decision | Recommended baseline | Why this is the simplest faithful choice | What must be tested |
+|---|---|---|---|
+| How much of the future plan to commit to | Commit to one clear next action. Show at most the next one or two likely actions as provisional, not guaranteed appointments or hard reservations. Recalculate after meaningful new evidence. | The learner needs to know what to start, not inherit a brittle timetable. A small preview helps continuity without pretending the future is certain. | An interruption or new deadline must not cause confusion about which work was actually committed. |
+| Session length versus work target | Define a finite, meaningful work target first. Estimate its duration and check that it fits the available window. A learner's preferred focus length may guide the size of the piece, but time is a boundary/estimate, not the measure of success. | The goal is meaningful progress, not filling 20 minutes. This avoids arbitrary timers and allows a task to finish early or require another bounded piece. | A short task, a long task, an unknown-effort task and an overrun must all produce honest outcomes. |
+| Learner-declared importance | Preserve the learner's ordinal judgement as its own signal, including unknown. Do not convert it into an apparently objective score or let it override hard deadlines, dependencies or learning urgency by itself. Use it to distinguish otherwise comparable feasible work and to reveal goals the planner may not know. | Importance is a value judgement supplied by the learner; urgency, consequence and effort are different properties. Combining them prematurely hides trade-offs. | High importance without a deadline must not vanish; low importance must not suppress a genuine hard consequence; unknown must not mean unimportant. |
+| Capacity buffer | Use observed, comparable productive-work history as a cautious guide, not a fixed universal percentage. Plan below the learner's demonstrated sustainable capacity when uncertainty or recent volatility is high; increase only after sustained evidence. Keep availability as a hard ceiling and preserve an explicit unplanned margin. | Capacity is individual and changes with context. A fixed percentage would imply evidence we do not have. | Strong bursts must not cause overplanning; weak weeks must not permanently depress capacity; unobserved time must not count as zero effort. |
+| Shared learning signals | Keep source-native evidence and explanations. The planner receives only decision-relevant outputs from Memory, Exam Questions and Topics, each labelled as forecast, observed result, learner report or activity evidence. No universal learning score in the first version. | A forecast, a marked answer and a revision event do not measure the same thing. Source tools own educational diagnosis; the Scheduler coordinates their outputs. | Missing, stale, incomparable and conflicting evidence must remain visible and must not be flattened into false certainty. |
+
+### Proposed first-version operating rule
+
+The Scheduler should make one useful next action easy to start, preserve a short provisional view of what may follow, and keep the wider unresolved workload visible. It should choose a meaningful work target, estimate a realistic boundary, and stop when that target is achieved or the learner chooses to stop. The timer may inform duration evidence; it must never define whether the work was successful.
+
+These recommendations should be challenged against the worked examples and realistic school-week simulations. If a recommendation depends on an unsupported assumption, keep it open rather than disguising it as settled. Do not add more categories or controls unless a concrete scenario demonstrates the need. No production code until the user approves the complete design.
 
 
 ## 16. Short instruction for future agents and the application
