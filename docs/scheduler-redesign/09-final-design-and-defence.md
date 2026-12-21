@@ -214,6 +214,135 @@ Control search growth by:
 
 If a resource limit forces approximation, preserve feasibility, label the result as a bounded/heuristic candidate set, disclose the limit, and retain a safe fallback. Do not silently present an approximate result as exhaustive.
 
+
+### 9.5 Reference search procedure
+
+The following is the reference algorithm, not merely a list of factors. A production implementation may optimise its data structures, but it must preserve these semantics.
+
+```
+BUILD_PLAN(snapshot):
+    model = NORMALISE_AND_DEDUPLICATE(snapshot)
+    horizon = EXTEND_HORIZON_TO_MATERIAL_DEADLINES_AND_MILESTONES(model)
+    ledger = BUILD_COARSE_TIME_LEDGER(model, horizon)
+    capacity = CALCULATE_SUSTAINABLE_SUITABLE_CAPACITY(ledger, model.history)
+    work = BUILD_MEANINGFUL_OUTSTANDING_WORK(model.sources)
+
+    if material_unknowns_could_reverse_feasibility_or_choice(work, capacity):
+        work += SMALLEST_USEFUL_SCOPING_ACTIONS()
+
+    # Search respects physical/authority constraints. Deadline outcomes are
+    # recorded so that an impossible week still produces an honest repair plan.
+    frontier = SEARCH_CORE(work, capacity, model, horizon)
+
+    if frontier is empty:
+        return EXPLAIN_NO_PHYSICALLY_VALID_ALLOCATION_AND_REQUEST_REPAIR()
+
+    if any candidate meets every feasible external deadline:
+        frontier = REMOVE_CANDIDATES_WITH_AVOIDABLE_EXTERNAL_DEADLINE_MISSES(frontier)
+    else:
+        frontier = MINIMISE_UNAVOIDABLE_DEADLINE_DAMAGE_WITHOUT_HIDING_MISSES(frontier)
+
+    for candidate in frontier:
+        candidate.resilience = EVALUATE_DECLARED_STRESS_SET(candidate, model)
+
+    frontier = PARETO_FILTER_COMPLETE_OUTCOME_PROFILES(frontier)
+    choice = RESOLVE_WITH_SCOPED_PREFERENCES_AND_REVERSIBLE_DEFAULTS(frontier)
+
+    if material_incomparable_choice_remains(choice):
+        return PRESENT_DISTINCT_ALTERNATIVES_WITH_EXACT_GAINS_AND_LOSSES(choice)
+
+    sessions = PLACE_ALLOCATIONS_IN_CONFIRMED_SUITABLE_WINDOWS(choice)
+    return PROJECT_DAILY_VIEW_AND_EXPLANATION(choice, sessions, model)
+
+SEARCH_CORE(work, capacity, model, horizon):
+    initial = STATE(
+        next_bucket = first_bucket(horizon),
+        remaining_work = work.remaining,
+        source_state = work.source_owned_state,
+        reservation_state = model.reservations_and_consent,
+        goal_state = model.progress_and_pace,
+        capacity_state = capacity,
+        continuity_state = empty,
+        accumulated_outcomes = empty
+    )
+    states = { FUTURE_KEY(initial): [initial] }
+
+    for bucket in horizon.in_order:
+        next_states = empty_map()
+
+        for each label_set in states:
+            for each state in label_set:
+                choices = ENUMERATE_MEANINGFUL_ALLOCATIONS(state, bucket)
+
+                for allocation in choices:
+                    if not PHYSICALLY_AND_AUTHORITY_VALID(state, allocation):
+                        continue
+
+                    next = APPLY_ALLOCATION_ONCE(state, allocation)
+                    next = UPDATE_REMAINING_DEMAND_AND_GOAL_PROGRESS(next)
+                    next = RECORD_DEADLINE_AND_SOURCE_WINDOW_OUTCOMES(next, bucket)
+                    next = UPDATE_CAPACITY_AND_CONTINUITY_STATE(next, bucket)
+
+                    # Planned work is a forecast, not completion evidence.
+                    # Do not advance source-owned learning state beyond what
+                    # the source can validly predict without an actual result.
+                    key = FUTURE_KEY(next)
+                    INSERT_NONDOMINATED_LABEL(next_states[key], next)
+
+        states = next_states
+
+    return COMPLETE_OR_EXPLICITLY_INCOMPLETE_FRONTIER(states)
+
+ENUMERATE_MEANINGFUL_ALLOCATIONS(state, bucket):
+    enumerate bounded combinations of remaining work units for this bucket:
+        - amount is zero or a meaningful permitted chunk;
+        - amount does not exceed remaining demand;
+        - chunk fits a suitable window and continuity requirement;
+        - combined work fits sustainable capacity;
+        - prerequisites and source windows are respected;
+        - reservations are unchanged unless consent is already recorded;
+        - leaving capacity unused is always a permitted choice.
+    return all combinations not ruled out by those constraints
+
+FUTURE_KEY(state):
+    include every fact that can change a future feasible action or outcome:
+        next bucket, remaining work by source/work unit,
+        source-owned state and known future windows,
+        prerequisites, reservation/consent state,
+        remaining dated capacity and suitability,
+        goal pace state, continuity/run state,
+        and any other active constraint.
+    exclude only facts proven irrelevant to every future decision.
+    return canonical deterministic key
+
+INSERT_NONDOMINATED(existing_labels, candidate):
+    compare only labels with the same FUTURE_KEY.
+    discard candidate only if an existing label is no worse on every
+        accumulated comparable outcome and better on at least one.
+    remove existing labels only if candidate dominates them by the same rule.
+    preserve incomparable labels.
+    collapse exact duplicates deterministically.
+
+EVALUATE_DECLARED_STRESS_SET(candidate, model):
+    for each declared scenario, in declared chronological order:
+        replay from the candidate's then-current forecast state;
+        preserve work actually completed before each event;
+        apply only the event's real change;
+        update remaining effort, availability and source facts;
+        re-run SEARCH_CORE on the remaining horizon (without recursively
+            evaluating the stress set);
+        record what survives, what is displaced, deadline slack and shortfall.
+    return per-scenario outcomes, not an invented probability or average score
+```
+
+The state key is not allowed to be a convenient subset chosen for speed. It is a correctness claim: two states may share a key only when every possible future action and every future outcome is identical apart from the accumulated outcome labels being compared. If this cannot be proved for a state field, include it in the key or disable that merge.
+
+Deadline handling is deliberately two-stage. First search under physical and authority constraints while recording each external deadline outcome. If at least one candidate meets all deadlines, candidates that miss a deadline unnecessarily are not retained as preferred solutions. If none can meet all deadlines, the workload is genuinely infeasible under current constraints; compare the unavoidable shortfalls and show concrete repairs rather than fabricating a feasible plan.
+
+A disruption replay is a forecast conditional on the stated execution assumptions. In live replanning, only observed completed progress counts as complete. In a forecast, work scheduled before a future shock may be treated as completed only in a clearly labelled adherence scenario; where execution uncertainty matters, test partial/non-completion as a separate scenario. A planned retrieval does not imply a successful retrieval, and must not generate a new source-owned review window without the source's actual result or a valid source forecast.
+
+If a search budget is reached, return the best verified candidate set found so far with an explicit `search_incomplete` status and the reason. Keep all hard constraints enforced. Do not label the result globally optimal, and do not silently prune incomparable outcomes to fit the budget.
+
 ## 10. Resilience and disruption replay
 
 The Scheduler does not forecast every future event. It tests whether a plan is brittle under a declared set of plausible changes.
