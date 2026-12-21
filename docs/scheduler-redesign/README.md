@@ -222,7 +222,7 @@ A challenged recommendation now follows an ordered process: preserve the origina
 
 ## Current work — multi-day allocation and session construction
 
-[Stage 3: Multi-day allocation and focus sessions](./06-multi-day-allocation-and-sessions.md) defines the shared time ledger, rolling planning horizons, meaningful work units, capacity and deadline constraints, whole-allocation comparison, and the separation between total allocations and bounded sessions. It is a mathematical structure, not yet a fully determined optimiser: the next work must reconstruct numerical multi-day cases and derive exact selection behaviour where the current pseudocode still leaves choices open.
+[Stage 3: Multi-day allocation and focus sessions](./06-multi-day-allocation-and-sessions.md) defines the shared time ledger, rolling planning horizons, meaningful work units, capacity and deadline constraints, whole-allocation comparison, and the separation between total allocations and bounded sessions. Its reduced finite-search model now has a repository test-only exhaustive-versus-Pareto-DP harness: 5 verification checks pass, including 100 deterministic generated cases, and the full zero-dependency suite passes with 1,337 assertions. This verifies the reduced model's pruning implementation, not the completeness of the full Scheduler state or realistic search performance. The next work is to expand the verification model to include more of the actual requirements and prove its state representation.
 
 ## Current work — time economics and trade-offs
 
