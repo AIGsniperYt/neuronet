@@ -7,21 +7,21 @@ Purpose: turn the purpose and concepts in Stages 0–1 into a practical end-to-e
 
 NeuroNet should repeatedly answer one question:
 
-> Given everything the learner needs or wants to do, what is the most useful next piece of work they can realistically complete in the time and circumstances available?
+> Given everything the learner needs or wants to do, what work must be protected today, and what worthwhile actions can they realistically choose between?
 
-It should not try to fill every minute, maximise scheduled hours, or produce a perfect-looking calendar. Its job is to help the learner make worthwhile progress, protect important deadlines and learning opportunities, and leave the learner with a truthful picture of what remains.
+It should not try to fill every minute, maximise scheduled hours, or produce a perfect-looking calendar. Its job is to protect important responsibilities, prepare a useful range of feasible work choices, reduce the friction of starting, and leave the learner with a truthful picture of what remains.
 
-The proposed method is a **rolling, bounded-work planner**:
+The proposed method is a **rolling, bounded-work planner with learner choice**:
 
-1. Understand the outstanding work and fixed constraints.
-2. Identify which work genuinely deserves attention soon.
-3. Choose one useful, clearly described piece of work.
-4. Give it a finite time boundary that fits the available opportunity.
-5. Let the learner work, with an optional attached timer.
-6. Record what actually happened without confusing time spent with completion.
-7. Recalculate from the new situation.
+1. Understand the outstanding work, learner goals and fixed constraints.
+2. Identify responsibilities and learning opportunities that must be protected from quiet deferral.
+3. Prepare a varied list of worthwhile actions with finite, recognisable targets.
+4. Offer a suggested starting point without imposing a rigid order on ordinary work.
+5. Let the learner choose a quick win, a short focused burst or deeper work, with an optional timer.
+6. Recognise repeated avoidance patterns only when evidence supports a contextual question; acknowledge genuine progress when it is evidenced.
+7. Record what actually happened without confusing time spent with completion, then refresh the remaining choices.
 
-The planner can show a short queue of likely next sessions, but it should commit lightly. The next decision should be refreshed after meaningful new evidence rather than treating a morning plan as immutable.
+The planner should show today's useful work list, not a rigid queue. It may highlight a suggested start, but the learner chooses among feasible ordinary options. Refresh the remaining list after meaningful new evidence rather than treating a morning plan as immutable.
 
 ## 2. What good studying and good time management look like
 
@@ -171,7 +171,7 @@ Initial rule:
 - allow a break between blocks;
 - at the boundary, stop and reassess rather than silently extending.
 
-Several short sessions can create fresh starts and reassessment points, but they also incur switching/setup costs. The algorithm must not assume that three 20-minute sessions are always better than one longer block.
+Several short sessions can create fresh starts and reassessment points, but they also incur switching/setup costs. The algorithm must not assume that three 10–15-minute bursts are always better than one longer block, or that longer work is inherently more valuable.
 
 A session is a **time boundary plus an intended outcome**, not a promise that the outcome will be completed within that time.
 
@@ -568,7 +568,7 @@ For actions outside the protected set, compare credible alternatives across thes
 4. **Explicit trade-off preferences:** the learner may state which goal or type of consequence should take precedence in recurring conflicts (for example, a major assessment over optional wider reading). Apply only preferences they have actually supplied. A preference cannot change source facts or make an impossible placement feasible. If no preference resolves the conflict, ask rather than infer a personality or hidden weight.
 5. **Trajectory evidence:** repeated deferral, persistent decline in comparable learning outcomes or a growing backlog can justify reconsidering a candidate and offering a bounded intervention. The pattern must be repeated, relevant and connected to a learner-endorsed goal. It is evidence that the current plan may not be working, not an automatic urgency bonus or override. Where comparable history is absent, the trend is unknown; lack of a recorded decline is not proof that performance is stable.
 
-Candidate A clearly dominates candidate B only when A is no worse on every decision-relevant dimension that can legitimately be compared, and is meaningfully better on at least one. A learner-defined preference ordering can resolve a remaining value trade-off without changing the shared algorithm or the source evidence. Unknown or incomparable values do not count as proof that A is no worse. An explicit learner preference may resolve a value trade-off, but it must be recorded as the reason; do not silently infer a weight.
+Candidate A clearly dominates candidate B only when A is no worse on every decision-relevant dimension that can legitimately be compared, and is meaningfully better on at least one. A learner-defined preference ordering can resolve a remaining value trade-off without changing the shared algorithm or the source evidence. Unknown or incomparable values do not count as proof that A is no worse. An explicit learner preference may resolve a value trade-off, but it must be recorded as the reason; do not silently infer a weight. When the remaining uncertainty concerns only which of several safe, worthwhile options the learner would prefer, do not spend effort manufacturing certainty: expose the options and let the learner's immediate judgement resolve the choice. When uncertainty could conceal a deadline or capacity failure, it is not benign; scope the work or surface the risk before presenting the day as safe.
 
 Apply a sensitivity check before declaring a winner: if a plausible value for a missing or uncertain input could reverse the comparison, the candidates are not yet distinguishable. Ask for the missing fact only if it could resolve the choice; otherwise show the trade-off. If the recommendation remains stronger across the reasonable values the missing input could take, it may proceed, but the uncertainty must remain visible in the explanation.
 
