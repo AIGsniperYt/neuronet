@@ -1394,3 +1394,47 @@ The trace shows one continuous decision chain:
 No second planner gets to allocate the same hour. No daily suggestion silently invalidates the weekly allocation. No future date is presented as a confirmed appointment without a real window.
 
 **Remaining limitation:** the trace validates the integration contract for this example, not the complete algorithm. The global Pareto frontier, pruning correctness, disruption-set calibration and remaining feedback groups still require proof and additional scenarios.
+
+
+### 21.8 Why Pareto pruning can be safe — and when it is not
+
+Let a search state at the end of a day be:
+
+```text
+X = (next_day, remaining_work, future_capacity,
+     eligibility_and_deadlines, reservations,
+     learning_debt, workload_history, estimate_uncertainty)
+```
+
+Let (Q) be the accumulated outcome record for the path that reached that state.
+
+Two paths may be merged only when their future-relevant state (X) is identical. If path 1's accumulated record is no worse than path 2's on every comparable outcome and strictly better on at least one, path 2 can be pruned **provided that future transitions depend only on X and future outcome changes are applied identically to both paths**.
+
+The reasoning is straightforward:
+
+1. Identical X means both paths have the same remaining work, future opportunities, capacity, constraints and relevant history.
+2. Therefore every future continuation feasible from path 2 is also feasible from path 1.
+3. Applying the same continuation adds the same future consequences to both paths.
+4. If path 1 already has no worse outcomes, the continuation cannot make path 2 become better.
+5. Keeping path 2 would therefore add no new non-dominated complete allocation.
+
+This is a conditional proof, not permission to merge states because their remaining task totals look similar. The state must include every path-dependent fact that can change future feasibility or consequences. For example:
+- maximum consecutive demanding days must be represented in workload history;
+- repeated consolidation deferral must retain its age/count and source-defined delay cost;
+- a deadline or artificial target already met must retain its completion date/margin;
+- a reservation proposal already rejected must retain that negotiation state;
+- estimate uncertainty and the evidence used to construct the stress set must remain available.
+
+Some outcomes, such as the maximum load on any day, are not simple additive totals. Either retain the necessary summary in X or define a valid monotone comparison for that outcome. If the correct state representation is uncertain, do not prune the path.
+
+**Acceptance test for the pruning implementation:** for many small generated planning problems, run both an unpruned exhaustive enumerator and the pruned dynamic programme. After applying the same outcome and stress rules, their final non-dominated frontiers must be identical. Include cases with repeated deferral, different completion dates, consecutive high-load days, reservation rejection, uncertain durations and incomparable outcomes. A single counterexample invalidates the pruning rule until the missing state is represented.
+
+Additional property tests:
+- adding genuinely usable capacity must not make a previously feasible allocation infeasible;
+- adding required work must not improve the same deadline's remaining-capacity margin;
+- moving a hard deadline earlier must not increase the set of feasible allocations;
+- removing a confirmed fixed-event block must not reduce feasible capacity;
+- the same snapshot and policy version must produce the same frontier and selected explanation;
+- replaying a disruption must never duplicate work, consume a reservation twice or erase the original decision.
+
+If the unpruned comparison is too large even for the small verification cases, the pruning proof is not yet established. If the production search uses a bounded heuristic, its output must be labelled best-found rather than globally optimal.
