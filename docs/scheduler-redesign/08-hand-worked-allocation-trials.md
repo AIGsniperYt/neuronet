@@ -532,3 +532,73 @@ The plan can recover because Sunday has 120 minutes of capacity left after its o
 The unit of reasoning is the **whole mixed workload across the planning horizon**. The Scheduler first understands all obligations and their source-specific meanings, then compares total demand with sustainable capacity and deadline-compatible opportunities. It allocates across school days and weekends, retains margin, and tests whether displaced work has a credible recovery path.
 
 A small daily list is only the learner-facing projection of that larger decision. It is not the scope of the underlying planning problem.
+
+
+## Trial 13 — compare two complete allocations for the same 915-minute week
+
+Trial 12 established that the full mixed workload fits. This final comparison tests whether the Scheduler can distinguish two feasible allocations without pretending that one is universally best.
+
+Use exactly the same capacities, obligations, external deadlines, assessment sessions and source-due retrieval days as Trial 12. Only the placement of the 150-minute personal project changes.
+
+### Candidate A — make 30 minutes of project progress on Wednesday
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Biology 90; assessment 45; retrieval 15 | 150 |
+| Tuesday | Chemistry 120 | 120 |
+| Wednesday | Maths 60; assessment 45; retrieval 15; project 30 | 150 |
+| Thursday | English 60; assessment 45; retrieval 15 | 120 |
+| Friday | English 120; retrieval 15 | 135 |
+| Saturday | Project 120; assessment 45; retrieval 15 | 180 |
+| Sunday | Assessment 45; retrieval 15 | 60 |
+| **Total** | **915 minutes** | **915** |
+
+### Candidate B — preserve Wednesday capacity and complete the project on Saturday
+
+| Day | Allocation | Total |
+|---|---|---:|
+| Monday | Biology 90; assessment 45; retrieval 15 | 150 |
+| Tuesday | Chemistry 120 | 120 |
+| Wednesday | Maths 60; assessment 45; retrieval 15 | 120 |
+| Thursday | English 60; assessment 45; retrieval 15 | 120 |
+| Friday | English 120; retrieval 15 | 135 |
+| Saturday | Project 150; assessment 45; retrieval 15 | 210 |
+| Sunday | Assessment 45; retrieval 15 | 60 |
+| **Total** | **915 minutes** | **915** |
+
+Both candidates:
+- complete every external homework deadline;
+- complete all five meaningful assessment sessions before Monday;
+- perform all six source-due retrieval actions on the same days;
+- complete the same 150-minute project by Sunday;
+- allocate 915 minutes from 1,110 minutes of sustainable capacity, leaving 195 minutes unallocated.
+
+### What differs
+
+Candidate A completes 30 minutes of the project earlier. It uses Wednesday's remaining 30 minutes and reduces Saturday's planned load by the same amount.
+
+Candidate B keeps those 30 Wednesday minutes free, but carries the full project into Saturday. It therefore has a 210-minute Saturday load rather than 180 minutes.
+
+Neither plan dominates in the undisturbed week:
+- A makes earlier project progress and leaves more Saturday capacity.
+- B preserves more Wednesday free time.
+- Total workload, deadlines and total unallocated capacity are identical.
+
+### Ordered shock after Wednesday's project work
+
+Assume Candidate A's 30-minute Wednesday project piece is actually completed. Then Saturday loses 90 minutes of capacity.
+
+- **Candidate A:** Saturday capacity falls from 240 to 150 minutes against 180 planned. Move 30 minutes of the remaining project to Sunday's 120-minute free capacity. Sunday becomes 90 minutes of work (assessment 45 + retrieval 15 + project 30), leaving 90 minutes.
+- **Candidate B:** Saturday capacity falls from 240 to 150 minutes against 210 planned. Move 60 minutes of project work to Sunday. Sunday becomes 120 minutes of work (assessment 45 + retrieval 15 + project 60), leaving 60 minutes.
+
+Both recover without missing the project target. Candidate A preserves an additional 30 minutes of Sunday flexibility because the earlier project progress reduced the work exposed to the Saturday disruption.
+
+This resilience advantage is conditional on the Wednesday work having been completed. If the disruption happens before that session, the 30 minutes are not complete and must remain outstanding. The Scheduler must never treat a planned allocation as completed evidence.
+
+### Decision
+
+Under the learner's standing preference for sustainable early progress and future optionality, Candidate A is the stronger default: it creates a concrete recovery advantage without sacrificing a deadline or essential recovery. Candidate B remains a valid alternative if the learner values keeping Wednesday free more than reducing Saturday/Sunday load.
+
+The system should explain that exact trade-off and accept the learner's choice. It must not call A universally optimal or convert the preference into a hidden numeric bonus.
+
+**Rule confirmed:** compare complete allocations under the same workload and stress sequence. Early progress is valuable when it changes the future state in a measurable way; the value depends on actual completion and the timing of later disruption. A real learner preference can resolve the remaining trade-off, but does not erase the alternative's legitimate advantage.
