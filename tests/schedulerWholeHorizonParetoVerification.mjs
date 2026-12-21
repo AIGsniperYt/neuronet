@@ -267,4 +267,5 @@ export async function run() {
   console.log("Scheduler whole-horizon Pareto verification: " + passed +
     " passed, " + failed + " failed.");
   if (failed) throw new Error("Scheduler Pareto verification failed.");
+  return { passed, failed };
 }
