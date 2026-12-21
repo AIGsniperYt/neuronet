@@ -651,6 +651,86 @@ Every run must end with a truthful answer to these questions:
 If the Scheduler cannot answer one of these, it must expose the gap rather than disguise it with a confident-looking timetable.
 
 
+### 11.13 Compact pseudocode — the complete decision path
+
+The following is the implementation-facing summary. The numbered phases above define each operation; this pseudocode must not be read as permission to hide complexity inside an unexplained scoring function.
+
+```text
+BUILD_PLAN(context):
+    snapshot = read_authoritative_sources(context.scope, context.horizon)
+    record_source_versions_freshness_and_unavailable_sources(snapshot)
+
+    obligations = reconstruct_outstanding_obligations(snapshot)
+    obligations = reconcile_progress_and_deduplicate(obligations)
+
+    actions = derive_next_meaningful_action_for_each(obligations)
+    actions += useful_scoping_actions_for_decisive_unknowns(obligations)
+
+    constraints = derive_fixed_events_dependencies_and_availability(snapshot)
+    capacity = calculate_one_daily_capacity_ceiling_per_date(
+        availability,
+        learner_time_ceiling_if_supplied,
+        supported_sustainable_capacity_if_available
+    )
+    deadline_checks = compare_cumulative_work_with_capacity(
+        each_deadline,
+        before_unplanned_reserve
+    )
+
+    for action in actions:
+        action.feasibility = check_constraints_and_real_opportunities(action)
+        action.delay_status = assess_deadline_and_learning_delay(action, deadline_checks)
+        action.comparison_evidence = preserve(
+            supported_consequence,
+            learner_importance,
+            required_or_optional_status,
+            relevant_trajectory_evidence,
+            unknowns_and_conflicts
+        )
+
+    actionable = actions with a feasible next action or a useful scoping action
+    frontier = actions not dominated by another candidate under the partial-order rule
+
+    if frontier is empty:
+        result = show_blocked_unestimated_and_unplaced_work_with_reasons
+    else if one candidate clearly dominates:
+        selected = that candidate
+    else if frontier candidates are genuinely equivalent:
+        selected = apply_unblocking_fit_switching_and_stable_id_tie_breaks
+    else:
+        result = show_the_material_trade_off_and_request_learner_choice
+
+    if selected exists:
+        piece = define_finite_content_target(selected)
+        duration = estimate_piece_duration_or_keep_unknown(piece)
+        placement = place_only_within_supported_date_time_and_capacity
+        record_decisions_explanations_and_alternatives
+        persist_idempotently_before_showing_session_as_ready
+
+    build_at_most_two_provisional_follow_ons_by_repeating_the_same_process
+    return persisted_next_action_or_choice, provisional_preview, all_unresolved_work
+
+
+HANDLE_CHANGE(change):
+    affected = find_decisions_depending_on(change)
+
+    if affected is empty:
+        retain_source_change_as_needed
+        do_not_rebuild_the_plan
+        return
+
+    append_correction_event
+    fresh_plan = BUILD_PLAN(read_fresh_authoritative_sources)
+
+    preserve_completed_and_stopped_history
+    preserve_active_and_paused_work_and_flag_material_conflicts
+    reconsider_ready_but_not_started_sessions
+    persist_changed_records_idempotently
+    explain_what_changed_what_stayed_and_why
+```
+
+The `frontier` is the set of candidates that no other candidate clearly dominates. If it contains materially different options, the Scheduler asks rather than inventing a winner. If the options are genuinely equivalent, the practical tie-breakers make the result repeatable.
+
 ## 12. Worked example — from workload to next action
 
 It is Monday. The learner has a capacity ceiling of 45 minutes today, 40 minutes on Tuesday and 40 minutes on Wednesday, after fixed events and any supported sustainable-capacity limit but before the explicit unplanned reserve. The learner reserves 10 minutes per day as an unplanned margin, so the Scheduler can allocate at most 35, 30 and 30 minutes respectively.
