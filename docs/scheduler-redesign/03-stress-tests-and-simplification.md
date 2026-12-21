@@ -816,3 +816,161 @@ Correct response: keep the assignment in the full daily list as protected with i
 - A recommendation is robust only if its advantage survives reasonable changes to uncertain assumptions and does not conceal an important learner-valued trade-off.
 - A consequential recommendation cannot claim strong justification while hiding the evidence the learner needs to inspect and correct.
 - The system's willingness to resist must scale with evidence quality, goal alignment, stakes and uncertainty; it must remain corrigible.
+
+## 16. Hand-worked decision trials — expected answer before algorithm answer
+
+These are deliberately different situations, not cosmetic variations of one school day. All numbers are minutes. Capacity values below are already net of fixed events and the stated reserve unless explicitly labelled gross. “Ideal response” means the most defensible response given the stated facts, not an unknowable universal optimum.
+
+### Trial 1 — ordinary choice, three effort profiles
+
+**State:** 40 allocatable minutes. Quick task 8 min; meaningful short task 12 min; deeper task 25 min. No deadline, learning threshold or dependency. Similar learner-declared importance.
+
+**Ideal response:** offer all three; do not invent an order. Any one is a defensible start, and the options are alternatives.
+
+**Algorithm:** all three are compatible individually. Display one per genuine profile. No option dominates on consequence or importance; return NO SUGGESTED START. The daily budget does not imply that all 45 minutes fit.
+
+### Trial 2 — one last-chance deadline
+
+**State:** 20 allocatable minutes now; assignment needs 18 min and is due today. No later window exists. Optional quick task needs 5 min.
+
+**Ideal response:** protect the assignment; make the actual consequence of using the opportunity elsewhere explicit.
+
+**Algorithm:** delaying the assignment removes its only verified opportunity, so it is protected today. The 5-minute task is an override only if selected work would make the assignment miss its boundary. Suggested start: assignment. This is not a generic “deadline always wins” rule; it is a last-opportunity result.
+
+### Trial 3 — near deadline, safe later opportunity
+
+**State:** Today 15 allocatable minutes; essay needs 30 min and is due Friday. A confirmed Wednesday window has 35 allocatable minutes. No earlier learning threshold.
+
+**Ideal response:** keep it visible and protected for Friday, but do not force it into today's small window.
+
+**Algorithm:** Wednesday is a named safe opportunity with 5 minutes of margin, so classify as FUTURE-PROTECTED, not protected today. Recheck if the estimate or Wednesday window changes.
+
+### Trial 4 — two critical obligations, unlike consequences
+
+**State:** 15 minutes remain. Memory policy says a 10-minute retrieval must happen now to avoid crossing its threshold. A required school submission needs 15 minutes and its only submission opportunity is now. No comparable consequence scale or relevant learner preference.
+
+**Ideal response:** expose the irreducible conflict; the learner must choose which risk to accept.
+
+**Algorithm:** both pass a protection test; combined demand is 25 minutes against 15. Neither dominates. Show the 10-minute/15-minute conflict and ask. Do not choose by arbitrary weights or quietly sacrifice either.
+
+### Trial 5 — unknown effort before a hard deadline
+
+**State:** Assignment due tomorrow; remaining effort UNKNOWN. Today has 25 minutes; tomorrow's availability is not confirmed. A 10-minute quick task is known.
+
+**Ideal response:** resolve the uncertainty before claiming the quick task is harmless.
+
+**Algorithm:** feasibility is UNCERTAIN, not positive. Offer a bounded scoping action if it can establish remaining work within a learner-confirmed short window. Keep the assignment visible as protected risk; do not assign it zero minutes or declare tomorrow safe.
+
+### Trial 6 — combined workload that individually appears feasible
+
+**State:** Two tasks due Friday, each 50 min. Total allocatable capacity before Friday is 70 min.
+
+\[
+W=50+50=100,\quad A=70,\quad M=70-100=-30
+\]
+
+**Ideal response:** state that the known workload is 30 minutes over capacity; surface scope reduction, extra capacity or renegotiation. Compare consequences before deciding what gives.
+
+**Algorithm:** INFEASIBLE by 30 minutes. Both obligations remain visible in the protected conflict set. It does not schedule each task into the same 70 minutes or claim one is automatically less important.
+
+### Trial 7 — high importance without urgency versus urgent low-stakes work
+
+**State:** A learner-valued long-term project is rated very important but has no near boundary. A routine worksheet is due tomorrow, takes 10 min, and has no stated penalty for a short delay; there is ample later capacity. Today's window is 30 min.
+
+**Ideal response:** do not let a date label erase the important project; also do not invent a consequence for the worksheet.
+
+**Algorithm:** worksheet is TIME-SENSITIVE only if its real boundary makes delay consequential; otherwise FLEXIBLE. Project remains a worthwhile ordinary choice. If the learner's explicit preference favours the project and no protected boundary is harmed, offer it. If the comparison is still incomparable, ask rather than score.
+
+### Trial 8 — repeated quick wins and a displaced goal
+
+**State:** Across three separate planning occasions, the same learner-endorsed essay has been deferred while lower-consequence small tasks were selected. Its deadline margin is shrinking. No known competing priority explains the pattern.
+
+**Ideal response:** preserve the essay's opportunity and ask directly whether the pattern is deliberate or starting is difficult.
+
+**Algorithm:** the repeated-pattern trigger is met. The message cites the three recorded deferrals and asks a contextual question; it does not diagnose procrastination. Offer a smaller first step if the learner identifies start friction.
+
+### Trial 9 — intentional light day
+
+**State:** Learner explicitly says they are tired and wants a light day. No hard deadline or learning threshold requires substantial work today. 20 minutes are available.
+
+**Ideal response:** respect the stated constraint, retain only genuinely protected work, and avoid guilt.
+
+**Algorithm:** reduce optional load; offer at most a small meaningful choice. No avoidance message. The learner's statement is context, not a medical diagnosis.
+
+### Trial 10 — irregular availability and caring/commuting commitments
+
+**State:** A learner has no reliable evening block. They report three separate 12-minute windows across the day, with travel/caring commitments between them. A 10-minute retrieval fits one window; a 25-minute essay requires continuity and cannot be split meaningfully.
+
+**Ideal response:** use the real short windows for suitable work; do not invent a continuous 36-minute session.
+
+**Algorithm:** date-level capacity may total 36 minutes, but clock-time placement is checked per window. Retrieval can fit a real 12-minute window. Essay is UNPLACED until a sufficiently long real window exists. Neither the learner's schedule nor the essay is labelled a failure.
+
+### Trial 11 — a short burst preference is working
+
+**State:** Across several comparable weeks, the learner repeatedly chooses meaningful 10–15-minute tasks. Protected work is completed on time; backlog and learning outcomes are stable or improving.
+
+**Ideal response:** make that effort profile readily available; do not pathologise short sessions or force longer blocks.
+
+**Algorithm:** treat repeated selection as a useful preference signal. Offer short bursts where the work supports them. No anti-avoidance message and no automatic workload increase.
+
+### Trial 12 — apparent inactivity with missing telemetry
+
+**State:** A planning screen remains open for 40 minutes. No session start is recorded. The learner may be reading paper notes or thinking offline; no other evidence exists.
+
+**Ideal response:** infer nothing about motive or activity.
+
+**Algorithm:** no behavioural trigger. Screen duration is not evidence of procrastination. Ask only if another independent, repeated pattern makes the question useful.
+
+### Trial 13 — capacity collapses to zero
+
+**State:** No usable study window remains today because of fixed obligations. A task is due tomorrow and requires 30 min; a later 40-minute window is confirmed tomorrow. No source-defined learning threshold is today.
+
+**Ideal response:** do not pretend today's list can create time. Name tomorrow's safe opportunity and preserve the obligation.
+
+**Algorithm:** \(A_{\text{today}}=0\). If tomorrow's 40-minute opportunity is verified and no competing work consumes it, the task is FUTURE-PROTECTED. No session is placed today.
+
+### Trial 14 — extreme overload and several unknowns
+
+**State:** Four obligations share the same deadline. Two have known effort 90 and 60 min; two are UNKNOWN. Total remaining allocatable capacity is 60 min. Consequences are not comparable.
+
+**Ideal response:** refuse to produce a reassuring schedule. Show known shortfall of at least 90 minutes plus unknown demand; ask for scoping and a decision about reducing, extending or renegotiating work.
+
+**Algorithm:** known \(W=150\), \(A=60\), so \(M\le-90\), and total risk is even more uncertain because two efforts are unknown. All four remain visible. The algorithm does not invent a priority winner.
+
+### Trial 15 — changed facts during an active session
+
+**State:** Learner has started a 20-minute Biology session. A new message reveals a deadline was moved earlier. The current session is valid and safe to finish, but the later plan may no longer fit.
+
+**Ideal response:** do not interrupt or rewrite the active work silently. Reassess at a safe boundary and show the new trade-off.
+
+**Algorithm:** preserve the active session and original decision. Mark dependent future placements stale, then offer finish/pause/stop at the session boundary with the new capacity calculation. Rebuild only affected decisions.
+
+### Trial 16 — contradictory evidence and learner correction
+
+**State:** A source forecast says retrieval is due; learner reports completing the same retrieval offline yesterday but cannot provide a mark/grade.
+
+**Ideal response:** do not ignore the learner report, but do not convert it into a verified successful retrieval.
+
+**Algorithm:** store it as learner-reported activity with unknown outcome. Ask the owning learning source whether this report satisfies its due rule; absent a qualifying result, preserve uncertainty and explain the provisional recommendation. Do not fabricate an observed grade.
+
+### Trial 17 — prerequisite unlocks multiple tasks
+
+**State:** A 10-minute prerequisite action unlocks two useful tasks. A separate 10-minute task has equal urgency and importance. All fit, no deadline conflict.
+
+**Ideal response:** the prerequisite can be a sensible suggestion because it enables later work, but it should not be counted twice as urgency and bonus value.
+
+**Algorithm:** compare the prerequisite's downstream consequence once. If that makes it clearly dominate, suggest it; if the downstream effect is only a convenience and candidates remain equivalent, expose both and let the learner choose.
+
+### Trial 18 — learner chooses against the suggestion
+
+**State:** Scheduler suggests a 12-minute Chemistry burst. Learner chooses a 10-minute Memory retrieval. Both fit; neither displaces protected work.
+
+**Ideal response:** accept the choice without penalty, then refresh the menu after the outcome.
+
+**Algorithm:** learner choice becomes the next input. No nagging, no negative score and no repeated push for Chemistry. Preserve the original suggestion for later evaluation.
+
+### What these trials establish
+
+The same small rule set handles ordinary choice, hard boundaries, future-safe work, unlike critical risks, unknown effort, cumulative overload, long-term goals, behavioural patterns, intentional rest, irregular schedules, zero capacity, extreme overload, interruptions, contradictory evidence and learner overrides.
+
+The policy is close to the defensible ideal **where the facts are sufficient**. Where facts or values are insufficient, the ideal response is not a guess: it is to expose the uncertainty, gather the smallest useful missing fact, or let the learner choose. The test is not whether the algorithm always names one task; it is whether it avoids preventable mistakes while still helping the learner act.
