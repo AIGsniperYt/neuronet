@@ -668,6 +668,13 @@ The learner creates a plan on two devices while offline. Both devices allocate t
 
 Correct response: preserve both immutable revisions, identify the conflict and reconcile from their actual contents and source evidence. Do not overwrite either plan or silently renumber one in a way that rewrites its history. The learner must be able to see which revision each device produced and which one is current after reconciliation.
 
+
+### BD. An explicit learner preference resolves a recurring value trade-off
+
+Two feasible actions remain incomparable on delay, consequence and current importance. The learner has previously stated a clear preference for protecting a particular learner-endorsed goal over optional work in this type of conflict.
+
+Correct response: apply that explicit preference only to the conflict it describes, record it as the reason for the choice and keep the underlying evidence unchanged. If the preference no longer reflects the learner's goals, allow it to be corrected. Do not infer the same preference in unrelated conflicts.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
