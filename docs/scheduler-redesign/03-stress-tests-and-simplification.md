@@ -54,7 +54,7 @@ Available time: 40 minutes.
 
 - Bring a signed form tomorrow: 2 minutes, important consequence if missed.
 - Prepare for a major Biology assessment next week: substantial work, high importance.
-- Memory retrieval due today, but its source policy does not say that missing this particular opportunity crosses a material retention-risk threshold.
+- Memory retrieval due today, but its source policy does not say that missing this particular opportunity crosses a material retention-risk threshold. The learner rates the form as more important than this review on the same importance scale.
 
 **Bad behaviour:** choose only by nearest due date, or always choose the longest/highest-importance task.
 
