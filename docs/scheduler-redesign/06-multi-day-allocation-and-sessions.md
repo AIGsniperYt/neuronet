@@ -1118,3 +1118,32 @@ These cases add concrete rules:
 5. Allocation duration and focus-session duration are different quantities; breaks and continuity must be included when testing actual placement.
 
 The numeric estimate-adaptation rate, evidence threshold for sustainable capacity changes and marginal-value model remain open. The examples establish required behaviour, not calibrated constants.
+
+
+### 21.7 Worked state trace for the five-day allocation
+
+For a small search trace only, assume assignment, consolidation, reading and the project can be represented as 15-minute meaningful units. This is an explicit modelling assumption for the example, not a universal chunk size.
+
+Initial demand is 8 assignment units, 3 consolidation units, 6 reading units and 4 project units. Each day has capacity for 8 units. Consolidation is eligible Monday or Tuesday; the project is fixed on Thursday. All assignment and reading units must be completed by Friday; the assignment's artificial target is Wednesday.
+
+| End of day | Allocation A: remaining A/C/R/P units | Allocation B: remaining A/C/R/P units |
+|---|---|---|
+| Start | 8 / 3 / 6 / 4 | 8 / 3 / 6 / 4 |
+| Monday | 3 / 0 / 6 / 4 | 6 / 0 / 6 / 4 |
+| Tuesday | 0 / 0 / 3 / 4 | 4 / 0 / 4 / 4 |
+| Wednesday | 0 / 0 / 0 / 4 | 2 / 0 / 2 / 4 |
+| Thursday | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Friday | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+
+Both paths are feasible without disruption and satisfy the Friday external deadline. Allocation A also completes the assignment by Tuesday and reading by Wednesday, meeting the artificial target. Allocation B completes the assignment and reading on Thursday, so it misses the artificial target despite having unused capacity earlier in the week.
+
+Now apply the same 60-minute Wednesday interruption before Wednesday's work:
+
+- Allocation A has only 3 reading units (45 minutes) remaining for Wednesday. They fit inside the 60 minutes left. The assignment and consolidation are already complete.
+- Allocation B has 2 assignment units and 2 reading units (60 minutes) planned for Wednesday. None of that work can be done. Thursday is already full with 2 assignment units, 2 reading units and the 4-unit firm project reservation. Preserve the project and move the 4 displaced units to Friday.
+
+The same disruption therefore leaves A with no displaced required work and leaves B with 60 minutes of recovery work on Friday. A second 60-minute Friday interruption leaves B exactly enough capacity to finish, with no margin; an additional 30-minute overrun creates a 30-minute shortfall.
+
+Now apply a 60-minute Monday interruption instead. Both allocations can be replanned to the same path: Monday consolidation 45 + assignment 15; Tuesday assignment 105 + reading 15; Wednesday reading 75; Thursday project 60. Both still meet the Wednesday assignment target under the stated divisibility and capacity assumptions. This is why the comparison must test different shock timings rather than declaring one allocation universally superior.
+
+The trace demonstrates how the search should reason: the same remaining-work state is not enough to describe a plan. The day on which a target was achieved, the work completed before a shock, the remaining future capacity and the displaced-work profile all matter. They must be retained in the accumulated outcome record or future-relevant state used by Pareto pruning.
