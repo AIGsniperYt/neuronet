@@ -693,166 +693,276 @@ Every run must end with a truthful answer to these questions:
 If the Scheduler cannot answer one of these, it must expose the gap rather than disguise it with a confident-looking timetable.
 
 
-### 11.13 Compact pseudocode — the complete decision path
+### 11.13 Normative decision procedure — exact rules, not helper names
 
-This is the compact algorithm. It deliberately produces a **protected daily menu and learner choice**, not a rigid queue or a supposedly perfect single next task.
+This is the single authoritative decision procedure. The words **MUST**, **MUST NOT** and **MAY** describe policy requirements. A helper in the pseudocode is permitted only where its rule is defined in this section. If an input is missing, the algorithm follows the stated unknown path; it does not guess.
 
-```text
-BUILD_TODAY_MENU(context):
-    snapshot = read_authoritative_sources(context.scope, context.horizon)
-    preserve_source_meaning_freshness_and_unknowns(snapshot)
+#### 11.13.1 Decision record for one action
 
-    obligations = reconstruct_outstanding_obligations(snapshot)
-    obligations = reconcile_progress_dependencies_and_duplicates(obligations)
-    actions = derive_finite_next_actions(obligations)
-    actions += useful_scoping_actions_for_decisive_unknowns(obligations)
+After deduplication, each actionable work piece \(a\) has this record:
 
-    constraints = derive_fixed_events_deadlines_and_real_availability(snapshot)
-    capacity = calculate_daily_capacity_once(
-        declared_available_time,
-        supported_sustainable_capacity,
-        explicit_unplanned_reserve
-    )
-    deadline_checks = compare_cumulative_remaining_work_with_capacity(
-        each_deadline,
-        reserve_already_accounted_for = true
-    )
+| Field | Required meaning |
+|---|---|
+| \(id(a)\) | Stable source/work-piece identity; used only for deduplication and final reproducibility. |
+| \(E(a)\) | Remaining effort: a defensible interval \([E_{\min},E_{\max}]\), a confirmed point estimate, or UNKNOWN. |
+| \(B(a)\) | Latest meaningful boundary: hard deadline, source-defined learning threshold, commitment occurrence, or NONE. |
+| \(D(a)\) | Cost of delay for the next opportunity: CRITICAL, TIME-SENSITIVE, FLEXIBLE, OVERDUE, or UNKNOWN. UNKNOWN is an evidence flag, never a low rank. |
+| \(C(a)\) | Consequence of delay, stated in source terms. Compare only values on the same defined scale; otherwise INCOMPARABLE. |
+| \(I(a)\) | Learner-declared importance and required/optional status, kept as separate ordinal signals. Missing is UNKNOWN. |
+| \(P(a)\) | Explicit learner preference rules that apply to this particular type of conflict, or NONE. |
+| \(R(a)\) | Prerequisites, continuity requirements, and whether the work can be divided without destroying its meaning. |
+| \(S(a)\) | Evidence provenance, freshness and confidence for every non-empty field. |
 
-    for action in actions:
-        action.feasibility = check_dependencies_availability_and_real_opportunities(action)
-        action.delay_cost = assess_source_supported_cost_of_delay(action, deadline_checks)
-        action.evidence = preserve_consequences_goals_preferences_trends_and_unknowns(action)
+An effort estimate is not a priority. Importance is not urgency. A deadline is not a duration. A timer is not proof of progress. These fields MUST NOT be merged into one weighted score.
 
-    protected = identify_obligations_that_must_not_silently_slip(
-        hard_deadline_risk,
-        source_supported_learning_threshold,
-        unavoidable_responsibility,
-        cumulative_workload_risk
-    )
-    for obligation in protected:
-        obligation.protection_boundary = state_when_and_why_it_must_be_addressed
-        obligation.minimum_protective_step = derive_smallest_meaningful_step_if_possible
-        obligation.safe_later_opportunity = confirm_a_realistic_later_opportunity_before_boundary_or_mark_unknown
+**Effort rule.** Use, in order: (1) a current learner-confirmed estimate; (2) the median of sufficiently comparable learner-confirmed work, with its observed error range; (3) a domain estimate only where its source and basis are explicit; otherwise UNKNOWN. If an interval exists, use \(E_{\max}\) for safety checks and retain the interval for explanation. A single estimate without a measured error range is provisional. Never turn UNKNOWN into zero or invent a precise estimate.
 
-    today_protected = protected obligations whose boundary requires action today
-                      OR whose later safe opportunity is not established
-    future_protected = protected obligations with a named safe later opportunity
+**Finite-action rule.** Use the smallest meaningful source-defined unit. Otherwise use a natural unit (one question, paragraph, diagram or retrieval set). If the task is vague, offer a bounded scoping action whose stopping condition is observable. Do not fabricate subtasks or split work that requires continuity.
 
-    if today's protected actions conflict or cannot fit:
-        record_conflict_and_realistic_consequences
-        do_not_hide_or_silently_drop_any_protected_obligation
+#### 11.13.2 Capacity and deadline mathematics
 
-    actionable = actions with a valid next step and no unresolved prerequisite blocker
-    placeable_today = actionable actions with a supported opportunity and sufficient remaining capacity
-        # A date-level budget may support an un-timed choice; it does not create a clock-time placement.
-    unplaced = actionable actions without a defensible opportunity; keep visible but do not present as startable now
-    blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
+For each local planning date \(d\), calculate gross usable capacity:
 
-    compatible_pool = placeable_today options that preserve protected boundaries
-    override_pool = individually feasible options that would displace a protected boundary
-    ordinary_choices = select_up_to_three_options_from(compatible_pool):
-        prefer one genuinely useful option per available effort profile
-        within a profile, remove dominated candidates
-        apply explicit learner preference when it resolves the choice
-        if still incomparable, choose a display representative without claiming superiority
-    menu = today_protected actions that are actionable/placeable plus ordinary_choices
-    show override_pool separately with the specific protected consequence and confirmation requirement
-    keep all unfeatured worthwhile actions in the complete daily list
-    show future_protected obligations in the full daily list with their named later opportunity
-    classify menu options by genuine effort profile:
-        quick_win
-        short_focused_burst
-        deeper_or_continuity_sensitive_work
-        learning_maintenance_or_time_sensitive_retrieval
-        scoping_or_unblock
-    do_not_invent_missing_categories_or_duplicate_options
+\[
+G_d=\min(\text{known usable availability},\text{reported available minutes},
+\text{learner daily ceiling},\text{supported sustainable capacity})
+\]
 
-    comparison = apply_partial_order_and_explicit_learner_preferences(menu)
+Omit genuinely unavailable limits from the minimum. Do not treat unknown availability as free time. Where no sustainable-capacity estimate is supported, omit that limit and mark the result provisional.
 
-    if exactly_one_protected_action_must_use_the_current_opportunity:
-        suggested_start = that_action
-    else if multiple_protected_actions_compete_for_the_same_limited_opportunity:
-        suggested_start = none
-        show_the_conflict_and_ask_the_learner_to_choose
-    else if ordinary_feasible_options_remain:
-        suggested_start = learner_preferred_option_if_known
-                          OR best_fit_to_current_window_and_work_continuity_if_clearly_better
-        if no_option_has_a_defensible_advantage:
-            suggested_start = none
+Let \(R_d\) be the explicit unplanned reserve for that date. Then:
+
+\[
+A_d=\max(0,G_d-R_d)
+\qquad
+A(t)=\sum_{d\le t}A_d
+\]
+
+\(A_d\) is the allocatable workload budget, not a clock-time slot. Actual placement still requires a real window. The reserve is subtracted exactly once.
+
+For each hard boundary \(t\), let \(W(t)\) be the sum of the upper remaining-effort estimates for distinct obligations due by \(t\). Do not count sessions and their parent tasks twice.
+
+\[
+M(t)=A(t)-W(t)
+\]
+
+- If any included effort or decisive availability is UNKNOWN, feasibility is **UNCERTAIN**, even if the known-work subtotal fits.
+- If all decisive inputs are known and \(M(t)<0\), the known workload is **INFEASIBLE** under the current capacity assumptions.
+- If all decisive inputs are known and \(M(t)\ge0\), the aggregate workload is **FEASIBLE** under those assumptions.
+- If the margin depends on an unmeasured estimate-error allowance, label it PROVISIONAL; do not invent a percentage.
+- These cumulative checks are repeated independently for each boundary. Their margins are never added together because their time windows overlap.
+
+The cumulative sum is a necessary workload check, not a proof that indivisible tasks fit particular clock windows. Where a task has a fixed window, minimum uninterrupted duration or non-splittable requirement, test that placement separately. If the exact placement cannot be established, return UNPLACED/UNCERTAIN rather than claiming feasibility.
+
+#### 11.13.3 Protection: an explicit test
+
+An obligation is **protected** only when at least one of these tests is true:
+
+1. **Source-defined learning boundary:** its owning learning policy explicitly says that missing the next opportunity crosses a material retention or assessment-risk threshold.
+2. **Last realistic deadline opportunity:** delaying it past the current opportunity leaves no verified sequence of later opportunities that can complete its remaining meaningful work before its hard deadline.
+3. **Unavoidable dated responsibility:** the source identifies a genuine required occurrence or consequence that must be met today. A generic Todo, high importance label or preferred date alone does not qualify.
+4. **Known cumulative infeasibility:** it belongs to a set of obligations competing for a boundary whose known combined work exceeds allocatable capacity. Protect the whole conflicting set from silent omission; do not pretend the algorithm has solved which one can be sacrificed.
+5. **Decisive unknown risk:** a hard-boundary obligation has unknown effort or availability and the unknown could change whether it fits. Protect the *risk-resolution step* (a bounded scope/estimate request) where one can still resolve it in time; keep the underlying obligation visible as unresolved risk.
+
+For each protected obligation, record: the exact reason, evidence owner, latest safe boundary, minimum meaningful protective action, and the next verified opportunity (if one exists).
+
+**Today versus later.** A protected obligation belongs in TODAY'S PROTECTED WORK only if its source-defined threshold is today, its last verified opportunity is the current one, or no safe later opportunity can be established. It belongs in FUTURE-PROTECTED WORK only if a specific later date/window is known and the combined protected workload still fits before the relevant boundary. A vague statement that “there should be time later” is not a safe opportunity.
+
+If the protected set cannot fit, the algorithm MUST:
+- show every conflicting obligation and the capacity shortfall;
+- distinguish known infeasibility from uncertainty;
+- show the smallest meaningful actions and credible recovery choices;
+- ask the learner which consequence or goal to accept, or whether to reduce/renegotiate scope;
+- record the chosen trade-off and its consequence.
+
+It MUST NOT silently drop one, invent a ranking between incomparable harms, or label the plan safe.
+
+#### 11.13.4 Comparison: dominance, conflict, then choice
+
+For two actions \(a,b\), compare only decision-relevant dimensions that genuinely share a meaning:
+
+- delay class, ordered CRITICAL \(>\) TIME-SENSITIVE \(>\) FLEXIBLE; OVERDUE is assessed by the consequence of *further* delay, not treated as an automatic top rank;
+- supported consequence, only on the same source-defined/comparable scale;
+- learner importance, only on the same learner-defined scale;
+- required/optional status, without pretending it is a hard deadline;
+- explicit learner preference, only when it names this kind of conflict;
+- prerequisite/unblocking effect, only if its consequence has not already been counted.
+
+An unknown or incomparable value is not “equal” and is not evidence that either action is no worse.
+
+\(a\) **dominates** \(b\) only if \(a\) is no worse on every comparable, relevant dimension and is strictly better on at least one, with no unresolved material dimension that could reverse the result. A learner preference may resolve a value conflict only when its stated scope matches that conflict. It cannot override a hard constraint or alter source facts.
+
+Otherwise, the pair is INCOMPARABLE. Do not add points, infer hidden weights or use urgency as a universal trump card. Apply these rules in order:
+
+1. Remove impossible, completed, blocked and out-of-scope actions from the *startable choices*; keep them visible with reasons.
+2. Preserve all protected boundaries.
+3. Remove dominated candidates only from the featured comparison set; never erase them from the complete work list.
+4. Apply an explicit, relevant learner preference if it resolves the remaining conflict.
+5. If the choice is still incomparable and safe, ask the learner to choose. This is a correct algorithmic result, not a failure.
+6. Use prerequisite/unblocking value, current-window fit and lower avoidable setup/switching cost only when no material trade-off remains.
+7. Use stable action ID only as a final reproducibility tie-break between otherwise equivalent display representatives. It is not a value judgement.
+
+A recommendation is robust only if its advantage survives reasonable values of uncertain inputs. If a plausible value reverses the result, expose the uncertainty or ask for the one missing fact that could change the decision.
+
+#### 11.13.5 Construct the daily list and choice menu
+
+The **complete daily list** contains every outstanding obligation relevant to today's work or a protected future boundary, classified as:
+- protected today;
+- protected later, with its named opportunity;
+- ordinary actionable today;
+- useful but not selected/featured;
+- unestimated or uncertain;
+- blocked;
+- unplaced;
+- overdue/recovery;
+- resolved/excluded, where needed to explain a change.
+
+The **choice menu** is not a queue and its entries are alternatives for the next work period. A menu option is ordinary only if choosing it leaves today's protected boundaries feasible. For each option \(x\), test:
+
+\[
+\text{compatible}(x)=
+\text{real opportunity exists}
+\land
+\text{prerequisites satisfied}
+\land
+\text{protected work still fits after }x
+\land
+\text{capacity/window constraints hold}
+\]
+
+If \(x\) is individually feasible but makes protected work infeasible, it is an OVERRIDE option, not an ordinary choice. State exactly what it displaces and require explicit confirmation.
+
+Effort labels are descriptive, not priority ranks:
+- QUICK WIN: meaningful finite work with low setup and a small effort estimate (default display boundary: at most 10 minutes);
+- SHORT BURST: a meaningful bounded action estimated at 10–15 minutes, where the work genuinely supports that boundary;
+- DEEPER/CONTINUITY: work that needs a longer or uninterrupted opportunity;
+- LEARNING-DUE: a source-defined retrieval/practice action whose timing matters;
+- SCOPE/UNBLOCK: a bounded action that resolves a decisive unknown or prerequisite.
+
+The 10- and 15-minute boundaries classify presentation only; they do not determine value. Learner-configured focus preferences may refine the labels, but may not make an impossible option feasible.
+
+Show up to three ordinary featured options. Select at most one representative from each available effort profile. Within a profile, remove dominated candidates; then apply a relevant explicit preference. If several incomparable candidates remain, select the lowest stable ID for display reproducibility and label it “one suitable option”, not “the best”. All other candidates remain visible and selectable in the full list. Do not pad empty profiles or duplicate an action.
+
+A suggested start is produced only when:
+- exactly one protected action must use the current opportunity; OR
+- the learner has an explicit applicable preference; OR
+- one ordinary option dominates the other safe options and clearly fits the current opportunity better.
+
+Otherwise return NO SUGGESTED START. In particular, if two protected actions compete or ordinary options are incomparable, show the conflict/options and let the learner decide. The learner's selection is an input, not non-compliance.
+
+#### 11.13.6 Repeated-pattern messages
+
+A behavioural callout is eligible only when all are true:
+- the same learner-endorsed task has at least two distinct recorded deferral/choice occasions;
+- lower-consequence work was selected on those occasions;
+- the task's boundary or learner-valued goal is materially affected, or its comparable learning outcome/backlog is worsening;
+- no already-known competing priority, intentional light-day choice, interruption or missing/offline-work evidence adequately explains the pattern;
+- the message has not already been shown for the same unchanged evidence pattern within its cooldown.
+
+The message states the observed pattern, not a motive, and asks for correction/context. Example: “The Biology essay you marked important has moved back twice while smaller tasks were completed. Is that deliberate prioritisation, or is starting it proving difficult?” If the learner says they are tired or intentionally taking a light day, reduce optional work and respect that context. If they identify start friction, offer a smaller first step. If the interpretation is wrong, correct the model. Screen inactivity alone never qualifies.
+
+Acknowledge improvement only against a comparable personal baseline and a meaningful outcome (for example, fewer repeated deferrals without worse backlog or learning outcomes). Never infer improved capacity from one unusually productive day or automatically increase workload.
+
+#### 11.13.7 Complete pseudocode
+
+\`\`\`text
+BUILD_TODAY_MENU(snapshot, policy, learner_context):
+    if any required source failed to load:
+        mark that source UNKNOWN; never treat it as an empty source
+
+    obligations = NORMALISE_AND_DEDUP(snapshot)
+    actions = MAKE_FINITE_MEANINGFUL_ACTIONS(obligations)
+    add bounded scope actions only for decisive unknowns
+
+    for each date d:
+        G[d] = minimum of known usable availability and supported caps
+        A[d] = max(0, G[d] - explicit_reserve[d])
+
+    for each hard boundary t:
+        W[t] = sum upper remaining effort for distinct obligations due by t
+        if decisive effort/availability unknown: feasibility[t] = UNCERTAIN
+        else if sum(A[d] for d <= t) < W[t]: feasibility[t] = INFEASIBLE
+        else: feasibility[t] = FEASIBLE
+
+    for each action a:
+        derive delay class from its exact boundary and owning source policy
+        preserve consequence, importance, required status and preferences separately
+        preserve unknowns and evidence provenance
+        test dependencies, actual opportunities and continuity
+
+    protected = actions passing one or more explicit protection tests
+    for each protected action:
+        find latest safe boundary and minimum meaningful protective action
+        verify any named later opportunity against combined protected workload
+        if no safe later opportunity is proved: classify as protected today
+
+    if protected work conflicts or cannot fit:
+        show full conflict, shortfall, uncertainty and recovery choices
+        do not select a sacrifice automatically
+
+    daily_list = all relevant obligations with truthful status and reason
+    startable = actionable actions with real opportunity and satisfied prerequisites
+    compatible = options that preserve protected boundaries and shared capacity
+    overrides = individually feasible options that would displace protected work
+
+    for each pair in compatible:
+        calculate dominance using only comparable dimensions
+    remove dominated items from featured candidates, not from daily_list
+    classify remaining candidates by genuine effort profile
+    choose up to one stable display representative per available profile
+    apply explicit preference where its scope matches
+    label unresolved representatives as examples, not winners
+    keep every unfeatured candidate in daily_list
+
+    if exactly one protected action must use this opportunity:
+        suggested_start = that action
+    else if one ordinary option clearly dominates and fits:
+        suggested_start = that option
     else:
-        suggested_start = none
+        suggested_start = NONE
 
-    if material_trade_off_remains:
-        show_alternatives_and_consequences; do_not_fabricate_a_winner
+    message = evaluate repeated-pattern rule using recorded evidence and cooldown
+    acknowledgement = evaluate comparable positive-outcome rule
+    record inputs, rules, conflicts, options, exclusions, uncertainty and policy version
+    persist decision idempotently
+    return daily_list, protected_set, menu, overrides, suggested_start, messages
 
-    behaviour = inspect_repeated_selection_deferral_and_progress_patterns(snapshot)
-    message = create_contextual_intervention_only_if_evidence_and_timing_warrant_it
-    acknowledgement = create_specific_positive_message_only_for_genuine_evidence
-
-    decision = record(
-        protected_set_and_boundaries,
-        complete_today_list,
-        menu_and_effort_profiles,
-        override_paths_and_protected_consequences,
-        suggested_start_and_reason,
-        alternatives_and_predicted_outcomes,
-        uncertainties,
-        behavioural_hypotheses_and_message_basis,
-        source_and_policy_versions
-    )
-    persist_revision_idempotently(decision)
-    return complete_today_list, choice_menu, protected_risks, optional_suggested_start, message, acknowledgement
-
-
-HANDLE_LEARNER_CHOICE(choice):
-    if choice is an ordinary compatible option:
-        respect the learner's choice
-        create_and_persist_the_chosen_session_idempotently
-    else if choice is an explicit override path:
-        explain the protected boundary and concrete consequence
-        require explicit learner confirmation
-        if learner confirms:
-            record_the_override_and_persist_the_chosen_session_idempotently
-        else:
-            return to the unchanged choice menu
+HANDLE_CHOICE(option):
+    refresh source snapshot before committing if material facts may have changed
+    if option is ordinary and remains compatible:
+        persist chosen session idempotently
+    else if option is override:
+        show displaced protected work and exact consequence
+        require explicit confirmation
+        if confirmed: persist override and session idempotently
+        else: leave plan unchanged
     else:
-        explain the actual constraint and offer feasible alternatives
+        explain why option is no longer feasible and refresh menu
 
-    after outcome:
-        preserve original decision and learner choice
-        record observed_or_reported_outcome_with_correct_evidence_type
-        rebuild today's remaining menu from current facts
+HANDLE_OUTCOME(event):
+    preserve original decision and learner choice
+    record completion/progress/stop/unknown with correct evidence type
+    update source-owned learning/task evidence only through its owner
+    revise effort history only from comparable confirmed evidence
+    rebuild only decisions dependent on changed facts
 
+HANDLE_CONTEXT_RESPONSE(response):
+    record learner statement separately from observed evidence
+    update only the stated preference, goal or constraint
+    if light day/tired: reduce optional load
+    if start friction: offer smaller meaningful first step
+    if task unclear: scope it
+    if interpretation disputed: inspect and correct evidence
+    never store an inferred motive as fact
+\`\`\`
 
-HANDLE_BEHAVIOURAL_RESPONSE(response):
-    if response indicates tiredness_or_intentional_light_day:
-        reduce today's optional load; preserve only realistic protected work
-    else if response indicates avoidance_or_start_friction:
-        offer a smaller concrete first step and reduce setup friction
-    else if response indicates task_unclear_or_too_large:
-        offer a bounded scoping action
-    else if response reveals a missing_priority_or_constraint:
-        update learner-provided context and rebuild affected decisions
-    else if response says interpretation_is_wrong:
-        inspect evidence and policy; revise the hypothesis when unsupported
+#### 11.13.8 What the algorithm can and cannot claim
 
-    do_not_label_the_learner_or_treat_the_response_as_proof_of_motive
+For identical source snapshots, learner context and policy versions, the procedure is deterministic: it returns the same classifications, protected set, menu representatives, explanations and message eligibility. The learner's later choice is a new input and may legitimately produce a different next plan.
 
+It is not mathematically optimal for every student's life. No algorithm can infer an unreported priority, guarantee uncertain effort, or objectively compare unlike human values without an agreed value rule. The correct output in those cases is an explicit uncertainty or a question—not a fabricated optimum.
 
-HANDLE_CHANGE(change):
-    affected = find_decisions_depending_on(change)
-    if affected is empty:
-        retain_source_change_as_needed
-        do_not_rebuild_the_plan
-        return
-    append_correction_event
-    rebuild_the_daily_menu_from_fresh_authoritative_sources
-    preserve_completed_stopped_active_and_paused_history
-    reconsider_only_affected_ready_but_not_started_sessions
-    persist_idempotently_and_explain_what_changed
-```
-
-The learner's selection is part of the algorithm's input, not a failure to follow it. Record which option they chose, the effort profile they selected and whether they later completed or changed it. Across repeated days this can help the planner offer more suitable choices, but selection history must not become a moral score or a diagnosis. The system remains responsible for protecting deadlines and surfacing consequences; the learner remains responsible for choosing among feasible ordinary work options.
+The policy is judged against the scenario oracles in Section 11.14 and the hand calculations in the stress-test document. A policy change is accepted only if it fixes a demonstrated failure without breaking an invariant or worsening another important outcome. Simpler rules win when they explain the same cases.
 
 ### 11.14 Scenario-derived policy: expected behaviour before implementation
 
