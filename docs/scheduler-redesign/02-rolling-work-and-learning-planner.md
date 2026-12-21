@@ -612,6 +612,7 @@ For every consequential selection, deferral, exclusion, block or unestimated res
 - decisive comparisons and any unresolved trade-off;
 - effort estimate, confidence and capacity assumption;
 - selected placement or reason no placement was made;
+- the expected outcome under the recommended path and the credible alternative, including the horizon, key assumptions and uncertainty; the unchosen path remains a forecast, never an observed fact;
 - alternatives and what would change the decision;
 - policy versions and stable tie-break result, if used.
 
