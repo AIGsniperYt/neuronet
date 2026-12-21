@@ -747,8 +747,8 @@ BUILD_TODAY_MENU(context):
     unplaced = actionable actions without a defensible opportunity; keep visible but do not present as startable now
     blocked = actions with unresolved prerequisites or hard constraints; keep visible with the blocker
 
-    menu = today_protected actions that are actionable/placeable plus a small varied set from
-           remaining worthwhile placeable actions
+    ordinary_choices = select_up_to_three_genuinely_useful_options_with_different_effort_profiles
+    menu = today_protected actions that are actionable/placeable plus ordinary_choices
     for option in menu:
         option.protected_compatibility = check_whether_choice_preserves_protected_boundaries
         label_conflicting_options_as_explicit_override_paths
