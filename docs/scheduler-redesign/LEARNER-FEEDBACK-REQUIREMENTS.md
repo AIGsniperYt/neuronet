@@ -183,3 +183,14 @@ The following current modules were inspected at this checkpoint:
 - tests/schedulerHorizonPlanningPolicy.mjs, tests/schedulerHorizonScenarioMatrix.mjs and tests/schedulerSessionPlacementPolicy.mjs: exercise horizon sequencing, date and availability handling, DST, non-overlap, de-duplication and whole-session placement. They do not yet test the new whole-week trade-off or resilience outcomes.
 
 This means the existing implementation is useful infrastructure, but **must not be described as already satisfying the whole-life allocation requirement**. This audit made no production code, schema or UI changes.
+
+
+## Annotation trace — latest review
+
+| Annotation | Operational interpretation | Where it is represented | Current status |
+|---|---|---|---|
+| Protection against future disruption is the central purpose of artificial deadlines and opportunistic early progress. | Prefer sustainable early completion when it creates later optionality; test timing and combinations of shocks; do not refill the margin automatically or claim universal protection. | Group D; Stage 2 Section 10; Stage 3 Sections 18, 24 and 25. | Worked scenarios and a stress-set method are specified. Real disruption magnitudes and reserve calibration still require learner history and replay. |
+| The Scheduler should allocate across days/weeks like a chess engine and reduce the learner's cognitive load. | One whole-horizon decision engine must search complete allocations, compare their resilience and derive today's view from the selected plan. Routine decisions should be automatic when evidence and standing preferences resolve them. | Group A; Stage 3 Sections 21 and 23–24; Stage 2 Section 11 is explicitly the daily subroutine. | The design architecture and one end-to-end trace are specified. Current production code remains a sequential learning-session horizon planner, not the whole-life allocator. |
+| The assistant should perform the detailed mathematical reconstruction and implementation-level audit while the learner scrutinises direction and decisions. | Continue the scenario calculations, source review, pseudocode and durable documentation without outsourcing routine analysis or repeated supervision to the learner; expose assumptions and invite high-level challenge. | Investigation method in the README and Group I. | Applied in this review. This is a working division of labour, not a Scheduler runtime rule. |
+
+This trace supplements groups A–I; it does not mark any requirement complete or approve the design.
