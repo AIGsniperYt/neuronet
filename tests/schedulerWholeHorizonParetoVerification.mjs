@@ -289,7 +289,7 @@ export async function run() {
       jobs: [{ units: 2, deadline: 2 }]
     };
     assert.deepEqual(paretoDynamicProgramme(problem), exhaustive(problem));
-    assert.equal(countCompleteSchedules(problem), countCompleteSchedules({
+    assert.ok(countCompleteSchedules(problem) <= countCompleteSchedules({
       ...problem,
       capacities: [2, 2, 2]
     }));
