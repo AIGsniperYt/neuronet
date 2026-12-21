@@ -1241,6 +1241,17 @@ If the next seven days are already congested, the Scheduler must calculate wheth
 
 This demonstrates the target preference as a planning margin: aim for about a week early where realistic, preserve at least two days where feasible, and never confuse either target with the externally imposed deadline.
 
+### 22.12 A genuinely incomparable choice should be asked once, not scored secretly
+
+Thursday has 60 minutes of suitable unallocated capacity. There is no urgent deadline or source-defined learning window. Two learner-endorsed options fit and are sustainable:
+- 30 pages of extra reading, advancing the month-long book goal;
+- a 60-minute recreation reservation the learner has said is valuable.
+
+Neither option makes the other objectively wrong. The reading advances a goal; the recreation preserves valued free time. No evidence establishes a common unit that makes 30 pages "worth" 60 minutes of recreation.
+
+If the learner has already stated a relevant preference for extra reading when ahead of pace, apply it and explain the trade-off. If no relevant preference exists, ask one focused question about this slot. Record the answer only at the scope the learner intended; choosing reading once does not mean all future recreation should be sacrificed.
+
+This is the correct use of learner input: not asking the learner to calculate the schedule, but asking only when the remaining decision genuinely depends on a value the Scheduler cannot infer.
 ## 23. One integrated Scheduler: whole-horizon allocation feeds today's choices
 
 The Scheduler must not become two independent planners: one that allocates the week and another that separately chooses today's tasks. They are two stages of **one decision engine**, using one source snapshot, one obligation model, one time ledger and one policy version.
