@@ -265,7 +265,7 @@ Two feasible allocations:
 | Wednesday | History thesis/structure + introduction (30) | History introduction 15 |
 | Thursday | History first body paragraph 15 | History first body paragraph 15 |
 
-The early-start column as written above omits one History unit. The correct early-start allocation is: Monday outline 15; Tuesday thesis/structure 15; Wednesday introduction 15; Thursday first body paragraph 15. The deadline-first allocation is: Tuesday outline 15; Wednesday thesis/structure and introduction 30; Thursday first body paragraph 15. Both complete 60 minutes of History work and satisfy the Maths/Chemistry deadlines. Biology retrieval fits its separate Monday light-review window in either plan.
+Both allocations complete 60 minutes of History work and satisfy the Maths/Chemistry deadlines. Biology retrieval fits its separate Monday light-review window in either plan.
 
 **Disruption test:** if Wednesday becomes unavailable after Monday and Tuesday are completed, the deadline-first plan has 45 minutes of History work remaining (its Wednesday 30 plus Thursday 15), but only 30 focused minutes remain on Thursday: it is short by 15 minutes. The early-start plan has 30 minutes remaining (its Wednesday 15 plus Thursday 15), which fits Thursday's 30 minutes. The early-start plan therefore survives this specific Wednesday loss without adding workload or exceeding capacity.
 
