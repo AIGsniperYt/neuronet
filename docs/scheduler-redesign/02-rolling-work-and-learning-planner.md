@@ -1403,61 +1403,9 @@ Use three related records conceptually; reuse existing storage where it safely r
 
 The revision and item decisions are immutable once offered. Later information creates a new revision or appended event; it does not rewrite the historical explanation. A correction may make an old decision no longer appropriate, but it does not make the old decision disappear.
 
-**Planning pseudocode:**
+**Canonical algorithm reference:** Section 11.13 contains the single authoritative planning and change-handling pseudocode. It produces the protected daily list and learner-choice menu, records the suggested start and any learner selection, and refreshes the menu after material changes. Do not maintain a second, simplified `BUILD_PLAN` procedure here: duplicate pseudocode would risk drifting away from the actual policy.
 
-```text
-BUILD_PLAN(context):
-    sourceSnapshot = read_authoritative_sources(context.scope, context.window)
-    validate_and_label_evidence(sourceSnapshot)
-    constraints = derive_constraints(sourceSnapshot, context)
-    candidates = derive_outstanding_work(sourceSnapshot)
-    decisions = evaluate_candidates(candidates, constraints, context.goals)
-    placements = place_feasible_selected_work(decisions, context.availability)
-
-    revision = record_immutable_revision(
-        source references and freshness,
-        policy versions,
-        context and constraints,
-        decisions and placements,
-        explanation facts and material uncertainty
-    )
-
-    validate_explanations_against_decisions(revision)
-    persist revision and its sessions safely
-    show only the work that actually persisted
-```
-
-Do not claim that a plan was saved or ready until persistence confirms which parts committed. If persistence is partial, show the committed portion and the failure; do not invite the learner to start sessions that were not saved.
-
-**When information changes:**
-
-```text
-HANDLE_CHANGE(change):
-    identify source facts and decisions that depend on them
-
-    if no current decision depends on the change:
-        record the source change if needed
-        do not rebuild the plan
-        stop
-
-    append the correction/change event
-    build a new planning revision from current authoritative sources
-
-    for each existing session:
-        if completed or stopped:
-            preserve its history and lifecycle state
-        else if active or paused:
-            preserve the learner's in-progress work;
-            do not silently replace its task or rewrite its evidence
-            flag any newly impossible or materially changed assumption
-        else if ready but not started:
-            compare its reservation with the new revision
-            retain it only if it remains feasible and justified;
-            otherwise release/revise it with an explicit reason
-
-    persist the new revision and changed reservations safely
-    show what changed, what stayed the same and why
-```
+The persistence and lifecycle requirements below constrain that canonical procedure. A planning revision and its item decisions must be persisted before any session is presented as ready. Only records that actually committed may be started; partial writes must be reported and safely reconciled.
 
 This is **selective invalidation**, not "rebuild everything whenever anything changes". A source change should affect only decisions that depend on it, plus downstream choices whose feasibility or ranking can consequently change. If the system cannot prove that a decision is unaffected, it may conservatively reconsider it—but must preserve existing work safely and explain the change.
 
