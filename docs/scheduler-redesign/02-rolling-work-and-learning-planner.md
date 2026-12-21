@@ -201,7 +201,7 @@ A plan that fits only if every estimate is exact and every transition is instant
 Use a rolling horizon:
 - understand upcoming deadlines and learning needs across a useful future window;
 - identify likely conflicts early;
-- make today's next sessions concrete;
+- make today's list and available work options concrete;
 - avoid pretending that distant dates can be planned precisely when availability and workload may change.
 
 For a day, construct the plan in this order:
@@ -1352,7 +1352,7 @@ Examples of faithful wording:
 The planner should produce a structured decision record once. The user-facing explanation and the detailed audit trace should both be projections of that same record.
 
 The record should preserve:
-- the selected action and decision outcome;
+- the protected set, full daily list, offered choice options, suggested start, learner-selected action (if any) and decision outcome;
 - the credible alternatives actually considered;
 - the decision-relevant evidence references and source versions;
 - the rules, constraints and policy versions that affected the outcome;
