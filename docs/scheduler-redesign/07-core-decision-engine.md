@@ -227,3 +227,32 @@ Do not add another abstraction or test merely because it is possible. Add it onl
 The next work is not to enlarge the verification harness. It is to reconcile this compact algorithm against the existing worked student-week scenarios, resolve contradictions, and produce a small number of fully worked allocations by hand. Only after that should targeted tests verify the resulting rules and the search implementation.
 
 **Approval boundary:** this is a candidate normative design, not a claim of proof, not production behaviour and not permission to implement. The user must be able to challenge the pseudocode and its worked decisions before implementation begins.
+
+
+## 10. Clarifications earned by interacting scenarios
+
+### Successive disruption replay is stateful, not additive
+
+A disruption sequence must be replayed in chronological order against one evolving state. After each event:
+
+1. preserve completed work and learner decisions;
+2. apply the event only to the availability, estimate or obligation it actually changes;
+3. recompute remaining effort and dated capacity;
+4. retain all unfinished obligations once, with their source-owned state;
+5. re-optimise the remaining horizon.
+
+Do not calculate every shock against the original plan and add the resulting shortfalls together. That can count the same lost interval or unfinished work more than once. A later event may affect a plan already changed by an earlier event; the replay must reflect that dependency.
+
+### Capacity means sustainably usable capacity
+
+Nominally free calendar time is not the allocation budget. The ledger must distinguish gross free time, fixed/unavailable intervals, ordinary breaks and transitions, essential recovery, any learner-declared reservation, and the supported daily work ceiling. The allocation budget is the remaining time after those constraints are applied. Enforce both daily limits and the horizon total; a weekly total does not authorise an overloaded day.
+
+A sustained change to the learner's supported capacity may be made only from relevant repeated evidence or an explicit learner correction. One missed session or one unusually productive day is insufficient to diagnose a capacity change. Do not automatically increase workload after a good day. Essential recovery is never a balancing reserve that can be consumed to rescue an otherwise infeasible plan.
+
+### Comparison must be order-independent
+
+Do not implement the outcome comparison as a sequence of pairwise winner-takes-all matches. With unlike material dimensions, pairwise preferences can cycle: one plan may preserve a deadline better, another recovery better, and a third learning value better. The selected result would then depend on iteration order.
+
+Instead, evaluate every candidate against the same material outcome dimensions, reject hard violations, and remove only candidates that are genuinely dominated. Preserve the non-dominated frontier. A standing preference may resolve a conflict only where its scope actually applies; otherwise present the few materially distinct alternatives. Low-stakes deterministic defaults may resolve genuinely reversible choices, not erase material conflicts.
+
+The comparison's hard-constraint and source-evidence rules may be ordered where their authority is explicit. The remaining material trade-offs must not be smuggled into an undocumented lexicographic ranking. In particular, a generic rule such as “deadline always beats learning” or “recovery always beats goals” is not supported by the scenarios.
