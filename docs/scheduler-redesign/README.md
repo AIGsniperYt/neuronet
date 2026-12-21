@@ -147,3 +147,12 @@ This is not approved implementation scope. Priority rules, effort/capacity, allo
 
 
 Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This now includes a hand-worked school week with cumulative deadline checks, interruption replanning, learner-reserved rest time, repeated Biology deferral and a boom/bust adaptation test. It also stress-tests learner/model disagreement, contextual questions at relevant Scheduler review moments, forecast calibration and policy regressions. It remains design work, not implementation approval.
+
+
+### New design checkpoint — diagnosis and long-horizon judgement
+
+The planner now distinguishes noticing a decline from diagnosing its cause. It checks evidence quality first, uses existing learning and workload evidence, and routes educational diagnosis to the source tools. It chooses a small intervention matched to the likely cause and records what improvement it predicts.
+
+The design also makes the long-horizon principle explicit: a recommendation can be temporarily unattractive while protecting a better later outcome. NeuroNet should be able to maintain that recommendation through disagreement, explain the forecast and later test it. It must not force the learner or confuse model confidence with certainty.
+
+Diagnostic cases U–Z and long-horizon case AA have been added to the stress suite. This remains documentation-only and unapproved for implementation.
