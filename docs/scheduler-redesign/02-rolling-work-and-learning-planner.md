@@ -396,7 +396,7 @@ Inputs:
 Outputs:
 - a **complete today list** of worthwhile actions and responsibilities relevant to today's capacity and deadlines, with each action's purpose, finite target, estimated effort or explicit unknown, and any deadline/learning constraint;
 - a clearly identified **protected set** across the planning horizon, showing which responsibilities need action today and which have a named safe opportunity before their boundary;
-- a small, varied **choice set** drawn from today's actionable work (for example, quick win, short focused burst, and longer/deeper work where justified), with a suggested starting option but no forced order for ordinary work;
+- a small, varied **choice set** drawn from today's actionable work, with options individually feasible in the current opportunity and explicit labels where they compete for shared capacity (for example, quick win, short focused burst, and longer/deeper work where justified); a suggested start is optional and does not force an order for ordinary work;
 - a contextual anti-avoidance intervention only when repeated, relevant evidence supports raising a pattern for the learner to inspect;
 - grounded acknowledgement messages when meaningful progress or improvement is evidenced;
 - placed sessions only where date/time and capacity evidence support placement;
