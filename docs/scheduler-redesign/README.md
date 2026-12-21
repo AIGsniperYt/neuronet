@@ -172,7 +172,7 @@ This direction reuses the earlier UX/system-message workstream (PR #77), rather 
 The contradiction review and normative logic pass have now been completed. The canonical procedure has explicit input semantics, capacity equations, protection tests, a last-opportunity test, partial-order comparison, menu construction, override handling and deterministic display rules. Eighteen hand-worked trials cover normal use and edge cases. The next step is user review of this coherent candidate; production implementation remains unauthorised until the user explicitly approves it.
 ## Current design checkpoint
 
-Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
+Early Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md). This remains useful for the work-piece and session layer, but is not a complete model of the learner's time. The [reality model](./04-reality-and-objective-model.md) supersedes and expands its scope.
 
 Stage 2–5 working proposal: [The rolling work-and-learning planner](./02-rolling-work-and-learning-planner.md). This proposes the end-to-end behavioural algorithm, protected daily responsibilities, a learner-choice menu, bounded work options, timer use, contextual interventions and cautious adaptation. It remains unapproved and must be tested against realistic scenarios.
 
