@@ -1,6 +1,6 @@
 # Scheduler redesign — working design investigation
 
-Status: **in progress; requirements and boundaries only**  
+Status: **in progress; integrated candidate model under verification, not approved for implementation**  
 Started: 20 December 2026  
 Branch: `design/scheduler-from-first-principles`
 
@@ -126,9 +126,9 @@ This inventory is a starting proposal. It is deliberately broad; later stages mu
 - Do not redesign the Memory forgetting model, Exam Question marking model, Task editor or Commitment recurrence model internally. Define the contracts the Scheduler needs from them.
 - Do not implement a new optimiser, tune weights or create new data schemas during the requirements stage.
 
-## Immediate next step
+## Original starting point
 
-Stage 0 must be completed by checking the inventory against the existing source tools and UI, identifying missing or duplicate concepts, and agreeing the Scheduler's responsibility boundary. Only then should Stage 1 define the fundamental planning concepts.
+The initial Stage 0 inventory and Stage 1 concept proposal are retained below as the historical starting point. The investigation has since advanced to an integrated candidate algorithm, explanation contract and adversarial verification. Do not treat the original "immediate next step" as the current task.
 
 
 ## Definition of design completion
