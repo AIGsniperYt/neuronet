@@ -598,7 +598,7 @@ Apply the same 60-minute Wednesday disruption. The Wednesday assignment and read
 - preserve the firm project and move the displaced work into Friday, leaving the assignment with no remaining deadline margin; or
 - ask whether the learner is willing to renegotiate the project reservation, showing exactly what is gained and lost.
 
-The first option can still meet Friday on the stated numbers, but it uses 60 minutes of Friday as recovery capacity. A further 60-minute disruption on Friday would consume all of the remaining 60-minute recovery slot and leave no margin; a 90-minute disruption or a 30-minute overrun would make the Friday work infeasible. Allocation A, by contrast, has already completed the assignment and reading before that disruption. The second option requires the learner's agreement. Neither is as robust as Allocation A.
+The first option can still meet Friday on the stated numbers, but it uses 60 minutes of Friday as recovery capacity. A further 60-minute disruption on Friday would leave exactly 60 minutes of capacity for the 60 minutes moved there, so the work would still fit but with no remaining margin. A 90-minute Friday disruption would leave only 30 minutes for that 60-minute recovery task, creating a 30-minute shortfall. A 30-minute overrun by itself would still fit within Friday's original 120-minute capacity; a 30-minute overrun combined with the further 60-minute disruption would create a 30-minute shortfall. Allocation A, by contrast, has already completed the assignment and reading before that disruption. The second option requires the learner's agreement. Neither is as robust as Allocation A.
 
 ### 15.4 What the comparison proves
 
@@ -658,3 +658,157 @@ A multi-day allocation is not ready for approval unless it passes all of these:
 - It does not claim resilience when the same spare interval has already been promised to another task or reservation.
 - It compares at least one front-loaded and one later-loaded allocation when the placement choice materially changes disruption risk.
 
+
+
+## 18. Adversarial resilience tests: timing, clustering and overruns
+
+The previous case establishes that Allocation A is better under one Wednesday interruption. That is not enough to establish general resilience. A candidate plan must be tested against disruptions at different points in the horizon, combinations of disruptions and work that takes longer than predicted. The same starting facts and daily capacity limits from Section 15 are retained unless a case says otherwise.
+
+These tests are deterministic stress cases, not probability estimates. They do not claim that a 60-minute interruption is statistically likely. Their purpose is to expose where each allocation succeeds, becomes fragile or fails.
+
+### 18.1 Early interruption: Monday loses 60 minutes
+
+The Monday window falls from 120 to 60 minutes before any work begins.
+
+Allocation A originally planned 75 minutes of assignment work and 45 minutes of consolidation. A valid replan is:
+
+| Day | Revised allocation | Total |
+|---|---|---:|
+| Monday | Consolidation 45 + assignment 15 | 60 |
+| Tuesday | Assignment 105 + reading 15 | 120 |
+| Wednesday | Reading 75 | 75 |
+
+The assignment still finishes before the Wednesday artificial target, and the reading target is still met. The work has been redistributed; no capacity is counted twice.
+
+Allocation B can reach the same revised allocation from the same interruption. Its original Monday slack does not make it strictly better here, because Tuesday has enough supported capacity to absorb the displaced assignment work. This is an important counterexample: front-loading does not automatically dominate under every interruption. The benefit depends on *when* disruption occurs and which later windows remain.
+
+If the assignment cannot be divided into the stated pieces, or if Tuesday's 120-minute load is not sustainable, this replan is invalid. The Scheduler must then construct another feasible option and report whether the artificial target is lost. It must not quietly assume divisibility or capacity.
+
+### 18.2 Midweek interruption: Wednesday loses 60 minutes
+
+This is the original comparison.
+
+- Allocation A has completed the assignment and consolidation; its 45 minutes of Wednesday reading still fit in the remaining 60 minutes.
+- Allocation B loses 30 minutes of assignment and 30 minutes of reading. Keeping the firm Thursday project reservation means the displaced 60 minutes move to Friday.
+
+The official Friday deadline remains achievable in the stated case, but the artificial Wednesday target is missed. Friday now carries 60 minutes of recovery work rather than remaining entirely free.
+
+### 18.3 Two separated interruptions: Wednesday and Friday each lose 60 minutes
+
+For Allocation A, the Wednesday reading allocation is 45 minutes and still fits in the 60 minutes left that day. All required work is complete before Friday, so the Friday interruption does not threaten these obligations.
+
+For Allocation B, Wednesday's 60 displaced minutes move to Friday. Friday's 120-minute capacity falls to 60 minutes, exactly matching the recovery work. The official deadline is still met, but there is no remaining margin. If that recovery work also overruns by 30 minutes, only 60 minutes are available for 90 minutes of demand: the plan is short by 30 minutes. The Scheduler must report the shortfall and offer a genuine change (for example, renegotiate the firm project reservation with consent, reduce scope if valid, or accept that the deadline is at risk). It must not steal the reserved project time silently.
+
+This case shows why a plan's resilience cannot be described by a single statement such as "it has Friday free". The relevant question is how much work has already been completed, how much recovery demand has accumulated, and what capacity remains after each shock.
+
+### 18.4 Overrun without an interruption
+
+Suppose the assignment takes 30 minutes longer than the 120-minute estimate.
+
+For Allocation A, if the extra time is discovered during Tuesday's remaining assignment work, Tuesday's original 90-minute allocation becomes 120 minutes. The assignment still finishes Tuesday, but Tuesday's planned 30-minute unallocated margin disappears. Reading remains on Wednesday and the firm project remains on Thursday.
+
+For Allocation B, the overrun increases the assignment demand carried into Thursday. Its Thursday allocation already uses all 120 minutes, including the firm project. The Scheduler must move the extra 30 minutes to Friday, where it fits within the 120-minute capacity but consumes part of the recovery margin. The artificial target is already later than Allocation A's completion point; the official deadline remains feasible on these assumptions.
+
+A single overrun is evidence about this task, not permission to rewrite every future estimate. Record learner estimate, Scheduler prediction and actual duration separately. Update the prediction only after enough comparable observations support a trend.
+
+### 18.5 Interruption plus overrun
+
+Combine the Wednesday 60-minute interruption with a 30-minute assignment overrun.
+
+- Allocation A has already completed the assignment by Tuesday. The overrun has been absorbed on Tuesday in the previous case, so Wednesday's reading still fits. If the overrun is not discovered until later, the Scheduler must not claim the task was completed earlier; it should use the newly reported remaining effort and replan from that point.
+- Allocation B must move Wednesday's 60 minutes to Friday. If the assignment also needs 30 extra minutes, Friday demand becomes 90 minutes. It fits in the original 120-minute Friday window, leaving 30 minutes.
+- If Friday also loses 60 minutes, only 60 minutes remain for 90 minutes of work: a 30-minute shortfall.
+
+The combination matters. A 30-minute overrun alone does not make the original Friday plan infeasible; the shortfall occurs when the overrun coincides with the second interruption. The earlier text has been corrected to reflect this arithmetic.
+
+### 18.6 Repeated consolidation deferral
+
+The consolidation source says Tuesday remains acceptable after Monday, but does not say that it can be postponed indefinitely.
+
+If Monday's consolidation is displaced, carry the same 45-minute obligation into Tuesday. Before accepting that move, the Scheduler must reserve a real suitable Tuesday opportunity and test it against Tuesday's assignment and reading demand. If Tuesday is then disrupted or already consumed by a deadline recovery, the Scheduler must re-evaluate the learning source's delay signal. It must not label Wednesday "safe" merely because the work is still technically schedulable.
+
+A second deferral is not automatically a crisis. It is evidence that the original recovery assumption failed. The Scheduler should update the carried-work load, inspect whether the learning cost has changed, and either protect the next source-supported useful opportunity or expose the conflict. Repeatedly moving the same 45 minutes without increasing its consequence or changing the plan is a design failure.
+
+### 18.7 New obligation arrives after the plan is made
+
+Suppose a genuine new 45-minute obligation appears on Thursday.
+
+- Allocation A has 60 minutes unallocated on Thursday alongside the firm 60-minute project reservation. The new work can fit in the 60 minutes if it is suitable for that window; 15 minutes remain unallocated.
+- Allocation B has already used all 120 minutes on Thursday. The new obligation must be considered against Friday's 120-minute capacity and any displaced work already there. It may fit in isolation but become infeasible when combined with a Friday interruption or overrun.
+
+This is the practical value of optionality: the early plan leaves room for something that did not exist in the original snapshot. The Scheduler should not have to predict the identity of every future obligation to benefit from preserving capacity.
+
+### 18.8 What the adversarial suite establishes — and what it does not
+
+The suite supports these conclusions:
+
+1. Early completion can protect against later disruptions and newly appearing work, especially when the work is externally bounded and the later plan would otherwise be congested.
+2. A front-loaded plan does not automatically dominate under early interruptions. Replanning, later capacity, work divisibility and sustainable daily limits matter.
+3. Multiple interruptions can turn a plan that was merely delayed into one with no remaining margin or an actual shortfall.
+4. An overrun must be combined with the capacity remaining after interruptions; it must not be described as infeasible when the arithmetic still fits.
+5. Carry-over must preserve the same obligation and make repeated deferral visible.
+6. A firm reservation is not a hidden recovery bucket. Moving it requires the learner's informed agreement.
+7. Unallocated time has option value, but it is not all a formal reserve and must not be silently converted into more work.
+
+This suite still does not identify a universal numerical reserve. It also does not prove the allocations optimal for every possible disruption or task structure. The Scheduler must report the tested scenarios and remaining uncertainty, not claim to be disruption-proof.
+
+### 18.9 Revised comparison rule: compare resilience profiles, not one vague buffer
+
+For each serious candidate allocation, construct a resilience profile over the same declared stress set:
+
+| Dimension | What to record |
+|---|---|
+| Deadline result | Met, target missed, at risk or missed under each scenario |
+| Completed-before-shock work | Which obligations no longer need capacity |
+| Recovery demand | Work displaced or added by the scenario |
+| Remaining capacity | Real suitable time left before each relevant deadline |
+| Reservation impact | Whether a learner reservation must be renegotiated |
+| Sustainability | Whether the allocation exceeds the supported workload or recovery limits |
+| Uncertainty | Which result depends on an unverified estimate or divisibility assumption |
+
+Compare the profiles scenario by scenario. Do not average them into a single resilience score unless a later, evidence-backed policy gives that score a defensible meaning.
+
+A candidate is robustly preferable when it is no worse on all material outcomes across the shared stress set, better on at least one, and does not conceal a material loss on a learner-valued dimension. If one plan is better against late shocks but worse against early shocks, neither dominates automatically. Use the learner's standing preference for sustainable early progress only when the trade-off is genuinely resolved by that preference; otherwise present the material difference.
+
+The stress set should be generated from known uncertainty and realistic failure modes, not from arbitrary scenarios chosen to make the preferred plan win. At minimum, test:
+- an early interruption before substantial work is completed;
+- a mid-horizon interruption;
+- a late interruption near a deadline;
+- two separated interruptions;
+- an estimate overrun;
+- an interruption combined with an overrun;
+- a new obligation arriving after the original plan;
+- a repeated deferral of recoverable work.
+
+Where the size or timing of a plausible disruption is unknown, label the test assumption. Do not infer a probability or guarantee from a deterministic example.
+
+### 18.10 Decision procedure refinement
+
+The candidate allocation procedure must now do the following before selecting a whole-horizon plan:
+
+```
+COMPARE_RESILIENCE_PROFILES(candidate_allocations, stress_set):
+
+    for each candidate:
+        reject hard-constraint violations
+        verify ordinary (no-disruption) feasibility
+        for each scenario in the shared stress_set:
+            apply the disruption to the same starting snapshot
+            replan using the same policy and evidence rules
+            record deadline outcomes, displaced work,
+                   remaining capacity, reservation impact,
+                   and sustainability
+        retain the complete profile; do not collapse it to one score
+
+    remove any candidate robustly dominated across comparable outcomes
+
+    if one candidate remains and it has no hidden material loss:
+        select it and explain the advantage
+    otherwise if the learner's standing preference resolves the difference:
+        select the matching candidate and explain the trade-off
+    otherwise:
+        show the few materially distinct alternatives and ask
+        only for the unresolved learner-valued decision
+```
+
+This is still a candidate comparison rule. The generation of a sufficiently representative stress set, the policy for selecting disruption magnitudes, and the method for limiting candidate-allocation search remain open design questions.
