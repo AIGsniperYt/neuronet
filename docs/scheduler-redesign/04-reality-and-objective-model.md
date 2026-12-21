@@ -310,6 +310,8 @@ If the learner completes a task faster than estimated, the remaining time become
 
 For any planning horizon, every known interval must be accounted for without double counting.
 
+Before accounting, overlapping records must be reconciled into non-overlapping time intervals. For example, a declared availability window may overlap a fixed meeting; the meeting occupies that interval, so usable availability is clipped around it. A recurring event creates dated occurrences, not one continuous block. Time-zone and daylight-saving transitions must be resolved using the selected time zone; an ambiguous or nonexistent local time must not be guessed.
+
 At a simple level:
 
 ```
