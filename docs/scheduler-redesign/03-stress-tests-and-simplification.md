@@ -402,3 +402,62 @@ The first version does not need a market-prediction engine or dozens of weights.
 - preserve learner choice and treat missing evidence as unknown.
 
 This is the minimum meaningful form of adaptation. More sophisticated forecasting should earn its place by outperforming this transparent baseline on real histories.
+
+
+## 13. Disagreement and self-evaluation stress tests
+
+### M. Learner knows an immediate priority the model missed
+
+The planner repeatedly recommends Biology because the topic is declining. The learner explains that tonight is needed for a practical assessment that is not represented in the app.
+
+Correct response: accept the new information as a real constraint or priority, update the plan, and preserve the Biology concern for the next suitable opportunity. Do not treat the learner's explanation as proof that Biology is no longer important. Do not force Biology tonight. Later compare whether the practical preparation and Biology recovery both remained on track.
+
+### N. Learner rejects the recommendation without giving a reason
+
+The learner repeatedly dismisses the same Biology recommendation. The model has credible evidence of repeated deferral and weaker results, but no explanation.
+
+Correct response: do not silently abandon the concern, and do not keep issuing the identical recommendation. At a relevant review screen, ask one concise optional question about what is making the recommendation unsuitable. Until answered, retain uncertainty, offer a smaller or differently placed action, and let the learner choose. Repeated rejection is evidence of a possible model mismatch, not a diagnosis of the learner.
+
+### O. Learner says the model is wrong, but observed evidence disagrees
+
+The learner says Biology is going well, while recent comparable question attempts show weaker performance. The system must check whether the questions are comparable, whether marking changed, and whether the learner is referring to a different kind of progress. If the measures are valid and still disagree, explain the discrepancy without accusing the learner. Keep both the learner's view and measured evidence visible, and collect another relevant observation before making a large adjustment.
+
+### P. The model predicts improvement but the intervention fails
+
+The planner protects a short Biology starter, expecting it to improve follow-through. The learner completes it, but subsequent comparable results do not improve.
+
+Correct response: the intervention succeeded at starting work but failed to demonstrate the intended learning improvement. Do not label the whole intervention a success. Reconsider the learning activity, prerequisite knowledge, feedback quality or outcome measure. The source learning tool may need to change the teaching/practice method, not merely the Scheduler timing.
+
+### Q. A strong week fools the optimiser
+
+The learner completes an unusually large amount of work, but the next week shows rising backlog and sharply lower follow-through.
+
+Correct response: classify the pattern as volatile, not a new sustainable capacity baseline. Keep any genuinely effective learning method, but do not increase planned workload until the improvement persists without damaging other outcomes.
+
+### R. The learner overrides the model for a good long-term reason
+
+The learner consistently chooses a project that the Scheduler ranks below urgent school tasks. Later it becomes clear that the project is a major assessed commitment or prerequisite not represented in the data.
+
+Correct response: treat the repeated choice as a prompt to inspect missing goals, consequences and dependencies. Update the underlying information if confirmed. Do not merely lower confidence in the learner or learn that the project is an exception to ignore.
+
+### S. A policy change improves one metric and harms another
+
+A new policy increases session starts but also increases unfinished work and reduces learning quality.
+
+Correct response: reject the change as an overall improvement. Session starts are an intermediate signal, not the objective. Evaluate a small set of separate outcomes and preserve trade-offs rather than maximising one convenient metric.
+
+### T. The learner never checks in
+
+The learner uses the displayed timetable, works offline and rarely reports outcomes. The system has little evidence about whether sessions happened.
+
+Correct response: mark those outcomes unknown. Do not assume completion, failure or non-compliance. Continue using confirmed task progress, learning evidence and occasional optional check-ins. The product remains useful without compulsory surveillance.
+
+### Conclusions from these cases
+
+- The model should be able to disagree, but must explain the evidence and preserve learner choice.
+- Learner input is context and evidence, not an automatic command and not noise to discard.
+- Repeated disagreement can expose a missing goal, constraint or flawed assumption.
+- Predictions must be recorded before outcomes; otherwise retrospective explanations can make a poor model look accurate.
+- Counterfactuals are estimates, not facts about what would have happened.
+- Evaluate interventions against their intended outcome and wider effects, not just whether the learner started a session.
+- Ask contextual questions only when the answer can change a decision and the learner is already in a suitable review context.
