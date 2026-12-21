@@ -394,9 +394,9 @@ Inputs:
 - current policy versions and supported estimate models.
 
 Outputs:
-- a **today list** of worthwhile actions, with each action's purpose, finite target, estimated effort or explicit unknown, and any deadline/learning constraint;
-- a clearly identified **protected set** of responsibilities that must not be displaced by optional easy wins;
-- a small, varied **choice set** of feasible actions (for example, quick win, short focused burst, and longer/deeper work where justified), with a suggested starting option but no forced order for ordinary work;
+- a **complete today list** of worthwhile actions and responsibilities relevant to today's capacity and deadlines, with each action's purpose, finite target, estimated effort or explicit unknown, and any deadline/learning constraint;
+- a clearly identified **protected set** across the planning horizon, showing which responsibilities need action today and which have a named safe opportunity before their boundary;
+- a small, varied **choice set** drawn from today's actionable work (for example, quick win, short focused burst, and longer/deeper work where justified), with a suggested starting option but no forced order for ordinary work;
 - a contextual anti-avoidance intervention only when repeated, relevant evidence supports raising a pattern for the learner to inspect;
 - grounded acknowledgement messages when meaningful progress or improvement is evidenced;
 - placed sessions only where date/time and capacity evidence support placement;
@@ -405,7 +405,7 @@ Outputs:
 - an immutable decision record and a learner-readable explanation.
 
 Do not collapse these output categories:
-- **Protected** means work with a supported consequence or time-sensitive learning need that must remain visible and receive a realistic opportunity today or by its relevant boundary; it is not automatically the only thing the learner may choose.
+- **Protected** means work with a supported consequence or time-sensitive learning need that must remain visible and receive a realistic opportunity before its relevant boundary. The plan must distinguish what needs action today from what has a named safe later opportunity; protection is not automatically a command to do the task first.
 - **Suggested** means the Scheduler's preferred starting option, not a compulsory order.
 - **Choice option** means a feasible, worthwhile action offered because the learner's immediate context or preference can reasonably decide among alternatives.
 - **Quick win / short burst / deeper work** describe useful effort profiles, not priority classes. An easy task does not become more important merely because it is easy.
@@ -854,8 +854,8 @@ Messages should be direct, specific and perceptive. They may be slightly uncomfo
 Examples of the intended standard:
 
 - **Repeated quick wins:** "You've made progress on three smaller tasks, which is useful. The Biology essay you said mattered has now been moved back twice. Is that deliberate prioritisation, or is there something about starting it that you're avoiding?"
-- **Planning loop:** "You've spent a while reorganising the plan, but NeuroNet has no recorded start for the work yet. Is the plan still unclear, or has planning become easier than beginning?"
-- **Possible low-energy day:** "Today's choices have all been short, low-effort tasks. Is that the kind of lighter day you intended, or is there something important you're finding difficult to start?"
+- **Planning loop:** "Across the last few planning sessions, you've spent time reorganising the plan, but NeuroNet has no recorded start for the work. Is the plan still unclear, or has planning become easier than beginning?"
+- **Possible low-energy day:** "Your recent choices have mostly been short, low-effort tasks. Is that the lighter workload you intended, or is there something important you're finding difficult to start?"
 - **Protected work at risk:** "The remaining Biology window is getting tight. You can still choose another task, but doing so may leave too little time before the deadline. Do you want to protect a short Biology session now?"
 - **Grounded acknowledgement:** "You completed the two tasks you carried forward this week, and the repeated Biology deferral has stopped. That's a real change in follow-through. Keep the workload steady rather than automatically adding more."
 
