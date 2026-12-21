@@ -11,28 +11,25 @@ A planner cannot be defended merely because it considers all the right words. It
 
 ### Proposed simplification
 
-Do not begin with a weighted sum of every attribute. Use two passes:
+Do not begin with a weighted sum of every attribute. Use the canonical two-stage procedure specified in Section 11 of the rolling planner.
 
 **Pass 1 — How costly is it to delay this work?**
 
-- **At risk:** based on known remaining effort and realistic future availability, the work may no longer fit before its deadline if it is delayed.
-- **Due soon:** the deadline is approaching, but there is still a reasonable opportunity to complete it.
-- **Time-sensitive learning:** a learning activity is due now according to its own evidence-based policy.
-- **No immediate time pressure:** worthwhile work without a near-term deadline or learning trigger.
+- Check each deadline against cumulative remaining work and cumulative usable capacity; do not assess tasks as if they each own the same future free time.
+- **Critical to act now:** missing this opportunity closes the last realistic chance before a hard deadline, or crosses a material learning-risk threshold explicitly supplied by the owning learning policy.
+- **Time-sensitive:** a genuine deadline or learning trigger exists, but another realistic opportunity remains.
+- **Flexible:** waiting for another opportunity does not currently create material risk.
+- **Uncertain:** this is an evidence flag, not a low-priority category. Unknown effort or availability means the Scheduler cannot declare the work safe; consider a scoping action.
 
-Unknown effort or availability cannot be treated as safe. Mark the risk as uncertain and propose a short scoping action when that would resolve the uncertainty.
+A source label such as "due now" does not automatically mean critical. The source policy must establish what delay would materially change.
 
-**Pass 2 — Which candidate is the best next action within the same broad pressure level?**
+**Pass 2 — Which candidate is the best next action within the same known delay category?**
 
-Prefer, in order:
-1. greater real-world consequence or learner-declared importance;
-2. work that unlocks other work or prevents a larger task becoming urgent;
-3. a meaningful piece that fits the current opportunity;
-4. lower switching/setup cost when the choices are otherwise comparable.
+Compare supported consequences, learner-declared importance and required/optional status as distinct signals. Use dominance only when one candidate is no worse on the comparable dimensions and meaningfully better on at least one. Repeated deferral, persistent learning decline or growing backlog can justify a bounded intervention, but do not create an automatic urgency override. Known prerequisites, fit and switching cost help resolve otherwise comparable choices.
 
-This is a comparison guide, not a hidden point score. If two choices remain close, show both and let the learner choose. The explanation should state the decisive facts, not claim false mathematical certainty.
+If candidates remain genuinely incomparable, show the trade-off and let the learner choose. Do not invent a shared score across unlike evidence. The explanation should state the decisive facts, not claim false mathematical certainty.
 
-This approach is intentionally simpler than a large weighted formula. It should be tested before adding more machinery.
+The full sequence also defines work-piece selection, capacity, placement, persistence and replanning. This stress-test document tests that sequence; it does not define a competing algorithm.
 
 ## 2. Scenario tests
 
@@ -181,25 +178,22 @@ The first proposal needs these corrections:
 7. **Learning evidence remains domain-owned.** The Scheduler compares the urgency signal; it does not invent a universal mastery score.
 8. **The planner should commit lightly.** Recommend the next session concretely; show later candidates as tentative rather than pretending a whole day is certain.
 
-## 4. The simpler algorithm emerging from the tests
+## 4. The canonical algorithm under test
 
-The current best candidate is:
+The complete operational sequence now lives in Section 11 of the rolling planner. The stress suite tests these stages in order:
 
-```text
-1. Collect all outstanding work and fixed events.
-2. Keep unknowns visible; remove only completed or genuinely ineligible work.
-3. Identify work at risk if delayed, using remaining effort and real future opportunities.
-4. Identify other due-soon work and learning that is due according to its own evidence.
-5. Compare candidates by consequence / declared importance.
-6. Prefer work that unlocks other work or prevents a larger future problem.
-7. Use fit and switching cost only to break close decisions.
-8. Choose one meaningful next piece.
-9. Give it a finite learner-controlled time boundary.
-10. Record what happened; preserve what remains.
-11. Recalculate from the updated situation.
-```
+1. Take one trustworthy, versioned snapshot of the authoritative sources.
+2. Reconstruct and deduplicate outstanding obligations; preserve their source meanings.
+3. Derive a meaningful next action for each obligation, including scoping actions where information is missing.
+4. Establish hard constraints, real availability and a conservative workload ceiling.
+5. Check cumulative remaining work against cumulative capacity before each deadline.
+6. Classify the cost of delay; keep uncertainty visible rather than treating it as safe.
+7. Compare candidates without a universal weighted score; expose genuine trade-offs.
+8. Choose a finite work target, estimate its duration and place it only where it fits.
+9. Record the decision and explanation before offering persisted work as ready.
+10. Record outcomes, preserve unfinished obligations and selectively replan when evidence changes.
 
-Do not implement a weighted score yet. First test whether these rules produce acceptable choices. If two candidates cannot be distinguished, the honest result is to show the trade-off and ask the learner, not invent a decimal.
+Do not implement a weighted score. If two candidates cannot responsibly be distinguished, the honest result is to show the trade-off and ask the learner, not invent a decimal.
 
 ## 5. Complexity to reject for now
 
@@ -258,9 +252,9 @@ remaining_capacity_margin =
 ```
 
 - Negative margin: the known workload does not fit. Something is already at risk.
-- Small positive margin: the plan is fragile; a small overrun or interruption could make it fail.
-- Comfortable positive margin: there is room, but do not fill it automatically.
-- Unknown task effort or unknown availability: the result is uncertain, not safe.
+- Margin smaller than the explicit uncertainty/buffer allowance: the plan is fragile; a modest overrun or interruption could make it fail.
+- Margin above that allowance: the known workload appears feasible under the current estimates; do not fill the remaining time automatically.
+- Unknown task effort or unknown availability: the result is uncertain, not safe. Do not treat missing work as zero.
 
 Example:
 - By Thursday evening, the learner has 90 usable minutes.
@@ -372,21 +366,16 @@ Conversely, if Biology improves across several comparable checks, other obligati
 
 ## 11. Priority-rule correction
 
-The two-pass rule remains useful, but it needs one explicit safeguard: **trend-based intervention is a reason to reconsider a candidate, not a hidden override that always outranks deadlines.**
+Trend-based intervention is a reason to reconsider a candidate, not a hidden override that automatically outranks deadlines. This is now part of the canonical comparison in Section 11 of the rolling planner:
 
-Use this decision sequence:
+- repeated deferral, persistent decline in comparable learning outcomes or a growing backlog can justify a bounded intervention;
+- the pattern must be repeated, relevant and connected to a learner-endorsed goal;
+- it does not create a new urgency tier or displace a more consequential deadline by itself;
+- the system should test whether the intervention improves the intended outcome without damaging the wider workload.
 
-1. Respect fixed events, genuine blockers and hard constraints.
-2. Check cumulative feasibility for each upcoming deadline; identify work that is at risk or whose uncertainty needs scoping.
-3. Include domain-owned time-sensitive learning signals.
-4. Include persistent negative trends and repeated deferrals as evidence that the current plan is failing the learner.
-5. Compare the resulting candidates by real consequence, learner-declared importance and the value of preventing a larger future problem.
-6. Use fit and switching cost only when the choices are otherwise close.
-7. If the trade-off remains genuinely ambiguous, show the alternatives and let the learner choose.
+Mandatory obligations and optional goals must also remain distinct. A learner can mark a task as required, important or optional, but these labels must not be conflated. A required commitment is a learner-endorsed responsibility; it does not invent a hard deadline or fixed time block. A high-importance personal goal deserves consideration even without a deadline; optional work must not create a hidden risk to required work. Missing importance remains unknown and should not be interpreted as optional.
 
 This avoids two opposite mistakes: ignoring a long-term decline because nothing is due tomorrow, and allowing a trend intervention to displace an urgent high-consequence obligation without justification.
-
-Mandatory obligations and optional goals must also remain distinct. A learner can mark a task as required, important or optional, but these labels should not be conflated. A mandatory deadline with real consequences receives protection; a high-importance personal goal deserves consideration even without a deadline; optional work is considered only when it does not create a hidden risk to required work. Missing importance remains unknown and should not be interpreted as optional.
 
 ## 12. Minimum adaptive behaviour for a first version
 
