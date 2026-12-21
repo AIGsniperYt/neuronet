@@ -118,16 +118,15 @@ A candidate can still be important when it cannot be placed. Keep it visible wit
 
 ### Step C — Decide what deserves attention
 
-Do not add unrelated raw scores and pretend the result is objective. Use a transparent decision sequence:
+Use the canonical decision procedure in Section 11. In short:
 
-1. **Protect hard consequences.** Identify work whose deadline, assessment or consequence makes delay dangerous.
-2. **Protect time-sensitive learning.** Identify retrieval or practice that is due because waiting longer is likely to reduce its value, using the source learning policy rather than a generic deadline.
-3. **Respect declared importance.** Use the learner's explicit importance judgement, while keeping it distinct from urgency.
-4. **Consider value and progress.** Prefer work that advances a meaningful outcome, clears a blocker or prevents a larger task becoming a last-minute emergency.
-5. **Consider fit and switching cost.** Among similarly worthwhile choices, prefer a piece that fits the available window and avoids unnecessary context switching.
-6. **Preserve choice.** Show reasonable alternatives when the decision is close; let the learner override it.
+1. Check the combined workload against real future capacity, including cumulative demand before each deadline.
+2. Classify the cost of delay for the current opportunity using deadline risk and source-owned learning urgency.
+3. Compare candidates in the same delay category using supported consequences and learner-declared importance as separate dimensions.
+4. Use known prerequisite/unblocking value, meaningful progress, fit and switching cost only to resolve otherwise comparable choices.
+5. If the strongest candidates remain genuinely incomparable, show the trade-off and let the learner choose.
 
-A deadline alone must not automatically make a task the most important. A small task due tomorrow may be less consequential than a large assessment due soon. Conversely, a high-importance task without a deadline must not disappear forever.
+Do not add unrelated raw scores and pretend the result is objective. A deadline alone does not make a task the most important; equally, an important task without a deadline must not disappear. The full rules, including unknown-risk handling and tie-breaking, are specified in Section 11.
 
 ### Deadline pressure should use remaining opportunity, not just calendar distance
 
@@ -135,19 +134,19 @@ A useful question is not merely "How many days until it is due?" but:
 
 > How many realistic opportunities remain to do the work, compared with how much work is still expected?
 
-For a task with a reliable estimate, compare remaining effort with the learner's actual available windows before the deadline. If the remaining opportunities are barely sufficient, its pressure rises sharply. If there is ample capacity, it need not dominate today.
+For each deadline, compare the **combined remaining effort** of all obligations due by then with the learner's cumulative usable capacity before that date. This prevents several individually plausible tasks from being treated as though each can use the same future free time. A negative margin means the known workload does not fit; a margin smaller than the explicit uncertainty/buffer allowance means the plan is fragile.
 
-If effort or availability is unknown, do not invent a precise pressure number. Show the uncertainty and recommend the next information-gathering action, such as estimating the task or doing a short scoping session.
+If effort or availability is unknown, the result is uncertain, not safe. Do not invent a precise pressure number or treat the missing work as zero. Show the uncertainty and consider an information-gathering action, such as estimating the task or doing a short scoping session. Section 11 defines the calculation and its limits.
 
 ### Learning urgency is not the same as homework urgency
 
-A Memory item may be worth retrieving today even with no school deadline. A question set may be valuable because an assessment is approaching. A Topic may be important because it is a prerequisite or a persistent weakness. These signals should be supplied by their learning domains and translated into understandable reasons.
+A Memory item may be worth retrieving today even with no school deadline. A question set may be valuable because an assessment is approaching. A Topic may matter because it is a prerequisite or a persistent weakness, but weakness or revision activity alone does not establish that it is due now. The learning domain must supply any time-sensitive urgency signal and explain its evidence.
 
 The Scheduler should not let a stream of small homework tasks permanently crowd out learning, nor let revision recommendations silently crowd out real deadlines. They compete in one decision process, with their different meanings preserved.
 
 ## 5. Choose a useful work piece, not an arbitrary block
 
-After choosing an obligation, determine what the learner can actually do in one sitting.
+For each outstanding obligation, derive a candidate next action before ranking it. Once an action is selected, confirm or refine its work piece and stopping condition.
 
 Use this order:
 
@@ -160,17 +159,18 @@ Never invent detailed subtasks that the system cannot verify or the learner cann
 
 ## 6. Choose a finite session length
 
-The session should have a clear boundary. A 20-minute focus block is a sensible default to test, not a universal scientific optimum.
+Define the meaningful work target first; estimate how long that target is likely to take, then check it against the available window and the learner's chosen focus preference. A 20-minute block is a possible default boundary when no preference or better estimate exists, not the objective and not a universal scientific optimum.
 
 Initial rule:
-- start from the learner's chosen focus length; otherwise use a modest default such as 20 minutes;
-- shorten it if the meaningful work piece or available window is shorter;
-- do not force it longer merely to fill an hour;
+- start with a finite, recognisable work target;
+- use the learner's preferred focus length to help size the target, not to decide what counts as success;
+- shorten or divide the target if it cannot fit the available opportunity without losing its meaning;
+- do not enlarge it merely to fill an hour;
 - allow longer blocks when the learner chooses them or the work genuinely benefits from continuity;
 - allow a break between blocks;
 - at the boundary, stop and reassess rather than silently extending.
 
-Three 20-minute sessions can be a useful way to approach an hour of work because each block creates a fresh, finite commitment and a chance to reassess. But the algorithm must not assume that three blocks are always better than one. Switching, setup and cognitive continuity have costs.
+Several short sessions can create fresh starts and reassessment points, but they also incur switching/setup costs. The algorithm must not assume that three 20-minute sessions are always better than one longer block.
 
 A session is a **time boundary plus an intended outcome**, not a promise that the outcome will be completed within that time.
 
@@ -204,13 +204,13 @@ Use a rolling horizon:
 - avoid pretending that distant dates can be planned precisely when availability and workload may change.
 
 For a day, allocate in this order:
-1. fixed events and unavailable windows;
-2. genuine hard deadlines and constraints;
-3. the highest-value flexible work;
-4. a reasonable amount of learning maintenance and progress;
-5. optional work only if capacity remains.
+1. reserve fixed events, unavailable periods and already-valid session commitments;
+2. calculate usable windows, capacity and cumulative deadline feasibility;
+3. compare all eligible work types together using the cost-of-delay and trade-off procedure;
+4. place the selected meaningful work target only where it fits;
+5. keep deferred, blocked, unestimated and unplaced work visible.
 
-This is not a fixed category quota. All flexible work must be considered together before the planner decides. The ordering above means hard constraints are protected first; it does **not** mean "all Memory, then all Exam, then Topics, then homework".
+This is not a category quota. Memory, Exam, Topic, Todo and other work compete in the same decision process, while retaining their source-specific evidence and completion rules. A learning activity is not automatically placed after homework, and homework does not automatically outrank a source-supported time-sensitive learning action.
 
 The planner should not pre-fill the whole day with low-confidence sessions. It can recommend the next one or two sessions and refresh after each. This reduces the cost of wrong estimates and lets new evidence influence the next choice.
 
