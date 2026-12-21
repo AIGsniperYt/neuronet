@@ -312,6 +312,65 @@ Start with transparent trend labels such as **improving**, **stable**, **declini
 
 The system must also accept ordinary learner-managed accountability. A displayed timetable can be useful even if the learner checks in only occasionally. Timer records, manual progress updates and offline work can all contribute when their evidence is clear. No check-in should be treated as non-compliance, and no routine tick should be mistaken for completion of unlinked work.
 
+
+### Internal evaluation and learner feedback: intelligent disagreement
+
+NeuroNet should not merely adapt; it should evaluate whether its own predictions and interventions were any good. The learner is an important source of evidence, but neither the learner's immediate preference nor the algorithm's historical model is infallible.
+
+Keep three things distinct:
+
+- **Observed evidence:** what actually happened, including learning results, completed work, deferrals, workload changes and available time.
+- **Learner explanation or preference:** what the learner says about why something happened, what matters now, or why a recommendation does not fit.
+- **Algorithmic interpretation:** the system's current explanation of the pattern and its forecast of what may happen under different choices.
+
+Do not silently convert one into another. For example, "I didn't do Biology because I had a practical to prepare for" is useful context; it does not erase the Biology deferrals or prove that the practical was the best trade-off. It may, however, explain why the previous model misunderstood the week and should change its future predictions.
+
+#### Ask at the point where the answer can improve a decision
+
+When the learner is already looking at a relevant Scheduler screen — for example, reviewing completed, deferred and upcoming work — NeuroNet may ask one short contextual question if the answer could materially change its interpretation.
+
+Good moments include:
+- a high-value item has been deferred repeatedly;
+- actual progress differs substantially from the plan;
+- a positive burst is followed by rising backlog or missed work;
+- the learner repeatedly overrides the same recommendation;
+- the system is uncertain between two materially different explanations.
+
+Ask about the specific discrepancy, not a generic satisfaction survey. For example: "Biology has moved back three times, while your recent question results have fallen. Is there another priority taking its place, or is the current Biology task difficult to get started?" Offer a small set of understandable answers plus an optional free-text explanation. Do not ask every time the app opens, interrupt an active work session, or make the learner complete a questionnaire before using the plan.
+
+If the learner says there is a hidden priority, record it as context and test how it changes the plan. If they say the task is intimidating or unclear, try a smaller or better-defined starting action. If they say the recommendation is simply wrong, inspect the assumptions and evidence rather than dismissing the answer.
+
+#### Disagreement should trigger comparison, not obedience or defiance
+
+When the learner rejects a recommendation:
+
+1. Preserve the recommendation and its original reasoning as a record of what the system believed at the time.
+2. Capture the learner's reason when they choose to provide one; distinguish a concrete new fact from a preference or an uncertain explanation.
+3. Re-evaluate the plan with that information included.
+4. If the disagreement remains, show the meaningful trade-off in plain language and let the learner choose.
+5. Observe what happens next and compare the outcome with the system's forecast.
+
+The system can maintain its view without forcing it. For example: "I still recommend a short Biology session because this topic has been deferred repeatedly and your recent results are weakening. You have said the practical takes priority tonight. I can preserve that choice and put Biology first in the next suitable window." This is an honest disagreement, not a punishment or a hidden override.
+
+Repeated overrides are themselves evidence that the model may be missing a preference, constraint or goal. They are not proof that the learner is irrational. Equally, one short-term disagreement does not automatically invalidate a well-supported long-term concern. The planner should keep the concern visible, explain it when relevant, and revisit it when new evidence arrives.
+
+#### Check the algorithm's own accuracy
+
+For consequential recommendations, record a lightweight prediction before the outcome is known:
+- what the planner expects to happen if the recommendation is followed;
+- what it expects if a plausible alternative is chosen;
+- which evidence and assumptions support that expectation;
+- how uncertain the prediction is;
+- which policy version made the recommendation.
+
+Later compare forecasts with observed outcomes. Examples: did the task fit the estimated time, did the intervention improve comparable learning results, did the deadline remain safe, and did total backlog improve or worsen? Do not claim to know the counterfactual outcome of a path the learner did not take. Those alternatives remain estimates, not observed facts.
+
+Start with simple calibration checks: how often were high-confidence estimates correct, were predicted improvements actually followed by improvement, and did one policy change create regressions elsewhere? Compare the adaptive policy with its simpler previous baseline on the same kinds of cases. Keep the underlying evidence inspectable; a single aggregate "accuracy" score would hide important failures.
+
+Change policy cautiously. Prefer a small reversible adjustment, evaluate it across more than one relevant outcome, and retain it only when evidence supports it. Where possible, first run a proposed policy in shadow mode — calculate what it would recommend without changing the learner's plan — to see whether it would have made sensible choices. Do not let an unvalidated model experiment silently control a learner's schedule.
+
+The learner's feedback can reveal missing context; observed outcomes can reveal inaccurate self-estimates; internal evaluation can reveal systematic model errors. The three sources should correct one another.
+
 ## 11. End-to-end pseudocode
 
 ```text
