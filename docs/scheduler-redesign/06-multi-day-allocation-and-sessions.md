@@ -1291,3 +1291,106 @@ The integrated design is invalid if any of these occur:
 This is the architecture that makes the Scheduler one engine with multiple time resolutions. The learner should not have to operate a daily planner and a weekly planner separately; the daily view is a projection of the same whole-life allocation.
 
 **Status:** the integration contract is now explicit. It still requires a full worked trace through snapshot → allocation search → resilience comparison → today's protected set/menu → session placement → interruption/replan, plus proof of search pruning and review of all remaining requirements. Until those checks pass, the integrated algorithm remains provisional.
+
+
+## 24. End-to-end trace: one snapshot, one allocation, one daily menu
+
+This trace connects the whole-horizon search to today's protected set, choice menu, session placement and interruption response. It uses the five-day facts from Section 15 and the 15-minute work-unit assumption from Section 21.7. The extra clock-window detail below is an explicit assumption for the session-placement demonstration only.
+
+### 24.1 Snapshot and one time ledger
+
+The source snapshot contains:
+- Assignment: 120 minutes remaining; external deadline Friday; learner target Wednesday.
+- Lesson consolidation: 45 minutes; useful Monday, with Tuesday still acceptable according to its learning source.
+- Weekly reading: 90 minutes remaining by Friday.
+- Personal project: firm 60-minute Thursday reservation.
+- Fixed Tuesday meeting: 60 minutes, already excluded from the day's 120-minute work capacity.
+- Supported work capacity: 120 minutes per weekday, after fixed commitments and essential recovery.
+
+The project reservation is included in Thursday's 120-minute budget; it is not subtracted a second time. Unknown time is not added to capacity. No sleep or essential recovery is available for sacrifice.
+
+For the session-placement part of this trace, additionally assume Monday has one confirmed 16:00–18:30 availability window (150 clock minutes), and the assignment/consolidation pieces can be meaningfully divided into the session boundaries shown below. This does not create extra work capacity: the daily work ceiling remains 120 minutes. Future dates without supplied clock windows remain date-level allocations, not invented appointments.
+
+### 24.2 Whole-horizon allocation and comparison
+
+The allocator constructs meaningful work units, checks the external Friday deadline, records Wednesday as a soft target, and checks that consolidation can move to Tuesday but not indefinitely. It generates candidate allocations and tests them under the shared disruption set.
+
+Allocation A is:
+- Monday: assignment 75 + consolidation 45;
+- Tuesday: assignment 45 + reading 45;
+- Wednesday: reading 45;
+- Thursday: firm project 60;
+- Friday: no required work.
+
+Allocation B is:
+- Monday: assignment 30 + consolidation 45;
+- Tuesday: assignment 30 + reading 30;
+- Wednesday: assignment 30 + reading 30;
+- Thursday: assignment 30 + reading 30 + firm project 60;
+- Friday: no required work.
+
+Both complete the same 315 minutes of work and reservation demand. Both are feasible without disruption. A completes the assignment Tuesday and reading Wednesday; B completes both Thursday and misses the artificial target.
+
+The tested Wednesday interruption leaves A's assignment and consolidation complete and its 45-minute reading piece still able to fit. B loses 60 minutes of Wednesday work and must carry it into Friday. A Monday interruption can be absorbed by replanning either allocation, so the comparison does not claim that A wins every shock. Under the stated standing preference for sustainable early progress, A is the stronger of these two candidates across the tested cases: it meets the earlier target and protects more later capacity without sacrificing the project or consolidation.
+
+**Important limitation:** the toy search establishes that many feasible allocations exist; the current hand-worked trace does not yet prove that A is the unique global Pareto winner among all 277,062 allocations. Until the complete frontier and pruning proof are available, the explanation must say "A is preferred to the tested alternatives under these assumptions", not "A is mathematically optimal".
+
+### 24.3 Derive today's protected set and daily list from A
+
+Monday's selected horizon allocation contains 75 minutes of assignment work and 45 minutes of consolidation.
+
+The daily projection distinguishes:
+- **Assignment:** 75 minutes are allocated today to create progress before the Wednesday target. The external deadline remains Friday. This is a strategic early-progress allocation, not a claim that all 75 minutes are a new hard obligation that cannot move.
+- **Consolidation:** 45 minutes are allocated today because Monday is the preferred opportunity. Tuesday is the named safe fallback under the current learning evidence.
+- **Reading:** not allocated today; its named opportunities are Tuesday and Wednesday.
+- **Personal project:** remains reserved for Thursday.
+- **Fixed meeting:** remains on Tuesday and has already been accounted for in the capacity ledger.
+
+The complete daily list shows both Monday work pieces and their purpose. The protected set states the real boundaries: preserve enough assignment progress to keep the Wednesday target feasible, and do not let consolidation drift beyond its source-supported recovery window. If the learner chooses a different order or amount, the horizon allocation is recalculated; the daily view does not silently insist on the original 75/45 split.
+
+### 24.4 Construct the daily choice menu without double-counting
+
+The daily layer can offer the next meaningful assignment piece or a consolidation piece as alternative next actions. They are not extra work on top of the 120-minute allocation, and choosing one does not erase the other.
+
+The Scheduler may suggest assignment first because early progress protects the Wednesday target and aligns with the learner's stated preference. Consolidation remains a valid choice because it is valuable today and has a named Tuesday fallback. The menu must not imply that the learner should complete several mutually exclusive options simultaneously.
+
+If the learner completes 45 minutes of assignment first, the remaining 30 minutes of today's assignment allocation can move to Tuesday. A revised feasible plan is Tuesday assignment 75 + consolidation 45 = 120 minutes, and Wednesday reading 90 minutes. The assignment still finishes Tuesday and the reading target Wednesday. If consolidation was completed Monday instead, Tuesday can remain assignment 75 + reading 45, with Wednesday reading 45. Both choices can be accommodated by recalculating the same shared plan.
+
+The suggested start reduces decision effort; it is not a compulsory queue. If the learner chooses consolidation first, accept that choice and refresh the remaining plan.
+
+### 24.5 Construct sessions only after the allocation
+
+For this placement demonstration, assume the Monday work has natural 25-minute and 20-minute stopping points and the learner prefers focus sessions around 20–25 minutes.
+
+The 120-minute work allocation can be represented as:
+- Assignment: 25 + 25 + 25 minutes.
+- Consolidation: 25 + 20 minutes.
+- Four 5-minute breaks between the five sessions.
+
+Total work is 120 minutes; breaks add 20 minutes; total clock time is 140 minutes. This fits the assumed 150-minute Monday window, leaving 10 minutes of clock margin. If the work requires longer continuity, or the confirmed window is shorter, this session pattern is invalid and must be rebuilt. The allocation does not justify pretending that breaks are free.
+
+The Tuesday–Friday allocations remain date-level until their actual availability windows are known. The Scheduler must not invent clock-time placements from the daily work budget.
+
+### 24.6 Replan after the Wednesday interruption
+
+Suppose the 60-minute interruption occurs before Wednesday's work begins.
+
+- A has already completed the assignment and consolidation. Its 45-minute reading allocation fits within the 60 minutes that remain.
+- B has 60 minutes of assignment and reading allocated on Wednesday. The work is carried forward, not erased. Thursday is already full with its original 60 minutes of project reservation and 60 minutes of work, so the displaced 60 minutes move to Friday. The artificial target is missed; the external deadline remains feasible but has no margin under the later Friday interruption test.
+
+The new revision records the interruption, the displaced work, the changed target status, the Friday recovery demand and the remaining capacity. It does not rewrite the original plan as though B had always scheduled the work on Friday.
+
+### 24.7 What the integrated trace establishes
+
+The trace shows one continuous decision chain:
+
+1. One source snapshot produces one deduplicated obligation set.
+2. One time ledger supplies capacity to the whole-horizon allocator.
+3. The selected allocation determines today's protected boundaries and daily work list.
+4. The daily menu offers alternative next actions within that same allocation.
+5. Session construction converts allocated work into clock-time only where actual windows and continuity support it.
+6. An interruption creates a new revision from the updated state; displaced work and the original decision remain inspectable.
+
+No second planner gets to allocate the same hour. No daily suggestion silently invalidates the weekly allocation. No future date is presented as a confirmed appointment without a real window.
+
+**Remaining limitation:** the trace validates the integration contract for this example, not the complete algorithm. The global Pareto frontier, pruning correctness, disruption-set calibration and remaining feedback groups still require proof and additional scenarios.
