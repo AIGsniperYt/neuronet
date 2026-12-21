@@ -875,11 +875,11 @@ W=50+50=100,\quad A=70,\quad M=70-100=-30
 
 ### Trial 7 — high importance without urgency versus urgent low-stakes work
 
-**State:** A learner-valued long-term project is rated very important but has no near boundary. A routine worksheet is due tomorrow, takes 10 min, and has no stated penalty for a short delay; there is ample later capacity. Today's window is 30 min.
+**State:** A learner-valued long-term project is rated very important but has no near boundary. A worksheet has a soft target date tomorrow, takes 10 min, and the learner confirms that completing it later in the week has no material consequence; later capacity is available. Today's window is 30 min.
 
 **Ideal response:** do not let a date label erase the important project; also do not invent a consequence for the worksheet.
 
-**Algorithm:** worksheet is TIME-SENSITIVE only if its real boundary makes delay consequential; otherwise FLEXIBLE. Project remains a worthwhile ordinary choice. If the learner's explicit preference favours the project and no protected boundary is harmed, offer it. If the comparison is still incomparable, ask rather than score.
+**Algorithm:** the worksheet is FLEXIBLE because its date is a soft target and a safe later opportunity is confirmed. The project remains a worthwhile ordinary choice. If the learner's explicit preference favours the project and no protected boundary is harmed, offer it. If the comparison is still incomparable, ask rather than score.
 
 ### Trial 8 — repeated quick wins and a displaced goal
 
