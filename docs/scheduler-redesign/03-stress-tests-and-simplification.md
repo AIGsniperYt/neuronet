@@ -46,7 +46,7 @@ Available time: 20 minutes.
 
 **Required behaviour:** today's list includes both. Offer Biology as a 15-minute work option and a short Chemistry scoping option if its size could change what must be done tonight. Explain that Chemistry remains an unresolved deadline risk; let the learner choose between feasible options without implying the unknown task is safe or that Biology must be first.
 
-**Lesson:** known effort must not make unknown work disappear. Uncertainty sometimes deserves an information-gathering action before a normal work session.
+**Lesson:** known effort must not make unknown work disappear. Uncertainty sometimes deserves an information-gathering option in today's menu before a normal work session.
 
 ### Scenario B — Small task due tomorrow versus major assessment next week
 
