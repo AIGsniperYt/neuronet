@@ -169,7 +169,7 @@ The learner must understand a foundational method before attempting a more advan
 
 The first proposal needs these corrections:
 
-1. **Priority needs a concrete procedure.** A list of factors is not enough. Start with delay-risk bands, then compare consequence, importance, unlocking value and fit.
+1. **Priority needs a concrete procedure.** A list of factors is not enough. Check cumulative deadline feasibility, classify the cost of delay, then compare candidates using distinct evidence and learner values. Use partial-order dominance rather than a weighted sum; expose genuine trade-offs and apply only explicit learner preferences.
 2. **Unknown effort is a planning problem, not a reason to omit work.** Sometimes the best next action is to find out how large the task is.
 3. **A whole assignment and its next session are different.** Deadline risk is assessed against the whole remaining assignment; session duration is chosen for the next piece.
 4. **Fit must not dominate value.** Easy, short work must not continually displace important difficult work.
