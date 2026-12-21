@@ -77,8 +77,7 @@ Keep these four quantities distinct:
 - [ ] The learner prefers an ambitious target: ideally about a week before the external deadline where feasible, and no later than two days early as a planning aim where realistic.
 - [ ] Treat the earlier target as a deliberate source of momentum and margin, not as an official deadline.
 - [ ] Missing the learner target triggers reassessment of remaining work and capacity; it must not be reported as missing the external deadline.
-- [ ] Do not repeatedly move the target simply to make the plan appear feasible.
-- [ ] Do not leave all work until the last technically possible day when earlier progress would create useful margin.
+- [ ] Do not repeatedly move the target simply to make the plan appear feasible.- [ ] Do not leave all work until the last technically possible day when earlier progress would create useful margin.
 - [ ] Treat early completion as protection against future disruption: when worthwhile and sustainable, allocate suitable work now so later capacity can absorb interruptions, overruns and newly appearing responsibilities. Do not automatically refill that capacity with more obligations.
 - [ ] For weekly, seasonal or other long-horizon goals, calculate remaining progress against remaining suitable opportunities and realistic capacity.
 - [ ] If the learner is ahead of pace, allow useful additional progress where its marginal benefit justifies the time. This may reduce future workload, create more free time, build skill or provide disruption margin.
@@ -158,56 +157,45 @@ For every requirement group A–I, the design review must record:
 - the expected outcome and the reasoning;
 - any unresolved ambiguity or deliberate boundary;
 - whether the rule is merely described, scenario-validated, or approved.
-
 A requirement is not complete merely because it appears in this register. The register makes omissions visible; the scenario work proves whether the algorithm honours it.
 
 
-## Review ledger — audit checkpoint, 21 December 2026
+## Final design trace — 21 December 2026
 
-This is a progress snapshot, not an approval checklist. **No group A–I is marked complete.** The distinction between a documented rule, a scenario-tested rule and an implemented capability must be preserved.
+The operational mapping is defined in [the final design contract](./09-final-design-and-defence.md#15-requirement-to-evidence-closure). This ledger distinguishes four different claims: a rule is specified; a worked case demonstrates it; empirical calibration is complete; production implementation exists. These must never be conflated.
 
-| Group | Current design evidence | Status and remaining proof |
-|---|---|---|
-| A. Whole-life job | Reality model and Stage 3 define one shared multi-day time ledger, a finite whole-horizon search, a two-resolution scaling proposal, configurable learner preferences and a daily view derived from the selected allocation. | **Open.** Current implementation still sequences learning sessions by date; it does not allocate the complete set of schoolwork, goals, projects, reservations and discretionary time. |
-| B. Trade-offs and recovery | Stage 2 defines unique opportunities, cumulative deadlines, recoverability, consolidation carry-over and reservation firmness. Stage 3 Sections 15–25 test competing allocations, baselines, candidate search, estimate adaptation, ahead-of-pace progress, sustainability, reservation negotiation and evidence-based resilience; Sections 23–24 integrate the horizon allocator with the daily choice layer and trace one end-to-end example. | **Partial.** Early/mid/clustered disruption, repeated deferral and rejected-reservation behaviour are now covered. A last-useful learning opportunity and rejected recovery slot are now tested; one incomparable learner-valued choice is demonstrated; a broader multi-day comparison with several interacting incomparable goals remains open. |
-| C. Estimates and adaptation | Four time quantities are distinguished; Stage 3 includes a repeated-observation example (45, 31 and 32 minutes against a 30-minute Scheduler prediction) and a 30-minute overrun case. | **Partial.** A median-based gradual update rule is now specified, including context matching, uncertainty and separate learner/Scheduler estimates. The actual adaptation rate, evidence threshold and historical calibration remain open. |
-| D. Deadlines, targets and pace | Stage 3 distinguishes the Wednesday artificial target from the Friday external deadline and tests target loss under disruption. | **Partial.** The two-day artificial-target margin, a feasible week-ahead target, and an ahead-of-pace stretch-work example are demonstrated. The diminishing-returns decision remains scenario-defined but not calibrated from historical outcomes. |
-| E. Rest and productivity | Stage 2 separates essential recovery, discretionary recreation and breaks. Stage 3 includes a one-off project-reservation move with essential recovery protected, plus a repeated-demand warning. | **Partial.** A one-off demanding week is compared with repeated sacrifice; the 120-minute ceiling remains a scenario assumption, not a learned capacity model. A calibrated sustainable-capacity rule remains open. |
-| F. Reservations and negotiation | The worked week preserves a firm Thursday project reservation; a separate case tests a proposed move, explicit rejection and the condition for reopening negotiation. | **Partial.** Rejection and materially new evidence are covered. A soft reservation now has a numerical partial-displacement case; a broader comparison across different reservation types and values remains open. |
-| G. Allocations, sessions and parallel activity | Stage 3 separates day-level allocation from session construction and works a 90-minute allocation into four sessions with break accounting; current placement policy enforces whole-session interval fit and non-overlap. | **Partial.** Session construction and break accounting are demonstrated on paper; whole-life allocation and meaningful work-piece splitting in code remain unproven. One passive-wait parallel case is specified, but broader independence and interference tests remain open. |
-| H. Evidence and evaluation | Existing code records plan revisions, source watermarks and decision provenance; Stage 3 defines per-scenario outcome records. | **Partial.** The current code tests data integrity and placement, not resilience quality. The no-future-leakage replay contract and baseline comparison are specified; executable historical replay, held-out evaluation and evidence-backed stress-set calibration remain open. |
-| I. Scenario-first method | Stage 3 now includes numerical alternatives, disruption tests and direct comparisons against even-spread, latest-safe, static-priority and maximum-work baselines; an arithmetic error in the earlier case was corrected. | **Partial.** These baselines have been challenged against the shared five-day case; a tiny scratch model matched exhaustive and Pareto-DP frontiers. They have not yet been replayed across the complete scenario suite, and realistic search scaling and pruning proof remain open. |
+| Group | Operational rule | Scenario evidence | Design status | Runtime / empirical status |
+|---|---|---|---|---|
+| A. Whole-life job | One source-reconciled workload and time ledger; whole-horizon allocation; daily view is a projection; coarse routine model | Reality model; Trials 11–12; routine/activity evidence contract | **Specified; scenario-supported** | Current code is not a whole-life allocator; routine inference and source contracts need implementation |
+| B. Trade-offs and recovery | Cumulative feasibility, source-owned delay, recoverability, complete-trajectory comparison and ordered disruption replay | Trials 1–10; Stage 3 Sections 15–25 | **Specified; scenario-supported** | Personal disruption set and full replay require chronological data and validation |
+| C. Estimates and adaptation | Separate learner/system/actual/remaining/preferred-session quantities; gradual context-matched updates | Trial 7; Stage 3 repeated-observation and overrun cases | **Specified** | Update thresholds/rates and capacity adaptation require historical calibration |
+| D. Deadlines, targets and pace | External deadline distinct from learner target; pace diagnostics; early progress only when marginally worthwhile | Trials 1, 8, 12; Stage 3 target and ahead-of-pace cases | **Specified; scenario-supported** | Personal target/capacity behaviour requires learner review and replay |
+| E. Rest and productivity | Essential recovery is hard; sustainable daily/horizon limits; unallocated time stays genuinely uncommitted | Trial 10; Stage 3 temporary/repeated sacrifice cases | **Specified; scenario-supported** | Individual capacity model and break-reminder policy require calibration |
+| F. Reservations and negotiation | Firmness differs from activity value; firm move requires explicit consent; rejection is respected | Trial 6; Stage 3 soft/firm/rejected negotiation cases | **Specified; scenario-supported** | Consent and reservation state transitions require implementation tests |
+| G. Allocation, sessions and parallel activity | Allocate first, place sessions second; breaks consume time; parallel work only when independent | Trial 11; Stage 3 session/parallel cases; Sections 23–24 integrated trace | **Specified; scenario-supported** | Existing production placement is narrower; integrated lifecycle not implemented |
+| H. Evidence and evaluation | Decision provenance, understandable explanations, leakage-free replay, baseline comparison and honest uncertainty | Existing decision-trace audit; Stage 3 replay contract; reduced search harness | **Specified** | Full historical replay, held-out evaluation and source-level provenance remain unimplemented |
+| I. Scenario-first method | Rules derived from concrete outcomes; no arbitrary universal score; state sufficiency and approximation limits explicit | Trials 1–12; baseline comparisons and reduced exhaustive oracle | **Specified; scenario-supported** | Realistic-scale benchmark and full-state verification remain implementation gates |
 
-### Implementation boundary established by source review
+### Current implementation reality
 
-The following current modules were inspected at this checkpoint:
+The source review records that:
+- `schedulerHorizonPlanningPolicy.js` sequences future dates and reserves whole sessions; it does not search competing complete-horizon allocations or replay disruptions.
+- `schedulerSessionPlacementPolicy.js` places whole sessions in earliest suitable intervals; it does not decide whole-workload allocation or split work into meaningful pieces.
+- `schedulerSourceAdapter.js` currently projects Todo deadlines as date-only signals without durations and recurring commitments as dated occurrences without authored time-of-day or duration.
+- Existing tests cover date/availability handling, DST, non-overlap, de-duplication and placement mechanics, not whole-week trade-offs or full resilience quality.
 
-- src/tools/schedulerHorizonPlanningPolicy.js: sequentially builds each future date, excludes items already assigned earlier and records only whole sessions that obtain a real slot. It does not search competing complete-horizon allocations or apply disruption scenarios.
-- src/tools/schedulerSessionPlacementPolicy.js: places whole sessions in the earliest suitable permitted interval; it does not split work or decide which goal should receive the time.
-- src/tools/schedulerSourceAdapter.js: Todo deadlines are date-only signals without duration; recurring commitments are dated occurrences without authored time-of-day or duration. These projections do not themselves create timed placements.
-- tests/schedulerHorizonPlanningPolicy.mjs, tests/schedulerHorizonScenarioMatrix.mjs and tests/schedulerSessionPlacementPolicy.mjs: exercise horizon sequencing, date and availability handling, DST, non-overlap, de-duplication and whole-session placement. They do not yet test the new whole-week trade-off or resilience outcomes.
+The current application is useful infrastructure, not the proposed whole-life Scheduler. No production code, schema or UI changes were made in this design pass.
 
-This means the existing implementation is useful infrastructure, but **must not be described as already satisfying the whole-life allocation requirement**. This audit made no production code, schema or UI changes.
+### Reduced search verification — exact scope
 
+The test-only harness compares exhaustive enumeration with a pruned dynamic programme for its reduced integer-unit model. The recorded GitHub Actions run passed 11 harness checks and 1,343 assertions in the full zero-dependency suite. It covers generated small cases, deadline feasibility, fixed-capacity reservations, monotonicity, deterministic replay, source-defined delay cost and a limited post-shock comparison. It does **not** prove the full Scheduler state, reservation negotiation, uncertain duration, long-horizon goal semantics, full disruption replay or realistic production performance. The final design contract therefore makes safe state merging conditional on future-action equivalence and requires incomplete/approximate searches to be disclosed.
 
-## Annotation trace — latest review
+### Explicit remaining gates — not reasons to reopen the conceptual design indefinitely
 
-| Annotation | Operational interpretation | Where it is represented | Current status |
-|---|---|---|---|
-| Protection against future disruption is the central purpose of artificial deadlines and opportunistic early progress. | Prefer sustainable early completion when it creates later optionality; test timing and combinations of shocks; do not refill the margin automatically or claim universal protection. | Group D; Stage 2 Section 10; Stage 3 Sections 18, 24 and 25. | Worked scenarios and a stress-set method are specified. Real disruption magnitudes and reserve calibration still require learner history and replay. |
-| The Scheduler should allocate across days/weeks like a chess engine and reduce the learner's cognitive load. | One whole-horizon decision engine must search complete allocations, compare their resilience and derive today's view from the selected plan. Routine decisions should be automatic when evidence and standing preferences resolve them. | Group A; Stage 3 Sections 21 and 23–24; Stage 2 Section 11 is explicitly the daily subroutine. | The design architecture and one end-to-end trace are specified. Current production code remains a sequential learning-session horizon planner, not the whole-life allocator. |
-| The assistant should perform the detailed mathematical reconstruction and implementation-level audit while the learner scrutinises direction and decisions. | Continue the scenario calculations, source review, pseudocode and durable documentation without outsourcing routine analysis or repeated supervision to the learner; expose assumptions and invite high-level challenge. | Investigation method in the README and Group I. | Applied in this review. This is a working division of labour, not a Scheduler runtime rule. |
+1. Learner review and explicit approval of the consolidated design.
+2. Source contracts for any facts current sources do not provide (notably Todo effort and timed commitment details).
+3. Exhaustive small-instance verification for the implemented full state, plus adversarial lifecycle and disruption tests.
+4. Realistic search runtime/frontier benchmarks and a safe bounded fallback.
+5. Chronological, leakage-free calibration of duration, sustainable capacity and personal disruption evidence.
 
-This trace supplements groups A–I; it does not mark any requirement complete or approve the design.
-
-
-## Verification progress — reduced search model
-
-A test-only reference harness now compares exhaustive enumeration against the pruned dynamic programme. It covers:
-- a hand-worked mixed-deadline case;
-- preservation of the current full-day run as future-relevant state;
-- 100 deterministic generated cases;
-- infeasible deadlines; and
-- incomparable outcomes under componentwise comparison.
-
-GitHub Actions passed all eleven harness checks and the complete zero-dependency suite (1,343 assertions, zero failures). The harness now includes fixed-capacity reservations, capacity/deadline monotonicity, deterministic replay, additive source-defined learning-window delay and a post-shock recovery comparison. This establishes equivalence only for the reduced model represented in the harness. It does not yet verify negotiable reservation firmness/consent, multi-cycle or resettable learning-debt state, duration uncertainty, full disruption recourse, goal semantics or the full Scheduler state. Those distinctions must be added before treating the pruning design as proven.
+These are approval, implementation and empirical-validation gates. They do not justify inventing more abstract policy layers absent a concrete counterexample.
