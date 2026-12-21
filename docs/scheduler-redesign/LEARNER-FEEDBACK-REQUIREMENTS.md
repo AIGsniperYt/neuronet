@@ -7,6 +7,8 @@ This document consolidates the learner's feedback across the Scheduler redesign 
 
 ## How this register must be used
 
+The checkboxes below identify binding learner requirements; they are not a live implementation checklist. Current design coverage, scenario evidence, empirical calibration and production status are recorded separately in the final design trace at the end of this document.
+
 Before proposing, changing or approving Scheduler logic:
 
 1. Read this register before editing algorithm or scenario documentation.
