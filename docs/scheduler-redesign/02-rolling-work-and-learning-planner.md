@@ -595,11 +595,14 @@ The menu should normally include different effort profiles where the work genuin
 
 These are menu roles, not fixed quotas. Do not manufacture one of each if the learner has no suitable candidate. Do not disguise the same task as several options just to fill the menu. A task may appear in more than one effort profile only when it has genuinely different meaningful work-piece boundaries.
 
+A choice menu is not a promise that every option can be completed today. Each option may be feasible on its own while competing with another for the same limited time. For each option, calculate whether it can coexist with the protected work and the other relevant choices. Label an option as an ordinary choice only when it leaves the protected boundaries feasible. If choosing it would displace protected work, show it as an explicit trade-off/override path and state what becomes infeasible before the learner confirms.
+
 For each option, show:
 - the concrete outcome or stopping condition;
 - estimated effort or "unknown";
 - why it belongs on today's list;
 - whether it is protected, optional or a useful choice;
+- whether it can coexist with protected work, or what it would displace;
 - what is likely to happen if it is delayed;
 - the best available alternative or the fact that alternatives are genuinely equivalent.
 
@@ -740,6 +743,9 @@ BUILD_TODAY_MENU(context):
     feasible = retain_unplaceable_actions_as_visible_but_not_startable
 
     menu = today's protected actions plus a small varied set from remaining worthwhile actions
+    for option in menu:
+        option.protected_compatibility = check_whether_choice_preserves_protected_boundaries
+        label_conflicting_options_as_explicit_override_paths
     show future_protected obligations in the full daily list with their named later opportunity
     classify menu options by genuine effort profile:
         quick_win
