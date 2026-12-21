@@ -470,6 +470,8 @@ Build the real planning envelope before comparing preferences.
 - Use only windows the learner or a trusted source has actually made available for clock-time placement.
 - Unknown availability is not free time.
 - A learner-reported amount of available minutes can support a date-level workload budget even when no clock-time window is declared; it does not authorise an invented start/end time. The learner-reported amount must already account for fixed events that cannot be mapped to a known interval.
+- If both a reported minutes amount and permitted clock windows exist for a date, use the lower of the reported amount and the usable duration of those windows after confirmed fixed events are removed. This prevents the same time from being counted twice.
+- If only windows exist, their usable duration supplies the time ceiling; if only a reported amount exists, it supplies a date-level ceiling; if neither exists, availability is unknown.
 - A date-only due item does not create a clock-time block.
 - A date-only opportunity can be recommended or allocated at day level without inventing a start time.
 - If neither a usable clock window nor a reliable date-level available-minutes amount is known, report that no defensible placement can be made; keep the work visible as unplaced.
