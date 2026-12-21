@@ -432,6 +432,8 @@ BUILD_ROLLING_ALLOCATION(snapshot, horizon, learner_context):
        test hard constraints and dependencies
        test each cumulative deadline against shared future capacity
        identify overloaded dates and incompatible reservations
+       calculate a disruption reserve from explicit policy and available evidence
+       keep the reserve separate from committed work and count it once
        if infeasible:
            preserve all obligations
            calculate known shortfall and uncertainty
@@ -535,3 +537,114 @@ These should be settled through hand-worked scenarios, historical replay and mea
 - [ ] Hand-worked multi-day scenarios show that the result is feasible and defensible.
 
 No production implementation is authorised by this document. The algorithm must first survive scenario reconstruction and be reviewed as one coherent whole.
+
+
+## 15. Reality test: early completion as protection against disruption
+
+This scenario tests a central purpose of artificial target dates: complete suitable work early so that later disruption is absorbed by genuine spare capacity rather than causing a chain of deadline failures. All numbers below are hypothetical and deliberately small enough to audit by hand.
+
+### 15.1 Starting facts
+
+Five days (Monday–Friday) each contain 120 minutes of usable discretionary work capacity. This is capacity **after** fixed events, immovable commitments and essential recovery have been removed. A 60-minute meeting on Tuesday is therefore already excluded; it must not be subtracted again. The learner has also reserved 60 minutes for a personal project on Thursday. That reservation is firm and is included in the 120-minute Thursday budget; it cannot be silently displaced.
+
+| Work or commitment | Remaining amount | Boundary / meaning |
+|---|---:|---|
+| Assignment | 120 min | External deadline Friday; learner's artificial target Wednesday (two days early) |
+| Lesson consolidation | 45 min | Useful Monday; learning source says Tuesday remains acceptable, but repeated delay would increase cost |
+| Weekly reading | 90 min | Goal by Friday; progress is compoundable |
+| Personal project | 60 min | Firm Thursday reservation |
+| Unexpected disruption | 60 min | Arrives Wednesday; removes 60 minutes of that day's capacity |
+
+Total planned work and reservation demand is 315 minutes against 600 minutes of nominal capacity. The arithmetic says the week is feasible, but the placement matters: putting the assignment late can still consume the margin that makes the week resilient.
+
+### 15.2 Allocation A — deliberately create future freedom
+
+| Day | Allocation | Used | Unallocated capacity |
+|---|---|---:|---:|
+| Monday | Assignment 60 + consolidation 45 | 105 | 15 |
+| Tuesday | Assignment 60 + reading 60 | 120 | 0 |
+| Wednesday | Reading 30 | 30 | 90 |
+| Thursday | Personal project 60 | 60 | 60 |
+| Friday | No required work | 0 | 120 |
+
+Results before disruption:
+- Assignment finishes Tuesday: one day before the artificial target and three days before the external deadline.
+- Consolidation happens on its preferred day.
+- Reading reaches its weekly target on Wednesday.
+- The firm project reservation is preserved.
+- Thursday and Friday retain substantial capacity; it is not silently converted into more mandatory work.
+
+Now apply the 60-minute Wednesday disruption. Wednesday's capacity falls from 120 to 60 minutes. The planned reading takes 30 minutes, so it still fits. The assignment is already complete, consolidation is complete, and the project reservation is untouched. The disruption consumes 60 minutes of spare capacity; it does not trigger a cascade or threaten the Friday deadline.
+
+### 15.3 Allocation B — defer the assignment because it still appears feasible
+
+| Day | Allocation | Used | Unallocated capacity |
+|---|---|---:|---:|
+| Monday | Assignment 30 + consolidation 45 | 75 | 45 |
+| Tuesday | Assignment 30 + reading 30 | 60 | 60 |
+| Wednesday | Assignment 30 + reading 30 | 60 | 60 |
+| Thursday | Assignment 30 + reading 30 + personal project 60 | 120 | 0 |
+| Friday | Assignment 30 | 30 | 90 |
+
+Without disruption, the assignment finishes Thursday: the official deadline is met, but the artificial target is missed and the Thursday plan is full.
+
+Apply the same 60-minute Wednesday disruption. The Wednesday assignment and reading pieces (60 minutes combined) are displaced. Thursday now has 180 minutes of demand if its original plan is retained, but only 120 minutes of capacity, including the firm 60-minute project reservation. The Scheduler cannot pretend all of it fits. It must either:
+- preserve the firm project and move the displaced work into Friday, leaving the assignment with no remaining deadline margin; or
+- ask whether the learner is willing to renegotiate the project reservation, showing exactly what is gained and lost.
+
+The first option can still meet Friday on the stated numbers, but it uses Friday as recovery capacity and leaves no protection against a further interruption or an underestimated task. The second option requires the learner's agreement. Neither is as robust as Allocation A.
+
+### 15.4 What the comparison proves
+
+The two plans complete the same total work and obey the same hard constraints before disruption. A simple feasibility check would accept both. The difference is the **shape of the remaining capacity**: Allocation A finishes the externally bounded assignment early and leaves later capacity uncommitted; Allocation B carries avoidable assignment demand into the busiest part of the week.
+
+Therefore, when two allocations are otherwise defensible, the Scheduler should prefer the one that:
+1. completes work with meaningful external consequences earlier when doing so does not create a greater material loss elsewhere;
+2. leaves usable capacity after the work is complete, rather than merely proving that the work fits in a disruption-free forecast;
+3. preserves that capacity as genuine optionality for interruptions, overruns, newly appearing obligations or free time;
+4. does not fill the newly created margin with additional obligations merely because the algorithm can find more work.
+
+This is not a command to front-load everything. Early work can have lower marginal value, consume a uniquely useful opportunity, displace a time-sensitive learning action, or create an unsustainable concentration of effort. The comparison must still account for those costs and protect essential recovery. The point is to recognise the future value of completing suitable work early.
+
+### 15.5 Artificial target and official deadline remain distinct
+
+The Wednesday target is a planning device. Missing it means the intended safety margin has shrunk; it does not mean the assignment is officially late. The Scheduler must report both facts, recalculate the remaining capacity and avoid repeatedly moving the target forward to make the plan look successful.
+
+Aiming roughly a week early is a useful preference where the workload and horizon permit it; at least two days early is a candidate default margin to test. Neither margin is a universal hard constraint. The target must be derived from the real external deadline and learner-configurable margin, and must never be represented as an external deadline.
+
+## 16. Operational rule: resilience is a planning outcome
+
+The Scheduler must evaluate not only whether a plan fits if everything goes as expected, but also how much disruption the plan can absorb before important outcomes become endangered.
+
+For each candidate allocation, record:
+- which important obligations are already completed;
+- remaining work and its latest safe completion opportunity;
+- uncommitted usable capacity before each deadline;
+- the disruption reserve required by the current uncertainty policy;
+- which later capacity is genuinely available for recovery;
+- which reservations or goals would need renegotiation if disruption occurs.
+
+Use these distinctions:
+- **Feasible:** the known work fits under the stated estimates and availability.
+- **Buffered:** it fits while retaining the explicitly calculated reserve.
+- **Fragile:** it fits only by consuming the reserve or relying on optimistic estimates.
+- **Infeasible:** it does not fit without a change to scope, capacity, deadline or an agreed reservation.
+
+Do not treat all unused minutes as a formal reserve. Some are learner-owned free time or discretionary commitments. A reserve is the portion the policy explicitly holds back against uncertainty; the rest remains unallocated and may become leisure, optional progress or future flexibility. Count each interval only once.
+
+The reserve must not be a fixed arbitrary percentage disguised as science. Its size is an open policy parameter to calibrate from historical overruns, missed availability and interruption patterns. Until evidence supports a numerical rule, the planner must expose the assumed reserve and show how the plan changes under plausible disruption scenarios. A plan should be tested against at least one realistic interruption, not merely checked for arithmetic fit.
+
+When comparing otherwise acceptable allocations, prefer greater **deadline resilience** where the extra early work has worthwhile marginal benefit and does not violate a stronger constraint or impose an unsustainable load. The explanation should say what future risk is reduced and what time or activity is displaced. If the alternatives trade resilience against an incomparable learner-valued goal, show the alternatives rather than inventing a universal score.
+
+## 17. Revised acceptance tests
+
+A multi-day allocation is not ready for approval unless it passes all of these:
+- It distinguishes nominal feasibility from buffered feasibility and reports when a plan is fragile.
+- It can demonstrate, with a worked disruption, which work remains safe and which work must move.
+- It gives meaningful value to early completion when that creates real future flexibility, without automatically filling the released time.
+- It does not confuse an artificial target with the external deadline.
+- It protects fixed events, firm reservations and essential recovery unless the learner explicitly renegotiates them.
+- It preserves displaced work and names the actual recovery capacity it will consume.
+- It does not claim resilience when the same spare interval has already been promised to another task or reservation.
+- It compares at least one front-loaded and one later-loaded allocation when the placement choice materially changes disruption risk.
+
