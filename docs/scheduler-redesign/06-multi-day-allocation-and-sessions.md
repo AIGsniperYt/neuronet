@@ -595,7 +595,7 @@ Apply the same 60-minute Wednesday disruption. The Wednesday assignment and read
 - preserve the firm project and move the displaced work into Friday, leaving the assignment with no remaining deadline margin; or
 - ask whether the learner is willing to renegotiate the project reservation, showing exactly what is gained and lost.
 
-The first option can still meet Friday on the stated numbers, but it uses 60 minutes of Friday as recovery capacity. A further 60-minute disruption on Friday would then endanger the work; the original target margin has disappeared. Allocation A, by contrast, has already completed the assignment and reading before that disruption. The second option requires the learner's agreement. Neither is as robust as Allocation A.
+The first option can still meet Friday on the stated numbers, but it uses 60 minutes of Friday as recovery capacity. A further 60-minute disruption on Friday would consume all of the remaining 60-minute recovery slot and leave no margin; a 90-minute disruption or a 30-minute overrun would make the Friday work infeasible. Allocation A, by contrast, has already completed the assignment and reading before that disruption. The second option requires the learner's agreement. Neither is as robust as Allocation A.
 
 ### 15.4 What the comparison proves
 
