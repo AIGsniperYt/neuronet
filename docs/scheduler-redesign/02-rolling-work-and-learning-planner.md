@@ -495,3 +495,121 @@ Do not expand this into an endless taxonomy. Resolve these decisions, test the m
 ## 16. Short instruction for future agents and the application
 
 > Help the learner start the right work, make a useful amount of progress within a clear boundary, and know honestly what remains. Never reward busyness over learning, fill time for its own sake, or confuse a timer with achievement. Keep the next action simple; keep the wider workload visible.
+
+
+## 17. Diagnose the cause before choosing the intervention
+
+A decline is an observation, not an explanation. The Scheduler must not respond to every decline by adding more study time. Different causes require different actions, and the Scheduler does not own every diagnosis.
+
+Keep the responsibility boundary clear:
+
+- **Scheduler:** notices patterns across workload, timing, follow-through and outcomes; identifies uncertainty; chooses whether to ask, adjust the plan or route the learner to another tool.
+- **Memory / Exam Questions / Topic tools:** diagnose educational errors using the actual answers, marking criteria, retrieval attempts, prerequisite relationships and learning history. They own recommendations about what to practise and how to repair understanding.
+- **Learner:** can supply context unavailable to the app, correct mistaken assumptions and identify goals or constraints.
+
+### Minimal diagnostic sequence
+
+```text
+observe a meaningful negative trend
+    |
+    v
+check whether the evidence is valid and comparable
+    |-- no / uncertain --> mark uncertainty; seek one better observation
+    |
+    v
+check for a known external change or missing priority
+    |-- yes --> update constraints / goals; replan without erasing the learning concern
+    |
+    v
+ask the relevant source tool what the learning evidence says
+    |-- insufficient practice --> protect a realistic practice opportunity
+    |-- prerequisite / understanding gap --> route to prerequisite repair
+    |-- errors persist despite practice --> inspect method, feedback and question fit
+    |-- evidence does not show a learning gap --> do not prescribe extra revision
+    |
+    v
+inspect execution and workload evidence
+    |-- repeated non-start / deferral --> reduce start friction or redefine the first piece
+    |-- repeated overruns / carried work --> reduce load or revise estimates
+    |-- poor placement / interruptions --> move the opportunity
+    |-- unknown / offline work --> ask only if the answer would change the plan
+    |
+    v
+choose the smallest intervention that addresses the supported cause
+    |
+    v
+record predicted effects, then observe whether they occur
+```
+
+This is a sequence of checks, not a forced questionnaire. Stop when there is enough evidence for a proportionate action. If several explanations remain plausible, state that uncertainty rather than inventing a diagnosis.
+
+### Cheapest useful evidence first
+
+Use existing evidence before asking the learner for more:
+
+1. Check source validity: same topic or skill, comparable question difficulty and format, stable marking criteria, enough attempts.
+2. Check learning evidence: retrieval success, marks lost and error categories, repeated misconceptions, prerequisite gaps, and whether feedback was used.
+3. Check execution evidence: whether sessions started, what work piece was attempted, progress confirmed, deferrals, interruptions and estimate error.
+4. Check workload evidence: upcoming deadlines, available opportunities, unfinished work carried forward and whether the plan exceeded realistic capacity.
+5. Ask one contextual question only when the answer could distinguish between materially different actions.
+
+Do not treat timer duration as proof of practice, a session tick as proof of learning, a missed check-in as proof of non-compliance, or one poor result as a trend.
+
+### Diagnostic patterns and proportionate responses
+
+| Observed pattern | Plausible explanation to test | First useful response |
+|---|---|---|
+| Little progress despite long elapsed time | Vague task, interruptions, start friction or unproductive method | Ask what was actually attempted; make the next piece concrete |
+| Sessions completed but comparable scores unchanged | Practice may not target the error; weak feedback or prerequisite gap | Route answer evidence to the learning tool; do not simply add time |
+| Repeated deferral but good results | Work may be less urgent than the model assumes, or timing is poor | Recheck priority and placement; do not manufacture a learning crisis |
+| Scores decline despite frequent practice | Foundational gap, poor method, changed difficulty or measurement issue | Inspect errors and comparability before increasing practice |
+| Sudden decline after a high-output period | Unsustainable workload, backlog or changed circumstances | Reduce assumed capacity cautiously; ask about context if useful |
+| Learner reports substantial offline work | App evidence is incomplete | Accept the correction provisionally, update known progress and avoid penalising missing telemetry |
+| Learner identifies another important priority | Missing goal, consequence or constraint | Incorporate the new information, preserve the unresolved concern and replan |
+
+These are hypotheses, not labels for the learner. Avoid psychological or medical inference.
+
+### Intervention quality
+
+An intervention must name the problem it is meant to solve and the outcome that would count as improvement. For example:
+
+- A smaller first step tests whether starting friction was the problem.
+- A protected practice opportunity tests whether insufficient opportunity was the problem.
+- Prerequisite repair tests whether a foundational gap was blocking progress.
+- A changed session placement tests whether timing or interruptions were the problem.
+- A lower workload tests whether overcommitment was undermining execution.
+
+Record the prediction before the intervention. Afterwards distinguish:
+- whether the intervention was carried out;
+- whether the immediate process changed;
+- whether the intended learning or workload outcome improved;
+- whether another important outcome worsened.
+
+If the intervention changes starts but not learning, it has only solved the start problem. If marks improve but the workload becomes unsustainable, it is not an unqualified success.
+
+## 18. Long-horizon judgement: do not mistake immediate disagreement for a failed decision
+
+The learner experiences the next step; the planner must evaluate the path that step creates.
+
+A recommendation should therefore be assessed over a meaningful horizon, not only by whether it feels attractive or produces an immediate reward. For consequential choices, compare plausible paths:
+
+- the likely state of learning, obligations and deadline risk if the recommendation is followed;
+- the likely state under a credible alternative;
+- the intermediate steps and assumptions connecting today's choice to those later outcomes;
+- uncertainty and the evidence that would change the forecast.
+
+A decision may impose a short-term cost to protect a more important later outcome. The system should be able to explain that trade-off and maintain its recommendation when the forecast remains stronger, even if the learner initially prefers the alternative.
+
+However, a forecast is not certainty. The learner may know an unrecorded fact; repeated disagreement may reveal a missing goal or constraint; and outcomes may falsify the model. The system should not force actions, conceal alternatives or treat its own policy as unquestionable. It should **hold its recommendation firmly, not hold the learner captive**.
+
+When a learner overrides:
+1. Preserve the original recommendation and its forecast.
+2. Record the learner's reason if provided, distinguishing a new fact from a preference or uncertain explanation.
+3. Recalculate with any confirmed new information.
+4. If the recommendation still stands, explain why and what future consequence it is protecting.
+5. Respect the learner's choice; keep the concern visible and choose the next useful opportunity.
+6. Later compare the observed path with the forecast, without claiming the unchosen path's outcome is known.
+
+Repeated overrides should trigger review of assumptions and goals, not automatic obedience and not automatic dismissal. One disagreement should not erase a well-supported long-term concern.
+
+The planner must not optimise an abstract idea of the learner's future against the learner's actual values. Long-horizon reasoning is in service of the learner's stated goals, responsibilities and welfare; where those are unclear, ask rather than silently invent them.
