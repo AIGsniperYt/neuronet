@@ -159,13 +159,13 @@ A substantive correction is underway: the earlier algorithm still forced the day
 The revised rolling-planner document now defines:
 - a complete daily list and a smaller choice menu, rather than a compulsory task queue;
 - a protected set across the planning horizon, distinguishing work that needs action today from work with a named safe later opportunity;
-- genuine effort profiles (quick win, meaningful 10–15-minute burst, deeper work, learning maintenance and scoping) without fixed quotas;
+- up to three ordinary choice options with useful effort variety (quick win, meaningful 10–15-minute burst, deeper work), alongside protected responsibilities and the complete daily list;
 - learner choice as an input to the algorithm, with a suggested start only when the evidence justifies one;
 - a contextual, deterministic anti-avoidance message policy that asks about repeated patterns without asserting motives;
 - grounded acknowledgement for meaningful improvement, without generic praise or automatic workload increases;
 - scenario-derived expected behaviour and cross-scenario invariants before implementation.
 
-This direction reuses the earlier UX/system-message workstream (PR #77), rather than inventing a separate chatbot or duplicating its message surface. The stress suite now includes BE–BN and a scenario-oracle method covering initial state, constraints, unknowns, protected set, menu, learner response, outcome/replan and message behaviour. BN specifically checks options that are individually feasible but mutually incompatible with protected work. Cross-scenario properties include capacity conservation, choice neutrality, no false diagnosis, evidence-grounded messages, source ownership, selective replanning and reproducibility.
+This direction reuses the earlier UX/system-message workstream (PR #77), rather than inventing a separate chatbot or duplicating its message surface. The stress suite now includes BE–BP and a scenario-oracle method covering initial state, constraints, unknowns, protected set, menu, learner response, outcome/replan and message behaviour. BN specifically checks options that are individually feasible but mutually incompatible with protected work. Cross-scenario properties include capacity conservation, choice neutrality, no false diagnosis, evidence-grounded messages, source ownership, selective replanning and reproducibility.
 
 The current revision is **still under contradiction review**. The next step is to check every earlier worked example and lifecycle rule against the new choice model, then present the coherent result for user criticism. Production implementation remains unauthorised until the user reviews and explicitly approves the complete design.
 ## Current design checkpoint
