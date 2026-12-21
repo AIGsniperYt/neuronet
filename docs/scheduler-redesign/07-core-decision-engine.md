@@ -256,3 +256,34 @@ Do not implement the outcome comparison as a sequence of pairwise winner-takes-a
 Instead, evaluate every candidate against the same material outcome dimensions, reject hard violations, and remove only candidates that are genuinely dominated. Preserve the non-dominated frontier. A standing preference may resolve a conflict only where its scope actually applies; otherwise present the few materially distinct alternatives. Low-stakes deterministic defaults may resolve genuinely reversible choices, not erase material conflicts.
 
 The comparison's hard-constraint and source-evidence rules may be ordered where their authority is explicit. The remaining material trade-offs must not be smuggled into an undocumented lexicographic ranking. In particular, a generic rule such as “deadline always beats learning” or “recovery always beats goals” is not supported by the scenarios.
+
+
+## 11. The planning day is the whole day
+
+The canonical time model is a chronological ledger spanning the learner's full local day, from wake to sleep—not a preselected bucket of study minutes. It must represent, where relevant:
+
+- sleep and sleep-protecting routines;
+- waking, washing, dressing and preparation;
+- meals and necessary household responsibilities;
+- travel and transitions;
+- lessons, work, appointments and other fixed commitments;
+- breaks, decompression and recovery;
+- recreation, social time and personal projects;
+- confirmed, tentative, unavailable and unknown intervals;
+- suitable windows for each kind of work.
+
+Each interval has one primary time-accounting status at a given revision. Do not count an interval both as available study capacity and as a meal, journey, reservation or recovery period. A journey may support a specific compatible activity only when the learner confirms it is suitable; it does not become general-purpose free time.
+
+The daily work budget is **derived** from the interval ledger after fixed events, essential routines, recovery, transitions, learner reservations and suitability constraints are represented. Do not start with an arbitrary “90 minutes available” assumption and leave the rest of the day invisible. Nor should the model equate all uncommitted time with work capacity. Keep these distinct:
+
+1. total chronological time;
+2. fixed and unavailable time;
+3. protected recovery and necessary routines;
+4. discretionary or learner-reserved time;
+5. candidate available intervals;
+6. intervals suitable for a particular work type;
+7. sustainable work capacity within those intervals.
+
+A day-level total is a derived diagnostic. Feasibility must be established by placing work into actual suitable intervals, respecting continuity, start/end times, transitions and focus-session constraints. Two plans with the same total work minutes can have very different feasibility because their windows are shaped differently.
+
+The Scheduler's objective is to coordinate the learner's whole day and longer-term life, not to maximise study minutes. A full-day timeline must therefore preserve meals, sleep, recovery, recreation and other endorsed activities as real parts of the plan. A disruption changes the intervals it actually affects; recalculate placement from the revised timeline rather than subtracting an amount from a daily bucket.
