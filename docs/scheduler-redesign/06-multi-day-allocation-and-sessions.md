@@ -1157,6 +1157,35 @@ If the first session was interrupted, that context must be preserved; it may not
 
 **What this proves:** the algorithm needs separate estimate histories and a context-aware repeated-observation rule. It does not yet select a numeric adaptation rate; that rate must be calibrated against historical replay rather than guessed.
 
+A candidate update rule is:
+
+```text
+UPDATE_DURATION_MODEL(work_context, learner_estimate, scheduler_prediction, actual):
+    record all three values against the same work-unit scope
+    record whether actual is manual/timer-confirmed and whether it includes
+        interruptions, breaks, waiting or a scope change
+
+    comparable = prior observations with matching task class, unit size,
+                 scope and execution conditions
+    if comparable evidence is below the calibrated minimum:
+        retain the current general prediction
+        retain the new observation as evidence
+        return
+
+    target = median(comparable actual duration per unit)
+    spread = robust dispersion of those comparable actuals
+    if the recent residual pattern is inconsistent:
+        retain the prediction and widen/mark uncertainty
+        return
+
+    move the prediction gradually toward target,
+        with a calibrated maximum adjustment per update
+    update the prediction range from observed spread
+    never overwrite the learner's own estimate
+```
+
+The median limits the influence of one unusually long session; the consistency check prevents a mixed set of results from being mistaken for a trend. The minimum evidence count, consistency threshold and maximum adjustment step are calibration parameters, not constants to invent in the design. Historical replay must select them by testing forecast error and stability on held-out comparable work.
+
 ### 22.2 Ahead-of-pace progress can be worthwhile without filling all remaining time
 
 A learner has a 300-page book goal for the month and a weekly target of 100 pages. By Wednesday, 120 pages have been read. The learner is 20 pages ahead of the weekly target trajectory and has 180 pages left for the month.
