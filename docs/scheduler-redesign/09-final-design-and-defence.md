@@ -444,14 +444,14 @@ In each case, preserve the obligation and authority boundaries, state what is kn
 | Learner requirement | Operational rule | Existing scenario/evidence | Honest status |
 |---|---|---|---|
 | A. Whole-life coordination, routine, mixed workload | Sections 2–4, 11; one ledger and one whole-horizon allocation | Reality model; Trials 11–12; current routine-evidence boundary in Stage 1 | Design specified; full production capability absent |
-| B. Trade-offs, delay, recovery, disruption | Sections 6–10; compare complete trajectories and replay ordered shocks | Trials 1–10; integrated trace in Stage 3 Sections 23–25 | Scenario-supported; personal stress-set calibration pending |
+| B. Trade-offs, delay, recovery, disruption | Sections 6–10; compare complete trajectories and replay ordered shocks | Trials 1–10 and 13; integrated trace in Stage 3 Sections 23–25 | Scenario-supported; personal stress-set calibration pending |
 | C. Estimates and adaptation | Sections 5 and 13; separate four time quantities and update from repeated comparable evidence | Trial 7; repeated-observation/adaptation case in Stage 3 | Rule specified; update thresholds/rates require chronological calibration |
 | D. Deadlines, artificial targets, pace, early progress | Section 6; external deadline distinct from learner target; assess future pace and marginal benefit | Trials 1, 8 and 12; Stage 3 target/ahead-of-pace cases | Scenario-supported; learner target is a preference, not a hard deadline |
 | E. Rest, recovery, productivity | Sections 4, 9 and 10; recovery hard, sustainable limits evidence-based, no forced filling | Trial 10; Stage 3 temporary/repeated sacrifice cases | Design specified; personal capacity calibration pending |
 | F. Reservations and negotiation | Section 7; firmness separate from value; explicit consent for firm move | Trial 6; Stage 3 soft/firm/rejected negotiation cases | Scenario-supported |
 | G. Allocation, sessions, breaks, parallel work | Sections 2, 5, 11; allocate first, place sessions second | Trial 11; Stage 3 session/parallel cases; end-to-end trace | Design specified; current production placement remains narrower |
 | H. Evidence, explanation, evaluation | Sections 12–13; provenance, replay, no future leakage, baseline comparison | Existing decision-trace audit; Stage 3 replay contract; reduced search harness | Contract specified; full historical replay not yet implemented |
-| I. Scenario-first, explainable method | This contract plus worked trials; no arbitrary universal score; explicit boundaries | Trials 1–12 and baseline comparisons in Stage 3 | Design package consolidated; learner review/approval remains |
+| I. Scenario-first, explainable method | This contract plus worked trials; no arbitrary universal score; explicit boundaries | Trials 1–13 and baseline comparisons in Stage 3 | Design package consolidated; learner review/approval remains |
 
 ## 16. Defence: why these choices are justified
 
