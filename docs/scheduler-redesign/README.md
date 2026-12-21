@@ -169,19 +169,21 @@ This direction reuses the earlier UX/system-message workstream (PR #77), rather 
 
 Stage 1 proposal: [What the Scheduler plans](./01-what-the-scheduler-plans.md).
 
-Stage 2–5 working proposal: [The rolling work-and-learning planner](./02-rolling-work-and-learning-planner.md). This proposes the end-to-end behavioural algorithm, bounded sessions, cross-workload prioritisation, timer use and cautious adaptation. It remains unapproved and must be tested against realistic scenarios.
+Stage 2–5 working proposal: [The rolling work-and-learning planner](./02-rolling-work-and-learning-planner.md). This proposes the end-to-end behavioural algorithm, protected daily responsibilities, a learner-choice menu, bounded work options, timer use, contextual interventions and cautious adaptation. It remains unapproved and must be tested against realistic scenarios.
 
 The current proposal is intentionally practical:
-- plan bounded work sessions against actual outstanding work;
-- distinguish the underlying obligation, the next piece of work, the session and an optional recurring routine;
+- prepare a complete daily list and a smaller varied choice set against actual outstanding work;
+- protect real deadlines and learning-risk boundaries without imposing a total order on ordinary feasible work;
+- distinguish the underlying obligation, a meaningful work option, the learner-selected session and an optional recurring routine;
 - allow a learner-managed recurring Todo as a valid routine, without mistaking it for whole-workload planning;
 - make the Timer available across work types where useful, while keeping timing optional and elapsed time distinct from effort/completion;
-- prioritise a useful daily choice set over elaborate abstractions.
+- prioritise a useful daily choice set over elaborate abstractions;
+- use deterministic, contextual system messages to question repeated avoidance-shaped patterns and acknowledge genuine progress without pretending to know motives.
 
-This remains unapproved implementation scope. The canonical sequence now specifies the proposed priority comparison, cumulative feasibility check, effort/capacity envelope, allocation, lifecycle and explanation contract. These rules still need contradiction testing and user review; they are not production behaviour.
+This remains unapproved implementation scope. The canonical sequence now specifies the protected-set decision, cumulative feasibility check, daily choice menu, learner-choice handling, effort/capacity envelope, lifecycle, contextual message contract and explanation contract. These rules still need contradiction testing and user review; they are not production behaviour.
 
 
-Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This now includes a hand-worked school week with cumulative deadline checks, interruption replanning, learner-reserved rest time, repeated Biology deferral and a boom/bust adaptation test. It also stress-tests learner/model disagreement, contextual questions at relevant Scheduler review moments, forecast calibration and policy regressions. It remains design work, not implementation approval.
+Stage 6 stress test: [Stress-testing and simplifying the planner](./03-stress-tests-and-simplification.md). This includes a hand-worked school week with cumulative deadline checks, interruption replanning, learner-reserved rest time, repeated deferral and boom/bust adaptation. It now also tests daily choice menus, quick-win bias, 10–15-minute bursts, intentional light days, uncertain motives, grounded acknowledgement and learner-selected effort preferences. It remains design work, not implementation approval.
 
 
 ### New design checkpoint — diagnosis and long-horizon judgement
