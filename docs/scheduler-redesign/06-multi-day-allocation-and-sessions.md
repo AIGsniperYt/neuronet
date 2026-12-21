@@ -614,6 +614,8 @@ Therefore, when two allocations are otherwise defensible, the Scheduler should p
 
 This is not a command to front-load everything. Early work can have lower marginal value, consume a uniquely useful opportunity, displace a time-sensitive learning action, or create an unsustainable concentration of effort. The comparison must still account for those costs and protect essential recovery. The point is to recognise the future value of completing suitable work early.
 
+**Limit of this test:** it establishes the advantage under the stated Wednesday disruption and the stated sustainability assumption. It does not prove that the same allocation is best under every disruption pattern, uncertain task estimate or change in learner capacity. The wider scenario suite must also test early-week interruptions, overruns and multiple disruptions. The Scheduler should report the tested resilience envelope, not describe a plan as disruption-proof.
+
 ### 15.5 Artificial target and official deadline remain distinct
 
 The Wednesday target is a planning device. Missing it means the intended safety margin has shrunk; it does not mean the assignment is officially late. The Scheduler must report both facts, recalculate the remaining capacity and avoid repeatedly moving the target forward to make the plan look successful.
