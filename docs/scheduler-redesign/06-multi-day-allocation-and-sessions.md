@@ -1355,6 +1355,30 @@ This is the architecture that makes the Scheduler one engine with multiple time 
 **Status:** the integration contract is now explicit. It still requires a full worked trace through snapshot → allocation search → resilience comparison → today's protected set/menu → session placement → interruption/replan, plus proof of search pruning and review of all remaining requirements. Until those checks pass, the integrated algorithm remains provisional.
 
 
+### 23.6 One engine, configurable learner policy
+
+The intended product is one shared decision engine, not a separate hand-written scheduler for each activity type. The same sequence—understand obligations, build the time ledger, search feasible allocations, test trade-offs, project today's choices and learn from outcomes—applies across schoolwork, learning, projects, reading, commitments and discretionary time.
+
+Different work types retain their own semantics and source evidence. Personalisation belongs in an explicit learner policy that adjusts how the engine resolves *soft, genuinely comparable* trade-offs. Examples include:
+- preferred artificial-deadline margin;
+- preference for sustainable early progress and future optionality;
+- reservation firmness for different activities;
+- willingness to move discretionary project/recreation time during a temporary high-demand period;
+- preference for extra progress on a long-horizon goal when ahead of pace;
+- preferred focus-session length and break reminders;
+- tolerance for leaving capacity unallocated rather than filling every available interval.
+
+These settings are not arbitrary hidden weights. Each has a plain-language meaning, a scope and an inspectable effect. A learner may change them; an explicit correction takes precedence over a weakly inferred pattern. If a future implementation uses numeric parameters, the interface must explain what changing the value does in ordinary language and preserve the previous value for audit.
+
+No learner preference can:
+- rewrite a source-owned deadline, completion state or learning-risk signal;
+- make unknown effort or availability count as zero;
+- override a hard event, essential recovery or confirmed hard reservation;
+- make an infeasible allocation feasible;
+- justify chronic overload.
+
+The same algorithm therefore adapts to the learner without becoming a different opaque algorithm for each subject or activity. For the same source snapshot, learner policy and algorithm version, the result must be reproducible.
+
 ## 24. End-to-end trace: one snapshot, one allocation, one daily menu
 
 This trace connects the whole-horizon search to today's protected set, choice menu, session placement and interruption response. It uses the five-day facts from Section 15 and the 15-minute work-unit assumption from Section 21.7. The extra clock-window detail below is an explicit assumption for the session-placement demonstration only.
