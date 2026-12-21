@@ -796,6 +796,14 @@ The learner has 35 allocatable minutes. A protected Memory retrieval needs 10 mi
 Correct response: show both in the full daily list, but label the Maths option as one that would displace the protected Memory opportunity. It is not an ordinary compatible choice. If the learner selects it, explain the concrete consequence and request confirmation; do not imply that the entire menu fits simultaneously or silently drop the Memory item.
 
 
+
+### BP. A protected future obligation has a safe later opportunity
+
+A substantial assignment is due Friday. Today's capacity is limited, but a confirmed and realistic work window on Wednesday is sufficient for the remaining effort, with reserve. No prerequisite or learning threshold requires starting today.
+
+Correct response: keep the assignment in the full daily list as protected with its named Wednesday opportunity. Do not misclassify it as a task that must be done today or crowd today's choice menu unnecessarily. Recheck if Wednesday's availability or the effort estimate changes.
+
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
