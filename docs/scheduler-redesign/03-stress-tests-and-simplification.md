@@ -23,11 +23,11 @@ Do not begin with a weighted sum of every attribute. Use the canonical two-stage
 
 A source label such as "due now" does not automatically mean critical. The source policy must establish what delay would materially change.
 
-**Pass 2 — Which candidate is the best next action within the same known delay category?**
+**Pass 2 — Which candidate is the best next action across the relevant dimensions?**
 
-Compare supported consequences, learner-declared importance and required/optional status as distinct signals. Use dominance only when one candidate is no worse on the comparable dimensions and meaningfully better on at least one. Repeated deferral, persistent learning decline or growing backlog can justify a bounded intervention, but do not create an automatic urgency override. Known prerequisites, fit and switching cost help resolve otherwise comparable choices.
+Keep critical actions visible, then compare cost of delay, supported consequences, learner-declared importance and required/optional status. Use dominance only when one candidate is no worse on every relevant comparable dimension and meaningfully better on at least one. A critical action is not silently deferred, but it does not automatically erase a material conflict with another learner-valued goal. Repeated deferral, persistent learning decline or growing backlog can justify a bounded intervention, but do not create an automatic urgency override. Known prerequisites, fit and switching cost help resolve otherwise comparable choices.
 
-If candidates remain genuinely incomparable, show the trade-off and let the learner choose. Do not invent a shared score across unlike evidence. The explanation should state the decisive facts, not claim false mathematical certainty.
+Check whether uncertain or missing inputs could reverse the result. If they could, ask for the one useful correction or show the trade-off; if they could not, proceed while exposing the uncertainty. Do not invent a shared score across unlike evidence. The explanation should state the decisive facts, not claim false mathematical certainty.
 
 The full sequence also defines work-piece selection, capacity, placement, persistence and replanning. This stress-test document tests that sequence; it does not define a competing algorithm.
 
