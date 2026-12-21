@@ -622,6 +622,24 @@ The UI displays a factor contribution of +0.35 and labels it "high priority" wit
 
 Correct response: do not present a bare number as intuitive evidence. Explain its role and scale only if defined by the policy; otherwise show the qualitative effect and retain the raw value in the detailed trace.
 
+### AU. A source correction affects only one decision
+
+The learner corrects the due date of one Todo task. Other learning evidence, commitments and availability are unchanged.
+
+Correct response: identify the decisions that depended on that due date and reconsider those plus any downstream placements they materially affect. Preserve unrelated decisions and reservations. The new revision must show what changed and why.
+
+### AV. A material change arrives during an active session
+
+The learner has started a Biology session. A new deadline or corrected source fact makes another task more urgent.
+
+Correct response: do not silently replace or rewrite the active session. Preserve the learner's current work and evidence, explain the new conflict, and offer a clear next decision at a safe boundary (for example, finish, pause or stop and replan). A genuinely impossible or unsafe placement should be flagged, not hidden.
+
+### AW. A multi-session plan only partly persists
+
+A plan revision is saved, but one of its proposed Learning Sessions fails to save.
+
+Correct response: distinguish planned from actually persisted work. Show exactly which sessions exist and which failed; do not label the incomplete plan ready or allow the learner to start unsaved sessions. A retry must not duplicate already persisted sessions or obligations.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
