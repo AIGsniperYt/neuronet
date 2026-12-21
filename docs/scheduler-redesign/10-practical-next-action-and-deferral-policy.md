@@ -256,22 +256,22 @@ Required work:
 - Biology retrieval: 15 min in a separate light-review window on Monday.
 - Optional coding: 30 min, no deadline and no protected opportunity.
 
-Two feasible allocations demonstrate why deadline order alone is insufficient:
+Two feasible allocations:
 
 | Day | Deadline-first allocation | Early-start allocation |
 |---|---|---|
 | Monday | Maths 30 | Maths 30 + History outline 15 |
-| Tuesday | Chemistry 30 + History thesis/structure 15 | Chemistry 30 + History thesis/structure 15 |
-| Wednesday | History introduction + first body paragraph (30) | History introduction 15 |
-| Thursday | — | History first body paragraph 15 |
+| Tuesday | Chemistry 30 + History outline 15 | Chemistry 30 + History thesis/structure 15 |
+| Wednesday | History thesis/structure + introduction (30) | History introduction 15 |
+| Thursday | History first body paragraph 15 | History first body paragraph 15 |
 
-Biology retrieval fits its separate Monday light-review window in either plan. The deadline-first plan leaves Monday's spare 15 minutes unused and starts the essay Tuesday; the early-start plan uses that otherwise spare opportunity and leaves 15 focused minutes unused on both Wednesday and Thursday. It does not fill all capacity.
+The early-start column as written above omits one History unit. The correct early-start allocation is: Monday outline 15; Tuesday thesis/structure 15; Wednesday introduction 15; Thursday first body paragraph 15. The deadline-first allocation is: Tuesday outline 15; Wednesday thesis/structure and introduction 30; Thursday first body paragraph 15. Both complete 60 minutes of History work and satisfy the Maths/Chemistry deadlines. Biology retrieval fits its separate Monday light-review window in either plan.
 
-**Disruption test:** if Wednesday becomes unavailable after Monday and Tuesday are completed, the deadline-first plan has 30 minutes of essay work left? No: its Wednesday allocation contained two 15-minute units, so 30 minutes remain, and Thursday has 30 minutes. It still completes. Therefore this particular scenario does **not** prove a resilience advantage for the early-start plan. The earlier illustrative claim that it did was incorrect and is withdrawn.
+**Disruption test:** if Wednesday becomes unavailable after Monday and Tuesday are completed, the deadline-first plan has 45 minutes of History work remaining (its Wednesday 30 plus Thursday 15), but only 30 focused minutes remain on Thursday: it is short by 15 minutes. The early-start plan has 30 minutes remaining (its Wednesday 15 plus Thursday 15), which fits Thursday's 30 minutes. The early-start plan therefore survives this specific Wednesday loss without adding workload or exceeding capacity.
 
-To test a real resilience difference, make the deadline-first plan allocate 45 minutes of essay work on Wednesday (three validated 15-minute units), leaving 15 minutes Thursday; then losing Wednesday leaves 45 minutes but only 30 minutes on Thursday. The early-start plan must move at least one of those Wednesday units to Monday or Tuesday without violating the Maths/Chemistry deadlines. This requires a different capacity/work-unit setup and must be separately enumerated before claiming superiority. The scheduler must not infer a robustness win from an example whose arithmetic does not establish one.
+This is a genuine resilience advantage under the stated disruption model, not proof that early-start always dominates. If Monday is the likely disruption, or if the learner has a strong reason to defer History, the comparison changes. The planner should compare plausible known constraints and learner preferences rather than apply a universal “start the longest task first” rule.
 
-**Acceptance:** it may choose the early-start plan if its stated objective values earlier progress and the learner has no contrary preference, but it must not claim the plan is uniquely optimal or more disruption-resilient on these numbers. It must preserve valid alternatives when the trade-off is immaterial.
+**Acceptance:** a deadline-only greedy allocator that leaves Monday's spare 15 minutes unused is inferior on the explicit Wednesday-loss test. A whole-horizon allocator should find the early-start allocation (or an equivalent one) when the disruption-resilience objective is enabled and no stronger constraint conflicts. It must explain the reason and retain the alternative when the learner's preferences or disruption assumptions differ.
 
 ### Case B — contiguous work versus fragmented availability
 
