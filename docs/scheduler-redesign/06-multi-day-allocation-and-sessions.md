@@ -1029,3 +1029,89 @@ This search model is now specific enough to test, but it is not yet approved. It
 - evidence-based limits for disruption scenarios and search effort.
 
 Do not move to production code until these checks and the remaining requirement groups are complete.
+
+
+## 22. Remaining learner-feedback reality checks
+
+The resilience and baseline cases do not by themselves validate estimate adaptation, ahead-of-pace progress, sustainable sacrifice or reservation negotiation. These cases isolate those behaviours so they cannot be lost inside the main five-day example.
+
+### 22.1 One unusual duration must not rewrite the estimate
+
+A learner and Scheduler are planning three comparable Chemistry work pieces.
+
+| Observation | Learner estimate | Scheduler prediction before session | Confirmed actual duration |
+|---|---:|---:|---:|
+| Piece 1 | 35 min | 30 min | 45 min |
+| Piece 2 | 35 min | 30 min | 31 min |
+| Piece 3 | 35 min | 30 min | 32 min |
+
+The 45-minute first result is valid actual-duration evidence, but it is not enough on its own to replace the general prediction. The later comparable results cluster near 31–32 minutes. The Scheduler should retain all observations, distinguish the learner's estimate from its own prediction, and update gradually from the repeated pattern rather than either jumping to 45 or ignoring the evidence.
+
+If the first session was interrupted, that context must be preserved; it may not be comparable to uninterrupted sessions. A manual report of actual duration is accepted just like a timer-confirmed report, with its precision and confidence recorded. The preferred focus length (for example, 25 minutes) remains a separate setting: it may divide a 60-minute task into sessions, but it does not mean the task only requires 25 minutes.
+
+**What this proves:** the algorithm needs separate estimate histories and a context-aware repeated-observation rule. It does not yet select a numeric adaptation rate; that rate must be calibrated against historical replay rather than guessed.
+
+### 22.2 Ahead-of-pace progress can be worthwhile without filling all remaining time
+
+A learner has a 300-page book goal for the month and a weekly target of 100 pages. By Wednesday, 120 pages have been read. The learner is 20 pages ahead of the weekly target trajectory and has 180 pages left for the month.
+
+On Thursday, 90 minutes of supported work capacity remain. A 45-minute homework obligation is due Friday. A further 30 pages of reading are expected to take 30 minutes based on comparable evidence.
+
+A defensible allocation is:
+- 45 minutes of homework, protecting the external deadline;
+- 30 minutes of additional reading, advancing the larger month-long goal;
+- 15 minutes left unallocated.
+
+The Scheduler should not stop reading merely because the weekly target has been met: the additional pages have a real downstream benefit and fit without displacing the homework. But it should not invent another 15-minute task simply to fill the remaining capacity. If the learner reports fatigue or the reading quality is falling, the marginal benefit changes and the extra reading can be omitted.
+
+This is a conditional stretch allocation, not a new daily quota. The Scheduler should compare the marginal value of extra progress with what the time would otherwise be used for, then preserve the option to stop.
+
+### 22.3 Temporary discretionary sacrifice versus a repeated pattern
+
+Assume a week has 450 minutes of supported weekday work capacity after fixed commitments, breaks and essential recovery. A new assessment creates 435 minutes of schoolwork demand. The learner also has a 60-minute firm personal-project reservation on Thursday. Saturday has a confirmed 60-minute window that could hold the project instead.
+
+Keeping the project on Thursday leaves only 390 weekday minutes for schoolwork, a 45-minute shortfall. A specific negotiated alternative is:
+- move the 60-minute project reservation from Thursday to Saturday;
+- use the released Thursday time for the 45-minute schoolwork shortfall;
+- retain 15 minutes of weekday capacity unallocated;
+- preserve sleep and essential recovery throughout.
+
+For a one-off demanding week, this is a reasonable proposal if the learner accepts it. It is not a universal instruction to sacrifice personal projects whenever schoolwork exists.
+
+If the same arrangement is proposed repeatedly over several weeks, the Scheduler must reassess the pattern. Rising backlog, repeated overruns, deteriorating learning outcomes or falling follow-through are evidence that the current workload may not be sustainable. The response is not to keep moving the project and consuming every remaining margin. Reconsider the workload, scope, target, commitments and recovery. Do not diagnose a health condition; use observable planning outcomes and preserve essential recovery as a hard boundary.
+
+### 22.4 A rejected reservation must not become a recurring negotiation loop
+
+In the preceding case, suppose the learner says: "Keep Thursday's project time. Do not suggest moving it again."
+
+The Scheduler records that decision and recalculates with the Thursday reservation preserved. It should then show the 45-minute shortfall and the remaining alternatives: reduce or defer lower-consequence work, seek a legitimate deadline/scope change, or report that the current plan is infeasible. It must not keep presenting the same Saturday move as if the learner had not answered.
+
+If genuinely new material evidence later changes the trade-off—for example, a newly confirmed high-consequence deadline with no other feasible capacity—the Scheduler may explain that the situation has changed and ask whether the learner wants to reconsider. It must identify the new fact and the changed arithmetic. It must not disguise the same old argument as new evidence.
+
+### 22.5 Allocation first, sessions second
+
+Suppose the allocation decision gives an assignment 90 minutes of work on Monday. The learner's preferred focus length is 20–25 minutes. If the task can be divided into meaningful pieces and the availability supports it, the session layer could construct:
+
+| Session | Work duration |
+|---|---:|
+| 1 | 25 min |
+| 2 | 25 min |
+| 3 | 20 min |
+| 4 | 20 min |
+| **Total allocated work** | **90 min** |
+
+Three 5-minute breaks add 15 minutes of clock time, so the placement requires 105 minutes before any extra transition allowance. If only 95 minutes are available, this exact construction does not fit; the Scheduler must alter the session pattern, move some work to another day or report the placement shortfall. It must not pretend breaks are free.
+
+If the assignment requires a genuinely continuous 60-minute block, the four-session split is invalid even though the total work duration is correct. The session constructor must respect continuity and natural stopping points. The current whole-session placement code can check whether proposed sessions fit, but it does not itself derive these work allocations or split an underlying task into meaningful pieces.
+
+### 22.6 Consequences for the algorithm
+
+These cases add concrete rules:
+
+1. Duration calibration must use repeated comparable outcomes, preserve learner and Scheduler estimates separately, and treat one unusual result as weak evidence.
+2. Ahead-of-pace progress is a candidate for optional stretch work when it advances a learner-endorsed longer goal and has worthwhile marginal benefit; it is not a command to fill spare time.
+3. Discretionary reservations may be negotiated during a temporary high-demand period, but essential recovery is not a source of capacity and repeated sacrifice must trigger a workload review.
+4. A clear rejection ends the same negotiation. Only materially new evidence can reopen it, and the changed trade-off must be explained.
+5. Allocation duration and focus-session duration are different quantities; breaks and continuity must be included when testing actual placement.
+
+The numeric estimate-adaptation rate, evidence threshold for sustainable capacity changes and marginal-value model remain open. The examples establish required behaviour, not calibrated constants.
