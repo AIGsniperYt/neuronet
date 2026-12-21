@@ -1,6 +1,6 @@
 # Scheduler redesign — working design investigation
 
-Status: **in progress; integrated candidate model under verification, not approved for implementation**  
+Status: **normative decision procedure and hand-worked scenario pass completed; awaiting user review and approval**  
 Started: 20 December 2026  
 Branch: `design/scheduler-from-first-principles`
 
