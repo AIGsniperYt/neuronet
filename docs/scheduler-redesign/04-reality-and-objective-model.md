@@ -381,6 +381,27 @@ This reality model does not yet decide:
 
 Those questions depend on the objects and relationships defined here. They belong in the next stages; adding arbitrary priority weights now would reverse the correct order of design.
 
+
+
+## 12. Reality-model checks
+
+These checks validate that the model can describe the situation without deciding the eventual priority winner. They are deliberately about representation and time accounting.
+
+| Situation | What the model must represent correctly | What it must not assume |
+|---|---|---|
+| Weekly meeting at a fixed time | A recurrence rule produces separate fixed occurrences; each occurrence blocks its real interval. | That a missed meeting can be moved to another day or that the recurrence itself was cancelled. |
+| Flexible evening reading intention | A routine or goal creates a flexible opportunity/allocation, not an immovable event. | That missing one evening means the goal has failed. |
+| Lesson consolidation moved to tomorrow | Today's learning opportunity, the source-defined consequence of delay, and tomorrow's possible recovery opportunity remain distinct. | That all consolidation is mandatory today or that every delay is cost-free. |
+| Reading target completed ahead of pace | Progress is recorded against the long-horizon goal; future allocations can be reconsidered. | That the learner must stop making progress when a daily quota is met. |
+| Homework competes with a personal-project reservation | The homework obligation and project goal remain separate; the reservation's firmness is visible and can be negotiated. | That the project is either automatically sacred or automatically disposable. |
+| Task finishes faster than predicted | Actual duration and remaining obligation are updated; the released interval becomes available for replanning. | That the spare time must be filled or that the original estimate was necessarily poor based on one observation. |
+| Two-hour allocation split into four sessions | The allocation totals two hours; four focus sessions and their breaks occupy the actual clock intervals. | That the two-hour allocation itself is one continuous session or that breaks are free time. |
+| Assignment has no reliable effort estimate | The obligation remains visible with unknown effort and may need a scoping activity. | That unknown effort is zero or that the task can safely be deferred. |
+| Learner target is a week before official deadline | Both dates are stored with different meanings; missing the target triggers reassessment. | That the official deadline has been missed when only the learner target has passed. |
+| Declared availability overlaps a fixed event | The time intervals are reconciled so the event is not also counted as usable availability. | That the same minutes can be allocated to both. |
+
+A later scenario suite must add numerical workloads and compare competing choices. That belongs to the allocation and trade-off stages; this table only checks that the world being modelled is not distorted before those decisions begin.
+
 ## 11. Stage 1 exit conditions
 
 This stage is ready to move forward when the model can represent, without conflation:
