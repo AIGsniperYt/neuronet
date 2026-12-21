@@ -44,7 +44,7 @@ Available time: 20 minutes.
 
 **Bad behaviour:** schedule Biology automatically because it has a known duration, while hiding Chemistry because it cannot be estimated.
 
-**Required behaviour:** show both. Biology is a plausible 15-minute session, but Chemistry is an unresolved deadline risk. The planner should not claim the remaining five minutes are enough for Chemistry. It can recommend a short scoping session for Chemistry if its size could change what must be done tonight, or let the learner choose Biology while clearly warning that Chemistry remains unestimated.
+**Required behaviour:** today's list includes both. Offer Biology as a 15-minute work option and a short Chemistry scoping option if its size could change what must be done tonight. Explain that Chemistry remains an unresolved deadline risk; let the learner choose between feasible options without implying the unknown task is safe or that Biology must be first.
 
 **Lesson:** known effort must not make unknown work disappear. Uncertainty sometimes deserves an information-gathering action before a normal work session.
 
@@ -58,7 +58,7 @@ Available time: 40 minutes.
 
 **Bad behaviour:** choose only by nearest due date, or always choose the longest/highest-importance task.
 
-**Required behaviour:** the form is a quick, consequential obligation and can be cleared cheaply. It is reasonable to do it first, then use the remaining opportunity for the time-sensitive learning or assessment preparation. The planner should not let the two-minute task consume the whole session or repeatedly displace the larger assessment.
+**Required behaviour:** include the form as a quick win because it is consequential and cheap to clear. Also offer a meaningful Biology preparation option and the relevant Memory action if it is due. Suggest the form as a low-friction start, but do not force the sequence; make sure the larger assessment preparation remains visible rather than being displaced by a stream of tiny tasks.
 
 **Lesson:** consequence, effort and opportunity matter together. A tiny urgent task can be cleared without allowing a stream of tiny tasks to monopolise the day.
 
@@ -68,7 +68,7 @@ The essay needs planning, research and drafting. Total remaining effort is uncer
 
 **Bad behaviour:** schedule "write essay — 60 minutes" and imply that the assignment is handled.
 
-**Required behaviour:** select a meaningful first piece, such as plan the argument or draft one section, with a bounded session. If the assignment is unclear, the first session may be scoping. At the end, update what was achieved and what remains. The planner should consider future available windows before Friday and identify early if the essay is at risk.
+**Required behaviour:** offer a bounded first piece (argument plan, one section or scoping) as a choice with its effort uncertainty visible. If the assignment is unclear, offer scoping. Consider future windows before Friday and protect a realistic opportunity if the essay is at risk.
 
 **Lesson:** schedule the next useful piece, but judge deadline risk against the whole remaining obligation.
 
@@ -81,7 +81,7 @@ Available time: 20 minutes.
 
 **Bad behaviour:** homework always wins because it has a calendar deadline, or Memory always wins because its due flag is set.
 
-**Required behaviour:** the two domains provide different kinds of time pressure. If the homework can comfortably fit later and the review is genuinely time-sensitive, Memory can win this session. The explanation should state that the homework remains planned for a later opportunity.
+**Required behaviour:** Memory belongs in the protected set if its source policy establishes that this opportunity matters. Keep the homework on today's list or a named later opportunity according to its deadline. The learner may choose another action only if doing so does not silently consume the remaining Memory opportunity; explain the trade-off when it would.
 
 **Lesson:** learning urgency must enter the same planning decision as deadlines, but it must be based on domain evidence, not a generic "revision priority" bonus.
 
@@ -91,7 +91,7 @@ Several small, low-consequence tasks are available. A difficult but important to
 
 **Bad behaviour:** keep recommending easy tasks because they fit neatly into 20-minute blocks.
 
-**Required behaviour:** repeated deferral becomes visible. The planner should surface the neglected work and offer a small, concrete starting piece. If the learner keeps choosing otherwise, respect the choice but make the consequence and risk visible. Do not secretly override the learner.
+**Required behaviour:** repeated deferral becomes visible and may justify a direct contextual callout. Offer a small, concrete starting piece alongside other worthwhile choices. Ask whether this is deliberate prioritisation, low energy, another priority or difficulty starting; do not assert a motive. If the learner chooses otherwise, respect the choice while keeping any protected consequence visible.
 
 **Lesson:** fit is a tie-breaker, not the main objective. A task must not become low priority merely because it is difficult.
 
@@ -101,9 +101,9 @@ Available time: one hour. Work includes three different subjects.
 
 **Bad behaviour:** always split into three blocks because 20 minutes is the default, or always use one hour because it avoids transitions.
 
-**Required behaviour:** offer bounded blocks, but account for switching cost and continuity. Three short blocks are sensible when they create clear starts and useful reassessment points. A longer block may be better for an essay paragraph, complex derivation or sustained problem. The learner can choose.
+**Required behaviour:** offer genuine effort profiles: quick win, meaningful 10–15-minute burst, and longer continuity-sensitive work where the task and available window support them. Account for switching cost. The learner chooses the profile; do not impose three blocks or one long block by default.
 
-**Lesson:** 20 minutes is a default boundary to test, not a universal concentration constant. Do not build a complicated attention model without evidence.
+**Lesson:** 10–15 minutes is a useful short-burst option, not a universal concentration constant. Do not build a complicated attention model without evidence.
 
 ### Scenario G — A recurring "Homework focus — 20 minutes" Todo
 
