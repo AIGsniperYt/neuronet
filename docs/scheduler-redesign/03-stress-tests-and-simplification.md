@@ -661,6 +661,13 @@ A Topic revision event is saved, but the related Learning Session completion wri
 
 Correct response: give the learner action a stable idempotency key. On retry, reconcile the already-committed source event and finish the remaining write without duplicating it. Test the failure point between writes and verify that repeated retries leave exactly one source event and one completed session outcome.
 
+
+### BC. Two devices create competing revisions for the same plan series
+
+The learner creates a plan on two devices while offline. Both devices allocate the same next revision number for the same planning series, then sync.
+
+Correct response: preserve both immutable revisions, identify the conflict and reconcile from their actual contents and source evidence. Do not overwrite either plan or silently renumber one in a way that rewrites its history. The learner must be able to see which revision each device produced and which one is current after reconciliation.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
