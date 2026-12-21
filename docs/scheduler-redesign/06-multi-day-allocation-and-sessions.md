@@ -47,60 +47,64 @@ The horizon should therefore be **rolling and purpose-dependent**:
 
 ## 3. Construct the available-time ledger
 
-Start from the learner's dated time intervals.
+Build one coherent account of the learner's time, but do not confuse a complete model with minute-by-minute micromanagement. The ledger exists to establish realistic opportunities and constraints for allocation—not to schedule every transition in the learner's life.
+
+Use the coarsest representation that preserves a material scheduling consequence:
+
+- **Large fixed blocks** for lessons, school, work, sleep, recurring commitments and other periods in which ordinary Scheduler work is not appropriate. A school day can be one unavailable block, or a few blocks if a known gap genuinely matters. The Scheduler does not need separate entries for every lesson change, corridor walk or five-minute transition unless that detail changes a real placement decision.
+- **Active planning windows** for periods when the learner can realistically choose to do work. These are the main units for capacity and placement.
+- **Protected personal time and recovery** where the learner's preferences, routine or essential needs make it material to the plan.
+- **Unknown periods** where availability is not established. Do not quietly treat them as free capacity.
+- **Flexible background commitments** represented at the level needed to constrain or remind, without promoting every ordinary to-do into a focus-session allocation problem.
 
 For each planning day:
 
-1. Load the learner's time zone and local date.
-2. Generate dated occurrences from recurring fixed commitments.
-3. Add one-off fixed events and unavailable intervals.
-4. Add confirmed and tentative availability windows.
-5. Reconcile overlaps and resolve time-zone transitions.
-6. Subtract fixed events and unavailable periods from availability.
-7. Subtract existing hard allocations and active reservations.
-8. retain the remaining intervals as candidate time windows.
-9. Keep unknown time outside the available-time total.
+1. Load the learner's local date and time zone.
+2. Generate only the recurring occurrences needed to identify meaningful unavailable blocks, commitments and planning windows.
+3. Reconcile overlaps without splitting time into unnecessary fragments.
+4. Identify confirmed, tentative and unknown active windows.
+5. Protect essential recovery and learner-reserved time.
+6. Calculate candidate work windows and their suitability.
+7. Retain the source and confidence of inferred routine boundaries.
 
-Each resulting interval must have one clear status. A minute cannot simultaneously be fixed-event time, available time and allocated work time.
+A minute must never be double-counted, but this does not require every minute to become a separate record. Adjacent intervals with the same practical status should remain one interval. Split an interval only when a real boundary changes what the Scheduler may or should do.
 
 For a day (d):
 
 ```
-gross_declared_window(d) = union of confirmed availability windows
+active_windows(d) = meaningful learner-available intervals
+                    after material fixed blocks and protections
 
-usable_intervals(d) =
-    gross_declared_window(d)
-    minus fixed events
-    minus unavailable periods
-    minus existing hard reservations
+candidate_capacity(d) = sustainable work capacity within
+                         active_windows(d), by work type
 
-clock_time_capacity(d) =
-    total duration of usable_intervals(d)
+unknown_time(d) = time whose availability is not established
 ```
 
-This is a clock-time bound, not yet a productive-work estimate.
+Do not add unknown time to candidate capacity. Do not assume that a full day of school contains useful work opportunities simply because the timetable has small gaps. Conversely, do not assume that every minute outside school is available or sustainable work capacity.
 
 ### 3.1 Continuity and suitability
 
-Do not collapse all windows into one daily total before checking the activity.
-
-For example:
-- 15 minutes + 15 minutes may suit two separate retrieval activities;
-- the same 30 minutes may not suit a task that needs 25 minutes uninterrupted;
-- a meeting with another person may only fit at its agreed time;
-- a task may require a computer, a particular location or a resource that is unavailable in one window.
-
-Each activity therefore has placement requirements. If no interval satisfies them, keep the work visible as unplaced rather than forcing it into an unsuitable slot.
+Do not collapse all active windows into one daily total before checking the activity. A continuous assignment block, short retrieval, appointment, computer-based task and flexible personal project may need different windows. Keep meaningful minimum work units intact; do not fragment work just to make the arithmetic fit.
 
 ### 3.2 Clock capacity is not automatically work capacity
 
-A learner may have three hours free but not reasonably allocate all three to demanding focus work. The planner must distinguish:
-- clock time that is available;
-- time reserved for breaks, transitions and recovery;
-- the learner's chosen workload target;
-- the amount of demanding work supported by the current context and evidence.
+A learner may have several hours of active-window time but not reasonably allocate all of it to demanding focus work. Distinguish:
+- time that is potentially available;
+- time protected for breaks, transitions and recovery;
+- the learner's preferred workload;
+- sustainable capacity supported by current evidence;
+- capacity suitable for each kind of work.
 
-The Scheduler must not infer that every unallocated minute is productive capacity. Nor should it automatically impose a low workload merely because the learner has expressed a preference for rest. The trade-off model decides what is sensible, with essential recovery kept outside ordinary sacrifice.
+The Scheduler should neither fill every possible minute nor impose an arbitrary low workload. It should compare complete workloads against realistic capacity and preserve uncommitted time when that is the better plan.
+
+### 3.3 Use detail only where it changes a decision
+
+The Scheduler is not a personal GPS or a minute-level diary. If a learner is at school from morning to afternoon, represent that as a fixed unavailable block unless a known free period is relevant. A journey can be treated as unavailable for ordinary work; only model a special compatible activity if the learner has said it is suitable and it materially helps the plan. Meals, transitions and routine chores need not be individually expanded when a broader protected block already captures their effect.
+
+The same principle applies to planning outside active windows. When no meaningful work needs allocating, the Scheduler should leave the period alone. It may retain a lightweight reminder or to-do, but it should not manufacture a focus session, ask the learner to optimise idle time, or keep prompting merely because a calendar gap exists.
+
+**Representation rule:** model the whole routine at a useful level; optimise only the periods and obligations where scheduling decisions have real value.
 
 ## 4. Represent demand in meaningful units
 
