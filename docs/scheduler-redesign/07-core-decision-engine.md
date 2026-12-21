@@ -96,7 +96,23 @@ Early progress is valuable when it reduces future required pace, completes an ob
 
 Therefore compare allocations by what they leave possible later. A plan that finishes an important obligation early may dominate a later-loaded plan when both make equivalent progress and the early plan preserves more recovery options. Front-loading is not automatic: it can lose when continuity, diminishing returns, a unique present opportunity or another more consequential obligation makes early work wasteful.
 
-## 5. Disruptions: plan for ordinary uncertainty, not imaginary omniscience
+## 5. Three state distinctions required by the worked cases
+
+These are not new ranking factors. They are facts the planner must preserve because they change what can happen next.
+
+### Learning delay is source-owned state
+
+Do not add a generic Scheduler “learning debt” score. Preserve the learning source's due window, attempt history, result and next-review rule. A deferral carries the same outstanding obligation forward; it does not create a duplicate task. A successful retrieval may reset or change the next window according to the source. If the source does not quantify how delay changes learning value, the Scheduler must not invent a decay curve.
+
+### Reservation consent changes what is feasible
+
+Hard reservations remain fixed unless the learner changes them. A firm reservation may be proposed for negotiation, but it remains in place until the learner explicitly agrees to a named alternative. The accepted move, original time, replacement time and consent must be recorded. A rejected proposal remains settled unless material new evidence changes the consequences.
+
+### Elapsed time does not determine remaining effort
+
+Keep learner estimate, Scheduler prediction, elapsed actual duration and updated remaining effort separate. At a session boundary, update remaining effort from reported progress and comparable evidence—not by subtracting elapsed minutes mechanically. Replan from the actual remaining state; never add an overrun to the old estimate or count completed work twice.
+
+## 6. Disruptions: plan for ordinary uncertainty, not imaginary omniscience
 
 The Scheduler cannot know the exact future. It can, however, avoid brittle plans.
 
@@ -111,7 +127,7 @@ Do not invent disruption probabilities. Unless reliable personal data supports p
 
 A reserve is not a magic percentage. It is unallocated capacity justified by uncertainty and observed overrun patterns. Count it once. The plan should not be declared resilient merely because it leaves unused time if that time is unsuitable, already reserved or too late to recover the work.
 
-## 6. The finite algorithm
+## 7. The finite algorithm
 
 The Scheduler does not need to explore every possible human future. It needs to search a bounded set of meaningful choices over a useful rolling horizon, extending the horizon when a material deadline or milestone requires it.
 
@@ -185,7 +201,7 @@ ON_MATERIAL_CHANGE(new_evidence):
 
 The candidate generator and search implementation are deliberately not prescribed here. Dynamic programming and Pareto pruning are possible methods, not design truths. A state may be merged only when it preserves every fact that can change any future feasible action or outcome. If that condition is not demonstrated, the pruning is unsound.
 
-## 7. What the Scheduler must tell the learner
+## 8. What the Scheduler must tell the learner
 
 Every consequential decision must answer, in plain language:
 
@@ -198,7 +214,7 @@ Every consequential decision must answer, in plain language:
 
 The learner can correct source facts, goals, estimates and preferences. The system must preserve the original decision and create a new revision rather than rewriting history.
 
-## 8. Scope control and completion test
+## 9. Scope control and completion test
 
 This algorithm is complete enough for implementation review only when the existing feedback register can be traced to:
 1. a field or state in the decision object;
