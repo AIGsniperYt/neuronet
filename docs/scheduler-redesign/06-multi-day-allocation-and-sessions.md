@@ -1119,6 +1119,24 @@ If the unpruned comparison is too large even for the small verification cases, t
 
 
 
+
+### 21.9 Scaling the search without pretending it is free
+
+The toy counts show that a finite search can still be too large. The implementation must not assume that Pareto pruning alone makes every horizon cheap.
+
+The candidate scaling strategy is:
+
+1. **Aggregate interchangeable units.** Work units may be represented as counts when they have the same source, duration class, eligibility, deadline/learning boundary and consequence. Preserve the underlying item IDs and evidence so the selected allocation can be expanded back into individual work. Do not aggregate units whose memory urgency, prerequisite or continuity differs materially.
+2. **Use one rolling horizon at two resolutions.** Keep near-term days and real clock windows detailed. Represent farther goals by weekly demand, pace and capacity envelopes until they enter the detailed horizon. Expand a weekly bucket into daily work units as its deadline or learning boundary approaches. This is one allocator at different resolutions, not a separate weekly planner.
+3. **Partition only truly independent work.** A group may be searched separately only if it shares no capacity constraint, deadline interaction, prerequisite, reservation or learner-valued trade-off with another group. Combine the resulting non-dominated frontiers afterward. If there is a shared constraint, the groups are not independent.
+4. **Prune with valid bounds.** Before branching, compare remaining required effort with the suitable future capacity before each hard boundary. Reject a branch when even its best possible continuation cannot meet that boundary. Use analogous upper bounds for target progress, but do not turn a soft target into a hard rejection.
+5. **Retain the Pareto frontier, not every path.** Merge equivalent future states and preserve incomparable accumulated outcomes. Never cap the frontier by silently dropping the least-preferred-looking options.
+6. **Expose search completeness.** If the exact search cannot finish within its computation budget, return a feasible best-found plan only with an explicit search-complete=false status, the reason and the unsearched scope. Do not label it optimal. Prefer a transparent baseline if no trustworthy candidate has been found.
+
+A constraint-programming solver may be appropriate if the measured search space justifies it, but the solver must preserve the same hard constraints, explicit outcome comparators and Pareto semantics. A single weighted objective must not be introduced merely because a library makes it convenient.
+
+**Benchmark requirement:** test representative synthetic and real anonymised workloads at increasing numbers of work units, distinct deadlines, reservations and goal types. Measure state count, frontier size, runtime and memory, and compare the pruned result with exhaustive enumeration on smaller versions of the same cases. The acceptable computation budget is a product constraint to measure; it must not be guessed from the tiny example.
+
 ## 22. Remaining learner-feedback reality checks
 
 The resilience and baseline cases do not by themselves validate estimate adaptation, ahead-of-pace progress, sustainable sacrifice or reservation negotiation. These cases isolate those behaviours so they cannot be lost inside the main five-day example.
