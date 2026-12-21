@@ -279,6 +279,39 @@ Do not tune all parameters at once. Change one policy dimension at a time, compa
 
 Do not infer that the learner is lazy or has low ability from missed sessions. A miss may indicate bad timing, excessive workload, poor task definition, interruptions, low confidence or an inaccurate estimate.
 
+
+
+### Adaptation must optimise the learner's trajectory, not just the next session
+
+The fixed rules above are the opening position. NeuroNet should learn from the learner's history and adjust its decisions, but it must not collapse the learner into one opaque productivity score.
+
+Keep a small set of separate observable signals:
+
+- **Learning outcome:** retrieval quality, question performance or another domain-owned measure. The source tool defines what counts as a valid result.
+- **Follow-through:** whether chosen work was started, meaningfully progressed, deferred or repeatedly avoided. A missing check-in is unknown, not proof of failure.
+- **Workload pressure:** unfinished obligations, deadline margin, overruns and work repeatedly carried forward.
+- **Estimate accuracy:** whether comparable pieces usually take more or less effort than expected.
+- **Recovery / sustainability evidence:** signs that a burst of output is followed by a sharp drop in follow-through, rising backlog or deteriorating learning quality. Do not infer a medical or psychological state.
+
+Do not combine these into one score. They answer different questions and can move in opposite directions. Every signal must state which direction is favourable; for example, higher retrieval quality is favourable, while higher overdue workload is not.
+
+Use a cautious feedback loop:
+
+1. **Observe:** collect confirmed outcomes and changes in the workload. Keep unobserved periods unknown.
+2. **Compare:** look for a meaningful change from the learner's own recent baseline, not a population norm.
+3. **Check persistence and context:** one poor session or one excellent week is weak evidence. Look for repeated observations and whether other signals support or contradict the apparent trend.
+4. **Diagnose the likely planning failure:** examples include repeated deferral, work pieces that are too vague, underestimated effort, an overloaded plan, poor placement, or a learning gap that needs a different activity.
+5. **Make the smallest relevant adjustment:** reduce starting friction, protect a neglected high-value piece, change the work piece, adjust a comparable estimate, or reduce planned load. Do not respond to every problem by adding more minutes.
+6. **Observe the effect:** retain the adjustment only if the intended outcome improves without creating a worse trade-off. Reverse or revise it when evidence contradicts the diagnosis.
+
+A sustained decline in an important outcome should trigger investigation and a proportionate intervention. For example, repeated Biology deferrals plus weakening results on comparable Biology questions justify surfacing the pattern and offering a small foundational Biology session. The system should explain why it is intervening, preserve the learner's choice, and then check whether the intervention worked.
+
+Positive trends need equal care. Do not automatically increase workload or difficulty after a short burst of success. First check whether the improvement is holding and whether backlog, overruns or missed sessions are worsening. A burst followed by a slump is volatility, not reliable new capacity. The aim is durable improvement after fluctuations settle, not maximising a temporary peak.
+
+Start with transparent trend labels such as **improving**, **stable**, **declining**, **volatile**, and **insufficient evidence**. These are summaries of separate signals, not a hidden global grade. The first version can use simple recent-versus-prior observations and persistence checks; do not add a forecasting model until real data shows that this is inadequate.
+
+The system must also accept ordinary learner-managed accountability. A displayed timetable can be useful even if the learner checks in only occasionally. Timer records, manual progress updates and offline work can all contribute when their evidence is clear. No check-in should be treated as non-compliance, and no routine tick should be mistaken for completion of unlinked work.
+
 ## 11. End-to-end pseudocode
 
 ```text
