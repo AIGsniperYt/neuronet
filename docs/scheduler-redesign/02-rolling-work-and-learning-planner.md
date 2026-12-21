@@ -968,6 +968,8 @@ HANDLE_CONTEXT_RESPONSE(response):
     if task unclear: scope it
     if interpretation disputed: inspect and correct evidence
     never store an inferred motive as fact
+```
+
 ```text
 observe a meaningful negative trend
     |
