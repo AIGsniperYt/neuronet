@@ -194,3 +194,15 @@ This means the existing implementation is useful infrastructure, but **must not 
 | The assistant should perform the detailed mathematical reconstruction and implementation-level audit while the learner scrutinises direction and decisions. | Continue the scenario calculations, source review, pseudocode and durable documentation without outsourcing routine analysis or repeated supervision to the learner; expose assumptions and invite high-level challenge. | Investigation method in the README and Group I. | Applied in this review. This is a working division of labour, not a Scheduler runtime rule. |
 
 This trace supplements groups A–I; it does not mark any requirement complete or approve the design.
+
+
+## Verification progress — reduced search model
+
+A test-only reference harness now compares exhaustive enumeration against the pruned dynamic programme. It covers:
+- a hand-worked mixed-deadline case;
+- preservation of the current full-day run as future-relevant state;
+- 100 deterministic generated cases;
+- infeasible deadlines; and
+- incomparable outcomes under componentwise comparison.
+
+GitHub Actions passed all five harness checks and the complete zero-dependency suite (1,337 assertions, zero failures). This establishes equivalence only for the reduced model represented in the harness. It does not yet verify reservations, learning debt, duration uncertainty, disruption profiles, goal semantics or the full Scheduler state. Those distinctions must be added before treating the pruning design as proven.
