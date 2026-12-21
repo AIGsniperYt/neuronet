@@ -963,7 +963,7 @@ Two partial states are equivalent for future search only if they have the same r
 
 At the end of the horizon, retain the non-dominated complete allocations. Then apply the common disruption stress set to each and compare the resulting resilience profiles as defined in Section 18.9.
 
-This is a finite search because the work units and planning days are finite. Its practical size depends on how finely divisible work is represented. That is why natural work units and minimum meaningful chunks are important: arbitrary one-minute fragments would create a huge search space and false precision.
+This is a finite search because the work units and planning days are finite. Its practical size depends on how finely divisible work is represented. That is why natural work units and minimum meaningful chunks are important: arbitrary one-minute fragments would create a huge search space and false precision. A small exhaustive sanity check illustrates the issue: with five 120-minute days, 15-minute units for 120 minutes of assignment, 45 minutes of consolidation (eligible Monday/Tuesday), 90 minutes of reading and a 60-minute project fixed on Thursday, there are 277,062 distinct complete allocations before Pareto pruning. The same toy search has only 252 distinct residual-demand states at the end of the horizon, showing why state merging can help—but not proving that the accumulated Pareto frontier stays small.
 
 ### 21.4 Search pseudocode
 
