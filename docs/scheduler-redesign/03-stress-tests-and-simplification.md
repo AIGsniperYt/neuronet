@@ -586,6 +586,42 @@ The Scheduler compares a Memory retention forecast, an Exam Question mark, a Top
 
 Correct response: preserve source-specific meaning. Translate each relevant fact into a common readable explanation only where the comparison is legitimate. Keep unknown fields unknown; do not turn activity into mastery, forecast into fact, or a date-only deadline into a timed appointment.
 
+### AO. The explanation invents a reason not present in the decision record
+
+The planner selected a task using a local priority rule. The explanation renderer claims it was chosen to protect a long-term assessment goal, but that goal was not an input to the decision.
+
+Correct response: do not invent the strategic rationale. Explain the actual local reason, or mark the explanation incomplete. A plausible story is not provenance.
+
+### AP. The explanation presents a forecast as an observed fact
+
+A Memory forecast estimates increased forgetting risk. The UI says the learner "has forgotten" the material.
+
+Correct response: retain the distinction between forecast and observed retrieval. State the model estimate and its uncertainty; only an actual retrieval attempt can provide new observed recall evidence.
+
+### AQ. The learner corrects an owning source record
+
+A Todo deadline is wrong, and the learner corrects it in Todo. The Scheduler still displays the old deadline and keeps the same urgency recommendation.
+
+Correct response: invalidate the affected derived snapshot, rebuild the relevant decision and show what changed. Do not maintain stale derived evidence after its source has changed.
+
+### AR. The learner reports work completed outside NeuroNet
+
+The learner says they completed a substantial offline practice session that is absent from the app's attempt history.
+
+Correct response: capture the report as learner-provided evidence with date, scope and confidence/precision appropriate to what they can recall. Do not fabricate an app-recorded attempt or discard the report merely because telemetry is absent. Explain how the report affects the current decision.
+
+### AS. An irrelevant source edit triggers a full replan
+
+The learner changes a Todo description unrelated to any selected work, deadline, effort estimate or dependency. The Scheduler rebuilds every session and changes placements.
+
+Correct response: the edit should not invalidate decisions whose inputs it cannot affect. Replan only the dependency-affected portion, preserving unaffected reservations and explaining any actual changes.
+
+### AT. The explanation shows a score but not its meaning
+
+The UI displays a factor contribution of +0.35 and labels it "high priority" without explaining the scale, baseline or whether the number is comparable across item types.
+
+Correct response: do not present a bare number as intuitive evidence. Explain its role and scale only if defined by the policy; otherwise show the qualitative effect and retain the raw value in the detailed trace.
+
 ### Conclusions from disagreement-strength cases
 
 - Time horizon alone does not determine whose judgement should prevail.
