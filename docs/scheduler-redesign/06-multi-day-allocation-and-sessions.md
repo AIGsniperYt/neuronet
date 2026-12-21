@@ -877,25 +877,11 @@ The same facts produce different failure modes:
 
 The preferred policy is therefore not "always front-load". It is: **complete suitable, consequential work early when the full allocation remains sustainable and doing so does not sacrifice a stronger time-sensitive opportunity or learner-valued commitment.** Then preserve the resulting capacity rather than automatically filling it.
 
-## 20. Allocation construction remains the next mathematical blocker
+## 20. Allocation construction — candidate model specified, proof pending
 
-The scenario comparisons now provide a direction, but the current pseudocode still says only "distribute meaningful work units across eligible days". That phrase is not an implementation-ready decision rule.
+The initial phrase "distribute meaningful work units across eligible days" was under-specified. Section 21 now replaces it with a finite search over source-valid work units, hard constraints, future-relevant state and Pareto pruning. Section 19 supplies the baseline challenges; Section 18 defines how candidate resilience profiles are compared.
 
-The next design pass must specify how candidate allocations are actually generated. The defensible starting structure is:
-
-1. Convert each obligation into source-valid, recognisable work units. Do not invent arbitrary fragments. If effort or divisibility is unknown, create a bounded scoping action rather than pretending the task can be allocated precisely.
-2. For each unit, derive eligible days and windows from its external deadline, artificial target, source-defined learning window, prerequisites, continuity and learner reservations.
-3. Generate materially different complete-horizon candidates, including an early-progress candidate, a latest-safe candidate, a pace-preserving candidate and any candidate needed to preserve a meaningful reservation or unique learning opportunity. These are comparison candidates, not pre-ranked strategies.
-4. Reject candidates that violate hard constraints, essential recovery, daily/weekly workload limits, work-unit rules or cumulative deadline feasibility.
-5. Apply the same declared disruption set to each surviving candidate. Replan each candidate after each shock using the same policy; do not compare one plan's original timetable with another plan's intelligently revised timetable.
-6. Compare the resulting outcome profiles: hard-deadline results, artificial-target results, source-defined learning loss, goal progress, displaced work, remaining suitable capacity, reservation impact and sustainability.
-7. Remove candidates that are robustly dominated on comparable outcomes. If one candidate remains and no material learner-valued loss is hidden, select it automatically. If the remaining candidates trade off incomparable values, use a relevant standing preference if it genuinely resolves the trade-off; otherwise ask one focused question.
-8. Preserve unallocated capacity as uncommitted. Only allocate it to extra progress when a separate candidate has a demonstrated marginal benefit and remains sustainable.
-
-A finite search needs a principled unit of choice. Natural work pieces and source-defined milestones are preferable to arbitrary five-minute slices. If the task is divisible only by duration, the minimum useful chunk and time granularity must be explicit policy inputs. The solver must never manufacture precision by silently rounding a task into fragments that cannot be recognised or completed.
-
-This is a candidate architecture, not yet the final optimiser specification. Open questions remain: how to bound the candidate search without omitting materially different plans; how to derive disruption magnitudes from actual history without pretending a small history is a reliable probability distribution; how to handle uncertain task durations; and how to keep the Pareto set small enough to explain. These questions must be settled before the pseudocode can be called complete.
-
+This closes the gap in *describing how candidates are generated* at the conceptual level. It does not yet prove the search is correct, computationally practical or globally optimal. Those are explicit proof obligations in Sections 21.6 and 21.8. Until they pass, the search remains a candidate design, and a truncated search must never be presented as an optimum.
 
 ## 21. A concrete finite search model for whole-horizon allocation
 
