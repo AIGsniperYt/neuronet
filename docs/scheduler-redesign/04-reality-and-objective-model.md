@@ -198,6 +198,24 @@ These outcomes must not be conflated. "Meeting every Tuesday at 18:00" creates f
 
 A missed flexible occurrence does not automatically mean the underlying goal has failed. The planner may move the intended progress to another suitable opportunity, subject to the goal's horizon and remaining capacity.
 
+
+### 2.11 Observed routine and planning-cycle boundaries
+
+The Scheduler may use repeated, consented activity history to improve its estimate of the learner's normal routine. Relevant evidence can include when the learner commonly opens NeuroNet, begins a planning or study session, returns after a break, and stops using the app for the day. This evidence can help identify likely engagement windows and sensible times to prepare, present or close a planning cycle.
+
+These observations are **behavioural evidence, not proof of availability or intention**:
+
+- opening the app shows that the learner engaged with NeuroNet; it does not prove that the whole surrounding period is free or suitable for work;
+- not opening the app does not prove that the learner is unavailable, asleep or not working elsewhere;
+- an online/active signal does not mean the learner is willing or able to study;
+- a gap in app activity does not mean a task was completed, abandoned or forgotten.
+
+Infer routine boundaries from repeated patterns, not one login or one unusually late session. Separate materially different patterns where evidence supports them (for example, school days, weekends and holidays). Use robust summaries that are not dragged around by isolated outliers, retain the sample size and confidence, and allow the learner to correct or disable the inference. A declared routine or fixed commitment remains stronger evidence than a weak behavioural guess.
+
+The planning cycle needs an explicit, revisable boundary: when the next horizon is prepared, when today's plan becomes active, and when the day is considered closed for ordinary replanning. These boundaries should be chosen from the learner's routine and the Scheduler's useful lead time—not hard-coded to midnight, the first login, or a universal morning/evening. The full local day must still be represented; a cycle boundary is an operational planning boundary, not permission to omit overnight sleep, early commitments or work that crosses midnight.
+
+If activity history is unavailable, sparse, stale or ambiguous, preserve the uncertainty and use the learner's declared routine or ask only when the missing boundary materially changes the plan. Do not manufacture a behavioural profile from absent data. Store only the minimum activity evidence needed for this purpose, make its interpretation inspectable, and provide a clear learner correction/opt-out route.
+
 ## 3. Important distinctions the model must preserve
 
 | Do not confuse | Difference |
