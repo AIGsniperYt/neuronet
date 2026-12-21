@@ -684,7 +684,7 @@ Allocation B can reach the same revised allocation from the same interruption. I
 
 If the assignment cannot be divided into the stated pieces, or if Tuesday's 120-minute load is not sustainable, this replan is invalid. The Scheduler must then construct another feasible option and report whether the artificial target is lost. It must not quietly assume divisibility or capacity.
 
-A more severe structural test removes the entire Monday window (120 minutes), not just 60. Both allocations can still be rebuilt: Tuesday assignment 75 + consolidation 45 = 120; Wednesday assignment 45 + reading 75 = 120; Thursday reading 15 + project 60 = 75. The assignment still finishes Wednesday, reading finishes Thursday, and Friday remains free. This result depends on Tuesday/Wednesday capacity being genuinely available and the work being divisible as assumed; it is not a guarantee for a week with additional shocks.
+A more severe structural test removes the entire Monday window (120 minutes), not just 60. Both allocations can still be rebuilt: Tuesday assignment 75 + consolidation 45 = 120; Wednesday assignment 45 + reading 75 = 120; Thursday reading 15 + project 60 = 75. The assignment still finishes Wednesday, reading finishes Thursday, and Friday remains free. This replan requires two consecutive 120-minute work days; it is valid only if the supported cumulative/consecutive-day workload policy permits that pattern, not merely because each day has a nominal 120-minute ceiling. If it does not, the Scheduler must not use that capacity and may have to report a missed artificial target. The result also depends on the work being divisible as assumed; it is not a guarantee for a week with additional shocks.
 
 ### 18.2 Midweek interruption: Wednesday loses 60 minutes
 
