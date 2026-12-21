@@ -592,7 +592,7 @@ Apply the same 60-minute Wednesday disruption. The Wednesday assignment and read
 - preserve the firm project and move the displaced work into Friday, leaving the assignment with no remaining deadline margin; or
 - ask whether the learner is willing to renegotiate the project reservation, showing exactly what is gained and lost.
 
-The first option can still meet Friday on the stated numbers, but it uses Friday as recovery capacity and leaves no protection against a further interruption or an underestimated task. The second option requires the learner's agreement. Neither is as robust as Allocation A.
+The first option can still meet Friday on the stated numbers, but it uses Friday as recovery capacity and leaves only 30 minutes of unallocated capacity after the displaced work is absorbed. That is materially less protection against a further interruption or an underestimated task. The second option requires the learner's agreement. Neither is as robust as Allocation A.
 
 ### 15.4 What the comparison proves
 
