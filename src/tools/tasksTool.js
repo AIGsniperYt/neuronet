@@ -16,6 +16,10 @@ import {
   normalizeTaskFixedSlot,
   normalizeFixedTimeRange,
   normalizeImportance,
+  normalizeLinks,
+  normalizeLinkUrl,
+  normalizeNotes,
+  linkHostname,
   taskBucket,
   toDateKey
 } from "./tasksModel.js";
@@ -80,6 +84,11 @@ export async function initTasksTool(deps, context = {}) {
     quickFixedStartTime: $("tasksQuickFixedStartTime"),
     quickFixedEndTime: $("tasksQuickFixedEndTime"),
     quickFixedHint: $("tasksQuickFixedHint"),
+    quickNotes: $("tasksQuickNotes"),
+    quickLinksList: $("tasksQuickLinksList"),
+    quickLinkLabel: $("tasksQuickLinkLabel"),
+    quickLinkUrl: $("tasksQuickLinkUrl"),
+    quickLinkAdd: $("tasksQuickLinkAdd"),
     quickSubmitLabel: $("tasksQuickSubmitLabel"),
     quickRepeatOptions: $("tasksQuickRepeatOptions"),
     quickWeekdays: $("tasksQuickWeekdays"),
@@ -102,7 +111,10 @@ export async function initTasksTool(deps, context = {}) {
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
-    editingCommitmentId: null
+    editingCommitmentId: null,
+    quickLinks: [],
+    editingTaskLinks: [],
+    editingCommitmentLinks: []
   };
   let statusTimer = null;
 
@@ -184,6 +196,47 @@ export async function initTasksTool(deps, context = {}) {
     setChipActive(container.querySelector(`[data-weekday="${day}"]`), true);
   }
 
+  function makeLinkId() {
+    return (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `link-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  function renderLinksEditor(container, links, removeAction) {
+    if (!container) return;
+    const safe = normalizeLinks(links, makeLinkId);
+    if (!safe.length) { container.innerHTML = ""; return; }
+    container.innerHTML = safe.map((link) => {
+      const url = escapeHtml(link.url);
+      const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
+      const host = escapeHtml(linkHostname(link.url));
+      return `<div class="tasks-link-row">
+        <a href="${url}" target="_blank" rel="noopener noreferrer" title="${url}">${label}</a>
+        <span class="tasks-link-url">${host}</span>
+        <button type="button" class="tasks-link-remove" data-link-action="${escapeHtml(removeAction)}" data-link-id="${escapeHtml(link.id)}" aria-label="Remove link">Remove</button>
+      </div>`;
+    }).join("");
+  }
+
+  function addLinkFromInputs(labelInput, urlInput, list) {
+    const url = normalizeLinkUrl(urlInput?.value || "");
+    if (!url) {
+      setStatus("Enter a valid http(s) link.", true);
+      urlInput?.focus();
+      return null;
+    }
+    const next = normalizeLinks([...(list || []), {
+      id: makeLinkId(),
+      label: String(labelInput?.value || "").trim(),
+      url
+    }], makeLinkId);
+    if (next.length === (list || []).length) {
+      setStatus("Could not add that link.", true);
+      return null;
+    }
+    if (labelInput) labelInput.value = "";
+    if (urlInput) urlInput.value = "";
+    return next;
+  }
+
   // ---- More options / fixed time slot (optional) --------------------------
   function syncFixedMode() {
     const recurring = String(el.quickRepeat?.value || "none") !== "none";
@@ -260,6 +313,11 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickEffort) el.quickEffort.value = "";
     if (el.quickEstimate) el.quickEstimate.value = "";
     if (el.quickEnd) el.quickEnd.value = "";
+    if (el.quickNotes) el.quickNotes.value = "";
+    if (el.quickLinkLabel) el.quickLinkLabel.value = "";
+    if (el.quickLinkUrl) el.quickLinkUrl.value = "";
+    state.quickLinks = [];
+    renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
     if (el.quickRepeat) el.quickRepeat.value = "none";
     el.quickAdd?.querySelectorAll("[data-repeat]").forEach((btn) => {
       const active = btn.dataset.repeat === "none";
@@ -296,6 +354,8 @@ export async function initTasksTool(deps, context = {}) {
     const importance = normalizeImportance(el.quickImportance?.value || "");
     const effortLevel = normalizeEffortLevel(el.quickEffort?.value || "");
     const estimateMinutes = normalizeEstimateMinutes(el.quickEstimate?.value);
+    const notes = normalizeNotes(el.quickNotes?.value || "");
+    const links = normalizeLinks(state.quickLinks, makeLinkId);
 
     if (mode === "weekly" && !readWeekdays(el.quickWeekdays).length) {
       setStatus("Pick at least one repeat day.", true);
@@ -359,6 +419,8 @@ export async function initTasksTool(deps, context = {}) {
           fixedStartTime: fixedSlot.fixedStartTime,
           fixedEndDate: fixedSlot.fixedEndDate,
           fixedEndTime: fixedSlot.fixedEndTime,
+          notes,
+          links,
           subject,
           subjectId: record?.id || ""
         });
@@ -377,6 +439,8 @@ export async function initTasksTool(deps, context = {}) {
         importance,
         effortLevel,
         estimateMinutes,
+        notes,
+        links,
         recurrence: {
           frequency: mode,
           weekdays: mode === "weekly" ? readWeekdays(el.quickWeekdays) : [],
@@ -484,6 +548,29 @@ export async function initTasksTool(deps, context = {}) {
               <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
             </div>
           </div>
+          <label class="tasks-more-field" style="margin-top:8px;">
+            <span class="tasks-more-label">Notes</span>
+            <textarea class="tasks-field tasks-notes-input" name="notes" rows="3" maxlength="4000" placeholder="Add a note..." aria-label="Notes">${escapeHtml(String(task.notes || ""))}</textarea>
+          </label>
+          <div class="tasks-more-links">
+            <div class="tasks-more-fixed-head">
+              <span class="tasks-more-label">Links</span>
+              <span class="tasks-repeat-hint">Add a source (https://).</span>
+            </div>
+            <div class="tasks-links-list" data-edit-links="task">${(normalizeLinks(task.links, makeLinkId)).map((link) => {
+              const url = escapeHtml(link.url);
+              const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
+              return `<div class="tasks-link-row" data-link-id="${escapeHtml(link.id)}" data-link-label="${escapeHtml(link.label || "")}" data-link-url="${url}">
+                <a href="${url}" target="_blank" rel="noopener noreferrer" title="${url}">${label}</a>
+                <button type="button" class="tasks-link-remove" data-link-action="remove-edit-link" aria-label="Remove link">Remove</button>
+              </div>`;
+            }).join("")}</div>
+            <div class="tasks-link-add">
+              <input class="tasks-field" type="text" maxlength="120" placeholder="Label (optional)" aria-label="Link label" data-edit-link-label>
+              <input class="tasks-field" type="url" maxlength="2000" placeholder="https://..." aria-label="Link URL" data-edit-link-url>
+              <button type="button" class="tasks-ghost-btn" data-link-action="add-edit-link">Add link</button>
+            </div>
+          </div>
         </form>
       </article>`;
     }
@@ -504,6 +591,15 @@ export async function initTasksTool(deps, context = {}) {
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
     ].filter(Boolean).join("");
+    const notes = normalizeNotes(task.notes);
+    const links = normalizeLinks(task.links, makeLinkId).filter((l) => normalizeLinkUrl(l.url));
+    const linksHtml = links.length
+      ? `<div class="task-links">${links.map((link) => {
+          const url = escapeHtml(link.url);
+          const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
+          return `<a class="task-link" href="${url}" target="_blank" rel="noopener noreferrer" title="${url}"><i class="fa-solid fa-link" aria-hidden="true"></i><span>${label}</span></a>`;
+        }).join("")}</div>`
+      : "";
 
     return `<article class="task-row${task.done ? " done" : ""}" data-task-id="${escapeHtml(task.id)}">
       <button type="button" class="task-check" data-action="toggle" aria-label="${task.done ? "Mark incomplete" : "Mark complete"}" aria-pressed="${task.done}">
@@ -512,6 +608,8 @@ export async function initTasksTool(deps, context = {}) {
       <div class="task-body">
         <button type="button" class="task-title-btn" data-action="edit" title="Edit task">${escapeHtml(task.title)}</button>
         ${chips ? `<div class="task-meta">${chips}</div>` : ""}
+        ${notes ? `<p class="task-notes">${escapeHtml(notes)}</p>` : ""}
+        ${linksHtml}
       </div>
       <div class="task-row-actions">
         <button type="button" class="task-icon-btn" data-action="edit" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
@@ -538,6 +636,15 @@ export async function initTasksTool(deps, context = {}) {
       `<span class="task-chip repeat"><i class="fa-solid fa-rotate" aria-hidden="true"></i>${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       `<span class="task-chip ${done ? "done" : ""}">${escapeHtml(dueLabel)}</span>`
     ].filter(Boolean).join("");
+    const notes = normalizeNotes(commitment.notes);
+    const links = normalizeLinks(commitment.links, makeLinkId).filter((l) => normalizeLinkUrl(l.url));
+    const linksHtml = links.length
+      ? `<div class="task-links">${links.map((link) => {
+          const url = escapeHtml(link.url);
+          const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
+          return `<a class="task-link" href="${url}" target="_blank" rel="noopener noreferrer" title="${url}"><i class="fa-solid fa-link" aria-hidden="true"></i><span>${label}</span></a>`;
+        }).join("")}</div>`
+      : "";
 
     return `<article class="task-row commitment-row${done ? " done" : ""}" data-commitment-id="${escapeHtml(commitment.id)}">
       <button type="button" class="task-check" data-action="toggle-commitment" aria-label="${done ? "Undo today's completion" : "Mark done for today"}" aria-pressed="${done}">
@@ -546,6 +653,8 @@ export async function initTasksTool(deps, context = {}) {
       <div class="task-body">
         <span class="task-title-static">${escapeHtml(commitment.title)}</span>
         ${chips ? `<div class="task-meta">${chips}</div>` : ""}
+        ${notes ? `<p class="task-notes">${escapeHtml(notes)}</p>` : ""}
+        ${linksHtml}
       </div>
       <div class="task-row-actions">
         ${done ? "" : `<button type="button" class="task-icon-btn" data-action="skip-commitment" title="Skip today" aria-label="Skip ${escapeHtml(commitment.title)} today"><i class="fa-solid fa-forward-step" aria-hidden="true"></i></button>`}
@@ -622,6 +731,29 @@ export async function initTasksTool(deps, context = {}) {
             <button type="button" class="tasks-ghost-btn" data-action="cancel-commitment">Cancel</button>
           </div>
         </div>
+        <label class="tasks-more-field" style="margin-top:8px;">
+          <span class="tasks-more-label">Notes</span>
+          <textarea class="tasks-field tasks-notes-input" name="notes" rows="3" maxlength="4000" placeholder="Add a note..." aria-label="Notes">${escapeHtml(String(commitment.notes || ""))}</textarea>
+        </label>
+        <div class="tasks-more-links">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Links</span>
+            <span class="tasks-repeat-hint">Add a source (https://).</span>
+          </div>
+          <div class="tasks-links-list" data-edit-links="commitment">${(normalizeLinks(commitment.links, makeLinkId)).map((link) => {
+            const url = escapeHtml(link.url);
+            const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
+            return `<div class="tasks-link-row" data-link-id="${escapeHtml(link.id)}" data-link-label="${escapeHtml(link.label || "")}" data-link-url="${url}">
+              <a href="${url}" target="_blank" rel="noopener noreferrer" title="${url}">${label}</a>
+              <button type="button" class="tasks-link-remove" data-link-action="remove-edit-link" aria-label="Remove link">Remove</button>
+            </div>`;
+          }).join("")}</div>
+          <div class="tasks-link-add">
+            <input class="tasks-field" type="text" maxlength="120" placeholder="Label (optional)" aria-label="Link label" data-edit-link-label>
+            <input class="tasks-field" type="url" maxlength="2000" placeholder="https://..." aria-label="Link URL" data-edit-link-url>
+            <button type="button" class="tasks-ghost-btn" data-link-action="add-edit-link">Add link</button>
+          </div>
+        </div>
       </form>
     </article>`;
   }
@@ -676,12 +808,24 @@ export async function initTasksTool(deps, context = {}) {
     actions.push(`<button type="button" class="tasks-ghost-btn" data-action="archive-commitment">${archived ? "Resume" : "Pause"}</button>`);
     actions.push(`<button type="button" class="tasks-ghost-btn danger" data-action="delete-commitment"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>`);
 
+    const notes = normalizeNotes(commitment.notes);
+    const links = normalizeLinks(commitment.links, makeLinkId).filter((l) => normalizeLinkUrl(l.url));
+    const linksHtml = links.length
+      ? `<div class="task-links">${links.map((link) => {
+          const url = escapeHtml(link.url);
+          const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
+          return `<a class="task-link" href="${url}" target="_blank" rel="noopener noreferrer" title="${url}"><i class="fa-solid fa-link" aria-hidden="true"></i><span>${label}</span></a>`;
+        }).join("")}</div>`
+      : "";
+
     return `<article class="commitment-card${archived ? " paused" : ""}" data-commitment-id="${escapeHtml(commitment.id)}">
       <div class="commitment-card-main">
         <div class="commitment-card-head">
           <h3>${escapeHtml(commitment.title)}</h3>
           ${chips}
         </div>
+        ${notes ? `<p class="task-notes">${escapeHtml(notes)}</p>` : ""}
+        ${linksHtml}
         <div class="commitment-card-stats">${stats}</div>
       </div>
       <div class="commitment-card-actions">${actions.join("")}</div>
@@ -858,6 +1002,12 @@ export async function initTasksTool(deps, context = {}) {
     }
     const subject = String(data.get("subject") || "");
     const record = state.subjects.find((item) => item.key === subject);
+    const notes = normalizeNotes(data.get("notes"));
+    const links = normalizeLinks([...form.querySelectorAll("[data-edit-links] .tasks-link-row")].map((row) => ({
+      id: row.dataset.linkId || makeLinkId(),
+      label: row.dataset.linkLabel || "",
+      url: row.dataset.linkUrl || ""
+    })), makeLinkId);
     try {
       const updated = await addTask({
         ...task,
@@ -870,6 +1020,8 @@ export async function initTasksTool(deps, context = {}) {
         fixedStartTime: fixedSlot.fixedStartTime,
         fixedEndDate: fixedSlot.fixedEndDate,
         fixedEndTime: fixedSlot.fixedEndTime,
+        notes,
+        links,
         subject,
         subjectId: record?.id || ""
       });
@@ -1002,6 +1154,12 @@ export async function initTasksTool(deps, context = {}) {
 
     const subject = String(data.get("subject") || "");
     const record = state.subjects.find((item) => item.key === subject);
+    const notes = normalizeNotes(data.get("notes"));
+    const links = normalizeLinks([...form.querySelectorAll("[data-edit-links] .tasks-link-row")].map((row) => ({
+      id: row.dataset.linkId || makeLinkId(),
+      label: row.dataset.linkLabel || "",
+      url: row.dataset.linkUrl || ""
+    })), makeLinkId);
     try {
       const updated = await addCommitment({
         ...commitment,
@@ -1011,6 +1169,8 @@ export async function initTasksTool(deps, context = {}) {
         importance: normalizeImportance(data.get("importance")),
         effortLevel: normalizeEffortLevel(data.get("effortLevel")),
         estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
+        notes,
+        links,
         recurrence
       });
       replaceCommitment(updated);
@@ -1061,6 +1221,20 @@ export async function initTasksTool(deps, context = {}) {
     setMoreOpen(!!el.quickMore?.hidden);
   });
 
+  el.quickLinkAdd?.addEventListener("click", () => {
+    const next = addLinkFromInputs(el.quickLinkLabel, el.quickLinkUrl, state.quickLinks);
+    if (!next) return;
+    state.quickLinks = next;
+    renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
+  });
+
+  el.quickLinksList?.addEventListener("click", (event) => {
+    const btn = event.target.closest('[data-link-action="remove-quick-link"]');
+    if (!btn) return;
+    state.quickLinks = state.quickLinks.filter((link) => link.id !== btn.dataset.linkId);
+    renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
+  });
+
   el.quickWeekdays?.addEventListener("click", (event) => {
     const chip = event.target.closest(".tasks-weekday");
     if (chip) toggleChip(chip);
@@ -1079,6 +1253,37 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.list.addEventListener("click", (event) => {
+    const linkAction = event.target.closest("[data-link-action]");
+    if (linkAction) {
+      if (linkAction.dataset.linkAction === "remove-edit-link") {
+        linkAction.closest(".tasks-link-row")?.remove();
+        return;
+      }
+      if (linkAction.dataset.linkAction === "add-edit-link") {
+        const form = linkAction.closest("form");
+        if (!form) return;
+        const labelInput = form.querySelector("[data-edit-link-label]");
+        const urlInput = form.querySelector("[data-edit-link-url]");
+        const url = normalizeLinkUrl(urlInput?.value || "");
+        if (!url) { setStatus("Enter a valid http(s) link.", true); urlInput?.focus(); return; }
+        const list = form.querySelector("[data-edit-links]");
+        if (!list) return;
+        const existing = [...list.querySelectorAll(".tasks-link-row")].length;
+        if (existing >= 10) { setStatus("Up to 10 links per task.", true); return; }
+        const label = String(labelInput?.value || "").trim() || linkHostname(url) || url;
+        const row = document.createElement("div");
+        row.className = "tasks-link-row";
+        row.dataset.linkId = makeLinkId();
+        row.dataset.linkLabel = String(labelInput?.value || "").trim();
+        row.dataset.linkUrl = url;
+        row.innerHTML = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(url)}">${escapeHtml(label)}</a>
+          <button type="button" class="tasks-link-remove" data-link-action="remove-edit-link" aria-label="Remove link">Remove</button>`;
+        list.appendChild(row);
+        if (labelInput) labelInput.value = "";
+        if (urlInput) urlInput.value = "";
+        return;
+      }
+    }
     const actionEl = event.target.closest("[data-action]");
     if (!actionEl) return;
 
@@ -1126,6 +1331,37 @@ export async function initTasksTool(deps, context = {}) {
     if (chip) {
       toggleChip(chip);
       return;
+    }
+    const linkAction = event.target.closest("[data-link-action]");
+    if (linkAction) {
+      if (linkAction.dataset.linkAction === "remove-edit-link") {
+        linkAction.closest(".tasks-link-row")?.remove();
+        return;
+      }
+      if (linkAction.dataset.linkAction === "add-edit-link") {
+        const form = linkAction.closest("form");
+        if (!form) return;
+        const labelInput = form.querySelector("[data-edit-link-label]");
+        const urlInput = form.querySelector("[data-edit-link-url]");
+        const url = normalizeLinkUrl(urlInput?.value || "");
+        if (!url) { setStatus("Enter a valid http(s) link.", true); urlInput?.focus(); return; }
+        const list = form.querySelector("[data-edit-links]");
+        if (!list) return;
+        const existing = [...list.querySelectorAll(".tasks-link-row")].length;
+        if (existing >= 10) { setStatus("Up to 10 links per task.", true); return; }
+        const label = String(labelInput?.value || "").trim() || linkHostname(url) || url;
+        const row = document.createElement("div");
+        row.className = "tasks-link-row";
+        row.dataset.linkId = makeLinkId();
+        row.dataset.linkLabel = String(labelInput?.value || "").trim();
+        row.dataset.linkUrl = url;
+        row.innerHTML = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(url)}">${escapeHtml(label)}</a>
+          <button type="button" class="tasks-link-remove" data-link-action="remove-edit-link" aria-label="Remove link">Remove</button>`;
+        list.appendChild(row);
+        if (labelInput) labelInput.value = "";
+        if (urlInput) urlInput.value = "";
+        return;
+      }
     }
     const actionEl = event.target.closest("[data-action]");
     if (!actionEl) return;

@@ -7,6 +7,7 @@ import {
   formatFixedSlotLabel,
   formatFixedTimeRangeLabel,
   formatTaskFixedSlotLabel,
+  linkHostname,
   groupTasks,
   importanceLabel,
   effortLevelLabel,
@@ -16,6 +17,9 @@ import {
   normalizeFixedTimeRange,
   normalizeTaskFixedSlot,
   normalizeImportance,
+  normalizeLinks,
+  normalizeLinkUrl,
+  normalizeNotes,
   taskBucket,
   toDateKey
 } from "../src/tools/tasksModel.js";
@@ -145,6 +149,36 @@ check("fixed slot label includes day", slotLabel.includes("22"));
 eq("fixed slot label empty when invalid", formatTaskFixedSlotLabel({}), "");
 eq("fixed time range label formats", formatFixedTimeRangeLabel("17:45", "18:45"), "17:45–18:45");
 eq("fixed time range label start only", formatFixedTimeRangeLabel("17:45", ""), "From 17:45");
+
+// ---- Notes and links -------------------------------------------------------
+eq("notes normalize trims and keeps newlines", normalizeNotes("  hello\nworld  "), "hello\nworld");
+eq("notes normalize empty", normalizeNotes("   "), "");
+eq("notes normalize caps length", normalizeNotes("a".repeat(5000)).length, 4000);
+
+eq("link url accepts https", normalizeLinkUrl("https://example.com/path?q=1"), "https://example.com/path?q=1");
+eq("link url accepts http", normalizeLinkUrl("http://example.com"), "http://example.com/");
+eq("link url rejects javascript", normalizeLinkUrl("javascript:alert(1)"), "");
+eq("link url rejects data", normalizeLinkUrl("data:text/html,hi"), "");
+eq("link url rejects empty", normalizeLinkUrl(""), "");
+eq("link url rejects malformed", normalizeLinkUrl("not a url"), "");
+
+eq("link hostname", linkHostname("https://www.example.com/a"), "example.com");
+
+const links = normalizeLinks([
+  { id: "keep", label: "Docs", url: "https://example.com/docs" },
+  { id: "", label: "", url: "https://www.wikipedia.org/wiki/Test" },
+  { label: "bad", url: "javascript:alert(1)" },
+  null,
+  { label: "ftp", url: "ftp://example.com" }
+], () => "gen-1");
+eq("links keep valid and drop invalid", links.length, 2);
+eq("links preserve id", links[0].id, "keep");
+eq("links generate id when missing", links[1].id, "gen-1");
+eq("links default label from hostname", links[1].label, "wikipedia.org");
+eq("links preserve label", links[0].label, "Docs");
+
+const capped = normalizeLinks(Array.from({ length: 12 }, (_, i) => ({ id: String(i), url: `https://example.com/${i}` })), () => "x");
+eq("links capped at 10", capped.length, 10);
 
 return { passed, failed };
 }

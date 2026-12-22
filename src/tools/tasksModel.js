@@ -138,6 +138,56 @@ export function formatEstimateMinutes(value) {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
+// ---- Notes and links (optional, shared responsibility metadata) -----------
+
+export const MAX_NOTES_LENGTH = 4000;
+export const MAX_LINKS = 10;
+
+export function normalizeNotes(value) {
+  const text = String(value ?? "").replace(/\r\n?/g, "\n").trim();
+  if (!text) return "";
+  return text.length > MAX_NOTES_LENGTH ? text.slice(0, MAX_NOTES_LENGTH) : text;
+}
+
+export function normalizeLinkUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  return url.toString();
+}
+
+export function linkHostname(url) {
+  const safe = normalizeLinkUrl(url);
+  if (!safe) return "";
+  try {
+    return new URL(safe).hostname.replace(/^www\./i, "");
+  } catch {
+    return safe;
+  }
+}
+
+export function normalizeLinks(value, createId = () => "") {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const url = normalizeLinkUrl(item.url);
+    if (!url) continue;
+    const idRaw = String(item.id || "").trim();
+    const id = idRaw || String(createId() || "").trim();
+    const label = String(item.label || "").trim() || linkHostname(url) || url;
+    out.push({ id, label, url });
+    if (out.length >= MAX_LINKS) break;
+  }
+  return out;
+}
+
 // ---- Fixed time slots (local wall-clock) -----------------------------------
 // A fixed slot is a commitment to be somewhere / do something at a specific
 // local time. It is separate from deadline (when due), estimateMinutes (how

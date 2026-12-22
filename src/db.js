@@ -3107,6 +3107,28 @@ function taskStoreExists() {
   return db && db.objectStoreNames.contains("tasks");
 }
 
+function normalizeDbLinks(value) {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const rawUrl = String(item.url || "").trim();
+    let url = "";
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") url = parsed.toString();
+    } catch {}
+    if (!url) continue;
+    const id = String(item.id || "").trim() || crypto.randomUUID();
+    let hostname = url;
+    try { hostname = new URL(url).hostname.replace(/^www\./i, ""); } catch {}
+    const label = String(item.label || "").trim() || hostname || url;
+    out.push({ id, label, url });
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 function normalizeTaskRecord(task = {}) {
   const now = Date.now();
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(task.dueDate || "")) ? String(task.dueDate) : "";
@@ -3159,12 +3181,15 @@ function normalizeTaskRecord(task = {}) {
       fixedEndDate = ""; fixedEndTime = "";
     }
   }
+  const notes = String(task.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
+  const links = normalizeDbLinks(task.links);
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
     type: "task",
     title: String(task.title || "").trim(),
-    notes: String(task.notes || "").trim(),
+    notes,
+    links,
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     dueDate,
@@ -3361,13 +3386,16 @@ function normalizeCommitmentRecord(commitment = {}) {
   const effortLevel = (effortRaw === "low" || effortRaw === "medium" || effortRaw === "high") ? effortRaw : "";
   const estimateN = Math.floor(Number(commitment.estimateMinutes));
   const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
+  const notes = String(commitment.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
+  const links = normalizeDbLinks(commitment.links);
 
   return {
     ...commitment,
     id: commitment.id || crypto.randomUUID(),
     type: "commitment",
     title: String(commitment.title || "").trim(),
-    notes: String(commitment.notes || "").trim(),
+    notes,
+    links,
     subject: String(commitment.subject || "").trim(),
     subjectId: String(commitment.subjectId || "").trim(),
     importance,

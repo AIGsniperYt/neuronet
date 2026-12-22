@@ -654,6 +654,96 @@
     .task-chip.estimate { color: var(--text-muted); }
     .task-chip.effort { color: var(--text-muted); }
 
+    .tasks-notes-input {
+      resize: vertical;
+      min-height: 72px;
+      line-height: 1.45;
+    }
+    .tasks-more-notes, .tasks-more-links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+    .tasks-links-list { display: flex; flex-direction: column; gap: 6px; }
+    .tasks-links-list:empty { display: none; }
+    .tasks-link-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.08);
+      border-radius: 8px;
+      background: rgba(var(--overlay-rgb), 0.02);
+      min-width: 0;
+    }
+    .tasks-link-row a {
+      color: var(--text-main);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .tasks-link-row a:hover { text-decoration: underline; }
+    .tasks-link-url {
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.75rem);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 40%;
+    }
+    .tasks-link-remove {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font: inherit;
+    }
+    .tasks-link-remove:hover { color: #ff8c8c; background: rgba(255,107,107,0.08); }
+    .tasks-link-add {
+      display: grid;
+      grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .task-notes {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.4;
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    .task-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 4px;
+    }
+    .task-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.78rem);
+      text-decoration: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .task-link:hover { color: var(--text-main); text-decoration: underline; }
+    .task-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
     .task-chip.fixed-slot {
       color: rgba(var(--text-rgb), 0.86);
     }
@@ -943,6 +1033,8 @@
       .tasks-quick-row > .tasks-field,
       .tasks-quick-row > .tasks-estimate-field { flex-basis: 100%; }
       .tasks-quick-row-actions { width: 100%; margin-left: 0; justify-content: space-between; }
+      .tasks-link-add { grid-template-columns: 1fr; }
+      .tasks-link-url { display: none; }
       .tasks-quick-row-actions .tasks-add-btn { flex: 1; }
       .tasks-more-grid { grid-template-columns: 1fr; }
       .tasks-fixed-pair { flex-direction: column; align-items: stretch; }
@@ -1063,6 +1155,26 @@
               <span class="tasks-more-label">End time</span>
               <input id="tasksQuickFixedEndTime" class="tasks-field" type="time" aria-label="Fixed end time">
             </label>
+          </div>
+        </div>
+
+        <div class="tasks-more-notes">
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Notes <span class="tasks-more-optional">(optional)</span></span>
+            <textarea id="tasksQuickNotes" class="tasks-field tasks-notes-input" rows="3" maxlength="4000" placeholder="Add a note or context..." aria-label="Notes"></textarea>
+          </label>
+        </div>
+
+        <div class="tasks-more-links">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Links <span class="tasks-more-optional">(optional)</span></span>
+            <span class="tasks-repeat-hint">Add a source or reference (https://).</span>
+          </div>
+          <div id="tasksQuickLinksList" class="tasks-links-list"></div>
+          <div class="tasks-link-add">
+            <input id="tasksQuickLinkLabel" class="tasks-field" type="text" maxlength="120" placeholder="Label (optional)" aria-label="Link label">
+            <input id="tasksQuickLinkUrl" class="tasks-field" type="url" maxlength="2000" placeholder="https://..." aria-label="Link URL">
+            <button type="button" id="tasksQuickLinkAdd" class="tasks-ghost-btn">Add link</button>
           </div>
         </div>
       </div>
