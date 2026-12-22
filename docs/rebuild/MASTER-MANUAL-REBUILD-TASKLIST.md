@@ -2,6 +2,8 @@
 
 **This is the only page to follow.** You do not need to read the supporting audit documents before starting. Open them only when a task below needs source detail.
 
+**First understand the product:** [NeuroNet product map and UI starting point](../product/NEURONET-PRODUCT-MAP-AND-UI-STARTING-POINT.md). It shows the tools, their screens, responsibilities and integrations. Start there; use this checklist for implementation order.
+
 ## The rules
 
 - Work in the existing app; do not begin with a wholesale rewrite.
@@ -83,7 +85,8 @@ Do not revive retired Learning Targets, assume PR #88 policy files are live, tra
 
 ## Supporting references — consult only when needed
 
-- [Existing app tools and data-flow audit](../product/EXISTING-APP-TOOLS-AND-DATA-FLOW-AUDIT.md): where current tools store data and how they connect.
+- [Product map and UI starting point](../product/NEURONET-PRODUCT-MAP-AND-UI-STARTING-POINT.md): tool purpose, screen layouts, data ownership and ecosystem flows.
+- [Existing app tools and data-flow audit](../product/EXISTING-APP-TOOLS-AND-DATA-FLOW-AUDIT.md): source-traced current implementation and persistence.
 - [Requirements and ecosystem baseline](../scheduler-redesign/14-user-requirements-and-ecosystem-baseline.md): fuller rationale and edge-case requirements.
 - [Scheduler algorithm map](../scheduler-algorithm-map.md): historical source trace of the existing Scheduler, not a design to copy.
 - [Release 86 audit](../release-86-audit.md): historical file inventory, only for targeted lookups.
