@@ -744,6 +744,75 @@
     .task-link:hover { color: var(--text-main); text-decoration: underline; }
     .task-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    .tasks-subtasks-list { display: flex; flex-direction: column; gap: 6px; }
+    .tasks-subtasks-list:empty { display: none; }
+    .tasks-subtask-add {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .tasks-subtask-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.08);
+      border-radius: 8px;
+      background: rgba(var(--overlay-rgb), 0.02);
+      min-width: 0;
+    }
+    .tasks-subtask-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      padding: 4px 0;
+    }
+    .tasks-subtask-row input[type="text"]:focus { outline: none; }
+    .tasks-subtask-remove {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font: inherit;
+    }
+    .tasks-subtask-remove:hover { color: #ff8c8c; background: rgba(255,107,107,0.08); }
+    .task-subtasks {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .task-subtasks-progress {
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+    }
+    .task-subtask-item {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+    }
+    .task-subtask-item input[type="checkbox"] {
+      margin-top: 2px;
+      accent-color: var(--accent);
+    }
+    .task-subtask-item.done span {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+    @media (max-width: 600px) {
+      .tasks-subtask-add { grid-template-columns: 1fr; }
+    }
+
     .task-chip.fixed-slot {
       color: rgba(var(--text-rgb), 0.86);
     }
@@ -1175,6 +1244,18 @@
             <input id="tasksQuickLinkLabel" class="tasks-field" type="text" maxlength="120" placeholder="Label (optional)" aria-label="Link label">
             <input id="tasksQuickLinkUrl" class="tasks-field" type="url" maxlength="2000" placeholder="https://..." aria-label="Link URL">
             <button type="button" id="tasksQuickLinkAdd" class="tasks-ghost-btn">Add link</button>
+          </div>
+        </div>
+
+        <div class="tasks-more-links" id="tasksQuickSubtasksBlock">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Subtasks <span class="tasks-more-optional">(optional)</span></span>
+            <span class="tasks-repeat-hint">Break a task into small steps.</span>
+          </div>
+          <div id="tasksQuickSubtasksList" class="tasks-subtasks-list"></div>
+          <div class="tasks-subtask-add">
+            <input id="tasksQuickSubtaskInput" class="tasks-field" type="text" maxlength="200" placeholder="Add a subtask..." aria-label="Subtask title">
+            <button type="button" id="tasksQuickSubtaskAdd" class="tasks-ghost-btn">Add subtask</button>
           </div>
         </div>
       </div>

@@ -20,6 +20,9 @@ import {
   normalizeLinkUrl,
   normalizeNotes,
   linkHostname,
+  normalizeSubtasks,
+  subtaskProgress,
+  toggleSubtaskInList,
   taskBucket,
   toDateKey
 } from "./tasksModel.js";
@@ -89,6 +92,10 @@ export async function initTasksTool(deps, context = {}) {
     quickLinkLabel: $("tasksQuickLinkLabel"),
     quickLinkUrl: $("tasksQuickLinkUrl"),
     quickLinkAdd: $("tasksQuickLinkAdd"),
+    quickSubtasksList: $("tasksQuickSubtasksList"),
+    quickSubtaskInput: $("tasksQuickSubtaskInput"),
+    quickSubtaskAdd: $("tasksQuickSubtaskAdd"),
+    quickSubtasksBlock: $("tasksQuickSubtasksBlock"),
     quickSubmitLabel: $("tasksQuickSubmitLabel"),
     quickRepeatOptions: $("tasksQuickRepeatOptions"),
     quickWeekdays: $("tasksQuickWeekdays"),
@@ -113,6 +120,7 @@ export async function initTasksTool(deps, context = {}) {
     editingTaskId: null,
     editingCommitmentId: null,
     quickLinks: [],
+    quickSubtasks: [],
     editingTaskLinks: [],
     editingCommitmentLinks: []
   };
@@ -216,6 +224,19 @@ export async function initTasksTool(deps, context = {}) {
     }).join("");
   }
 
+  function renderQuickSubtasks() {
+    if (!el.quickSubtasksList) return;
+    const items = normalizeSubtasks(state.quickSubtasks, makeLinkId);
+    state.quickSubtasks = items;
+    if (!items.length) { el.quickSubtasksList.innerHTML = ""; return; }
+    el.quickSubtasksList.innerHTML = items.map((item) => `
+      <div class="tasks-subtask-row" data-subtask-id="${escapeHtml(item.id)}">
+        <input type="text" value="${escapeHtml(item.title)}" maxlength="200" aria-label="Subtask title" data-quick-subtask-title>
+        <button type="button" class="tasks-subtask-remove" data-subtask-action="remove-quick-subtask" aria-label="Remove subtask">Remove</button>
+      </div>
+    `).join("");
+  }
+
   function addLinkFromInputs(labelInput, urlInput, list) {
     const url = normalizeLinkUrl(urlInput?.value || "");
     if (!url) {
@@ -241,6 +262,7 @@ export async function initTasksTool(deps, context = {}) {
   function syncFixedMode() {
     const recurring = String(el.quickRepeat?.value || "none") !== "none";
     if (el.quickDueWrap) el.quickDueWrap.hidden = recurring;
+    if (el.quickSubtasksBlock) el.quickSubtasksBlock.hidden = recurring;
     if (el.quickFixedOnce) el.quickFixedOnce.hidden = recurring;
     if (el.quickFixedRepeat) el.quickFixedRepeat.hidden = !recurring;
     if (el.quickFixedHint) {
@@ -318,6 +340,9 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickLinkUrl) el.quickLinkUrl.value = "";
     state.quickLinks = [];
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
+    if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
+    state.quickSubtasks = [];
+    renderQuickSubtasks();
     if (el.quickRepeat) el.quickRepeat.value = "none";
     el.quickAdd?.querySelectorAll("[data-repeat]").forEach((btn) => {
       const active = btn.dataset.repeat === "none";
@@ -356,6 +381,7 @@ export async function initTasksTool(deps, context = {}) {
     const estimateMinutes = normalizeEstimateMinutes(el.quickEstimate?.value);
     const notes = normalizeNotes(el.quickNotes?.value || "");
     const links = normalizeLinks(state.quickLinks, makeLinkId);
+    const subtasks = normalizeSubtasks(state.quickSubtasks, makeLinkId);
 
     if (mode === "weekly" && !readWeekdays(el.quickWeekdays).length) {
       setStatus("Pick at least one repeat day.", true);
@@ -421,6 +447,7 @@ export async function initTasksTool(deps, context = {}) {
           fixedEndTime: fixedSlot.fixedEndTime,
           notes,
           links,
+          subtasks,
           subject,
           subjectId: record?.id || ""
         });
@@ -548,6 +575,23 @@ export async function initTasksTool(deps, context = {}) {
               <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
             </div>
           </div>
+          <div class="tasks-more-links">
+            <div class="tasks-more-fixed-head">
+              <span class="tasks-more-label">Subtasks</span>
+              <span class="tasks-repeat-hint">Small steps for this task.</span>
+            </div>
+            <div class="tasks-subtasks-list" data-edit-subtasks="task">${normalizeSubtasks(task.subtasks, makeLinkId).map((item) => `
+              <div class="tasks-subtask-row" data-subtask-id="${escapeHtml(item.id)}" data-subtask-done="${item.done ? "1" : "0"}" data-subtask-completed-at="${Number(item.completedAt) || 0}">
+                <input type="checkbox" ${item.done ? "checked" : ""} data-edit-subtask-check aria-label="Subtask done">
+                <input type="text" value="${escapeHtml(item.title)}" maxlength="200" aria-label="Subtask title" data-edit-subtask-title>
+                <button type="button" class="tasks-subtask-remove" data-subtask-action="remove-edit-subtask" aria-label="Remove subtask">Remove</button>
+              </div>
+            `).join("")}</div>
+            <div class="tasks-subtask-add">
+              <input class="tasks-field" type="text" maxlength="200" placeholder="Add a subtask..." aria-label="Subtask title" data-edit-subtask-input>
+              <button type="button" class="tasks-ghost-btn" data-subtask-action="add-edit-subtask">Add subtask</button>
+            </div>
+          </div>
           <label class="tasks-more-field" style="margin-top:8px;">
             <span class="tasks-more-label">Notes</span>
             <textarea class="tasks-field tasks-notes-input" name="notes" rows="3" maxlength="4000" placeholder="Add a note..." aria-label="Notes">${escapeHtml(String(task.notes || ""))}</textarea>
@@ -600,6 +644,19 @@ export async function initTasksTool(deps, context = {}) {
           return `<a class="task-link" href="${url}" target="_blank" rel="noopener noreferrer" title="${url}"><i class="fa-solid fa-link" aria-hidden="true"></i><span>${label}</span></a>`;
         }).join("")}</div>`
       : "";
+    const subtasks = normalizeSubtasks(task.subtasks, makeLinkId);
+    const progress = subtaskProgress(subtasks);
+    const subtasksHtml = subtasks.length
+      ? `<div class="task-subtasks">
+          <div class="task-subtasks-progress">${escapeHtml(progress.label)}</div>
+          ${subtasks.map((item) => `
+            <label class="task-subtask-item${item.done ? " done" : ""}">
+              <input type="checkbox" data-subtask-toggle="${escapeHtml(item.id)}" ${item.done ? "checked" : ""} aria-label="${escapeHtml(item.title)}">
+              <span>${escapeHtml(item.title)}</span>
+            </label>
+          `).join("")}
+        </div>`
+      : "";
 
     return `<article class="task-row${task.done ? " done" : ""}" data-task-id="${escapeHtml(task.id)}">
       <button type="button" class="task-check" data-action="toggle" aria-label="${task.done ? "Mark incomplete" : "Mark complete"}" aria-pressed="${task.done}">
@@ -610,6 +667,7 @@ export async function initTasksTool(deps, context = {}) {
         ${chips ? `<div class="task-meta">${chips}</div>` : ""}
         ${notes ? `<p class="task-notes">${escapeHtml(notes)}</p>` : ""}
         ${linksHtml}
+        ${subtasksHtml}
       </div>
       <div class="task-row-actions">
         <button type="button" class="task-icon-btn" data-action="edit" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
@@ -1008,6 +1066,17 @@ export async function initTasksTool(deps, context = {}) {
       label: row.dataset.linkLabel || "",
       url: row.dataset.linkUrl || ""
     })), makeLinkId);
+    const subtasks = normalizeSubtasks([...form.querySelectorAll("[data-edit-subtasks] .tasks-subtask-row")].map((row) => {
+      const titleInput = row.querySelector("[data-edit-subtask-title]");
+      const check = row.querySelector("[data-edit-subtask-check]");
+      const done = !!check?.checked;
+      return {
+        id: row.dataset.subtaskId || makeLinkId(),
+        title: String(titleInput?.value || ""),
+        done,
+        completedAt: done ? (Number(row.dataset.subtaskCompletedAt) || Date.now()) : null
+      };
+    }), makeLinkId);
     try {
       const updated = await addTask({
         ...task,
@@ -1022,6 +1091,7 @@ export async function initTasksTool(deps, context = {}) {
         fixedEndTime: fixedSlot.fixedEndTime,
         notes,
         links,
+        subtasks,
         subject,
         subjectId: record?.id || ""
       });
@@ -1235,6 +1305,37 @@ export async function initTasksTool(deps, context = {}) {
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
   });
 
+  el.quickSubtaskAdd?.addEventListener("click", () => {
+    const title = String(el.quickSubtaskInput?.value || "").trim();
+    if (!title) { el.quickSubtaskInput?.focus(); return; }
+    if (state.quickSubtasks.length >= 50) { setStatus("Up to 50 subtasks per task.", true); return; }
+    state.quickSubtasks = normalizeSubtasks([...state.quickSubtasks, { id: makeLinkId(), title, done: false, completedAt: null }], makeLinkId);
+    if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
+    renderQuickSubtasks();
+  });
+
+  el.quickSubtaskInput?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    el.quickSubtaskAdd?.click();
+  });
+
+  el.quickSubtasksList?.addEventListener("click", (event) => {
+    const btn = event.target.closest('[data-subtask-action="remove-quick-subtask"]');
+    if (!btn) return;
+    const row = btn.closest("[data-subtask-id]");
+    state.quickSubtasks = state.quickSubtasks.filter((item) => item.id !== row?.dataset.subtaskId);
+    renderQuickSubtasks();
+  });
+
+  el.quickSubtasksList?.addEventListener("input", (event) => {
+    const input = event.target.closest("[data-quick-subtask-title]");
+    if (!input) return;
+    const row = input.closest("[data-subtask-id]");
+    const id = row?.dataset.subtaskId;
+    state.quickSubtasks = state.quickSubtasks.map((item) => item.id === id ? { ...item, title: input.value } : item);
+  });
+
   el.quickWeekdays?.addEventListener("click", (event) => {
     const chip = event.target.closest(".tasks-weekday");
     if (chip) toggleChip(chip);
@@ -1253,6 +1354,34 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.list.addEventListener("click", (event) => {
+    const subtaskAction = event.target.closest("[data-subtask-action]");
+    if (subtaskAction) {
+      if (subtaskAction.dataset.subtaskAction === "remove-edit-subtask") {
+        subtaskAction.closest(".tasks-subtask-row")?.remove();
+        return;
+      }
+      if (subtaskAction.dataset.subtaskAction === "add-edit-subtask") {
+        const form = subtaskAction.closest("form");
+        if (!form) return;
+        const input = form.querySelector("[data-edit-subtask-input]");
+        const title = String(input?.value || "").trim();
+        if (!title) { input?.focus(); return; }
+        const list = form.querySelector("[data-edit-subtasks]");
+        if (!list) return;
+        if (list.querySelectorAll(".tasks-subtask-row").length >= 50) { setStatus("Up to 50 subtasks per task.", true); return; }
+        const row = document.createElement("div");
+        row.className = "tasks-subtask-row";
+        row.dataset.subtaskId = makeLinkId();
+        row.dataset.subtaskDone = "0";
+        row.dataset.subtaskCompletedAt = "0";
+        row.innerHTML = `<input type="checkbox" data-edit-subtask-check aria-label="Subtask done">
+          <input type="text" value="${escapeHtml(title)}" maxlength="200" aria-label="Subtask title" data-edit-subtask-title>
+          <button type="button" class="tasks-subtask-remove" data-subtask-action="remove-edit-subtask" aria-label="Remove subtask">Remove</button>`;
+        list.appendChild(row);
+        if (input) input.value = "";
+        return;
+      }
+    }
     const linkAction = event.target.closest("[data-link-action]");
     if (linkAction) {
       if (linkAction.dataset.linkAction === "remove-edit-link") {
@@ -1309,6 +1438,23 @@ export async function initTasksTool(deps, context = {}) {
       render();
     } else if (action === "delete") {
       deleteTaskRow(task);
+    }
+  });
+
+  el.list.addEventListener("change", async (event) => {
+    const checkbox = event.target.closest("[data-subtask-toggle]");
+    if (!checkbox) return;
+    const row = checkbox.closest("[data-task-id]");
+    const task = state.tasks.find((item) => item.id === row?.dataset.taskId);
+    if (!task) return;
+    const subtasks = toggleSubtaskInList(normalizeSubtasks(task.subtasks, makeLinkId), checkbox.dataset.subtaskToggle);
+    try {
+      const updated = await addTask({ ...task, subtasks });
+      replaceTask(updated);
+      render();
+    } catch {
+      setStatus("Could not update the subtask.", true);
+      render();
     }
   });
 

@@ -3183,6 +3183,19 @@ function normalizeTaskRecord(task = {}) {
   }
   const notes = String(task.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
   const links = normalizeDbLinks(task.links);
+  const subtasks = (Array.isArray(task.subtasks) ? task.subtasks : []).reduce((out, item) => {
+    if (!item || typeof item !== "object" || out.length >= 50) return out;
+    const title = String(item.title || "").trim();
+    if (!title) return out;
+    const done = item.done === true;
+    out.push({
+      id: String(item.id || "").trim() || crypto.randomUUID(),
+      title,
+      done,
+      completedAt: done ? (Number(item.completedAt) || Date.now()) : null
+    });
+    return out;
+  }, []);
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3190,6 +3203,7 @@ function normalizeTaskRecord(task = {}) {
     title: String(task.title || "").trim(),
     notes,
     links,
+    subtasks,
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     dueDate,

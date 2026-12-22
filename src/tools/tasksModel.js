@@ -188,6 +188,43 @@ export function normalizeLinks(value, createId = () => "") {
   return out;
 }
 
+// ---- Subtasks (one-off tasks only) ----------------------------------------
+
+export const MAX_SUBTASKS = 50;
+
+export function normalizeSubtasks(value, createId = () => "") {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const title = String(item.title || "").trim();
+    if (!title) continue;
+    const id = String(item.id || "").trim() || String(createId() || "").trim();
+    const done = item.done === true;
+    const completedAt = done ? (Number(item.completedAt) || Date.now()) : null;
+    out.push({ id, title, done, completedAt });
+    if (out.length >= MAX_SUBTASKS) break;
+  }
+  return out;
+}
+
+export function subtaskProgress(subtasks = []) {
+  const list = Array.isArray(subtasks) ? subtasks : [];
+  const total = list.length;
+  const done = list.filter((item) => item && item.done === true).length;
+  return { done, total, label: total ? `${done}/${total} done` : "" };
+}
+
+export function toggleSubtaskInList(subtasks = [], subtaskId, now = Date.now()) {
+  const id = String(subtaskId || "");
+  if (!id) return Array.isArray(subtasks) ? subtasks : [];
+  return (Array.isArray(subtasks) ? subtasks : []).map((item) => {
+    if (!item || item.id !== id) return item;
+    const done = !item.done;
+    return { ...item, done, completedAt: done ? (Number(now) || Date.now()) : null };
+  });
+}
+
 // ---- Fixed time slots (local wall-clock) -----------------------------------
 // A fixed slot is a commitment to be somewhere / do something at a specific
 // local time. It is separate from deadline (when due), estimateMinutes (how

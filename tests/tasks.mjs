@@ -17,6 +17,9 @@ import {
   normalizeFixedTimeRange,
   normalizeTaskFixedSlot,
   normalizeImportance,
+  normalizeSubtasks,
+  subtaskProgress,
+  toggleSubtaskInList,
   normalizeLinks,
   normalizeLinkUrl,
   normalizeNotes,
@@ -179,6 +182,31 @@ eq("links preserve label", links[0].label, "Docs");
 
 const capped = normalizeLinks(Array.from({ length: 12 }, (_, i) => ({ id: String(i), url: `https://example.com/${i}` })), () => "x");
 eq("links capped at 10", capped.length, 10);
+
+// ---- Subtasks --------------------------------------------------------------
+const subs = normalizeSubtasks([
+  { id: "a", title: "Read chapter", done: false, completedAt: null },
+  { id: "", title: "  Make notes  ", done: true, completedAt: 123 },
+  { id: "bad", title: "   ", done: false },
+  null
+], () => "gen-sub");
+eq("subtasks normalize/drop/trim", subs.map((s) => ({ id: s.id, title: s.title, done: s.done })), [
+  { id: "a", title: "Read chapter", done: false },
+  { id: "gen-sub", title: "Make notes", done: true }
+]);
+check("subtask done keeps completedAt", subs[1].completedAt === 123);
+check("subtask open clears completedAt", subs[0].completedAt === null);
+
+const toggled = toggleSubtaskInList(subs, "a", 999);
+eq("toggle subtask flips done", toggled[0].done, true);
+eq("toggle subtask sets completedAt", toggled[0].completedAt, 999);
+eq("toggle subtask preserves others", toggled[1].done, true);
+const toggledBack = toggleSubtaskInList(toggled, "a", 1000);
+eq("toggle subtask back clears completedAt", toggledBack[0].completedAt, null);
+
+eq("subtask progress empty", subtaskProgress([]), { done: 0, total: 0, label: "" });
+eq("subtask progress counts", subtaskProgress(toggled), { done: 2, total: 2, label: "2/2 done" });
+eq("subtask progress partial", subtaskProgress(subs), { done: 1, total: 2, label: "1/2 done" });
 
 return { passed, failed };
 }
