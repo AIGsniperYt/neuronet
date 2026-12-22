@@ -59,6 +59,9 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
   const openBtn = document.getElementById("timerDockOpen");
   const clearBtn = document.getElementById("timerDockClear");
   const finishBtn = document.getElementById("timerDockFinish");
+  const linkedEl = document.getElementById("timerDockLinked");
+  const linkedTitleEl = document.getElementById("timerDockLinkedTitle");
+  const linkedClearBtn = document.getElementById("timerDockLinkedClear");
 
   const baseTitle = document.title || "NeuroNet";
   let drag = null;
@@ -279,6 +282,9 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
     if (labelInput && document.activeElement !== labelInput && labelInput.value !== state.label) {
       labelInput.value = state.label;
     }
+    const linked = state.linkedTask;
+    if (linkedEl) linkedEl.hidden = !linked;
+    if (linkedTitleEl) linkedTitleEl.textContent = linked?.title || linked?.id || "";
     if (autoInput) autoInput.checked = settings.autoStart;
     if (soundBtn) {
       soundBtn.setAttribute("aria-pressed", String(settings.sound));
@@ -357,6 +363,10 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
     idlePinned = false;
     store.dismiss();
     closeMenu();
+    render(store.getState());
+  });
+  linkedClearBtn?.addEventListener("click", () => {
+    store.clearLinkTask?.();
     render(store.getState());
   });
   finishBtn?.addEventListener("click", () => {

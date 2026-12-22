@@ -20,6 +20,11 @@ import {
   normalizeSubtasks,
   subtaskProgress,
   toggleSubtaskInList,
+  normalizeTimeEntry,
+  normalizeTimeEntries,
+  totalTrackedMinutes,
+  formatTrackedMinutes,
+  addTimeEntry,
   normalizeLinks,
   normalizeLinkUrl,
   normalizeNotes,
@@ -207,6 +212,41 @@ eq("toggle subtask back clears completedAt", toggledBack[0].completedAt, null);
 eq("subtask progress empty", subtaskProgress([]), { done: 0, total: 0, label: "" });
 eq("subtask progress counts", subtaskProgress(toggled), { done: 2, total: 2, label: "2/2 done" });
 eq("subtask progress partial", subtaskProgress(subs), { done: 1, total: 2, label: "1/2 done" });
+
+// ---- Time entries ----------------------------------------------------------
+const te = normalizeTimeEntry({ id: "t1", minutes: 25, startedAt: 1000, endedAt: 61000, dateKey: "2026-12-22", source: "timer" });
+eq("time entry normalizes valid", te, { id: "t1", minutes: 25, startedAt: 1000, endedAt: 61000, dateKey: "2026-12-22", source: "timer" });
+eq("time entry drops sub-minute", normalizeTimeEntry({ minutes: 0, endedAt: 1000 }), null);
+eq("time entry drops bad minutes", normalizeTimeEntry({ minutes: -5 }), null);
+const derived = normalizeTimeEntry({ minutes: 10, endedAt: Date.now() });
+check("time entry derives dateKey from endedAt", /^\d{4}-\d{2}-\d{2}$/.test(derived?.dateKey || ""));
+check("time entry rounds minutes down", normalizeTimeEntry({ minutes: 10.9, dateKey: "2026-12-22" }).minutes === 10);
+check("time entry source normalized to timer", normalizeTimeEntry({ minutes: 5, dateKey: "2026-12-22", source: "manual" }).source === "timer");
+const missingAnchors = normalizeTimeEntry({ minutes: 5, startedAt: null, endedAt: "", dateKey: "2026-02-31" });
+eq("time entry rejects invalid calendar date and uses today", missingAnchors?.dateKey, toDateKey());
+check("time entry keeps empty timestamps null", missingAnchors?.startedAt === null && missingAnchors?.endedAt === null);
+
+const entries = normalizeTimeEntries([
+  { id: "a", minutes: 30, dateKey: "2026-12-22" },
+  { id: "b", minutes: 0, dateKey: "2026-12-22" },
+  { minutes: 15, dateKey: "2026-12-21" },
+  null
+], () => "gen-time");
+eq("time entries normalize/drop", entries.length, 2);
+eq("time entries keep id", entries[0].id, "a");
+eq("time entries generate id", entries[1].id, "gen-time");
+eq("total tracked minutes", totalTrackedMinutes(entries), 45);
+eq("total tracked minutes ignores junk", totalTrackedMinutes([{minutes:1},{minutes:"x"},{minutes:2}]), 3);
+eq("format tracked minutes small", formatTrackedMinutes(45), "45 min tracked");
+eq("format tracked minutes hour", formatTrackedMinutes(90), "1h 30m tracked");
+eq("format tracked minutes exact hour", formatTrackedMinutes(120), "2h tracked");
+eq("format tracked minutes empty", formatTrackedMinutes(0), "");
+
+const added = addTimeEntry(entries, { id: "c", minutes: 10, dateKey: "2026-12-23" }, () => "x");
+eq("addTimeEntry appends", added.length, 3);
+eq("addTimeEntry preserves total", totalTrackedMinutes(added), 55);
+const dup = addTimeEntry(added, { id: "c", minutes: 10, dateKey: "2026-12-23" }, () => "x");
+eq("addTimeEntry avoids duplicate id", dup.length, 3);
 
 return { passed, failed };
 }

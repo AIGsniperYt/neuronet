@@ -48,6 +48,9 @@ export function initTimerTool({ store, onMinimise }) {
   const statusEl = document.getElementById("timerStatus");
   const focusLabelEl = document.getElementById("timerFocusLabel");
   const labelInput = document.getElementById("timerLabelInput");
+  const linkedEl = document.getElementById("timerLinked");
+  const linkedTitleEl = document.getElementById("timerLinkedTitle");
+  const linkedClearBtn = document.getElementById("timerLinkedClear");
   const presetsEl = document.getElementById("timerPresets");
   const customEl = document.getElementById("timerCustom");
   const chipsEl = document.getElementById("timerChips");
@@ -173,6 +176,10 @@ export function initTimerTool({ store, onMinimise }) {
       labelInput.value = state.label;
     }
 
+    const linked = state.linkedTask;
+    if (linkedEl) linkedEl.hidden = !linked;
+    if (linkedTitleEl) linkedTitleEl.textContent = linked?.title || linked?.id || "";
+
     for (const [id, button] of presetButtons) {
       button.classList.toggle("active", state.presetId === id);
       button.disabled = locked;
@@ -248,6 +255,7 @@ export function initTimerTool({ store, onMinimise }) {
     else setFlash("Not logged — under a minute");
   });
 
+  linkedClearBtn?.addEventListener("click", () => store.clearLinkTask?.());
   labelInput?.addEventListener("input", () => store.setLabel(labelInput.value));
   labelInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {

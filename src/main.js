@@ -37,6 +37,8 @@ const ctx = window.__neuronetCanvas.getCtx();
 const BACKEND = "https://neuronet-backend.onrender.com";
 const PENDING_CLOUD_RESTORE_KEY = "neuronet.pending-cloud-restore.v1";
 let DB_READY = false;
+let resolveDbReady;
+const dbReady = new Promise((resolve) => { resolveDbReady = resolve; });
 const DEMO_MODE = false; // production uses the canonical "neuronet" local database
 window.APP_VERSION = "v10"; // change per branch
 window.DEMO_MODE = DEMO_MODE;
@@ -67,8 +69,45 @@ let currentSubject = null;
 let currentSubjectId = null;
 let toolContainer;
 
+async function logTimerFocusToRecord(payload, attempt = 0) {
+  const link = payload && typeof payload === "object" ? payload : null;
+  const entry = link?.entry;
+  if (!link?.id || !entry) return;
+  await dbReady;
+  try {
+    if (link.kind === "task") {
+      const tasks = await getAllTasks();
+      const task = tasks.find((item) => item.id === link.id);
+      if (!task) return;
+      const existing = Array.isArray(task.timeEntries) ? task.timeEntries : [];
+      if (existing.some((item) => item && item.id === entry.id)) return;
+      const timeEntries = [...existing, entry].slice(-200);
+      await addTask({ ...task, timeEntries });
+    } else if (link.kind === "commitment") {
+      const commitments = await getAllCommitments();
+      const commitment = commitments.find((item) => item.id === link.id);
+      if (!commitment) return;
+      const existing = Array.isArray(commitment.timeEntries) ? commitment.timeEntries : [];
+      if (existing.some((item) => item && item.id === entry.id)) return;
+      const timeEntries = [...existing, entry].slice(-200);
+      await addCommitment({ ...commitment, timeEntries });
+    }
+  } catch (error) {
+    if (attempt < 2) {
+      setTimeout(() => { void logTimerFocusToRecord(payload, attempt + 1); }, 1500);
+      return;
+    }
+    console.warn("[TIMER] Could not save tracked time to record", error);
+    return;
+  }
+  try { window.__neuronetTasksRefresh?.(); } catch {}
+}
+
 // A timer is device UI state, so it lives in localStorage rather than the DB.
-const timerStore = createTimerStore({ storage: window.localStorage });
+const timerStore = createTimerStore({
+  storage: window.localStorage,
+  onFocusLog: (payload) => { void logTimerFocusToRecord(payload); }
+});
 window.__neuronetTimerStore = timerStore;
 
 // The sidebar layout is a device preference shared by the shell and the timer.
@@ -3334,6 +3373,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   sidebarModeController = initSidebarMode({ storage: window.localStorage });
   window.__neuronetSidebarMode = sidebarModeController;
 
+  window.__neuronetOpenTool = (name, context = {}) => loadTool(name, context);
   initTimerDock({
     store: timerStore,
     toast,
@@ -3386,6 +3426,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await initDB();
   DB_READY = true;
+  resolveDbReady();
 
   // Every card needs a canonical deck home. This is idempotent and backfills
   // pre-deck databases into an Unsorted deck per subject.

@@ -16,6 +16,7 @@ import {
   formatDuration,
   hydrateTimerState,
   nextPhaseInfo,
+  normalizeLinkedTask,
   normalizeMinutes,
   normalizeTimerHistory,
   normalizeTimerSettings,
@@ -338,6 +339,159 @@ export async function run() {
   swStore.clearData();
   eq("clearData keeps the dock size", swStore.getSettings().size, "large");
   swStore.dispose();
+
+  // ---------- linked task / focus logging ----------
+  eq("normalizeLinkedTask valid task", normalizeLinkedTask({ kind: "task", id: "t1", title: "Read" }), { kind: "task", id: "t1", title: "Read" });
+  eq("normalizeLinkedTask valid commitment", normalizeLinkedTask({ kind: "commitment", id: "c1", title: "Practice" }), { kind: "commitment", id: "c1", title: "Practice" });
+  eq("normalizeLinkedTask rejects bad kind", normalizeLinkedTask({ kind: "nope", id: "x", title: "x" }), null);
+  eq("normalizeLinkedTask rejects missing id", normalizeLinkedTask({ kind: "task", id: "", title: "x" }), null);
+
+  clock = start;
+  const logs = [];
+  const linkedStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logs.push(p) });
+  linkedStore.linkTask({ kind: "task", id: "task-1", title: "Essay" });
+  eq("linkTask attaches record", linkedStore.getState().linkedTask, { kind: "task", id: "task-1", title: "Essay" });
+  eq("linkTask prefills label", linkedStore.getState().label, "Essay");
+  linkedStore.start();
+  clock = start + 5 * 60 * 1000;
+  eq("link survives tick", linkedStore.getState().linkedTask.id, "task-1");
+  linkedStore.pause();
+  eq("link survives pause", linkedStore.getState().linkedTask.id, "task-1");
+  linkedStore.start();
+  clock = start + 25 * 60 * 1000 + 1;
+  // (no interval ticking in this test; finish is exercised below via pause-at-end)
+  linkedStore.dispose();
+
+  // timed finish logs once and clears link
+  clock = start;
+  const logs2 = [];
+  const s2 = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logs2.push(p) });
+  s2.linkTask({ kind: "task", id: "task-2", title: "Math" });
+  s2.configure({ presetId: "countdown", minutes: 1 });
+  s2.start();
+  // simulate finish by directly ticking through engine path: pause near end triggers settle? easier use tickTimerState via store internals not exposed.
+  // Instead, create state and use hydrate/store behavior through public API by advancing clock and calling a manual tick: expose tick by using interval? Not in test env.
+  // Workaround: use pause when past end? pauseTimerState finishes if remaining <= 0.
+  clock = start + 61_000;
+  s2.pause(); // should settle finish
+  eq("countdown finish logs once", logs2.length, 1);
+  eq("countdown finish logs task id", logs2[0].id, "task-2");
+  eq("countdown finish logs minutes", logs2[0].entry.minutes, 1);
+  eq("countdown finish logs source", logs2[0].entry.source, "timer");
+  eq("countdown finish clears link", s2.getState().linkedTask, null);
+  eq("countdown finish status", s2.getState().status, "finished");
+  s2.dispose();
+
+  // break finish does not log
+  clock = start;
+  const logs3 = [];
+  const s3 = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logs3.push(p) });
+  s3.linkTask({ kind: "commitment", id: "c-1", title: "Read" });
+  s3.configure({ presetId: "pomodoro25" });
+  s3.start();
+  clock = start + 25 * 60 * 1000 + 1;
+  s3.pause(); // finish focus
+  eq("focus finish logged", logs3.length, 1);
+  // now in finished focus state, link cleared; start break
+  s3.start(); // start break
+  // attach again? no - link was cleared. simulate break with link attached manually
+  s3.linkTask({ kind: "commitment", id: "c-1", title: "Read" });
+  clock = clock + 5 * 60 * 1000 + 1;
+  s3.pause(); // finish break
+  eq("break finish does not log", logs3.length, 1);
+  eq("break finish clears link", s3.getState().linkedTask, null);
+  s3.dispose();
+
+  // stopwatch >=60s logs on finish
+  clock = start;
+  const logs4 = [];
+  const s4 = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logs4.push(p) });
+  s4.configure({ presetId: "stopwatch", label: "Study" });
+  s4.linkTask({ kind: "task", id: "task-sw", title: "Study" });
+  s4.start();
+  clock = start + 90_000;
+  const loggedMs = s4.finishStopwatch();
+  eq("stopwatch finish returns ms", loggedMs, 90_000);
+  eq("stopwatch finish logs once", logs4.length, 1);
+  eq("stopwatch finish logs minutes rounded", logs4[0].entry.minutes, 2);
+  eq("stopwatch finish clears link", s4.getState().linkedTask, null);
+  s4.dispose();
+
+  // stopwatch <60s does not log
+  clock = start;
+  const logs5 = [];
+  const s5 = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logs5.push(p) });
+  s5.configure({ presetId: "stopwatch" });
+  s5.linkTask({ kind: "task", id: "task-sw2", title: "Quick" });
+  s5.start();
+  clock = start + 30_000;
+  const ms5 = s5.finishStopwatch();
+  eq("sub-minute stopwatch not logged", ms5, 0);
+  eq("sub-minute no focus log", logs5.length, 0);
+  eq("sub-minute stopwatch reset clears link", s5.getState().linkedTask, null);
+  s5.dispose();
+
+  // dismiss stopwatch >=60s logs
+  clock = start;
+  const logs6 = [];
+  const s6 = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logs6.push(p) });
+  s6.configure({ presetId: "stopwatch" });
+  s6.linkTask({ kind: "task", id: "task-sw3", title: "Read" });
+  s6.start();
+  clock = start + 70_000;
+  s6.dismiss();
+  eq("dismiss stopwatch logs once", logs6.length, 1);
+  eq("dismiss clears link", s6.getState().linkedTask, null);
+  s6.dispose();
+
+  // reset clears link
+  clock = start;
+  const s7 = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: () => {} });
+  s7.linkTask({ kind: "task", id: "task-r", title: "X" });
+  s7.start();
+  s7.reset();
+  eq("reset clears link", s7.getState().linkedTask, null);
+  s7.dispose();
+
+  // configure away from a linked stopwatch logs once and clears link
+  clock = start;
+  const logsConfigure = [];
+  const sConfigure = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => logsConfigure.push(p) });
+  sConfigure.configure({ presetId: "stopwatch" });
+  sConfigure.linkTask({ kind: "task", id: "task-cfg", title: "Config" });
+  sConfigure.start();
+  clock = start + 90_000;
+  sConfigure.configure({ presetId: "pomodoro25" });
+  eq("configure-away logs once", logsConfigure.length, 1);
+  eq("configure-away logs minutes", logsConfigure[0]?.entry?.minutes, 2);
+  eq("configure-away clears link", sConfigure.getState().linkedTask, null);
+  eq("configure-away switches preset", sConfigure.getState().mode, "pomodoro");
+  sConfigure.dispose();
+
+  // link persists across reload while running, and a session that finished
+  // while the tab was closed is logged exactly once on rehydration.
+  clock = start;
+  const persistStorage = memoryStorage();
+  const p1 = createTimerStore({ storage: persistStorage, now: () => clock, tickMs: 10_000 });
+  p1.configure({ presetId: "countdown", minutes: 1 });
+  p1.linkTask({ kind: "task", id: "task-p", title: "Persist" });
+  p1.start();
+  p1.dispose();
+  const p2 = createTimerStore({ storage: persistStorage, now: () => clock + 30_000, tickMs: 10_000 });
+  eq("link rehydrates while timer is running", p2.getState().linkedTask, { kind: "task", id: "task-p", title: "Persist" });
+  eq("running timer stays running after reload", p2.getState().status, "running");
+  p2.dispose();
+  const finishLogs = [];
+  const f1 = createTimerStore({ storage: persistStorage, now: () => clock + 60_001, tickMs: 10_000, onFocusLog: (p) => finishLogs.push(p) });
+  eq("rehydrated finish logs once", finishLogs.length, 1);
+  eq("rehydrated finish logs linked record", finishLogs[0]?.id, "task-p");
+  eq("rehydrated finish logs minutes", finishLogs[0]?.entry?.minutes, 1);
+  eq("rehydrated finish clears link", f1.getState().linkedTask, null);
+  f1.dispose();
+  const finishLogsAgain = [];
+  const f2 = createTimerStore({ storage: persistStorage, now: () => clock + 90_000, tickMs: 10_000, onFocusLog: (p) => finishLogsAgain.push(p) });
+  eq("reloaded finished timer does not log again", finishLogsAgain.length, 0);
+  f2.dispose();
 
   return { passed, failed };
 }

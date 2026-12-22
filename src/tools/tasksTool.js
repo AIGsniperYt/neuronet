@@ -23,6 +23,8 @@ import {
   normalizeSubtasks,
   subtaskProgress,
   toggleSubtaskInList,
+  totalTrackedMinutes,
+  formatTrackedMinutes,
   taskBucket,
   toDateKey
 } from "./tasksModel.js";
@@ -136,6 +138,16 @@ export async function initTasksTool(deps, context = {}) {
       el.status.textContent = "";
       el.status.classList.remove("error");
     }, 2600);
+  }
+
+  function startTimerFor(kind, record) {
+    const store = window.__neuronetTimerStore;
+    if (!store?.linkTask || !record?.id) {
+      setStatus("Timer is not available.", true);
+      return;
+    }
+    store.linkTask({ kind, id: record.id, title: String(record.title || "").trim() }, { prefillLabel: true });
+    if (typeof window.__neuronetOpenTool === "function") window.__neuronetOpenTool("timer");
   }
 
   function subjectOptions(selectedKey = "", placeholder = "No subject") {
@@ -626,11 +638,13 @@ export async function initTasksTool(deps, context = {}) {
     const effort = effortLevelLabel(task.effortLevel);
     const estimate = formatEstimateMinutes(task.estimateMinutes);
     const fixedSlot = formatTaskFixedSlotLabel(task, todayKey);
+    const tracked = formatTrackedMinutes(totalTrackedMinutes(task.timeEntries));
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
+      tracked ? `<span class="task-chip tracked"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i>${escapeHtml(tracked)}</span>` : "",
       fixedSlot ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedSlot)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
@@ -670,6 +684,7 @@ export async function initTasksTool(deps, context = {}) {
         ${subtasksHtml}
       </div>
       <div class="task-row-actions">
+        <button type="button" class="task-icon-btn" data-action="start-timer-task" title="Start timer" aria-label="Start timer for ${escapeHtml(task.title)}"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></button>
         <button type="button" class="task-icon-btn" data-action="edit" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
         <button type="button" class="task-icon-btn danger" data-action="delete" title="Delete task" aria-label="Delete ${escapeHtml(task.title)}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       </div>
@@ -684,12 +699,14 @@ export async function initTasksTool(deps, context = {}) {
     const importance = importanceLabel(commitment.importance);
     const effort = effortLevelLabel(commitment.effortLevel);
     const estimate = formatEstimateMinutes(commitment.estimateMinutes);
+    const tracked = formatTrackedMinutes(totalTrackedMinutes(commitment.timeEntries));
     const fixedTime = formatFixedTimeRangeLabel(commitment.recurrence?.startTime, commitment.recurrence?.endTime);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
+      tracked ? `<span class="task-chip tracked"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i>${escapeHtml(tracked)}</span>` : "",
       fixedTime ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedTime)}</span>` : "",
       `<span class="task-chip repeat"><i class="fa-solid fa-rotate" aria-hidden="true"></i>${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       `<span class="task-chip ${done ? "done" : ""}">${escapeHtml(dueLabel)}</span>`
@@ -715,6 +732,7 @@ export async function initTasksTool(deps, context = {}) {
         ${linksHtml}
       </div>
       <div class="task-row-actions">
+        <button type="button" class="task-icon-btn" data-action="start-timer-commitment" title="Start timer" aria-label="Start timer for ${escapeHtml(commitment.title)}"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></button>
         ${done ? "" : `<button type="button" class="task-icon-btn" data-action="skip-commitment" title="Skip today" aria-label="Skip ${escapeHtml(commitment.title)} today"><i class="fa-solid fa-forward-step" aria-hidden="true"></i></button>`}
       </div>
     </article>`;
@@ -829,11 +847,13 @@ export async function initTasksTool(deps, context = {}) {
     const estimate = formatEstimateMinutes(commitment.estimateMinutes);
     const fixedTime = formatFixedTimeRangeLabel(commitment.recurrence?.startTime, commitment.recurrence?.endTime);
 
+    const tracked = formatTrackedMinutes(totalTrackedMinutes(commitment.timeEntries));
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
+      tracked ? `<span class="task-chip tracked"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i>${escapeHtml(tracked)}</span>` : "",
       fixedTime ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedTime)}</span>` : "",
       `<span class="task-chip repeat">${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       archived ? `<span class="task-chip paused">Paused</span>` : "",
@@ -862,6 +882,7 @@ export async function initTasksTool(deps, context = {}) {
     } else if (!archived && (status === "done" || status === "skipped")) {
       actions.push(`<button type="button" class="tasks-ghost-btn" data-action="undo-commitment">Undo</button>`);
     }
+    actions.push(`<button type="button" class="tasks-ghost-btn" data-action="start-timer-commitment"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Timer</button>`);
     actions.push(`<button type="button" class="tasks-ghost-btn" data-action="edit-commitment"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button>`);
     actions.push(`<button type="button" class="tasks-ghost-btn" data-action="archive-commitment">${archived ? "Resume" : "Pause"}</button>`);
     actions.push(`<button type="button" class="tasks-ghost-btn danger" data-action="delete-commitment"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>`);
@@ -1267,6 +1288,7 @@ export async function initTasksTool(deps, context = {}) {
     }
     if (action === "archive-commitment") return toggleArchiveCommitment(commitment);
     if (action === "delete-commitment") return deleteCommitmentRow(commitment);
+    if (action === "start-timer-commitment") { startTimerFor("commitment", commitment); return Promise.resolve(); }
     if (action === "edit-commitment") {
       state.editingTaskId = null;
       state.editingCommitmentId = commitment.id;
@@ -1429,6 +1451,7 @@ export async function initTasksTool(deps, context = {}) {
 
     const action = actionEl.dataset.action;
     if (action === "toggle") toggleTask(task);
+    else if (action === "start-timer-task") startTimerFor("task", task);
     else if (action === "edit") {
       state.editingCommitmentId = null;
       state.editingTaskId = task.id;
@@ -1541,6 +1564,37 @@ export async function initTasksTool(deps, context = {}) {
     state.editingCommitmentId = null;
     render();
   });
+
+  async function reload() {
+    const [tasks, commitments, subjects] = await Promise.all([
+      getAllTasks(),
+      getAllCommitments(),
+      getSubjects()
+    ]);
+    state.tasks = tasks || [];
+    state.commitments = commitments || [];
+    state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
+    if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
+      state.subjectFilter = "";
+    }
+    if (el.quickSubject) {
+      el.quickSubject.innerHTML = subjectOptions(state.subjectFilter);
+      el.quickSubject.value = state.subjectFilter;
+    }
+    if (el.filterSubject) {
+      el.filterSubject.innerHTML = subjectOptions("", "All subjects");
+      el.filterSubject.value = state.subjectFilter;
+    }
+    // Do not rebuild an open edit form underneath the user; its save uses
+    // the refreshed record, so timer-logged time still survives the save.
+    if (state.editingTaskId || state.editingCommitmentId) return;
+    render();
+  }
+
+  window.__neuronetTasksRefresh = () => {
+    if (!el.list?.isConnected) return;
+    void reload().catch(() => {});
+  };
 
   try {
     const [tasks, commitments, subjects] = await Promise.all([

@@ -195,6 +195,40 @@
       background: rgba(var(--overlay-rgb), 0.035);
     }
 
+    .timer-linked {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(560px, 100%);
+      padding: 7px 10px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.1);
+      border-radius: 999px;
+      background: rgba(var(--overlay-rgb), 0.03);
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+    .timer-linked[hidden] { display: none !important; }
+    .timer-linked-label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .timer-linked-title {
+      color: var(--text-main);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 260px;
+    }
+    .timer-linked-clear {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      cursor: pointer;
+      padding: 2px 4px;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .timer-linked-clear:hover { color: var(--text-main); }
+
     .timer-config {
       width: min(560px, 100%);
       display: flex;
@@ -432,6 +466,12 @@
       <input id="timerLabelInput" type="text" maxlength="80" autocomplete="off"
         placeholder="What are you working on?" />
     </label>
+
+    <div id="timerLinked" class="timer-linked" hidden>
+      <span class="timer-linked-label"><i class="fa-solid fa-link" aria-hidden="true"></i> Tracking for</span>
+      <span id="timerLinkedTitle" class="timer-linked-title"></span>
+      <button type="button" id="timerLinkedClear" class="timer-linked-clear">Unlink</button>
+    </div>
 
     <section class="timer-config" id="timerConfig" aria-label="Timer setup">
       <div class="timer-presets" id="timerPresets" role="group" aria-label="Timer preset"></div>

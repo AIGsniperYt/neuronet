@@ -123,13 +123,22 @@ function cleanLabel(label) {
   return typeof label === "string" ? label.trim().slice(0, 80) : "";
 }
 
+export function normalizeLinkedTask(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const kind = raw.kind === "commitment" ? "commitment" : (raw.kind === "task" ? "task" : "");
+  const id = String(raw.id || "").trim();
+  const title = cleanLabel(raw.title || "");
+  if (!kind || !id) return null;
+  return { kind, id, title };
+}
+
 function clampMs(value, fallback) {
   const ms = Number(value);
   if (!Number.isFinite(ms)) return fallback;
   return Math.min(TIMER_MAX_MS, Math.max(1000, Math.round(ms)));
 }
 
-export function createTimerState({ presetId = "pomodoro25", minutes = null, label = "" } = {}) {
+export function createTimerState({ presetId = "pomodoro25", minutes = null, label = "", linkedTask = null } = {}) {
   const preset = presetById(presetId);
   const stopwatch = preset.mode === "stopwatch";
   const durationMs = stopwatch
@@ -143,6 +152,7 @@ export function createTimerState({ presetId = "pomodoro25", minutes = null, labe
     mode: preset.mode,
     phase: "focus",
     label: cleanLabel(label),
+    linkedTask: normalizeLinkedTask(linkedTask),
     durationMs,
     remainingMs: durationMs,
     endAt: null,
@@ -158,14 +168,16 @@ export function createTimerState({ presetId = "pomodoro25", minutes = null, labe
 export function configureTimerState(state, patch = {}) {
   const preset = presetById(patch.presetId || state.presetId);
   const label = patch.label !== undefined ? cleanLabel(patch.label) : state.label;
+  const linkedTask = patch.linkedTask !== undefined ? normalizeLinkedTask(patch.linkedTask) : (state.linkedTask || null);
   const minutes = preset.mode === "countdown"
     ? (normalizeMinutes(patch.minutes) || Math.round((state.mode === "countdown" ? state.durationMs : preset.focusMs) / 60000) || 25)
     : null;
-  const next = createTimerState({ presetId: preset.id, minutes, label });
+  const next = createTimerState({ presetId: preset.id, minutes, label, linkedTask });
   return next;
 }
 
 export function resetTimerState(state) {
+  const linkedTask = null;
   if (state.mode === "stopwatch") {
     return {
       ...state,
@@ -178,7 +190,8 @@ export function resetTimerState(state) {
       status: "idle",
       cycleCount: 0,
       breakLong: false,
-      finishedAt: null
+      finishedAt: null,
+      linkedTask
     };
   }
   const durationMs = state.mode === "countdown"
@@ -195,11 +208,13 @@ export function resetTimerState(state) {
     status: "idle",
     cycleCount: 0,
     breakLong: false,
-    finishedAt: null
+    finishedAt: null,
+    linkedTask
   };
 }
 
 export function dismissTimerState(state) {
+  const linkedTask = null;
   if (state.mode === "stopwatch") {
     return {
       ...state,
@@ -213,7 +228,8 @@ export function dismissTimerState(state) {
       status: "idle",
       cycleCount: 0,
       breakLong: false,
-      finishedAt: null
+      finishedAt: null,
+      linkedTask
     };
   }
   const durationMs = state.mode === "countdown"
@@ -231,7 +247,8 @@ export function dismissTimerState(state) {
     status: "idle",
     cycleCount: 0,
     breakLong: false,
-    finishedAt: null
+    finishedAt: null,
+    linkedTask
   };
 }
 
@@ -391,6 +408,7 @@ export function hydrateTimerState(raw, now) {
     mode: preset.mode,
     phase,
     label: cleanLabel(raw.label),
+    linkedTask: normalizeLinkedTask(raw.linkedTask),
     durationMs: stopwatch ? 0 : clampMs(raw.durationMs, preset.focusMs),
     remainingMs: stopwatch ? 0 : clampMs(raw.remainingMs, preset.focusMs),
     endAt: Number.isFinite(raw.endAt) ? raw.endAt : null,
@@ -519,7 +537,7 @@ function writeJSON(storage, key, value) {
 // The store owns ticking, persistence and subscriber notification. Views only
 // render what they are given. `onFinish` stays optional so the engine remains
 // usable from tests.
-export function createTimerStore({ storage = null, now = () => Date.now(), tickMs = 250 } = {}) {
+export function createTimerStore({ storage = null, now = () => Date.now(), tickMs = 250, onFocusLog = null } = {}) {
   const rawState = readJSON(storage, TIMER_STATE_KEY);
   let state = hydrateTimerState(rawState, now()) || createTimerState();
   let settings = normalizeTimerSettings(readJSON(storage, TIMER_SETTINGS_KEY));
@@ -527,10 +545,38 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
   const listeners = new Set();
   let ticker = null;
 
+  function logLinkedFocus(finishedState, msOverride = null) {
+    const link = normalizeLinkedTask(finishedState?.linkedTask);
+    if (!link || typeof onFocusLog !== "function") return false;
+    const isFocus = finishedState.mode === "countdown" || (finishedState.mode === "pomodoro" && finishedState.phase === "focus");
+    if (!isFocus) return false;
+    const ms = Number.isFinite(msOverride) ? msOverride : Number(finishedState.durationMs);
+    if (!Number.isFinite(ms) || ms < 60 * 1000) return false;
+    const minutes = Math.max(1, Math.round(ms / 60000));
+    const endedAt = Number.isFinite(finishedState.finishedAt) ? finishedState.finishedAt : now();
+    const startedAt = endedAt - Math.max(0, Math.round(ms));
+    const entry = {
+      id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `time-${endedAt}-${Math.random().toString(16).slice(2)}`,
+      minutes,
+      startedAt,
+      endedAt,
+      dateKey: dateKeyLocal(endedAt),
+      source: "timer"
+    };
+    try {
+      onFocusLog({ ...link, entry });
+    } catch (error) {
+      console.error("[TIMER] focus log failed", error);
+    }
+    return true;
+  }
+
   // A running timer persisted by a closed tab may have finished in the
   // meantime. Credit that session once and save the resolved state.
   if (rawState && rawState.status === "running" && state.status === "finished") {
     history = recordTimerSession(history, state);
+    logLinkedFocus(state);
+    state = { ...state, linkedTask: null };
     writeJSON(storage, TIMER_HISTORY_KEY, history);
     writeJSON(storage, TIMER_STATE_KEY, state);
   }
@@ -575,11 +621,13 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
 
   function settleFinish(finishedState, at) {
     completeSession(finishedState);
+    const logged = logLinkedFocus(finishedState);
+    const cleared = finishedState.linkedTask ? { ...finishedState, linkedTask: null } : finishedState;
     const canAutoStart = settings.autoStart
-      && finishedState.mode === "pomodoro"
-      && finishedState.phase === "focus";
-    state = canAutoStart ? startNextPhase(finishedState, at) : finishedState;
-    emit("finish", { autoStarted: canAutoStart, finishedPhase: finishedState.phase });
+      && cleared.mode === "pomodoro"
+      && cleared.phase === "focus";
+    state = canAutoStart ? startNextPhase(cleared, at) : cleared;
+    emit("finish", { autoStarted: canAutoStart, finishedPhase: finishedState.phase, loggedFocus: logged });
   }
 
   function handleTick() {
@@ -613,6 +661,20 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
     const before = history;
     history = recordFocusTime(history, ms, at);
     if (history !== before) writeJSON(storage, TIMER_HISTORY_KEY, history);
+    const link = normalizeLinkedTask(state.linkedTask);
+    if (link && typeof onFocusLog === "function") {
+      const minutes = Math.max(1, Math.round(ms / 60000));
+      const entry = {
+        id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `time-${at}-${Math.random().toString(16).slice(2)}`,
+        minutes,
+        startedAt: at - Math.max(0, Math.round(ms)),
+        endedAt: at,
+        dateKey: dateKeyLocal(at),
+        source: "timer"
+      };
+      try { onFocusLog({ ...link, entry }); } catch (error) { console.error("[TIMER] focus log failed", error); }
+    }
+    if (link) state = { ...state, linkedTask: null };
     return ms;
   }
 
@@ -686,6 +748,18 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
       const next = cleanLabel(label);
       if (next === state.label) return;
       state = { ...state, label: next };
+      emit("change");
+    },
+    linkTask(linkedTask, { prefillLabel = true } = {}) {
+      const next = normalizeLinkedTask(linkedTask);
+      if (!next) return;
+      const label = prefillLabel ? (cleanLabel(next.title) || state.label) : state.label;
+      state = { ...state, linkedTask: next, label };
+      emit("change");
+    },
+    clearLinkTask() {
+      if (!state.linkedTask) return;
+      state = { ...state, linkedTask: null };
       emit("change");
     },
     updateSettings(patch) {

@@ -225,6 +225,70 @@ export function toggleSubtaskInList(subtasks = [], subtaskId, now = Date.now()) 
   });
 }
 
+// ---- Actual time tracking (timer-logged) ----------------------------------
+
+export const MAX_TIME_ENTRIES = 200;
+
+export function normalizeTimeEntry(value, createId = () => "", fallbackDateKey = "") {
+  if (!value || typeof value !== "object") return null;
+  const minutes = Math.max(0, Math.floor(Number(value.minutes) || 0));
+  if (minutes < 1) return null;
+  const timestampOf = (raw) => {
+    if (raw === null || raw === undefined || raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.round(n) : null;
+  };
+  const startedAt = timestampOf(value.startedAt);
+  const endedAt = timestampOf(value.endedAt);
+  let dateKey = normalizeLocalDateKey(value.dateKey);
+  if (!dateKey && Number.isFinite(startedAt)) dateKey = toDateKey(startedAt);
+  if (!dateKey && Number.isFinite(endedAt)) dateKey = toDateKey(endedAt);
+  if (!dateKey) dateKey = normalizeLocalDateKey(fallbackDateKey) || toDateKey();
+  const source = "timer";
+  const id = String(value.id || "").trim() || String(createId() || "").trim();
+  return { id, minutes, startedAt, endedAt, dateKey, source };
+}
+
+export function normalizeTimeEntries(value, createId = () => "", fallbackDateKey = "") {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  for (const item of list) {
+    const entry = normalizeTimeEntry(item, createId, fallbackDateKey);
+    if (!entry) continue;
+    out.push(entry);
+    if (out.length >= MAX_TIME_ENTRIES) break;
+  }
+  return out;
+}
+
+export function totalTrackedMinutes(entries = []) {
+  const list = Array.isArray(entries) ? entries : [];
+  let total = 0;
+  for (const item of list) {
+    const minutes = Math.max(0, Math.floor(Number(item?.minutes) || 0));
+    if (minutes >= 1) total += minutes;
+  }
+  return total;
+}
+
+export function formatTrackedMinutes(value) {
+  const minutes = Math.max(0, Math.floor(Number(value) || 0));
+  if (minutes < 1) return "";
+  if (minutes < 60) return `${minutes} min tracked`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours}h ${rest}m tracked` : `${hours}h tracked`;
+}
+
+export function addTimeEntry(entries = [], entry = {}, createId = () => "", fallbackDateKey = "") {
+  const normalized = normalizeTimeEntry(entry, createId, fallbackDateKey);
+  const base = normalizeTimeEntries(entries, createId, fallbackDateKey);
+  if (!normalized) return base;
+  if (normalized.id && base.some((item) => item.id === normalized.id)) return base;
+  const next = [...base, normalized];
+  return next.length > MAX_TIME_ENTRIES ? next.slice(next.length - MAX_TIME_ENTRIES) : next;
+}
+
 // ---- Fixed time slots (local wall-clock) -----------------------------------
 // A fixed slot is a commitment to be somewhere / do something at a specific
 // local time. It is separate from deadline (when due), estimateMinutes (how

@@ -3339,6 +3339,10 @@ select {
 .timer-dock.corner-tr .timer-dock-menu,
 .timer-dock.corner-br .timer-dock-menu { right: 0; }
 .timer-dock-menu[hidden] { display: none; }
+.timer-dock-linked { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; color:var(--text-muted); font-size:12px; }
+.timer-dock-linked[hidden] { display:none !important; }
+.timer-dock-linked-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.timer-dock-linked-text strong { color:var(--text-main); font-weight:600; }
 .timer-menu-section { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
 .timer-menu-section[hidden] { display: none; }
 .timer-menu-label {
@@ -3764,6 +3768,10 @@ select {
         <label class="timer-menu-field">What are you timing?
           <input id="timerDockLabel" type="text" maxlength="80" autocomplete="off" placeholder="Optional label" />
         </label>
+        <div id="timerDockLinked" class="timer-dock-linked" hidden>
+          <span class="timer-dock-linked-text">Tracking: <strong id="timerDockLinkedTitle"></strong></span>
+          <button type="button" id="timerDockLinkedClear" class="timer-menu-btn">Unlink</button>
+        </div>
         <div class="timer-menu-section">
           <span class="timer-menu-label">Preset</span>
           <div id="timerDockPresets" class="timer-menu-chips" role="group" aria-label="Timer preset"></div>

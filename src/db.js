@@ -3129,6 +3129,49 @@ function normalizeDbLinks(value) {
   return out;
 }
 
+function normalizeDbLocalDateKey(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+function dbLocalDateKey(ms) {
+  const date = new Date(ms);
+  const pad = (part) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function normalizeDbTimeEntries(value) {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  const timestampOf = (raw) => {
+    if (raw === null || raw === undefined || raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.round(n) : null;
+  };
+  for (const item of list) {
+    if (out.length >= 200) break;
+    if (!item || typeof item !== "object") continue;
+    const minutes = Math.max(0, Math.floor(Number(item.minutes) || 0));
+    if (minutes < 1) continue;
+    const startedAt = timestampOf(item.startedAt);
+    const endedAt = timestampOf(item.endedAt);
+    let dateKey = normalizeDbLocalDateKey(item.dateKey);
+    if (!dateKey && Number.isFinite(startedAt)) dateKey = dbLocalDateKey(startedAt);
+    if (!dateKey && Number.isFinite(endedAt)) dateKey = dbLocalDateKey(endedAt);
+    if (!dateKey) dateKey = dbLocalDateKey(Date.now());
+    const id = String(item.id || "").trim() || crypto.randomUUID();
+    out.push({ id, minutes, startedAt, endedAt, dateKey, source: "timer" });
+  }
+  return out;
+}
+
 function normalizeTaskRecord(task = {}) {
   const now = Date.now();
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(task.dueDate || "")) ? String(task.dueDate) : "";
@@ -3196,6 +3239,7 @@ function normalizeTaskRecord(task = {}) {
     });
     return out;
   }, []);
+  const timeEntries = normalizeDbTimeEntries(task.timeEntries);
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3204,6 +3248,7 @@ function normalizeTaskRecord(task = {}) {
     notes,
     links,
     subtasks,
+    timeEntries,
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     dueDate,
@@ -3402,6 +3447,7 @@ function normalizeCommitmentRecord(commitment = {}) {
   const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
   const notes = String(commitment.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
   const links = normalizeDbLinks(commitment.links);
+  const timeEntries = normalizeDbTimeEntries(commitment.timeEntries);
 
   return {
     ...commitment,
@@ -3410,6 +3456,7 @@ function normalizeCommitmentRecord(commitment = {}) {
     title: String(commitment.title || "").trim(),
     notes,
     links,
+    timeEntries,
     subject: String(commitment.subject || "").trim(),
     subjectId: String(commitment.subjectId || "").trim(),
     importance,
