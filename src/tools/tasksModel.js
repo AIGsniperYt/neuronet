@@ -82,3 +82,44 @@ export function countOpenTasks(tasks = []) {
 export function countOverdueTasks(tasks = [], todayKey = toDateKey()) {
   return (tasks || []).filter((task) => !task?.done && task?.dueDate && task.dueDate < todayKey).length;
 }
+
+// ---- Responsibility metadata (importance / effort) -------------------------
+// Importance is a stable judgement, separate from urgency (which comes from the
+// due date). Estimate is active minutes of work, not elapsed wall time. Both are
+// optional; missing/invalid values normalize to "unset" so older records load.
+
+export const IMPORTANCE_OPTIONS = [
+  { value: "", label: "No importance" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" }
+];
+
+export function normalizeImportance(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  return raw === "low" || raw === "medium" || raw === "high" ? raw : "";
+}
+
+export function importanceLabel(value) {
+  const normalized = normalizeImportance(value);
+  if (normalized === "high") return "High";
+  if (normalized === "medium") return "Medium";
+  if (normalized === "low") return "Low";
+  return "";
+}
+
+export function normalizeEstimateMinutes(value) {
+  if (value === "" || value === null || value === undefined) return 0;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n;
+}
+
+export function formatEstimateMinutes(value) {
+  const minutes = normalizeEstimateMinutes(value);
+  if (!minutes) return "";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}

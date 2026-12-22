@@ -3,7 +3,11 @@ import {
   countOpenTasks,
   countOverdueTasks,
   formatDueLabel,
+  formatEstimateMinutes,
   groupTasks,
+  importanceLabel,
+  normalizeEstimateMinutes,
+  normalizeImportance,
   taskBucket,
   toDateKey
 } from "../src/tools/tasksModel.js";
@@ -67,6 +71,36 @@ eq("blank due date has no label", formatDueLabel("", today), "");
 
 eq("open count excludes done", countOpenTasks(tasks), 4);
 eq("overdue count excludes done and undated", countOverdueTasks(tasks, today), 1);
+
+// ---- Responsibility metadata helpers ---------------------------------------
+eq("importance normalizes valid values", normalizeImportance("high"), "high");
+eq("importance normalizes case/space", normalizeImportance("  MEDIUM "), "medium");
+eq("importance normalizes low", normalizeImportance("low"), "low");
+eq("importance rejects unknown", normalizeImportance("urgent"), "");
+eq("importance defaults empty", normalizeImportance(undefined), "");
+eq("importance rejects numeric junk", normalizeImportance(2), "");
+
+eq("importance label high", importanceLabel("high"), "High");
+eq("importance label medium", importanceLabel("medium"), "Medium");
+eq("importance label low", importanceLabel("low"), "Low");
+eq("importance label empty", importanceLabel(""), "");
+eq("importance label invalid", importanceLabel("nope"), "");
+
+eq("estimate normalizes positive integer", normalizeEstimateMinutes(30), 30);
+eq("estimate normalizes string number", normalizeEstimateMinutes("45"), 45);
+eq("estimate floors decimals", normalizeEstimateMinutes(30.9), 30);
+eq("estimate rejects zero", normalizeEstimateMinutes(0), 0);
+eq("estimate rejects negative", normalizeEstimateMinutes(-10), 0);
+eq("estimate rejects NaN", normalizeEstimateMinutes("abc"), 0);
+eq("estimate rejects empty", normalizeEstimateMinutes(""), 0);
+eq("estimate rejects undefined", normalizeEstimateMinutes(undefined), 0);
+
+eq("format estimate minutes", formatEstimateMinutes(30), "30 min");
+eq("format estimate one hour", formatEstimateMinutes(60), "1h");
+eq("format estimate hours and minutes", formatEstimateMinutes(90), "1h 30m");
+eq("format estimate large", formatEstimateMinutes(125), "2h 5m");
+eq("format estimate zero is empty", formatEstimateMinutes(0), "");
+eq("format estimate invalid is empty", formatEstimateMinutes("nope"), "");
 
 return { passed, failed };
 }

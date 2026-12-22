@@ -5,7 +5,11 @@ import {
   countOpenTasks,
   countOverdueTasks,
   formatDueLabel,
+  formatEstimateMinutes,
   groupTasks,
+  importanceLabel,
+  normalizeEstimateMinutes,
+  normalizeImportance,
   taskBucket,
   toDateKey
 } from "./tasksModel.js";
@@ -53,6 +57,8 @@ export async function initTasksTool(deps, context = {}) {
     quickTitle: $("tasksQuickTitle"),
     quickRepeat: $("tasksQuickRepeat"),
     quickDue: $("tasksQuickDue"),
+    quickImportance: $("tasksQuickImportance"),
+    quickEstimate: $("tasksQuickEstimate"),
     quickSubject: $("tasksQuickSubject"),
     quickSubmitLabel: $("tasksQuickSubmitLabel"),
     quickRepeatOptions: $("tasksQuickRepeatOptions"),
@@ -187,6 +193,8 @@ export async function initTasksTool(deps, context = {}) {
   function resetQuickForm() {
     if (el.quickTitle) el.quickTitle.value = "";
     if (el.quickDue) el.quickDue.value = "";
+    if (el.quickImportance) el.quickImportance.value = "";
+    if (el.quickEstimate) el.quickEstimate.value = "";
     if (el.quickEnd) el.quickEnd.value = "";
     if (el.quickRepeat) el.quickRepeat.value = "none";
     el.quickWeekdays?.querySelectorAll(".tasks-weekday").forEach((chip) => setChipActive(chip, false));
@@ -214,6 +222,8 @@ export async function initTasksTool(deps, context = {}) {
     const record = state.subjects.find((item) => item.key === subject);
     const todayKey = toDateKey();
     const mode = String(el.quickRepeat?.value || "none");
+    const importance = normalizeImportance(el.quickImportance?.value || "");
+    const estimateMinutes = normalizeEstimateMinutes(el.quickEstimate?.value);
 
     if (mode === "weekly" && !readWeekdays(el.quickWeekdays).length) {
       setStatus("Pick at least one repeat day.", true);
@@ -230,6 +240,8 @@ export async function initTasksTool(deps, context = {}) {
         const task = await addTask({
           title,
           dueDate: String(el.quickDue?.value || ""),
+          importance,
+          estimateMinutes,
           subject,
           subjectId: record?.id || ""
         });
@@ -245,6 +257,8 @@ export async function initTasksTool(deps, context = {}) {
         title,
         subject,
         subjectId: record?.id || "",
+        importance,
+        estimateMinutes,
         recurrence: {
           frequency: mode,
           weekdays: mode === "weekly" ? readWeekdays(el.quickWeekdays) : [],
@@ -288,11 +302,23 @@ export async function initTasksTool(deps, context = {}) {
 
   function renderTask(task, todayKey) {
     if (state.editingTaskId === task.id) {
+      const importance = normalizeImportance(task.importance);
+      const estimateMinutes = normalizeEstimateMinutes(task.estimateMinutes);
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
         <form class="task-edit-form" data-task-id="${escapeHtml(task.id)}">
           <input class="tasks-field task-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(task.title)}" aria-label="Task title">
           <div class="task-edit-fields">
             <input class="tasks-field" name="dueDate" type="date" value="${escapeHtml(task.dueDate || "")}" aria-label="Due date">
+            <select class="tasks-field" name="importance" aria-label="Importance">
+              <option value=""${importance === "" ? " selected" : ""}>No importance</option>
+              <option value="low"${importance === "low" ? " selected" : ""}>Low</option>
+              <option value="medium"${importance === "medium" ? " selected" : ""}>Medium</option>
+              <option value="high"${importance === "high" ? " selected" : ""}>High</option>
+            </select>
+            <label class="tasks-estimate-field">
+              <input class="tasks-field" name="estimateMinutes" type="number" min="1" step="1" inputmode="numeric" placeholder="Est. min" value="${estimateMinutes || ""}" aria-label="Estimated effort in minutes">
+              <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
+            </label>
             <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(task.subject)}</select>
             <button type="submit" class="tasks-add-btn">Save</button>
             <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
@@ -304,8 +330,12 @@ export async function initTasksTool(deps, context = {}) {
     const bucket = taskBucket(task, todayKey);
     const subject = subjectLabelFor(task);
     const due = formatDueLabel(task.dueDate, todayKey);
+    const importance = importanceLabel(task.importance);
+    const estimate = formatEstimateMinutes(task.estimateMinutes);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
+      importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
+      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
     ].filter(Boolean).join("");
@@ -330,8 +360,12 @@ export async function initTasksTool(deps, context = {}) {
     const subject = subjectLabelFor(commitment);
     const done = status === "done";
     const dueLabel = done ? "Done today" : "Due today";
+    const importance = importanceLabel(commitment.importance);
+    const estimate = formatEstimateMinutes(commitment.estimateMinutes);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
+      importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
+      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       `<span class="task-chip repeat"><i class="fa-solid fa-rotate" aria-hidden="true"></i>${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       `<span class="task-chip ${done ? "done" : ""}">${escapeHtml(dueLabel)}</span>`
     ].filter(Boolean).join("");
@@ -354,6 +388,8 @@ export async function initTasksTool(deps, context = {}) {
   function renderCommitmentEdit(commitment) {
     const recurrence = commitment.recurrence || {};
     const frequency = recurrence.frequency === "weekly" ? "weekly" : "daily";
+    const importance = normalizeImportance(commitment.importance);
+    const estimateMinutes = normalizeEstimateMinutes(commitment.estimateMinutes);
     return `<article class="commitment-card" data-commitment-id="${escapeHtml(commitment.id)}">
       <form class="task-edit-form task-edit-form-commitment commitment-edit-form" data-commitment-id="${escapeHtml(commitment.id)}">
         <input class="tasks-field task-edit-title commitment-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(commitment.title)}" aria-label="Commitment title">
@@ -368,6 +404,16 @@ export async function initTasksTool(deps, context = {}) {
           <label class="tasks-until">
             <span>Until</span>
             <input class="tasks-field" name="endDate" type="date" value="${escapeHtml(recurrence.endDate || "")}" aria-label="Repeat until">
+          </label>
+          <select class="tasks-field" name="importance" aria-label="Importance">
+            <option value=""${importance === "" ? " selected" : ""}>No importance</option>
+            <option value="low"${importance === "low" ? " selected" : ""}>Low</option>
+            <option value="medium"${importance === "medium" ? " selected" : ""}>Medium</option>
+            <option value="high"${importance === "high" ? " selected" : ""}>High</option>
+          </select>
+          <label class="tasks-estimate-field">
+            <input class="tasks-field" name="estimateMinutes" type="number" min="1" step="1" inputmode="numeric" placeholder="Est. min" value="${estimateMinutes || ""}" aria-label="Estimated effort in minutes">
+            <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
           </label>
           <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(commitment.subject)}</select>
           <button type="submit" class="tasks-add-btn">Save</button>
@@ -385,9 +431,13 @@ export async function initTasksTool(deps, context = {}) {
     const week = summarizeWeek(commitment, todayKey);
     const rolling = summarizeCommitment(commitment, { todayKey, windowDays: 28 });
     const subject = subjectLabelFor(commitment);
+    const importance = importanceLabel(commitment.importance);
+    const estimate = formatEstimateMinutes(commitment.estimateMinutes);
 
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
+      importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
+      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       `<span class="task-chip repeat">${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       archived ? `<span class="task-chip paused">Paused</span>` : "",
       status === "done" ? `<span class="task-chip done">Done today</span>` : "",
@@ -580,6 +630,8 @@ export async function initTasksTool(deps, context = {}) {
         ...task,
         title,
         dueDate: String(data.get("dueDate") || ""),
+        importance: normalizeImportance(data.get("importance")),
+        estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
         subject,
         subjectId: record?.id || ""
       });
@@ -698,6 +750,8 @@ export async function initTasksTool(deps, context = {}) {
         title,
         subject,
         subjectId: record?.id || "",
+        importance: normalizeImportance(data.get("importance")),
+        estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
         recurrence
       });
       replaceCommitment(updated);

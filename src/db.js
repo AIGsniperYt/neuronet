@@ -3111,6 +3111,10 @@ function normalizeTaskRecord(task = {}) {
   const now = Date.now();
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(task.dueDate || "")) ? String(task.dueDate) : "";
   const done = !!task.done;
+  const importanceRaw = String(task.importance || "").trim().toLowerCase();
+  const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
+  const estimateN = Math.floor(Number(task.estimateMinutes));
+  const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3120,6 +3124,8 @@ function normalizeTaskRecord(task = {}) {
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     dueDate,
+    importance,
+    estimateMinutes,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
     source: task.source === "classroom" ? "classroom" : "local",
@@ -3287,6 +3293,11 @@ function normalizeCommitmentRecord(commitment = {}) {
     }
   }
 
+  const importanceRaw = String(commitment.importance || "").trim().toLowerCase();
+  const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
+  const estimateN = Math.floor(Number(commitment.estimateMinutes));
+  const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
+
   return {
     ...commitment,
     id: commitment.id || crypto.randomUUID(),
@@ -3295,6 +3306,8 @@ function normalizeCommitmentRecord(commitment = {}) {
     notes: String(commitment.notes || "").trim(),
     subject: String(commitment.subject || "").trim(),
     subjectId: String(commitment.subjectId || "").trim(),
+    importance,
+    estimateMinutes,
     recurrence: {
       frequency,
       weekdays: frequency === "weekly" ? weekdays : [],
