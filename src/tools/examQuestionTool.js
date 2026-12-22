@@ -1199,6 +1199,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           status,
           awardedMarks: awardedRaw ? Number(awardedRaw) : null,
           availableMarks: awardedRaw ? Number(definition.marks) : null,
+          objectiveIds: definition.objectiveIds || [],
           reason
         });
       });
@@ -1217,6 +1218,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           partId: part.id,
           awardedMarks: value ? Number(value) : null,
           availableMarks: part.marks,
+          objectiveIds: part.objectiveIds || [],
           skillIds: part.skillIds || [],
           topicIds: part.topicIds || [],
           lostMarkReasonCodes,
@@ -1229,6 +1231,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         occurredAt: Date.now(),
         sessionId: state.sessionId,
         questionId: question.id,
+        completedActionIds: Array.isArray(context.actionIds) ? context.actionIds : [],
         questionVersion: question.contentVersion,
         mode: form.get("mode"),
         exposure: form.get("exposure"),
@@ -1272,6 +1275,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         <div class="eq-form-grid">
           <label>Topics<select data-part-topics multiple size="3" aria-label="Topics for part ${index + 1}">${topicOptionsHtml(el.subject?.value, part.topicIds || [])}</select></label>
           <label>Skill IDs<input data-part-skills value="${esc((part.skillIds || []).join(", "))}" placeholder="comma-separated"></label>
+          <label>Learning objective IDs<input data-part-objectives value="${esc((part.objectiveIds || []).join(", "))}" placeholder="stable IDs; explicit mapping"></label>
         </div>
       </div>
     `).join("");
@@ -1288,7 +1292,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         marks: input("[data-part-marks]") === "" ? null : Number(input("[data-part-marks]")),
         markScheme: input("[data-part-scheme]"),
         topicIds: selectedValues(row.querySelector("[data-part-topics]")),
-        skillIds: list(input("[data-part-skills]"))
+        skillIds: list(input("[data-part-skills]")),
+        objectiveIds: list(input("[data-part-objectives]"))
       };
     }).filter((part) => part.prompt.trim() || part.markScheme.trim() || part.label.trim());
   }
@@ -1306,7 +1311,8 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
         category: input("[data-criterion-category]").trim(),
         groupId: input("[data-criterion-group-id]").trim(),
         groupType: input("[data-criterion-group-type]") || "independent",
-        ruleText: input("[data-criterion-rule]").trim()
+        ruleText: input("[data-criterion-rule]").trim(),
+        objectiveIds: list(input("[data-criterion-objectives]"))
       };
     }).filter((criterion) => includeEmpty || criterion.text);
   }
@@ -1329,6 +1335,7 @@ export async function initExamQuestionTool(deps = {}, context = {}) {
           '<label>Marks<input type="number" min="0" step="0.5" data-criterion-marks value="' + (criterion.marks == null ? "" : esc(criterion.marks)) + '" placeholder="Optional"></label>' +
           '<label>Part<select data-criterion-part>' + options.join("") + '</select></label>' +
           '<label>Category<input data-criterion-category value="' + esc(criterion.category || "") + '" placeholder="Knowledge, method, application…"></label>' +
+          '<label>Learning objective IDs<input data-criterion-objectives value="' + esc((criterion.objectiveIds || []).join(", ")) + '" placeholder="stable IDs; explicit mapping"></label>' +
           '<label>Rule type<select data-criterion-group-type>' +
             ['independent','alternative','conditional','grouped','holistic'].map((type) =>
               '<option value="' + type + '"' + ((criterion.groupType || "independent") === type ? " selected" : "") + '>' + type + '</option>'

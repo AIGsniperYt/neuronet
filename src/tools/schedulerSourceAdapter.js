@@ -98,6 +98,8 @@ export function projectTodoTaskSignals({
       title: text(task.title),
       subject: text(task.subject) || null,
       subjectId: text(task.subjectId) || null,
+      coverageTopicIds: [...new Set((Array.isArray(task.topicIds) ? task.topicIds : [])
+        .map((id) => text(id)).filter(Boolean))].sort(),
       scope: scopeLabel(task),
       dueDate,
       dueState,

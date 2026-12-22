@@ -56,6 +56,8 @@ check("attempt evidence records typed outcome, exact timing semantics and interp
     sessionId: "session-1",
     targetKind: "card",
     targetId: "card-1",
+    actionId: "repair:memory:failure-1:osmosis",
+    completedActionIds: ["repair:memory:failure-1:osmosis", "repair:memory:failure-1:osmosis"],
     grade: "didnt_know",
     observedResponseTimeMs: 520000,
     responseTimeMsUsedForSrs: 240000,
@@ -68,6 +70,7 @@ check("attempt evidence records typed outcome, exact timing semantics and interp
       subjectId: "biology",
       deckId: "membranes",
       topicIds: ["topic-membranes", "topic-membranes"],
+      objectiveIds: ["osmosis", "osmosis", "water-potential"],
       studyMode: "card-learning",
       routeMode: "repair_cycle",
       activeQueueSize: 12
@@ -75,11 +78,14 @@ check("attempt evidence records typed outcome, exact timing semantics and interp
   });
   assert.equal(event.id, "attempt-1");
   assert.deepEqual(event.target, { kind: "card", id: "card-1" });
+  assert.equal(event.actionId, "repair:memory:failure-1:osmosis");
+  assert.deepEqual(event.completedActionIds, ["repair:memory:failure-1:osmosis"]);
   assert.equal(event.outcome.responseTimeMs, 520000);
   assert.equal(event.outcome.responseTimeMsUsedForSrs, 240000);
   assert.equal(event.outcome.answerReviewDwellMs, 8300);
   assert.equal(event.context.routeMode, "repair_cycle");
   assert.deepEqual(event.context.topicIds, ["topic-membranes"]);
+  assert.deepEqual(event.context.objectiveIds, ["osmosis", "water-potential"]);
   assert.equal(event.interpretation.source, "learner-reported-grade");
   assert.match(event.interpretation.sentence, /not recalled/);
   assert.equal(event.provenance.source, "memory-review");

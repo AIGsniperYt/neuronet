@@ -96,6 +96,27 @@ test("a parent Todo with stable-ID checklist children persists unchanged", async
   );
 });
 
+test("Todo Topic links persist as unique stable IDs", async () => {
+  const saved = await db.addTask(task({
+    id: "topic-linked-homework",
+    topicIds: ["topic-cells", "topic-membranes", "topic-cells"]
+  }));
+  assert.deepEqual(saved.topicIds, ["topic-cells", "topic-membranes"]);
+  assert.deepEqual((await db.getAllTasks())[0].topicIds, saved.topicIds);
+});
+
+test("Todo learning work links persist by exact stable action ID", async () => {
+  const saved = await db.addTask(task({
+    id: "action-backed-homework",
+    backingActionIds: ["repair:memory:failure-7:objective-2", "repair:memory:failure-7:objective-2", "retrieval:memory:card:card-4:100"]
+  }));
+  assert.deepEqual(saved.backingActionIds, [
+    "repair:memory:failure-7:objective-2",
+    "retrieval:memory:card:card-4:100"
+  ]);
+  assert.deepEqual((await db.getAllTasks())[0].backingActionIds, saved.backingActionIds);
+});
+
 test("a parent with incomplete checklist children cannot be saved as done", async () => {
   const checklist = [
     checklistItem("child-complete", "Completed child", {

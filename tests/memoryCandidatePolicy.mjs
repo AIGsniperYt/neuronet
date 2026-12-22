@@ -42,6 +42,7 @@ export async function run() {
     const cards = [
       {
         id: "card-old-weak",
+        objectiveIds: ["osmosis", "water-potential", "osmosis"],
         priority: 5,
         meta: {
           nextReview: now - 8 * day,
@@ -85,6 +86,10 @@ export async function run() {
     assert.equal(result.candidates[0].priorityScore > result.candidates[1].priorityScore, true);
     assert.equal(result.candidates[0].estimatedDurationMs, 10000);
     assert.equal(result.candidates[0].durationSource, "observed-session-pace");
+    assert.deepEqual(result.candidates[0].objectiveIds, ["osmosis", "water-potential"]);
+    assert.deepEqual(result.candidates[0].actionIds, [
+      "retrieval:memory:card:card-old-weak:" + (now - 8 * day)
+    ]);
     assert.equal(result.candidates[0].decisionInputs.model, "memory-priority");
     assert.equal(result.candidates[0].decisionInputs.overdueDays, 8);
     assert.equal(result.candidates[0].decisionInputs.uncertainty, 0.9);
@@ -118,6 +123,42 @@ export async function run() {
     assert.equal(candidate.decisionInputs.retentionRiskContribution, 0);
     assert.equal(candidate.priorityScore, candidate.decisionInputs.basePriorityScore);
     assert.equal(candidate.decisionInputs.retentionForecast.doesNotModifyLiveMemorySrs, true);
+  });
+
+  check("due Memory candidates carry explicit objective repair IDs until source evidence completes them", () => {
+    const now = 10 * day;
+    const failure = {
+      id: "objective-failure",
+      occurredAt: now - day,
+      target: { kind: "card", id: "objective-card" },
+      action: { type: "retrieval" },
+      outcome: { grade: "didnt_know" },
+      context: { objectiveIds: ["O7"] }
+    };
+    const card = {
+      id: "objective-card",
+      objectiveIds: ["O7"],
+      meta: { nextReview: now - 1000, reviewCount: 1 }
+    };
+    const build = (evidence) => buildMemoryReviewCandidates({
+      cards: [card], now, evidence, durationEstimateByItemId: { "objective-card": 60000 }
+    }).candidates[0];
+    const open = build([failure]);
+    assert.deepEqual(open.objectiveIds, ["O7"]);
+    assert.deepEqual(open.actionIds.sort(), [
+      "repair:memory:objective-failure:O7",
+      "retrieval:memory:card:objective-card:" + (now - 1000)
+    ].sort());
+    const completed = build([failure, {
+      id: "objective-retest",
+      occurredAt: now,
+      target: { kind: "card", id: "objective-card" },
+      action: { type: "retrieval" },
+      outcome: { grade: "easy" },
+      context: { objectiveIds: ["O7"] },
+      completedActionIds: ["repair:memory:objective-failure:O7"]
+    }]);
+    assert.ok(!completed.actionIds.includes("repair:memory:objective-failure:O7"));
   });
 
   check("calibrated recall risk increases priority when the learned interval multiplier shortens", () => {

@@ -1,4 +1,8 @@
-import { buildTopicStudySessions, DEFAULT_TOPIC_SESSION_TARGET_MS } from "../src/tools/topicSessionPlanningPolicy.js";
+import {
+  buildTopicStudySessions,
+  topicRevisionIdsCoveredBySessions,
+  DEFAULT_TOPIC_SESSION_TARGET_MS
+} from "../src/tools/topicSessionPlanningPolicy.js";
 
 let passed = 0;
 let failed = 0;
@@ -33,6 +37,13 @@ export function run() {
     sessionTargetMs: DEFAULT_TOPIC_SESSION_TARGET_MS
   });
   check("already committed topics are not duplicated", reserved.scheduledTopicIds.join(",") === "bio-2");
+  check("selected Memory and exam activity excludes duplicate generic Topic revision work", topicRevisionIdsCoveredBySessions([
+    { items: [{ id: "memory:one", coverageTopicIds: ["bio-1", "bio-2"] }] },
+    { items: [{ id: "exam-question:q1", coverageTopicIds: ["bio-2"] }] }
+  ]).join(",") === "topic:bio-1,topic:bio-2");
+  check("Topic-native sessions also reserve their own canonical Topic IDs", topicRevisionIdsCoveredBySessions([
+    { items: [{ id: "topic:bio-3", activity: "topic", targetId: "bio-3" }] }
+  ]).join(",") === "topic:bio-3");
   check("a short remaining window creates one shorter session, not an overrun", reserved.allocatedMs === 10 * 60_000 && reserved.sessions[0].estimatedStudyMs === 10 * 60_000);
 
   const tooShort = buildTopicStudySessions({ recommendations, availableMs: 4 * 60_000 });

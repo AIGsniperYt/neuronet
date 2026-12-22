@@ -177,6 +177,73 @@ export async function run() {
     assert.ok(results[0].reasons.some((reason) => reason.code === "skill-gap"));
   });
 
+  check("question candidates carry exact mapped repair IDs and stop carrying them after source-confirmed completion", () => {
+    const mappedQuestion = question("mapped-repair", {
+      totalMarks: 10,
+      parts: [
+        { id: "part-a", prompt: "Explain a process.", marks: 2, objectiveIds: ["O7"] },
+        { id: "part-b", prompt: "Apply the process.", marks: 8 }
+      ]
+    });
+    const failed = attempt({
+      id: "mapped-failure",
+      questionId: mappedQuestion.id,
+      awardedMarks: 8,
+      availableMarks: 10,
+      parts: [
+        { partId: "part-a", awardedMarks: 0, availableMarks: 2, objectiveIds: ["O7"] },
+        { partId: "part-b", awardedMarks: 8, availableMarks: 8 }
+      ]
+    });
+    const open = buildExamQuestionCandidates({
+      questions: [mappedQuestion],
+      attempts: [failed],
+      scope: { subjectId: "biology" },
+      mode: "mixed"
+    })[0];
+    assert.equal(open.recentScoreRatio, 0.8);
+    const actionId = "repair:exam-question:mapped-failure:O7";
+    assert.deepEqual(open.objectiveIds, ["O7"]);
+    assert.deepEqual(open.actionIds, [actionId]);
+    const unmarkedCompletion = attempt({
+      id: "unmarked-retest",
+      questionId: mappedQuestion.id,
+      occurredAt: 2500,
+      awardedMarks: null,
+      availableMarks: null,
+      confidence: null,
+      parts: [{ partId: "part-a", awardedMarks: null, availableMarks: null, objectiveIds: ["O7"] }]
+    });
+    unmarkedCompletion.completedActionIds = [actionId];
+    const stillOpen = buildExamQuestionCandidates({
+      questions: [mappedQuestion],
+      attempts: [failed, unmarkedCompletion],
+      scope: { subjectId: "biology" },
+      mode: "mixed"
+    })[0];
+    assert.deepEqual(stillOpen.actionIds, [actionId]);
+    const retested = attempt({
+      id: "mapped-retest",
+      questionId: mappedQuestion.id,
+      occurredAt: 3000,
+      awardedMarks: 10,
+      availableMarks: 10,
+      confidence: 0.95,
+      parts: [
+        { partId: "part-a", awardedMarks: 2, availableMarks: 2, objectiveIds: ["O7"] },
+        { partId: "part-b", awardedMarks: 8, availableMarks: 8 }
+      ]
+    });
+    retested.completedActionIds = [actionId];
+    const closed = buildExamQuestionCandidates({
+      questions: [mappedQuestion],
+      attempts: [failed, retested],
+      scope: { subjectId: "biology" },
+      mode: "mixed"
+    });
+    assert.deepEqual(closed, []);
+  });
+
   check("unmarked attempts do not masquerade as zero-mark failures", () => {
     const result = buildExamQuestionCandidates({
       questions: [question("unmarked")],
@@ -285,6 +352,25 @@ export async function run() {
     assert.deepEqual(scheduled.map((item) => item.kind).sort(), ["exam-question", "flashcard"]);
     assert.ok(scheduled.some((item) => item.id === "exam-question:exam-q1"));
     assert.ok(scheduled.some((item) => item.id === "card:biology-cell-membrane"));
+  });
+
+  check("explicit action/objective identity survives the micro-session allocation boundary", () => {
+    const plan = buildMicroSessionPlan({
+      dailyStudyBudgetMs: 120000,
+      sessionTargetMs: 120000,
+      candidates: [{
+        id: "exam-question:mapped-question",
+        kind: "exam-question",
+        activity: "exam-question",
+        estimatedDurationMs: 60000,
+        priorityScore: 1,
+        objectiveIds: ["O7"],
+        actionIds: ["repair:exam-question:attempt-7:O7"]
+      }]
+    });
+    const item = plan.sessions[0].items[0];
+    assert.deepEqual(item.objectiveIds, ["O7"]);
+    assert.deepEqual(item.actionIds, ["repair:exam-question:attempt-7:O7"]);
   });
 
   check("duplicate question IDs are rejected instead of double-counted", () => {

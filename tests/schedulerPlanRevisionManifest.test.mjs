@@ -207,6 +207,27 @@ export async function run() {
     })), /overlapping session slots/);
   });
 
+  check("a recovery interval is validated as occupied time against sibling sessions", () => {
+    assert.throws(() => createSchedulerPlanRevisionManifest(base({
+      dayPlans: [{
+        dateKey: "2026-12-17",
+        availability: { declared: true, resolutionBlocked: false, freeIntervals: [{ startAt: 1000, endAt: 1000 + 100 * minute }] }
+      }],
+      sessions: [
+        session({
+          slot: { startAt: 1000, endAt: 1000 + 20 * minute, windowSourceIds: ["window-a"] },
+          recovery: { startAt: 1000 + 20 * minute, endAt: 1000 + 30 * minute, durationMs: 10 * minute, reason: "recovery" }
+        }),
+        session({
+          sessionId: "session-b",
+          sessionIndex: 2,
+          itemIds: ["memory:card-b"],
+          slot: { startAt: 1000 + 25 * minute, endAt: 1000 + 45 * minute, windowSourceIds: ["window-a"] }
+        })
+      ]
+    })), /overlapping session slots or occupied timeline intervals/);
+  });
+
   check("manifest snapshots are detached from caller mutations (revision immutability by snapshot)", () => {
     const daySummaries = [{ dateKey: "2026-12-17", status: "all-placed", plannedSessionCount: 1, placedSessionCount: 1 }];
     const dayPlans = [{ dateKey: "2026-12-17", selectedItemIds: ["memory:a"] }];

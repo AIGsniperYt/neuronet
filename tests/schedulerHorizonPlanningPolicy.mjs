@@ -225,6 +225,7 @@ export async function run() {
         itemIds: ["memory:card-a", "exam-question:q-a"],
         estimatedStudyMs: 20 * minute,
         slot: { startAt: 1000, endAt: 1000 + 20 * minute, windowSourceIds: ["window-a"] },
+        recovery: { startAt: 1000 + 20 * minute, endAt: 1000 + 30 * minute, durationMs: 10 * minute, reason: "sustained-study-recovery" },
         deferral: null
       }],
       deferred: [{ dateKey: "2026-12-18", itemIds: ["memory:card-b"], reason: "no-contiguous-window-long-enough" }],
@@ -235,6 +236,12 @@ export async function run() {
     assert.equal(manifest.revisionNumber, 2);
     assert.equal(manifest.sessions[0].dateKey, "2026-12-17");
     assert.equal(manifest.sessions[0].slot.endAt - manifest.sessions[0].slot.startAt, 20 * minute);
+    assert.deepEqual(manifest.sessions[0].recovery, {
+      startAt: 1000 + 20 * minute,
+      endAt: 1000 + 30 * minute,
+      durationMs: 10 * minute,
+      reason: "sustained-study-recovery"
+    });
     assert.deepEqual(manifest.policyVersions, { mixedLearningSession: 1, schedulerHorizonPlanning: 1 });
     assert.equal("questionText" in manifest.sessions[0], false);
     assert.deepEqual(manifest.deferred[0].itemIds, ["memory:card-b"]);

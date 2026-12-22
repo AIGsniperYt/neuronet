@@ -232,6 +232,8 @@ async def test_topic_revision_workflow(browser, base_url):
     assert any(option["value"] == topic["id"] for option in quick_add_topics), quick_add_state
     await page.locator("#quickAddTopicIds").select_option(topic["id"])
     assert await page.locator("#quickAddTopicIds option:checked").get_attribute("value") == topic["id"]
+    await page.locator("#quickAddObjectiveIds").fill("transport-energy")
+    assert await page.locator("#quickAddObjectiveIds").input_value() == "transport-energy"
 
     await page.locator("#closeQuickAddBtn").click()
     await page.locator("#createDeckBtn").click()
@@ -269,6 +271,7 @@ async def test_topic_revision_workflow(browser, base_url):
     deck_topics = await page.locator("#cardTopicIds option").evaluate_all(
         "(options) => options.map((option) => ({ value: option.value, label: option.textContent }))"
     )
+    assert await page.locator("#cardObjectiveIds").count() == 1
     assert any(option["value"] == topic["id"] for option in deck_topics), deck_topics
     await page.locator("#cardTopicIds").select_option(topic["id"])
     assert await page.locator("#cardTopicIds option:checked").get_attribute("value") == topic["id"]
@@ -285,6 +288,7 @@ async def test_topic_revision_workflow(browser, base_url):
             back: "Movement against a concentration gradient using energy from ATP.",
             deck: subjectKey,
             priority: 5,
+            objectiveIds: ["transport-energy"],
             subjectId,
             meta: { nextReview: 0, U: 0.8, S: 0.7, D: 2, reviewCount: 0, recentGrades: [] }
           });
@@ -303,6 +307,13 @@ async def test_topic_revision_workflow(browser, base_url):
     await page.locator("#flashcard").click()
     await page.locator("#gradeDidntKnowBtn").wait_for(state="visible", timeout=10_000)
     await page.locator("#gradeDidntKnowBtn").click()
+    memory_objective_evidence = await page.evaluate("""async () => {
+      const db = await import("/src/db.js");
+      const evidence = await db.getAllLearningEvidence();
+      const latest = evidence.slice().sort((a, b) => b.occurredAt - a.occurredAt)[0];
+      return { objectiveIds: latest?.context?.objectiveIds || [], topicIds: latest?.context?.topicIds || [] };
+    }""")
+    assert memory_objective_evidence["objectiveIds"] == ["transport-energy"], memory_objective_evidence
     memory_error_panel = page.locator("#memoryErrorPanel")
     await memory_error_panel.wait_for(state="visible", timeout=15_000)
     panel_geometry = await memory_error_panel.evaluate(

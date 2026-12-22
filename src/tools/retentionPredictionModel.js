@@ -13,6 +13,11 @@
 
 export const MEMORY_RETENTION_MODEL_VERSION = "memory-exponential-survival-v1";
 export const MEMORY_RETENTION_MODEL_POLICY_VERSION = 1;
+export const MEMORY_RETENTION_POSTERIOR_POLICY_VERSION = 1;
+export const MEMORY_RETENTION_POSTERIOR_GRID_POINTS = 320;
+export const MEMORY_RETENTION_POSTERIOR_MIN_EFFECTIVE_OBSERVATIONS = 3;
+export const MEMORY_RETENTION_POSTERIOR_PRIOR_LOG_SIGMA = 0.7;
+export const MEMORY_RETENTION_POSTERIOR_PARTIAL_RECALL_WEIGHT = 0.5;
 export const DEFAULT_MEMORY_RETENTION_MODEL_OPTIONS = Object.freeze({
   minimumGapMs: 1000,
   partialRecallWeight: 0.5,
@@ -582,5 +587,221 @@ export function predictMemoryRecallProbability({
       excludesRepeatedFailuresWithinOneUnresolvedForgettingInterval: true
     },
     exclusions: bundle.exclusions
+  };
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function posteriorQuantile(rows, probability) {
+  const sorted = [...rows].sort((a, b) => a.value - b.value);
+  const totalWeight = sorted.reduce((sum, row) => sum + row.weight, 0);
+  const threshold = probability * totalWeight;
+  let cumulative = 0;
+  for (const row of sorted) {
+    cumulative += row.weight;
+    if (cumulative >= threshold) return row.value;
+  }
+  return sorted.at(-1)?.value ?? null;
+}
+
+/**
+ * Fit a normalized-grid posterior for the exponential recall hazard.
+ * The fixed 320-point grid spans normalized rates [1e-6, 100] in log space;
+ * the time scale is the median positive observation duration. A supplied
+ * pooled rate contributes a Normal(log(rate), priorLogSigma^2) log-rate prior.
+ */
+export function fitExponentialRecallPosterior(observations = [], options = {}) {
+  if (!Array.isArray(observations)) throw new TypeError("observations must be an array.");
+  const config = normalizeOptions({
+    ...options,
+    minimumPooledEffectiveObservations: MEMORY_RETENTION_POSTERIOR_MIN_EFFECTIVE_OBSERVATIONS,
+    priorLogSigma: MEMORY_RETENTION_POSTERIOR_PRIOR_LOG_SIGMA
+  });
+  const rows = observations.map(normalizeObservation).filter(Boolean);
+  const right = rows.filter((row) => row.type === "right-censored");
+  const failures = rows.filter((row) => row.type === "interval-censored-failure");
+  const effectiveWeight = rows.reduce((sum, row) => sum + row.weight, 0);
+  const priorRate = options.priorRatePerMs == null ? null : finite(options.priorRatePerMs, "priorRatePerMs");
+  if (priorRate !== null && priorRate <= 0) throw new RangeError("priorRatePerMs must be positive.");
+  const sufficient = effectiveWeight >= config.minimumPooledEffectiveObservations && right.length > 0 && failures.length > 0;
+  if (!sufficient && priorRate === null) return null;
+
+  const scaleRows = rows.length ? rows : (Array.isArray(options.scaleObservations) ? options.scaleObservations : []);
+  const durations = scaleRows.flatMap((row) => row.type === "right-censored"
+    ? [row.durationMs]
+    : [row.lowerBoundMs, row.upperBoundMs]).filter((value) => value > 0);
+  const timeScaleMs = median(durations);
+  if (timeScaleMs === null || !Number.isFinite(timeScaleMs) || timeScaleMs <= 0) return null;
+
+  const minLogNormalizedRate = Math.log(1e-6);
+  const maxLogNormalizedRate = Math.log(100);
+  const logPriorRate = priorRate === null ? null : Math.log(priorRate);
+  const logRows = [];
+  for (let index = 0; index < MEMORY_RETENTION_POSTERIOR_GRID_POINTS; index += 1) {
+    const logNormalizedRate = minLogNormalizedRate +
+      (maxLogNormalizedRate - minLogNormalizedRate) * index /
+        (MEMORY_RETENTION_POSTERIOR_GRID_POINTS - 1);
+    const logRatePerMs = logNormalizedRate - Math.log(timeScaleMs);
+    let logWeight = logLikelihood(logRatePerMs, rows);
+    if (logPriorRate !== null) {
+      const deviation = (logRatePerMs - logPriorRate) / config.priorLogSigma;
+      logWeight -= 0.5 * deviation * deviation;
+    }
+    logRows.push({ logRatePerMs, logWeight });
+  }
+  const maximumLogWeight = Math.max(...logRows.map((row) => row.logWeight));
+  if (!Number.isFinite(maximumLogWeight)) return null;
+  const unnormalized = logRows.map((row) => Math.exp(row.logWeight - maximumLogWeight));
+  const normalizer = unnormalized.reduce((sum, weight) => sum + weight, 0);
+  if (!(normalizer > 0) || !Number.isFinite(normalizer)) return null;
+  const grid = logRows.map((row, index) => ({
+    ratePerMs: Math.exp(row.logRatePerMs),
+    weight: unnormalized[index] / normalizer
+  }));
+  const posteriorMeanRatePerMs = grid.reduce((sum, row) => sum + row.ratePerMs * row.weight, 0);
+  return {
+    schemaVersion: 1,
+    modelVersion: MEMORY_RETENTION_MODEL_VERSION,
+    policyVersion: MEMORY_RETENTION_POSTERIOR_POLICY_VERSION,
+    distribution: "exponential",
+    fitScope: priorRate === null ? "objective-posterior" : (sufficient ? "objective-shrunk-to-pooled" : "pooled-prior"),
+    available: true,
+    timeScaleMs,
+    grid: {
+      points: MEMORY_RETENTION_POSTERIOR_GRID_POINTS,
+      normalizedRateMinimum: 1e-6,
+      normalizedRateMaximum: 100,
+      spacing: "evenly-spaced-log-rate",
+      weightsNormalized: true
+    },
+    posteriorMeanRatePerMs,
+    posteriorMedianHalfLifeMs: LOG_TWO / posteriorQuantile(
+      grid.map((row) => ({ value: row.ratePerMs, weight: row.weight })), 0.5
+    ),
+    effectiveObservationWeight: effectiveWeight,
+    observationCount: rows.length,
+    rightCensoredCount: right.length,
+    intervalFailureCount: failures.length,
+    priorRatePerMs: priorRate,
+    priorLogSigma: priorRate === null ? null : config.priorLogSigma,
+    observationReferences: [...new Set(rows.map((row) => row.id).filter(Boolean))],
+    _grid: grid
+  };
+}
+
+/**
+ * Forecast mean and central 80% credible interval for confident recall.
+ * Source due dates remain authoritative; this function only predicts recall.
+ */
+export function predictMemoryRecallPosterior({
+  target,
+  evidence = [],
+  predictedAt = Date.now(),
+  scheduledFor,
+  intervalMultiplier = 1,
+  context = {},
+  options = {}
+} = {}) {
+  const requestedTarget = normalizeTarget(target);
+  const forecastAt = finite(predictedAt, "predictedAt");
+  const forecastFor = finite(scheduledFor, "scheduledFor");
+  const calibrationMultiplier = finite(intervalMultiplier, "intervalMultiplier");
+  if (forecastAt < 0 || forecastFor < forecastAt) throw new RangeError("scheduledFor must not precede predictedAt.");
+  if (calibrationMultiplier < 0.5 || calibrationMultiplier > 2) throw new RangeError("intervalMultiplier must be between 0.5 and 2.");
+  if (!Array.isArray(evidence)) throw new TypeError("evidence must be an array.");
+
+  const eligible = evidence.filter((record) => {
+    const occurredAt = evidenceTime(record);
+    return occurredAt !== null && occurredAt <= forecastAt;
+  });
+  const posteriorOptions = {
+    ...options,
+    gridPoints: 320,
+    refinementIterations: 64,
+    minimumPooledEffectiveObservations: MEMORY_RETENTION_POSTERIOR_MIN_EFFECTIVE_OBSERVATIONS,
+    priorLogSigma: MEMORY_RETENTION_POSTERIOR_PRIOR_LOG_SIGMA,
+    partialRecallWeight: MEMORY_RETENTION_POSTERIOR_PARTIAL_RECALL_WEIGHT
+  };
+  const bundle = buildMemoryRecallObservations(eligible, posteriorOptions);
+  const anchor = eligible.filter((record) =>
+    String(record?.target?.kind || "") === requestedTarget.kind &&
+    String(record?.target?.id || record?.targetId || "") === requestedTarget.id &&
+    gradeOf(record) === "easy" && evidenceTime(record) !== null
+    && (!context.subjectId || String(record?.context?.subjectId || "") === String(context.subjectId))
+    && (!context.actionType || String(record?.action?.type || "retrieval") === String(context.actionType))
+  ).sort((a, b) => evidenceTime(b) - evidenceTime(a))[0] || null;
+  if (!anchor) {
+    return { available: false, reason: "no-confident-retrieval-anchor", target: requestedTarget, predictedAt: forecastAt, scheduledFor: forecastFor };
+  }
+
+  const subjectId = String(context.subjectId || anchor?.context?.subjectId || "");
+  const actionType = String(context.actionType || anchor?.action?.type || "retrieval");
+  const inContext = (row) =>
+    row.target.kind === requestedTarget.kind &&
+    (!subjectId || row.context.subjectId === subjectId) &&
+    (!actionType || row.actionType === actionType);
+  const targetRows = bundle.observations.filter((row) => inContext(row) && row.target.id === requestedTarget.id);
+  const peerRows = bundle.observations.filter((row) => inContext(row) && row.target.id !== requestedTarget.id);
+  const pooledModel = fitExponentialRecallModel(peerRows, posteriorOptions);
+  const posterior = fitExponentialRecallPosterior(targetRows, {
+    ...posteriorOptions,
+    scaleObservations: targetRows.length ? undefined : peerRows,
+    ...(pooledModel ? { priorRatePerMs: pooledModel.ratePerMs } : {})
+  });
+  if (!posterior) {
+    return {
+      available: false,
+      reason: "insufficient-target-and-pooled-recall-evidence",
+      target: requestedTarget,
+      predictedAt: forecastAt,
+      scheduledFor: forecastFor,
+      targetObservationCount: targetRows.length,
+      pooledObservationCount: peerRows.length
+    };
+  }
+
+  const elapsedMs = forecastFor - evidenceTime(anchor);
+  const predictions = posterior._grid.map((row) => ({
+    value: Math.exp(-(row.ratePerMs / calibrationMultiplier) * elapsedMs),
+    weight: row.weight
+  }));
+  return {
+    available: true,
+    modelVersion: MEMORY_RETENTION_MODEL_VERSION,
+    policyVersion: MEMORY_RETENTION_POSTERIOR_POLICY_VERSION,
+    target: requestedTarget,
+    predictedAt: forecastAt,
+    scheduledFor: forecastFor,
+    lastConfidentRecallAt: evidenceTime(anchor),
+    lastConfidentEvidenceId: String(anchor.id || anchor.attemptId || ""),
+    meanRecallProbability: predictions.reduce((sum, row) => sum + row.value * row.weight, 0),
+    recallProbabilityP10: posteriorQuantile(predictions, 0.1),
+    recallProbabilityP90: posteriorQuantile(predictions, 0.9),
+    targetObservationCount: targetRows.length,
+    pooledObservationCount: peerRows.length,
+    fitScope: posterior.fitScope,
+    posteriorGrid: posterior.grid,
+    evidenceReferences: [...new Set([
+      ...targetRows.flatMap((row) => [row.fromEvidenceId, row.toEvidenceId]),
+      ...peerRows.flatMap((row) => [row.fromEvidenceId, row.toEvidenceId]),
+      String(anchor.id || anchor.attemptId || "")
+    ].filter(Boolean))],
+    assumptions: {
+      constantExponentialHazard: true,
+      prior: "normal-log-rate-from-same-kind-subject-action-peer-mle",
+      priorLogSigma: posterior.priorLogSigma,
+      minimumEffectiveObservations: MEMORY_RETENTION_POSTERIOR_MIN_EFFECTIVE_OBSERVATIONS,
+      partialRecallWeight: MEMORY_RETENTION_POSTERIOR_PARTIAL_RECALL_WEIGHT,
+      requiresRightCensoredAndIntervalFailureEvidence: true,
+      futureEvidenceExcludedAtForecastTime: true,
+      intervalMultiplierAppliedToHazard: true,
+      sourceDueDateRemainsAuthoritative: true,
+      modelIsProvisional: true
+    }
   };
 }

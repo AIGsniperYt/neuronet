@@ -12,8 +12,13 @@ function ensureSummary(topicId, subjectId, summaries) {
       memoryReviewCount: 0,
       examAttemptCount: 0,
       examPartOutcomeCount: 0,
+      homeworkCompletionCount: 0,
+      failedMemoryReviewCount: 0,
       lastMemoryReviewAt: null,
       lastExamAttemptAt: null,
+      lastHomeworkAt: null,
+      latestMemoryFailureAt: null,
+      latestMemorySuccessAt: null,
       lastEvidenceAt: null,
       latestMemoryGrade: null,
       latestExamScoreRatio: null,
@@ -37,7 +42,7 @@ function updateLatest(summary, field, timestamp, valueField, value) {
  * Learner-reported Memory grades and exam marks remain separate observations;
  * self-reported "I revised this" events are not inputs to this projection.
  */
-export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvidence = []) {
+export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvidence = [], todoTasks = []) {
   const topicById = new Map((topics || []).map((topic) => [String(topic.id), topic]));
   const summaries = new Map();
 
@@ -49,7 +54,14 @@ export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvi
       if (!topic) continue;
       const summary = ensureSummary(topicId, topic.subjectId, summaries);
       summary.memoryReviewCount += 1;
-      updateLatest(summary, "lastMemoryReviewAt", timestamp, "latestMemoryGrade", event?.outcome?.grade || null);
+      const grade = String(event?.outcome?.grade || "");
+      updateLatest(summary, "lastMemoryReviewAt", timestamp, "latestMemoryGrade", grade || null);
+      if (grade === "didnt_know") {
+        summary.failedMemoryReviewCount += 1;
+        summary.latestMemoryFailureAt = Math.max(summary.latestMemoryFailureAt ?? 0, timestamp);
+      } else if (grade === "easy") {
+        summary.latestMemorySuccessAt = Math.max(summary.latestMemorySuccessAt ?? 0, timestamp);
+      }
       summary.lastEvidenceAt = Math.max(summary.lastEvidenceAt ?? 0, timestamp);
     }
   }
@@ -105,14 +117,35 @@ export function summarizeTopicEvidence(topics = [], memoryEvidence = [], examEvi
     }
   }
 
+  // Task completion is recorded as topic-linked activity only. Without an
+  // explicit retrieval/application outcome it never changes mastery evidence.
+  for (const task of todoTasks || []) {
+    if (task?.done !== true) continue;
+    const timestamp = Number(task.completedAt);
+    if (!Number.isFinite(timestamp) || timestamp < 0) continue;
+    for (const topicId of uniqueIds(task.topicIds)) {
+      const topic = topicById.get(topicId);
+      if (!topic) continue;
+      const summary = ensureSummary(topicId, topic.subjectId, summaries);
+      summary.homeworkCompletionCount += 1;
+      summary.lastHomeworkAt = Math.max(summary.lastHomeworkAt ?? 0, timestamp);
+      summary.lastEvidenceAt = Math.max(summary.lastEvidenceAt ?? 0, timestamp);
+    }
+  }
+
   return (topics || []).map((topic) => summaries.get(String(topic.id)) || {
     topicId: String(topic.id),
     subjectId: topic.subjectId,
     memoryReviewCount: 0,
     examAttemptCount: 0,
     examPartOutcomeCount: 0,
+    homeworkCompletionCount: 0,
+    failedMemoryReviewCount: 0,
     lastMemoryReviewAt: null,
     lastExamAttemptAt: null,
+    lastHomeworkAt: null,
+    latestMemoryFailureAt: null,
+    latestMemorySuccessAt: null,
     lastEvidenceAt: null,
     latestMemoryGrade: null,
     latestExamScoreRatio: null,

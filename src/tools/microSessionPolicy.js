@@ -202,6 +202,8 @@ export function buildMicroSessionPlan({
     sessionItems.push({
       id: String(item.id),
       sourceId: item.sourceId == null ? null : String(item.sourceId),
+      actionIds: Array.isArray(item.actionIds) ? [...new Set(item.actionIds.map(String).map((id) => id.trim()).filter(Boolean))].sort() : [],
+      objectiveIds: Array.isArray(item.objectiveIds) ? [...new Set(item.objectiveIds.map(String).map((id) => id.trim()).filter(Boolean))].sort() : [],
       activity: String(item.activity || (String(item.id).startsWith("exam-question:") ? "exam-question" : "memory")),
       kind: String(item.kind || "learning-item"),
       estimatedDurationMs: duration,

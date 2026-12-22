@@ -1,0 +1,33 @@
+name: Scheduler whole-horizon Pareto verification
+
+on:
+  push:
+    branches: [design/scheduler-from-first-principles]
+    paths:
+      - "tests/schedulerWholeHorizonParetoVerification.mjs"
+      - "tests/run.mjs"
+      - ".github/workflows/scheduler-pareto-verification.yml"
+  pull_request:
+    branches: [audit/release-86-complete-file-inventory]
+    paths:
+      - "tests/schedulerWholeHorizonParetoVerification.mjs"
+      - "tests/run.mjs"
+      - ".github/workflows/scheduler-pareto-verification.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check verification harness syntax
+        run: node --check tests/schedulerWholeHorizonParetoVerification.mjs
+      - name: Compare pruned DP with exhaustive enumeration
+        run: node --input-type=module -e "import('./tests/schedulerWholeHorizonParetoVerification.mjs').then(({ run }) => run())"
+      - name: Run complete zero-dependency test suite
+        run: node tests/run.mjs

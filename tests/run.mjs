@@ -24,6 +24,8 @@ import { run as runTopicModel } from "./topicModel.mjs";
 import { run as runTopicRevisionPolicy } from "./topicRevisionPolicy.mjs";
 import { run as runLearningCoverageBreadthPolicy } from "./learningCoverageBreadthPolicy.mjs";
 import { run as runTopicSessionPlanningPolicy } from "./topicSessionPlanningPolicy.mjs";
+import { run as runObjectiveEvidencePolicy } from "./objectiveEvidencePolicy.mjs";
+import { run as runObjectiveActionPolicy } from "./objectiveActionPolicy.mjs";
 import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.mjs";
 import { run as runDailyWorkloadScenarioMatrix } from "./dailyWorkloadScenarioMatrix.mjs";
 import { run as runDailyWorkloadSelectionPolicy } from "./dailyWorkloadSelectionPolicy.mjs";
@@ -42,6 +44,7 @@ import { run as runSchedulerRevisionDiffPolicy } from "./schedulerRevisionDiffPo
 import { run as runSchedulerDecisionExplanation } from "./schedulerDecisionExplanation.mjs";
 import { run as runSystemMessages } from "./systemMessages.mjs";
 import { run as runSchedulerHorizonScenarioMatrix } from "./schedulerHorizonScenarioMatrix.mjs";
+import { run as runSchedulerWholeHorizonParetoVerification } from "./schedulerWholeHorizonParetoVerification.mjs";
 import { run as runEssentialWorkPolicy } from "./essentialWorkPolicy.mjs";
 import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runMemoryPolicy } from "./memoryPolicy.mjs";
@@ -105,6 +108,8 @@ async function main() {
     { name: "topicRevisionPolicy", fn: runTopicRevisionPolicy },
     { name: "learningCoverageBreadthPolicy", fn: runLearningCoverageBreadthPolicy },
     { name: "topicSessionPlanningPolicy", fn: runTopicSessionPlanningPolicy },
+    { name: "objectiveEvidencePolicy", fn: runObjectiveEvidencePolicy },
+    { name: "objectiveActionPolicy", fn: runObjectiveActionPolicy },
     { name: "dailyWorkloadEnvelope", fn: runDailyWorkloadEnvelope },
     { name: "dailyWorkloadScenarioMatrix", fn: runDailyWorkloadScenarioMatrix },
     { name: "dailyWorkloadSelectionPolicy", fn: runDailyWorkloadSelectionPolicy },
@@ -123,6 +128,7 @@ async function main() {
     { name: "schedulerDecisionExplanation", fn: runSchedulerDecisionExplanation },
     { name: "systemMessages", fn: runSystemMessages },
     { name: "schedulerHorizonScenarioMatrix", fn: runSchedulerHorizonScenarioMatrix },
+    { name: "schedulerWholeHorizonParetoVerification", fn: runSchedulerWholeHorizonParetoVerification },
     { name: "essentialWorkPolicy", fn: runEssentialWorkPolicy },
     { name: "memoryState", fn: runMemoryState },
     { name: "memoryPolicy", fn: runMemoryPolicy },

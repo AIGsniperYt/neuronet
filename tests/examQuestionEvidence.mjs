@@ -17,6 +17,8 @@ export async function run() {
     occurredAt: 2000,
     sessionId: "session-1",
     questionId: "bio-q4",
+    actionId: "repair:exam-question:attempt-source:osmosis",
+    completedActionIds: ["repair:exam-question:attempt-source:osmosis"],
     mode: "cold-first-attempt",
     exposure: "unseen",
     answeringTimeMs: 420000,
@@ -27,11 +29,11 @@ export async function run() {
     availableMarks: 10,
     criterionOutcomes: [
       { criterionId: "criterion-a", status: "achieved" },
-      { criterionId: "criterion-b", status: "partial", awardedMarks: 1, availableMarks: 2, reason: "One step missing." }
+      { criterionId: "criterion-b", status: "partial", awardedMarks: 1, availableMarks: 2, objectiveIds: ["osmosis"], reason: "One step missing." }
     ],
     parts: [
-      { partId: "a", awardedMarks: 3, availableMarks: 4, skillIds: ["recall"] },
-      { partId: "b", awardedMarks: 4, availableMarks: 6, lostMarkReasons: ["application"], lostMarkReasonCodes: ["K", "M", "K"], lostMarkReasonNote: "Forgot to convert units." }
+      { partId: "a", awardedMarks: 3, availableMarks: 4, objectiveIds: ["osmosis", "osmosis"], skillIds: ["recall"] },
+      { partId: "b", awardedMarks: 4, availableMarks: 6, objectiveIds: ["water-potential"], lostMarkReasons: ["application"], lostMarkReasonCodes: ["K", "M", "K"], lostMarkReasonNote: "Forgot to convert units." }
     ],
     markingStatus: "self-marked",
     markingSource: "learner",
@@ -52,6 +54,8 @@ export async function run() {
     const event = createExamQuestionAttemptEvidence(valid);
     assert.deepEqual(event.target, { kind: "exam-question", id: "bio-q4" });
     assert.equal(event.questionVersion, 1);
+    assert.equal(event.actionId, "repair:exam-question:attempt-source:osmosis");
+    assert.deepEqual(event.completedActionIds, ["repair:exam-question:attempt-source:osmosis"]);
     assert.equal(event.outcome.awardedMarks, 7);
     assert.equal(event.outcome.availableMarks, 10);
     assert.equal(event.outcome.scoreRatio, 0.7);
@@ -61,7 +65,10 @@ export async function run() {
     assert.equal(event.parts.length, 2);
     assert.equal(event.criterionOutcomes.length, 2);
     assert.equal(event.criterionOutcomes[1].awardedMarks, 1);
+    assert.deepEqual(event.criterionOutcomes[1].objectiveIds, ["osmosis"]);
     assert.equal(event.criterionOutcomes[1].reason, "One step missing.");
+    assert.deepEqual(event.parts[0].objectiveIds, ["osmosis"]);
+    assert.deepEqual(event.parts[1].objectiveIds, ["water-potential"]);
     assert.equal(event.context.specificationRefs.length, 2);
     assert.equal(event.outcome.confidence, 0.6);
     assert.equal(event.outcome.markingSource, "learner");

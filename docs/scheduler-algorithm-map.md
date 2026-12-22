@@ -4,6 +4,8 @@ Status: design/audit document, 20 December 2026
 
 This document explains the Scheduler's current observed behaviour, from candidate construction through planning, persistence and session execution. It also records the intended contract where that differs from the implementation, and labels unresolved product or consistency decisions explicitly. It is a source-traced explanation, not a claim that every policy is optimal or every known limitation has been fixed.
 
+**Scope boundary:** this file describes the current implementation and its observed behaviour. The current horizon code sequences learning-session plans across dates; it is not the proposed whole-life allocator for all schoolwork, goals, projects, reservations and discretionary time. The first-principles target design is maintained in [the Scheduler redesign](./scheduler-redesign/README.md), especially [the integrated multi-day allocation design](./scheduler-redesign/06-multi-day-allocation-and-sessions.md). Do not read current implementation coverage as proof that the proposed whole-life capability already exists.
+
 ## Design rule
 
 Pseudocode is the primary explanation of the algorithm. JavaScript is the executable translation. Keep policy decisions explainable in domain language, with explicit inputs, constraints, outputs and reasons. Do not introduce a new module, abstraction or test suite merely to make the file smaller or the architecture look fashionable.
@@ -1288,9 +1290,11 @@ Reservation is scoped by the revision series (subject + activity mode + Exam mod
 
 `schedulerDecisionExplanation.js` translates stored factor codes into readable labels, effects and numeric contributions. The Scheduler UI's `renderDecisionTrace` displays those factors and the selection/defer reason. It does not recalculate the score.
 
-The full `decisionInputs` snapshot is retained with each saved session item, but this renderer does not display that snapshot. The current in-app explanation is therefore **factor-level**, not a complete input-by-input account. A learner may see that a deadline, coverage adjustment or carried-forward obligation affected priority, but not necessarily the exact source values and intermediate calculations that produced it. The raw snapshot remains in persisted Learning Session provenance and is included in the JSON backup: `exportDatabaseJson()` serializes the full `getAllLearningSessions()` records without projecting away `decisionInputs`. The import path restores those Learning Session records. The in-app renderer still does not expose the raw inputs, so an inspectable in-app view is a separate product requirement.
+The full `decisionInputs` snapshot is retained with each saved session item. The current `renderDecisionTrace` does display it in an expandable **“Inspect full numerical decision inputs”** panel as formatted JSON, in addition to the factor table. The JSON backup also preserves the snapshot: `exportDatabaseJson()` serializes the full `getAllLearningSessions()` records without projecting away `decisionInputs`, and the import path restores those records.
 
-This distinction matters: storing an explanation is not the same as making it inspectable. Do not describe the current UI as exposing every underlying scheduling input.
+This is genuine technical inspectability: a learner can open the snapshot and see the stored values. It is not yet the same as a learner-oriented explanation. The snapshot is presented as raw structured data; the UI does not translate every relevant field into a clear account of what it means, where it came from, whether it is observed or inferred, how fresh/comparable it is, and how it changes the recommendation. The factor table labels contributions, while the JSON panel exposes the underlying structure. Both are useful, but neither should be mistaken for a complete plain-language explanation of the causal decision.
+
+The design requirement is therefore not to add access to data that is already visible. It is to make the decision-relevant subset understandable, attributable and correctable without removing the detailed snapshot for users who want to inspect it.
 
 
 ## Removed legacy across-horizon placement algorithm

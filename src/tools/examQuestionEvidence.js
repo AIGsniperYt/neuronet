@@ -100,6 +100,9 @@ function normalizeCriterionOutcome(outcome, index) {
     status,
     awardedMarks: marks.awarded,
     availableMarks: marks.available,
+    objectiveIds: Array.isArray(outcome.objectiveIds)
+      ? [...new Set(outcome.objectiveIds.map(String).map((id) => id.trim()).filter(Boolean))]
+      : [],
     reason: boundedText(outcome.reason, "criterionOutcomes[" + index + "].reason", 1000)
   };
 }
@@ -115,6 +118,9 @@ function normalizePart(part, index) {
     partId,
     awardedMarks: marks.awarded,
     availableMarks: marks.available,
+    objectiveIds: Array.isArray(part.objectiveIds)
+      ? [...new Set(part.objectiveIds.map(String).map((id) => id.trim()).filter(Boolean))]
+      : [],
     skillIds: Array.isArray(part.skillIds) ? [...new Set(part.skillIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
     topicIds: Array.isArray(part.topicIds) ? [...new Set(part.topicIds.map(String).map(s => s.trim()).filter(Boolean))] : [],
     // Legacy free-text reason values remain readable; new structured codes and
@@ -199,6 +205,8 @@ export function createExamQuestionAttemptEvidence({
   occurredAt = Date.now(),
   sessionId,
   questionId,
+  actionId = null,
+  completedActionIds = [],
   questionVersion = 1,
   mode = "topic-practice",
   exposure = "unknown",
@@ -260,6 +268,10 @@ export function createExamQuestionAttemptEvidence({
     occurredAt: finiteNonNegative(occurredAt, "occurredAt"),
     sessionId: session,
     target: { kind: "exam-question", id: question },
+    actionId: actionId == null ? null : String(actionId).trim() || null,
+    completedActionIds: Array.isArray(completedActionIds)
+      ? [...new Set(completedActionIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+      : [],
     questionVersion: contentVersion,
     attempt: { mode, exposure },
     timing: {

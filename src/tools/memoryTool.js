@@ -332,7 +332,7 @@ export async function initMemoryTool(deps, context = {}) {
   let closeDeckDeleteBtn, cancelDeckDeleteBtn, confirmDeckDeleteBtn;
   let deckDeleteTargetId = "";
   let step1DeckInfo, step2Flashcards, step3Success;
-  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn, cardTopicIds;
+  let cueInput, quoteInput, priorityPills, saveCardBtn, cancelCardBtn, clearFormBtn, deleteCardBtn, cardTopicIds, cardObjectiveIds;
   let nextToDeckBtn, addNewCardBtn, backToDeckInfoBtn, finishDeckBtn;
   let studyNewDeckBtn, backToLaunchpadBtn, flashcardList;
   let deckNameDisplay, cardCountDisplay, builderTitle;
@@ -343,7 +343,7 @@ export async function initMemoryTool(deps, context = {}) {
   // Quick Add elements
   let quickAddModal, quickAddOverlay, closeQuickAddBtn, quickAddDeckInput, quickAddDeckOptions;
   let quickAddSingleView, quickAddBulkView, quickAddFront, quickAddBack, quickAddPriorityPills;
-  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn, quickAddTopicIds;
+  let quickAddTags, quickAddStatus, quickAddSaveCloseBtn, quickAddSaveNextBtn, quickAddTopicIds, quickAddObjectiveIds;
   let quickAddTagChips, deckCardTagChips;
   let quickAddBulkInput, quickAddBulkStatus, quickAddBulkImportBtn, quickAddBulkConfidence, quickAddLaunchBtn, quickAddHeaderBtn;
   let returnToSchedulerBtn;
@@ -519,9 +519,11 @@ export async function initMemoryTool(deps, context = {}) {
     quickAddPriorityPills = document.getElementById("quickAddPriorityPills");
     quickAddTags = document.getElementById("quickAddTags");
     quickAddTopicIds = document.getElementById("quickAddTopicIds");
+    quickAddObjectiveIds = document.getElementById("quickAddObjectiveIds");
     quickAddTagChips = document.getElementById("quickAddTagChips");
     deckCardTagChips = document.getElementById("deckCardTagChips");
     cardTopicIds = document.getElementById("cardTopicIds");
+    cardObjectiveIds = document.getElementById("cardObjectiveIds");
     quickAddStatus = document.getElementById("quickAddStatus");
     quickAddSaveCloseBtn = document.getElementById("quickAddSaveCloseBtn");
     quickAddSaveNextBtn = document.getElementById("quickAddSaveNextBtn");
@@ -1610,6 +1612,9 @@ export async function initMemoryTool(deps, context = {}) {
       sessionId: state.session.sessionId || crypto.randomUUID(),
       targetKind: persistKind,
       targetId: persistRecord.id,
+      completedActionIds: isBlurt && context.actionIds?.length
+        ? []
+        : Array.isArray(context.actionIds) ? context.actionIds : [],
       actionType: isBlurt ? "blurt-recall" : "retrieval",
       grade,
       observedResponseTimeMs,
@@ -1623,6 +1628,7 @@ export async function initMemoryTool(deps, context = {}) {
         subjectId: state.currentSubjectId,
         deckId: state.currentDeckId,
         topicIds: persistKind === "card" ? (persistRecord.topicIds || []) : [],
+        objectiveIds: persistRecord.objectiveIds || [],
         studyMode: state.currentMode,
         routeMode: state.session.learningRoute?.mode || "manual_heap",
         activeQueueSize: heapSize
@@ -5378,7 +5384,8 @@ export async function initMemoryTool(deps, context = {}) {
         createdAt: card.createdAt,
         origin: card.origin,
         links: card.links || {},
-        topicIds: [...(card.topicIds || [])]
+        topicIds: [...(card.topicIds || [])],
+        objectiveIds: [...(card.objectiveIds || [])]
       });
     }
 
@@ -5502,6 +5509,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, card.front || "");
       if (quoteInput) setEditorMarkdown(quoteInput, card.back || "");
       if (deckCardTags) deckCardTags.value = (card.tags || []).join(", ");
+      if (cardObjectiveIds) cardObjectiveIds.value = (card.objectiveIds || []).join(", ");
       populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, card.topicIds || []);
       renderTagChips(deckCardTagChips, deckCardTags);
       setPriorityPillSelection(card.priority || 3);
@@ -5512,6 +5520,7 @@ export async function initMemoryTool(deps, context = {}) {
       if (cueInput) setEditorMarkdown(cueInput, "");
       if (quoteInput) setEditorMarkdown(quoteInput, "");
       if (deckCardTags) deckCardTags.value = "";
+      if (cardObjectiveIds) cardObjectiveIds.value = "";
       populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
       setPriorityPillSelection(3);
       if (deleteCardBtn) deleteCardBtn.style.display = "none";
@@ -5540,6 +5549,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (cueInput) setEditorMarkdown(cueInput, "");
     if (quoteInput) setEditorMarkdown(quoteInput, "");
     if (deckCardTags) deckCardTags.value = "";
+    if (cardObjectiveIds) cardObjectiveIds.value = "";
     populateTopicSelect(cardTopicIds, deckBuilderState.deckSubject, []);
     renderTagChips(deckCardTagChips, deckCardTags);
     setPriorityPillSelection(3);
@@ -5565,6 +5575,7 @@ export async function initMemoryTool(deps, context = {}) {
       priority,
       tags,
       topicIds: selectedTopicIds(cardTopicIds),
+      objectiveIds: [...new Set(String(cardObjectiveIds?.value || "").split(",").map((id) => id.trim()).filter(Boolean))].sort(),
       isExisting: !!existing?.isExisting,
       meta: existing?.meta,
       createdAt: existing?.createdAt,
@@ -5745,6 +5756,7 @@ export async function initMemoryTool(deps, context = {}) {
         deckPath,
         tags,
         topicIds: [...new Set((card.topicIds || []).map((id) => String(id)))],
+        objectiveIds: [...new Set((card.objectiveIds || []).map((id) => String(id).trim()).filter(Boolean))].sort(),
         priority: card.priority,
         order,
         meta: { ...(existingCard?.meta || card.meta || {}) },
@@ -6136,6 +6148,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (quickAddFront) setEditorMarkdown(quickAddFront, "");
     if (quickAddBack) setEditorMarkdown(quickAddBack, "");
     if (quickAddTags) quickAddTags.value = "";
+    if (quickAddObjectiveIds) quickAddObjectiveIds.value = "";
     populateTopicSelect(quickAddTopicIds, quickAddSubjectScope(), selectedTopicIds(quickAddTopicIds));
     if (quickAddBulkInput) quickAddBulkInput.value = "";
     setQuickAddStatus(quickAddStatus, "No cards added yet");
@@ -6191,7 +6204,7 @@ export async function initMemoryTool(deps, context = {}) {
     return nextOrder;
   }
 
-  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, topicIds = [], initialConfidence = 0.8 }) {
+  async function persistQuickAddCard({ deck, target = null, front, back, priority, tags, topicIds = [], objectiveIds = [], initialConfidence = 0.8 }) {
     // A card can always be saved. If the deck field is blank, it lands in the
     // current subject's Unsorted deck and can be organised later.
     const rawDeck = String(deck || "").trim();
@@ -6214,6 +6227,7 @@ export async function initMemoryTool(deps, context = {}) {
       topicIds: subjectId
         ? [...new Set((topicIds || []).map((id) => String(id || "").trim()).filter(Boolean))]
         : [],
+      objectiveIds: [...new Set((objectiveIds || []).map((id) => String(id || "").trim()).filter(Boolean))].sort(),
       deckId: target?.id || null,
       deckPath: target?.deckPath || [subject, deckName].filter(Boolean),
       tags: [...new Set((tags || []).filter(Boolean))],
@@ -6263,7 +6277,8 @@ export async function initMemoryTool(deps, context = {}) {
         back,
         priority: quickAddState.priority || 3,
         tags: parseQuickAddTags(quickAddTags?.value),
-        topicIds: selectedTopicIds(quickAddTopicIds)
+        topicIds: selectedTopicIds(quickAddTopicIds),
+        objectiveIds: String(quickAddObjectiveIds?.value || "").split(",").map((id) => id.trim()).filter(Boolean)
       });
 
       quickAddState.lastDeck = label;
@@ -6348,7 +6363,7 @@ export async function initMemoryTool(deps, context = {}) {
     const label = target?.label || deck || UNSORTED_DECK_NAME;
     for (const card of cards) {
       try {
-        await persistQuickAddCard({ deck, target, ...card, priority, tags, topicIds: selectedTopicIds(quickAddTopicIds), initialConfidence });
+        await persistQuickAddCard({ deck, target, ...card, priority, tags, topicIds: selectedTopicIds(quickAddTopicIds), objectiveIds: String(quickAddObjectiveIds?.value || "").split(",").map((id) => id.trim()).filter(Boolean), initialConfidence });
         imported += 1;
       } catch (error) {
         failed += 1;

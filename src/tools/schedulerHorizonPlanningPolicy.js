@@ -60,6 +60,7 @@ export function buildSchedulerHorizonDayPlans({
   const daySummaries = [];
   const deferred = [];
   const breaks = [];
+  const recoveryBreaks = [];
   let nextSessionIndex = startSessionIndex;
 
   for (const day of orderedDays) {
@@ -195,6 +196,19 @@ export function buildSchedulerHorizonDayPlans({
         breaks.push({ ...breakRecord, afterSessionIndex: remappedAfter, dateKey: day.dateKey });
       }
     }
+    for (const recovery of Array.isArray(placement.recoveryBreaks) ? placement.recoveryBreaks : []) {
+      const remappedAfter = remappedSessionIndexes.get(recovery.afterSessionIndex);
+      const startAt = Number(recovery.startAt);
+      const endAt = Number(recovery.endAt);
+      if (remappedAfter == null || !Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
+        throw new RangeError("A placed recovery interval must follow a placed session and have a positive interval.");
+      }
+      const fitsWindow = (day.freeIntervals || []).some((interval) =>
+        startAt >= Number(interval.startAt) && endAt <= Number(interval.endAt)
+      );
+      if (!fitsWindow) throw new RangeError("A placed recovery interval must fit inside confirmed availability.");
+      recoveryBreaks.push({ ...recovery, afterSessionIndex: remappedAfter, dateKey: day.dateKey });
+    }
 
     daySummaries.push({
       dateKey: day.dateKey,
@@ -233,6 +247,7 @@ export function buildSchedulerHorizonDayPlans({
     daySummaries,
     deferred,
     breaks,
+    recoveryBreaks,
     assignedItemIds: [...assigned].sort(),
     nextSessionIndex
   };
@@ -364,6 +379,12 @@ export function createSchedulerPlanRevisionManifest({
       endAt: Number(entry.slot.endAt),
       windowSourceIds: [...new Set((entry.slot.windowSourceIds || []).map(String))]
     };
+    const recovery = entry.recovery == null ? null : {
+      startAt: Number(entry.recovery.startAt),
+      endAt: Number(entry.recovery.endAt),
+      durationMs: Number(entry.recovery.durationMs),
+      reason: required(entry.recovery.reason || "scheduled-recovery", "Recovery reason")
+    };
     if (slot && (!Number.isFinite(slot.startAt) || !Number.isFinite(slot.endAt) ||
         slot.endAt <= slot.startAt || slot.endAt - slot.startAt !== estimatedStudyMs)) {
       throw new RangeError("Revision slot must match the whole estimated session duration.");
@@ -387,6 +408,21 @@ export function createSchedulerPlanRevisionManifest({
       dateSlots.push(slot);
       slotsByDate.set(date, dateSlots);
     }
+    if (recovery) {
+      if (!slot || !Number.isFinite(recovery.startAt) || !Number.isFinite(recovery.endAt) ||
+          recovery.startAt !== slot.endAt || recovery.endAt <= recovery.startAt ||
+          recovery.endAt - recovery.startAt !== recovery.durationMs) {
+        throw new RangeError("A recovery interval must begin at its session end and match its duration.");
+      }
+      const dayPlan = dayPlanByDate.get(date);
+      const fitsWindow = (dayPlan?.availability?.freeIntervals || []).some((interval) =>
+        recovery.startAt >= Number(interval.startAt) && recovery.endAt <= Number(interval.endAt)
+      );
+      if (!fitsWindow) throw new RangeError("A recovery interval must fit inside confirmed availability.");
+      const dateSlots = slotsByDate.get(date) || [];
+      dateSlots.push(recovery);
+      slotsByDate.set(date, dateSlots);
+    }
     return {
       sessionId,
       sessionIndex,
@@ -394,6 +430,7 @@ export function createSchedulerPlanRevisionManifest({
       itemIds,
       estimatedStudyMs,
       slot,
+      recovery,
       deferral: entry.deferral ? {
         reason: required(entry.deferral.reason, "Session deferral reason")
       } : null
@@ -404,7 +441,7 @@ export function createSchedulerPlanRevisionManifest({
     slots.sort((left, right) => left.startAt - right.startAt);
     for (let index = 1; index < slots.length; index += 1) {
       if (slots[index].startAt < slots[index - 1].endAt) {
-        throw new RangeError("Revision contains overlapping session slots on " + date + ".");
+        throw new RangeError("Revision contains overlapping session slots or occupied timeline intervals on " + date + ".");
       }
     }
   }

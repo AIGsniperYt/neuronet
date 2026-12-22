@@ -79,7 +79,7 @@ function assertGlobalInvariants(result, snapshot) {
   }
 }
 
-function planWithRealPolicies({ snapshot, sessionsByDay, startSessionIndex = 1, todayDateKey }) {
+function planWithRealPolicies({ snapshot, sessionsByDay, breaksByDay = {}, startSessionIndex = 1, todayDateKey }) {
   return buildSchedulerHorizonDayPlans({
     todayDateKey,
     days: snapshot.days,
@@ -89,11 +89,12 @@ function planWithRealPolicies({ snapshot, sessionsByDay, startSessionIndex = 1, 
         ...s,
         index: idx + 1
       }));
-      return { sessions };
+      return { sessions, breaks: breaksByDay[day.dateKey] || [] };
     },
-    placeDaySessions: ({ day, sessions }) => {
+    placeDaySessions: ({ day, dayPlan, sessions }) => {
       const placed = placeSchedulerSessionsInAvailability({
         sessions,
+        recoveryBreaks: dayPlan.breaks,
         availabilityDay: day,
         timeZone: snapshot.timeZone
       });
@@ -108,7 +109,8 @@ function planWithRealPolicies({ snapshot, sessionsByDay, startSessionIndex = 1, 
         deferred: placed.deferred.map((d) => ({
           sessionIndex: d.sessionIndex,
           reason: d.reason
-        }))
+        })),
+        recoveryBreaks: placed.recoveryBreaks
       };
     }
   });
@@ -596,6 +598,31 @@ export async function run() {
     assert.equal(result.assignedItemIds.length, 3);
     assert.equal(new Set(result.assignedItemIds).size, 3);
     assert.ok(result.entries.every((entry) => entry.session.estimatedStudyMs <= 10 * minute));
+    assertGlobalInvariants(result, snapshot);
+  });
+
+  check("future horizon carries placed recovery as a dated, non-overlapping interval", () => {
+    const snapshot = buildSchedulerAvailabilitySnapshot({
+      availability: {
+        timeZone: "Europe/London",
+        weeklyWindows: [{ id: "wed", weekday: 3, startTime: "16:00", endTime: "18:00" }],
+        fixedEvents: []
+      },
+      startDateKey: "2026-12-21",
+      horizonDays: 3
+    });
+    const result = planWithRealPolicies({
+      snapshot,
+      todayDateKey: "2026-12-21",
+      sessionsByDay: { "2026-12-23": [session(1, "memory:future", 30)] },
+      breaksByDay: { "2026-12-23": [{ afterSessionIndex: 1, recommendedDurationMs: 15 * minute }] }
+    });
+    assert.equal(result.recoveryBreaks.length, 1);
+    const recovery = result.recoveryBreaks[0];
+    assert.equal(recovery.afterSessionIndex, result.entries[0].session.index);
+    assert.equal(recovery.dateKey, "2026-12-23");
+    assert.equal(recovery.endAt - recovery.startAt, 15 * minute);
+    assert.equal(result.entries[0].placement.endAt, recovery.startAt);
     assertGlobalInvariants(result, snapshot);
   });
 

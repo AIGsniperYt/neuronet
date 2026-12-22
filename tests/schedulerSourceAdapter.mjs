@@ -18,7 +18,7 @@ export async function run() {
   const todayKey = "2026-12-16";
   const tomorrowKey = "2026-12-17";
   const tasks = [
-    { id: "task-overdue", title: "Finish notes", dueDate: "2026-12-15", importance: 5, subjectId: "biology" },
+    { id: "task-overdue", title: "Finish notes", dueDate: "2026-12-15", importance: 5, subjectId: "biology", topicIds: ["topic-b", "topic-a", "topic-a"] },
     { id: "task-today", title: "Submit worksheet", dueDate: todayKey, subject: "Biology" },
     { id: "task-future", title: "Read chapter", dueDate: tomorrowKey, importance: 7, subject: "biology" },
     { id: "task-unscheduled", title: "Organise folder", subject: "", essentialOverride: "essential" },
@@ -52,6 +52,7 @@ export async function run() {
     assert.equal(byId.get("task-overdue").dueState, "overdue");
     assert.equal(byId.get("task-overdue").importance, 5);
     assert.equal(byId.get("task-overdue").importanceState, "learner-declared");
+    assert.deepEqual(byId.get("task-overdue").coverageTopicIds, ["topic-a", "topic-b"]);
     assert.equal(byId.get("task-future").importance, null);
     assert.equal(byId.get("task-future").importanceState, "unknown");
     assert.equal(byId.get("task-today").dueState, "today");

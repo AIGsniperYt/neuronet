@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { buildMemoryRecallObservations, predictMemoryRecallProbability } from "../src/tools/retentionPredictionModel.js";
+import {
+  buildMemoryRecallObservations,
+  predictMemoryRecallProbability,
+  predictMemoryRecallPosterior
+} from "../src/tools/retentionPredictionModel.js";
 import { createRetentionCalibrationState, createRetentionPrediction, evaluateRetentionPrediction, updateRetentionCalibration } from "../src/tools/retentionCalibrationPolicy.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -483,6 +487,59 @@ function evaluateKnownSurvivalSimulation(fixture, subjectId, { includeWeibull = 
   };
 }
 
+function evaluatePosteriorIntervalReplay(fixture, subjectId) {
+  const rows = [];
+  let leakageChecks = 0;
+  for (const event of fixture.forecastEvents) {
+    const prior = fixture.evidence.filter((row) => row.occurredAt < event.occurredAt);
+    const anchor = lastConfidentAnchor(prior, event.target.id);
+    if (!anchor) continue;
+    const forecast = predictMemoryRecallPosterior({
+      target: event.target,
+      evidence: fixture.evidence,
+      predictedAt: event.occurredAt - 1,
+      scheduledFor: event.occurredAt,
+      context: { subjectId, actionType: "retrieval" }
+    });
+    const priorOnly = predictMemoryRecallPosterior({
+      target: event.target,
+      evidence: prior,
+      predictedAt: event.occurredAt - 1,
+      scheduledFor: event.occurredAt,
+      context: { subjectId, actionType: "retrieval" }
+    });
+    assert.deepEqual(forecast, priorOnly);
+    leakageChecks += 1;
+    if (!forecast.available) continue;
+    const elapsedMs = event.occurredAt - anchor.occurredAt;
+    const shape = event.trueShape;
+    const halfLifeMs = event.trueHalfLifeDays * DAY_MS;
+    const scaleMs = halfLifeMs / Math.pow(Math.LN2, 1 / shape);
+    const trueRecallProbability = Math.exp(-Math.pow(elapsedMs / scaleMs, shape));
+    rows.push({
+      eventId: event.id,
+      observedConfidentRecall: event.outcome.grade === "easy" ? 1 : 0,
+      mean: forecast.meanRecallProbability,
+      p10: forecast.recallProbabilityP10,
+      p90: forecast.recallProbabilityP90,
+      trueRecallProbability
+    });
+  }
+  const coverage = rows.length
+    ? rows.filter((row) => row.p10 <= row.trueRecallProbability && row.trueRecallProbability <= row.p90).length / rows.length
+    : null;
+  const latentProbabilityMae = rows.length
+    ? rows.reduce((sum, row) => sum + Math.abs(row.mean - row.trueRecallProbability), 0) / rows.length
+    : null;
+  const observedBrier = rows.length
+    ? rows.reduce((sum, row) => sum + (row.mean - row.observedConfidentRecall) ** 2, 0) / rows.length
+    : null;
+  const meanIntervalWidth = rows.length
+    ? rows.reduce((sum, row) => sum + row.p90 - row.p10, 0) / rows.length
+    : null;
+  return { rows, leakageChecks, forecastCount: fixture.forecastEvents.length, coverage, latentProbabilityMae, observedBrier, meanIntervalWidth };
+}
+
 export function runRetentionPredictionBenchmark() {
   let passed = 0;
   let failed = 0;
@@ -548,12 +605,26 @@ export function runRetentionPredictionBenchmark() {
     }),
     "known-exponential-homogeneous"
   );
+  const homogeneousPosteriorReplay = evaluatePosteriorIntervalReplay(
+    buildKnownSurvivalSimulation({
+      subjectId: "posterior-known-exponential",
+      targetCount: 8,
+      attemptsPerTarget: 12,
+      halfLifeForTarget: () => 3,
+      seed: 20261224
+    }),
+    "posterior-known-exponential"
+  );
   const heterogeneousFixture = buildKnownSurvivalSimulation({
     subjectId: "known-exponential-heterogeneous",
     halfLifeForTarget: (index) => [1, 2, 4, 8][index % 4],
     seed: 20261219
   });
   const heterogeneousSimulation = evaluateKnownSurvivalSimulation(
+    heterogeneousFixture,
+    "known-exponential-heterogeneous"
+  );
+  const heterogeneousPosteriorReplay = evaluatePosteriorIntervalReplay(
     heterogeneousFixture,
     "known-exponential-heterogeneous"
   );
@@ -649,6 +720,16 @@ export function runRetentionPredictionBenchmark() {
     [homogeneousSimulation.modelMetrics.meanAbsoluteError,
       homogeneousSimulation.fixedMetrics.meanAbsoluteError,
       homogeneousSimulation.empiricalMetrics.meanAbsoluteError].map(formatMetric).join("/"));
+  for (const [label, result] of [
+    ["posterior known exponential, homogeneous 3-day half-life", homogeneousPosteriorReplay],
+    ["posterior known exponential, heterogeneous 1/2/4/8-day half-lives", heterogeneousPosteriorReplay]
+  ]) {
+    console.log("[BENCHMARK] " + label + ": " + result.rows.length + "/" + result.forecastCount +
+      " paired; latent 80% interval coverage " + formatMetric(result.coverage) +
+      "; mean interval width " + formatMetric(result.meanIntervalWidth) +
+      "; latent-probability MAE " + formatMetric(result.latentProbabilityMae) +
+      "; observed Brier " + formatMetric(result.observedBrier));
+  }
   console.log("[BENCHMARK] known exponential, heterogeneous 1/2/4/8-day half-lives: " +
     heterogeneousSimulation.paired.length + "/" + heterogeneousSimulation.forecastCount +
     " paired; coverage " + (heterogeneousSimulation.coverage * 100).toFixed(1) +
@@ -771,6 +852,17 @@ export function runRetentionPredictionBenchmark() {
     assert.ok(leakageChecks >= 50);
     assert.ok(paired.length >= 12);
     assert.ok(coverage > 0 && coverage < 1);
+  });
+
+  check("posterior credible intervals are replayed chronologically against latent recall probability", () => {
+    for (const result of [homogeneousPosteriorReplay, heterogeneousPosteriorReplay]) {
+      assert.equal(result.leakageChecks, result.forecastCount);
+      assert.ok(result.rows.length >= 20);
+      assert.ok(result.coverage >= 0 && result.coverage <= 1);
+      assert.ok(Number.isFinite(result.latentProbabilityMae));
+      assert.ok(Number.isFinite(result.observedBrier));
+      assert.ok(result.rows.every((row) => row.p10 <= row.p90));
+    }
   });
 
   check("the benchmark includes partial retrievals and reports model coverage separately", () => {

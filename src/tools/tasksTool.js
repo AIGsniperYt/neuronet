@@ -61,6 +61,7 @@ export async function initTasksTool(deps, context = {}) {
     addCommitment,
     deleteCommitment,
     getSubjects,
+    getAllTopics,
     escapeHtml
   } = deps;
   if (typeof window.__neuronetTasksCleanup === "function") {
@@ -98,6 +99,7 @@ export async function initTasksTool(deps, context = {}) {
     tasks: [],
     commitments: [],
     subjects: [],
+    topics: [],
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
@@ -136,6 +138,22 @@ export async function initTasksTool(deps, context = {}) {
       || (record.subject && item.key === record.subject)
     ));
     return subject ? subjectOptionLabel(subject) : String(record.subject || "");
+  }
+
+  function topicOptions(task, selectedSubject = null) {
+    const selected = new Set((Array.isArray(task?.topicIds) ? task.topicIds : []).map(String));
+    const subjectId = selectedSubject?.id || task?.subjectId || "";
+    const subjectKey = selectedSubject?.key || task?.subject || "";
+    const selectedSubjectRecord = state.subjects.find((item) => item.id === subjectId || item.key === subjectKey);
+    return state.topics
+      .filter((topic) => topic?.status !== "archived" &&
+        (!selectedSubjectRecord || String(topic.subjectId) === String(selectedSubjectRecord.id)))
+      .map((topic) => {
+        const subject = state.subjects.find((item) => item.id === topic.subjectId);
+        const label = (subject ? subjectOptionLabel(subject) + " · " : "") + String(topic.title || "Topic");
+        return '<option value="' + escapeHtml(topic.id) + '"' +
+          (selected.has(String(topic.id)) ? " selected" : "") + '>' + escapeHtml(label) + '</option>';
+      }).join("");
   }
 
   function replaceTask(updated) {
@@ -467,6 +485,8 @@ export async function initTasksTool(deps, context = {}) {
             <button type="submit" class="tasks-add-btn">Save</button>
             <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
           </div>
+          <label class="task-topic-links"><span>Related Topics</span><select class="tasks-field" name="topicIds" multiple size="${Math.max(2, Math.min(5, state.topics.length))}" aria-label="Topics covered by this task">${topicOptions(task)}</select></label>
+          <small class="task-edit-hint">Link homework to Topics so the Scheduler can recognise shared learning work. A completed task records activity, not mastery.</small>
           <small class="task-edit-hint">Automatic follows the normal policy. Overrides affect the Scheduler's essential-work floor, not the task's duration or completion state.</small>
         </form>
       </article>`;
@@ -478,6 +498,7 @@ export async function initTasksTool(deps, context = {}) {
     const importance = normalizeTaskImportance(task.importance);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
+      task.topicIds?.length ? `<span class="task-chip">${task.topicIds.length} linked Topic${task.topicIds.length === 1 ? "" : "s"}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
       importance == null ? "" : `<span class="task-chip">Importance ${importance}/5</span>`,
       normalizeEssentialOverride(task.essentialOverride) === "essential" ? `<span class="task-chip">Essential override</span>` : "",
@@ -987,6 +1008,7 @@ export async function initTasksTool(deps, context = {}) {
         dueDate: String(data.get("dueDate") || ""),
         importance: normalizeTaskImportance(data.get("importance")),
         essentialOverride: normalizeEssentialOverride(data.get("essentialOverride")),
+        topicIds: [...new Set(data.getAll("topicIds").map((id) => String(id || "").trim()).filter(Boolean))],
         subject,
         subjectId: record?.id || ""
       });
@@ -1238,6 +1260,15 @@ export async function initTasksTool(deps, context = {}) {
     saveTaskRow(form);
   });
 
+  el.list.addEventListener("change", (event) => {
+    const subjectSelect = event.target.closest('.task-edit-form [name="subject"]');
+    if (!subjectSelect) return;
+    const record = state.subjects.find((item) => item.key === subjectSelect.value);
+    const topicSelect = subjectSelect.closest("form")?.querySelector('[name="topicIds"]');
+    if (!topicSelect) return;
+    topicSelect.innerHTML = topicOptions({ topicIds: [] }, record || null);
+  });
+
   el.list.addEventListener("toggle", (event) => {
     const details = event.target.closest("details[data-task-checklist]");
     if (!details) return;
@@ -1293,14 +1324,16 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   try {
-    const [tasks, commitments, subjects] = await Promise.all([
+    const [tasks, commitments, subjects, topics] = await Promise.all([
       getAllTasks(),
       getAllCommitments(),
-      getSubjects()
+      getSubjects(),
+      typeof getAllTopics === "function" ? getAllTopics() : Promise.resolve([])
     ]);
     state.tasks = tasks || [];
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
+    state.topics = topics || [];
 
     // Never infer focused duration from a timer left running across a reload.
     // Preserve the start record but mark it interrupted with no measured time.

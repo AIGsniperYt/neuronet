@@ -69,7 +69,7 @@ async def main():
                 getDueAnalysisNodesForSubject: async () => [],
                 getLearnerProfile: async () => null,
                 getMemoryEtaHistory: async () => []
-              }, { intent: "new-question" });
+              }, { intent: "new-question", actionIds: ["repair:exam-question:browser-failure:O7"] });
             }""")
 
             await page.locator("#eqPrompt").fill("Explain how active transport uses energy.")
@@ -81,6 +81,7 @@ async def main():
             await part.locator("[data-part-label]").fill("(a)")
             await part.locator("[data-part-prompt]").fill("Explain the energy source.")
             await part.locator("[data-part-marks]").fill("2")
+            await part.locator("[data-part-objectives]").fill("O7, O8")
 
             await page.locator("#eqEditorForm [data-add-criterion]").dispatch_event("click")
             await page.locator("#eqEditorForm [data-add-criterion]").dispatch_event("click")
@@ -89,6 +90,7 @@ async def main():
             await criteria.nth(0).locator("[data-criterion-marks]").fill("1")
             await criteria.nth(0).locator("[data-criterion-part]").select_option(part_id)
             await criteria.nth(0).locator("[data-criterion-category]").fill("Knowledge")
+            await criteria.nth(0).locator("[data-criterion-objectives]").fill("O7")
             await criteria.nth(0).locator("[data-criterion-group-type]").select_option("alternative")
             await criteria.nth(0).locator("[data-criterion-group-id]").fill("energy-source")
             await criteria.nth(0).locator("[data-criterion-rule]").fill("Accept this or the alternative below.")
@@ -228,6 +230,9 @@ async def main():
             assert result["attempt"]["criterionOutcomes"][1]["status"] == "uncertain", result
             assert result["attempt"]["parts"][0]["lostMarkReasonCodes"] == ["K", "M"], result
             assert result["attempt"]["parts"][0]["lostMarkReasonNote"] == "Forgot the unit conversion.", result
+            assert result["attempt"]["parts"][0]["objectiveIds"] == ["O7", "O8"], result
+            assert result["attempt"]["criterionOutcomes"][0]["objectiveIds"] == ["O7"], result
+            assert result["attempt"]["completedActionIds"] == ["repair:exam-question:browser-failure:O7"], result
             assert result["attemptCountAfterInvalidWrite"] == 1, result
             assert result["invalidCriterionRejected"], result
             assert len(result["markingRevisions"]) == 2, result

@@ -49,6 +49,8 @@ function futureObligationForItem(item, reason, at) {
   return {
     itemId: item.id,
     activity: item.activity,
+    actionIds: [...(item.actionIds || [])],
+    objectiveIds: [...(item.objectiveIds || [])],
     reason,
     createdAt: at
   };
@@ -71,6 +73,12 @@ function normalizePlanItem(item, index) {
       : id.startsWith("exam-question:")
         ? id.slice("exam-question:".length)
         : requiredText(item.targetId, "Target ID"),
+    actionIds: Array.isArray(item.actionIds)
+      ? [...new Set(item.actionIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+      : [],
+    objectiveIds: Array.isArray(item.objectiveIds)
+      ? [...new Set(item.objectiveIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+      : [],
     activity,
     kind: String(item.kind || activity),
     order: index,
