@@ -14,7 +14,16 @@ The aim is to retain the valuable outcomes explored in the large experimental br
 - [ ] **Reliable local use.** Core workflows work without requiring cloud connectivity; backup and restore are understandable.
 - [ ] **No hidden complexity in the UI.** Show the information and controls needed for the current task, not every internal setting at once.
 
-## 2. Learning that records what actually happened
+## 2. Topics are the centre of the learning workspace
+
+- [ ] **One place to revisit everything.** A single Topics workspace brings the learner's subjects and specification Topics together inside NeuroNet. The learner should not have to remember which separate tool contains the relevant cards, questions, notes or progress.
+- [ ] **A useful Topic home.** Opening a Topic shows its linked Memory cards, Exam Questions, relevant analysis/material, revision history, recent results, neglected areas and next useful actions together. The user can move directly from seeing a gap to practising it.
+- [ ] **A continuous revisit loop.** From the Topic workspace, revisit material through recall, reconstruction, exam questions, custom tests, correction and follow-up. Keep each activity's evidence with its owning tool while presenting the joined-up picture in the Topic.
+- [ ] **Externalise the mental workload.** NeuroNet remembers what belongs to each Topic, what has been covered, what has not been revisited recently, what needs attention and what the learner last did. The learner should not have to mentally track review history, hunt across tools, or devise every next step.
+- [ ] **Clear, honest Topic state.** Show last meaningful review, question coverage, recent performance, outstanding follow-up and separate Memory/exam evidence. Distinguish unknown or unassessed material from weak performance; do not invent a single mastery percentage.
+- [ ] **Move seamlessly between Topics and tools.** Topic links open the relevant card, question, test or source material in its owning workflow, then return to the same Topic context without losing place.
+
+## 3. Learning that records what actually happened
 
 - [ ] **Fast Memory review.** Create/import cards, retrieve an answer, reveal it, grade it and save the outcome in one clear flow.
 - [ ] **Evidence-led review timing.** Memory uses actual retrieval outcomes and learner feedback to adjust future review, without pretending uncertain forgetting times are exact.
@@ -26,7 +35,7 @@ The aim is to retain the valuable outcomes explored in the large experimental br
 - [ ] **Bounded repair.** When practice exposes a gap, NeuroNet offers a limited, relevant repair and retest rather than creating an endless drill queue.
 - [ ] **No fake mastery score.** Memory grades, exam marks and self-reported revision remain distinct evidence.
 
-## 3. Custom tests from the existing question bank
+## 4. Custom tests from the existing question bank
 
 - [ ] **Generate a personal test.** Build a test from existing Exam Questions bank entries, rather than inventing duplicate question records or requiring the learner to assemble every test manually.
 - [ ] **Recover neglected material.** Select eligible questions using Topic coverage and how long it has been since the learner last meaningfully attempted that material. Give greater opportunity to material that has gone untested for longer, while avoiding repeatedly selecting the same questions.
@@ -37,14 +46,14 @@ The aim is to retain the valuable outcomes explored in the large experimental br
 - [ ] **Make coverage and performance honest.** Show which questions and Topics were assessed, when they were last assessed, and how results are changing. Repeated attempts add performance evidence but do not inflate unique-question coverage.
 - [ ] **Use results to guide the next test.** Future generation can prioritise Topics and questions whose evidence is old, sparse or weak, while retaining variety and avoiding a loop of testing only previous failures.
 
-## 4. Tasks and commitments that fit real life
+## 5. Tasks and commitments that fit real life
 
 - [ ] **Usable task capture.** Record homework, chores, projects and personal responsibilities with due dates, importance and optional checklists.
 - [ ] **Recurring commitments.** Define repeat patterns and record each occurrence as completed, skipped or still outstanding.
 - [ ] **Trustworthy effort estimates.** Learn from confirmed work intervals; interrupted or unconfirmed timing is not treated as completed effort.
 - [ ] **Finite next steps.** Break large work into meaningful actions that can be started and finished, without shrinking estimates to make a plan look achievable.
 
-## 5. One Scheduler for the whole day
+## 6. One Scheduler for the whole day
 
 - [ ] **One complete timeline.** See fixed commitments, protected meals/rest, learning, homework, chores, projects, breaks, movable free time and genuinely unallocated time together.
 - [ ] **No double-booking.** Each interval has one owner; unknown time is not silently treated as available.
@@ -58,14 +67,14 @@ The aim is to retain the valuable outcomes explored in the large experimental br
 - [ ] **Avoid needless reshuffling.** Preserve a workable plan unless new evidence or a meaningful constraint justifies changing it.
 - [ ] **Learn cautiously.** Adjust effort and review estimates from observed evidence, retain uncertainty and avoid complex prediction that does not beat simpler methods.
 
-## 6. See progress without distorting it
+## 7. See progress without distorting it
 
 - [ ] **Past-paper tracking.** Record paper sittings and results, with clear grade-boundary provenance.
 - [ ] **Question-practice analytics.** See unique question coverage, attempts, marks, time and lost-mark patterns by subject and Topic.
 - [ ] **No inflated coverage.** Repeated attempts do not count as new unique questions; overlapping Topic totals are clearly identified.
 - [ ] **Actionable mistake history.** Filter mistakes by source, subject, Topic and learner-selected category.
 
-## 7. Supporting tools remain useful, not compulsory
+## 8. Supporting tools remain useful, not compulsory
 
 - [ ] **Analysis and Mindmap.** Keep source-linked analysis and manual idea connections available without treating generic links as prerequisites.
 - [ ] **Journal.** Keep personal writing separate from tasks and learning evidence unless the user explicitly converts an entry.
