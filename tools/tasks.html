@@ -652,6 +652,7 @@
     .task-chip.importance-low::before { background: #6fa8d6; }
 
     .task-chip.estimate { color: var(--text-muted); }
+    .task-chip.effort { color: var(--text-muted); }
 
     .task-chip.fixed-slot {
       color: rgba(var(--text-rgb), 0.86);
@@ -1005,6 +1006,15 @@
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
+            </select>
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Effort level</span>
+            <select id="tasksQuickEffort" class="tasks-field" aria-label="Effort level">
+              <option value="">Not set</option>
+              <option value="low">Low effort</option>
+              <option value="medium">Medium effort</option>
+              <option value="high">High effort</option>
             </select>
           </label>
           <label class="tasks-more-field">

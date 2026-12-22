@@ -9,6 +9,8 @@ import {
   formatTaskFixedSlotLabel,
   groupTasks,
   importanceLabel,
+  effortLevelLabel,
+  normalizeEffortLevel,
   normalizeEstimateMinutes,
   normalizeFixedSlot,
   normalizeFixedTimeRange,
@@ -91,6 +93,17 @@ eq("importance label medium", importanceLabel("medium"), "Medium");
 eq("importance label low", importanceLabel("low"), "Low");
 eq("importance label empty", importanceLabel(""), "");
 eq("importance label invalid", importanceLabel("nope"), "");
+
+eq("effort normalizes valid values", normalizeEffortLevel("high"), "high");
+eq("effort normalizes case/space", normalizeEffortLevel("  medium "), "medium");
+eq("effort normalizes low", normalizeEffortLevel("low"), "low");
+eq("effort rejects unknown", normalizeEffortLevel("hard"), "");
+eq("effort defaults empty", normalizeEffortLevel(undefined), "");
+
+eq("effort label high", effortLevelLabel("high"), "High effort");
+eq("effort label medium", effortLevelLabel("medium"), "Medium effort");
+eq("effort label low", effortLevelLabel("low"), "Low effort");
+eq("effort label empty", effortLevelLabel(""), "");
 
 eq("estimate normalizes positive integer", normalizeEstimateMinutes(30), 30);
 eq("estimate normalizes string number", normalizeEstimateMinutes("45"), 45);

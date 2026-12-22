@@ -108,6 +108,20 @@ export function importanceLabel(value) {
   return "";
 }
 
+// Effort level = cognitive demand (how hard), separate from importance and duration.
+export function normalizeEffortLevel(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  return raw === "low" || raw === "medium" || raw === "high" ? raw : "";
+}
+
+export function effortLevelLabel(value) {
+  const normalized = normalizeEffortLevel(value);
+  if (normalized === "high") return "High effort";
+  if (normalized === "medium") return "Medium effort";
+  if (normalized === "low") return "Low effort";
+  return "";
+}
+
 export function normalizeEstimateMinutes(value) {
   if (value === "" || value === null || value === undefined) return 0;
   const n = Math.floor(Number(value));

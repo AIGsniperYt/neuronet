@@ -3113,6 +3113,8 @@ function normalizeTaskRecord(task = {}) {
   const done = !!task.done;
   const importanceRaw = String(task.importance || "").trim().toLowerCase();
   const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
+  const effortRaw = String(task.effortLevel || "").trim().toLowerCase();
+  const effortLevel = (effortRaw === "low" || effortRaw === "medium" || effortRaw === "high") ? effortRaw : "";
   const estimateN = Math.floor(Number(task.estimateMinutes));
   const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
   // Fixed slot (flexible): start/end date and/or time. Backward compat with fixedStart/fixedEnd.
@@ -3167,6 +3169,7 @@ function normalizeTaskRecord(task = {}) {
     subjectId: String(task.subjectId || "").trim(),
     dueDate,
     importance,
+    effortLevel,
     estimateMinutes,
     fixedStartDate,
     fixedStartTime,
@@ -3354,6 +3357,8 @@ function normalizeCommitmentRecord(commitment = {}) {
 
   const importanceRaw = String(commitment.importance || "").trim().toLowerCase();
   const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
+  const effortRaw = String(commitment.effortLevel || "").trim().toLowerCase();
+  const effortLevel = (effortRaw === "low" || effortRaw === "medium" || effortRaw === "high") ? effortRaw : "";
   const estimateN = Math.floor(Number(commitment.estimateMinutes));
   const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
 
@@ -3366,6 +3371,7 @@ function normalizeCommitmentRecord(commitment = {}) {
     subject: String(commitment.subject || "").trim(),
     subjectId: String(commitment.subjectId || "").trim(),
     importance,
+    effortLevel,
     estimateMinutes,
     recurrence: {
       frequency,

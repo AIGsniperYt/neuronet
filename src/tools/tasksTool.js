@@ -10,6 +10,8 @@ import {
   formatTaskFixedSlotLabel,
   groupTasks,
   importanceLabel,
+  normalizeEffortLevel,
+  effortLevelLabel,
   normalizeEstimateMinutes,
   normalizeTaskFixedSlot,
   normalizeFixedTimeRange,
@@ -62,6 +64,7 @@ export async function initTasksTool(deps, context = {}) {
     quickRepeat: $("tasksQuickRepeat"),
     quickDue: $("tasksQuickDue"),
     quickImportance: $("tasksQuickImportance"),
+    quickEffort: $("tasksQuickEffort"),
     quickEstimate: $("tasksQuickEstimate"),
     quickDueWrap: $("tasksQuickDueWrap"),
     quickEndWrap: $("tasksQuickEndWrap"),
@@ -254,6 +257,7 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickTitle) el.quickTitle.value = "";
     if (el.quickDue) el.quickDue.value = "";
     if (el.quickImportance) el.quickImportance.value = "";
+    if (el.quickEffort) el.quickEffort.value = "";
     if (el.quickEstimate) el.quickEstimate.value = "";
     if (el.quickEnd) el.quickEnd.value = "";
     if (el.quickRepeat) el.quickRepeat.value = "none";
@@ -290,6 +294,7 @@ export async function initTasksTool(deps, context = {}) {
     const todayKey = toDateKey();
     const mode = String(el.quickRepeat?.value || "none");
     const importance = normalizeImportance(el.quickImportance?.value || "");
+    const effortLevel = normalizeEffortLevel(el.quickEffort?.value || "");
     const estimateMinutes = normalizeEstimateMinutes(el.quickEstimate?.value);
 
     if (mode === "weekly" && !readWeekdays(el.quickWeekdays).length) {
@@ -348,6 +353,7 @@ export async function initTasksTool(deps, context = {}) {
           title,
           dueDate: String(el.quickDue?.value || ""),
           importance,
+          effortLevel,
           estimateMinutes,
           fixedStartDate: fixedSlot.fixedStartDate,
           fixedStartTime: fixedSlot.fixedStartTime,
@@ -369,6 +375,7 @@ export async function initTasksTool(deps, context = {}) {
         subject,
         subjectId: record?.id || "",
         importance,
+        effortLevel,
         estimateMinutes,
         recurrence: {
           frequency: mode,
@@ -416,6 +423,7 @@ export async function initTasksTool(deps, context = {}) {
   function renderTask(task, todayKey) {
     if (state.editingTaskId === task.id) {
       const importance = normalizeImportance(task.importance);
+      const effortLevel = normalizeEffortLevel(task.effortLevel);
       const estimateMinutes = normalizeEstimateMinutes(task.estimateMinutes);
       const fixedSlot = normalizeTaskFixedSlot(task);
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
@@ -433,6 +441,15 @@ export async function initTasksTool(deps, context = {}) {
                 <option value="low"${importance === "low" ? " selected" : ""}>Low</option>
                 <option value="medium"${importance === "medium" ? " selected" : ""}>Medium</option>
                 <option value="high"${importance === "high" ? " selected" : ""}>High</option>
+              </select>
+            </label>
+            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
+              <span class="tasks-more-label">Effort level</span>
+              <select class="tasks-field" name="effortLevel" aria-label="Effort level">
+                <option value=""${effortLevel === "" ? " selected" : ""}>Not set</option>
+                <option value="low"${effortLevel === "low" ? " selected" : ""}>Low effort</option>
+                <option value="medium"${effortLevel === "medium" ? " selected" : ""}>Medium effort</option>
+                <option value="high"${effortLevel === "high" ? " selected" : ""}>High effort</option>
               </select>
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
@@ -475,11 +492,13 @@ export async function initTasksTool(deps, context = {}) {
     const subject = subjectLabelFor(task);
     const due = formatDueLabel(task.dueDate, todayKey);
     const importance = importanceLabel(task.importance);
+    const effort = effortLevelLabel(task.effortLevel);
     const estimate = formatEstimateMinutes(task.estimateMinutes);
     const fixedSlot = formatTaskFixedSlotLabel(task, todayKey);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
+      effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       fixedSlot ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedSlot)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
@@ -507,11 +526,13 @@ export async function initTasksTool(deps, context = {}) {
     const done = status === "done";
     const dueLabel = done ? "Done today" : "Due today";
     const importance = importanceLabel(commitment.importance);
+    const effort = effortLevelLabel(commitment.effortLevel);
     const estimate = formatEstimateMinutes(commitment.estimateMinutes);
     const fixedTime = formatFixedTimeRangeLabel(commitment.recurrence?.startTime, commitment.recurrence?.endTime);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
+      effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       fixedTime ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedTime)}</span>` : "",
       `<span class="task-chip repeat"><i class="fa-solid fa-rotate" aria-hidden="true"></i>${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
@@ -537,6 +558,7 @@ export async function initTasksTool(deps, context = {}) {
     const recurrence = commitment.recurrence || {};
     const frequency = recurrence.frequency === "weekly" ? "weekly" : "daily";
     const importance = normalizeImportance(commitment.importance);
+    const effortLevel = normalizeEffortLevel(commitment.effortLevel);
     const estimateMinutes = normalizeEstimateMinutes(commitment.estimateMinutes);
     const fixedStartTime = String(recurrence.startTime || "");
     const fixedEndTime = String(recurrence.endTime || "");
@@ -565,6 +587,15 @@ export async function initTasksTool(deps, context = {}) {
               <option value="low"${importance === "low" ? " selected" : ""}>Low</option>
               <option value="medium"${importance === "medium" ? " selected" : ""}>Medium</option>
               <option value="high"${importance === "high" ? " selected" : ""}>High</option>
+            </select>
+          </label>
+          <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
+            <span class="tasks-more-label">Effort level</span>
+            <select class="tasks-field" name="effortLevel" aria-label="Effort level">
+              <option value=""${effortLevel === "" ? " selected" : ""}>Not set</option>
+              <option value="low"${effortLevel === "low" ? " selected" : ""}>Low effort</option>
+              <option value="medium"${effortLevel === "medium" ? " selected" : ""}>Medium effort</option>
+              <option value="high"${effortLevel === "high" ? " selected" : ""}>High effort</option>
             </select>
           </label>
           <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
@@ -604,12 +635,14 @@ export async function initTasksTool(deps, context = {}) {
     const rolling = summarizeCommitment(commitment, { todayKey, windowDays: 28 });
     const subject = subjectLabelFor(commitment);
     const importance = importanceLabel(commitment.importance);
+    const effort = effortLevelLabel(commitment.effortLevel);
     const estimate = formatEstimateMinutes(commitment.estimateMinutes);
     const fixedTime = formatFixedTimeRangeLabel(commitment.recurrence?.startTime, commitment.recurrence?.endTime);
 
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
+      effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       fixedTime ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedTime)}</span>` : "",
       `<span class="task-chip repeat">${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
@@ -831,6 +864,7 @@ export async function initTasksTool(deps, context = {}) {
         title,
         dueDate: String(data.get("dueDate") || ""),
         importance: normalizeImportance(data.get("importance")),
+        effortLevel: normalizeEffortLevel(data.get("effortLevel")),
         estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
         fixedStartDate: fixedSlot.fixedStartDate,
         fixedStartTime: fixedSlot.fixedStartTime,
@@ -975,6 +1009,7 @@ export async function initTasksTool(deps, context = {}) {
         subject,
         subjectId: record?.id || "",
         importance: normalizeImportance(data.get("importance")),
+        effortLevel: normalizeEffortLevel(data.get("effortLevel")),
         estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
         recurrence
       });
