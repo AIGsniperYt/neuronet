@@ -1023,16 +1023,20 @@
         <div class="tasks-more-fixed">
           <div class="tasks-more-fixed-head">
             <span class="tasks-more-label">Fixed time slot <span class="tasks-more-optional">(optional)</span></span>
-            <span id="tasksQuickFixedHint" class="tasks-repeat-hint">Leave blank if it doesn’t need a fixed time.</span>
+            <span id="tasksQuickFixedHint" class="tasks-repeat-hint">Optional. Add any start/end date or time you know.</span>
           </div>
           <div id="tasksQuickFixedOnce" class="tasks-fixed-pair tasks-fixed-pair-once">
             <label class="tasks-more-field tasks-more-field-inline">
-              <span class="tasks-more-label">Date</span>
-              <input id="tasksQuickFixedDate" class="tasks-field" type="date" aria-label="Fixed slot date">
+              <span class="tasks-more-label">Start date</span>
+              <input id="tasksQuickFixedStartDate" class="tasks-field" type="date" aria-label="Fixed start date">
             </label>
             <label class="tasks-more-field tasks-more-field-inline">
               <span class="tasks-more-label">Start time</span>
               <input id="tasksQuickFixedStartTimeOnce" class="tasks-field" type="time" aria-label="Fixed start time">
+            </label>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">End date</span>
+              <input id="tasksQuickFixedEndDate" class="tasks-field" type="date" aria-label="Fixed end date">
             </label>
             <label class="tasks-more-field tasks-more-field-inline">
               <span class="tasks-more-label">End time</span>

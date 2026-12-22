@@ -130,6 +130,16 @@ export function formatEstimateMinutes(value) {
 // long the work takes) and importance. Values are local wall-clock strings and
 // must never be converted through UTC/toISOString.
 
+export function normalizeLocalDateKey(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})$/);
+  if (!match) return "";
+  const [year, month, day] = match[1].split("-").map(Number);
+  const dt = new Date(year, month - 1, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return "";
+  return match[1];
+}
+
 export function normalizeLocalDateTime(value) {
   const raw = String(value || "").trim();
   const match = raw.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
@@ -138,12 +148,9 @@ export function normalizeLocalDateTime(value) {
   const hour = Number(hh);
   const minute = Number(mm);
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return "";
-  const [year, month, day] = date.split("-").map(Number);
-  const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
-  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day || dt.getHours() !== hour || dt.getMinutes() !== minute) {
-    return "";
-  }
-  return `${date}T${hh}:${mm}`;
+  const dateKey = normalizeLocalDateKey(date);
+  if (!dateKey) return "";
+  return `${dateKey}T${hh}:${mm}`;
 }
 
 export function normalizeLocalTime(value) {
@@ -156,42 +163,113 @@ export function normalizeLocalTime(value) {
   return `${match[1]}:${match[2]}`;
 }
 
+// Flexible one-off fixed slot. Any anchored combination is allowed:
+// start only, end only, both; date-only or date+time.
+// Rules: time requires its date; if both ends are set, end must be after start.
+export function normalizeTaskFixedSlot(record = {}) {
+  const hasNew = ["fixedStartDate", "fixedStartTime", "fixedEndDate", "fixedEndTime"]
+    .some((key) => record?.[key] !== undefined);
+
+  let startDate = normalizeLocalDateKey(record?.fixedStartDate);
+  let startTime = normalizeLocalTime(record?.fixedStartTime);
+  let endDate = normalizeLocalDateKey(record?.fixedEndDate);
+  let endTime = normalizeLocalTime(record?.fixedEndTime);
+
+  // Backward compat: old fixedStart/fixedEnd "YYYY-MM-DDTHH:mm".
+  if (!hasNew) {
+    const oldStart = normalizeLocalDateTime(record?.fixedStart);
+    const oldEnd = normalizeLocalDateTime(record?.fixedEnd);
+    if (oldStart) { startDate = oldStart.slice(0, 10); startTime = oldStart.slice(11, 16); }
+    if (oldEnd) { endDate = oldEnd.slice(0, 10); endTime = oldEnd.slice(11, 16); }
+  }
+
+  if (!startDate) startTime = "";
+  if (!endDate) endTime = "";
+
+  if (startDate && endDate) {
+    if (startTime && endTime) {
+      if (`${endDate}T${endTime}` <= `${startDate}T${startTime}`) {
+        endDate = ""; endTime = "";
+      }
+    } else if (endDate < startDate) {
+      endDate = ""; endTime = "";
+    }
+  }
+
+  return { fixedStartDate: startDate, fixedStartTime: startTime, fixedEndDate: endDate, fixedEndTime: endTime };
+}
+
+// Backward-compat alias for old call sites.
 export function normalizeFixedSlot(start, end) {
-  const fixedStart = normalizeLocalDateTime(start);
-  const fixedEnd = normalizeLocalDateTime(end);
-  if (!fixedStart || !fixedEnd) return { fixedStart: "", fixedEnd: "" };
-  if (fixedStart.slice(0, 10) !== fixedEnd.slice(0, 10)) return { fixedStart: "", fixedEnd: "" };
-  if (fixedEnd.slice(11, 16) <= fixedStart.slice(11, 16)) return { fixedStart: "", fixedEnd: "" };
+  const slot = normalizeTaskFixedSlot({ fixedStart: start, fixedEnd: end });
+  const fixedStart = (slot.fixedStartDate && slot.fixedStartTime) ? `${slot.fixedStartDate}T${slot.fixedStartTime}` : "";
+  const fixedEnd = (slot.fixedEndDate && slot.fixedEndTime) ? `${slot.fixedEndDate}T${slot.fixedEndTime}` : "";
   return { fixedStart, fixedEnd };
 }
 
 export function normalizeFixedTimeRange(start, end) {
   const startTime = normalizeLocalTime(start);
   const endTime = normalizeLocalTime(end);
-  if (!startTime || !endTime) return { startTime: "", endTime: "" };
-  if (endTime <= startTime) return { startTime: "", endTime: "" };
+  if (!startTime && !endTime) return { startTime: "", endTime: "" };
+  // allow one side only (anchored by recurrence dates)
+  if (startTime && endTime && endTime <= startTime) return { startTime: "", endTime: "" };
   return { startTime, endTime };
 }
 
-export function formatFixedSlotLabel(fixedStart, fixedEnd, todayKey = toDateKey()) {
-  const slot = normalizeFixedSlot(fixedStart, fixedEnd);
-  if (!slot.fixedStart) return "";
-  const date = slot.fixedStart.slice(0, 10);
-  const startTime = slot.fixedStart.slice(11, 16);
-  const endTime = slot.fixedEnd.slice(11, 16);
-  const day = new Date(`${date}T00:00:00`);
-  const today = new Date(`${todayKey}T00:00:00`);
+function formatDateLabel(dateKey, todayKey = toDateKey()) {
+  const key = normalizeLocalDateKey(dateKey);
+  if (!key) return "";
+  const day = new Date(`${key}T00:00:00`);
+  const today = new Date(`${normalizeLocalDateKey(todayKey) || toDateKey()}T00:00:00`);
   const sameYear = day.getFullYear() === today.getFullYear();
-  const dateLabel = day.toLocaleDateString(undefined, {
+  return day.toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
     ...(sameYear ? {} : { year: "numeric" })
   });
-  return `${dateLabel} ${startTime}–${endTime}`;
+}
+
+export function formatTaskFixedSlotLabel(slotOrStart, maybeEnd, maybeTodayKey = toDateKey()) {
+  // Backward compat: (fixedStart, fixedEnd, todayKey)
+  let slot;
+  let todayKey = maybeTodayKey;
+  if (slotOrStart && typeof slotOrStart === "object" && !Array.isArray(slotOrStart)) {
+    slot = normalizeTaskFixedSlot(slotOrStart);
+    todayKey = typeof maybeEnd === "string" ? maybeEnd : toDateKey();
+  } else {
+    slot = normalizeTaskFixedSlot({ fixedStart: slotOrStart, fixedEnd: maybeEnd });
+  }
+  const { fixedStartDate, fixedStartTime, fixedEndDate, fixedEndTime } = slot;
+  if (!fixedStartDate && !fixedEndDate) return "";
+
+  const startDateLabel = formatDateLabel(fixedStartDate, todayKey);
+  const endDateLabel = formatDateLabel(fixedEndDate, todayKey);
+  const start = [startDateLabel, fixedStartTime].filter(Boolean).join(" ");
+  const end = [endDateLabel, fixedEndTime].filter(Boolean).join(" ");
+
+  if (start && end) {
+    if (fixedStartDate && fixedStartDate === fixedEndDate) {
+      if (fixedStartTime && fixedEndTime) return `${startDateLabel} ${fixedStartTime}–${fixedEndTime}`;
+      if (fixedStartTime) return `${startDateLabel} ${fixedStartTime}`;
+      if (fixedEndTime) return `${startDateLabel} until ${fixedEndTime}`;
+      return startDateLabel;
+    }
+    return `${start} → ${end}`;
+  }
+  if (start) return fixedStartTime ? start : `${start} (start)`;
+  if (end) return fixedEndTime ? `Until ${end}` : `Until ${endDateLabel}`;
+  return "";
+}
+
+// Backward-compat alias.
+export function formatFixedSlotLabel(fixedStart, fixedEnd, todayKey = toDateKey()) {
+  return formatTaskFixedSlotLabel({ fixedStart, fixedEnd }, todayKey);
 }
 
 export function formatFixedTimeRangeLabel(startTime, endTime) {
   const range = normalizeFixedTimeRange(startTime, endTime);
-  if (!range.startTime) return "";
-  return `${range.startTime}–${range.endTime}`;
+  if (range.startTime && range.endTime) return `${range.startTime}–${range.endTime}`;
+  if (range.startTime) return `From ${range.startTime}`;
+  if (range.endTime) return `Until ${range.endTime}`;
+  return "";
 }

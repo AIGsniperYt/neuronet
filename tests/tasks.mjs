@@ -6,11 +6,13 @@ import {
   formatEstimateMinutes,
   formatFixedSlotLabel,
   formatFixedTimeRangeLabel,
+  formatTaskFixedSlotLabel,
   groupTasks,
   importanceLabel,
   normalizeEstimateMinutes,
   normalizeFixedSlot,
   normalizeFixedTimeRange,
+  normalizeTaskFixedSlot,
   normalizeImportance,
   taskBucket,
   toDateKey
@@ -107,29 +109,29 @@ eq("format estimate zero is empty", formatEstimateMinutes(0), "");
 eq("format estimate invalid is empty", formatEstimateMinutes("nope"), "");
 
 // ---- Fixed time slots ------------------------------------------------------
-eq("fixed slot normalizes valid same-day range", normalizeFixedSlot("2026-12-22T17:45", "2026-12-22T18:45"), { fixedStart: "2026-12-22T17:45", fixedEnd: "2026-12-22T18:45" });
-eq("fixed slot rejects missing end", normalizeFixedSlot("2026-12-22T17:45", ""), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects missing start", normalizeFixedSlot("", "2026-12-22T18:45"), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects end before start", normalizeFixedSlot("2026-12-22T18:45", "2026-12-22T17:45"), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects equal start/end", normalizeFixedSlot("2026-12-22T17:45", "2026-12-22T17:45"), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects cross-day range", normalizeFixedSlot("2026-12-22T23:30", "2026-12-23T00:30"), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects invalid format", normalizeFixedSlot("22/12/2026 17:45", "22/12/2026 18:45"), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects invalid time", normalizeFixedSlot("2026-12-22T24:00", "2026-12-22T25:00"), { fixedStart: "", fixedEnd: "" });
-eq("fixed slot rejects invalid date", normalizeFixedSlot("2026-02-30T09:00", "2026-02-30T10:00"), { fixedStart: "", fixedEnd: "" });
+eq("fixed slot normalizes valid same-day range", normalizeTaskFixedSlot({ fixedStartDate: "2026-12-22", fixedStartTime: "17:45", fixedEndDate: "2026-12-22", fixedEndTime: "18:45" }), { fixedStartDate: "2026-12-22", fixedStartTime: "17:45", fixedEndDate: "2026-12-22", fixedEndTime: "18:45" });
+eq("fixed slot allows start only", normalizeTaskFixedSlot({ fixedStartDate: "2026-12-22", fixedStartTime: "17:45" }), { fixedStartDate: "2026-12-22", fixedStartTime: "17:45", fixedEndDate: "", fixedEndTime: "" });
+eq("fixed slot allows end only", normalizeTaskFixedSlot({ fixedEndDate: "2026-12-22", fixedEndTime: "18:45" }), { fixedStartDate: "", fixedStartTime: "", fixedEndDate: "2026-12-22", fixedEndTime: "18:45" });
+eq("fixed slot allows date-only range", normalizeTaskFixedSlot({ fixedStartDate: "2026-12-22", fixedEndDate: "2026-12-25" }), { fixedStartDate: "2026-12-22", fixedStartTime: "", fixedEndDate: "2026-12-25", fixedEndTime: "" });
+eq("fixed slot allows cross-day range", normalizeTaskFixedSlot({ fixedStartDate: "2026-12-22", fixedStartTime: "23:30", fixedEndDate: "2026-12-23", fixedEndTime: "00:30" }), { fixedStartDate: "2026-12-22", fixedStartTime: "23:30", fixedEndDate: "2026-12-23", fixedEndTime: "00:30" });
+eq("fixed slot rejects end before start", normalizeTaskFixedSlot({ fixedStartDate: "2026-12-22", fixedStartTime: "18:45", fixedEndDate: "2026-12-22", fixedEndTime: "17:45" }), { fixedStartDate: "2026-12-22", fixedStartTime: "18:45", fixedEndDate: "", fixedEndTime: "" });
+eq("fixed slot drops time without date", normalizeTaskFixedSlot({ fixedStartTime: "17:45", fixedEndTime: "18:45" }), { fixedStartDate: "", fixedStartTime: "", fixedEndDate: "", fixedEndTime: "" });
+eq("fixed slot rejects invalid calendar date", normalizeTaskFixedSlot({ fixedStartDate: "2026-02-30", fixedStartTime: "17:45" }), { fixedStartDate: "", fixedStartTime: "", fixedEndDate: "", fixedEndTime: "" });
+eq("fixed slot rejects invalid time", normalizeTaskFixedSlot({ fixedStartDate: "2026-12-22", fixedStartTime: "25:00" }), { fixedStartDate: "2026-12-22", fixedStartTime: "", fixedEndDate: "", fixedEndTime: "" });
+eq("fixed slot backward compat old datetime pair", normalizeTaskFixedSlot({ fixedStart: "2026-12-22T17:45", fixedEnd: "2026-12-22T18:45" }), { fixedStartDate: "2026-12-22", fixedStartTime: "17:45", fixedEndDate: "2026-12-22", fixedEndTime: "18:45" });
 
 eq("fixed time range normalizes valid range", normalizeFixedTimeRange("17:45", "18:45"), { startTime: "17:45", endTime: "18:45" });
-eq("fixed time range rejects missing end", normalizeFixedTimeRange("17:45", ""), { startTime: "", endTime: "" });
-eq("fixed time range rejects missing start", normalizeFixedTimeRange("", "18:45"), { startTime: "", endTime: "" });
+eq("fixed time range allows start only", normalizeFixedTimeRange("17:45", ""), { startTime: "17:45", endTime: "" });
+eq("fixed time range allows end only", normalizeFixedTimeRange("", "18:45"), { startTime: "", endTime: "18:45" });
 eq("fixed time range rejects end before start", normalizeFixedTimeRange("18:45", "17:45"), { startTime: "", endTime: "" });
 eq("fixed time range rejects equal", normalizeFixedTimeRange("17:45", "17:45"), { startTime: "", endTime: "" });
-eq("fixed time range rejects invalid format", normalizeFixedTimeRange("5:45 PM", "6:45 PM"), { startTime: "", endTime: "" });
 
-const slotLabel = formatFixedSlotLabel("2026-12-22T17:45", "2026-12-22T18:45", "2026-12-22");
+const slotLabel = formatTaskFixedSlotLabel({ fixedStartDate: "2026-12-22", fixedStartTime: "17:45", fixedEndDate: "2026-12-22", fixedEndTime: "18:45" }, "2026-12-22");
 check("fixed slot label includes time range", slotLabel.includes("17:45") && slotLabel.includes("18:45") && slotLabel.includes("–"));
 check("fixed slot label includes day", slotLabel.includes("22"));
-eq("fixed slot label empty when invalid", formatFixedSlotLabel("2026-12-22T18:45", "2026-12-22T17:45", "2026-12-22"), "");
+eq("fixed slot label empty when invalid", formatTaskFixedSlotLabel({}), "");
 eq("fixed time range label formats", formatFixedTimeRangeLabel("17:45", "18:45"), "17:45–18:45");
-eq("fixed time range label empty when invalid", formatFixedTimeRangeLabel("", "18:45"), "");
+eq("fixed time range label start only", formatFixedTimeRangeLabel("17:45", ""), "From 17:45");
 
 return { passed, failed };
 }

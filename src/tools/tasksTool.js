@@ -6,12 +6,12 @@ import {
   countOverdueTasks,
   formatDueLabel,
   formatEstimateMinutes,
-  formatFixedSlotLabel,
   formatFixedTimeRangeLabel,
+  formatTaskFixedSlotLabel,
   groupTasks,
   importanceLabel,
   normalizeEstimateMinutes,
-  normalizeFixedSlot,
+  normalizeTaskFixedSlot,
   normalizeFixedTimeRange,
   normalizeImportance,
   taskBucket,
@@ -70,7 +70,8 @@ export async function initTasksTool(deps, context = {}) {
     quickMore: $("tasksQuickMore"),
     quickFixedOnce: $("tasksQuickFixedOnce"),
     quickFixedRepeat: $("tasksQuickFixedRepeat"),
-    quickFixedDate: $("tasksQuickFixedDate"),
+    quickFixedStartDate: $("tasksQuickFixedStartDate"),
+    quickFixedEndDate: $("tasksQuickFixedEndDate"),
     quickFixedStartTimeOnce: $("tasksQuickFixedStartTimeOnce"),
     quickFixedEndTimeOnce: $("tasksQuickFixedEndTimeOnce"),
     quickFixedStartTime: $("tasksQuickFixedStartTime"),
@@ -188,8 +189,8 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickFixedRepeat) el.quickFixedRepeat.hidden = !recurring;
     if (el.quickFixedHint) {
       el.quickFixedHint.textContent = recurring
-        ? "Optional. Applies to each scheduled occurrence (leave blank if not fixed)."
-        : "Optional. Set a date, start time and end time only if this has a fixed slot.";
+        ? "Optional. Start and/or end time for each occurrence."
+        : "Optional. Add any start/end date or time you know.";
     }
   }
 
@@ -203,8 +204,9 @@ export async function initTasksTool(deps, context = {}) {
   }
 
   function clearQuickFixedInputs() {
-    if (el.quickFixedDate) el.quickFixedDate.value = "";
+    if (el.quickFixedStartDate) el.quickFixedStartDate.value = "";
     if (el.quickFixedStartTimeOnce) el.quickFixedStartTimeOnce.value = "";
+    if (el.quickFixedEndDate) el.quickFixedEndDate.value = "";
     if (el.quickFixedEndTimeOnce) el.quickFixedEndTimeOnce.value = "";
     if (el.quickFixedStartTime) el.quickFixedStartTime.value = "";
     if (el.quickFixedEndTime) el.quickFixedEndTime.value = "";
@@ -300,31 +302,41 @@ export async function initTasksTool(deps, context = {}) {
       return;
     }
 
-    // Fixed slot (optional): both ends required together; invalid => error.
-    let fixedSlot = { fixedStart: "", fixedEnd: "" };
+    // Fixed slot (optional): flexible anchored slot.
+    let fixedSlot = { fixedStartDate: "", fixedStartTime: "", fixedEndDate: "", fixedEndTime: "" };
     let fixedRange = { startTime: "", endTime: "" };
     if (mode === "none") {
-      const rawDate = String(el.quickFixedDate?.value || "").trim();
+      const rawStartDate = String(el.quickFixedStartDate?.value || "").trim();
       const rawStartTime = String(el.quickFixedStartTimeOnce?.value || "").trim();
+      const rawEndDate = String(el.quickFixedEndDate?.value || "").trim();
       const rawEndTime = String(el.quickFixedEndTimeOnce?.value || "").trim();
-      if (rawDate || rawStartTime || rawEndTime) {
-        if (!rawDate || !rawStartTime || !rawEndTime) {
-          setStatus("Fixed time needs date, start time and end time.", true);
+      if (rawStartDate || rawStartTime || rawEndDate || rawEndTime) {
+        if ((rawStartTime && !rawStartDate) || (rawEndTime && !rawEndDate)) {
+          setStatus("A fixed time needs its date.", true);
           return;
         }
-        fixedSlot = normalizeFixedSlot(`${rawDate}T${rawStartTime}`, `${rawDate}T${rawEndTime}`);
-        if (!fixedSlot.fixedStart) {
-          setStatus("Fixed time needs an end time after start time.", true);
+        fixedSlot = normalizeTaskFixedSlot({
+          fixedStartDate: rawStartDate,
+          fixedStartTime: rawStartTime,
+          fixedEndDate: rawEndDate,
+          fixedEndTime: rawEndTime
+        });
+        if ((rawEndDate && !fixedSlot.fixedEndDate) || (rawStartDate && !fixedSlot.fixedStartDate)) {
+          setStatus("Fixed slot end must be after start.", true);
           return;
         }
       }
     } else {
-      const rawStart = String(el.quickFixedStartTime?.value || "").trim();
-      const rawEnd = String(el.quickFixedEndTime?.value || "").trim();
-      if (rawStart || rawEnd) {
-        fixedRange = normalizeFixedTimeRange(rawStart, rawEnd);
-        if (!fixedRange.startTime) {
-          setStatus("Fixed time needs both start and end (end after start).", true);
+      const rawStartTime = String(el.quickFixedStartTime?.value || "").trim();
+      const rawEndTime = String(el.quickFixedEndTime?.value || "").trim();
+      if (rawStartTime || rawEndTime) {
+        fixedRange = normalizeFixedTimeRange(rawStartTime, rawEndTime);
+        if (!fixedRange.startTime && !fixedRange.endTime) {
+          setStatus("Fixed time needs a valid time.", true);
+          return;
+        }
+        if (rawStartTime && rawEndTime && fixedRange.startTime && !fixedRange.endTime) {
+          setStatus("Fixed end time must be after start time.", true);
           return;
         }
       }
@@ -337,8 +349,10 @@ export async function initTasksTool(deps, context = {}) {
           dueDate: String(el.quickDue?.value || ""),
           importance,
           estimateMinutes,
-          fixedStart: fixedSlot.fixedStart,
-          fixedEnd: fixedSlot.fixedEnd,
+          fixedStartDate: fixedSlot.fixedStartDate,
+          fixedStartTime: fixedSlot.fixedStartTime,
+          fixedEndDate: fixedSlot.fixedEndDate,
+          fixedEndTime: fixedSlot.fixedEndTime,
           subject,
           subjectId: record?.id || ""
         });
@@ -403,10 +417,7 @@ export async function initTasksTool(deps, context = {}) {
     if (state.editingTaskId === task.id) {
       const importance = normalizeImportance(task.importance);
       const estimateMinutes = normalizeEstimateMinutes(task.estimateMinutes);
-      const fixedSlot = normalizeFixedSlot(task.fixedStart, task.fixedEnd);
-      const fixedDate = fixedSlot.fixedStart ? fixedSlot.fixedStart.slice(0, 10) : "";
-      const fixedStartTime = fixedSlot.fixedStart ? fixedSlot.fixedStart.slice(11, 16) : "";
-      const fixedEndTime = fixedSlot.fixedEnd ? fixedSlot.fixedEnd.slice(11, 16) : "";
+      const fixedSlot = normalizeTaskFixedSlot(task);
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
         <form class="task-edit-form" data-task-id="${escapeHtml(task.id)}">
           <input class="tasks-field task-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(task.title)}" aria-label="Task title">
@@ -436,16 +447,20 @@ export async function initTasksTool(deps, context = {}) {
               <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(task.subject)}</select>
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Fixed date</span>
-              <input class="tasks-field" name="fixedDate" type="date" value="${escapeHtml(fixedDate)}" aria-label="Fixed slot date">
+              <span class="tasks-more-label">Start date</span>
+              <input class="tasks-field" name="fixedStartDate" type="date" value="${escapeHtml(fixedSlot.fixedStartDate)}" aria-label="Fixed start date">
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
               <span class="tasks-more-label">Start time</span>
-              <input class="tasks-field" name="fixedStartTimeOnce" type="time" value="${escapeHtml(fixedStartTime)}" aria-label="Fixed start time">
+              <input class="tasks-field" name="fixedStartTimeOnce" type="time" value="${escapeHtml(fixedSlot.fixedStartTime)}" aria-label="Fixed start time">
+            </label>
+            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
+              <span class="tasks-more-label">End date</span>
+              <input class="tasks-field" name="fixedEndDate" type="date" value="${escapeHtml(fixedSlot.fixedEndDate)}" aria-label="Fixed end date">
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
               <span class="tasks-more-label">End time</span>
-              <input class="tasks-field" name="fixedEndTimeOnce" type="time" value="${escapeHtml(fixedEndTime)}" aria-label="Fixed end time">
+              <input class="tasks-field" name="fixedEndTimeOnce" type="time" value="${escapeHtml(fixedSlot.fixedEndTime)}" aria-label="Fixed end time">
             </label>
             <div class="task-edit-actions">
               <button type="submit" class="tasks-add-btn">Save</button>
@@ -461,7 +476,7 @@ export async function initTasksTool(deps, context = {}) {
     const due = formatDueLabel(task.dueDate, todayKey);
     const importance = importanceLabel(task.importance);
     const estimate = formatEstimateMinutes(task.estimateMinutes);
-    const fixedSlot = formatFixedSlotLabel(task.fixedStart, task.fixedEnd, todayKey);
+    const fixedSlot = formatTaskFixedSlotLabel(task, todayKey);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
@@ -603,13 +618,18 @@ export async function initTasksTool(deps, context = {}) {
       status === "skipped" ? `<span class="task-chip skipped">Skipped today</span>` : ""
     ].filter(Boolean).join("");
 
+    const neverDone = !rolling.lastCompletedDate;
+    const weekLabel = week.scheduled <= 1
+      ? (week.completed > 0 ? "Done this week" : (week.missed > 0 ? "Missed this week" : (neverDone ? "" : "Not done this week")))
+      : `${week.completed} of ${week.scheduled} this week`;
+    const showMissed = week.scheduled > 1 && week.missed > 0;
     const stats = [
       `<span>Next: ${escapeHtml(nextOccurrenceLabel(commitment, todayKey))}</span>`,
-      `<span>${week.completed} of ${week.scheduled} this week</span>`,
-      week.missed ? `<span class="commitment-missed">${week.missed} missed</span>` : "",
-      rolling.lastCompletedDate
-        ? `<span>Last done ${escapeHtml(formatDueLabel(rolling.lastCompletedDate, todayKey))}</span>`
-        : `<span>Not done yet</span>`
+      weekLabel ? `<span>${escapeHtml(weekLabel)}</span>` : "",
+      showMissed ? `<span class="commitment-missed">${week.missed} missed</span>` : "",
+      neverDone
+        ? `<span>Not done yet</span>`
+        : `<span>Last done ${escapeHtml(formatDueLabel(rolling.lastCompletedDate, todayKey))}</span>`
     ].filter(Boolean).join("");
 
     const actions = [];
@@ -782,23 +802,26 @@ export async function initTasksTool(deps, context = {}) {
       form.querySelector('[name="title"]')?.focus();
       return;
     }
-    const rawFixedDate = String(data.get("fixedDate") || "").trim();
+    const rawFixedStartDate = String(data.get("fixedStartDate") || "").trim();
     const rawFixedStartTime = String(data.get("fixedStartTimeOnce") || "").trim();
+    const rawFixedEndDate = String(data.get("fixedEndDate") || "").trim();
     const rawFixedEndTime = String(data.get("fixedEndTimeOnce") || "").trim();
-    let fixedStart = "";
-    let fixedEnd = "";
-    if (rawFixedDate || rawFixedStartTime || rawFixedEndTime) {
-      if (!rawFixedDate || !rawFixedStartTime || !rawFixedEndTime) {
-        setStatus("Fixed time needs date, start time and end time.", true);
+    let fixedSlot = { fixedStartDate: "", fixedStartTime: "", fixedEndDate: "", fixedEndTime: "" };
+    if (rawFixedStartDate || rawFixedStartTime || rawFixedEndDate || rawFixedEndTime) {
+      if ((rawFixedStartTime && !rawFixedStartDate) || (rawFixedEndTime && !rawFixedEndDate)) {
+        setStatus("A fixed time needs its date.", true);
         return;
       }
-      const slot = normalizeFixedSlot(`${rawFixedDate}T${rawFixedStartTime}`, `${rawFixedDate}T${rawFixedEndTime}`);
-      if (!slot.fixedStart) {
-        setStatus("Fixed time needs an end time after start time.", true);
+      fixedSlot = normalizeTaskFixedSlot({
+        fixedStartDate: rawFixedStartDate,
+        fixedStartTime: rawFixedStartTime,
+        fixedEndDate: rawFixedEndDate,
+        fixedEndTime: rawFixedEndTime
+      });
+      if ((rawFixedEndDate && !fixedSlot.fixedEndDate) || (rawFixedStartDate && !fixedSlot.fixedStartDate)) {
+        setStatus("Fixed slot end must be after start.", true);
         return;
       }
-      fixedStart = slot.fixedStart;
-      fixedEnd = slot.fixedEnd;
     }
     const subject = String(data.get("subject") || "");
     const record = state.subjects.find((item) => item.key === subject);
@@ -809,8 +832,10 @@ export async function initTasksTool(deps, context = {}) {
         dueDate: String(data.get("dueDate") || ""),
         importance: normalizeImportance(data.get("importance")),
         estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
-        fixedStart,
-        fixedEnd,
+        fixedStartDate: fixedSlot.fixedStartDate,
+        fixedStartTime: fixedSlot.fixedStartTime,
+        fixedEndDate: fixedSlot.fixedEndDate,
+        fixedEndTime: fixedSlot.fixedEndTime,
         subject,
         subjectId: record?.id || ""
       });
@@ -915,8 +940,12 @@ export async function initTasksTool(deps, context = {}) {
     let endTime = "";
     if (rawStartTime || rawEndTime) {
       const range = normalizeFixedTimeRange(rawStartTime, rawEndTime);
-      if (!range.startTime) {
-        setStatus("Fixed time needs both start and end (end after start).", true);
+      if (!range.startTime && !range.endTime) {
+        setStatus("Fixed time needs a valid time.", true);
+        return;
+      }
+      if (rawStartTime && rawEndTime && !range.endTime) {
+        setStatus("Fixed end time must be after start time.", true);
         return;
       }
       startTime = range.startTime;

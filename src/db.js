@@ -3115,23 +3115,46 @@ function normalizeTaskRecord(task = {}) {
   const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
   const estimateN = Math.floor(Number(task.estimateMinutes));
   const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
-  // Fixed slot: local wall-clock datetime, same day, end strictly after start.
-  let fixedStart = "";
-  let fixedEnd = "";
-  const sMatch = String(task.fixedStart || "").trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
-  const eMatch = String(task.fixedEnd || "").trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
-  if (sMatch && eMatch) {
-    const [ , sDate, sH, sM ] = sMatch;
-    const [ , eDate, eH, eM ] = eMatch;
-    const sHour = +sH, sMin = +sM, eHour = +eH, eMin = +eM;
-    const okTime = (h, m) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
-    if (okTime(sHour, sMin) && okTime(eHour, eMin) && sDate === eDate && (eHour * 60 + eMin) > (sHour * 60 + sMin)) {
-      const [y, mo, d] = sDate.split("-").map(Number);
-      const dt = new Date(y, mo - 1, d, sHour, sMin, 0, 0);
-      if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) {
-        fixedStart = `${sDate}T${sH}:${sM}`;
-        fixedEnd = `${eDate}T${eH}:${eM}`;
-      }
+  // Fixed slot (flexible): start/end date and/or time. Backward compat with fixedStart/fixedEnd.
+  const dateKey = (value) => {
+    const raw = String(value || "").trim();
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return "";
+    const [y, mo, d] = raw.split("-").map(Number);
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return "";
+    return raw;
+  };
+  const timeKey = (value) => {
+    const m = String(value || "").trim().match(/^(\d{2}):(\d{2})$/);
+    if (!m) return "";
+    const h = +m[1], min = +m[2];
+    return (h >= 0 && h <= 23 && min >= 0 && min <= 59) ? `${m[1]}:${m[2]}` : "";
+  };
+  const hasNewFixed = ["fixedStartDate","fixedStartTime","fixedEndDate","fixedEndTime"].some((k) => task[k] !== undefined);
+  let fixedStartDate = dateKey(task.fixedStartDate);
+  let fixedStartTime = timeKey(task.fixedStartTime);
+  let fixedEndDate = dateKey(task.fixedEndDate);
+  let fixedEndTime = timeKey(task.fixedEndTime);
+  if (!hasNewFixed) {
+    const sMatch = String(task.fixedStart || "").trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
+    const eMatch = String(task.fixedEnd || "").trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
+    if (sMatch) {
+      const d = dateKey(sMatch[1]), t = timeKey(`${sMatch[2]}:${sMatch[3]}`);
+      if (d && t) { fixedStartDate = d; fixedStartTime = t; }
+    }
+    if (eMatch) {
+      const d = dateKey(eMatch[1]), t = timeKey(`${eMatch[2]}:${eMatch[3]}`);
+      if (d && t) { fixedEndDate = d; fixedEndTime = t; }
+    }
+  }
+  if (!fixedStartDate) fixedStartTime = "";
+  if (!fixedEndDate) fixedEndTime = "";
+  if (fixedStartDate && fixedEndDate) {
+    if (fixedStartTime && fixedEndTime) {
+      if (`${fixedEndDate}T${fixedEndTime}` <= `${fixedStartDate}T${fixedStartTime}`) { fixedEndDate = ""; fixedEndTime = ""; }
+    } else if (fixedEndDate < fixedStartDate) {
+      fixedEndDate = ""; fixedEndTime = "";
     }
   }
   return {
@@ -3145,8 +3168,10 @@ function normalizeTaskRecord(task = {}) {
     dueDate,
     importance,
     estimateMinutes,
-    fixedStart,
-    fixedEnd,
+    fixedStartDate,
+    fixedStartTime,
+    fixedEndDate,
+    fixedEndTime,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
     source: task.source === "classroom" ? "classroom" : "local",
@@ -3305,13 +3330,13 @@ function normalizeCommitmentRecord(commitment = {}) {
   let endTime = "";
   const ts = String(recurrence.startTime || "").trim().match(/^(\d{2}):(\d{2})$/);
   const te = String(recurrence.endTime || "").trim().match(/^(\d{2}):(\d{2})$/);
-  if (ts && te) {
-    const sHour = +ts[1], sMin = +ts[2], eHour = +te[1], eMin = +te[2];
-    const okTime = (h, m) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
-    if (okTime(sHour, sMin) && okTime(eHour, eMin) && (eHour * 60 + eMin) > (sHour * 60 + sMin)) {
-      startTime = `${ts[1]}:${ts[2]}`;
-      endTime = `${te[1]}:${te[2]}`;
-    }
+  const okTime = (h, m) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
+  if (ts) { const h = +ts[1], m = +ts[2]; if (okTime(h, m)) startTime = `${ts[1]}:${ts[2]}`; }
+  if (te) { const h = +te[1], m = +te[2]; if (okTime(h, m)) endTime = `${te[1]}:${te[2]}`; }
+  if (startTime && endTime) {
+    const [sH, sM] = startTime.split(":").map(Number);
+    const [eH, eM] = endTime.split(":").map(Number);
+    if ((eH * 60 + eM) <= (sH * 60 + sM)) { startTime = ""; endTime = ""; }
   }
 
   const completions = {};
