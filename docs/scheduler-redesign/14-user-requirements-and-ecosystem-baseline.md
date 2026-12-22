@@ -6,6 +6,14 @@ This is not a new design proposal. It records what the system is supposed to ach
 
 ---
 
+# Product-wide principle: offload the user's mental workload
+
+The Scheduler is not the whole product vision. NeuroNet as a whole should serve as an external system that remembers, organises, monitors and coordinates the user's learning and responsibilities, so the user does not have to keep every task, deadline, review, unresolved issue, estimate and next decision in their head.
+
+This includes low-friction capture; reliable retrieval; connected context across tools; monitoring of due, neglected, unfinished and changing items; sensible next-action selection; adaptation when reality changes; and clear explanations with user control. It applies to learning, homework, projects, chores, commitments, appointments, goals, progress and follow-ups—not only Topics or study scheduling.
+
+For every feature, ask whether it removes a real cognitive burden or provides another clearly justified user outcome. Preserve user agency, protected time and the ability to correct the system. Do not confuse collecting data or displaying dashboards with actually taking responsibility for the resulting follow-through.
+
 # 1. What the scheduler is
 
 The Scheduler is a whole-life time-allocation system. It is not a Todo list with dates, a priority queue, a calendar slot filler, an independent revision reminder, or a collection of competing planners.
