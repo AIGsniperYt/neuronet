@@ -52,7 +52,8 @@ function normalizePart(part, index, { historical = false } = {}) {
     label: text(part.label),
     prompt: text(part.prompt),
     marks: optionalNonNegative(part.marks, "parts[" + index + "].marks"),
-    markScheme: text(part.markScheme)
+    markScheme: text(part.markScheme),
+    objectiveIds: stringList(part.objectiveIds)
   };
   if (!historical) {
     normalized.topicIds = stringList(part.topicIds);
@@ -95,7 +96,8 @@ function normalizeMarkSchemeCriteria(criteria, parts = [], label = "markSchemeCr
       category: text(criterion.category).trim(),
       groupId,
       groupType,
-      ruleText: text(criterion.ruleText).trim()
+      ruleText: text(criterion.ruleText).trim(),
+      objectiveIds: stringList(criterion.objectiveIds)
     };
   });
   const ids = normalized.map((criterion) => criterion.id);

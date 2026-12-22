@@ -1,7 +1,7 @@
 // Place finite Scheduler learning sessions inside explicitly permitted clock-time intervals.
 // This is a placement layer only: it never invents availability or splits a session.
 
-export const SCHEDULER_SESSION_PLACEMENT_POLICY_VERSION = 1;
+export const SCHEDULER_SESSION_PLACEMENT_POLICY_VERSION = 2;
 
 /** Build the owned portion of the dated timeline from confirmed day snapshots. */
 export function buildSchedulerOwnedTimeline({ days = [], placements = [], recoveryBreaks = [], timeZone = null } = {}) {
@@ -175,7 +175,9 @@ export function placeSchedulerSessionsInAvailability({
       policyVersion: SCHEDULER_SESSION_PLACEMENT_POLICY_VERSION,
       status: "availability-unknown",
       dateKey, timeZone: zone, placements: [],
-      deferred: sessions.map((session) => deferredFor(session, "weekly-availability-not-declared"))
+      deferred: sessions.map((session) => deferredFor(session, "weekly-availability-not-declared")),
+      recoveryBreaks: [],
+      timeline: []
     };
   }
   if (availabilityDay.availabilityResolutionBlocked) {
@@ -183,7 +185,9 @@ export function placeSchedulerSessionsInAvailability({
       policyVersion: SCHEDULER_SESSION_PLACEMENT_POLICY_VERSION,
       status: "availability-blocked",
       dateKey, timeZone: zone, placements: [],
-      deferred: sessions.map((session) => deferredFor(session, "unresolved-fixed-event-time"))
+      deferred: sessions.map((session) => deferredFor(session, "unresolved-fixed-event-time")),
+      recoveryBreaks: [],
+      timeline: []
     };
   }
 

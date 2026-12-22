@@ -4,6 +4,24 @@ export const TOPIC_SESSION_PLANNING_POLICY_VERSION = 1;
 export const DEFAULT_TOPIC_SESSION_TARGET_MS = 15 * 60 * 1000;
 export const MIN_TOPIC_SESSION_MS = 5 * 60 * 1000;
 
+/** Existing Topic-linked work is a single obligation within one plan. */
+export function topicRevisionIdsCoveredBySessions(sessions = []) {
+  if (!Array.isArray(sessions)) throw new TypeError("Planned sessions must be an array.");
+  const ids = new Set();
+  for (const session of sessions) {
+    for (const item of Array.isArray(session?.items) ? session.items : []) {
+      const topicIds = item?.activity === "topic"
+        ? [item.targetId || String(item.id || "").replace(/^topic:/, "")]
+        : Array.isArray(item?.coverageTopicIds) ? item.coverageTopicIds : [];
+      for (const value of topicIds) {
+        const topicId = String(value || "").trim();
+        if (topicId) ids.add("topic:" + topicId);
+      }
+    }
+  }
+  return [...ids].sort();
+}
+
 export function buildTopicStudySessions({
   recommendations = [],
   existingItemIds = [],
@@ -55,6 +73,16 @@ export function buildTopicStudySessions({
         topicId: candidate.topicId,
         priority: Number(topic.priority || 3),
         weakness: topic.weakness === true,
+        learningState: String(recommendation.learningState || "unknown"),
+        evidenceSummary: recommendation.evidenceSummary ? {
+          memoryReviewCount: Number(recommendation.evidenceSummary.memoryReviewCount) || 0,
+          examAttemptCount: Number(recommendation.evidenceSummary.examAttemptCount) || 0,
+          homeworkCompletionCount: Number(recommendation.evidenceSummary.homeworkCompletionCount) || 0,
+          failedMemoryReviewCount: Number(recommendation.evidenceSummary.failedMemoryReviewCount) || 0,
+          latestMemoryGrade: recommendation.evidenceSummary.latestMemoryGrade || null,
+          latestExamScoreRatio: recommendation.evidenceSummary.latestExamScoreRatio ?? null,
+          latestExamOutcomeAt: recommendation.evidenceSummary.latestExamOutcomeAt ?? null
+        } : null,
         revisionCount: Number(recommendation.revisionCount ?? recommendation.summary?.revisionCount ?? 0),
         lastRevisedAt: recommendation.lastRevisedAt ?? recommendation.summary?.lastRevisedAt ?? null,
         durationBasis: "learner session target, capped by remaining daily workload budget",

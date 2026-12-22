@@ -67,9 +67,13 @@ jobs:
           node --input-type=module --check < src/tools/learnerProfilePolicy.js
           node --input-type=module --check < src/tools/sessionProgressPolicy.js
           node --input-type=module --check < src/tools/examQuestionEvidence.js
+            node --input-type=module --check < src/tools/objectiveEvidencePolicy.js
+            node --input-type=module --check < src/tools/objectiveActionPolicy.js
           node --input-type=module --check < src/tools/examQuestionModel.js
           node --input-type=module --check < src/tools/examQuestionSelectionPolicy.js
           node --input-type=module --check < src/tools/examQuestionTool.js
+          node --input-type=module --check < tests/objectiveEvidencePolicy.mjs
+          node --input-type=module --check < tests/objectiveActionPolicy.mjs
           node --input-type=module --check < src/tools/errorLogModel.js
           node --input-type=module --check < src/tools/errorLogTool.js
           node --input-type=module --check < tests/errorLogModel.mjs

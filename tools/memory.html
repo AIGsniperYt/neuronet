@@ -128,6 +128,11 @@
                     <select id="cardTopicIds" class="builder-select" multiple size="4" aria-describedby="cardTopicHint"></select>
                     <small id="cardTopicHint" data-topic-association-hint>Select Topics to connect this card to the curriculum.</small>
                   </div>
+                  <div class="form-group">
+                    <label for="cardObjectiveIds">Learning objective IDs <span class="quick-add-optional">optional · explicit</span></label>
+                    <input id="cardObjectiveIds" class="builder-input" type="text" placeholder="stable IDs, comma-separated" aria-describedby="cardObjectiveHint" />
+                    <small id="cardObjectiveHint">Use the same stable ID on explicitly mapped Memory and Exam evidence. Topic links do not imply an objective mapping.</small>
+                  </div>
                 </div>
                 <div class="builder-sticky-actions">
                   <div>
@@ -280,6 +285,10 @@
               <label for="quickAddTopicIds">Topics <span class="quick-add-optional">optional · multiple</span></label>
               <select id="quickAddTopicIds" class="builder-select" multiple size="3" aria-describedby="quickAddTopicHint"></select>
               <small id="quickAddTopicHint" data-topic-association-hint>Connect this card to one or more Topics.</small>
+            </div>
+            <div class="form-group">
+              <label for="quickAddObjectiveIds">Learning objective IDs <span class="quick-add-optional">optional · explicit</span></label>
+              <input id="quickAddObjectiveIds" class="builder-input" type="text" placeholder="stable IDs, comma-separated" />
             </div>
           </div>
           <div class="quick-add-footer">

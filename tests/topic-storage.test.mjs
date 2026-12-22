@@ -71,10 +71,13 @@ test("Memory cards persist Topic associations and reject missing or cross-subjec
     back: "A selectively permeable boundary.",
     subjectId: subject.id,
     deck: subject.key,
-    topicIds: [topic.id, topic.id]
+    topicIds: [topic.id, topic.id],
+    objectiveIds: ["osmosis", "water-potential", "osmosis"]
   });
   assert.deepEqual(saved.topicIds, [topic.id]);
   assert.deepEqual((await db.getCard(saved.id)).topicIds, [topic.id]);
+  assert.deepEqual(saved.objectiveIds, ["osmosis", "water-potential"]);
+  assert.deepEqual((await db.getCard(saved.id)).objectiveIds, saved.objectiveIds);
   await assert.rejects(db.addCard({
     id: "missing-topic-card", front: "Q", back: "A", subjectId: subject.id,
     topicIds: ["does-not-exist"]

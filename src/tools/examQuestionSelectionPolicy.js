@@ -51,6 +51,14 @@ function timestamp(value) {
   return null;
 }
 
+function marksRatio(awarded, available) {
+  const score = Number(awarded);
+  const maximum = Number(available);
+  return Number.isFinite(score) && Number.isFinite(maximum) && maximum > 0 && score >= 0 && score <= maximum
+    ? score / maximum
+    : null;
+}
+
 function mappingValue(mapping, id) {
   if (mapping instanceof Map) return mapping.get(id);
   return mapping && typeof mapping === "object" ? mapping[id] : undefined;
@@ -207,6 +215,48 @@ function calculateRecentSignals(attempts, questionVersion, recentAttemptLimit) {
   };
 }
 
+function openMappedRepairActionIds(attempts, questionVersion) {
+  const completed = new Set((attempts || [])
+    .filter((attempt) => {
+      const outcomeMarked = String(attempt?.outcome?.markingStatus || "unmarked") !== "unmarked" &&
+        Number.isFinite(Number(attempt?.outcome?.awardedMarks)) &&
+        Number.isFinite(Number(attempt?.outcome?.availableMarks)) && Number(attempt.outcome.availableMarks) > 0;
+      const unitMarked = [...(attempt?.parts || []), ...(attempt?.criterionOutcomes || [])]
+        .some((unit) => marksRatio(unit?.awardedMarks, unit?.availableMarks) !== null);
+      return outcomeMarked || unitMarked;
+    })
+    .flatMap((attempt) => Array.isArray(attempt?.completedActionIds) ? attempt.completedActionIds.map(asText) : []));
+  const actionIds = new Set();
+  for (const attempt of attempts || []) {
+    if (Number(attempt?.questionVersion || 1) !== questionVersion) continue;
+    const attemptId = asText(attempt.id || attempt.attemptId);
+    if (!attemptId) continue;
+    const parts = Array.isArray(attempt.parts) ? attempt.parts : [];
+    const criteria = Array.isArray(attempt.criterionOutcomes) ? attempt.criterionOutcomes : [];
+    const mappedPartObjectives = new Set(parts
+      .filter((part) => marksRatio(part?.awardedMarks, part?.availableMarks) !== null)
+      .flatMap((part) => Array.isArray(part.objectiveIds) ? part.objectiveIds.map(asText) : []));
+    const failedUnits = [
+      ...parts.filter((part) => {
+        const ratio = marksRatio(part?.awardedMarks, part?.availableMarks);
+        return ratio !== null && ratio < 1;
+      }),
+      ...criteria.filter((criterion) => {
+        const ratio = marksRatio(criterion?.awardedMarks, criterion?.availableMarks);
+        return ratio !== null && ratio < 1 &&
+          !((criterion.objectiveIds || []).some((id) => mappedPartObjectives.has(asText(id))));
+      })
+    ];
+    for (const objectiveId of [...new Set(failedUnits.flatMap((unit) =>
+      Array.isArray(unit.objectiveIds) ? unit.objectiveIds.map(asText) : []
+    ).filter(Boolean))]) {
+      const actionId = "repair:exam-question:" + encodeURIComponent(attemptId) + ":" + encodeURIComponent(objectiveId);
+      if (!completed.has(actionId)) actionIds.add(actionId);
+    }
+  }
+  return [...actionIds].sort((a, b) => a.localeCompare(b));
+}
+
 function contribution(weight, ratio, label, code, reasons) {
   const value = weight * Math.max(0, Math.min(1, ratio));
   if (value > 0) reasons.push({ code, label, contribution: value });
@@ -270,6 +320,8 @@ export function buildExamQuestionCandidates({
       .slice()
       .sort((a, b) => Number(b.occurredAt || 0) - Number(a.occurredAt || 0));
     const signals = calculateRecentSignals(questionAttempts, questionVersion, limit);
+    const actionIds = openMappedRepairActionIds(questionAttempts, questionVersion);
+    const hasMappedRepair = actionIds.length > 0;
     const hasAnyAttempt = questionAttempts.length > 0;
     const hasCurrentVersionAttempt = signals.currentVersionAttempts.length > 0;
     const isCoverage = !hasAnyAttempt || !hasCurrentVersionAttempt;
@@ -333,6 +385,10 @@ export function buildExamQuestionCandidates({
       priorityScore += weights.futureObligation;
       reasons.push({ code: "future-obligation", label: "Unresolved from a previous learning session", contribution: weights.futureObligation });
     }
+    if (hasMappedRepair) {
+      priorityScore += weights.futureObligation;
+      reasons.push({ code: "objective-repair", label: "Mapped objective repair/retest remains open", contribution: weights.futureObligation });
+    }
 
     const hasWeakness = signals.recentScoreRatio != null &&
       signals.recentScoreRatio < thresholds.weaknessScoreRatio ||
@@ -341,11 +397,11 @@ export function buildExamQuestionCandidates({
       signals.meanSkillGap > 0;
 
     const eligible =
-      mode === "mixed" ? (isCoverage || isDue || hasWeakness || isSelected) :
+      mode === "mixed" ? (isCoverage || isDue || hasWeakness || isSelected || hasMappedRepair) :
       mode === "coverage" ? (isCoverage || isSelected) :
-      mode === "weakness" ? (hasWeakness || isSelected || isFutureObligation) :
-      mode === "due" ? (isDue || isSelected || isFutureObligation) :
-      isSelected || isFutureObligation;
+      mode === "weakness" ? (hasWeakness || isSelected || isFutureObligation || hasMappedRepair) :
+      mode === "due" ? (isDue || isSelected || isFutureObligation || hasMappedRepair) :
+      isSelected || isFutureObligation || hasMappedRepair;
     if (!eligible && !isFutureObligation) continue;
 
     const historyLast = questionAttempts[0] || null;
@@ -357,8 +413,14 @@ export function buildExamQuestionCandidates({
       : null;
     const reasonText = reasons.map((reason) => reason.label).join("; ");
     const coverageTopicIds = [...questionIdsForScope(question).topicIds].sort();
+    const objectiveIds = [...new Set([
+      ...(Array.isArray(question.parts) ? question.parts.flatMap((part) => part.objectiveIds || []) : []),
+      ...(Array.isArray(question.markSchemeCriteria) ? question.markSchemeCriteria.flatMap((criterion) => criterion.objectiveIds || []) : [])
+    ].map(asText).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     candidates.push({
       coverageTopicIds,
+      objectiveIds,
+      actionIds,
       id: "exam-question:" + id,
       kind: "exam-question",
       futureObligation: isFutureObligation,

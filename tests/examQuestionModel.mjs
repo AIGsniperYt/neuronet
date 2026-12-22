@@ -20,12 +20,12 @@ export async function run() {
     markScheme: "Uses ATP; moves against the concentration gradient.",
     totalMarks: 3,
     markSchemeCriteria: [
-      { id: "criterion-1", text: "Names ATP", marks: 1, partId: "b", category: "knowledge" },
+      { id: "criterion-1", text: "Names ATP", marks: 1, partId: "b", category: "knowledge", objectiveIds: ["energy-transfer", "energy-transfer"] },
       { id: "criterion-2", text: "Explains an alternative route", marks: 2, groupId: "alternatives", groupType: "alternative", ruleText: "Accept either explanation." }
     ],
     parts: [
       { id: "a", label: "(a)", prompt: "Define active transport.", marks: 1, markScheme: "Movement against gradient." },
-      { id: "b", label: "(b)", prompt: "Explain the role of ATP.", marks: 2, skillIds: ["explanation"] }
+      { id: "b", label: "(b)", prompt: "Explain the role of ATP.", marks: 2, skillIds: ["explanation"], objectiveIds: ["energy-transfer", "atp-role"] }
     ],
     context: {
       subjectId: "biology",
@@ -56,6 +56,8 @@ export async function run() {
     assert.equal(record.markSchemeCriteria.length, 2);
     assert.equal(record.markSchemeCriteria[1].groupType, "alternative");
     assert.equal(record.markSchemeCriteria[0].partId, "b");
+    assert.deepEqual(record.parts[1].objectiveIds, ["energy-transfer", "atp-role"]);
+    assert.deepEqual(record.markSchemeCriteria[0].objectiveIds, ["energy-transfer"]);
     assert.equal(record.context.paperId, "aqa-bio-2025-p1");
     assert.deepEqual(record.context.specificationRefs, ["3.1", "3.2"]);
     assert.deepEqual(record.tags, ["transport", "exam"]);

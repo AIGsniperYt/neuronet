@@ -33,6 +33,8 @@ check("session manifest stores stable references and an inspectable decision sna
     ...plannedSession,
     items: plannedSession.items.map((item, index) => index === 0 ? {
       ...item,
+      actionIds: ["retrieval:memory:card:card-a:50"],
+      objectiveIds: ["O7"],
       priorityReasons: [{ code: "memory-uncertainty", label: "High uncertainty", contribution: 0.4 }],
       decisionInputs: {
         model: "memory-priority",
@@ -51,6 +53,8 @@ check("session manifest stores stable references and an inspectable decision sna
     score: 1.24
   });
   assert.equal(session.items[0].priorityReasons[0].contribution, 0.4);
+  assert.deepEqual(session.items[0].actionIds, ["retrieval:memory:card:card-a:50"]);
+  assert.deepEqual(session.items[0].objectiveIds, ["O7"]);
   assert.equal(session.items.length, 3);
   assert.equal(session.items[0].activity, "memory");
   assert.equal(session.items[0].targetId, "card-a");

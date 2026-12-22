@@ -72,6 +72,8 @@ export function createMemoryAttemptEvidence({
   sessionId,
   targetKind,
   targetId,
+  actionId = null,
+  completedActionIds = [],
   actionType = "retrieval",
   grade,
   observedResponseTimeMs,
@@ -106,6 +108,10 @@ export function createMemoryAttemptEvidence({
     sessionId: session,
     target: { kind, id: target },
     targetId: target,
+    actionId: actionId == null ? null : String(actionId).trim() || null,
+    completedActionIds: Array.isArray(completedActionIds)
+      ? [...new Set(completedActionIds.map(String).map((value) => value.trim()).filter(Boolean))].sort()
+      : [],
     action: { type: String(actionType || "retrieval") },
     outcome: {
       grade,
@@ -124,6 +130,9 @@ export function createMemoryAttemptEvidence({
       deckId: String(context.deckId || ""),
       topicIds: Array.isArray(context.topicIds)
         ? [...new Set(context.topicIds.map(String).map((id) => id.trim()).filter(Boolean))]
+        : [],
+      objectiveIds: Array.isArray(context.objectiveIds)
+        ? [...new Set(context.objectiveIds.map(String).map((id) => id.trim()).filter(Boolean))]
         : [],
       studyMode: String(context.studyMode || ""),
       routeMode: String(context.routeMode || ""),

@@ -1,7 +1,11 @@
 import { buildMixedLearningSessionPlan } from "./mixedLearningSessionPolicy.js";
 import { normalizeUserLearningProfile } from "./learnerProfilePolicy.js";
 import { recommendTopicRevisions } from "./topicRevisionPolicy.js";
-import { buildTopicStudySessions, TOPIC_SESSION_PLANNING_POLICY_VERSION } from "./topicSessionPlanningPolicy.js";
+import {
+  buildTopicStudySessions,
+  topicRevisionIdsCoveredBySessions,
+  TOPIC_SESSION_PLANNING_POLICY_VERSION
+} from "./topicSessionPlanningPolicy.js";
 import { normalizeSchedulerDecisionFactors } from "./schedulerDecisionExplanation.js";
 import { summarizeTopicEvidence } from "./topicEvidencePolicy.js";
 import {
@@ -2558,6 +2562,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
 
   function hasSuccessfulEvidenceAfter(obligation, activity, targetId, currentQuestionVersion = null) {
     const createdAt = Math.max(0, Number(obligation.createdAt) || 0);
+    const actionIds = [...new Set((Array.isArray(obligation.actionIds) ? obligation.actionIds : [])
+      .map((id) => String(id || "").trim()).filter(Boolean))];
     if (activity === "exam-question") {
       return state.questionAttempts.some((attempt) => {
         if (String(attempt.target?.id || "") !== String(targetId) ||
@@ -2566,6 +2572,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         // the current version of the question.
         if (currentQuestionVersion != null &&
             Math.max(1, Math.floor(Number(attempt.questionVersion) || 1)) !== currentQuestionVersion) return false;
+        if (actionIds.length) {
+          const marked = String(attempt?.outcome?.markingStatus || "unmarked") !== "unmarked" &&
+            Number.isFinite(Number(attempt?.outcome?.awardedMarks)) &&
+            Number.isFinite(Number(attempt?.outcome?.availableMarks)) && Number(attempt.outcome.availableMarks) > 0;
+          return marked && actionIds.every((actionId) => (attempt.completedActionIds || []).includes(actionId));
+        }
         const outcome = attempt.outcome || {};
         const awarded = Number(outcome.awardedMarks);
         const available = Number(outcome.availableMarks);
@@ -2580,11 +2592,15 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           Number.isFinite(confidence) && confidence >= 0.7;
       });
     }
-    return state.memoryEvidence.some((attempt) =>
-      String(attempt.target?.id || "") === String(targetId) &&
-      Number(attempt.occurredAt || 0) > createdAt &&
-      attempt.outcome?.grade === "easy"
-    );
+    return state.memoryEvidence.some((attempt) => {
+      if (String(attempt.target?.id || "") !== String(targetId) ||
+          Number(attempt.occurredAt || 0) <= createdAt ||
+          !["easy", "kinda", "didnt_know"].includes(String(attempt.outcome?.grade || "")) ||
+          String(attempt.action?.type || "retrieval") !== "retrieval") return false;
+      return actionIds.length
+        ? actionIds.every((actionId) => (attempt.completedActionIds || []).includes(actionId))
+        : attempt.outcome?.grade === "easy";
+    });
   }
 
   function collectUnresolvedFutureObligations(subject, activityMode, examScope) {
@@ -2666,6 +2682,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           itemId,
           activity,
           targetId,
+          actionIds: Array.isArray(obligation.actionIds) ? [...new Set(obligation.actionIds.map(String))] : [],
+          objectiveIds: Array.isArray(obligation.objectiveIds) ? [...new Set(obligation.objectiveIds.map(String))] : [],
           reason: String(obligation.reason || "Unresolved work from an earlier session."),
           createdAt: Number(obligation.createdAt) || 0,
           sourceSessionId: session.id,
@@ -2677,6 +2695,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           });
         } else {
           existing.sourceSessionIds = [...new Set([...existing.sourceSessionIds, session.id])];
+          existing.actionIds = [...new Set([...(existing.actionIds || []), ...source.actionIds])];
+          existing.objectiveIds = [...new Set([...(existing.objectiveIds || []), ...source.objectiveIds])];
           if (source.createdAt > existing.createdAt) {
             existing.createdAt = source.createdAt;
             existing.reason = source.reason;
@@ -2712,6 +2732,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
         id: obligation.targetId,
         kind: card ? "flashcard" : "analysis",
         activity: "memory",
+        actionIds: [...(obligation.actionIds || [])],
+        objectiveIds: [...new Set([...(obligation.objectiveIds || []), ...(record?.objectiveIds || [])])],
         priorityScore: 0,
         estimatedDurationMs,
         futureObligation: true,
@@ -3022,7 +3044,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       existingSessions,
       assessments,
       memoryEvidence,
-      examEvidence
+      examEvidence,
+      todoTasks
     }) {
       const recommendations = selectedActivityMode === "mixed"
         ? recommendTopicRevisions(topics, revisionEvents, {
@@ -3032,6 +3055,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
             assessments,
             memoryEvidence,
             examEvidence,
+            todoTasks,
             todayDateKey
           })
         : [];
@@ -3049,10 +3073,13 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           ...item,
           topic: topics.find((topic) => topic.id === item.topicId)
         })),
-        existingItemIds: [...reservedIds],
+        existingItemIds: [...new Set([
+          ...reservedIds,
+          ...topicRevisionIdsCoveredBySessions(existingSessions)
+        ])],
         availableMs: budgetMs,
         sessionTargetMs,
-        startSessionIndex: Math.max(-1, ...existingSessions.map((session) => Number(session.index) || 0)) + 1
+        startSessionIndex: Math.max(0, ...existingSessions.map((session) => Number(session.index) || 0)) + 1
       });
       return { recommendations, budgetMs, sessionPlan };
     }
@@ -3073,7 +3100,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       existingSessions: plan.sessions,
       assessments: state.assessments,
       memoryEvidence: state.memoryEvidence,
-      examEvidence: state.questionAttempts
+      examEvidence: state.questionAttempts,
+      todoTasks: state.tasks
     });
     const {
       recommendations: topicRecommendations,
@@ -3387,8 +3415,8 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       ...horizonPlan.entries.map((entry) => entry.placement)
     ];
     const allRecoveryBreaks = [
-      ...todayPlacement.recoveryBreaks,
-      ...horizonPlan.recoveryBreaks
+      ...(Array.isArray(todayPlacement.recoveryBreaks) ? todayPlacement.recoveryBreaks : []),
+      ...(Array.isArray(horizonPlan.recoveryBreaks) ? horizonPlan.recoveryBreaks : [])
     ];
     plan.horizonDayPlans = [todayDaySummary, ...horizonPlan.daySummaries];
     plan.horizonPlanningPolicyVersion = horizonPlan.policyVersion;
@@ -3443,7 +3471,7 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       tasks: state.tasks,
       sourceTaskIds: visibleTodoTaskIds,
       residualWorkloadMs,
-      unestimatedEssentialTodoCount: plan.todoEssentialWorkload?.candidateCount || 0,
+      unestimatedEssentialTodoCount: plan.candidateCounts?.todoEssentialUnestimated || 0,
       unestimatedEssentialCommitmentCount: plan.commitmentWorkload?.dueTodayCount || 0,
       todayKey,
       now,
@@ -3506,7 +3534,12 @@ export async function initSchedulerTool(deps = {}, context = {}) {
           revisionReservations,
           replanTriggers,
           sourceWatermarks,
-          policyVersions: { schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION, schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION, topicSessionPlanning: TOPIC_SESSION_PLANNING_POLICY_VERSION },
+          policyVersions: {
+            schedulerReplanTrigger: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
+            schedulerSourceWatermark: SCHEDULER_SOURCE_WATERMARK_POLICY_VERSION,
+            schedulerSessionPlacement: todayPlacement.policyVersion,
+            topicSessionPlanning: TOPIC_SESSION_PLANNING_POLICY_VERSION
+          },
           dayPlans: [
             {
               dateKey: todayKey,
@@ -4190,14 +4223,18 @@ export async function initSchedulerTool(deps = {}, context = {}) {
       subjectId: subject?.id,
       sessionId: session.id
     };
+    const actionContext = {
+      actionIds: Array.isArray(item.actionIds) ? [...item.actionIds] : [],
+      objectiveIds: Array.isArray(item.objectiveIds) ? [...item.objectiveIds] : []
+    };
     if (item.activity === "exam-question") {
-      openTool("exam", { ...contextData, questionId: item.targetId });
+      openTool("exam", { ...contextData, ...actionContext, questionId: item.targetId });
     } else if (item.kind === "flashcard") {
-      openTool("memory", { ...contextData, cardId: item.targetId });
+      openTool("memory", { ...contextData, ...actionContext, cardId: item.targetId });
     } else if (item.kind === "analysis") {
-      openTool("memory", { ...contextData, analysisId: item.targetId });
+      openTool("memory", { ...contextData, ...actionContext, analysisId: item.targetId });
     } else {
-      openTool("memory", contextData);
+      openTool("memory", { ...contextData, ...actionContext });
     }
   }
 

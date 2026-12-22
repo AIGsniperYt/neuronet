@@ -70,7 +70,7 @@ function forecastRetentionAtNow({ record, kind, now, evidence, calibrationStates
   }
 }
 
-function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstimate, etaHistory, evidenceReferences = [], retentionForecast = null, retentionRiskWeight = 0) {
+function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstimate, etaHistory, evidenceReferences = [], sourceEvidence = [], retentionForecast = null, retentionRiskWeight = 0) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new TypeError("Memory " + kind + " records must be objects.");
   }
@@ -117,6 +117,34 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
   }
 
   const suppliedEstimate = finite(durationEstimate);
+  const targetKind = kind === "card" ? "card" : "analysis";
+  const targetEvidence = (Array.isArray(sourceEvidence) ? sourceEvidence : []).filter((event) =>
+    String(event?.target?.kind || "") === targetKind &&
+    String(event?.target?.id || event?.targetId || "") === id
+  );
+  const completedActionIds = new Set(targetEvidence
+    .filter((event) => ["easy", "kinda", "didnt_know"].includes(String(event?.outcome?.grade || "")) &&
+      String(event?.action?.type || "retrieval") === "retrieval")
+    .flatMap((event) => Array.isArray(event?.completedActionIds) ? event.completedActionIds.map(String) : []));
+  const repairActionIds = targetEvidence
+    .filter((event) => ["kinda", "didnt_know"].includes(String(event?.outcome?.grade || "")) &&
+      String(event?.action?.type || "retrieval") === "retrieval")
+    .flatMap((event) => {
+      const eventId = String(event?.id || event?.attemptId || "").trim();
+      const objectiveIds = Array.isArray(event?.objectiveIds)
+        ? event.objectiveIds
+        : event?.context?.objectiveIds;
+      if (!eventId || !Array.isArray(objectiveIds)) return [];
+      return [...new Set(objectiveIds.map((value) => String(value || "").trim()).filter(Boolean))]
+        .map((objectiveId) => "repair:memory:" + encodeURIComponent(eventId) + ":" + encodeURIComponent(objectiveId));
+    })
+    .filter((actionId) => !completedActionIds.has(actionId));
+  const objectiveIds = [...new Set([
+    ...(Array.isArray(record.objectiveIds) ? record.objectiveIds : []),
+    ...targetEvidence.flatMap((event) => Array.isArray(event?.objectiveIds)
+      ? event.objectiveIds
+      : Array.isArray(event?.context?.objectiveIds) ? event.context.objectiveIds : [])
+  ].map((value) => String(value || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   let estimatedDurationMs = suppliedEstimate !== null && suppliedEstimate > 0
     ? suppliedEstimate
     : null;
@@ -131,6 +159,14 @@ function normalizeRecord(record, kind, now, heapSize, userProfile, durationEstim
 
   return {
     id,
+    targetKind,
+    objectiveIds,
+    actionIds: [...new Set([
+      ...(dueAt <= now
+        ? ["retrieval:memory:" + targetKind + ":" + encodeURIComponent(id) + ":" + dueAt]
+        : []),
+      ...repairActionIds
+    ])].sort((a, b) => a.localeCompare(b)),
     coverageTopicIds: kind === "card"
       ? [...new Set((Array.isArray(record.topicIds) ? record.topicIds : []).map(String).map((value) => value.trim()).filter(Boolean))].sort()
       : [],
@@ -307,6 +343,7 @@ export function buildMemoryReviewCandidates({
         estimate,
         etaHistory,
         (evidenceByTarget.get(record.id) || []).slice(0, limit),
+        evidenceByTarget.get(record.id) || [],
         retentionForecast,
         effectiveRetentionRiskWeight
       );

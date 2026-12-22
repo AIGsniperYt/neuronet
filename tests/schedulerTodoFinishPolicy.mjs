@@ -129,6 +129,22 @@ export async function run() {
     assert.ok(result.withheldReason.includes("high-importance due/overdue Todo obligation"));
   });
 
+  check("an explicitly discretionary Todo signal does not block small-finish suggestions", () => {
+    const tasks = [
+      ...historyTasks(),
+      candidateTask("eligible-discretionary", { essentialOverride: "discretionary" })
+    ];
+    const result = buildSchedulerTodoFinishSuggestions({
+      tasks,
+      sourceTaskIds: ["eligible-discretionary"],
+      residualWorkloadMs: minute(25),
+      unestimatedEssentialTodoCount: 0,
+      now
+    });
+    assert.equal(result.selectedCount, 1);
+    assert.equal(result.suggestions[0].taskId, "eligible-discretionary");
+  });
+
   check("optional Todo finishes are withheld while a due recurring commitment remains unestimated", () => {
     const tasks = [...historyTasks(), candidateTask("eligible")];
     const result = buildSchedulerTodoFinishSuggestions({

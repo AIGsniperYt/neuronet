@@ -3,7 +3,9 @@ import {
   MEMORY_RETENTION_MODEL_VERSION,
   buildMemoryRecallObservations,
   fitExponentialRecallModel,
-  predictMemoryRecallProbability
+  predictMemoryRecallProbability,
+  fitExponentialRecallPosterior,
+  predictMemoryRecallPosterior
 } from "../src/tools/retentionPredictionModel.js";
 
 let passed = 0;
@@ -298,6 +300,91 @@ export async function run() {
     });
     assert.equal(result.available, false);
     assert.equal(result.reason, "insufficient-pooled-recall-and-failure-evidence");
+  });
+
+  check("normalized-grid posterior reports a central credible recall interval", () => {
+    const history = exampleHistory("posterior-card");
+    const forecast = predictMemoryRecallPosterior({
+      target: { kind: "card", id: "posterior-card" },
+      evidence: history,
+      predictedAt: 12 * day,
+      scheduledFor: 14 * day
+    });
+    assert.equal(forecast.available, true);
+    assert.equal(forecast.policyVersion, 1);
+    assert.equal(forecast.posteriorGrid.points, 320);
+    assert.equal(forecast.posteriorGrid.spacing, "evenly-spaced-log-rate");
+    assert.ok(forecast.recallProbabilityP10 <= forecast.meanRecallProbability);
+    assert.ok(forecast.meanRecallProbability <= forecast.recallProbabilityP90);
+    assert.ok(forecast.recallProbabilityP10 >= 0 && forecast.recallProbabilityP90 <= 1);
+    assert.ok(forecast.evidenceReferences.includes("posterior-card-e"));
+  });
+
+  check("posterior fitting abstains without both evidence types and the minimum effective count", () => {
+    assert.equal(fitExponentialRecallPosterior([
+      { type: "right-censored", durationMs: day, weight: 1 },
+      { type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: day, weight: 1 }
+    ]), null);
+    const posterior = fitExponentialRecallPosterior([
+      { type: "right-censored", durationMs: day, weight: 1 },
+      { type: "right-censored", durationMs: 2 * day, weight: 1 },
+      { type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: 1.5 * day, weight: 1 }
+    ]);
+    assert.ok(posterior);
+    const total = posterior._grid.reduce((sum, row) => sum + row.weight, 0);
+    assert.ok(Math.abs(total - 1) < 1e-12);
+  });
+
+  check("posterior grid, prior width, evidence threshold and partial weight are policy-fixed", () => {
+    const history = exampleHistory("fixed-posterior-policy");
+    const baseline = predictMemoryRecallPosterior({
+      target: { kind: "card", id: "fixed-posterior-policy" },
+      evidence: history,
+      predictedAt: 12 * day,
+      scheduledFor: 14 * day
+    });
+    const overridden = predictMemoryRecallPosterior({
+      target: { kind: "card", id: "fixed-posterior-policy" },
+      evidence: history,
+      predictedAt: 12 * day,
+      scheduledFor: 14 * day,
+      options: { gridPoints: 80, refinementIterations: 20, minimumPooledEffectiveObservations: 1, priorLogSigma: 10, partialRecallWeight: 1 }
+    });
+    assert.deepEqual(overridden, baseline);
+    assert.equal(fitExponentialRecallPosterior([
+      { type: "right-censored", durationMs: day, weight: 1 },
+      { type: "interval-censored-failure", lowerBoundMs: 0, upperBoundMs: day, weight: 1 }
+    ], { minimumPooledEffectiveObservations: 1 }), null);
+  });
+
+  check("an item with only a confident anchor uses a qualified same-context peer prior", () => {
+    const targetAnchor = evidence("posterior-target-anchor", "posterior-new", "easy", 11 * day);
+    const forecast = predictMemoryRecallPosterior({
+      target: { kind: "card", id: "posterior-new" },
+      evidence: [targetAnchor, ...exampleHistory("posterior-peer")],
+      predictedAt: 12 * day,
+      scheduledFor: 13 * day
+    });
+    assert.equal(forecast.available, true);
+    assert.equal(forecast.fitScope, "pooled-prior");
+    assert.ok(forecast.pooledObservationCount >= 3);
+    assert.ok(forecast.recallProbabilityP10 <= forecast.recallProbabilityP90);
+  });
+
+  check("posterior peer evidence never crosses an explicit subject boundary", () => {
+    const anchor = { ...evidence("posterior-target", "posterior-isolated", "easy", 11 * day), context: { subjectId: "chemistry" } };
+    const biology = exampleHistory("posterior-biology").map((row) => ({
+      ...row,
+      context: { ...row.context, subjectId: "biology" }
+    }));
+    const forecast = predictMemoryRecallPosterior({
+      target: { kind: "card", id: "posterior-isolated" },
+      evidence: [anchor, ...biology],
+      predictedAt: 12 * day,
+      scheduledFor: 13 * day
+    });
+    assert.equal(forecast.available, false);
+    assert.equal(forecast.reason, "insufficient-target-and-pooled-recall-evidence");
   });
 
   console.log("\nRetention prediction model tests: " + passed + " passed, " + failed + " failed.");

@@ -24,6 +24,8 @@ import { run as runTopicModel } from "./topicModel.mjs";
 import { run as runTopicRevisionPolicy } from "./topicRevisionPolicy.mjs";
 import { run as runLearningCoverageBreadthPolicy } from "./learningCoverageBreadthPolicy.mjs";
 import { run as runTopicSessionPlanningPolicy } from "./topicSessionPlanningPolicy.mjs";
+import { run as runObjectiveEvidencePolicy } from "./objectiveEvidencePolicy.mjs";
+import { run as runObjectiveActionPolicy } from "./objectiveActionPolicy.mjs";
 import { run as runDailyWorkloadEnvelope } from "./dailyWorkloadEnvelopePolicy.mjs";
 import { run as runDailyWorkloadScenarioMatrix } from "./dailyWorkloadScenarioMatrix.mjs";
 import { run as runDailyWorkloadSelectionPolicy } from "./dailyWorkloadSelectionPolicy.mjs";
@@ -106,6 +108,8 @@ async function main() {
     { name: "topicRevisionPolicy", fn: runTopicRevisionPolicy },
     { name: "learningCoverageBreadthPolicy", fn: runLearningCoverageBreadthPolicy },
     { name: "topicSessionPlanningPolicy", fn: runTopicSessionPlanningPolicy },
+    { name: "objectiveEvidencePolicy", fn: runObjectiveEvidencePolicy },
+    { name: "objectiveActionPolicy", fn: runObjectiveActionPolicy },
     { name: "dailyWorkloadEnvelope", fn: runDailyWorkloadEnvelope },
     { name: "dailyWorkloadScenarioMatrix", fn: runDailyWorkloadScenarioMatrix },
     { name: "dailyWorkloadSelectionPolicy", fn: runDailyWorkloadSelectionPolicy },

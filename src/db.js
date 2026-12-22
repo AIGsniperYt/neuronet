@@ -1805,6 +1805,11 @@ function normalizeCardRecord(card = {}) {
       .map((id) => String(id || "").trim())
       .filter(Boolean)
   )];
+  const objectiveIds = [...new Set(
+    (Array.isArray(card.objectiveIds) ? card.objectiveIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  )].sort();
 
   const links = {};
   if (card.links && typeof card.links === "object") {
@@ -1826,6 +1831,7 @@ function normalizeCardRecord(card = {}) {
     deckPath,
     tags,
     topicIds,
+    objectiveIds,
     priority,
     order,
     meta,
@@ -3385,6 +3391,10 @@ function normalizeTaskRecord(task = {}) {
     notes: String(task.notes || "").trim(),
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
+    topicIds: [...new Set((Array.isArray(task.topicIds) ? task.topicIds : [])
+      .map((id) => String(id || "").trim()).filter(Boolean))],
+    backingActionIds: [...new Set((Array.isArray(task.backingActionIds) ? task.backingActionIds : [])
+      .map((id) => String(id || "").trim()).filter(Boolean))].sort(),
     importance: normalizeTaskImportance(task.importance),
     essentialOverride: normalizeEssentialOverride(task.essentialOverride),
     schedulerSuggestionEvents: normalizeTaskSuggestionResponseEvents(task.schedulerSuggestionEvents),
