@@ -120,15 +120,75 @@
     }
 
     .tasks-quick-row {
-      display: grid;
-      grid-template-columns: 150px 150px 150px 120px minmax(0, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       align-items: center;
     }
 
-    /* A repeat has a schedule, not a deadline, so the due-date cell goes away. */
-    .tasks-quick-add.recurring .tasks-quick-row {
-      grid-template-columns: 150px 150px 120px minmax(0, 1fr) auto;
+    .tasks-quick-row > .tasks-field {
+      flex: 1 1 150px;
+      min-width: 120px;
+    }
+
+    .tasks-quick-row-primary > .tasks-quick-title {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+
+    .tasks-quick-row-secondary {
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tasks-repeat-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tasks-pill {
+      padding: 7px 12px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      border-radius: 999px;
+      background: var(--field-surface);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .tasks-pill:hover {
+      border-color: rgba(var(--accent-rgb), 0.35);
+      color: var(--text-main);
+    }
+
+    .tasks-pill.active {
+      border-color: rgba(var(--accent-rgb), 0.5);
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tasks-quick-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .tasks-quick-row > .tasks-estimate-field {
+      flex: 0 1 120px;
+      min-width: 110px;
+    }
+
+    .tasks-quick-row > .tasks-add-btn {
+      flex: 0 0 auto;
     }
 
     .tasks-quick-add [hidden] { display: none; }
@@ -178,7 +238,9 @@
       outline-offset: 1px;
     }
 
-    .tasks-field[type="date"] { color-scheme: dark; }
+    .tasks-field[type="date"],
+    .tasks-field[type="datetime-local"],
+    .tasks-field[type="time"] { color-scheme: dark; }
     .tasks-field option { background: var(--panel-bg); color: var(--text-main); }
 
     .tasks-add-btn {
@@ -256,7 +318,98 @@
     }
 
     .tasks-repeat-options[hidden],
-    .tasks-weekdays[hidden] { display: none; }
+    .tasks-weekdays[hidden],
+    .tasks-more-options[hidden],
+    .tasks-more-field[hidden],
+    .tasks-fixed-pair[hidden] { display: none; }
+
+    .tasks-more-toggle {
+      padding: 8px 12px;
+      white-space: nowrap;
+    }
+
+    .tasks-more-toggle.active {
+      border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--accent);
+    }
+
+    .tasks-more-toggle .fa-chevron-down {
+      transition: transform 0.16s ease;
+      font-size: 0.8em;
+    }
+
+    .tasks-more-toggle.active .fa-chevron-down {
+      transform: rotate(180deg);
+    }
+
+    .tasks-more-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 2px 2px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .tasks-more-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(220px, 1fr));
+      gap: 10px 14px;
+    }
+
+    .tasks-more-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .tasks-more-field-inline {
+      flex: 1 1 180px;
+    }
+
+    .tasks-more-label {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      font-weight: 500;
+    }
+
+    .tasks-more-optional {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .tasks-more-fixed {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .tasks-more-fixed-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tasks-fixed-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tasks-fixed-pair .tasks-field {
+      width: auto;
+      min-width: 150px;
+    }
+
+    .tasks-fixed-sep {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
 
     .tasks-weekdays {
       display: flex;
@@ -508,6 +661,11 @@
       color: var(--text-muted);
     }
 
+    .task-chip.fixed-slot {
+      background: rgba(var(--accent-rgb), 0.08);
+      color: rgba(var(--text-rgb), 0.88);
+    }
+
     .task-row-actions {
       flex: 0 0 auto;
       display: inline-flex;
@@ -556,15 +714,38 @@
     }
 
     .task-edit-fields {
-      display: grid;
-      grid-template-columns: 150px 140px 110px minmax(140px, 1fr) auto auto;
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       align-items: center;
     }
 
-    .task-edit-fields .tasks-add-btn,
-    .task-edit-fields .tasks-ghost-btn {
+    .task-edit-fields > .tasks-field,
+    .task-edit-fields > .tasks-estimate-field,
+    .task-edit-fields > .tasks-until {
+      flex: 1 1 150px;
+      min-width: 120px;
+    }
+
+    .task-edit-fields > .tasks-add-btn,
+    .task-edit-fields > .tasks-ghost-btn {
       padding: 8px 14px;
+      flex: 0 0 auto;
+    }
+
+    .task-edit-actions {
+      display: inline-flex;
+      gap: 8px;
+      align-items: flex-end;
+      flex: 0 0 auto;
+      margin-left: auto;
+      align-self: flex-end;
+      padding-bottom: 2px;
+    }
+
+    .task-edit-labeled {
+      flex: 1 1 170px;
+      min-width: 140px;
     }
 
     .tasks-empty {
@@ -759,11 +940,6 @@
     }
 
     @media (max-width: 980px) {
-      .tasks-quick-row,
-      .tasks-quick-add.recurring .tasks-quick-row {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      }
-      .tasks-quick-row .tasks-add-btn { grid-column: 1 / -1; }
       .task-edit-fields { grid-template-columns: 1fr 1fr; }
       .task-edit-fields .tasks-add-btn,
       .task-edit-fields .tasks-ghost-btn { grid-column: auto; }
@@ -772,9 +948,13 @@
     @media (max-width: 600px) {
       #tasksHeader { padding: 12px; }
       #tasksContent { padding: 12px; }
-      .tasks-quick-row,
-      .tasks-quick-add.recurring .tasks-quick-row { grid-template-columns: 1fr; }
-      .tasks-quick-row .tasks-add-btn { grid-column: auto; }
+      .tasks-quick-row > .tasks-field,
+      .tasks-quick-row > .tasks-estimate-field { flex-basis: 100%; }
+      .tasks-quick-row-actions { width: 100%; margin-left: 0; justify-content: space-between; }
+      .tasks-quick-row-actions .tasks-add-btn { flex: 1; }
+      .tasks-more-grid { grid-template-columns: 1fr; }
+      .tasks-fixed-pair { flex-direction: column; align-items: stretch; }
+      .tasks-fixed-sep { display: none; }
       .tasks-filter-subject { width: 100%; }
       .tasks-filter-subject .tasks-field { flex: 1; min-width: 0; }
       .task-edit-fields { grid-template-columns: 1fr; }
@@ -800,33 +980,88 @@
   <div id="tasksContent">
     <form id="tasksQuickAdd" class="tasks-quick-add" autocomplete="off">
       <input id="tasksQuickTitle" class="tasks-field tasks-quick-title" type="text" maxlength="200" placeholder="Add a task — e.g. Finish Macbeth essay" aria-label="Task title">
-      <div class="tasks-quick-row">
-        <select id="tasksQuickRepeat" class="tasks-field" aria-label="Repeats">
-          <option value="none">One-off task</option>
-          <option value="daily">Every day</option>
-          <option value="weekly">Chosen days</option>
-        </select>
-        <input id="tasksQuickDue" class="tasks-field" type="date" aria-label="Due date">
-        <select id="tasksQuickImportance" class="tasks-field" aria-label="Importance">
-          <option value="">No importance</option>
-          <option value="low">Low importance</option>
-          <option value="medium">Medium importance</option>
-          <option value="high">High importance</option>
-        </select>
-        <label class="tasks-estimate-field">
-          <input id="tasksQuickEstimate" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" placeholder="Est. min" aria-label="Estimated effort in minutes">
-          <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
-        </label>
-        <select id="tasksQuickSubject" class="tasks-field" aria-label="Subject"></select>
-        <button class="tasks-add-btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span id="tasksQuickSubmitLabel">Add task</span></button>
+
+      <div class="tasks-quick-row tasks-quick-row-secondary">
+        <div class="tasks-repeat-pills" role="radiogroup" aria-label="Repeats">
+          <button type="button" class="tasks-pill active" data-repeat="none" aria-pressed="true">One-off</button>
+          <button type="button" class="tasks-pill" data-repeat="daily" aria-pressed="false">Every day</button>
+          <button type="button" class="tasks-pill" data-repeat="weekly" aria-pressed="false">Chosen days</button>
+          <input type="hidden" id="tasksQuickRepeat" value="none">
+        </div>
+        <div class="tasks-quick-row-actions">
+          <button type="button" id="tasksQuickMoreToggle" class="tasks-ghost-btn tasks-more-toggle" aria-pressed="false" aria-expanded="false" aria-controls="tasksQuickMore">
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i> <span>More options</span>
+          </button>
+          <button class="tasks-add-btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span id="tasksQuickSubmitLabel">Add task</span></button>
+        </div>
       </div>
+
       <div id="tasksQuickRepeatOptions" class="tasks-repeat-options" hidden>
+        <span class="tasks-more-label">Repeat on</span>
         <div id="tasksQuickWeekdays" class="tasks-weekdays" role="group" aria-label="Repeat weekdays"></div>
-        <label class="tasks-until">
-          <span>Until</span>
-          <input id="tasksQuickEnd" class="tasks-field" type="date" aria-label="Repeat until">
-        </label>
         <span id="tasksQuickRepeatHint" class="tasks-repeat-hint"></span>
+      </div>
+
+      <div id="tasksQuickMore" class="tasks-more-options" hidden>
+        <div class="tasks-more-grid">
+          <label class="tasks-more-field" id="tasksQuickDueWrap">
+            <span class="tasks-more-label">Due date</span>
+            <input id="tasksQuickDue" class="tasks-field" type="date" aria-label="Due date">
+          </label>
+          <label class="tasks-more-field" id="tasksQuickEndWrap" hidden>
+            <span class="tasks-more-label">Repeat until</span>
+            <input id="tasksQuickEnd" class="tasks-field" type="date" aria-label="Repeat until">
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Importance</span>
+            <select id="tasksQuickImportance" class="tasks-field" aria-label="Importance">
+              <option value="">Not set</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Estimated duration</span>
+            <div class="tasks-estimate-field">
+              <input id="tasksQuickEstimate" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" placeholder="Minutes" aria-label="Estimated duration in minutes">
+              <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
+            </div>
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Subject</span>
+            <select id="tasksQuickSubject" class="tasks-field" aria-label="Subject"></select>
+          </label>
+        </div>
+
+        <div class="tasks-more-fixed">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Fixed time slot <span class="tasks-more-optional">(optional)</span></span>
+            <span id="tasksQuickFixedHint" class="tasks-repeat-hint">Leave blank if it doesn’t need a fixed time.</span>
+          </div>
+          <div id="tasksQuickFixedOnce" class="tasks-fixed-pair">
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">Start</span>
+              <input id="tasksQuickFixedStart" class="tasks-field" type="datetime-local" aria-label="Fixed start date and time">
+            </label>
+            <span class="tasks-fixed-sep" aria-hidden="true">to</span>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">End</span>
+              <input id="tasksQuickFixedEnd" class="tasks-field" type="datetime-local" aria-label="Fixed end date and time">
+            </label>
+          </div>
+          <div id="tasksQuickFixedRepeat" class="tasks-fixed-pair" hidden>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">Start time</span>
+              <input id="tasksQuickFixedStartTime" class="tasks-field" type="time" aria-label="Fixed start time">
+            </label>
+            <span class="tasks-fixed-sep" aria-hidden="true">to</span>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">End time</span>
+              <input id="tasksQuickFixedEndTime" class="tasks-field" type="time" aria-label="Fixed end time">
+            </label>
+          </div>
+        </div>
       </div>
     </form>
 

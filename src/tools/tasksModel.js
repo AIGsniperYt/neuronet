@@ -123,3 +123,75 @@ export function formatEstimateMinutes(value) {
   const rest = minutes % 60;
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
+
+// ---- Fixed time slots (local wall-clock) -----------------------------------
+// A fixed slot is a commitment to be somewhere / do something at a specific
+// local time. It is separate from deadline (when due), estimateMinutes (how
+// long the work takes) and importance. Values are local wall-clock strings and
+// must never be converted through UTC/toISOString.
+
+export function normalizeLocalDateTime(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
+  if (!match) return "";
+  const [, date, hh, mm] = match;
+  const hour = Number(hh);
+  const minute = Number(mm);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return "";
+  const [year, month, day] = date.split("-").map(Number);
+  const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day || dt.getHours() !== hour || dt.getMinutes() !== minute) {
+    return "";
+  }
+  return `${date}T${hh}:${mm}`;
+}
+
+export function normalizeLocalTime(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return "";
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return "";
+  return `${match[1]}:${match[2]}`;
+}
+
+export function normalizeFixedSlot(start, end) {
+  const fixedStart = normalizeLocalDateTime(start);
+  const fixedEnd = normalizeLocalDateTime(end);
+  if (!fixedStart || !fixedEnd) return { fixedStart: "", fixedEnd: "" };
+  if (fixedStart.slice(0, 10) !== fixedEnd.slice(0, 10)) return { fixedStart: "", fixedEnd: "" };
+  if (fixedEnd.slice(11, 16) <= fixedStart.slice(11, 16)) return { fixedStart: "", fixedEnd: "" };
+  return { fixedStart, fixedEnd };
+}
+
+export function normalizeFixedTimeRange(start, end) {
+  const startTime = normalizeLocalTime(start);
+  const endTime = normalizeLocalTime(end);
+  if (!startTime || !endTime) return { startTime: "", endTime: "" };
+  if (endTime <= startTime) return { startTime: "", endTime: "" };
+  return { startTime, endTime };
+}
+
+export function formatFixedSlotLabel(fixedStart, fixedEnd, todayKey = toDateKey()) {
+  const slot = normalizeFixedSlot(fixedStart, fixedEnd);
+  if (!slot.fixedStart) return "";
+  const date = slot.fixedStart.slice(0, 10);
+  const startTime = slot.fixedStart.slice(11, 16);
+  const endTime = slot.fixedEnd.slice(11, 16);
+  const day = new Date(`${date}T00:00:00`);
+  const today = new Date(`${todayKey}T00:00:00`);
+  const sameYear = day.getFullYear() === today.getFullYear();
+  const dateLabel = day.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" })
+  });
+  return `${dateLabel} ${startTime}–${endTime}`;
+}
+
+export function formatFixedTimeRangeLabel(startTime, endTime) {
+  const range = normalizeFixedTimeRange(startTime, endTime);
+  if (!range.startTime) return "";
+  return `${range.startTime}–${range.endTime}`;
+}

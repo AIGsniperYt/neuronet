@@ -3115,6 +3115,25 @@ function normalizeTaskRecord(task = {}) {
   const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
   const estimateN = Math.floor(Number(task.estimateMinutes));
   const estimateMinutes = (Number.isFinite(estimateN) && estimateN > 0) ? estimateN : 0;
+  // Fixed slot: local wall-clock datetime, same day, end strictly after start.
+  let fixedStart = "";
+  let fixedEnd = "";
+  const sMatch = String(task.fixedStart || "").trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
+  const eMatch = String(task.fixedEnd || "").trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
+  if (sMatch && eMatch) {
+    const [ , sDate, sH, sM ] = sMatch;
+    const [ , eDate, eH, eM ] = eMatch;
+    const sHour = +sH, sMin = +sM, eHour = +eH, eMin = +eM;
+    const okTime = (h, m) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
+    if (okTime(sHour, sMin) && okTime(eHour, eMin) && sDate === eDate && (eHour * 60 + eMin) > (sHour * 60 + sMin)) {
+      const [y, mo, d] = sDate.split("-").map(Number);
+      const dt = new Date(y, mo - 1, d, sHour, sMin, 0, 0);
+      if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) {
+        fixedStart = `${sDate}T${sH}:${sM}`;
+        fixedEnd = `${eDate}T${eH}:${eM}`;
+      }
+    }
+  }
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3126,6 +3145,8 @@ function normalizeTaskRecord(task = {}) {
     dueDate,
     importance,
     estimateMinutes,
+    fixedStart,
+    fixedEnd,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
     source: task.source === "classroom" ? "classroom" : "local",
@@ -3279,6 +3300,19 @@ function normalizeCommitmentRecord(commitment = {}) {
       .map(Number)
       .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
   )].sort((a, b) => a - b);
+  // Fixed time-of-day for each occurrence (local wall-clock HH:mm).
+  let startTime = "";
+  let endTime = "";
+  const ts = String(recurrence.startTime || "").trim().match(/^(\d{2}):(\d{2})$/);
+  const te = String(recurrence.endTime || "").trim().match(/^(\d{2}):(\d{2})$/);
+  if (ts && te) {
+    const sHour = +ts[1], sMin = +ts[2], eHour = +te[1], eMin = +te[2];
+    const okTime = (h, m) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
+    if (okTime(sHour, sMin) && okTime(eHour, eMin) && (eHour * 60 + eMin) > (sHour * 60 + sMin)) {
+      startTime = `${ts[1]}:${ts[2]}`;
+      endTime = `${te[1]}:${te[2]}`;
+    }
+  }
 
   const completions = {};
   for (const [key, value] of Object.entries(commitment.completions || {})) {
@@ -3312,7 +3346,9 @@ function normalizeCommitmentRecord(commitment = {}) {
       frequency,
       weekdays: frequency === "weekly" ? weekdays : [],
       startDate: dateKey(recurrence.startDate),
-      endDate: dateKey(recurrence.endDate)
+      endDate: dateKey(recurrence.endDate),
+      startTime,
+      endTime
     },
     completions,
     archivedAt: Number(commitment.archivedAt) || null,
