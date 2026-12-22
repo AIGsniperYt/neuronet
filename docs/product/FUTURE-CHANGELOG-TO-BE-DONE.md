@@ -26,14 +26,25 @@ The aim is to retain the valuable outcomes explored in the large experimental br
 - [ ] **Bounded repair.** When practice exposes a gap, NeuroNet offers a limited, relevant repair and retest rather than creating an endless drill queue.
 - [ ] **No fake mastery score.** Memory grades, exam marks and self-reported revision remain distinct evidence.
 
-## 3. Tasks and commitments that fit real life
+## 3. Custom tests from the existing question bank
+
+- [ ] **Generate a personal test.** Build a test from existing Exam Questions bank entries, rather than inventing duplicate question records or requiring the learner to assemble every test manually.
+- [ ] **Recover neglected material.** Select eligible questions using Topic coverage and how long it has been since the learner last meaningfully attempted that material. Give greater opportunity to material that has gone untested for longer, while avoiding repeatedly selecting the same questions.
+- [ ] **Respect the test's scope.** Let the learner generate a test for a chosen subject, Topic or broader set of covered material, with a finite useful size. Only draw from questions that actually exist in the selected banks and match the requested scope.
+- [ ] **Preserve question identity.** A generated test is a test sitting containing references to the original question records and the exact question versions used. It does not clone, rewrite or overwrite those bank entries.
+- [ ] **Record each question result.** When the learner completes and marks the test, record the attempt, marks, available part-level results and relevant timing against each original question individually. Keep the test sitting as context for how those questions were selected and attempted together.
+- [ ] **Feed Topic-level evidence.** Aggregate the same results into the relevant Topics so performance can be understood across questions and test sittings, not just one question at a time. Keep per-question evidence and Topic aggregates distinguishable.
+- [ ] **Make coverage and performance honest.** Show which questions and Topics were assessed, when they were last assessed, and how results are changing. Repeated attempts add performance evidence but do not inflate unique-question coverage.
+- [ ] **Use results to guide the next test.** Future generation can prioritise Topics and questions whose evidence is old, sparse or weak, while retaining variety and avoiding a loop of testing only previous failures.
+
+## 4. Tasks and commitments that fit real life
 
 - [ ] **Usable task capture.** Record homework, chores, projects and personal responsibilities with due dates, importance and optional checklists.
 - [ ] **Recurring commitments.** Define repeat patterns and record each occurrence as completed, skipped or still outstanding.
 - [ ] **Trustworthy effort estimates.** Learn from confirmed work intervals; interrupted or unconfirmed timing is not treated as completed effort.
 - [ ] **Finite next steps.** Break large work into meaningful actions that can be started and finished, without shrinking estimates to make a plan look achievable.
 
-## 4. One Scheduler for the whole day
+## 5. One Scheduler for the whole day
 
 - [ ] **One complete timeline.** See fixed commitments, protected meals/rest, learning, homework, chores, projects, breaks, movable free time and genuinely unallocated time together.
 - [ ] **No double-booking.** Each interval has one owner; unknown time is not silently treated as available.
@@ -47,14 +58,14 @@ The aim is to retain the valuable outcomes explored in the large experimental br
 - [ ] **Avoid needless reshuffling.** Preserve a workable plan unless new evidence or a meaningful constraint justifies changing it.
 - [ ] **Learn cautiously.** Adjust effort and review estimates from observed evidence, retain uncertainty and avoid complex prediction that does not beat simpler methods.
 
-## 5. See progress without distorting it
+## 6. See progress without distorting it
 
 - [ ] **Past-paper tracking.** Record paper sittings and results, with clear grade-boundary provenance.
 - [ ] **Question-practice analytics.** See unique question coverage, attempts, marks, time and lost-mark patterns by subject and Topic.
 - [ ] **No inflated coverage.** Repeated attempts do not count as new unique questions; overlapping Topic totals are clearly identified.
 - [ ] **Actionable mistake history.** Filter mistakes by source, subject, Topic and learner-selected category.
 
-## 6. Supporting tools remain useful, not compulsory
+## 7. Supporting tools remain useful, not compulsory
 
 - [ ] **Analysis and Mindmap.** Keep source-linked analysis and manual idea connections available without treating generic links as prerequisites.
 - [ ] **Journal.** Keep personal writing separate from tasks and learning evidence unless the user explicitly converts an entry.
