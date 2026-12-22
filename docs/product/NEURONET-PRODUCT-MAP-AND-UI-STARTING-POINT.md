@@ -4,7 +4,27 @@
 
 ## 1. The product in one view
 
-NeuroNet is a personal learning and life-organisation workspace, with Topics as the learner's central place to revisit their curriculum. Its tools have clear ownership; the Scheduler coordinates work but does not own everybody else's data. The learner should be able to see what they have covered, what needs revisiting, and act on it without mentally coordinating separate tools or remembering review history.
+NeuroNet is a personal external-memory and coordination system for learning and life. Its purpose is to offload the remembering, organising, monitoring, deciding and coordinating that would otherwise occupy the user's head. Topics are the central learning workspace within that wider system. Tools have clear ownership; the Scheduler coordinates work but does not own everybody else's data.
+
+## The product principle: cognitive offloading
+
+NeuroNet exists to take the ongoing mental burden of remembering, organising, monitoring, deciding and coordinating off the user. Topics are an important part of this, but they are not the whole product and must never become the lens through which every other need is reduced.
+
+The app should act as a dependable external system for the user's real life:
+
+- **Remember:** retain captured thoughts, tasks, commitments, learning material, decisions, progress and unresolved follow-ups so the user does not have to keep them active in working memory.
+- **Organise:** connect related information, give every record a clear home, and make it retrievable without the user remembering which tool or location contains it.
+- **Monitor:** notice what is due, neglected, unfinished, changing, blocked, at risk or awaiting a response. Distinguish known facts from estimates and unknowns.
+- **Decide and coordinate:** turn the current state, constraints, priorities and consequences into a sensible finite next action and a realistic plan. Reconsider that plan when circumstances or evidence change.
+- **Capture with low friction:** let the user offload something immediately, even when they do not yet know how it should be categorised. Triage and clarification should be supported by the system rather than demanded at the moment of capture.
+- **Explain and defer to the user:** show why something is being surfaced, scheduled, delayed or left alone; allow correction, override and protected personal time. Automation must not silently take authority away from the user.
+
+This applies across learning, homework, tasks, projects, recurring responsibilities, appointments, time, personal goals, progress, notes, mistakes and follow-ups. The Scheduler is one coordinating part of this system; Topics is one learning workspace within it.
+
+**Acceptance test for every feature:** does it remove a real remembering, tracking, organising, deciding or coordinating burden from the user? If not, identify the concrete user outcome it serves. Do not add a feature merely because it is technically interesting.
+
+The aim is not to automate the user's life indiscriminately. It is to make the user's mental workspace less cluttered, preserve their agency, and reliably surface what matters when it matters.
+
 
 ```
                          NEURONET
