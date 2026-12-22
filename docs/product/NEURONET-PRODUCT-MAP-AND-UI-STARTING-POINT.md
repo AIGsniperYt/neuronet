@@ -4,7 +4,7 @@
 
 ## 1. The product in one view
 
-NeuroNet is a personal learning and life-organisation workspace. Its tools have clear ownership; the Scheduler coordinates work but does not own everybody else's data.
+NeuroNet is a personal learning and life-organisation workspace, with Topics as the learner's central place to revisit their curriculum. Its tools have clear ownership; the Scheduler coordinates work but does not own everybody else's data. The learner should be able to see what they have covered, what needs revisiting, and act on it without mentally coordinating separate tools or remembering review history.
 
 ```
                          NEURONET
@@ -34,7 +34,7 @@ This is the proposed product surface, not a claim that every screen already exis
 | **Scheduler** | Plan the whole day/week, accept or move work, start a session, respond to disruption. | Timeline-first control room: fixed events and protected time; work blocks; breaks; movable free time; unallocated time. Side panel explains “why this, why now”. | Plans, placements, session lifecycle, availability and planning decisions only. | Reads finite work from Memory, Exam Questions, Tasks and Commitments; sends session launch to source tool; consumes outcomes and replans. |
 | **Memory** | Create/import cards, practise recall, grade the result and review history. | Deck/Topic browser → finite review queue → focused prompt/answer card → three grade actions → compact progress/history. | Cards, decks, review state and Memory evidence. | Topics; Scheduler receives due/repair candidates and reads evidence; Error Log links to mistakes; Tracker does not reinterpret grades as marks. |
 | **Exam Questions** | Capture questions and mark schemes, attempt them, self-mark and correct marks. | Question bank with filters → focused attempt view → mark-scheme/parts marking panel → attempt history. | Question versions, attempts, marks, marking corrections and application evidence. | Topics; Scheduler receives finite practice/repair candidates; Tracker reads analytics; Error Log links to mistakes. |
-| **Topics** (shared section, not necessarily a separate tool page) | Organise a subject's specification into meaningful areas; set priority/weakness; see linked learning material and evidence. | Subject → Topic list/tree → Topic detail with linked cards/questions, revision activity and separate evidence summaries. | Canonical subject-owned Topics and self-reported revision events. | Memory and Exam Questions link to Topics; Scheduler uses Topic context to balance work; Tracker displays Topic analytics. |
+| **Topics** (central learning workspace) | Revisit the whole curriculum in one place; see what has been covered, what is neglected, what needs attention and launch the next useful activity. | One Topics workspace: subject/Topic navigation plus a Topic home showing linked Memory cards, Exam Questions, custom tests, relevant analysis/material, revision history, neglected areas, recent results and next actions. Open a linked item in its owning tool and return to the same Topic context. | Canonical subject-owned Topics and self-reported revision events. | Memory, Exam Questions, custom tests and Analysis link back to Topics; Scheduler uses Topic context to balance work; Tracker displays Topic analytics. |
 | **Tasks** | Capture homework, chores, projects and one-off actions; break work into checkable steps; record completion/confirmed effort. | Inbox/open tasks → task detail with due date, importance, checklist and effort estimate; recurring commitments managed in a distinct section. | Tasks, checklists, confirmed effort and recurring Commitment records. | Scheduler allocates timed work and occurrences; Home surfaces due items; Timer may assist but only confirmed linked time becomes effort evidence. |
 | **Tracker** | Review past-paper results and see what exam practice actually covers or where marks are lost. | Results overview → paper sitting/detail; question analytics by subject/Topic with coverage, attempts and marks. | Past-paper sittings/results and grade-boundary configuration. Question analytics are read-only. | Reads Exam Questions/attempts/corrections and Topics; no mutation of their records. |
 | **Error Log** | Review mistakes, edit personal explanations/categories and reopen the source question/card. | Chronological/filterable mistake list → detail/edit panel → open original source. | Learner-authored mistake notes/categories, linked to source evidence. | Receives optional entries from Memory and Exam Questions; Scheduler may use unresolved repair demand only when the source workflow explicitly creates it. |
@@ -171,12 +171,15 @@ Tasks own completion and recurrence. Scheduler owns timed placement. A task is n
 | Transport            |                                       |
 | DNA and RNA          | Linked Memory cards: 12                |
 | Exchange             | Linked Exam questions: 8               |
-|                      | Revision activity: 2 events             |
+|                      | Last revisited: date · neglected items  |
+|                      | Custom test: [Generate test]             |
+|                      | Next actions: retrieve · practise · repair|
+|                      | Revision history and recent results     |
 |                      | Evidence: Memory / Exam shown separately|
 +----------------------+---------------------------------------+
 ```
 
-Topics are the shared curriculum index, not another flashcard system or mastery score.
+Topics are the central learning workspace and shared curriculum index, not another flashcard system or mastery score. It joins the learner's view of material and evidence without taking ownership away from Memory, Exam Questions or other source tools.
 
 ## 4. Integration and ownership rules
 
