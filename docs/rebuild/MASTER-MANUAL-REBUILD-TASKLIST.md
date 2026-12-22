@@ -1,8 +1,9 @@
 # NeuroNet rebuild — working checklist
 
-**This is the only page to follow.** You do not need to read the supporting audit documents before starting. Open them only when a task below needs source detail.
-
-**First understand the product:** [NeuroNet product map and UI starting point](../product/NEURONET-PRODUCT-MAP-AND-UI-STARTING-POINT.md). It shows the tools, their screens, responsibilities and integrations. Start there; use this checklist for implementation order.
+**Start with the product, not the engineering notes:**
+1. [Product map and UI starting point](../product/NEURONET-PRODUCT-MAP-AND-UI-STARTING-POINT.md) — what tools exist, what their screens do and how they connect.
+2. [Future changelog — to be done](../product/FUTURE-CHANGELOG-TO-BE-DONE.md) — the useful capabilities NeuroNet is meant to deliver, in release-note form.
+3. Use this checklist for the implementation sequence. Supporting audits are lookup references, not prerequisite reading.
 
 ## The rules
 
@@ -22,74 +23,47 @@
 - [ ] Make and verify a backup/export of existing user data.
 - [ ] Identify the first tool to simplify and trace only the code/data paths that tool uses.
 
-**Done when:** there is a known-good starting point, recoverable data, and one bounded first change.
-
-### 2. Simplify the existing tools
-Do these one at a time. Do not redesign everything together.
-
-- [ ] App shell and shared database access.
-- [ ] Memory: one clear review → grade → save-evidence workflow.
+### 2. Simplify source tools, one at a time
+- [ ] App shell and navigation.
+- [ ] Memory: review → grade → save evidence.
 - [ ] Exam Questions: capture → attempt → mark → history.
-- [ ] Topics: one canonical Topic identity linked to learning sources.
+- [ ] Topics: one canonical subject/Topic index linked to learning sources.
 - [ ] Tasks and recurring commitments.
-- [ ] Tracker and Error Log.
-- [ ] Decide which remaining tools stay, shrink or are deferred.
+- [ ] Tracker and Error Log as consumers of canonical records.
+- [ ] Decide which specialist tools remain optional.
 
-For each tool: trace its real workflow, remove only proven duplication/dead complexity, preserve its records and links, then use it in the app. Do not write another inventory unless a concrete unknown blocks the change.
+For each: trace only the workflow being changed, preserve useful behaviour and data, simplify it, then use it in the app. Do not create another inventory unless a concrete unknown blocks the work.
 
-### 3. Build the Scheduler only after its inputs are stable
-- [ ] Define the smallest shared time model: fixed events, protected rest/meals, movable free time, work, breaks and genuinely unallocated time.
-- [ ] Give every interval one owner. No overlaps, double-counting or treating unknown time as free.
-- [ ] Convert Memory, Exam Questions and Tasks into finite actions through their own source interfaces. Do not copy their records into Scheduler-owned models.
-- [ ] Build the first allocator for one real day: a few work items, fixed commitments, meals and breaks.
-- [ ] Check the actual plan is sensible and editable before adding more cases.
+### 3. Build the whole-life Scheduler
+- [ ] One timeline for fixed events, protected rest/meals, work, breaks, movable free time and unallocated time.
+- [ ] One owner per interval; no overlaps, double-counting or treating unknown time as free.
+- [ ] Allocate finite actions from Memory, Exam Questions and Tasks through their source interfaces.
+- [ ] Start with one real day; verify that the plan is sensible and editable.
+- [ ] Extend to a rolling seven-day plan, then add disruption handling and cautious adaptation.
 
-### 4. Extend it in useful increments
-- [ ] Add learning retrieval, application, correction and bounded repair/retest.
-- [ ] Add homework, tasks and recurring commitments to the same allocator.
-- [ ] Extend from one day to a rolling seven-day plan; keep later weeks lower precision.
-- [ ] Handle overrun, early finish, cancellation, overload and repeated deferral.
-- [ ] Adapt estimates and review intervals only from evidence; keep uncertainty visible.
-- [ ] Explain each recommendation in plain language. Do not hide decisions behind a universal score.
-
-### 5. Integrate and retire carefully
-- [ ] Connect Tracker and Error Log as consumers of canonical records.
-- [ ] Keep Journal, Analysis, Mindmap, Timer and Sync optional; integrate only where there is a real workflow.
-- [ ] Verify migration and historical records before removing old paths.
-- [ ] Retire obsolete code only after the replacement works with real data.
-
-### 6. Release when it works
-- [ ] Use the app through ordinary days and disrupted days.
-- [ ] Confirm data survives reload and linked tools show the right records.
-- [ ] Confirm rest/free time is not silently consumed and infeasible plans show their shortfall.
-- [ ] Fix actual failures; do not manufacture test suites or checklists to create a sense of progress.
+### 4. Integrate, verify and release
+- [ ] Connect optional tools only where a real workflow benefits.
+- [ ] Verify migration, historical records, backup and restore before retiring old paths.
+- [ ] Use the app through ordinary and disrupted days; fix observed failures.
+- [ ] Confirm the user can understand why work was placed, moved or left unallocated.
 
 ## Scheduler decisions that must not be lost
 
-- The Scheduler is a whole-life allocator, not just a revision queue.
-- The user's rough daily envelope is about four hours **elapsed for the complete work-and-rest programme**, not four active work hours plus breaks. It is adjustable, not a universal quota.
+- Whole-life allocation, not just revision sessions.
+- The rough daily envelope is about four hours **elapsed for the complete work-and-rest programme**, not four active work hours plus breaks; it is adjustable.
 - Fixed commitments and protected rest stay protected. Movable free time moves only within its bounds and permissions.
 - Work includes learning, homework, exam practice, marking, projects, chores and other user-endorsed activities. Inbox reminders are not automatically work.
 - Unknown effort or availability stays unknown. Do not invent capacity or shrink estimates to force a fit.
-- Use finite work units and meaningful smaller sessions. Do not fill every minute or automatically add work after an early finish.
-- A failed retrieval can create bounded repair and retest. Repair success resolves that immediate issue; it does not prove durable mastery.
-- Preserve source-specific evidence: Memory grades, exam marks, self-reported revision and learner confidence are not interchangeable.
-- Replan from what actually happened. Protect fixed events/rest, use genuine slack first, expose shortfalls and avoid needless reshuffling.
-- No arbitrary universal weighted score. Reject invalid plans, compare meaningful trade-offs and explain the reason.
+- Use finite meaningful sessions. Do not fill every minute or automatically add work after an early finish.
+- Failed retrieval may trigger bounded repair/retest; immediate repair success is not proof of durable mastery.
+- Memory grades, exam marks, self-reported revision and learner confidence remain distinct evidence.
+- Replan from reality, protect fixed events/rest, use genuine slack first, expose shortfalls and avoid needless reshuffling.
+- No arbitrary universal weighted score; explain important decisions in ordinary language.
 
 ## Preserve useful existing behaviour
 
-Keep the *behaviour and evidence*, not the old architecture: Memory attempt identity/outcomes; exact question version per attempt; append-only mark corrections; canonical Topic links and historical snapshots; task/commitment lifecycle; confirmed effort distinct from interrupted timers; read-only analytics; finite mixed practice; bounded repair; carried obligations; source staleness/watermarks; explicit session lifecycle; and timezone/DST correctness.
+Keep behaviour and evidence, not old architecture: Memory attempt identity/outcomes; exact question version per attempt; append-only mark corrections; canonical Topic links and historical snapshots; task/commitment lifecycle; confirmed effort distinct from interrupted timers; read-only analytics; finite mixed practice; bounded repair; carried obligations; source staleness/watermarks; explicit session lifecycle; timezone/DST correctness.
 
-Do not revive retired Learning Targets, assume PR #88 policy files are live, transplant disconnected frameworks, or keep the complex retention predictor without evidence it beats simple baselines.
-
-## Supporting references — consult only when needed
-
-- [Product map and UI starting point](../product/NEURONET-PRODUCT-MAP-AND-UI-STARTING-POINT.md): tool purpose, screen layouts, data ownership and ecosystem flows.
-- [Existing app tools and data-flow audit](../product/EXISTING-APP-TOOLS-AND-DATA-FLOW-AUDIT.md): source-traced current implementation and persistence.
-- [Requirements and ecosystem baseline](../scheduler-redesign/14-user-requirements-and-ecosystem-baseline.md): fuller rationale and edge-case requirements.
-- [Scheduler algorithm map](../scheduler-algorithm-map.md): historical source trace of the existing Scheduler, not a design to copy.
-- [Release 86 audit](../release-86-audit.md): historical file inventory, only for targeted lookups.
-- [PR #24](https://github.com/AIGsniperYt/neuronet/pull/24) and [PR #88](https://github.com/AIGsniperYt/neuronet/pull/88): frozen branches; neither is a wholesale implementation base.
+Do not revive retired Learning Targets, assume PR #88 policy files are live, transplant disconnected frameworks, or keep the complex retention predictor without evidence it beats simpler baselines.
 
 **Definition of progress:** a smaller, understandable app that works in real use and preserves its data. A document, passing test, isolated policy or green CI run is not a delivered feature.
