@@ -96,7 +96,7 @@
       padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
     }
 
     #tasksContent > * {
@@ -168,9 +168,9 @@
     }
 
     .tasks-pill.active {
-      border-color: rgba(var(--accent-rgb), 0.5);
-      background: rgba(var(--accent-rgb), 0.14);
-      color: var(--accent);
+      border-color: rgba(var(--overlay-rgb), 0.22);
+      background: rgba(var(--overlay-rgb), 0.1);
+      color: var(--text-main);
       font-weight: 600;
     }
 
@@ -267,6 +267,9 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
+      margin-top: 2px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
     }
 
     .tasks-filters {
@@ -275,7 +278,7 @@
       padding: 3px;
       border: 1px solid var(--glass-border);
       border-radius: 999px;
-      background: var(--field-surface);
+      background: transparent;
     }
 
     .tasks-filter-btn {
@@ -288,9 +291,10 @@
     .tasks-filter-btn:hover { color: var(--text-main); }
 
     .tasks-filter-btn.active {
-      border-color: rgba(var(--accent-rgb), 0.4);
-      background: rgba(var(--accent-rgb), 0.14);
-      color: var(--accent);
+      border-color: transparent;
+      background: rgba(var(--overlay-rgb), 0.1);
+      color: var(--text-main);
+      font-weight: 600;
     }
 
     .tasks-filter-subject {
@@ -468,6 +472,8 @@
       font-size: var(--text-sm, 0.87rem);
     }
 
+    .tasks-status:empty { display: none; }
+
     .tasks-status.error { color: #ff8c8c; }
 
     .tasks-group {
@@ -595,75 +601,60 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 4px 10px;
     }
 
     .task-chip {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(var(--overlay-rgb), 0.06);
+      gap: 4px;
+      padding: 0;
+      background: transparent;
       color: var(--text-muted);
       font-size: var(--text-xs, 0.76rem);
       white-space: nowrap;
     }
 
     .task-chip.subject {
-      background: rgba(var(--accent-rgb), 0.09);
-      color: rgba(var(--text-rgb), 0.82);
+      color: rgba(var(--text-rgb), 0.8);
+      font-weight: 500;
     }
 
-    .task-chip.classroom {
-      background: rgba(120, 170, 255, 0.12);
-      color: var(--info-soft);
-    }
+    .task-chip.classroom { color: var(--info-soft); }
 
     .task-chip.overdue {
+      padding: 1px 7px;
+      border-radius: 999px;
       background: rgba(255, 107, 107, 0.12);
-      color: #ff9c9c;
+      color: #e26d6d;
     }
 
-    .task-chip.repeat {
-      background: rgba(120, 200, 255, 0.1);
-      color: var(--info-soft);
-    }
+    .task-chip.repeat { color: var(--text-muted); }
 
-    .task-chip.done {
-      background: rgba(var(--accent-rgb), 0.12);
-      color: var(--accent);
-    }
+    .task-chip.done { color: var(--accent); }
 
     .task-chip.skipped,
-    .task-chip.paused {
-      background: rgba(var(--overlay-rgb), 0.07);
-      color: var(--text-muted);
+    .task-chip.paused { color: var(--text-muted); }
+
+    .task-chip.importance-high::before,
+    .task-chip.importance-medium::before,
+    .task-chip.importance-low::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
     }
 
-    .task-chip.importance-high {
-      background: rgba(255, 107, 107, 0.12);
-      color: #ff9c9c;
-    }
+    .task-chip.importance-high::before { background: #e26d6d; }
+    .task-chip.importance-medium::before { background: #d9a23a; }
+    .task-chip.importance-low::before { background: #6fa8d6; }
 
-    .task-chip.importance-medium {
-      background: rgba(255, 190, 90, 0.12);
-      color: #ffcf7a;
-    }
-
-    .task-chip.importance-low {
-      background: rgba(120, 200, 255, 0.1);
-      color: #9fd6ff;
-    }
-
-    .task-chip.estimate {
-      background: rgba(var(--overlay-rgb), 0.06);
-      color: var(--text-muted);
-    }
+    .task-chip.estimate { color: var(--text-muted); }
 
     .task-chip.fixed-slot {
-      background: rgba(var(--accent-rgb), 0.08);
-      color: rgba(var(--text-rgb), 0.88);
+      color: rgba(var(--text-rgb), 0.86);
     }
 
     .task-row-actions {
@@ -969,11 +960,6 @@
     </div>
     <div class="tasks-head-actions">
       <span id="tasksMeta" class="tasks-meta"></span>
-      <button id="tasksClassroomBtn" class="tasks-ghost-btn" type="button" disabled title="Google Classroom sync is not connected yet">
-        <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
-        <span>Classroom</span>
-        <span class="tasks-soon">Soon</span>
-      </button>
     </div>
   </header>
 

@@ -465,7 +465,7 @@ export async function initTasksTool(deps, context = {}) {
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
-      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
+      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       fixedSlot ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedSlot)}</span>` : "",
       due ? `<span class="task-chip task-due${bucket === "overdue" ? " overdue" : ""}"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i>${escapeHtml(due)}</span>` : "",
       task.source === "classroom" ? `<span class="task-chip classroom">Classroom</span>` : ""
@@ -497,7 +497,7 @@ export async function initTasksTool(deps, context = {}) {
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
-      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
+      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       fixedTime ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedTime)}</span>` : "",
       `<span class="task-chip repeat"><i class="fa-solid fa-rotate" aria-hidden="true"></i>${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       `<span class="task-chip ${done ? "done" : ""}">${escapeHtml(dueLabel)}</span>`
@@ -595,7 +595,7 @@ export async function initTasksTool(deps, context = {}) {
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
-      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
+      estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       fixedTime ? `<span class="task-chip fixed-slot"><i class="fa-solid fa-clock" aria-hidden="true"></i>${escapeHtml(fixedTime)}</span>` : "",
       `<span class="task-chip repeat">${escapeHtml(formatCadence(commitment.recurrence))}</span>`,
       archived ? `<span class="task-chip paused">Paused</span>` : "",
