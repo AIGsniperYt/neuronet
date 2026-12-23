@@ -284,6 +284,30 @@ export function topicSubjectLabel(topic, subjects = []) {
   return key || "No subject";
 }
 
+/** Active (non-archived) topics belonging to a subject. Identity-safe: matches
+ *  by subjectId when available, falls back to subject key match. */
+export function activeTopicsForSubject(topics = [], { subjectId = "", subjectKey = "" } = {}) {
+  const sid = String(subjectId || "").trim();
+  const skey = collapseWhitespace(subjectKey);
+  return sortTopics((topics || []).filter((topic) => {
+    if (!topic || Number(topic.archivedAt) > 0) return false;
+    const topicSid = String(topic.subjectId || "").trim();
+    if (sid && topicSid) return topicSid === sid;
+    if (sid && !topicSid && skey) return subjectKeyMatches(topic.subject, skey);
+    if (!sid && skey) return subjectKeyMatches(topic.subject, skey);
+    return false;
+  }));
+}
+
+/** Resolve a topic link to its display title. Returns "" for missing/archived/blank. */
+export function resolveLinkedTopicTitle(topics = [], topicId = "") {
+  const id = String(topicId || "").trim();
+  if (!id) return "";
+  const topic = (topics || []).find((item) => String(item?.id || "").trim() === id);
+  if (!topic || Number(topic.archivedAt) > 0) return "";
+  return normalizeTopicTitle(topic.title) || "";
+}
+
 function compareOldestRevisionTopics(a, b) {
   const aLatest = latestRevision(a);
   const bLatest = latestRevision(b);

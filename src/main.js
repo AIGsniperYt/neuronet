@@ -229,7 +229,8 @@ const tools = {
       addHeap,
       getAllHeaps,
       getHeap,
-      deleteHeap
+      deleteHeap,
+      getAllTopics
     }, context)
   },
 

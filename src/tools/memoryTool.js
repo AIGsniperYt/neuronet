@@ -12,6 +12,7 @@ import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
 import { createMemoryAttemptEvidence } from "../learningEvidence.js";
+import { activeTopicsForSubject, resolveLinkedTopicTitle } from "./topicsModel.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
@@ -70,7 +71,8 @@ export async function initMemoryTool(deps, context = {}) {
     addHeap,
     getAllHeaps,
     getHeap,
-    deleteHeap
+    deleteHeap,
+    getAllTopics
   } = deps;
 
   const { subject: contextSubject, cardId: contextCardId, heapId: contextHeapId, createDeck, quickAdd } = context;
@@ -167,6 +169,7 @@ export async function initMemoryTool(deps, context = {}) {
     currentSubjectId: context.subjectId || "",
     subjects: [],
     subjectByKey: new Map(),
+    topics: [],
     // A deck is a folder inside a subject. Empty means "whole subject", which
     // is how legacy subject-level study still behaves.
     currentDeckId: "",
@@ -315,7 +318,7 @@ export async function initMemoryTool(deps, context = {}) {
   let memoryBody;
   let systemThinkingText;
   // Deck builder elements
-  let deckBuilderModal, deckNameInput, deckSubjectInput, deckSubjectOptions, deckParentHint, deckDescriptionInput, deckCardTags, createDeckBtn, closeDeckBuilderBtn;
+  let deckBuilderModal, deckNameInput, deckSubjectInput, deckSubjectOptions, deckTopicInput, deckParentHint, deckDescriptionInput, deckCardTags, createDeckBtn, closeDeckBuilderBtn;
   let deckDeleteModal, deckDeleteSummary, deckDeleteMoveHint, deckDeleteSubtreeHint;
   let closeDeckDeleteBtn, cancelDeckDeleteBtn, confirmDeckDeleteBtn;
   let deckDeleteTargetId = "";
@@ -349,6 +352,7 @@ export async function initMemoryTool(deps, context = {}) {
     cards: [], // Array of {cardId, front, back, priority, tags, isExisting}
     deckName: "",
     deckSubject: "",
+    deckTopicId: "",
     parentId: null,
     editingDeckId: null,
     deckDescription: "",
@@ -415,6 +419,7 @@ export async function initMemoryTool(deps, context = {}) {
     deckBuilderModal = document.getElementById("deckBuilderModal");
     deckNameInput = document.getElementById("deckNameInput");
     deckSubjectInput = document.getElementById("deckSubjectInput");
+    deckTopicInput = document.getElementById("deckTopicInput");
     deckSubjectOptions = document.getElementById("deckSubjectOptions");
     deckParentHint = document.getElementById("deckParentHint");
     deckDescriptionInput = document.getElementById("deckDescriptionInput");
@@ -1018,11 +1023,28 @@ export async function initMemoryTool(deps, context = {}) {
       });
     }
 
+    if (deckSubjectInput) {
+      const refreshTopicOptions = () => {
+        const subjectName = deckSubjectInput.value?.trim() || "";
+        deckBuilderState.deckSubject = subjectName;
+        // Changing subject clears any now-invalid selection.
+        populateDeckTopicOptions(subjectName, deckTopicInput?.value || "");
+      };
+      deckSubjectInput.addEventListener("change", refreshTopicOptions);
+      deckSubjectInput.addEventListener("input", refreshTopicOptions);
+    }
+    if (deckTopicInput) {
+      deckTopicInput.addEventListener("change", () => {
+        deckBuilderState.deckTopicId = String(deckTopicInput.value || "").trim();
+      });
+    }
+
     if (nextToDeckBtn) {
       nextToDeckBtn.addEventListener("click", () => {
         deckBuilderState.deckName = deckNameInput?.value?.trim() || "";
         deckBuilderState.deckSubject = deckSubjectInput?.value?.trim() || "";
         deckBuilderState.deckDescription = deckDescriptionInput?.value?.trim() || "";
+        deckBuilderState.deckTopicId = String(deckTopicInput?.value || "").trim();
         if (!deckBuilderState.deckSubject) {
           dialog.alert("Please enter a subject for this deck");
           deckSubjectInput?.focus();
@@ -1033,6 +1055,8 @@ export async function initMemoryTool(deps, context = {}) {
           deckNameInput?.focus();
           return;
         }
+        // Ensure topic selection is valid for the final subject.
+        populateDeckTopicOptions(deckBuilderState.deckSubject, deckBuilderState.deckTopicId);
         showDeckBuilderStep(2);
       });
     }
@@ -1692,7 +1716,12 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   async function loadLaunchpad() {
-    const [allDecks, allCards] = await Promise.all([getAllDecks(), getAllCards()]);
+    const [allDecks, allCards, allTopics] = await Promise.all([
+      getAllDecks(),
+      getAllCards(),
+      typeof getAllTopics === "function" ? getAllTopics().catch(() => []) : Promise.resolve([])
+    ]);
+    state.topics = Array.isArray(allTopics) ? allTopics : (state.topics || []);
     if (!deckList) return;
 
     if (deckSortBtn) {
@@ -1767,6 +1796,9 @@ export async function initMemoryTool(deps, context = {}) {
         const meta = descendantIds.size > 1
           ? `${directCards} direct · ${totalCards} with subdecks`
           : `${directCards} card${directCards === 1 ? "" : "s"}`;
+        const topicTitle = typeof resolveLinkedTopicTitle === "function"
+          ? resolveLinkedTopicTitle(state.topics, deck.topicId)
+          : "";
 
         const row = document.createElement("div");
         row.className = "deck-row";
@@ -1776,7 +1808,7 @@ export async function initMemoryTool(deps, context = {}) {
         row.innerHTML = `
           <button type="button" class="deck-row-main" title="Study ${escapeHtml(deck.name)}" aria-label="Study ${escapeHtml(deck.name)}">
             <span class="deck-row-name">${escapeHtml(deck.name)}</span>
-            <span class="deck-row-meta">${escapeHtml(meta)}</span>
+            <span class="deck-row-meta">${escapeHtml(meta)}${topicTitle ? `<span class="deck-row-topic"> · ${escapeHtml(topicTitle)}</span>` : ""}</span>
           </button>
           <div class="deck-row-actions">
             <button type="button" class="card-btn deck-options-btn" data-deck-id="${escapeHtml(deck.id)}" title="Study options for ${escapeHtml(deck.name)}">Options</button>
@@ -5252,6 +5284,46 @@ export async function initMemoryTool(deps, context = {}) {
 
   // ========== DECK BUILDER FUNCTIONS ==========
 
+  function resolveSubjectRecordForName(name) {
+    const raw = String(name || "").trim();
+    if (!raw) return null;
+    const byKey = state.subjectByKey.get(raw);
+    if (byKey) return byKey;
+    const lower = raw.toLowerCase();
+    return (state.subjects || []).find((s) =>
+      String(s.key || "").trim().toLowerCase() === lower
+      || String(s.name || "").trim().toLowerCase() === lower
+    ) || null;
+  }
+
+  async function refreshTopics() {
+    if (typeof getAllTopics !== "function") {
+      state.topics = [];
+      return state.topics;
+    }
+    state.topics = await getAllTopics().catch(() => []);
+    return state.topics;
+  }
+
+  function populateDeckTopicOptions(subjectName = "", selectedTopicId = "") {
+    if (!deckTopicInput) return;
+    const subjectRecord = resolveSubjectRecordForName(subjectName);
+    const subjectKey = subjectRecord?.key || String(subjectName || "").trim();
+    const subjectId = subjectRecord?.id || "";
+    const options = (typeof activeTopicsForSubject === "function")
+      ? activeTopicsForSubject(state.topics || [], { subjectId, subjectKey })
+      : [];
+    const selected = String(selectedTopicId || "").trim();
+    const selectedExists = !selected || options.some((topic) => String(topic.id) === selected);
+    const finalSelected = selectedExists ? selected : "";
+    deckTopicInput.innerHTML = `<option value="">No topic</option>` + options.map((topic) => {
+      const id = String(topic.id || "");
+      return `<option value="${escapeHtml(id)}"${id === finalSelected ? " selected" : ""}>${escapeHtml(topic.title || "Untitled topic")}</option>`;
+    }).join("");
+    deckTopicInput.value = finalSelected;
+    deckBuilderState.deckTopicId = finalSelected;
+  }
+
   function populateDeckSubjectOptions(selected = "") {
     if (!deckSubjectOptions) return;
     const renderOptions = (records) => {
@@ -5269,6 +5341,10 @@ export async function initMemoryTool(deps, context = {}) {
         state.subjects = subjects || [];
         state.subjectByKey = new Map(state.subjects.map((record) => [record.key, record]));
         renderOptions(state.subjects);
+        // Subject options may resolve IDs; refresh topic options for the current selection.
+        if (deckBuilderModal?.style.display !== "none") {
+          populateDeckTopicOptions(deckSubjectInput?.value || deckBuilderState.deckSubject || "", deckTopicInput?.value || deckBuilderState.deckTopicId || "");
+        }
       })
       .catch(() => {});
   }
@@ -5362,6 +5438,7 @@ export async function initMemoryTool(deps, context = {}) {
 
   async function openDeckBuilder({ subject = "", parentId = null } = {}) {
     resetDeckBuilderState();
+    await refreshTopics();
     deckBuilderState.deckSubject = String(subject || state.currentSubject || "").trim();
     deckBuilderState.parentId = parentId ? String(parentId) : null;
     if (builderTitle) {
@@ -5372,6 +5449,7 @@ export async function initMemoryTool(deps, context = {}) {
       deckSubjectInput.disabled = false;
       deckSubjectInput.value = deckBuilderState.deckSubject;
     }
+    populateDeckTopicOptions(deckBuilderState.deckSubject, "");
     if (deckParentHint) {
       if (deckBuilderState.parentId) {
         const parent = await getDeck(deckBuilderState.parentId).catch(() => null);
@@ -5397,10 +5475,12 @@ export async function initMemoryTool(deps, context = {}) {
       return;
     }
     resetDeckBuilderState();
+    await refreshTopics();
     if (builderTitle) builderTitle.textContent = "Edit Deck";
 
     deckBuilderState.deckName = deck.name;
     deckBuilderState.deckSubject = deck.subject;
+    deckBuilderState.deckTopicId = String(deck.topicId || "").trim();
     deckBuilderState.parentId = deck.parentId || null;
     deckBuilderState.editingDeckId = deck.id;
 
@@ -5410,6 +5490,7 @@ export async function initMemoryTool(deps, context = {}) {
       // Deck moves are within a subject in v1.
       deckSubjectInput.disabled = true;
     }
+    populateDeckTopicOptions(deck.subject, deckBuilderState.deckTopicId);
     if (deckNameInput) deckNameInput.value = deck.name;
     if (deckParentHint) {
       const parent = deck.parentId ? await getDeck(deck.parentId).catch(() => null) : null;
@@ -5453,6 +5534,7 @@ export async function initMemoryTool(deps, context = {}) {
     deckBuilderState.cards = [];
     deckBuilderState.deckName = "";
     deckBuilderState.deckSubject = "";
+    deckBuilderState.deckTopicId = "";
     deckBuilderState.parentId = null;
     deckBuilderState.editingDeckId = null;
     deckBuilderState.deckDescription = "";
@@ -5463,6 +5545,10 @@ export async function initMemoryTool(deps, context = {}) {
     if (deckSubjectInput) {
       deckSubjectInput.value = "";
       deckSubjectInput.disabled = false;
+    }
+    if (deckTopicInput) {
+      deckTopicInput.innerHTML = '<option value="">No topic</option>';
+      deckTopicInput.value = "";
     }
     if (deckParentHint) deckParentHint.textContent = "";
     if (deckDescriptionInput) deckDescriptionInput.value = "";
@@ -5730,6 +5816,7 @@ export async function initMemoryTool(deps, context = {}) {
     const subjectRecord = await ensureSubjectExists(deckBuilderState.deckSubject);
     const subjectName = subjectRecord.key;
     const deckName = String(deckBuilderState.deckName || "").trim();
+    const deckTopicId = String(deckBuilderState.deckTopicId || deckTopicInput?.value || "").trim();
     const isEditing = !!deckBuilderState.editingDeckId;
 
     let deckId = deckBuilderState.editingDeckId || "";
@@ -5741,6 +5828,7 @@ export async function initMemoryTool(deps, context = {}) {
         name: deckName,
         subject: subjectName,
         subjectId: subjectRecord.id,
+        topicId: deckTopicId,
         parentId: existingDeck.parentId || null,
         updatedAt: Date.now()
       });
@@ -5749,6 +5837,7 @@ export async function initMemoryTool(deps, context = {}) {
         name: deckName,
         subject: subjectName,
         subjectId: subjectRecord.id,
+        topicId: deckTopicId,
         parentId: deckBuilderState.parentId || null
       });
       deckId = created.id;

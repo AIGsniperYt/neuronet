@@ -1,5 +1,6 @@
 // tests/topics.mjs — pure topic and manual revision helpers. No IndexedDB.
 import {
+  activeTopicsForSubject,
   countNeverRevised,
   filterTopics,
   filterTopicsBySubjectSelection,
@@ -19,7 +20,8 @@ import {
   sortTopics,
   toDateKey,
   topicRevisionHistory,
-  topicSubjectLabel
+  topicSubjectLabel,
+  resolveLinkedTopicTitle
 } from "../src/tools/topicsModel.js";
 
 let passed = 0;
@@ -310,6 +312,29 @@ export async function run() {
   eq("topic subject label uses canonical record", topicSubjectLabel({ subject: sBio.key, subjectId: sBio.id }, subjList), "Biology · A-Level");
   eq("topic subject label falls back safely", topicSubjectLabel({ subject: "History", subjectId: "" }, subjList), "History");
   eq("topic subject label defaults to No subject", topicSubjectLabel({ subject: "", subjectId: "" }, subjList), "No subject");
+
+  // ---- Active topics for subject (Memory deck linking)
+  const tBio1 = normalizeTopic({ id: "tb1", title: "Cells", subject: sBio.key, subjectId: sBio.id, createdAt: t0 }, { now: t0 });
+  const tBio2 = normalizeTopic({ id: "tb2", title: "DNA", subject: sBio.key, subjectId: sBio.id, createdAt: t0 + 1 }, { now: t0 });
+  const tBioArchived = normalizeTopic({ id: "tb-arch", title: "Old cells", subject: sBio.key, subjectId: sBio.id, archivedAt: t1, createdAt: t0 }, { now: t0 });
+  const tMath = normalizeTopic({ id: "tm1", title: "Algebra", subject: sMath.key, subjectId: sMath.id, createdAt: t0 }, { now: t0 });
+  const tNoId = normalizeTopic({ id: "t-legacy", title: "Legacy bio", subject: sBio.key, subjectId: "", createdAt: t0 }, { now: t0 });
+  const tStaleKey = normalizeTopic({ id: "t-stale", title: "Stale key bio", subject: "biology (a-level)", subjectId: "", createdAt: t0 }, { now: t0 });
+  const deckTopics = [tBio1, tMath, tBioArchived, tNoId, tBio2, tStaleKey];
+
+  eq("activeTopicsForSubject matches subject identity (subjectId + legacy key fallback)", activeTopicsForSubject(deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }).map((t) => t.id), ["tb1", "tb2", "t-legacy", "t-stale"]);
+  eq("activeTopicsForSubject excludes archived", activeTopicsForSubject(deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }).some((t) => t.id === "tb-arch"), false);
+  eq("activeTopicsForSubject excludes other subjects", activeTopicsForSubject(deckTopics, { subjectId: sMath.id, subjectKey: sMath.key }).map((t) => t.id), ["tm1"]);
+  eq("activeTopicsForSubject falls back to key when no subjectId", activeTopicsForSubject(deckTopics, { subjectId: "", subjectKey: sBio.key }).map((t) => t.id), ["tb1", "tb2", "t-legacy", "t-stale"]);
+  eq("activeTopicsForSubject empty subject returns empty", activeTopicsForSubject(deckTopics, { subjectId: "", subjectKey: "" }), []);
+  eq("activeTopicsForSubject missing inputs safe", activeTopicsForSubject(null, {}), []);
+
+  // ---- Resolve linked topic title (deck row display / form safety)
+  eq("resolveLinkedTopicTitle returns title for active topic", resolveLinkedTopicTitle(deckTopics, "tb1"), "Cells");
+  eq("resolveLinkedTopicTitle returns empty for archived topic", resolveLinkedTopicTitle(deckTopics, "tb-arch"), "");
+  eq("resolveLinkedTopicTitle returns empty for missing topic", resolveLinkedTopicTitle(deckTopics, "missing"), "");
+  eq("resolveLinkedTopicTitle returns empty for blank id", resolveLinkedTopicTitle(deckTopics, ""), "");
+  eq("resolveLinkedTopicTitle returns empty for null inputs", resolveLinkedTopicTitle(null, null), "");
 
   return { passed, failed };
 }

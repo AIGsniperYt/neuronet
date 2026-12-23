@@ -55,6 +55,13 @@
             <input type="text" id="deckNameInput" class="builder-input" placeholder="e.g., French Vocabulary, Biology Concepts">
           </div>
           <div class="form-group">
+            <label for="deckTopicInput">Topic <span class="quick-add-optional">optional</span></label>
+            <select id="deckTopicInput" class="builder-input">
+              <option value="">No topic</option>
+            </select>
+            <p class="deck-subject-hint">Link this deck to an active Topic in the same subject (optional).</p>
+          </div>
+          <div class="form-group">
             <label for="deckDescriptionInput">Description (Optional)</label>
             <textarea id="deckDescriptionInput" class="builder-input" placeholder="Add a brief description..."></textarea>
           </div>
@@ -1755,6 +1762,10 @@
   .deck-row-meta {
     color: var(--text-muted);
     font-size: var(--text-xs, 0.82rem);
+  }
+  .deck-row-topic {
+    color: var(--text-muted);
+    opacity: 0.9;
   }
   .deck-row-actions {
     display: flex;

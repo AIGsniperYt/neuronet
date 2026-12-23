@@ -1918,12 +1918,15 @@ function normalizeDeckRecord(deck = {}) {
   const parentId = deck.parentId && String(deck.parentId) !== id
     ? String(deck.parentId)
     : null;
+  const topicId = typeof deck.topicId === "string" ? deck.topicId.trim()
+    : (deck.topicId ? String(deck.topicId).trim() : "");
   return {
     ...deck,
     id,
     type: "deck",
     name: String(deck.name || "").trim() || "Untitled Deck",
     subject: String(deck.subject || "").trim(),
+    topicId,
     parentId,
     createdAt: Number(deck.createdAt) || now,
     updatedAt: Number(deck.updatedAt) || now
