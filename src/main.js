@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, addTopic, addTopics, getAllTopics, clearTopics } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -13,6 +13,7 @@ import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
+import { initTopicsTool } from "./tools/topicsTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
 import { initTimerDock } from "./timerDock.js";
 import { createTimerStore } from "./timerEngine.js";
@@ -299,6 +300,16 @@ const tools = {
       escapeHtml
     }, context)
   },
+  topics: {
+    name: "Topics",
+    file: "topics.html",
+    init: (context) => initTopicsTool({
+      getAllTopics,
+      addTopic,
+      getSubjects,
+      escapeHtml
+    }, context)
+  },
   timer: {
     name: "Timer",
     file: "timer.html",
@@ -336,6 +347,7 @@ const toolDefinitions = {
   tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track study progress with past paper data" },
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
+  topics: { name: "Topics", file: "topics.html", icon: "fa-solid fa-layer-group", desc: "Broad areas by subject, with a calm record of when you revised them" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
   observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
@@ -1367,7 +1379,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, learnerProfiles, learningEvidence, topics] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1379,7 +1391,8 @@ async function exportDatabaseJson() {
     getAllCommitments(),
     getAllJournals(),
     getAllLearnerProfiles(),
-    getAllLearningEvidence()
+    getAllLearningEvidence(),
+    getAllTopics()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1397,7 +1410,10 @@ async function exportDatabaseJson() {
     // PC/file-based storage. Never sent to the cloud sync.
     journals,
     learnerProfiles,
-    learningEvidence
+    learningEvidence,
+    // Topics are local-only (not cloud-synced) but travel with the JSON backup
+    // so revision history survives a browser reset.
+    topics
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1474,6 +1490,7 @@ async function importPayload(payload) {
   const journals = dataset.journals || [];
   const learnerProfiles = dataset.learnerProfiles || [];
   const learningEvidence = dataset.learningEvidence || [];
+  const topics = dataset.topics || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1485,6 +1502,7 @@ async function importPayload(payload) {
   await clearTasks();
   await clearCommitments();
   await clearJournals();
+  await clearTopics();
   await addNodes(nodes);
   await addQuotes(quotes);
   await addCues(cues);
@@ -1492,6 +1510,7 @@ async function importPayload(payload) {
   await addCards(cards);
   await clearSubjects();
   await addSubjects(dataset.subjects || []);
+  await addTopics(topics);
   await addHeaps(heaps);
   await addTasks(tasks);
   await addCommitments(commitments);
@@ -1574,7 +1593,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task, topic revision history and journal entry from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
@@ -1644,6 +1663,7 @@ async function wipeDatabase() {
   await clearCommitments();
   await clearLearningEvidence();
   await clearLearnerProfiles();
+  await clearTopics();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();
@@ -2955,6 +2975,12 @@ async function createSubjectFromShell() {
   const record = await addSubject({ name: parsed.name, level }); await renderSidebarSubjects(); await renderDashboard();
   toast(`Subject “${record.name}” created.`); await selectSidebarSubject(record.id);
 }
+async function refreshOpenToolAfterSubjectChange() {
+  if (!currentToolName) return;
+  const selected = currentSubjectId ? (await readSubjects()).find((s) => s.id === currentSubjectId) : null;
+  if (selected) await loadTool(currentToolName, { subject: selected.key, subjectId: selected.id, subjectLabel: selected.name, subjectLevel: selected.level });
+  else await loadTool(currentToolName, {});
+}
 async function renameSubjectFromShell(id) {
   const record = await (async () => (await readSubjects()).find((s) => s.id === id || s.key === id))(); if (!record) return;
   const nameInput = await dialog.prompt("Subject name:", record.name); if (nameInput === null) return;
@@ -2967,17 +2993,14 @@ async function renameSubjectFromShell(id) {
   } catch (error) { await dialog.alert(error.message); return; }
   if (currentSubjectId === record.id) { currentSubject = collision ? collision.key : key; if (collision) currentSubjectId = collision.id; }
   await renderSidebarSubjects(); await renderDashboard();
-  if (currentToolName && currentSubjectId) {
-    const selected = (await readSubjects()).find((s) => s.id === currentSubjectId);
-    if (selected) await loadTool(currentToolName, { subject: selected.key, subjectId: selected.id, subjectLabel: selected.name, subjectLevel: selected.level });
-  }
+  await refreshOpenToolAfterSubjectChange();
 }
 async function deleteSubjectFromShell(id) {
   const record = (await readSubjects()).find((s) => s.id === id || s.key === id); if (!record) return;
   const name = record.name;
   if ((await dialog.prompt(`Type the subject name to confirm deletion:\n${name}`, "") || "").trim() !== name) return;
   if (!await dialog.confirm(`Permanently delete “${name}” and all its content?`, "Delete subject", "danger")) return;
-  await deleteSubject(record.id); if (currentSubjectId === record.id) await selectSidebarSubject(null); else { await renderSidebarSubjects(); await renderDashboard(); }
+  await deleteSubject(record.id); if (currentSubjectId === record.id) await selectSidebarSubject(null); else { await renderSidebarSubjects(); await renderDashboard(); await refreshOpenToolAfterSubjectChange(); }
 }
 function setSubjectEditMode(enabled) {
   subjectEditMode = !!enabled;

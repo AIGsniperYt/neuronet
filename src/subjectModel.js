@@ -87,8 +87,8 @@ export function subjectKeyMatches(a, b) {
   return collapseWhitespace(a).toLocaleLowerCase() === collapseWhitespace(b).toLocaleLowerCase();
 }
 
-export function migrateSubjectIdentity({ nodes = [], quotes = [], cues = [], cards = [], decks = [] } = {}) {
-  const collections = { nodes: nodes || [], quotes: quotes || [], cues: cues || [], cards: cards || [], decks: decks || [] };
+export function migrateSubjectIdentity({ nodes = [], quotes = [], cues = [], cards = [], decks = [], topics = [] } = {}) {
+  const collections = { nodes: nodes || [], quotes: quotes || [], cues: cues || [], cards: cards || [], decks: decks || [], topics: topics || [] };
   const keys = [];
   const add = (raw) => { const key = collapseWhitespace(raw); if (key && !keys.some((known) => subjectKeyMatches(known, key))) keys.push(key); };
   for (const n of collections.nodes) { add(n.subject); if (!n.subject) { add(n.meta?.hierarchyPath?.[0]); if (n.type === "subject") add(n.name || n.title); } }
@@ -96,6 +96,7 @@ export function migrateSubjectIdentity({ nodes = [], quotes = [], cues = [], car
   for (const c of collections.cues) { add(c.subject); if (!c.subject) add(c.meta?.hierarchyPath?.[0]); }
   for (const d of collections.decks) { add(d.subject); if (!d.subject) add(d.deckPath?.[0]); }
   for (const c of collections.cards) { add(c.deck); if (!c.deck) add(c.deckPath?.[0]); }
+  for (const t of collections.topics) { add(t.subject); }
   keys.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   const subjects = keys.map((key, order) => createSubjectRecord({ key, order }));
   const byKey = new Map(subjects.map((record) => [record.key.toLocaleLowerCase(), record.id]));
@@ -110,6 +111,7 @@ export function migrateSubjectIdentity({ nodes = [], quotes = [], cues = [], car
     quotes: collections.quotes.map((r) => stamp(r, r.subject, r.meta?.hierarchyPath?.[0])),
     cues: collections.cues.map((r) => stamp(r, r.subject, r.meta?.hierarchyPath?.[0])),
     cards: collections.cards.map((r) => stamp(r, r.deck, r.deckPath?.[0])),
-    decks: collections.decks.map((r) => stamp(r, r.subject, r.deckPath?.[0]))
+    decks: collections.decks.map((r) => stamp(r, r.subject, r.deckPath?.[0])),
+    topics: collections.topics.map((r) => stamp(r, r.subject, ""))
   };
 }

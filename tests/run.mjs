@@ -20,6 +20,7 @@ import { run as runLearningEvidence } from "./learningEvidence.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
+import { run as runTopics } from "./topics.mjs";
 
 async function main() {
   console.log("==================================================");
@@ -48,7 +49,8 @@ async function main() {
     { name: "learningEvidence", fn: runLearningEvidence },
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
-    { name: "journal", fn: runJournal }
+    { name: "journal", fn: runJournal },
+    { name: "topics", fn: runTopics }
   ];
 
   for (const suite of suites) {

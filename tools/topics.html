@@ -1,0 +1,360 @@
+<div id="topicsTool">
+  <style>
+    #topicsTool {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: var(--text-main);
+      font-family: var(--font-ui, "Source Sans 3", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
+    }
+
+    #topicsHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(var(--glass-blur));
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    #topicsHeader h1 {
+      margin: 0;
+      color: var(--accent);
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    #topicsSubtitle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-base, 0.92rem);
+    }
+
+    .topics-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topics-meta {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.87rem);
+      white-space: nowrap;
+    }
+
+    .topics-ghost-btn,
+    .topics-add-btn {
+      font: inherit;
+      font-size: var(--text-base, 0.92rem);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+
+    .topics-ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+    }
+
+    .topics-ghost-btn:hover:not(:disabled) {
+      border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.08);
+      color: var(--accent);
+    }
+
+    #topicsContent {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #topicsContent > * {
+      width: 100%;
+      max-width: 980px;
+      margin-inline: auto;
+    }
+
+    .topics-quick-add {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+    }
+
+    .topics-quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .topics-quick-row > .topics-field {
+      flex: 1 1 200px;
+      min-width: 140px;
+    }
+
+    .topics-quick-row > .topics-quick-title {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+
+    .topics-field {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      border-radius: 10px;
+      background: var(--field-surface);
+      color: var(--text-main);
+      font: inherit;
+      font-size: max(16px, var(--text-base, 0.92rem));
+    }
+
+    .topics-field::placeholder { color: var(--text-muted); }
+    .topics-field:focus,
+    .topics-ghost-btn:focus-visible,
+    .topics-add-btn:focus-visible,
+    .topics-record-btn:focus-visible {
+      outline: 2px solid rgba(var(--accent-rgb), 0.45);
+      outline-offset: 1px;
+    }
+
+    .topics-field[type="date"] { color-scheme: dark; }
+    .topics-field option { background: var(--panel-bg); color: var(--text-main); }
+
+    .topics-add-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      background: linear-gradient(130deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0.11));
+      color: var(--text-main);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .topics-add-btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(130deg, rgba(var(--accent-rgb), 0.32), rgba(var(--accent-rgb), 0.18));
+    }
+
+    .topics-status {
+      min-height: 1.2em;
+      color: var(--accent);
+      font-size: var(--text-sm, 0.87rem);
+    }
+
+    .topics-status:empty { display: none; }
+    .topics-status.error { color: #ff8c8c; }
+
+    #topicsList {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topics-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .topics-group-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 2px 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.75rem);
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .topics-group-title .topics-group-count {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(var(--overlay-rgb), 0.07);
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.72rem);
+      letter-spacing: 0;
+    }
+
+    .topics-group-list {
+      overflow: hidden;
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+    }
+
+    .topic-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.06);
+    }
+
+    .topic-row:first-child { border-top: 0; }
+    .topic-row:hover { background: rgba(var(--overlay-rgb), 0.03); }
+
+    .topic-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .topic-title-static {
+      align-self: flex-start;
+      max-width: 100%;
+      color: var(--text-main);
+      font-size: var(--text-md, 1rem);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .topic-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+    }
+
+    .topic-row-actions {
+      flex: 0 0 auto;
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .topic-row-actions .topics-ghost-btn { padding: 6px 12px; font-size: var(--text-sm, 0.84rem); }
+
+    .topic-revision-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: flex-end;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .topic-revision-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1 1 160px;
+      min-width: 130px;
+    }
+
+    .topics-field-label {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      font-weight: 500;
+    }
+
+    .topic-revision-actions {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      flex: 0 0 auto;
+      padding-bottom: 2px;
+    }
+
+    .topics-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 48px 20px;
+      border: 1px dashed var(--glass-border);
+      border-radius: 16px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .topics-empty i {
+      color: rgba(var(--accent-rgb), 0.55);
+      font-size: 1.6rem;
+    }
+
+    .topics-empty p {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-md, 1rem);
+    }
+
+    .topics-empty span { font-size: var(--text-sm, 0.87rem); }
+
+    .topics-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 2px 0 8px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.78rem);
+      line-height: 1.5;
+    }
+
+    .topics-note i { margin-top: 2px; color: rgba(var(--accent-rgb), 0.6); }
+
+    @media (max-width: 600px) {
+      #topicsHeader { padding: 12px; }
+      #topicsContent { padding: 12px; }
+      .topics-quick-row > .topics-field { flex-basis: 100%; }
+      .topics-quick-row > .topics-add-btn { flex: 1; }
+      .topic-row { padding: 11px 12px; }
+    }
+  </style>
+
+  <header id="topicsHeader">
+    <div>
+      <h1><span class="tool-reference" title="Topics tool"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><code>Topics</code></span> Tool</h1>
+      <p id="topicsSubtitle">Broad areas you are revising, subject by subject.</p>
+    </div>
+    <div class="topics-head-actions">
+      <span id="topicsMeta" class="topics-meta"></span>
+    </div>
+  </header>
+
+  <div id="topicsContent">
+    <form id="topicsQuickAdd" class="topics-quick-add" autocomplete="off">
+      <div class="topics-quick-row">
+        <input id="topicsQuickTitle" class="topics-field topics-quick-title" type="text" maxlength="200" placeholder="Add a topic — e.g. Cell biology" aria-label="Topic title">
+        <select id="topicsQuickSubject" class="topics-field" aria-label="Subject"></select>
+        <button class="topics-add-btn topics-record-btn" type="submit" id="topicsAddBtn"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add topic</span></button>
+      </div>
+    </form>
+
+    <div id="topicsStatus" class="topics-status" role="status" aria-live="polite"></div>
+    <div id="topicsList" class="topics-list"></div>
+
+    <p class="topics-note">
+      <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+      <span>Revisions here are reported by you. They do not measure mastery or prove recall — just a calm record of when you revisited something.</span>
+    </p>
+  </div>
+</div>

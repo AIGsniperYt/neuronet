@@ -1,10 +1,11 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, migrateSubjectIdentity, compareSubjectRecords } from "./subjectModel.js";
 import { createLearnerProfileRecord } from "./learningEvidence.js";
+import { normalizeTopic, sortTopics } from "./tools/topicsModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 21;
+export const DB_VERSION = 22;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -624,6 +625,15 @@ export function initDB(nameOverride = null) {
         journalStore.createIndex("createdAt", "createdAt", { unique: false });
         journalStore.createIndex("updatedAt", "updatedAt", { unique: false });
         journalStore.createIndex("insight", "insight", { unique: false });
+      }
+      // Topics are local-only for now: deliberately absent from
+      // SYNC_COLLECTIONS / SYNC_DB_CHANGE_TYPES / queueSyncSnapshot until the
+      // backend allowlist is extended outside this repo.
+      if (!db.objectStoreNames.contains("topics")) {
+        const topicStore = db.createObjectStore("topics", { keyPath: "id" });
+        topicStore.createIndex("subjectId", "subjectId", { unique: false });
+        topicStore.createIndex("subject", "subject", { unique: false });
+        topicStore.createIndex("createdAt", "createdAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("activityEvents")) {
         const activityStore = db.createObjectStore("activityEvents", { keyPath: "id" });
@@ -2658,7 +2668,7 @@ export async function renameSubject(idOrKey, newNameOrOptions) {
   const nextKey = subjectKey(next.name, next.level); const other = await getSubjectByKey(nextKey);
   if (other && other.id !== record.id) { const error = new Error("A subject with this name and level already exists"); error.code = "SUBJECT_KEY_EXISTS"; throw error; }
   const now = Date.now(); const updated = { ...record, name: next.name, level: next.level, key: nextKey, updatedAt: now }; await addSubjects([updated]);
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, topics] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(), getAllTopics()]);
   await Promise.all([
     addNodes(nodes.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.subject, record.key))).map((r) => {
       const subjectNode = r.type === "subject";
@@ -2674,19 +2684,21 @@ export async function renameSubject(idOrKey, newNameOrOptions) {
     addQuotes(quotes.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.subject, record.key))).map((r) => ({ ...r, subjectId: record.id, subject: nextKey, meta: r.meta?.hierarchyPath ? { ...r.meta, hierarchyPath: [nextKey, ...r.meta.hierarchyPath.slice(1)] } : r.meta, updatedAt: now }))),
     addCues(cues.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.subject, record.key))).map((r) => ({ ...r, subjectId: record.id, subject: nextKey, updatedAt: now }))),
     addCards(cards.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.deck, record.key))).map((r) => ({ ...r, subjectId: record.id, deck: r.deck === record.key ? nextKey : r.deck, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === record.key ? nextKey : v), updatedAt: now }))),
-    addDecks(decks.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.subject, record.key))).map((r) => ({ ...r, subjectId: record.id, subject: nextKey, updatedAt: now })))
+    addDecks(decks.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.subject, record.key))).map((r) => ({ ...r, subjectId: record.id, subject: nextKey, updatedAt: now }))),
+    addTopics(topics.filter((r) => r.subjectId === record.id || (!r.subjectId && subjectKeyMatches(r.subject, record.key))).map((r) => ({ ...r, subjectId: record.id, subject: nextKey, updatedAt: now })))
   ]); return updated;
 }
 export async function setSubjectLevel(id, level) { const subject = await getSubject(id); return subject ? renameSubject(id, { name: subject.name, level }) : null; }
 export async function deleteSubject(idOrKey) {
   const subject = await resolveSubject(idOrKey); if (!subject) return null; const key = subject.key;
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, topics] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(), getAllTopics()]);
   await Promise.all([
     ...cards.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.deck, key))).map((r) => deleteCard(r.id)),
     ...decks.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteDeckRecord(r.id)),
     ...nodes.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteNode(r.id)),
     ...quotes.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteQuote(r.id)),
-    ...cues.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteCue(r.id))
+    ...cues.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteCue(r.id)),
+    ...topics.filter((r) => r.subjectId === subject.id || (!r.subjectId && subjectKeyMatches(r.subject, key))).map((r) => deleteTopic(r.id))
   ]);
   await new Promise((resolve, reject) => {
     const tx = mutationTransaction("subjects");
@@ -2703,7 +2715,7 @@ export async function deleteSubject(idOrKey) {
 }
 export async function mergeSubjects(sourceId, targetId) {
   const source = await resolveSubject(sourceId); const target = await resolveSubject(targetId); if (!source || !target || source.id === target.id) return target;
-  const [nodes, quotes, cues, cards, decks] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
+  const [nodes, quotes, cues, cards, decks, topics] = await Promise.all([getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(), getAllTopics()]);
   const sourceUnsorted = decks.find((d) => d.subjectId === source.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
   const targetUnsorted = decks.find((d) => d.subjectId === target.id && !d.parentId && d.name === UNSORTED_DECK_NAME);
   await Promise.all([
@@ -2720,7 +2732,8 @@ export async function mergeSubjects(sourceId, targetId) {
     addQuotes(quotes.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key, meta: r.meta?.hierarchyPath ? { ...r.meta, hierarchyPath: [target.key, ...r.meta.hierarchyPath.slice(1)] } : r.meta }))),
     addCues(cues.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key }))),
     addCards(cards.filter((r) => r.subjectId === source.id || (!r.subjectId && r.deck === source.key)).map((r) => ({ ...r, subjectId: target.id, deck: target.key, deckPath: (r.deckPath || []).map((v, i) => i === 0 && v === source.key ? target.key : v) }))),
-    addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key })))
+    addDecks(decks.filter((r) => r.subjectId === source.id || (!r.subjectId && r.subject === source.key)).map((r) => ({ ...r, subjectId: target.id, subject: target.key }))),
+    addTopics(topics.filter((r) => r.subjectId === source.id || (!r.subjectId && subjectKeyMatches(r.subject, source.key))).map((r) => ({ ...r, subjectId: target.id, subject: target.key })))
   ]);
   // Both subjects usually have a root "Unsorted" deck. After the move they
   // would appear as two identical roots in Memory, so fold the source one into
@@ -2747,11 +2760,15 @@ export async function mergeSubjects(sourceId, targetId) {
   const node = (await getAllNodes()).find((r) => r.id === `subject-${source.id}`); if (node) await deleteNode(node.id); return target;
 }
 export async function ensureSubjectIdentity() {
-  const [subjects, nodes, quotes, cues, cards, decks] = await Promise.all([getAllSubjects(), getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks()]);
-  const migrated = migrateSubjectIdentity({ nodes, quotes, cues, cards, decks }); const byKey = new Map(subjects.map((s) => [s.key.toLocaleLowerCase(), s]));
+  const [subjects, nodes, quotes, cues, cards, decks, topics] = await Promise.all([getAllSubjects(), getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(), getAllTopics()]);
+  const migrated = migrateSubjectIdentity({ nodes, quotes, cues, cards, decks, topics }); const byKey = new Map(subjects.map((s) => [s.key.toLocaleLowerCase(), s]));
   for (const candidate of migrated.subjects) if (!byKey.has(candidate.key.toLocaleLowerCase())) { const s = { ...candidate, id: `subj_${crypto.randomUUID()}`, createdAt: Date.now(), updatedAt: Date.now() }; await addSubjects([s]); byKey.set(s.key.toLocaleLowerCase(), s); }
   const idByKey = new Map([...byKey.values()].map((s) => [s.key.toLocaleLowerCase(), s.id]));
   for (const [store, rows, owner] of [["nodes", nodes, "subject"], ["quotes", quotes, "subject"], ["cues", cues, "subject"], ["cards", cards, "deck"], ["decks", decks, "subject"]]) { const changed = rows.map((r) => { const k = String(r[owner] || r.meta?.hierarchyPath?.[0] || r.deckPath?.[0] || "").trim(); const id = r.subjectId || idByKey.get(k.toLocaleLowerCase()); return id && id !== r.subjectId ? { ...r, subjectId: id } : null; }).filter(Boolean); if (changed.length) await writeRows(store, changed); }
+  // Topics backfill the same way, but through addTopics so records are
+  // normalized (and no sync operation is queued for the local-only store).
+  const changedTopics = topics.map((r) => { const k = String(r.subject || "").trim(); const id = r.subjectId || idByKey.get(k.toLocaleLowerCase()); return id && id !== r.subjectId ? { ...r, subjectId: id } : null; }).filter(Boolean);
+  if (changedTopics.length) await addTopics(changedTopics);
 
   // Subject rows are the source of truth for display name and level; subject
   // nodes are the compatibility projection other tools index. Keep them synced
@@ -3725,6 +3742,114 @@ export function clearJournals() {
   });
 }
 
+
+// ========== TOPICS ==========
+// Canonical curricular areas, optionally tied to a Subject. Revisions are
+// manual student-reported events (see topicsModel). Topics are local-only in
+// this slice: writes use a plain transaction and never queue sync outbox
+// operations, and `topics` is intentionally not a sync collection.
+
+function topicStoreExists() {
+  return db && db.objectStoreNames.contains("topics");
+}
+
+export function addTopic(topic) {
+  return new Promise((resolve, reject) => {
+    const record = normalizeTopic(topic || {});
+    if (!record.title) {
+      reject(new Error("Topic title is required"));
+      return;
+    }
+    if (!db || !topicStoreExists()) {
+      reject(new Error("Topics store not available"));
+      return;
+    }
+    const tx = db.transaction("topics", "readwrite");
+    tx.objectStore("topics").put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-topic", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function addTopics(topics) {
+  return new Promise((resolve, reject) => {
+    if (!db || !topicStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const records = (topics || [])
+      .map((topic) => normalizeTopic(topic || {}))
+      .filter((record) => record.title);
+    if (records.length === 0) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("topics", "readwrite");
+    const store = tx.objectStore("topics");
+    for (const record of records) store.put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-topic", ids: records.map((record) => record.id) });
+      resolve(records);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function getAllTopics() {
+  return new Promise((resolve, reject) => {
+    if (!db || !topicStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("topics", "readonly");
+    const req = tx.objectStore("topics").getAll();
+    req.onsuccess = () => {
+      const topics = (req.result || []).map((record) => normalizeTopic(record || {}));
+      resolve(sortTopics(topics.filter((record) => record.title)));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function deleteTopic(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !topicStoreExists()) {
+      resolve(id);
+      return;
+    }
+    const tx = db.transaction("topics", "readwrite");
+    tx.objectStore("topics").delete(id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete-topic", ids: [id] });
+      resolve(id);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function clearTopics() {
+  return new Promise((resolve, reject) => {
+    if (!db || !topicStoreExists()) {
+      resolve();
+      return;
+    }
+    const tx = db.transaction("topics", "readwrite");
+    tx.objectStore("topics").clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "topics" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
 
 // ========== LOCAL ACTIVITY EVENTS ==========
 
