@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 12,
+  "schemaVersion": 14,
   "exportedAt": "2026-11-17T17:01:08.835Z",
   "nodes": [
     {
@@ -4525,9 +4525,22 @@
       "completedAt": null,
       "source": "local",
       "createdAt": 1794601749793,
-      "updatedAt": 1794601749793
+      "updatedAt": 1794601749793,
+      "importance": "",
+      "effortLevel": "",
+      "estimateMinutes": 0,
+      "fixedStartDate": "",
+      "fixedStartTime": "",
+      "fixedEndDate": "",
+      "fixedEndTime": "",
+      "links": [],
+      "subtasks": [],
+      "timeEntries": []
     }
   ],
   "commitments": [],
-  "journals": []
+  "journals": [],
+  "learnerProfiles": [],
+  "learningEvidence": [],
+  "topics": []
 }
