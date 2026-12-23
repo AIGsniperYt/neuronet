@@ -119,6 +119,24 @@
       width: 100%;
     }
 
+    .tasks-edit-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(var(--accent-rgb), 0.08);
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+    }
+    .tasks-edit-banner[hidden] { display: none !important; }
+    .tasks-quick-add.is-editing {
+      border-color: rgba(var(--accent-rgb), 0.28);
+      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08);
+    }
+
     .tasks-quick-row {
       display: flex;
       flex-wrap: wrap;
@@ -213,14 +231,18 @@
       pointer-events: none;
     }
 
-    .tasks-estimate-suggestion {
+    .task-estimate-hint {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 6px;
+      gap: 6px;
+      margin: 6px 0 0;
       color: var(--text-muted);
       font-size: var(--text-xs, 0.75rem);
       line-height: 1.4;
+    }
+    .task-estimate-hint i {
+      font-size: 0.7rem;
+      opacity: 0.75;
     }
     .tasks-link-btn {
       border: 0;
@@ -1057,6 +1079,10 @@
     }
 
     .commitment-card.paused { opacity: 0.7; }
+    .commitment-card.editing {
+      border-color: rgba(var(--accent-rgb), 0.28);
+      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08);
+    }
 
     .commitment-card-main {
       flex: 1;
@@ -1151,6 +1177,10 @@
 
   <div id="tasksContent">
     <form id="tasksQuickAdd" class="tasks-quick-add" autocomplete="off">
+      <div id="tasksQuickEditBanner" class="tasks-edit-banner" hidden>
+        <span id="tasksQuickEditLabel">Editing repeat</span>
+        <button type="button" id="tasksQuickCancelEdit" class="tasks-link-btn">Cancel</button>
+      </div>
       <input id="tasksQuickTitle" class="tasks-field tasks-quick-title" type="text" maxlength="200" placeholder="Add a task — e.g. Finish Macbeth essay" aria-label="Task title">
 
       <div class="tasks-quick-row tasks-quick-row-secondary">
@@ -1164,7 +1194,8 @@
           <button type="button" id="tasksQuickMoreToggle" class="tasks-ghost-btn tasks-more-toggle" aria-pressed="false" aria-expanded="false" aria-controls="tasksQuickMore">
             <i class="fa-solid fa-chevron-down" aria-hidden="true"></i> <span>More options</span>
           </button>
-          <button class="tasks-add-btn" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span id="tasksQuickSubmitLabel">Add task</span></button>
+          <button type="button" id="tasksQuickCancelEditBtn" class="tasks-ghost-btn" hidden>Cancel</button>
+          <button class="tasks-add-btn" type="submit" id="tasksQuickSubmitBtn"><i class="fa-solid fa-plus" aria-hidden="true" id="tasksQuickSubmitIcon"></i> <span id="tasksQuickSubmitLabel">Add task</span></button>
         </div>
       </div>
 

@@ -26,6 +26,7 @@ import {
   formatTrackedMinutes,
   addTimeEntry,
   suggestedEstimateMinutes,
+  estimateSuggestionForRecord,
   formatEstimateSuggestion,
   normalizeLinks,
   normalizeLinkUrl,
@@ -260,8 +261,15 @@ eq("suggestion caps to recent 10 by default", suggestedEstimateMinutes([10,10,10
 eq("suggestion respects maxSamples", suggestedEstimateMinutes([{minutes:10},{minutes:20},{minutes:30}], { maxSamples: 2 }), { minutes: 25, count: 2 });
 eq("suggestion ignores invalid in mix", suggestedEstimateMinutes([{minutes:20},{minutes:null},{minutes:40},{minutes:0}]), { minutes: 30, count: 2 });
 eq("suggestion format empty", formatEstimateSuggestion({minutes:0,count:0}), "");
-eq("suggestion format singular", formatEstimateSuggestion({minutes:25,count:1}), "Tracked average: 25 min (1 session)");
-eq("suggestion format plural", formatEstimateSuggestion({minutes:30,count:3}), "Tracked average: 30 min (3 sessions)");
+eq("suggestion format singular", formatEstimateSuggestion({minutes:25,count:1}), "Usually about 25 min (1 session)");
+eq("suggestion format plural", formatEstimateSuggestion({minutes:30,count:3}), "Usually about 30 min (3 sessions)");
+eq("record suggestion empty without history", estimateSuggestionForRecord({ estimateMinutes: 0, timeEntries: [] }), { minutes: 0, count: 0 });
+eq("record suggestion requires two sessions", estimateSuggestionForRecord({ timeEntries: [{minutes:25}] }), { minutes: 0, count: 0 });
+eq("record suggestion appears after two sessions", estimateSuggestionForRecord({ timeEntries: [{minutes:20},{minutes:40}] }), { minutes: 30, count: 2 });
+eq("record suggestion hidden when user set estimate", estimateSuggestionForRecord({ estimateMinutes: 15, timeEntries: [{minutes:20},{minutes:40}] }), { minutes: 0, count: 0 });
+eq("record suggestion ignores invalid entries for threshold", estimateSuggestionForRecord({ timeEntries: [{minutes:30},{minutes:0},{minutes:null},{minutes:50}] }), { minutes: 40, count: 2 });
+eq("record suggestion respects recent sample cap", estimateSuggestionForRecord({ timeEntries: [10,10,40,40].map((minutes)=>({minutes})), }, { maxSamples: 2 }), { minutes: 40, count: 2 });
+eq("record suggestion respects minSessions", estimateSuggestionForRecord({ timeEntries: [{minutes:30}] }, { minSessions: 1 }), { minutes: 30, count: 1 });
 
 return { passed, failed };
 }

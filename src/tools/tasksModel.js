@@ -280,6 +280,8 @@ export function formatTrackedMinutes(value) {
   return rest ? `${hours}h ${rest}m tracked` : `${hours}h tracked`;
 }
 
+export const DEFAULT_ESTIMATE_SUGGESTION_SESSIONS = 2;
+
 export function suggestedEstimateMinutes(entries = [], { maxSamples = 10 } = {}) {
   const valid = (Array.isArray(entries) ? entries : [])
     .map((item) => Math.max(0, Math.floor(Number(item?.minutes) || 0)))
@@ -291,12 +293,24 @@ export function suggestedEstimateMinutes(entries = [], { maxSamples = 10 } = {})
   return { minutes: Math.max(1, Math.round(avg)), count: sample.length };
 }
 
+// Only surface a learned estimate when the user did not set one themselves.
+// A single session is too noisy to call a usual amount, so wait for a couple.
+export function estimateSuggestionForRecord(record = {}, {
+  maxSamples = 10,
+  minSessions = DEFAULT_ESTIMATE_SUGGESTION_SESSIONS
+} = {}) {
+  if (normalizeEstimateMinutes(record?.estimateMinutes) > 0) return { minutes: 0, count: 0 };
+  const summary = suggestedEstimateMinutes(record?.timeEntries, { maxSamples });
+  const minimum = Math.max(1, Math.floor(Number(minSessions) || DEFAULT_ESTIMATE_SUGGESTION_SESSIONS));
+  return summary.count >= minimum ? summary : { minutes: 0, count: 0 };
+}
+
 export function formatEstimateSuggestion(summary = {}) {
   const minutes = Math.max(0, Math.floor(Number(summary?.minutes) || 0));
   const count = Math.max(0, Math.floor(Number(summary?.count) || 0));
   if (!minutes || !count) return "";
   const label = count === 1 ? "1 session" : `${count} sessions`;
-  return `Tracked average: ${minutes} min (${label})`;
+  return `Usually about ${minutes} min (${label})`;
 }
 
 export function addTimeEntry(entries = [], entry = {}, createId = () => "", fallbackDateKey = "") {
