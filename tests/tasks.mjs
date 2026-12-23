@@ -25,6 +25,8 @@ import {
   totalTrackedMinutes,
   formatTrackedMinutes,
   addTimeEntry,
+  suggestedEstimateMinutes,
+  formatEstimateSuggestion,
   normalizeLinks,
   normalizeLinkUrl,
   normalizeNotes,
@@ -247,6 +249,19 @@ eq("addTimeEntry appends", added.length, 3);
 eq("addTimeEntry preserves total", totalTrackedMinutes(added), 55);
 const dup = addTimeEntry(added, { id: "c", minutes: 10, dateKey: "2026-12-23" }, () => "x");
 eq("addTimeEntry avoids duplicate id", dup.length, 3);
+
+// ---- Estimate suggestion ---------------------------------------------------
+eq("suggestion empty", suggestedEstimateMinutes([]), { minutes: 0, count: 0 });
+eq("suggestion invalid entries ignored", suggestedEstimateMinutes([{minutes:0},{minutes:-1},{minutes:"x"},null]), { minutes: 0, count: 0 });
+eq("suggestion single entry", suggestedEstimateMinutes([{minutes:25}]), { minutes: 25, count: 1 });
+eq("suggestion averages recent entries", suggestedEstimateMinutes([{minutes:20},{minutes:30},{minutes:40}]), { minutes: 30, count: 3 });
+eq("suggestion rounds half up", suggestedEstimateMinutes([{minutes:20},{minutes:25}]), { minutes: 23, count: 2 }); // avg 22.5 -> 23 (Math.round)
+eq("suggestion caps to recent 10 by default", suggestedEstimateMinutes([10,10,10,30,30,30,30,30,30,30,30,30,30].map((minutes)=>({minutes}))), { minutes: 30, count: 10 });
+eq("suggestion respects maxSamples", suggestedEstimateMinutes([{minutes:10},{minutes:20},{minutes:30}], { maxSamples: 2 }), { minutes: 25, count: 2 });
+eq("suggestion ignores invalid in mix", suggestedEstimateMinutes([{minutes:20},{minutes:null},{minutes:40},{minutes:0}]), { minutes: 30, count: 2 });
+eq("suggestion format empty", formatEstimateSuggestion({minutes:0,count:0}), "");
+eq("suggestion format singular", formatEstimateSuggestion({minutes:25,count:1}), "Tracked average: 25 min (1 session)");
+eq("suggestion format plural", formatEstimateSuggestion({minutes:30,count:3}), "Tracked average: 30 min (3 sessions)");
 
 return { passed, failed };
 }

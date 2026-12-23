@@ -280,6 +280,25 @@ export function formatTrackedMinutes(value) {
   return rest ? `${hours}h ${rest}m tracked` : `${hours}h tracked`;
 }
 
+export function suggestedEstimateMinutes(entries = [], { maxSamples = 10 } = {}) {
+  const valid = (Array.isArray(entries) ? entries : [])
+    .map((item) => Math.max(0, Math.floor(Number(item?.minutes) || 0)))
+    .filter((m) => m >= 1);
+  if (!valid.length) return { minutes: 0, count: 0 };
+  const cap = Math.max(1, Math.floor(Number(maxSamples) || 10));
+  const sample = valid.slice(-cap);
+  const avg = sample.reduce((sum, m) => sum + m, 0) / sample.length;
+  return { minutes: Math.max(1, Math.round(avg)), count: sample.length };
+}
+
+export function formatEstimateSuggestion(summary = {}) {
+  const minutes = Math.max(0, Math.floor(Number(summary?.minutes) || 0));
+  const count = Math.max(0, Math.floor(Number(summary?.count) || 0));
+  if (!minutes || !count) return "";
+  const label = count === 1 ? "1 session" : `${count} sessions`;
+  return `Tracked average: ${minutes} min (${label})`;
+}
+
 export function addTimeEntry(entries = [], entry = {}, createId = () => "", fallbackDateKey = "") {
   const normalized = normalizeTimeEntry(entry, createId, fallbackDateKey);
   const base = normalizeTimeEntries(entries, createId, fallbackDateKey);

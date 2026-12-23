@@ -25,6 +25,8 @@ import {
   toggleSubtaskInList,
   totalTrackedMinutes,
   formatTrackedMinutes,
+  suggestedEstimateMinutes,
+  formatEstimateSuggestion,
   taskBucket,
   toDateKey
 } from "./tasksModel.js";
@@ -529,6 +531,9 @@ export async function initTasksTool(deps, context = {}) {
       const effortLevel = normalizeEffortLevel(task.effortLevel);
       const estimateMinutes = normalizeEstimateMinutes(task.estimateMinutes);
       const fixedSlot = normalizeTaskFixedSlot(task);
+      const estimateSuggestion = suggestedEstimateMinutes(task.timeEntries);
+      const estimateSuggestionText = formatEstimateSuggestion(estimateSuggestion);
+      const showUseEstimateSuggestion = estimateSuggestion.minutes > 0 && estimateSuggestion.minutes !== estimateMinutes;
       return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
         <form class="task-edit-form" data-task-id="${escapeHtml(task.id)}">
           <input class="tasks-field task-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(task.title)}" aria-label="Task title">
@@ -561,6 +566,10 @@ export async function initTasksTool(deps, context = {}) {
                 <input class="tasks-field" name="estimateMinutes" type="number" min="1" step="1" inputmode="numeric" placeholder="Minutes" value="${estimateMinutes || ""}" aria-label="Estimated duration in minutes">
                 <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
               </div>
+              ${estimateSuggestionText ? `<div class="tasks-estimate-suggestion">
+                <span>${escapeHtml(estimateSuggestionText)}</span>
+                ${showUseEstimateSuggestion ? `<button type="button" class="tasks-link-btn" data-action="use-estimate-suggestion" data-suggest-minutes="${estimateSuggestion.minutes}">Use ${estimateSuggestion.minutes} min</button>` : ""}
+              </div>` : ""}
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
               <span class="tasks-more-label">Subject</span>
@@ -747,6 +756,9 @@ export async function initTasksTool(deps, context = {}) {
     const estimateMinutes = normalizeEstimateMinutes(commitment.estimateMinutes);
     const fixedStartTime = String(recurrence.startTime || "");
     const fixedEndTime = String(recurrence.endTime || "");
+    const estimateSuggestion = suggestedEstimateMinutes(commitment.timeEntries);
+    const estimateSuggestionText = formatEstimateSuggestion(estimateSuggestion);
+    const showUseEstimateSuggestion = estimateSuggestion.minutes > 0 && estimateSuggestion.minutes !== estimateMinutes;
     return `<article class="commitment-card" data-commitment-id="${escapeHtml(commitment.id)}">
       <form class="task-edit-form task-edit-form-commitment commitment-edit-form" data-commitment-id="${escapeHtml(commitment.id)}">
         <input class="tasks-field task-edit-title commitment-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(commitment.title)}" aria-label="Commitment title">
@@ -789,6 +801,10 @@ export async function initTasksTool(deps, context = {}) {
               <input class="tasks-field" name="estimateMinutes" type="number" min="1" step="1" inputmode="numeric" placeholder="Minutes" value="${estimateMinutes || ""}" aria-label="Estimated duration in minutes">
               <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
             </div>
+            ${estimateSuggestionText ? `<div class="tasks-estimate-suggestion">
+              <span>${escapeHtml(estimateSuggestionText)}</span>
+              ${showUseEstimateSuggestion ? `<button type="button" class="tasks-link-btn" data-action="use-estimate-suggestion" data-suggest-minutes="${estimateSuggestion.minutes}">Use ${estimateSuggestion.minutes} min</button>` : ""}
+            </div>` : ""}
           </label>
           <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
             <span class="tasks-more-label">Fixed start</span>
@@ -1437,6 +1453,12 @@ export async function initTasksTool(deps, context = {}) {
     }
     const actionEl = event.target.closest("[data-action]");
     if (!actionEl) return;
+    if (actionEl.dataset.action === "use-estimate-suggestion") {
+      const form = actionEl.closest("form");
+      const input = form?.querySelector('input[name="estimateMinutes"]');
+      if (input) input.value = String(Math.max(1, Math.floor(Number(actionEl.dataset.suggestMinutes) || 0)) || "");
+      return;
+    }
 
     const commitmentRow = actionEl.closest("[data-commitment-id]");
     if (commitmentRow) {
@@ -1534,6 +1556,12 @@ export async function initTasksTool(deps, context = {}) {
     }
     const actionEl = event.target.closest("[data-action]");
     if (!actionEl) return;
+    if (actionEl.dataset.action === "use-estimate-suggestion") {
+      const form = actionEl.closest("form");
+      const input = form?.querySelector('input[name="estimateMinutes"]');
+      if (input) input.value = String(Math.max(1, Math.floor(Number(actionEl.dataset.suggestMinutes) || 0)) || "");
+      return;
+    }
     const card = actionEl.closest("[data-commitment-id]");
     if (!card) return;
     handleCommitmentAction(actionEl.dataset.action, card.dataset.commitmentId);
