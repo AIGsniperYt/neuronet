@@ -5,7 +5,7 @@ import { normalizeTopic, sortTopics } from "./tools/topicsModel.js";
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 22;
+export const DB_VERSION = 23;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {

@@ -327,8 +327,9 @@ export async function initTopicsTool(deps, context = {}) {
       render();
       setStatus("Topic added.");
       el.quickTitle?.focus();
-    } catch {
-      setStatus("Could not add the topic.", true);
+    } catch (error) {
+      console.error("[Topics] Could not add topic:", error);
+      setStatus("Could not add the topic. Try again, or reload the page if it keeps happening.", true);
     }
   }
 
@@ -373,8 +374,9 @@ export async function initTopicsTool(deps, context = {}) {
       state.activeForm = null;
       render();
       setStatus("Revision recorded.");
-    } catch {
-      setStatus("Could not record the revision.", true);
+    } catch (error) {
+      console.error("[Topics] Could not record revision:", error);
+      setStatus("Could not record the revision. Try again, or reload the page if it keeps happening.", true);
     }
   }
 
@@ -407,8 +409,9 @@ export async function initTopicsTool(deps, context = {}) {
       render();
       setStatus("Topic updated.");
       focusRowAction(topicId, "edit-topic");
-    } catch {
-      setStatus("Could not update the topic.", true);
+    } catch (error) {
+      console.error("[Topics] Could not update topic:", error);
+      setStatus("Could not update the topic. Try again, or reload the page if it keeps happening.", true);
     }
   }
 
@@ -421,8 +424,9 @@ export async function initTopicsTool(deps, context = {}) {
       state.activeForm = null;
       render();
       setStatus("Topic archived.");
-    } catch {
-      setStatus("Could not archive the topic.", true);
+    } catch (error) {
+      console.error("[Topics] Could not archive topic:", error);
+      setStatus("Could not archive the topic. Try again, or reload the page if it keeps happening.", true);
     }
   }
 
@@ -437,8 +441,9 @@ export async function initTopicsTool(deps, context = {}) {
       setStatus("Topic restored.");
       const row = el.list?.querySelector(`[data-topic-id="${CSS.escape(topicId)}"]`);
       if (row) focusRowAction(topicId, "edit-topic");
-    } catch {
-      setStatus("Could not restore the topic.", true);
+    } catch (error) {
+      console.error("[Topics] Could not restore topic:", error);
+      setStatus("Could not restore the topic. Try again, or reload the page if it keeps happening.", true);
     }
   }
 
@@ -457,8 +462,9 @@ export async function initTopicsTool(deps, context = {}) {
       state.activeForm = null;
       render();
       setStatus("Topic deleted.");
-    } catch {
-      setStatus("Could not delete the topic.", true);
+    } catch (error) {
+      console.error("[Topics] Could not delete topic:", error);
+      setStatus("Could not delete the topic. Try again, or reload the page if it keeps happening.", true);
     }
   }
 
