@@ -135,24 +135,6 @@
       min-width: 140px;
     }
 
-    .topics-toolbar-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 2px 4px;
-      color: var(--text-muted);
-      font-size: var(--text-sm, 0.87rem);
-      cursor: pointer;
-      user-select: none;
-      white-space: nowrap;
-    }
-
-    .topics-toolbar-toggle input {
-      width: 16px;
-      height: 16px;
-      margin: 0;
-      accent-color: var(--accent);
-    }
 
     .topics-field {
       width: 100%;
@@ -255,7 +237,6 @@
 
     .topic-row:first-child { border-top: 0; }
     .topic-row:hover { background: rgba(var(--overlay-rgb), 0.03); }
-    .topic-row.is-archived .topic-title-static { color: var(--text-muted); }
 
     .topic-body {
       flex: 1;
@@ -279,18 +260,6 @@
       font-size: var(--text-md, 1rem);
       line-height: 1.35;
       overflow-wrap: anywhere;
-    }
-
-    .topic-archived-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(var(--overlay-rgb), 0.08);
-      color: var(--text-muted);
-      font-size: var(--text-xs, 0.72rem);
-      font-weight: 600;
-      letter-spacing: 0.02em;
     }
 
     .topic-meta {
@@ -414,7 +383,6 @@
     }
 
     .topic-history-date { color: var(--text-main); min-width: 92px; }
-    .topic-history-source { color: var(--text-muted); }
 
     .topics-empty {
       display: flex;
@@ -498,10 +466,6 @@
         <select id="topicsSubjectFilter" class="topics-field" aria-label="Filter by subject">
           <option value="all">All subjects</option>
         </select>
-      </label>
-      <label class="topics-toolbar-toggle">
-        <input id="topicsShowArchived" type="checkbox">
-        <span>Show archived</span>
       </label>
     </div>
 

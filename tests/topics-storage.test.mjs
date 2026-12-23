@@ -43,12 +43,13 @@ test("topics are canonical local records with manual revision history and no syn
     title: "  Cell   biology ",
     subject: "Biology",
     subjectId: "subj_biology",
-    revisions: [{ id: "r1", dateKey: "2026-11-09", recordedAt: 1000, source: "external" }]
+    revisions: [{ id: "r1", dateKey: "2026-11-09", recordedAt: 1000 }]
   });
   assert.equal(created.type, "topic");
   assert.equal(created.title, "Cell biology");
   assert.equal(created.revisions.length, 1);
-  assert.equal(created.revisions[0].source, "external");
+  assert.equal(created.revisions[0].dateKey, "2026-11-09");
+  assert.equal("source" in created.revisions[0], false);
   await assert.rejects(db.addTopic({ title: "   " }), /title/i);
 
   const updated = await db.addTopic({
@@ -56,7 +57,7 @@ test("topics are canonical local records with manual revision history and no syn
     title: "Cell division",
     revisions: [
       ...created.revisions,
-      { id: "r2", dateKey: "2026-11-10", recordedAt: 2000, source: "self" }
+      { id: "r2", dateKey: "2026-11-10", recordedAt: 2000 }
     ]
   });
   assert.equal(updated.id, created.id);
@@ -66,7 +67,8 @@ test("topics are canonical local records with manual revision history and no syn
   const loaded = await db.getAllTopics();
   assert.equal(loaded.length, 1);
   assert.equal(loaded[0].title, "Cell division");
-  assert.equal(loaded[0].revisions[0].source, "external");
+  assert.equal(loaded[0].revisions[0].dateKey, "2026-11-09");
+  assert.equal("source" in loaded[0].revisions[0], false);
 
   const outbox = await db.getSyncOutbox(100);
   assert.equal(outbox.some((operation) => operation.collection === "topics"), false);
@@ -119,7 +121,7 @@ test("subject rename, merge and delete keep topic links and history intact", asy
   assert.deepEqual(await db.getAllTopics(), []);
 });
 
-test("editing, archiving, restoring and deleting a topic preserves local-only history semantics", async () => {
+test("editing and deleting a topic preserves local-only history semantics", async () => {
   await db.initDB();
   await clearWorkspace();
 
@@ -130,8 +132,8 @@ test("editing, archiving, restoring and deleting a topic preserves local-only hi
     subject: biology.key,
     subjectId: biology.id,
     revisions: [
-      { id: "r1", dateKey: "2026-11-09", recordedAt: 1000, source: "external" },
-      { id: "r2", dateKey: "2026-11-10", recordedAt: 2000, source: "self" }
+      { id: "r1", dateKey: "2026-11-09", recordedAt: 1000 },
+      { id: "r2", dateKey: "2026-11-10", recordedAt: 2000 }
     ]
   });
   const untouched = await db.addTopic({ title: "Keep me", subject: maths.key, subjectId: maths.id });
@@ -149,17 +151,6 @@ test("editing, archiving, restoring and deleting a topic preserves local-only hi
   assert.equal(edited.subjectId, maths.id);
   assert.equal(edited.createdAt, created.createdAt);
   assert.deepEqual(edited.revisions.map((r) => r.id), ["r1", "r2"]);
-  assert.equal(edited.archivedAt, null);
-
-  const archivedAt = Date.now();
-  const archived = await db.addTopic({ ...edited, archivedAt, updatedAt: Date.now() });
-  assert.equal(archived.archivedAt, archivedAt);
-  assert.deepEqual(archived.revisions.map((r) => r.id), ["r1", "r2"]);
-
-  const restored = await db.addTopic({ ...archived, archivedAt: null, updatedAt: Date.now() });
-  assert.equal(restored.archivedAt, null);
-  assert.deepEqual(restored.revisions.map((r) => r.id), ["r1", "r2"]);
-  assert.equal(restored.createdAt, created.createdAt);
 
   await db.deleteTopic(created.id);
   const remaining = await db.getAllTopics();

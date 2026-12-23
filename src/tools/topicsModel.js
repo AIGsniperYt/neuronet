@@ -43,19 +43,11 @@ export function normalizeTopicTitle(value) {
   return text.length > MAX_TOPIC_TITLE_LENGTH ? text.slice(0, MAX_TOPIC_TITLE_LENGTH) : text;
 }
 
-/** Unknown/missing sources are self study — external must be explicit. */
-export function normalizeRevisionSource(value) {
-  return String(value ?? "").trim().toLowerCase() === "external" ? "external" : "self";
-}
-
-export function revisionSourceLabel(value) {
-  return normalizeRevisionSource(value) === "external" ? "External revision" : "Self study";
-}
-
 /**
  * Normalize one revision, or return null if it has no usable date. A missing
  * or invalid dateKey is derived from recordedAt when possible; ids are
- * preserved and only generated when absent.
+ * preserved and only generated when absent. Source is intentionally not stored
+ * (revisions are manual/external to in-app study).
  */
 export function normalizeRevision(value = {}, { now = Date.now(), createId = () => makeId("rev") } = {}) {
   if (!value || typeof value !== "object") return null;
@@ -69,8 +61,7 @@ export function normalizeRevision(value = {}, { now = Date.now(), createId = () 
   return {
     id,
     dateKey,
-    recordedAt: recordedAt ?? (Number(now) || Date.now()),
-    source: normalizeRevisionSource(value.source)
+    recordedAt: recordedAt ?? (Number(now) || Date.now())
   };
 }
 
@@ -98,10 +89,6 @@ export function normalizeTopic(topic = {}, { now = Date.now(), createId = () => 
   const updatedAt = Number.isFinite(updatedRaw) && updatedRaw > 0
     ? Math.max(Math.round(updatedRaw), createdAt)
     : createdAt;
-  const archivedRaw = Number(record.archivedAt);
-  const archivedAt = record.archivedAt === null || record.archivedAt === undefined
-    ? null
-    : (Number.isFinite(archivedRaw) && archivedRaw > 0 ? Math.round(archivedRaw) : null);
   const idRaw = String(record.id ?? "").trim();
   return {
     id: idRaw || String(createId() || "").trim() || makeId("topic"),
@@ -109,7 +96,6 @@ export function normalizeTopic(topic = {}, { now = Date.now(), createId = () => 
     title: normalizeTopicTitle(record.title),
     subject: collapseWhitespace(record.subject),
     subjectId: String(record.subjectId ?? "").trim(),
-    archivedAt,
     revisions: normalizeRevisions(record.revisions, { now: fallbackNow }),
     createdAt,
     updatedAt
@@ -194,10 +180,6 @@ export function formatLatestRevisionLabel(topic, todayKey = toDateKey()) {
   return label === "Never revised" ? label : `Last revised ${label}`;
 }
 
-export function isArchivedTopic(topic) {
-  const archived = Number(topic?.archivedAt);
-  return Number.isFinite(archived) && archived > 0;
-}
 
 /** Alphabetical by title, then creation time, then id — a stable total order. */
 export function compareTopics(a, b) {
@@ -210,15 +192,8 @@ export function sortTopics(topics = []) {
   return [...(topics || [])].sort(compareTopics);
 }
 
-/**
- * Archive-aware visible filtering. Archived topics are hidden unless
- * `includeArchived` is set. `subject: undefined/null` means all subjects;
- * any string (including "" for unassigned) filters to that subject key.
- * `subjectId` can be used for canonical subject identity matching.
- */
-export function filterTopics(topics = [], { subject, subjectId, includeArchived = false } = {}) {
+export function filterTopics(topics = [], { subject, subjectId } = {}) {
   return (topics || []).filter((topic) => {
-    if (!includeArchived && isArchivedTopic(topic)) return false;
     if (subject !== undefined && subject !== null && String(topic?.subject || "") !== String(subject)) return false;
     if (subjectId !== undefined && subjectId !== null && String(topic?.subjectId ?? "") !== String(subjectId)) return false;
     return true;
@@ -284,13 +259,13 @@ export function topicSubjectLabel(topic, subjects = []) {
   return key || "No subject";
 }
 
-/** Active (non-archived) topics belonging to a subject. Identity-safe: matches
- *  by subjectId when available, falls back to subject key match. */
+/** Active topics belonging to a subject. Identity-safe: matches by subjectId
+ *  when available, falls back to subject key match. */
 export function activeTopicsForSubject(topics = [], { subjectId = "", subjectKey = "" } = {}) {
   const sid = String(subjectId || "").trim();
   const skey = collapseWhitespace(subjectKey);
   return sortTopics((topics || []).filter((topic) => {
-    if (!topic || Number(topic.archivedAt) > 0) return false;
+    if (!topic) return false;
     const topicSid = String(topic.subjectId || "").trim();
     if (sid && topicSid) return topicSid === sid;
     if (sid && !topicSid && skey) return subjectKeyMatches(topic.subject, skey);
@@ -299,12 +274,12 @@ export function activeTopicsForSubject(topics = [], { subjectId = "", subjectKey
   }));
 }
 
-/** Resolve a topic link to its display title. Returns "" for missing/archived/blank. */
+/** Resolve a topic link to its display title. Returns "" for missing/blank. */
 export function resolveLinkedTopicTitle(topics = [], topicId = "") {
   const id = String(topicId || "").trim();
   if (!id) return "";
   const topic = (topics || []).find((item) => String(item?.id || "").trim() === id);
-  if (!topic || Number(topic.archivedAt) > 0) return "";
+  if (!topic) return "";
   return normalizeTopicTitle(topic.title) || "";
 }
 
@@ -337,11 +312,11 @@ function compareRecentRevisionTopics(a, b) {
  * Topics whose subject key no longer matches a canonical subject fall back to
  * that key as their group label, ordered after canonical groups.
  */
-export function groupTopicsBySubject(topics = [], subjects = [], { includeArchived = false } = {}) {
+export function groupTopicsBySubject(topics = [], subjects = []) {
   const canonical = [...(subjects || [])].sort(compareSubjectRecords);
   const bySubjectId = new Map(canonical.map((record) => [String(record.id || ""), record]));
   const byKey = new Map(canonical.map((record) => [String(record.key || "").toLocaleLowerCase(), record]));
-  const visible = filterTopics(topics, { includeArchived });
+  const visible = filterTopics(topics);
   const buckets = new Map();
   const bucketFor = (groupKey, make) => {
     if (!buckets.has(groupKey)) buckets.set(groupKey, make());
@@ -398,10 +373,9 @@ export function groupTopicsBySubject(topics = [], subjects = [], { includeArchiv
  * Returns { kind, groups, topics, visibleTopics, shownTopics, shownCount,
  * shownNeverRevised, totalVisible, neverRevised, storeCount }.
  */
-export function getTopicsView(topics = [], subjects = [], { view = "all", subjectSelection = "all", includeArchived = false } = {}) {
+export function getTopicsView(topics = [], subjects = [], { view = "all", subjectSelection = "all" } = {}) {
   const all = topics || [];
-  const archivedFiltered = filterTopics(all, { includeArchived });
-  const visibleTopics = filterTopicsBySubjectSelection(archivedFiltered, subjectSelection);
+  const visibleTopics = filterTopicsBySubjectSelection(all, subjectSelection);
   const neverRevised = visibleTopics.filter((topic) => revisionCount(topic) === 0).length;
   const totalVisible = visibleTopics.length;
   const storeCount = all.length;
@@ -443,7 +417,7 @@ export function getTopicsView(topics = [], subjects = [], { view = "all", subjec
     const never = visibleTopics.filter((topic) => revisionCount(topic) === 0);
     return finalize({
       kind: "grouped",
-      groups: groupTopicsBySubject(never, subjects, { includeArchived: true }),
+      groups: groupTopicsBySubject(never, subjects),
       topics: []
     });
   }
@@ -451,7 +425,7 @@ export function getTopicsView(topics = [], subjects = [], { view = "all", subjec
   // all (default): grouped by Subject in canonical subject order.
   return finalize({
     kind: "grouped",
-    groups: groupTopicsBySubject(visibleTopics, subjects, { includeArchived: true }),
+    groups: groupTopicsBySubject(visibleTopics, subjects),
     topics: []
   });
 }

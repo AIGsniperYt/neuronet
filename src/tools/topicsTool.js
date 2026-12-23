@@ -1,7 +1,6 @@
 import { compareSubjectRecords, subjectOptionLabel } from "../subjectModel.js";
 import {
   countNeverRevised,
-  filterTopics,
   formatLatestRevisionLabel,
   getTopicsView,
   latestRevision,
@@ -9,7 +8,6 @@ import {
   normalizeTopicTitle,
   recordTopicRevision,
   revisionCount,
-  revisionSourceLabel,
   toDateKey,
   topicRevisionHistory,
   topicSubjectLabel,
@@ -32,8 +30,7 @@ export async function initTopicsTool(deps, context = {}) {
     status: $("topicsStatus"),
     list: $("topicsList"),
     view: $("topicsView"),
-    subjectFilter: $("topicsSubjectFilter"),
-    showArchived: $("topicsShowArchived")
+    subjectFilter: $("topicsSubjectFilter")
   };
   if (!el.list) return;
 
@@ -46,8 +43,7 @@ export async function initTopicsTool(deps, context = {}) {
     subjects: [],
     activeForm: null, // { kind: 'revision'|'edit', id }
     view: "all",
-    subjectSelection: "all",
-    showArchived: false
+    subjectSelection: "all"
   };
   let statusTimer = null;
 
@@ -111,7 +107,6 @@ export async function initTopicsTool(deps, context = {}) {
     const count = revisionCount(topic);
     return [
       formatLatestRevisionLabel(topic, todayKey),
-      revisionSourceLabel(latest.source),
       `${count} revision${count === 1 ? "" : "s"}`
     ].join(" · ");
   }
@@ -124,7 +119,6 @@ export async function initTopicsTool(deps, context = {}) {
     return `<ul class="topic-history-list">
       ${history.map((revision) => `<li class="topic-history-item">
         <span class="topic-history-date">${esc(revision.dateKey)}</span>
-        <span class="topic-history-source">${esc(revisionSourceLabel(revision.source))}</span>
       </li>`).join("")}
     </ul>`;
   }
@@ -134,13 +128,6 @@ export async function initTopicsTool(deps, context = {}) {
       <label class="topic-revision-field">
         <span class="topics-field-label">Revision date</span>
         <input class="topics-field" name="dateKey" type="date" value="${esc(todayKey)}" max="${esc(todayKey)}" aria-label="Revision date for ${esc(topic.title)}">
-      </label>
-      <label class="topic-revision-field">
-        <span class="topics-field-label">Source</span>
-        <select class="topics-field" name="source" aria-label="Revision source for ${esc(topic.title)}">
-          <option value="self" selected>Self study</option>
-          <option value="external">External revision</option>
-        </select>
       </label>
       <div class="topic-revision-actions">
         <button type="submit" class="topics-add-btn topics-record-btn">Save</button>
@@ -152,7 +139,6 @@ export async function initTopicsTool(deps, context = {}) {
   function editFormMarkup(topic) {
     const resolvedSubject = resolveTopicSubjectRecord(topic, state.subjects);
     const subjectKey = resolvedSubject ? String(resolvedSubject.key || "") : String(topic.subject || "");
-    const archived = Number(topic.archivedAt) > 0;
     return `<form class="topic-edit-form" data-edit-form="${esc(topic.id)}" autocomplete="off">
       <label class="topic-revision-field topic-edit-title">
         <span class="topics-field-label">Topic title</span>
@@ -170,9 +156,6 @@ export async function initTopicsTool(deps, context = {}) {
       </div>
       <div class="topic-edit-secondary">
         <div class="topic-edit-secondary-left">
-          ${archived
-            ? `<button type="button" class="topics-ghost-btn topics-record-btn" data-action="restore-topic">Restore</button>`
-            : `<button type="button" class="topics-ghost-btn topics-record-btn" data-action="archive-topic">Archive</button>`}
           <button type="button" class="topics-ghost-btn topics-record-btn topics-danger-btn" data-action="delete-topic">Delete</button>
         </div>
       </div>
@@ -188,23 +171,21 @@ export async function initTopicsTool(deps, context = {}) {
 
   function renderTopicRow(topic, todayKey, { showSubjectLabel = false } = {}) {
     const active = state.activeForm?.id === topic.id ? state.activeForm.kind : null;
-    const archived = Number(topic.archivedAt) > 0;
     const subjectLabel = topicSubjectLabel(topic, state.subjects);
     const metaParts = [];
     if (showSubjectLabel) metaParts.push(subjectLabel);
     metaParts.push(revisionMetaLine(topic, todayKey));
-    return `<article class="topic-row${archived ? " is-archived" : ""}" data-topic-id="${esc(topic.id)}">
+    return `<article class="topic-row" data-topic-id="${esc(topic.id)}">
       <div class="topic-body">
         <div class="topic-title-row">
           <span class="topic-title-static">${esc(topic.title)}</span>
-          ${archived ? '<span class="topic-archived-badge">Archived</span>' : ""}
         </div>
         <div class="topic-meta">${esc(metaParts.join(" · "))}</div>
         ${active === "revision" ? revisionFormMarkup(topic, todayKey) : ""}
         ${active === "edit" ? editFormMarkup(topic) : ""}
       </div>
       ${active ? "" : `<div class="topic-row-actions">
-        ${!archived ? `<button type="button" class="topics-ghost-btn topics-record-btn" data-action="record-revision" aria-label="Record revision for ${esc(topic.title)}">Record revision</button>` : `<button type="button" class="topics-ghost-btn topics-record-btn" data-action="restore-topic" aria-label="Restore ${esc(topic.title)}">Restore</button>`}
+        <button type="button" class="topics-ghost-btn topics-record-btn" data-action="record-revision" aria-label="Record revision for ${esc(topic.title)}">Record revision</button>
         <button type="button" class="topics-ghost-btn topics-record-btn" data-action="edit-topic" aria-label="Edit ${esc(topic.title)}">Edit</button>
       </div>`}
     </article>`;
@@ -234,25 +215,12 @@ export async function initTopicsTool(deps, context = {}) {
     if (state.view === "never") {
       return {
         title: "No never-revised topics.",
-        detail: "No never-revised topics match this view. Try a different subject or turn on Show archived."
-      };
-    }
-    if (state.subjectSelection !== "all" || state.showArchived) {
-      return {
-        title: "No topics match this view.",
-        detail: "Try a different subject, view, or turn off Show archived."
-      };
-    }
-    const hasVisibleArchived = filterTopics(state.topics, { includeArchived: true }).length > 0;
-    if (hasVisibleArchived && !state.showArchived) {
-      return {
-        title: "No active topics.",
-        detail: "Archived topics are hidden. Turn on Show archived to see them."
+        detail: "No never-revised topics match this view. Try a different subject or filter."
       };
     }
     return {
       title: "No topics match this view.",
-      detail: "Try a different subject, view, or turn off Show archived."
+      detail: "Try a different subject or view."
     };
   }
 
@@ -261,8 +229,7 @@ export async function initTopicsTool(deps, context = {}) {
     const todayKey = toDateKey();
     const view = getTopicsView(state.topics, state.subjects, {
       view: state.view,
-      subjectSelection: state.subjectSelection,
-      includeArchived: state.showArchived
+      subjectSelection: state.subjectSelection
     });
 
     if (el.meta) {
@@ -367,9 +334,8 @@ export async function initTopicsTool(deps, context = {}) {
       form.elements.dateKey?.focus();
       return;
     }
-    const source = String(form.elements.source?.value || "self");
     try {
-      const updated = await addTopic(recordTopicRevision(topic, { dateKey, source }, { now: Date.now(), todayKey }));
+      const updated = await addTopic(recordTopicRevision(topic, { dateKey }, { now: Date.now(), todayKey }));
       replaceTopic(updated);
       state.activeForm = null;
       render();
@@ -415,38 +381,6 @@ export async function initTopicsTool(deps, context = {}) {
     }
   }
 
-  async function archiveTopic(topicId) {
-    const topic = state.topics.find((item) => item.id === topicId);
-    if (!topic) return;
-    try {
-      const updated = await addTopic({ ...topic, archivedAt: Date.now(), updatedAt: Date.now() });
-      replaceTopic(updated);
-      state.activeForm = null;
-      render();
-      setStatus("Topic archived.");
-    } catch (error) {
-      console.error("[Topics] Could not archive topic:", error);
-      setStatus("Could not archive the topic. Try again, or reload the page if it keeps happening.", true);
-    }
-  }
-
-  async function restoreTopic(topicId) {
-    const topic = state.topics.find((item) => item.id === topicId);
-    if (!topic) return;
-    try {
-      const updated = await addTopic({ ...topic, archivedAt: null, updatedAt: Date.now() });
-      replaceTopic(updated);
-      state.activeForm = null;
-      render();
-      setStatus("Topic restored.");
-      const row = el.list?.querySelector(`[data-topic-id="${CSS.escape(topicId)}"]`);
-      if (row) focusRowAction(topicId, "edit-topic");
-    } catch (error) {
-      console.error("[Topics] Could not restore topic:", error);
-      setStatus("Could not restore the topic. Try again, or reload the page if it keeps happening.", true);
-    }
-  }
-
   async function deleteTopicWithConfirm(topicId) {
     const topic = state.topics.find((item) => item.id === topicId);
     if (!topic) return;
@@ -484,11 +418,6 @@ export async function initTopicsTool(deps, context = {}) {
     render();
   });
 
-  el.showArchived?.addEventListener("change", () => {
-    state.showArchived = !!el.showArchived.checked;
-    state.activeForm = null;
-    render();
-  });
 
   el.list.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-action]");
@@ -509,14 +438,6 @@ export async function initTopicsTool(deps, context = {}) {
     }
     if (action === "cancel-revision" || action === "cancel-edit") {
       cancelActiveForm();
-      return;
-    }
-    if (action === "archive-topic" && topicId) {
-      archiveTopic(topicId).catch(() => {});
-      return;
-    }
-    if (action === "restore-topic" && topicId) {
-      restoreTopic(topicId).catch(() => {});
       return;
     }
     if (action === "delete-topic" && topicId) {
@@ -556,6 +477,5 @@ export async function initTopicsTool(deps, context = {}) {
   if (el.quickSubject) el.quickSubject.innerHTML = subjectOptions(preferredSubjectKey());
   if (el.subjectFilter) el.subjectFilter.innerHTML = subjectFilterOptions(state.subjectSelection);
   if (el.view) el.view.value = state.view;
-  if (el.showArchived) el.showArchived.checked = state.showArchived;
   render();
 }
