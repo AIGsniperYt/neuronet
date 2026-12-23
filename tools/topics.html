@@ -116,6 +116,44 @@
       min-width: 0;
     }
 
+    .topics-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: flex-end;
+      padding: 10px 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      background: rgba(var(--overlay-rgb), 0.02);
+    }
+
+    .topics-toolbar-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1 1 180px;
+      min-width: 140px;
+    }
+
+    .topics-toolbar-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 2px 4px;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.87rem);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .topics-toolbar-toggle input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
     .topics-field {
       width: 100%;
       min-width: 0;
@@ -217,6 +255,7 @@
 
     .topic-row:first-child { border-top: 0; }
     .topic-row:hover { background: rgba(var(--overlay-rgb), 0.03); }
+    .topic-row.is-archived .topic-title-static { color: var(--text-muted); }
 
     .topic-body {
       flex: 1;
@@ -226,6 +265,13 @@
       gap: 5px;
     }
 
+    .topic-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .topic-title-static {
       align-self: flex-start;
       max-width: 100%;
@@ -233,6 +279,18 @@
       font-size: var(--text-md, 1rem);
       line-height: 1.35;
       overflow-wrap: anywhere;
+    }
+
+    .topic-archived-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(var(--overlay-rgb), 0.08);
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.72rem);
+      font-weight: 600;
+      letter-spacing: 0.02em;
     }
 
     .topic-meta {
@@ -248,11 +306,14 @@
       flex: 0 0 auto;
       display: inline-flex;
       gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .topic-row-actions .topics-ghost-btn { padding: 6px 12px; font-size: var(--text-sm, 0.84rem); }
 
-    .topic-revision-form {
+    .topic-revision-form,
+    .topic-edit-form {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -270,6 +331,8 @@
       min-width: 130px;
     }
 
+    .topic-edit-title { flex-basis: 260px; }
+
     .topics-field-label {
       color: var(--text-muted);
       font-size: var(--text-sm, 0.84rem);
@@ -283,6 +346,75 @@
       flex: 0 0 auto;
       padding-bottom: 2px;
     }
+
+    .topic-edit-secondary {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .topic-edit-secondary-left {
+      display: inline-flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topics-danger-btn:hover:not(:disabled) {
+      border-color: rgba(255, 120, 120, 0.45);
+      background: rgba(255, 120, 120, 0.08);
+      color: #ff9a9a;
+    }
+
+    .topic-history {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 4px;
+    }
+
+    .topic-history-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topic-history-note {
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.74rem);
+    }
+
+    .topic-history-empty {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+
+    .topic-history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .topic-history-item {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      font-size: var(--text-sm, 0.84rem);
+      color: var(--text-muted);
+    }
+
+    .topic-history-date { color: var(--text-main); min-width: 92px; }
+    .topic-history-source { color: var(--text-muted); }
 
     .topics-empty {
       display: flex;
@@ -321,12 +453,14 @@
 
     .topics-note i { margin-top: 2px; color: rgba(var(--accent-rgb), 0.6); }
 
-    @media (max-width: 600px) {
+    @media (max-width: 700px) {
       #topicsHeader { padding: 12px; }
       #topicsContent { padding: 12px; }
       .topics-quick-row > .topics-field { flex-basis: 100%; }
       .topics-quick-row > .topics-add-btn { flex: 1; }
-      .topic-row { padding: 11px 12px; }
+      .topics-toolbar-field { flex-basis: 100%; }
+      .topic-row { padding: 11px 12px; flex-wrap: wrap; }
+      .topic-row-actions { width: 100%; justify-content: flex-start; }
     }
   </style>
 
@@ -348,6 +482,28 @@
         <button class="topics-add-btn topics-record-btn" type="submit" id="topicsAddBtn"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add topic</span></button>
       </div>
     </form>
+
+    <div class="topics-toolbar" aria-label="Topic filters">
+      <label class="topics-toolbar-field">
+        <span class="topics-field-label">View</span>
+        <select id="topicsView" class="topics-field" aria-label="Topic view">
+          <option value="all">All</option>
+          <option value="oldest">Oldest first</option>
+          <option value="recent">Recently revised</option>
+          <option value="never">Never revised</option>
+        </select>
+      </label>
+      <label class="topics-toolbar-field">
+        <span class="topics-field-label">Subject</span>
+        <select id="topicsSubjectFilter" class="topics-field" aria-label="Filter by subject">
+          <option value="all">All subjects</option>
+        </select>
+      </label>
+      <label class="topics-toolbar-toggle">
+        <input id="topicsShowArchived" type="checkbox">
+        <span>Show archived</span>
+      </label>
+    </div>
 
     <div id="topicsStatus" class="topics-status" role="status" aria-live="polite"></div>
     <div id="topicsList" class="topics-list"></div>

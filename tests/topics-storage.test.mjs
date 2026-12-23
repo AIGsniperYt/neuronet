@@ -121,3 +121,56 @@ test("subject rename, identity backfill, merge and delete keep topic links and h
   await db.deleteSubject(maths.id);
   assert.deepEqual(await db.getAllTopics(), []);
 });
+
+test("editing, archiving, restoring and deleting a topic preserves local-only history semantics", async () => {
+  await db.initDB();
+  await clearWorkspace();
+
+  const biology = await db.addSubject({ name: "Biology", level: "A-Level" });
+  const maths = await db.addSubject({ name: "Maths" });
+  const created = await db.addTopic({
+    title: "Cell biology",
+    subject: biology.key,
+    subjectId: biology.id,
+    revisions: [
+      { id: "r1", dateKey: "2026-11-09", recordedAt: 1000, source: "external" },
+      { id: "r2", dateKey: "2026-11-10", recordedAt: 2000, source: "self" }
+    ]
+  });
+  const untouched = await db.addTopic({ title: "Keep me", subject: maths.key, subjectId: maths.id });
+
+  const edited = await db.addTopic({
+    ...created,
+    title: "Cell division",
+    subject: maths.key,
+    subjectId: maths.id,
+    updatedAt: Date.now()
+  });
+  assert.equal(edited.id, created.id);
+  assert.equal(edited.title, "Cell division");
+  assert.equal(edited.subject, maths.key);
+  assert.equal(edited.subjectId, maths.id);
+  assert.equal(edited.createdAt, created.createdAt);
+  assert.deepEqual(edited.revisions.map((r) => r.id), ["r1", "r2"]);
+  assert.equal(edited.archivedAt, null);
+
+  const archivedAt = Date.now();
+  const archived = await db.addTopic({ ...edited, archivedAt, updatedAt: Date.now() });
+  assert.equal(archived.archivedAt, archivedAt);
+  assert.deepEqual(archived.revisions.map((r) => r.id), ["r1", "r2"]);
+
+  const restored = await db.addTopic({ ...archived, archivedAt: null, updatedAt: Date.now() });
+  assert.equal(restored.archivedAt, null);
+  assert.deepEqual(restored.revisions.map((r) => r.id), ["r1", "r2"]);
+  assert.equal(restored.createdAt, created.createdAt);
+
+  await db.deleteTopic(created.id);
+  const remaining = await db.getAllTopics();
+  assert.deepEqual(remaining.map((topic) => topic.id), [untouched.id]);
+  assert.equal(remaining[0].title, "Keep me");
+
+  const outbox = await db.getSyncOutbox(200);
+  assert.equal(outbox.some((operation) => operation.collection === "topics"), false);
+  assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-topic", ids: [created.id] }), false);
+  assert.equal(db.isCloudSyncRelevantChange({ type: "delete-topic", ids: [created.id] }), false);
+});

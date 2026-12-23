@@ -214,6 +214,7 @@ export function sortTopics(topics = []) {
  * Archive-aware visible filtering. Archived topics are hidden unless
  * `includeArchived` is set. `subject: undefined/null` means all subjects;
  * any string (including "" for unassigned) filters to that subject key.
+ * `subjectId` can be used for canonical subject identity matching.
  */
 export function filterTopics(topics = [], { subject, subjectId, includeArchived = false } = {}) {
   return (topics || []).filter((topic) => {
@@ -224,8 +225,86 @@ export function filterTopics(topics = [], { subject, subjectId, includeArchived 
   });
 }
 
+/**
+ * Filter by a subject identity selection.
+ * selection: "all" | "unassigned" | `subject:<id>` | `key:<subjectKey>`
+ * Unknown/missing subject keys remain visible under "all" and are handled safely.
+ */
+export function filterTopicsBySubjectSelection(topics = [], selection = "all") {
+  const value = String(selection || "all");
+  if (value === "all") return [...(topics || [])];
+  if (value === "unassigned") {
+    return (topics || []).filter((topic) => !String(topic?.subjectId || "") && !String(topic?.subject || "").trim());
+  }
+  if (value.startsWith("subject:")) {
+    const id = value.slice("subject:".length);
+    return (topics || []).filter((topic) => String(topic?.subjectId || "") === id);
+  }
+  if (value.startsWith("key:")) {
+    const key = value.slice("key:".length);
+    return (topics || []).filter((topic) => !String(topic?.subjectId || "") && String(topic?.subject || "") === key);
+  }
+  return [...(topics || [])];
+}
+
 export function countNeverRevised(topics = [], options = {}) {
   return filterTopics(topics, options).filter((topic) => revisionCount(topic) === 0).length;
+}
+
+/** Most recent revision recordedAt for tie-breaking newest-first views. */
+export function latestRevisionRecordedAt(topic) {
+  return Number(latestRevision(topic)?.recordedAt) || 0;
+}
+
+/** Revision history newest/most-recent first (by date, then recordedAt). */
+export function topicRevisionHistory(topic) {
+  return normalizeRevisions(topic?.revisions)
+    .slice()
+    .sort((a, b) => b.dateKey.localeCompare(a.dateKey)
+      || (Number(b.recordedAt) || 0) - (Number(a.recordedAt) || 0)
+      || String(a.id || "").localeCompare(String(b.id || "")));
+}
+
+export function resolveTopicSubjectRecord(topic, subjects = []) {
+  const canonical = [...(subjects || [])];
+  const byId = new Map(canonical.map((record) => [String(record.id || ""), record]));
+  let record = topic?.subjectId ? byId.get(String(topic.subjectId)) : null;
+  if (!record && topic?.subject) {
+    record = canonical.find((candidate) => subjectKeyMatches(candidate.key, topic.subject))
+      || canonical.find((candidate) => String(candidate.key || "").toLocaleLowerCase() === String(topic.subject).toLocaleLowerCase())
+      || null;
+  }
+  return record;
+}
+
+export function topicSubjectLabel(topic, subjects = []) {
+  const record = resolveTopicSubjectRecord(topic, subjects);
+  if (record) return subjectOptionLabel(record) || String(record.key || "No subject");
+  const key = collapseWhitespace(topic?.subject);
+  return key || "No subject";
+}
+
+function compareOldestRevisionTopics(a, b) {
+  const aLatest = latestRevision(a);
+  const bLatest = latestRevision(b);
+  const aNever = !aLatest;
+  const bNever = !bLatest;
+  if (aNever !== bNever) return aNever ? -1 : 1;
+  if (!aNever && !bNever) {
+    const byDate = aLatest.dateKey.localeCompare(bLatest.dateKey);
+    if (byDate !== 0) return byDate;
+  }
+  return compareTopics(a, b);
+}
+
+function compareRecentRevisionTopics(a, b) {
+  const aLatest = latestRevision(a);
+  const bLatest = latestRevision(b);
+  const byDate = String(bLatest?.dateKey || "").localeCompare(String(aLatest?.dateKey || ""));
+  if (byDate !== 0) return byDate;
+  const byRecorded = (Number(bLatest?.recordedAt) || 0) - (Number(aLatest?.recordedAt) || 0);
+  if (byRecorded !== 0) return byRecorded;
+  return compareTopics(a, b);
 }
 
 /**
@@ -286,4 +365,69 @@ export function groupTopicsBySubject(topics = [], subjects = [], { includeArchiv
   if (unassigned) ordered.push(unassigned);
 
   return ordered.map((group) => ({ ...group, topics: sortTopics(group.topics), count: group.topics.length }));
+}
+
+/**
+ * Build the visible topic list for a view. Archived/subject filters are applied
+ * consistently to all views.
+ *
+ * Returns { kind, groups, topics, visibleTopics, shownTopics, shownCount,
+ * shownNeverRevised, totalVisible, neverRevised, storeCount }.
+ */
+export function getTopicsView(topics = [], subjects = [], { view = "all", subjectSelection = "all", includeArchived = false } = {}) {
+  const all = topics || [];
+  const archivedFiltered = filterTopics(all, { includeArchived });
+  const visibleTopics = filterTopicsBySubjectSelection(archivedFiltered, subjectSelection);
+  const neverRevised = visibleTopics.filter((topic) => revisionCount(topic) === 0).length;
+  const totalVisible = visibleTopics.length;
+  const storeCount = all.length;
+
+  const finalize = (result) => {
+    const shownTopics = result.kind === "grouped"
+      ? result.groups.flatMap((group) => group.topics || [])
+      : (result.topics || []);
+    return {
+      ...result,
+      visibleTopics,
+      shownTopics,
+      shownCount: shownTopics.length,
+      shownNeverRevised: shownTopics.filter((topic) => revisionCount(topic) === 0).length,
+      totalVisible,
+      neverRevised,
+      storeCount
+    };
+  };
+
+  if (view === "oldest") {
+    return finalize({
+      kind: "flat",
+      groups: [],
+      topics: [...visibleTopics].sort(compareOldestRevisionTopics)
+    });
+  }
+
+  if (view === "recent") {
+    const revised = visibleTopics.filter((topic) => revisionCount(topic) > 0);
+    return finalize({
+      kind: "flat",
+      groups: [],
+      topics: revised.sort(compareRecentRevisionTopics)
+    });
+  }
+
+  if (view === "never") {
+    const never = visibleTopics.filter((topic) => revisionCount(topic) === 0);
+    return finalize({
+      kind: "grouped",
+      groups: groupTopicsBySubject(never, subjects, { includeArchived: true }),
+      topics: []
+    });
+  }
+
+  // all (default): grouped by Subject in canonical subject order.
+  return finalize({
+    kind: "grouped",
+    groups: groupTopicsBySubject(visibleTopics, subjects, { includeArchived: true }),
+    topics: []
+  });
 }

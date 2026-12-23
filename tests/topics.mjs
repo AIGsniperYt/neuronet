@@ -2,8 +2,10 @@
 import {
   countNeverRevised,
   filterTopics,
+  filterTopicsBySubjectSelection,
   formatLatestRevisionLabel,
   formatRevisionDateLabel,
+  getTopicsView,
   groupTopicsBySubject,
   latestRevision,
   normalizeLocalDateKey,
@@ -15,7 +17,9 @@ import {
   revisionCount,
   revisionSourceLabel,
   sortTopics,
-  toDateKey
+  toDateKey,
+  topicRevisionHistory,
+  topicSubjectLabel
 } from "../src/tools/topicsModel.js";
 
 let passed = 0;
@@ -199,6 +203,113 @@ export async function run() {
     normalizeTopic({ id: "h1", title: "Tudors", subject: "History" }, { now: t0 })
   ], subjects);
   eq("topics with an unknown subject key remain visible", unknownGroup.map((g) => g.label), ["History"]);
+
+  // ---- View sorting / filtering (toolbar)
+  const sBio = { id: "s1", name: "Biology", level: "A-Level", key: "Biology (A-Level)", order: 0 };
+  const sMath = { id: "s2", name: "Maths", level: "", key: "Maths", order: 1 };
+  const subjList = [sBio, sMath];
+  const neverA = normalizeTopic({ id: "n1", title: "Zeta topic", subject: sBio.key, subjectId: sBio.id, createdAt: t0 }, { now: t0 });
+  const neverB = normalizeTopic({ id: "n2", title: "Alpha topic", subject: sMath.key, subjectId: sMath.id, createdAt: t0 }, { now: t0 });
+  const revOld = recordTopicRevision(
+    normalizeTopic({ id: "r-old", title: "Cells", subject: sBio.key, subjectId: sBio.id, createdAt: t0 }, { now: t0 }),
+    { id: "rev-old", dateKey: "2026-11-01", recordedAt: t0, source: "self" },
+    { now: t0, todayKey: today }
+  );
+  const revMid = recordTopicRevision(
+    normalizeTopic({ id: "r-mid", title: "DNA", subject: sBio.key, subjectId: sBio.id, createdAt: t0 }, { now: t0 }),
+    { id: "rev-mid", dateKey: "2026-11-05", recordedAt: t0 + 10, source: "external" },
+    { now: t0, todayKey: today }
+  );
+  const revNew = recordTopicRevision(
+    normalizeTopic({ id: "r-new", title: "Algebra", subject: sMath.key, subjectId: sMath.id, createdAt: t0 }, { now: t0 }),
+    { id: "rev-new", dateKey: "2026-11-10", recordedAt: t1, source: "self" },
+    { now: t1, todayKey: today }
+  );
+  const archivedRev = { ...revMid, id: "r-arch", title: "Archived DNA", archivedAt: t1 };
+  const viewTopics = [neverA, revNew, neverB, revOld, revMid, archivedRev];
+
+  const allView = getTopicsView(viewTopics, subjList, { view: "all", subjectSelection: "all", includeArchived: false });
+  eq("all view is grouped", allView.kind, "grouped");
+  eq("all view follows subject order with counts", allView.groups.map((g) => [g.label, g.count]), [["Biology · A-Level", 3], ["Maths", 2]]);
+  eq("all view hides archived", allView.totalVisible, 5);
+  eq("all view never-revised count reflects visible set", allView.neverRevised, 2);
+
+  const oldestView = getTopicsView(viewTopics, subjList, { view: "oldest", subjectSelection: "all", includeArchived: false });
+  eq("oldest view is flat", oldestView.kind, "flat");
+  eq("oldest view puts never-revised first alphabetically, then oldest revision date", oldestView.topics.map((t) => t.id), ["n2", "n1", "r-old", "r-mid", "r-new"]);
+
+  const recentView = getTopicsView(viewTopics, subjList, { view: "recent", subjectSelection: "all", includeArchived: false });
+  eq("recent view excludes never-revised", recentView.topics.every((t) => revisionCount(t) > 0), true);
+  eq("recent view sorts newest first with tie-break", recentView.topics.map((t) => t.id), ["r-new", "r-mid", "r-old"]);
+
+  const neverView = getTopicsView(viewTopics, subjList, { view: "never", subjectSelection: "all", includeArchived: false });
+  eq("never view is grouped", neverView.kind, "grouped");
+  eq("never view contains only zero-revision topics", neverView.groups.flatMap((g) => g.topics).map((t) => t.id).sort(), ["n1", "n2"]);
+  eq("never view groups by subject", neverView.groups.map((g) => g.label), ["Biology · A-Level", "Maths"]);
+
+  const recentNoArchived = getTopicsView([archivedRev], subjList, { view: "recent", subjectSelection: "all", includeArchived: false });
+  eq("archived hidden from recent view by default", recentNoArchived.topics.length, 0);
+  const recentWithArchived = getTopicsView([archivedRev], subjList, { view: "recent", subjectSelection: "all", includeArchived: true });
+  eq("archived shown in recent view when enabled", recentWithArchived.topics.map((t) => t.id), ["r-arch"]);
+
+  const subjectFilterBio = getTopicsView(viewTopics, subjList, { view: "all", subjectSelection: `subject:${sBio.id}`, includeArchived: false });
+  eq("subject filter applies to all view", subjectFilterBio.groups.flatMap((g) => g.topics).map((t) => t.id).sort(), ["n1", "r-mid", "r-old"]);
+  const subjectFilterBioOldest = getTopicsView(viewTopics, subjList, { view: "oldest", subjectSelection: `subject:${sBio.id}`, includeArchived: false });
+  eq("subject filter applies to oldest view", subjectFilterBioOldest.topics.map((t) => t.id), ["n1", "r-old", "r-mid"]);
+  const subjectFilterBioRecent = getTopicsView(viewTopics, subjList, { view: "recent", subjectSelection: `subject:${sBio.id}`, includeArchived: false });
+  eq("subject filter applies to recent view", subjectFilterBioRecent.topics.map((t) => t.id), ["r-mid", "r-old"]);
+  const subjectFilterBioNever = getTopicsView(viewTopics, subjList, { view: "never", subjectSelection: `subject:${sBio.id}`, includeArchived: false });
+  eq("subject filter applies to never view", subjectFilterBioNever.groups.flatMap((g) => g.topics).map((t) => t.id), ["n1"]);
+
+  const unassignedTopic = normalizeTopic({ id: "u2", title: "Loose topic", subject: "", subjectId: "", createdAt: t0 }, { now: t0 });
+  const noSubjectFilter = getTopicsView([neverA, unassignedTopic], subjList, { view: "all", subjectSelection: "unassigned", includeArchived: false });
+  eq("no-subject filter shows only unassigned", noSubjectFilter.groups.flatMap((g) => g.topics).map((t) => t.id), ["u2"]);
+
+  eq("subject filter selection keeps unknown subjects visible under all", filterTopicsBySubjectSelection([
+    normalizeTopic({ id: "h1x", title: "Tudors", subject: "History" }, { now: t0 })
+  ], "all").map((t) => t.id), ["h1x"]);
+  eq("subject filter selection by key handles stale key", filterTopicsBySubjectSelection([
+    normalizeTopic({ id: "h2x", title: "Tudors", subject: "History" }, { now: t0 })
+  ], "key:History").map((t) => t.id), ["h2x"]);
+
+  const recentEmpty = getTopicsView([neverA, neverB], subjList, { view: "recent", subjectSelection: "all", includeArchived: false });
+  eq("recent view empty when no revisions match", recentEmpty.topics.length, 0);
+  const neverEmpty = getTopicsView([revOld], subjList, { view: "never", subjectSelection: "all", includeArchived: false });
+  eq("never view empty when all revised", neverEmpty.groups.length, 0);
+
+  // ---- Per-view shown counts (meta inputs)
+  eq("recent shown count excludes never-revised rows", recentView.shownCount, 3);
+  eq("recent shown never-revised count is zero", recentView.shownNeverRevised, 0);
+  eq("recent keeps visible set count for context", recentView.totalVisible, 5);
+  const recentFilteredNone = getTopicsView([neverB, revOld], subjList, { view: "recent", subjectSelection: `subject:${sMath.id}`, includeArchived: false });
+  eq("recent filtered to no revised topics shows zero", recentFilteredNone.shownCount, 0);
+  eq("recent filtered to no revised topics still has store topics", recentFilteredNone.storeCount > 0, true);
+  eq("recent filtered to no revised topics still has visible matching topic", recentFilteredNone.totalVisible, 1);
+  const neverFilteredNone = getTopicsView([revOld, revMid, neverB], subjList, { view: "never", subjectSelection: `subject:${sBio.id}`, includeArchived: false });
+  eq("never filtered to none shows zero", neverFilteredNone.shownCount, 0);
+  eq("never filtered to none store has topics", neverFilteredNone.storeCount > 0, true);
+  const archivedOnly = getTopicsView([archivedRev], subjList, { view: "all", subjectSelection: "all", includeArchived: false });
+  eq("archived-only hidden shows zero shown", archivedOnly.shownCount, 0);
+  eq("archived-only hidden store has topics", archivedOnly.storeCount, 1);
+  const oldestViewCounts = getTopicsView(viewTopics, subjList, { view: "oldest", subjectSelection: "all", includeArchived: false });
+  eq("oldest shown count matches visible set", oldestViewCounts.shownCount, 5);
+  eq("oldest shown never-revised count", oldestViewCounts.shownNeverRevised, 2);
+
+  // ---- Revision history ordering / labels
+  const historyTopic = normalizeTopic({
+    id: "hist1",
+    title: "History topic",
+    revisions: [
+      { id: "h-a", dateKey: "2026-11-01", recordedAt: t0, source: "self" },
+      { id: "h-b", dateKey: "2026-11-10", recordedAt: t1, source: "external" },
+      { id: "h-c", dateKey: "2026-11-05", recordedAt: t0 + 5, source: "self" }
+    ]
+  }, { now: t1 });
+  eq("revision history is newest first", topicRevisionHistory(historyTopic).map((r) => r.id), ["h-b", "h-c", "h-a"]);
+  eq("empty revision history is empty array", topicRevisionHistory({ revisions: [] }), []);
+  eq("topic subject label uses canonical record", topicSubjectLabel({ subject: sBio.key, subjectId: sBio.id }, subjList), "Biology · A-Level");
+  eq("topic subject label falls back safely", topicSubjectLabel({ subject: "History", subjectId: "" }, subjList), "History");
+  eq("topic subject label defaults to No subject", topicSubjectLabel({ subject: "", subjectId: "" }, subjList), "No subject");
 
   return { passed, failed };
 }
