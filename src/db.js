@@ -1,4 +1,4 @@
-import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, migrateSubjectIdentity, compareSubjectRecords } from "./subjectModel.js";
+import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, compareSubjectRecords } from "./subjectModel.js";
 import { createLearnerProfileRecord } from "./learningEvidence.js";
 import { normalizeTopic, sortTopics } from "./tools/topicsModel.js";
 
@@ -514,15 +514,11 @@ export function initDB(nameOverride = null) {
       if (!db.objectStoreNames.contains("nodes")) {
         const nodeStore = db.createObjectStore("nodes", { keyPath: "id" });
         ensureNodeIndexes(nodeStore);
-      } else if (tx) {
-        ensureNodeIndexes(tx.objectStore("nodes"));
       }
 
       if (!db.objectStoreNames.contains("quotes")) {
         const quoteStore = db.createObjectStore("quotes", { keyPath: "id" });
         ensureQuoteIndexes(quoteStore);
-      } else if (tx) {
-        ensureQuoteIndexes(tx.objectStore("quotes"));
       }
 
       if (!db.objectStoreNames.contains("pinnedTools")) {
@@ -569,8 +565,6 @@ export function initDB(nameOverride = null) {
       if (!db.objectStoreNames.contains("cards")) {
         const cardStore = db.createObjectStore("cards", { keyPath: "id" });
         ensureCardIndexes(cardStore);
-      } else if (tx) {
-        ensureCardIndexes(tx.objectStore("cards"));
       }
 
       if (!db.objectStoreNames.contains("decks")) {
@@ -594,8 +588,6 @@ export function initDB(nameOverride = null) {
         subjectsStore.createIndex("name", "name", { unique: false });
         subjectsStore.createIndex("level", "level", { unique: false });
         subjectsStore.createIndex("order", "order", { unique: false });
-        // Existing subject rows are rebuilt at startup by
-        // ensureSubjectIdentity(), so this store starts empty on an upgrade.
       }
 
       if (!db.objectStoreNames.contains("heaps")) {
@@ -1588,23 +1580,16 @@ function promoteStudyPriority(record) {
   return record;
 }
 
-// Tags are a first-class field on every study record, not metadata. Cards were
-// normalized first; this folds the older `meta.tags` location in for nodes,
-// quotes and cues so there is exactly one place to read and write them.
+// Tags are a first-class field on every study record.
 export function promoteTags(record) {
   if (!record || typeof record !== "object") return record;
-  const merged = [
-    ...(Array.isArray(record.tags) ? record.tags : []),
-    ...(Array.isArray(record.meta?.tags) ? record.meta.tags : [])
-  ];
-  const tags = [...new Set(merged.map((tag) => String(tag || "").trim()).filter(Boolean))];
+  const tags = [...new Set(
+    (Array.isArray(record.tags) ? record.tags : [])
+      .map((tag) => String(tag || "").trim())
+      .filter(Boolean)
+  )];
   if (tags.length) record.tags = tags;
   else delete record.tags;
-  if (record.meta && typeof record.meta === "object" && "tags" in record.meta) {
-    const meta = { ...record.meta };
-    delete meta.tags;
-    record.meta = meta;
-  }
   return record;
 }
 
@@ -1612,10 +1597,6 @@ function normalizeCardRecord(card = {}) {
   const now = Date.now();
   const { deck, deckPath } = normalizeDeckPath(card);
   const meta = { ...(card.meta || {}) };
-  // These fields moved out of metadata when cards became first-class.
-  delete meta.tags;
-  delete meta.hierarchyPath;
-  delete meta.deckOrder;
   if (!Number.isFinite(Number(meta.nextReview))) meta.nextReview = 0;
   if (!Number.isFinite(Number(meta.interval))) meta.interval = 1;
   if (!Number.isFinite(Number(meta.ease))) meta.ease = 2.5;
@@ -1626,10 +1607,7 @@ function normalizeCardRecord(card = {}) {
     ? Math.min(5, Math.max(1, Number(card.priority)))
     : 3;
   const order = Number.isFinite(Number(card.order)) ? Number(card.order) : now;
-  const tags = normalizeCardTags([
-    ...(Array.isArray(card.tags) ? card.tags : []),
-    ...(Array.isArray(card.meta?.tags) ? card.meta.tags : [])
-  ]);
+  const tags = normalizeCardTags(Array.isArray(card.tags) ? card.tags : []);
 
   const links = {};
   if (card.links && typeof card.links === "object") {
@@ -1669,7 +1647,6 @@ export async function addCard(card, options = {}) {
   if (!record.front || !record.back) {
     throw new Error("Card requires both a front and a back");
   }
-  await assignDeckIdsToCards([record]);
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("cards");
@@ -1704,7 +1681,6 @@ export async function addCards(cards) {
   if (records.length === 0) {
     return [];
   }
-  await assignDeckIdsToCards(records);
 
   return new Promise((resolve, reject) => {
     const tx = mutationTransaction("cards");
@@ -2085,51 +2061,6 @@ async function findOrCreateUnsortedDeck(subject, subjectId = "") {
     subjectId: subjectId || undefined,
     parentId: null
   });
-}
-
-async function assignDeckIdsToCards(cards) {
-  if (!cards.length) return;
-  const decks = await getAllDecks().catch(() => []);
-  const knownDeckIds = new Set(decks.map((deck) => deck.id));
-  const unsortedBySubject = new Map();
-  for (const deck of decks) {
-    if (!deck.parentId && deck.name === UNSORTED_DECK_NAME) {
-      unsortedBySubject.set(String(deck.subject || "").trim(), deck.id);
-    }
-  }
-
-  for (const card of cards) {
-    if (card.deckId && knownDeckIds.has(card.deckId)) continue;
-    const subject = String(card.deck || "").trim();
-    let deckId = unsortedBySubject.get(subject);
-    if (!deckId) {
-      try {
-        const created = await findOrCreateUnsortedDeck(subject);
-        deckId = created.id;
-        knownDeckIds.add(deckId);
-        unsortedBySubject.set(subject, deckId);
-      } catch (error) {
-        console.warn("[DECKS] could not assign an Unsorted deck:", error);
-        deckId = null;
-      }
-    }
-    card.deckId = deckId || null;
-  }
-}
-
-// Backfill deck membership for cards written before decks existed. Idempotent:
-// cards with a live deckId are left untouched.
-export async function ensureDeckMembership() {
-  const cards = await getAllCards();
-  const missingIds = new Set(cards.filter((card) => !card.deckId).map((card) => card.id));
-  if (!missingIds.size) return { cardsAssigned: 0, decksCreated: 0 };
-
-  const deckCountBefore = (await getAllDecks().catch(() => [])).length;
-  await assignDeckIdsToCards(cards);
-  const changed = cards.filter((card) => missingIds.has(card.id) && card.deckId);
-  if (changed.length) await addCards(changed);
-  const deckCountAfter = (await getAllDecks().catch(() => [])).length;
-  return { cardsAssigned: changed.length, decksCreated: deckCountAfter - deckCountBefore };
 }
 
 // Pure tree helpers. Kept in this module so every surface (Library, Memory,
@@ -2761,42 +2692,6 @@ export async function mergeSubjects(sourceId, targetId) {
     tx.onabort = () => reject(tx.error);
   });
   const node = (await getAllNodes()).find((r) => r.id === `subject-${source.id}`); if (node) await deleteNode(node.id); return target;
-}
-export async function ensureSubjectIdentity() {
-  const [subjects, nodes, quotes, cues, cards, decks, topics] = await Promise.all([getAllSubjects(), getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(), getAllDecks(), getAllTopics()]);
-  const migrated = migrateSubjectIdentity({ nodes, quotes, cues, cards, decks, topics }); const byKey = new Map(subjects.map((s) => [s.key.toLocaleLowerCase(), s]));
-  for (const candidate of migrated.subjects) if (!byKey.has(candidate.key.toLocaleLowerCase())) { const s = { ...candidate, id: `subj_${crypto.randomUUID()}`, createdAt: Date.now(), updatedAt: Date.now() }; await addSubjects([s]); byKey.set(s.key.toLocaleLowerCase(), s); }
-  const idByKey = new Map([...byKey.values()].map((s) => [s.key.toLocaleLowerCase(), s.id]));
-  for (const [store, rows, owner] of [["nodes", nodes, "subject"], ["quotes", quotes, "subject"], ["cues", cues, "subject"], ["cards", cards, "deck"], ["decks", decks, "subject"]]) { const changed = rows.map((r) => { const k = String(r[owner] || r.meta?.hierarchyPath?.[0] || r.deckPath?.[0] || "").trim(); const id = r.subjectId || idByKey.get(k.toLocaleLowerCase()); return id && id !== r.subjectId ? { ...r, subjectId: id } : null; }).filter(Boolean); if (changed.length) await writeRows(store, changed); }
-  // Topics backfill the same way, but through addTopics so records are
-  // normalized (and no sync operation is queued for the local-only store).
-  const changedTopics = topics.map((r) => { const k = String(r.subject || "").trim(); const id = r.subjectId || idByKey.get(k.toLocaleLowerCase()); return id && id !== r.subjectId ? { ...r, subjectId: id } : null; }).filter(Boolean);
-  if (changedTopics.length) await addTopics(changedTopics);
-
-  // Subject rows are the source of truth for display name and level; subject
-  // nodes are the compatibility projection other tools index. Keep them synced
-  // so old databases and imported datasets gain level metadata in place.
-  const allSubjects = await getAllSubjects();
-  const currentNodes = await getAllNodes();
-  const subjectNodesById = new Map(
-    currentNodes.filter((n) => n && n.type === "subject" && n.subjectId).map((n) => [n.subjectId, n])
-  );
-  const synced = [];
-  for (const subject of allSubjects) {
-    const node = subjectNodesById.get(subject.id);
-    if (!node) {
-      await addNode({
-        id: `subject-${subject.id}`, type: "subject", subject: subject.key, subjectId: subject.id,
-        name: subject.name, level: subject.level, createdAt: subject.createdAt, updatedAt: subject.updatedAt
-      });
-      continue;
-    }
-    if (node.subject !== subject.key || node.name !== subject.name || node.level !== subject.level) {
-      synced.push({ ...node, subject: subject.key, name: subject.name, level: subject.level, updatedAt: Date.now() });
-    }
-  }
-  if (synced.length) await addNodes(synced);
-  return getAllSubjects();
 }
 export async function getQuotesForSubjectId(id) { return (await getAllQuotes()).filter((r) => r.subjectId === id); }
 export async function getAnalysisNodesForSubjectId(id) { return (await getAllNodes()).filter((r) => r.subjectId === id && r.type === "analysis"); }

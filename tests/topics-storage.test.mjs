@@ -85,32 +85,29 @@ test("topics are canonical local records with manual revision history and no syn
   assert.deepEqual(await db.getAllTopics(), []);
 });
 
-test("subject rename, identity backfill, merge and delete keep topic links and history intact", async () => {
+test("subject rename, merge and delete keep topic links and history intact", async () => {
   await db.initDB();
   await clearWorkspace();
 
   const biology = await db.addSubject({ name: "Biology", level: "A-Level" });
   const maths = await db.addSubject({ name: "Maths" });
-  const legacyTopic = await db.addTopic({
+  const topicRecord = await db.addTopic({
     title: "Genetics",
     subject: biology.key,
-    revisions: [{ id: "r1", dateKey: "2026-11-09", recordedAt: 1000, source: "external" }]
+    subjectId: biology.id,
+    revisions: [{ id: "r1", dateKey: "2026-11-09", recordedAt: 1000 }]
   });
-  assert.equal(legacyTopic.subjectId, "");
-
-  await db.ensureSubjectIdentity();
-  let topic = (await db.getAllTopics()).find((row) => row.id === legacyTopic.id);
-  assert.equal(topic.subjectId, biology.id);
-  assert.equal(topic.revisions.length, 1);
+  assert.equal(topicRecord.subjectId, biology.id);
+  assert.equal(topicRecord.revisions.length, 1);
 
   await db.renameSubject(biology.id, { name: "Biological Sciences", level: "A-Level" });
-  topic = (await db.getAllTopics()).find((row) => row.id === legacyTopic.id);
+  let topic = (await db.getAllTopics()).find((row) => row.id === topicRecord.id);
   assert.equal(topic.subject, "Biological Sciences (A-Level)");
   assert.equal(topic.subjectId, biology.id);
-  assert.equal(topic.revisions[0].source, "external");
+  assert.equal(topic.revisions[0].dateKey, "2026-11-09");
 
   await db.mergeSubjects(biology.id, maths.id);
-  topic = (await db.getAllTopics()).find((row) => row.id === legacyTopic.id);
+  topic = (await db.getAllTopics()).find((row) => row.id === topicRecord.id);
   assert.equal(topic.subject, maths.key);
   assert.equal(topic.subjectId, maths.id);
   assert.equal(topic.subject, "Maths");

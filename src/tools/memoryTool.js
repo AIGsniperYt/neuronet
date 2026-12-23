@@ -6149,7 +6149,32 @@ export async function initMemoryTool(deps, context = {}) {
 
   async function resolveQuickAddTarget(rawDeck) {
     const label = String(rawDeck || "").trim();
-    if (!label) return null;
+    const subject = String(state.currentSubject || contextSubject || "").trim() || "Unsorted";
+    const subjectId = state.currentSubjectId || "";
+
+    if (!label) {
+      const decks = await getAllDecks().catch(() => []);
+      const existing = decks.find((deck) => (
+        !deck.parentId
+        && deck.name === UNSORTED_DECK_NAME
+        && (subjectId ? deck.subjectId === subjectId : String(deck.subject || "").trim() === subject)
+      ));
+      const deck = existing || await addDeck({
+        name: UNSORTED_DECK_NAME,
+        subject,
+        subjectId: subjectId || undefined,
+        parentId: null
+      });
+      const allDecks = existing ? decks : await getAllDecks().catch(() => []);
+      const target = {
+        ...deck,
+        label: deckLabel(deck, allDecks),
+        deckPath: [String(deck.subject || subject).trim(), ...getDeckPath(allDecks, deck.id)].filter(Boolean)
+      };
+      quickAddState.deckTargets.set(target.label, target);
+      addQuickAddDeckOption(target.label);
+      return target;
+    }
 
     if (quickAddState.deckTargets.has(label)) {
       return quickAddState.deckTargets.get(label);
@@ -6163,8 +6188,12 @@ export async function initMemoryTool(deps, context = {}) {
 
     // A typed name that is not in the tree becomes a new root deck inside the
     // current subject (or the Unsorted subject when there is no context).
-    const subject = String(state.currentSubject || contextSubject || "").trim() || "Unsorted";
-    const created = await addDeck({ name: label, subject, parentId: null });
+    const created = await addDeck({
+      name: label,
+      subject,
+      subjectId: subjectId || undefined,
+      parentId: null
+    });
     const decks = await getAllDecks().catch(() => []);
     const target = {
       ...created,

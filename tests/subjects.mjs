@@ -1,4 +1,4 @@
-import { parseSubjectName, subjectKey, subjectDisplay, compareSubjectRecords, groupSubjectRecords, migrateSubjectIdentity, qualificationForLevel, normalizeQualificationId, qualificationLabel, levelsConflict, subjectOptionLabel } from "../src/subjectModel.js";
+import { parseSubjectName, subjectKey, subjectDisplay, compareSubjectRecords, groupSubjectRecords, qualificationForLevel, normalizeQualificationId, qualificationLabel, levelsConflict, subjectOptionLabel } from "../src/subjectModel.js";
 let passed = 0; let failed = 0;
 const check = (name, value) => { if (value) { passed++; console.log(`ok   ${name}`); } else { failed++; console.log(`FAIL ${name}`); } };
 const stable = (value) => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])])) : value;
@@ -31,15 +31,5 @@ export async function run() {
   const records = [{ name: "Bio", level: "A-Level", order: 1 }, { name: "Biology", level: "A-Level", order: 0 }, { name: "Biology", level: "GCSE", order: 0 }, { name: "Physics", level: "", order: 0 }];
   check("comparator sorts order then name within level", compareSubjectRecords(records[1], records[0]) < 0);
   eq("groups sort levels with General last", groupSubjectRecords(records).map((g) => g.label), ["A-Level", "GCSE", "General"]);
-  const input = { nodes: [{ id: "n1", subject: "Biology", meta: { hierarchyPath: ["Biology"] } }, { id: "n2", type: "subject", name: "Biology (A-Level)", subject: "Biology (A-Level)" }], quotes: [{ id: "q1", subject: "Maths" }, { id: "q2", subject: "Maths (A-Level)" }], cues: [], decks: [], cards: [], topics: [{ id: "t1", subject: "Chemistry" }, { id: "t2", subject: "" }] };
-  const before = structuredClone(input); const migrated = migrateSubjectIdentity(input);
-  eq("migration creates four unique keys", migrated.subjects.map((s) => s.key), ["Biology", "Biology (A-Level)", "Chemistry", "Maths", "Maths (A-Level)"]);
-  eq("migration allows two duplicate display names", migrated.subjects.filter((s) => s.name === "Biology").length, 2);
-  check("migration stamps all owner records", [...migrated.nodes, ...migrated.quotes, ...migrated.topics.filter((r) => r.subject)].every((r) => r.subjectId));
-  check("migration leaves unassigned topics without subjectId", !("subjectId" in migrated.topics[1]));
-  eq("migration preserves legacy subject labels", migrated.nodes.map((n) => n.subject), input.nodes.map((n) => n.subject));
-  eq("migration preserves hierarchy paths", migrated.nodes[0].meta.hierarchyPath, input.nodes[0].meta.hierarchyPath);
-  const unchanged = Object.fromEntries(Object.entries(migrated).filter(([k]) => k !== "subjects").map(([k, rows]) => [k, rows.map(({ subjectId, ...r }) => r)]));
-  eq("migration changes only subjectId on inputs", unchanged, before);
   return { passed, failed };
 }
