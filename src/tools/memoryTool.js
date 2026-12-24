@@ -145,7 +145,6 @@ export async function initMemoryTool(deps, context = {}) {
       eta: createEtaSessionState()
     },
     etaVisibilityBound: false,
-    learningSettings: DEFAULT_LEARNING_SETTINGS,
     stats: {
       totalStudied: 0,
       correctAnswers: 0,
@@ -1392,7 +1391,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (!persistKind || !persistRecord) return;
 
     const heapSize = (state.session.heap?.size?.() || 0) + state.flashcards.length;
-    const phase = getUserLearningPhase(currentCard, state.learningSettings);
+    const phase = getLearningPhase(currentCard, BASELINE_LEARNING_POLICY);
     const weights = getSessionWeightCache(currentCard, phase, heapSize);
     const previousMemoryState = { ...currentCard.memoryState };
     const updatedMemoryState = updateCardMemoryState(
@@ -1464,7 +1463,7 @@ export async function initMemoryTool(deps, context = {}) {
       cardForHeap.blurt = { submitted: false, text: "" };
     }
     if (state.session.heap && shouldReinsertReviewedCard(cardForHeap, grade, state.session.learningRoute)) {
-      const nextPriority = computeModePriority(cardForHeap, state.session.learningRoute, state.learningSettings, nowMs);
+      const nextPriority = computeModePriority(cardForHeap, state.session.learningRoute, BASELINE_LEARNING_POLICY, nowMs);
       state.session.heap.push({ priority: nextPriority, card: cardForHeap });
     }
 
@@ -2364,7 +2363,7 @@ export async function initMemoryTool(deps, context = {}) {
     return html;
   }
 
-  function getUserLearningPhase(cardOrMemoryState, learningSettings = state.learningSettings) {
+  function getLearningPhase(cardOrMemoryState, learningSettings = BASELINE_LEARNING_POLICY) {
     const ms = cardOrMemoryState?.memoryState || cardOrMemoryState || {};
     const reviewCount = Number(ms.reviewCount || 0);
     const recentGrades = Array.isArray(ms.recentGrades) ? ms.recentGrades : [];
@@ -2398,21 +2397,17 @@ export async function initMemoryTool(deps, context = {}) {
     }
   }
 
-  function getAdaptiveWeights(learningSettings, phase, heapSize = 0) {
+  function getReviewWeights(phase, heapSize = 0) {
     const heapFactor = Math.max(1, Math.log((heapSize || 0) + 1));
     const phaseMultiplier = getPhaseMultiplier(phase);
-    const learningSpeed = clampNumber(Number(learningSettings.learningSpeedFactor || 1), 0.45, 1.8);
-    const stabilityGain = clampNumber(Number(learningSettings.stabilityGainRate || 1), 0.5, 1.8);
-    const forgettingResistance = clampNumber(Number(learningSettings.forgettingResistance || 1), 0.5, 1.8);
-    const heapSensitivity = clampNumber(Number(learningSettings.heapSensitivity || 1), 0.45, 1.8);
 
     return {
-      alphaEffective: 0.25 * learningSpeed * phaseMultiplier * stabilityGain,
-      betaEffective: 0.2 * learningSpeed * phaseMultiplier,
-      gammaEffective: 0.2 * phaseMultiplier / forgettingResistance,
+      alphaEffective: 0.25 * phaseMultiplier,
+      betaEffective: 0.2 * phaseMultiplier,
+      gammaEffective: 0.2 * phaseMultiplier,
       heapFactor,
       phaseMultiplier,
-      intervalScale: 1 / Math.max(1, heapFactor * heapSensitivity)
+      intervalScale: 1 / heapFactor
     };
   }
 
@@ -2420,7 +2415,7 @@ export async function initMemoryTool(deps, context = {}) {
     const key = `${getCardQueueKey(card) || "card"}:${phase}`;
     const cached = state.session.weightCache?.get(key);
     if (cached) return cached;
-    const weights = getAdaptiveWeights(state.learningSettings, phase, heapSize);
+    const weights = getReviewWeights(phase, heapSize);
     state.session.weightCache?.set(key, weights);
     return weights;
   }
@@ -2428,8 +2423,8 @@ export async function initMemoryTool(deps, context = {}) {
   function updateCardMemoryState(memoryState, { grade, responseTimeMs, confidence, phase = null, weights = null }, nowMs) {
     const gradeNorm = grade === "easy" ? 1 : grade === "kinda" ? 0 : -1;
     const gradeAbs = Math.abs(gradeNorm);
-    const effectivePhase = phase || getUserLearningPhase(memoryState);
-    const adaptiveWeights = weights || getAdaptiveWeights(state.learningSettings, effectivePhase, state.session.heap?.size?.() || 0);
+    const effectivePhase = phase || getLearningPhase(memoryState);
+    const reviewWeights = weights || getReviewWeights(effectivePhase, state.session.heap?.size?.() || 0);
 
     const expectedSeconds = clampNumber(Number(memoryState.expectedTime ?? 4), 1, 120);
     const actualSeconds = clampNumber(Number(responseTimeMs ?? 4000) / 1000, 0.2, 240);
@@ -2438,24 +2433,24 @@ export async function initMemoryTool(deps, context = {}) {
     const T_effect = 1 / (1 + Math.exp(2 * (TF - 1)));
 
     let S = memoryState.S;
-    S = S * (1 + adaptiveWeights.alphaEffective * gradeNorm * T_effect) - 0.15 * (1 - T_effect) * (gradeAbs + 0.2);
+    S = S * (1 + reviewWeights.alphaEffective * gradeNorm * T_effect) - 0.15 * (1 - T_effect) * (gradeAbs + 0.2);
     S = clampNumber(S, 0.1, 1000);
 
     let D = memoryState.D;
-    D = D * (1 - adaptiveWeights.betaEffective * gradeNorm * T_effect) + 0.1 * (1 - gradeAbs) * (1 - T_effect);
+    D = D * (1 - reviewWeights.betaEffective * gradeNorm * T_effect) + 0.1 * (1 - gradeAbs) * (1 - T_effect);
     D = clampNumber(D, 0.1, 1000);
 
     let consistency = clampNumber(memoryState.consistency ?? 0.7, 0, 1);
     consistency = clampNumber(consistency + 0.05 * gradeNorm * T_effect - 0.02 * (1 - T_effect), 0, 1);
 
     let U = memoryState.U;
-    U = U + adaptiveWeights.gammaEffective * (1 - consistency) + 0.15 * (1 - T_effect);
+    U = U + reviewWeights.gammaEffective * (1 - consistency) + 0.15 * (1 - T_effect);
     U = clampNumber(U, 0, 1);
 
     const I_base = S / (D + 0.5);
     const earlyLearningGate = Number(memoryState.reviewCount || 0) < 3;
     const earlyMultiplier = earlyLearningGate ? (gradeNorm < 0 ? 0.9 : 1.05) : (1 + 0.8 * gradeNorm * T_effect);
-    let intervalDays = I_base * earlyMultiplier * adaptiveWeights.intervalScale;
+    let intervalDays = I_base * earlyMultiplier * reviewWeights.intervalScale;
     intervalDays = clampNumber(intervalDays, 0.1, 365);
 
     const intervalMs = intervalDays * 86400000;
@@ -2472,7 +2467,7 @@ export async function initMemoryTool(deps, context = {}) {
     const confidenceOut = clampNumber(confidenceBase + 0.06 * gradeNorm - 0.03 * (1 - T_effect), 0, 1);
     const recentGrades = [...(Array.isArray(memoryState.recentGrades) ? memoryState.recentGrades : []), grade].slice(-6);
     const easyStreak = grade === "easy" ? Number(memoryState.easyStreak || 0) + 1 : 0;
-    const L_phase = getUserLearningPhase({ ...memoryState, S, U, reviewCount, recentGrades, easyStreak });
+    const L_phase = getLearningPhase({ ...memoryState, S, U, reviewCount, recentGrades, easyStreak });
 
     return {
       ...memoryState,
@@ -2503,7 +2498,7 @@ export async function initMemoryTool(deps, context = {}) {
       overdueDays = 0;
     }
     const U = clampNumber(Number(memoryState.U ?? 0.5), 0, 1);
-    const phase = context.phase || getUserLearningPhase(memoryState);
+    const phase = context.phase || getLearningPhase(memoryState);
     const heapSize = Number(context.heapSize ?? state.session.heap?.size?.() ?? 0);
     const heapFactor = Math.max(1, Math.log(heapSize + 1));
     const phaseBoost = phase === "new" ? 0.6 : phase === "warming" ? 0.45 : phase === "stabilising" ? 0.3 : phase === "mastered" ? -0.4 : 0;
@@ -2578,9 +2573,9 @@ export async function initMemoryTool(deps, context = {}) {
     return `difficulty:${difficulty}`;
   }
 
-  function getCardRouteFacts(card, learningSettings = state.learningSettings) {
+  function getCardRouteFacts(card, learningSettings = BASELINE_LEARNING_POLICY) {
     const ms = card?.memoryState || {};
-    const phase = getUserLearningPhase(card, learningSettings);
+    const phase = getLearningPhase(card, learningSettings);
     return {
       phase,
       subject: getCardSubject(card),
@@ -2619,7 +2614,7 @@ export async function initMemoryTool(deps, context = {}) {
     }, 0);
   }
 
-  function structuralIgnitionSample(cards, learningSettings = state.learningSettings) {
+  function structuralIgnitionSample(cards, learningSettings = BASELINE_LEARNING_POLICY) {
     const list = Array.isArray(cards) ? cards.filter(Boolean) : [];
     const maxSample = clampNumber(Math.round(Math.sqrt(list.length) * 6), 16, 64);
     if (list.length <= maxSample) return [...list];
@@ -2671,7 +2666,7 @@ export async function initMemoryTool(deps, context = {}) {
     if (list.length === 0) return "cold_start";
     const reviewed = list.filter((card) => Number(card?.memoryState?.reviewCount || 0) > 0).length;
     const stable = list.filter((card) => {
-      const phase = getUserLearningPhase(card, state.learningSettings);
+      const phase = getLearningPhase(card, BASELINE_LEARNING_POLICY);
       return phase === "stable" || phase === "mastered";
     }).length;
     const avgUncertainty = list.reduce((sum, card) => sum + Number(card?.memoryState?.U ?? 0.5), 0) / list.length;
@@ -2684,7 +2679,7 @@ export async function initMemoryTool(deps, context = {}) {
     return "warm_start";
   }
 
-  function buildLearningSystemState(cards, learningSettings = state.learningSettings) {
+  function buildLearningSystemState(cards, learningSettings = BASELINE_LEARNING_POLICY) {
     const list = Array.isArray(cards) ? cards.filter(Boolean) : [];
     const sample = structuralIgnitionSample(list, learningSettings);
     const phaseCounts = new Map();
@@ -2796,7 +2791,7 @@ export async function initMemoryTool(deps, context = {}) {
     };
   }
 
-  function selectLearningRoute(routeState, learningSettings = state.learningSettings) {
+  function selectLearningRoute(routeState, learningSettings = BASELINE_LEARNING_POLICY) {
     const cards = Array.isArray(routeState?.cards) ? routeState.cards : [];
     const systemState = routeState?.systemState || buildLearningSystemState(cards, learningSettings);
     const startType = deriveStartType(cards, routeState?.sessionHistory || []);
@@ -2866,7 +2861,7 @@ export async function initMemoryTool(deps, context = {}) {
 
   function routeScopeMatches(card, route) {
     if (!route?.scope) return true;
-    const facts = getCardRouteFacts(card, state.learningSettings);
+    const facts = getCardRouteFacts(card, BASELINE_LEARNING_POLICY);
     const scope = route.scope;
     const subjectMatch = scope.subjects.length === 0 || scope.subjects.includes(facts.subject);
     const clusterMatch = scope.clusters.length === 0 || scope.clusters.includes(facts.cluster);
@@ -2876,7 +2871,7 @@ export async function initMemoryTool(deps, context = {}) {
     return subjectMatch && priorityMatch && (clusterMatch || layerMatch || tagMatch || scope.clusters.length === 0);
   }
 
-  function rankCardsForRoute(cards, route, learningSettings = state.learningSettings) {
+  function rankCardsForRoute(cards, route, learningSettings = BASELINE_LEARNING_POLICY) {
     const nowMs = Date.now();
     return [...(cards || [])].sort((a, b) => {
       const aPriority = computeModePriority(a, route, learningSettings, nowMs);
@@ -2886,12 +2881,12 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   function takeDiverseSample(cards, route, maxSize) {
-    const sorted = rankCardsForRoute(cards, route, state.learningSettings);
+    const sorted = rankCardsForRoute(cards, route, BASELINE_LEARNING_POLICY);
     const selected = [];
     const keys = new Set();
     const buckets = new Map();
     sorted.forEach((card) => {
-      const facts = getCardRouteFacts(card, state.learningSettings);
+      const facts = getCardRouteFacts(card, BASELINE_LEARNING_POLICY);
       const bucket = `${facts.priorityBand}:${facts.layers[0] || "none"}:${facts.tags[0] || "untagged"}:${facts.cluster}`;
       if (!buckets.has(bucket)) buckets.set(bucket, []);
       buckets.get(bucket).push(card);
@@ -2928,16 +2923,16 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (route.mode === "focused_block") {
-      const speed = clampNumber(Number(state.learningSettings.learningSpeedFactor || 1), 0.45, 1.8);
+      const speed = clampNumber(Number(BASELINE_LEARNING_POLICY.learningSpeedFactor || 1), 0.45, 1.8);
       const maxBlockSize = clampNumber(Math.round(10 * speed), 6, 18);
-      const activeCards = rankCardsForRoute(scopedCards, route, state.learningSettings).slice(0, maxBlockSize);
+      const activeCards = rankCardsForRoute(scopedCards, route, BASELINE_LEARNING_POLICY).slice(0, maxBlockSize);
       const activeKeys = new Set(activeCards.map(getCardQueueKey).filter(Boolean));
       return { activeCards, remainder: allCards.filter((card) => !activeKeys.has(getCardQueueKey(card))) };
     }
 
     if (route.mode === "repair_cycle") {
-      const maxSize = clampNumber(Math.round(28 + state.learningSettings.expectedTrialsToMastery * 4), 28, 56);
-      const activeCards = rankCardsForRoute(scopedCards, route, state.learningSettings).slice(0, maxSize);
+      const maxSize = clampNumber(Math.round(28 + BASELINE_LEARNING_POLICY.expectedTrialsToMastery * 4), 28, 56);
+      const activeCards = rankCardsForRoute(scopedCards, route, BASELINE_LEARNING_POLICY).slice(0, maxSize);
       const activeKeys = new Set(activeCards.map(getCardQueueKey).filter(Boolean));
       return { activeCards, remainder: allCards.filter((card) => !activeKeys.has(getCardQueueKey(card))) };
     }
@@ -2945,8 +2940,8 @@ export async function initMemoryTool(deps, context = {}) {
     return { activeCards: scopedCards, remainder: allCards.filter((card) => !scopedCards.includes(card)) };
   }
 
-  function computeModePriority(card, route, learningSettings = state.learningSettings, nowMs = Date.now()) {
-    const phase = getUserLearningPhase(card, learningSettings);
+  function computeModePriority(card, route, learningSettings = BASELINE_LEARNING_POLICY, nowMs = Date.now()) {
+    const phase = getLearningPhase(card, learningSettings);
     const quotePriority = getQuotePriorityForCard(card);
     const base = computePriority(card.memoryState || {}, nowMs, quotePriority, {
       phase,
@@ -2993,12 +2988,12 @@ export async function initMemoryTool(deps, context = {}) {
     const allCards = Array.isArray(cards) ? cards : [];
     state.session.surprisePool = [];
     state.session.focusedBlockKeys = new Set();
-    state.session.systemState = buildLearningSystemState(allCards, state.learningSettings);
+    state.session.systemState = buildLearningSystemState(allCards, BASELINE_LEARNING_POLICY);
     state.session.learningRoute = selectLearningRoute({
       cards: allCards,
       sessionHistory: state.flashcards,
       systemState: state.session.systemState
-    }, state.learningSettings);
+    }, BASELINE_LEARNING_POLICY);
     state.session.learningMode = state.session.learningRoute.mode;
 
     // Update router debug info
@@ -3022,12 +3017,12 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     activeCards.forEach((card) => {
-      const phase = getUserLearningPhase(card, state.learningSettings);
+      const phase = getLearningPhase(card, BASELINE_LEARNING_POLICY);
       card.memoryState.L_phase = phase;
       const isTarget = target === card;
       const priority = isTarget
         ? Number.POSITIVE_INFINITY
-        : computeModePriority(card, state.session.learningRoute, state.learningSettings, nowMs);
+        : computeModePriority(card, state.session.learningRoute, BASELINE_LEARNING_POLICY, nowMs);
       state.session.heap.push({ priority, card });
     });
   }
@@ -3036,12 +3031,12 @@ export async function initMemoryTool(deps, context = {}) {
     if (!Array.isArray(state.session.surprisePool) || state.session.surprisePool.length === 0 || !state.session.heap) return;
     const remaining = state.session.surprisePool;
     state.session.surprisePool = [];
-    state.session.systemState = buildLearningSystemState(remaining, state.learningSettings);
+    state.session.systemState = buildLearningSystemState(remaining, BASELINE_LEARNING_POLICY);
     state.session.learningRoute = selectLearningRoute({
       cards: remaining,
       sessionHistory: state.flashcards,
       systemState: state.session.systemState
-    }, state.learningSettings);
+    }, BASELINE_LEARNING_POLICY);
     state.session.learningMode = state.session.learningRoute.mode;
     state.session.routeRerouteCounter = Number(state.session.routeRerouteCounter || 0) + 1;
 
@@ -3055,10 +3050,10 @@ export async function initMemoryTool(deps, context = {}) {
       : new Set();
     const nowMs = Date.now();
     activeCards.forEach((card) => {
-      const phase = getUserLearningPhase(card, state.learningSettings);
+      const phase = getLearningPhase(card, BASELINE_LEARNING_POLICY);
       card.memoryState.L_phase = phase;
       state.session.heap.push({
-        priority: computeModePriority(card, state.session.learningRoute, state.learningSettings, nowMs),
+        priority: computeModePriority(card, state.session.learningRoute, BASELINE_LEARNING_POLICY, nowMs),
         card
       });
     });
@@ -3073,8 +3068,8 @@ export async function initMemoryTool(deps, context = {}) {
     if (blockCards.length === 0) return false;
     const avgEasyStreak = blockCards.reduce((sum, card) => sum + Number(card?.memoryState?.easyStreak || 0), 0) / blockCards.length;
     const avgUncertainty = blockCards.reduce((sum, card) => sum + Number(card?.memoryState?.U ?? 1), 0) / blockCards.length;
-    const targetStreak = clampNumber(Math.round(state.learningSettings.expectedTrialsToMastery / 2), 3, 5);
-    const threshold = state.learningSettings.phaseThresholds?.stableUncertainty ?? 0.32;
+    const targetStreak = clampNumber(Math.round(BASELINE_LEARNING_POLICY.expectedTrialsToMastery / 2), 3, 5);
+    const threshold = BASELINE_LEARNING_POLICY.phaseThresholds?.stableUncertainty ?? 0.32;
     return avgEasyStreak >= targetStreak && avgUncertainty < threshold;
   }
 
@@ -3093,8 +3088,8 @@ export async function initMemoryTool(deps, context = {}) {
     const candidate = state.session.surprisePool.splice(idx, 1)[0];
     if (candidate?.review && candidate?.memoryState) {
       if (state.flashcards.some((c) => getCardQueueKey(c) === getCardQueueKey(candidate)) || state.session.heap.hasCard(candidate)) return;
-      const phase = getUserLearningPhase(candidate, state.learningSettings);
-      const priority = computeModePriority(candidate, state.session.learningRoute, state.learningSettings, Date.now()) + 0.7;
+      const phase = getLearningPhase(candidate, BASELINE_LEARNING_POLICY);
+      const priority = computeModePriority(candidate, state.session.learningRoute, BASELINE_LEARNING_POLICY, Date.now()) + 0.7;
       state.session.heap.push({ priority, card: candidate });
       return;
     }
@@ -3181,7 +3176,7 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (!card) return;
-    const priority = computeModePriority(card, state.session.learningRoute, state.learningSettings, nowMs) + 0.7;
+    const priority = computeModePriority(card, state.session.learningRoute, BASELINE_LEARNING_POLICY, nowMs) + 0.7;
     state.session.heap.push({ priority, card });
   }
 
@@ -3245,7 +3240,7 @@ export async function initMemoryTool(deps, context = {}) {
     state.session.learningMode = "manual_heap";
 
     if (!heap) {
-      state.session.systemState = buildLearningSystemState([], state.learningSettings);
+      state.session.systemState = buildLearningSystemState([], BASELINE_LEARNING_POLICY);
       updateRouterDebug(state.session.learningRoute, state.session.systemState, []);
       return;
     }
@@ -3254,12 +3249,12 @@ export async function initMemoryTool(deps, context = {}) {
     const cardsById = new Map((allCards || []).map((card) => [card.id, card]));
     const ordered = (heap.cardIds || []).map((id) => cardsById.get(id)).filter(Boolean);
 
-    state.session.systemState = buildLearningSystemState(ordered, state.learningSettings);
+    state.session.systemState = buildLearningSystemState(ordered, BASELINE_LEARNING_POLICY);
     updateRouterDebug(state.session.learningRoute, state.session.systemState, []);
 
     ordered.forEach((record, index) => {
       const card = createCardStudyItem(record);
-      const phase = getUserLearningPhase(card, state.learningSettings);
+      const phase = getLearningPhase(card, BASELINE_LEARNING_POLICY);
       card.memoryState.L_phase = phase;
       // Higher priority pops first; the saved heap order is the only order.
       state.session.heap.push({ priority: ordered.length - index, card });
@@ -4693,7 +4688,7 @@ export async function initMemoryTool(deps, context = {}) {
       return;
     }
     const ms = card.memoryState || {};
-    const phase = getUserLearningPhase(card, state.learningSettings);
+    const phase = getLearningPhase(card, BASELINE_LEARNING_POLICY);
     const nowMs = Date.now();
     const quotePriority = getQuotePriorityForCard(card);
     const U = Number(ms.U ?? 0.5);
@@ -4802,7 +4797,7 @@ export async function initMemoryTool(deps, context = {}) {
     const card = state.flashcards[state.currentIndex];
     if (!card) return "new";
     const ms = card.memoryState || {};
-    return ms.L_phase || getUserLearningPhase(card, state.learningSettings) || "new";
+    return ms.L_phase || getLearningPhase(card, BASELINE_LEARNING_POLICY) || "new";
   }
 
   function formatSidebarLabel(value) {
@@ -4908,7 +4903,7 @@ export async function initMemoryTool(deps, context = {}) {
     const mode = state.currentMode;
     const route = state.session.learningRoute;
     const learningMode = state.session.learningMode || "global_srs";
-    const phase = ms.L_phase || getUserLearningPhase(card, state.learningSettings);
+    const phase = ms.L_phase || getLearningPhase(card, BASELINE_LEARNING_POLICY);
     const isNew = reviewCount === 0;
 
     // Build a pool of contextual messages based on state
