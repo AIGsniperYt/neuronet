@@ -37,7 +37,7 @@ async function clearWorkspace() {
 test("topics are canonical local records with manual revision history and no sync outbox entries", async () => {
   await db.initDB();
   await clearWorkspace();
-  assert.equal(db.DB_VERSION, 23);
+  assert.equal(db.DB_VERSION, 24);
 
   const created = await db.addTopic({
     title: "  Cell   biology ",
