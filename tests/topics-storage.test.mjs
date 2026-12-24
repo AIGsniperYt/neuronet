@@ -77,8 +77,10 @@ test("database upgrade removes deferred learner stores and their queued writes",
   });
 });
 
-test("topics are canonical local records with manual revision history and no sync outbox entries", async () => {
-  await db.initDB();
+test("topics are canonical records and queue synced outbox operations", async () => {
+  const name = "neuronet-topics-sync-outbox";
+  db.closeDB();
+  await db.initDB(name);
   await clearWorkspace();
   assert.equal(db.DB_VERSION, 24);
 
@@ -113,10 +115,20 @@ test("topics are canonical local records with manual revision history and no syn
   assert.equal(loaded[0].revisions[0].dateKey, "2026-11-09");
   assert.equal("source" in loaded[0].revisions[0], false);
 
-  const outbox = await db.getSyncOutbox(100);
-  assert.equal(outbox.some((operation) => operation.collection === "topics"), false);
-  assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-topic", ids: [created.id] }), false);
-  assert.equal(db.isCloudSyncRelevantChange({ type: "clear", store: "topics" }), false);
+  // The second upsert for the same record coalesces in the outbox.
+  let outbox = await db.getSyncOutbox(100);
+  const topicOps = outbox.filter((operation) => operation.collection === "topics");
+  assert.equal(topicOps.length, 1);
+  assert.equal(topicOps[0].collection, "topics");
+  assert.equal(topicOps[0].recordId, created.id);
+  assert.equal(topicOps[0].type, "upsert");
+  assert.equal(topicOps[0].payload.title, "Cell division");
+  assert.equal(topicOps[0].payload.revisions.length, 2);
+
+  assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-topic", ids: [created.id] }), true);
+  assert.equal(db.isCloudSyncRelevantChange({ type: "bulk-upsert-topic", ids: [created.id] }), true);
+  assert.equal(db.isCloudSyncRelevantChange({ type: "delete-topic", ids: [created.id] }), true);
+  assert.equal(db.isCloudSyncRelevantChange({ type: "clear", store: "topics" }), true);
 
   await db.addTopics([
     { id: "topic-2", title: "Ecosystems", subject: "", subjectId: "" },
@@ -124,10 +136,33 @@ test("topics are canonical local records with manual revision history and no syn
   ]);
   assert.deepEqual((await db.getAllTopics()).map((topic) => topic.id), [created.id, "topic-2"]);
 
+  outbox = await db.getSyncOutbox(100);
+  const topic2Upsert = outbox.find((operation) => operation.collection === "topics" && operation.recordId === "topic-2");
+  assert.equal(topic2Upsert?.type, "upsert");
+  assert.equal(topic2Upsert?.payload.title, "Ecosystems");
+
+  // Edits must never create records in the nodes store.
+  assert.deepEqual(await db.getAllNodes(), []);
+
   await db.deleteTopic("topic-2");
-  assert.deepEqual((await db.getAllTopics()).map((topic) => topic.id), [created.id]);
+  outbox = await db.getSyncOutbox(100);
+  const topic2Delete = outbox.find((operation) => operation.collection === "topics" && operation.recordId === "topic-2");
+  assert.equal(topic2Delete?.type, "delete");
+  assert.equal(topic2Delete?.payload, null);
+
   await db.clearTopics();
+  outbox = await db.getSyncOutbox(200);
+  const createdAfterClear = outbox.find((operation) => operation.collection === "topics" && operation.recordId === created.id);
+  assert.equal(createdAfterClear?.type, "delete");
   assert.deepEqual(await db.getAllTopics(), []);
+
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Topics sync outbox test database deletion was blocked"));
+  });
 });
 
 test("subject rename, merge and delete keep topic links and history intact", async () => {
@@ -164,7 +199,7 @@ test("subject rename, merge and delete keep topic links and history intact", asy
   assert.deepEqual(await db.getAllTopics(), []);
 });
 
-test("editing and deleting a topic preserves local-only history semantics", async () => {
+test("editing a topic preserves id/history/createdAt and syncs as an upsert (not a node)", async () => {
   await db.initDB();
   await clearWorkspace();
 
@@ -195,13 +230,74 @@ test("editing and deleting a topic preserves local-only history semantics", asyn
   assert.equal(edited.createdAt, created.createdAt);
   assert.deepEqual(edited.revisions.map((r) => r.id), ["r1", "r2"]);
 
-  await db.deleteTopic(created.id);
-  const remaining = await db.getAllTopics();
-  assert.deepEqual(remaining.map((topic) => topic.id), [untouched.id]);
-  assert.equal(remaining[0].title, "Keep me");
-
   const outbox = await db.getSyncOutbox(200);
-  assert.equal(outbox.some((operation) => operation.collection === "topics"), false);
-  assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-topic", ids: [created.id] }), false);
-  assert.equal(db.isCloudSyncRelevantChange({ type: "delete-topic", ids: [created.id] }), false);
+  const topicOps = outbox.filter((operation) => operation.collection === "topics" && operation.recordId === created.id);
+  assert.equal(topicOps.length, 1);
+  assert.equal(topicOps[0].type, "upsert");
+  assert.equal(topicOps[0].payload.title, "Cell division");
+  assert.deepEqual(topicOps[0].payload.revisions.map((r) => r.id), ["r1", "r2"]);
+
+  // No topic write leaked into nodes.
+  const nodes = await db.getAllNodes();
+  assert.equal(nodes.some((node) => node.id === created.id), false);
+
+  // Untouched topic still exists.
+  const remaining = await db.getAllTopics();
+  assert.equal(remaining.some((topic) => topic.id === untouched.id), true);
+});
+
+test("topics participate in replacement bundles and remote sync apply", async () => {
+  const name = "neuronet-topics-sync-contract";
+  db.closeDB();
+  await db.initDB(name);
+  await clearWorkspace();
+
+  const local = await db.addTopic({
+    id: "topic-local",
+    title: "Local topic",
+    subject: "Biology",
+    revisions: [{ id: "r1", dateKey: "2026-11-09", recordedAt: 1000 }]
+  });
+  assert.equal(local.id, "topic-local");
+
+  const bundle = await db.getLocalSyncReplacementBundle();
+  assert.equal(Array.isArray(bundle.records.topics), true);
+  assert.equal(bundle.records.topics.some((record) => record.id === "topic-local"), true);
+  assert.equal(bundle.queueToken.outbox.some((operation) => String(operation.key || "").includes("topic-local")), true);
+
+  // Remote upsert applies.
+  await db.applyRemoteSyncChanges([{
+    revision: 1,
+    collection: "topics",
+    recordId: "topic-remote",
+    version: 1,
+    operationId: "op-topic-remote-1",
+    type: "upsert",
+    payload: { id: "topic-remote", type: "topic", title: "Remote topic", subject: "Maths", subjectId: "", revisions: [], createdAt: 1, updatedAt: 1 }
+  }], 1);
+  const afterUpsert = await db.getAllTopics();
+  assert.equal(afterUpsert.some((topic) => topic.id === "topic-remote" && topic.title === "Remote topic"), true);
+
+  // Remote delete applies.
+  await db.applyRemoteSyncChanges([{
+    revision: 2,
+    collection: "topics",
+    recordId: "topic-remote",
+    version: 2,
+    operationId: "op-topic-remote-2",
+    type: "delete",
+    payload: null
+  }], 2);
+  const afterDelete = await db.getAllTopics();
+  assert.equal(afterDelete.some((topic) => topic.id === "topic-remote"), false);
+  // Local topic preserved.
+  assert.equal(afterDelete.some((topic) => topic.id === "topic-local"), true);
+
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Topics sync test database deletion was blocked"));
+  });
 });

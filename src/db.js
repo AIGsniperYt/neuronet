@@ -283,7 +283,7 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments"]);
+const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","topics"]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -293,6 +293,7 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-heap", "bulk-upsert-heap", "delete-heap",
   "upsert-task", "bulk-upsert-task", "delete-task",
   "upsert-commitment", "bulk-upsert-commitment", "delete-commitment",
+  "upsert-topic", "bulk-upsert-topic", "delete-topic",
   "sync-conflict-resolved"
 ]);
 
@@ -631,9 +632,7 @@ export function initDB(nameOverride = null) {
         journalStore.createIndex("updatedAt", "updatedAt", { unique: false });
         journalStore.createIndex("insight", "insight", { unique: false });
       }
-      // Topics are local-only for now: deliberately absent from
-      // SYNC_COLLECTIONS / SYNC_DB_CHANGE_TYPES / queueSyncSnapshot until the
-      // backend allowlist is extended outside this repo.
+      // Canonical topic records (synced through the normal outbox pipeline).
       if (!db.objectStoreNames.contains("topics")) {
         const topicStore = db.createObjectStore("topics", { keyPath: "id" });
         topicStore.createIndex("subjectId", "subjectId", { unique: false });
@@ -3647,9 +3646,8 @@ export function clearJournals() {
 
 // ========== TOPICS ==========
 // Canonical curricular areas, optionally tied to a Subject. Revisions are
-// manual student-reported events (see topicsModel). Topics are local-only in
-// this slice: writes use a plain transaction and never queue sync outbox
-// operations, and `topics` is intentionally not a sync collection.
+// manual student-reported events (see topicsModel). Topics sync with the
+// shared cloud outbox alongside the other canonical collections.
 
 function topicStoreExists() {
   return db && db.objectStoreNames.contains("topics");
@@ -3666,8 +3664,9 @@ export function addTopic(topic) {
       reject(new Error("Topics store not available"));
       return;
     }
-    const tx = db.transaction("topics", "readwrite");
+    const tx = mutationTransaction("topics");
     tx.objectStore("topics").put(record);
+    queueSyncUpsert(tx, "topics", record);
     tx.oncomplete = () => {
       emitDBChange({ type: "upsert-topic", ids: [record.id] });
       resolve(record);
@@ -3690,9 +3689,12 @@ export function addTopics(topics) {
       resolve([]);
       return;
     }
-    const tx = db.transaction("topics", "readwrite");
+    const tx = mutationTransaction("topics");
     const store = tx.objectStore("topics");
-    for (const record of records) store.put(record);
+    for (const record of records) {
+      store.put(record);
+      queueSyncUpsert(tx, "topics", record);
+    }
     tx.oncomplete = () => {
       emitDBChange({ type: "bulk-upsert-topic", ids: records.map((record) => record.id) });
       resolve(records);
@@ -3725,8 +3727,9 @@ export function deleteTopic(id) {
       resolve(id);
       return;
     }
-    const tx = db.transaction("topics", "readwrite");
+    const tx = mutationTransaction("topics");
     tx.objectStore("topics").delete(id);
+    queueSyncDelete(tx, "topics", id);
     tx.oncomplete = () => {
       emitDBChange({ type: "delete-topic", ids: [id] });
       resolve(id);
@@ -3742,8 +3745,11 @@ export function clearTopics() {
       resolve();
       return;
     }
-    const tx = db.transaction("topics", "readwrite");
-    tx.objectStore("topics").clear();
+    const tx = mutationTransaction("topics");
+    const store = tx.objectStore("topics");
+    queueSyncClear(tx, "topics", store);
+    const req = store.clear();
+    req.onerror = () => reject(req.error);
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "topics" });
       resolve();

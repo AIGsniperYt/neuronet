@@ -1388,8 +1388,8 @@ async function exportDatabaseJson() {
     // STUB: personal reflections, exported so they survive the move to
     // PC/file-based storage. Never sent to the cloud sync.
     journals,
-    // Topics are local-only (not cloud-synced) but travel with the JSON backup
-    // so revision history survives a browser reset.
+    // Topics are cloud-synced and also travel with the JSON backup so
+    // revision history survives a browser reset.
     topics
   };
 
@@ -1564,7 +1564,7 @@ async function deleteAllData() {
 
   // Modified / user data: full caution flow.
   const gate = await dialog.confirm(
-    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, adaptive learner profile, past paper, task, topic revision history and journal entry from this browser. This is a danger zone.\n\nContinue?",
+    "Delete ALL of your NeuroNet data? This removes every subject, source, analysis, quote, cue, card, learning-history record, past paper, task, topic revision history and journal entry from this browser. This is a danger zone.\n\nContinue?",
     "Continue to delete",
     "danger"
   );
