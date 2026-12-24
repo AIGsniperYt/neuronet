@@ -50,6 +50,7 @@ import {
   filterTopicIdsForSubject,
   normalizeTopicIds,
   resolveLinkedTopics,
+  resolveTopicSubjectRecord,
   topicsForAssociationScope
 } from "./topicsModel.js";
 
@@ -142,9 +143,7 @@ export async function initTasksTool(deps, context = {}) {
     editingCommitmentId: null,
     quickLinks: [],
     quickSubtasks: [],
-    quickTopicIds: [],
-    editingTaskLinks: [],
-    editingCommitmentLinks: []
+    quickTopicIds: []
   };
   let statusTimer = null;
 
@@ -347,21 +346,6 @@ export async function initTasksTool(deps, context = {}) {
     });
   }
 
-  function renderTopicPickerHtml(subjectKey, selectedTopicIds = []) {
-    const available = availableTopicsForSubjectKey(subjectKey);
-    const selected = new Set(normalizeTopicIds(selectedTopicIds));
-    if (!available.length) {
-      const msg = String(subjectKey || "").trim() ? "No topics for this subject yet." : "No topics yet.";
-      return `<div class="tasks-topic-picker-list" data-edit-topic-list></div><span class="tasks-topic-empty" data-edit-topic-empty>${escapeHtml(msg)}</span>`;
-    }
-    return `<div class="tasks-topic-picker-list" data-edit-topic-list>${available.map((topic) => {
-      const id = String(topic.id || "").trim();
-      const checked = selected.has(id) ? " checked" : "";
-      const title = escapeHtml(String(topic.title || "").trim() || "Untitled topic");
-      return `<label class="tasks-topic-option"><input type="checkbox" data-topic-id="${escapeHtml(id)}"${checked}><span>${title}</span></label>`;
-    }).join("")}</div><span class="tasks-topic-empty" data-edit-topic-empty hidden></span>`;
-  }
-
   function addLinkFromInputs(labelInput, urlInput, list) {
     const url = normalizeLinkUrl(urlInput?.value || "");
     if (!url) {
@@ -418,6 +402,7 @@ export async function initTasksTool(deps, context = {}) {
   function setQuickRepeat(mode) {
     let value = (mode === "daily" || mode === "weekly") ? mode : "none";
     if (state.editingCommitmentId && value === "none") value = "daily";
+    if (state.editingTaskId) value = "none";
     if (el.quickRepeat) el.quickRepeat.value = value;
     el.quickAdd?.querySelectorAll("[data-repeat]").forEach((btn) => {
       const active = btn.dataset.repeat === value;
@@ -432,6 +417,8 @@ export async function initTasksTool(deps, context = {}) {
     const mode = String(el.quickRepeat?.value || "none");
     const recurring = mode !== "none";
     const editingCommitment = !!state.editingCommitmentId;
+    const editingTask = !!state.editingTaskId;
+    const editing = editingCommitment || editingTask;
     el.quickAdd?.classList.toggle("recurring", recurring);
     if (el.quickDueWrap) el.quickDueWrap.hidden = recurring;
     else if (el.quickDue) el.quickDue.hidden = recurring;
@@ -443,12 +430,12 @@ export async function initTasksTool(deps, context = {}) {
         ? "Pick the days this repeats."
         : "";
     }
-    if (el.quickSubmitLabel) el.quickSubmitLabel.textContent = editingCommitment ? "Save changes" : (recurring ? "Add repeat" : "Add task");
-    if (el.quickSubmitIcon) el.quickSubmitIcon.className = editingCommitment ? "fa-solid fa-check" : "fa-solid fa-plus";
+    if (el.quickSubmitLabel) el.quickSubmitLabel.textContent = editing ? "Save changes" : (recurring ? "Add repeat" : "Add task");
+    if (el.quickSubmitIcon) el.quickSubmitIcon.className = editing ? "fa-solid fa-check" : "fa-solid fa-plus";
     if (el.quickTitle) {
       el.quickTitle.placeholder = editingCommitment
         ? "Repeat name"
-        : (recurring ? "Add a repeat — e.g. Biology recall" : "Add a task — e.g. Finish Macbeth essay");
+        : (editingTask ? "Task name" : (recurring ? "Add a repeat — e.g. Biology recall" : "Add a task — e.g. Finish Macbeth essay"));
     }
     if (seed && mode === "weekly" && el.quickWeekdays && !readWeekdays(el.quickWeekdays).length) {
       seedWeekday(el.quickWeekdays, toDateKey());
@@ -457,22 +444,34 @@ export async function initTasksTool(deps, context = {}) {
     syncQuickTopicPicker();
   }
 
-  function setQuickEditMode(commitment) {
-    const editing = !!commitment;
-    if (el.quickEditBanner) el.quickEditBanner.hidden = !editing;
-    if (el.quickCancelEditBtn) el.quickCancelEditBtn.hidden = !editing;
-    el.quickAdd?.classList.toggle("is-editing", editing);
+  function setQuickEditMode(editing) {
+    const kind = !editing ? "" : (editing.kind === "task" ? "task" : "commitment");
+    const title = String(editing?.title || "").trim() || (kind === "task" ? "Untitled" : "Untitled");
+    const active = !!kind;
+    if (el.quickEditBanner) el.quickEditBanner.hidden = !active;
+    if (el.quickCancelEditBtn) el.quickCancelEditBtn.hidden = !active;
+    el.quickAdd?.classList.toggle("is-editing", active);
     if (el.quickEditLabel) {
-      el.quickEditLabel.textContent = editing ? `Editing repeat: ${commitment.title || "Untitled"}` : "Editing repeat";
+      if (kind === "task") el.quickEditLabel.textContent = `Editing task: ${title}`;
+      else if (kind === "commitment") el.quickEditLabel.textContent = `Editing repeat: ${title}`;
+      else el.quickEditLabel.textContent = "Editing";
     }
     el.quickAdd?.querySelectorAll('[data-repeat="none"]').forEach((btn) => {
-      btn.disabled = editing;
-      btn.setAttribute("aria-disabled", String(editing));
+      const disabled = kind === "commitment";
+      btn.disabled = disabled;
+      btn.setAttribute("aria-disabled", String(disabled));
+    });
+    el.quickAdd?.querySelectorAll('[data-repeat="daily"], [data-repeat="weekly"]').forEach((btn) => {
+      const disabled = kind === "task";
+      btn.disabled = disabled;
+      btn.setAttribute("aria-disabled", String(disabled));
     });
   }
 
   function resetQuickForm({ focusTitle = true } = {}) {
+    state.editingTaskId = null;
     state.editingCommitmentId = null;
+    clearQuickLegacySubjectOptions();
     setQuickEditMode(null);
     if (el.quickTitle) el.quickTitle.value = "";
     if (el.quickDue) el.quickDue.value = "";
@@ -499,6 +498,9 @@ export async function initTasksTool(deps, context = {}) {
     setMoreOpen(false);
     el.quickWeekdays?.querySelectorAll(".tasks-weekday").forEach((chip) => setChipActive(chip, false));
     updateQuickRepeatUi();
+    // updateQuickRepeatUi syncs the picker from the DOM first; clear that
+    // restored selection so a reset form never keeps the previous task's topics.
+    state.quickTopicIds = [];
     syncQuickTopicPicker({ preserveSelection: false });
     if (focusTitle) el.quickTitle?.focus();
   }
@@ -539,6 +541,76 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickFixedEndTime) el.quickFixedEndTime.value = String(commitment.recurrence?.endTime || "");
 
     setMoreOpen(true);
+    updateQuickRepeatUi();
+    render();
+    el.quickAdd?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    el.quickTitle?.focus();
+  }
+
+  function clearQuickLegacySubjectOptions() {
+    if (!el.quickSubject) return;
+    [...el.quickSubject.options].forEach((opt) => {
+      if (opt.dataset.legacySubject === "1") opt.remove();
+    });
+  }
+
+  function ensureQuickSubjectOption(subjectKey) {
+    const key = String(subjectKey || "");
+    if (!el.quickSubject || !key) return;
+    const exists = [...el.quickSubject.options].some((opt) => opt.value === key);
+    if (exists) return;
+    const opt = document.createElement("option");
+    opt.value = key;
+    opt.textContent = key;
+    opt.dataset.legacySubject = "1";
+    el.quickSubject.appendChild(opt);
+  }
+
+  function beginEditTask(task) {
+    if (!task) return;
+    state.editingCommitmentId = null;
+    state.editingTaskId = task.id;
+    setQuickEditMode({ kind: "task", title: task.title || "Untitled" });
+
+    const subjectRecord = resolveTopicSubjectRecord(task, state.subjects);
+    const subjectKey = String(subjectRecord?.key || task.subject || "").trim();
+    if (el.quickTitle) el.quickTitle.value = String(task.title || "");
+    clearQuickLegacySubjectOptions();
+    ensureQuickSubjectOption(subjectKey);
+    if (el.quickSubject) el.quickSubject.value = subjectKey;
+    if (el.quickDue) el.quickDue.value = String(task.dueDate || "");
+    if (el.quickImportance) el.quickImportance.value = normalizeImportance(task.importance);
+    if (el.quickEffort) el.quickEffort.value = normalizeEffortLevel(task.effortLevel);
+    if (el.quickEstimate) el.quickEstimate.value = normalizeEstimateMinutes(task.estimateMinutes) || "";
+    if (el.quickEnd) el.quickEnd.value = "";
+    if (el.quickNotes) el.quickNotes.value = String(task.notes || "");
+    if (el.quickLinkLabel) el.quickLinkLabel.value = "";
+    if (el.quickLinkUrl) el.quickLinkUrl.value = "";
+    state.quickLinks = normalizeLinks(task.links, makeLinkId);
+    renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
+    if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
+    state.quickSubtasks = normalizeSubtasks(task.subtasks, makeLinkId);
+    renderQuickSubtasks();
+
+    clearQuickFixedInputs();
+    const fixedSlot = normalizeTaskFixedSlot(task);
+    if (el.quickFixedStartDate) el.quickFixedStartDate.value = fixedSlot.fixedStartDate;
+    if (el.quickFixedStartTimeOnce) el.quickFixedStartTimeOnce.value = fixedSlot.fixedStartTime;
+    if (el.quickFixedEndDate) el.quickFixedEndDate.value = fixedSlot.fixedEndDate;
+    if (el.quickFixedEndTimeOnce) el.quickFixedEndTimeOnce.value = fixedSlot.fixedEndTime;
+
+    setQuickRepeat("none");
+    if (el.quickWeekdays) {
+      el.quickWeekdays.querySelectorAll(".tasks-weekday").forEach((chip) => setChipActive(chip, false));
+    }
+    setMoreOpen(true);
+    // setQuickRepeat syncs the picker from the previous DOM state, so apply the
+    // task's canonical selections after that and re-render without preserving.
+    state.quickTopicIds = filterTopicIdsForSubject(task.topicIds, state.topics, {
+      subjectId: subjectRecord?.id || task.subjectId || "",
+      subjectKey
+    });
+    syncQuickTopicPicker({ preserveSelection: false });
     updateQuickRepeatUi();
     render();
     el.quickAdd?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
@@ -668,6 +740,39 @@ export async function initTasksTool(deps, context = {}) {
         return;
       }
 
+      if (state.editingTaskId) {
+        const editingTask = state.tasks.find((item) => item.id === state.editingTaskId);
+        if (!editingTask) {
+          setStatus("That task no longer exists.", true);
+          resetQuickForm();
+          render();
+          return;
+        }
+        const updated = await addTask({
+          ...editingTask,
+          title,
+          dueDate: String(el.quickDue?.value || ""),
+          importance,
+          effortLevel,
+          estimateMinutes,
+          fixedStartDate: fixedSlot.fixedStartDate,
+          fixedStartTime: fixedSlot.fixedStartTime,
+          fixedEndDate: fixedSlot.fixedEndDate,
+          fixedEndTime: fixedSlot.fixedEndTime,
+          notes,
+          links,
+          subtasks,
+          subject,
+          subjectId: record?.id || "",
+          topicIds
+        });
+        replaceTask(updated);
+        resetQuickForm();
+        render();
+        setStatus("Task updated.");
+        return;
+      }
+
       if (mode === "none") {
         const task = await addTask({
           title,
@@ -723,7 +828,9 @@ export async function initTasksTool(deps, context = {}) {
       setStatus(
         state.editingCommitmentId
           ? "Could not save the repeat."
-          : (mode === "none" ? "Could not add the task." : "Could not add the repeat."),
+          : state.editingTaskId
+            ? "Could not save the task."
+            : (mode === "none" ? "Could not add the task." : "Could not add the repeat."),
         true
       );
     }
@@ -752,117 +859,6 @@ export async function initTasksTool(deps, context = {}) {
   }
 
   function renderTask(task, todayKey) {
-    if (state.editingTaskId === task.id) {
-      const importance = normalizeImportance(task.importance);
-      const effortLevel = normalizeEffortLevel(task.effortLevel);
-      const estimateMinutes = normalizeEstimateMinutes(task.estimateMinutes);
-      const fixedSlot = normalizeTaskFixedSlot(task);
-      return `<article class="task-row task-row-editing" data-task-id="${escapeHtml(task.id)}">
-        <form class="task-edit-form" data-task-id="${escapeHtml(task.id)}">
-          <input class="tasks-field task-edit-title" name="title" type="text" maxlength="200" value="${escapeHtml(task.title)}" aria-label="Task title">
-          <div class="task-edit-fields">
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Due date</span>
-              <input class="tasks-field" name="dueDate" type="date" value="${escapeHtml(task.dueDate || "")}" aria-label="Due date">
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Importance</span>
-              <select class="tasks-field" name="importance" aria-label="Importance">
-                <option value=""${importance === "" ? " selected" : ""}>Not set</option>
-                <option value="low"${importance === "low" ? " selected" : ""}>Low</option>
-                <option value="medium"${importance === "medium" ? " selected" : ""}>Medium</option>
-                <option value="high"${importance === "high" ? " selected" : ""}>High</option>
-              </select>
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Effort level</span>
-              <select class="tasks-field" name="effortLevel" aria-label="Effort level">
-                <option value=""${effortLevel === "" ? " selected" : ""}>Not set</option>
-                <option value="low"${effortLevel === "low" ? " selected" : ""}>Low effort</option>
-                <option value="medium"${effortLevel === "medium" ? " selected" : ""}>Medium effort</option>
-                <option value="high"${effortLevel === "high" ? " selected" : ""}>High effort</option>
-              </select>
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Duration (min)</span>
-              <div class="tasks-estimate-field">
-                <input class="tasks-field" name="estimateMinutes" type="number" min="1" step="1" inputmode="numeric" placeholder="Minutes" value="${estimateMinutes || ""}" aria-label="Estimated duration in minutes">
-                <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
-              </div>
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Subject</span>
-              <select class="tasks-field" name="subject" aria-label="Subject" data-edit-subject>${subjectOptions(task.subject)}</select>
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Start date</span>
-              <input class="tasks-field" name="fixedStartDate" type="date" value="${escapeHtml(fixedSlot.fixedStartDate)}" aria-label="Fixed start date">
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">Start time</span>
-              <input class="tasks-field" name="fixedStartTimeOnce" type="time" value="${escapeHtml(fixedSlot.fixedStartTime)}" aria-label="Fixed start time">
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">End date</span>
-              <input class="tasks-field" name="fixedEndDate" type="date" value="${escapeHtml(fixedSlot.fixedEndDate)}" aria-label="Fixed end date">
-            </label>
-            <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
-              <span class="tasks-more-label">End time</span>
-              <input class="tasks-field" name="fixedEndTimeOnce" type="time" value="${escapeHtml(fixedSlot.fixedEndTime)}" aria-label="Fixed end time">
-            </label>
-            <div class="task-edit-actions">
-              <button type="submit" class="tasks-add-btn">Save</button>
-              <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
-            </div>
-          </div>
-          <div class="tasks-more-field tasks-more-field-full tasks-topic-picker" data-edit-topic-field>
-            <span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>
-            ${renderTopicPickerHtml(String(task.subject || ""), filterTopicIdsForSubject(task.topicIds, state.topics, { subjectId: task.subjectId || "", subjectKey: task.subject || "" }))}
-          </div>
-          <div class="tasks-more-links">
-            <div class="tasks-more-fixed-head">
-              <span class="tasks-more-label">Subtasks</span>
-              <span class="tasks-repeat-hint">Small steps for this task.</span>
-            </div>
-            <div class="tasks-subtasks-list" data-edit-subtasks="task">${normalizeSubtasks(task.subtasks, makeLinkId).map((item) => `
-              <div class="tasks-subtask-row" data-subtask-id="${escapeHtml(item.id)}" data-subtask-done="${item.done ? "1" : "0"}" data-subtask-completed-at="${Number(item.completedAt) || 0}">
-                <input type="checkbox" ${item.done ? "checked" : ""} data-edit-subtask-check aria-label="Subtask done">
-                <input type="text" value="${escapeHtml(item.title)}" maxlength="200" aria-label="Subtask title" data-edit-subtask-title>
-                <button type="button" class="tasks-subtask-remove" data-subtask-action="remove-edit-subtask" aria-label="Remove subtask">Remove</button>
-              </div>
-            `).join("")}</div>
-            <div class="tasks-subtask-add">
-              <input class="tasks-field" type="text" maxlength="200" placeholder="Add a subtask..." aria-label="Subtask title" data-edit-subtask-input>
-              <button type="button" class="tasks-ghost-btn" data-subtask-action="add-edit-subtask">Add subtask</button>
-            </div>
-          </div>
-          <label class="tasks-more-field" style="margin-top:8px;">
-            <span class="tasks-more-label">Notes</span>
-            <textarea class="tasks-field tasks-notes-input" name="notes" rows="3" maxlength="4000" placeholder="Add a note..." aria-label="Notes">${escapeHtml(String(task.notes || ""))}</textarea>
-          </label>
-          <div class="tasks-more-links">
-            <div class="tasks-more-fixed-head">
-              <span class="tasks-more-label">Links</span>
-              <span class="tasks-repeat-hint">Add a source (https://).</span>
-            </div>
-            <div class="tasks-links-list" data-edit-links="task">${(normalizeLinks(task.links, makeLinkId)).map((link) => {
-              const url = escapeHtml(link.url);
-              const label = escapeHtml(link.label || linkHostname(link.url) || link.url);
-              return `<div class="tasks-link-row" data-link-id="${escapeHtml(link.id)}" data-link-label="${escapeHtml(link.label || "")}" data-link-url="${url}">
-                <a href="${url}" target="_blank" rel="noopener noreferrer" title="${url}">${label}</a>
-                <button type="button" class="tasks-link-remove" data-link-action="remove-edit-link" aria-label="Remove link">Remove</button>
-              </div>`;
-            }).join("")}</div>
-            <div class="tasks-link-add">
-              <input class="tasks-field" type="text" maxlength="120" placeholder="Label (optional)" aria-label="Link label" data-edit-link-label>
-              <input class="tasks-field" type="url" maxlength="2000" placeholder="https://..." aria-label="Link URL" data-edit-link-url>
-              <button type="button" class="tasks-ghost-btn" data-link-action="add-edit-link">Add link</button>
-            </div>
-          </div>
-        </form>
-      </article>`;
-    }
-
     const bucket = taskBucket(task, todayKey);
     const subject = subjectLabelFor(task);
     const due = formatDueLabel(task.dueDate, todayKey);
@@ -1158,14 +1154,6 @@ export async function initTasksTool(deps, context = {}) {
         }).join("")
       : emptyMarkup();
 
-    if (state.editingTaskId) {
-      const input = el.list.querySelector(".task-edit-title");
-      if (input) {
-        input.focus();
-        input.select();
-      }
-    }
-
     renderRecurring(todayKey);
   }
 
@@ -1188,94 +1176,11 @@ export async function initTasksTool(deps, context = {}) {
     try {
       await deleteTask(task.id);
       state.tasks = state.tasks.filter((item) => item.id !== task.id);
-      if (state.editingTaskId === task.id) state.editingTaskId = null;
+      if (state.editingTaskId === task.id) resetQuickForm({ focusTitle: false });
       render();
       setStatus("Task deleted.");
     } catch {
       setStatus("Could not delete the task.", true);
-    }
-  }
-
-  async function saveTaskRow(form) {
-    const task = state.tasks.find((item) => item.id === form.dataset.taskId);
-    if (!task) return;
-    const data = new FormData(form);
-    const title = String(data.get("title") || "").trim();
-    if (!title) {
-      setStatus("Give the task a name first.", true);
-      form.querySelector('[name="title"]')?.focus();
-      return;
-    }
-    const rawFixedStartDate = String(data.get("fixedStartDate") || "").trim();
-    const rawFixedStartTime = String(data.get("fixedStartTimeOnce") || "").trim();
-    const rawFixedEndDate = String(data.get("fixedEndDate") || "").trim();
-    const rawFixedEndTime = String(data.get("fixedEndTimeOnce") || "").trim();
-    let fixedSlot = { fixedStartDate: "", fixedStartTime: "", fixedEndDate: "", fixedEndTime: "" };
-    if (rawFixedStartDate || rawFixedStartTime || rawFixedEndDate || rawFixedEndTime) {
-      if ((rawFixedStartTime && !rawFixedStartDate) || (rawFixedEndTime && !rawFixedEndDate)) {
-        setStatus("A fixed time needs its date.", true);
-        return;
-      }
-      fixedSlot = normalizeTaskFixedSlot({
-        fixedStartDate: rawFixedStartDate,
-        fixedStartTime: rawFixedStartTime,
-        fixedEndDate: rawFixedEndDate,
-        fixedEndTime: rawFixedEndTime
-      });
-      if ((rawFixedEndDate && !fixedSlot.fixedEndDate) || (rawFixedStartDate && !fixedSlot.fixedStartDate)) {
-        setStatus("Fixed slot end must be after start.", true);
-        return;
-      }
-    }
-    const subject = String(data.get("subject") || "");
-    const record = state.subjects.find((item) => item.key === subject);
-    const notes = normalizeNotes(data.get("notes"));
-    const links = normalizeLinks([...form.querySelectorAll("[data-edit-links] .tasks-link-row")].map((row) => ({
-      id: row.dataset.linkId || makeLinkId(),
-      label: row.dataset.linkLabel || "",
-      url: row.dataset.linkUrl || ""
-    })), makeLinkId);
-    const subtasks = normalizeSubtasks([...form.querySelectorAll("[data-edit-subtasks] .tasks-subtask-row")].map((row) => {
-      const titleInput = row.querySelector("[data-edit-subtask-title]");
-      const check = row.querySelector("[data-edit-subtask-check]");
-      const done = !!check?.checked;
-      return {
-        id: row.dataset.subtaskId || makeLinkId(),
-        title: String(titleInput?.value || ""),
-        done,
-        completedAt: done ? (Number(row.dataset.subtaskCompletedAt) || Date.now()) : null
-      };
-    }), makeLinkId);
-    const topicIds = filterTopicIdsForSubject(
-      readCheckedTopicIds(form.querySelector("[data-edit-topic-list]")),
-      state.topics,
-      { subjectId: record?.id || "", subjectKey: subject }
-    );
-    try {
-      const updated = await addTask({
-        ...task,
-        title,
-        dueDate: String(data.get("dueDate") || ""),
-        importance: normalizeImportance(data.get("importance")),
-        effortLevel: normalizeEffortLevel(data.get("effortLevel")),
-        estimateMinutes: normalizeEstimateMinutes(data.get("estimateMinutes")),
-        fixedStartDate: fixedSlot.fixedStartDate,
-        fixedStartTime: fixedSlot.fixedStartTime,
-        fixedEndDate: fixedSlot.fixedEndDate,
-        fixedEndTime: fixedSlot.fixedEndTime,
-        notes,
-        links,
-        subtasks,
-        subject,
-        subjectId: record?.id || "",
-        topicIds
-      });
-      replaceTask(updated);
-      state.editingTaskId = null;
-      render();
-      setStatus("Task updated.");
-    } catch {
-      setStatus("Could not save the task.", true);
     }
   }
 
@@ -1378,7 +1283,7 @@ export async function initTasksTool(deps, context = {}) {
   el.quickCancelEdit?.addEventListener("click", () => { resetQuickForm(); render(); });
   el.quickCancelEditBtn?.addEventListener("click", () => { resetQuickForm(); render(); });
   el.quickAdd?.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !state.editingCommitmentId) return;
+    if (event.key !== "Escape" || (!state.editingCommitmentId && !state.editingTaskId)) return;
     event.preventDefault();
     resetQuickForm();
     render();
@@ -1388,6 +1293,7 @@ export async function initTasksTool(deps, context = {}) {
     const pill = event.target.closest("[data-repeat]");
     if (!pill || pill.disabled) return;
     if (state.editingCommitmentId && pill.dataset.repeat === "none") return;
+    if (state.editingTaskId && pill.dataset.repeat !== "none") return;
     setQuickRepeat(pill.dataset.repeat || "none");
   });
 
@@ -1458,65 +1364,6 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.list.addEventListener("click", (event) => {
-    const subtaskAction = event.target.closest("[data-subtask-action]");
-    if (subtaskAction) {
-      if (subtaskAction.dataset.subtaskAction === "remove-edit-subtask") {
-        subtaskAction.closest(".tasks-subtask-row")?.remove();
-        return;
-      }
-      if (subtaskAction.dataset.subtaskAction === "add-edit-subtask") {
-        const form = subtaskAction.closest("form");
-        if (!form) return;
-        const input = form.querySelector("[data-edit-subtask-input]");
-        const title = String(input?.value || "").trim();
-        if (!title) { input?.focus(); return; }
-        const list = form.querySelector("[data-edit-subtasks]");
-        if (!list) return;
-        if (list.querySelectorAll(".tasks-subtask-row").length >= 50) { setStatus("Up to 50 subtasks per task.", true); return; }
-        const row = document.createElement("div");
-        row.className = "tasks-subtask-row";
-        row.dataset.subtaskId = makeLinkId();
-        row.dataset.subtaskDone = "0";
-        row.dataset.subtaskCompletedAt = "0";
-        row.innerHTML = `<input type="checkbox" data-edit-subtask-check aria-label="Subtask done">
-          <input type="text" value="${escapeHtml(title)}" maxlength="200" aria-label="Subtask title" data-edit-subtask-title>
-          <button type="button" class="tasks-subtask-remove" data-subtask-action="remove-edit-subtask" aria-label="Remove subtask">Remove</button>`;
-        list.appendChild(row);
-        if (input) input.value = "";
-        return;
-      }
-    }
-    const linkAction = event.target.closest("[data-link-action]");
-    if (linkAction) {
-      if (linkAction.dataset.linkAction === "remove-edit-link") {
-        linkAction.closest(".tasks-link-row")?.remove();
-        return;
-      }
-      if (linkAction.dataset.linkAction === "add-edit-link") {
-        const form = linkAction.closest("form");
-        if (!form) return;
-        const labelInput = form.querySelector("[data-edit-link-label]");
-        const urlInput = form.querySelector("[data-edit-link-url]");
-        const url = normalizeLinkUrl(urlInput?.value || "");
-        if (!url) { setStatus("Enter a valid http(s) link.", true); urlInput?.focus(); return; }
-        const list = form.querySelector("[data-edit-links]");
-        if (!list) return;
-        const existing = [...list.querySelectorAll(".tasks-link-row")].length;
-        if (existing >= 10) { setStatus("Up to 10 links per task.", true); return; }
-        const label = String(labelInput?.value || "").trim() || linkHostname(url) || url;
-        const row = document.createElement("div");
-        row.className = "tasks-link-row";
-        row.dataset.linkId = makeLinkId();
-        row.dataset.linkLabel = String(labelInput?.value || "").trim();
-        row.dataset.linkUrl = url;
-        row.innerHTML = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(url)}">${escapeHtml(label)}</a>
-          <button type="button" class="tasks-link-remove" data-link-action="remove-edit-link" aria-label="Remove link">Remove</button>`;
-        list.appendChild(row);
-        if (labelInput) labelInput.value = "";
-        if (urlInput) urlInput.value = "";
-        return;
-      }
-    }
     const actionEl = event.target.closest("[data-action]");
     if (!actionEl) return;
     const commitmentRow = actionEl.closest("[data-commitment-id]");
@@ -1534,32 +1381,13 @@ export async function initTasksTool(deps, context = {}) {
     if (action === "toggle") toggleTask(task);
     else if (action === "start-timer-task") startTimerFor("task", task);
     else if (action === "edit") {
-      if (state.editingCommitmentId) resetQuickForm({ focusTitle: false });
-      state.editingTaskId = task.id;
-      render();
-    } else if (action === "cancel") {
-      state.editingTaskId = null;
-      render();
+      beginEditTask(task);
     } else if (action === "delete") {
       deleteTaskRow(task);
     }
   });
 
   el.list.addEventListener("change", async (event) => {
-    const subjectSelect = event.target.closest("[data-edit-subject]");
-    if (subjectSelect) {
-      const form = subjectSelect.closest("form");
-      if (form) {
-        const subjectKey = String(subjectSelect.value || "");
-        const selected = readCheckedTopicIds(form.querySelector("[data-edit-topic-list]"));
-        const picker = form.querySelector("[data-edit-topic-field]");
-        if (picker) {
-          picker.innerHTML = `<span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>${renderTopicPickerHtml(subjectKey, selected)}`;
-        }
-      }
-      return;
-    }
-
     const checkbox = event.target.closest("[data-subtask-toggle]");
     if (!checkbox) return;
     const row = checkbox.closest("[data-task-id]");
@@ -1576,19 +1404,6 @@ export async function initTasksTool(deps, context = {}) {
     }
   });
 
-  el.list.addEventListener("submit", (event) => {
-    const form = event.target.closest(".task-edit-form");
-    if (!form) return;
-    event.preventDefault();
-    saveTaskRow(form);
-  });
-
-  el.list.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !state.editingTaskId) return;
-    event.preventDefault();
-    state.editingTaskId = null;
-    render();
-  });
 
   el.recurringList?.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-action]");
@@ -1619,10 +1434,6 @@ export async function initTasksTool(deps, context = {}) {
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
-    if (el.quickSubject) {
-      el.quickSubject.innerHTML = subjectOptions(state.subjectFilter);
-      el.quickSubject.value = state.subjectFilter;
-    }
     if (el.filterSubject) {
       el.filterSubject.innerHTML = subjectOptions("", "All subjects");
       el.filterSubject.value = state.subjectFilter;
@@ -1630,6 +1441,10 @@ export async function initTasksTool(deps, context = {}) {
     // Do not rebuild an open edit form underneath the user; its save uses
     // the refreshed record, so timer-logged time still survives the save.
     if (state.editingTaskId || state.editingCommitmentId) return;
+    if (el.quickSubject) {
+      el.quickSubject.innerHTML = subjectOptions(state.subjectFilter);
+      el.quickSubject.value = state.subjectFilter;
+    }
     syncQuickTopicPicker();
     render();
   }

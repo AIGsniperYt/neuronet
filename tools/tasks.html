@@ -922,50 +922,6 @@
       color: #ff8c8c;
     }
 
-    .task-row-editing { padding: 10px 12px; }
-
-    .task-edit-form {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      width: 100%;
-    }
-
-    .task-edit-fields {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .task-edit-fields > .tasks-field,
-    .task-edit-fields > .tasks-estimate-field,
-    .task-edit-fields > .tasks-until {
-      flex: 1 1 150px;
-      min-width: 120px;
-    }
-
-    .task-edit-fields > .tasks-add-btn,
-    .task-edit-fields > .tasks-ghost-btn {
-      padding: 8px 14px;
-      flex: 0 0 auto;
-    }
-
-    .task-edit-actions {
-      display: inline-flex;
-      gap: 8px;
-      align-items: flex-end;
-      flex: 0 0 auto;
-      margin-left: auto;
-      align-self: flex-end;
-      padding-bottom: 2px;
-    }
-
-    .task-edit-labeled {
-      flex: 1 1 170px;
-      min-width: 140px;
-    }
-
     .tasks-empty {
       display: flex;
       flex-direction: column;
@@ -1002,29 +958,6 @@
     }
 
     .tasks-note i { margin-top: 2px; color: rgba(var(--accent-rgb), 0.6); }
-
-    .task-edit-form-commitment .task-edit-fields {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
-    .task-edit-form-commitment .task-edit-fields > .tasks-field,
-    .task-edit-form-commitment .task-edit-fields > .tasks-until,
-    .task-edit-form-commitment .task-edit-fields > .tasks-estimate-field {
-      flex: 1 1 150px;
-      min-width: 120px;
-    }
-
-    .task-edit-form-commitment .task-edit-fields > .tasks-weekdays {
-      flex: 2 1 220px;
-    }
-
-    .task-edit-form-commitment .task-edit-fields > .tasks-add-btn,
-    .task-edit-form-commitment .task-edit-fields > .tasks-ghost-btn {
-      flex: 0 0 auto;
-    }
 
     .tasks-recurring {
       border: 1px solid var(--glass-border);
@@ -1155,17 +1088,6 @@
       color: #ff9c9c;
     }
 
-    .commitment-edit-form {
-      flex-basis: 100%;
-      padding-top: 8px;
-      border-top: 1px solid var(--glass-border);
-    }
-
-    @media (max-width: 980px) {
-      .task-edit-fields { grid-template-columns: 1fr 1fr; }
-      .task-edit-fields .tasks-add-btn,
-      .task-edit-fields .tasks-ghost-btn { grid-column: auto; }
-    }
 
     @media (max-width: 600px) {
       #tasksHeader { padding: 12px; }
@@ -1181,7 +1103,6 @@
       .tasks-fixed-sep { display: none; }
       .tasks-filter-subject { width: 100%; }
       .tasks-filter-subject .tasks-field { flex: 1; min-width: 0; }
-      .task-edit-fields { grid-template-columns: 1fr; }
       .task-row { padding: 11px 12px; }
     }
   </style>
