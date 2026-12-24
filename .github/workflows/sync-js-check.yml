@@ -54,6 +54,7 @@ jobs:
           node --input-type=module --check < src/device.js
           node --input-type=module --check < src/sync.js
           node --input-type=module --check < src/main.js
+          node --input-type=module --check < src/tools/memoryTool.js
           node --input-type=module --check < src/tools/dialog.js
           node --input-type=module --check < src/auth.js
           node --input-type=module --check < src/dataInsights.js
