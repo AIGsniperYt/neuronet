@@ -12,6 +12,7 @@ Do not treat the current Memory scheduling coefficients as a validated personali
 - Review scheduling no longer loads or updates a persisted learner profile.
 - The experimental `learnerProfiles` and `learningEvidence` IndexedDB stores are removed on database upgrade, along with their queued sync writes.
 - The experimental collections are removed from cloud-sync accounting and JSON backup/import.
+- The current sync Worker accepts only the nine canonical collections; it does not accept learner profiles or learning evidence. The old frontend allowlist therefore did not provide working cloud persistence for these records.
 - The export schema advances to version 15; IndexedDB advances to version 24.
 - Memory uses fixed baseline phase thresholds and coefficients. This is a temporary deterministic baseline, not a claim that the current S/D/U policy is final or scientifically calibrated.
 
