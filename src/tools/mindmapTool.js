@@ -449,7 +449,10 @@ const state = {
     colors: {
       subject: "#ff6b6b",
       topic: "#a3e635",
-      task: "#f59e0b",
+      // Tasks are actions, not highlights. True green keeps them clear of
+      // quote orange and past-paper gold in the warm cluster, while staying
+      // distinct from topic lime and analysis mint on the dark canvas.
+      task: "#22c55e",
       commitment: "#c084fc",
       "layer 1": "#b992fc",
       "layer 2": "#9560ff",
