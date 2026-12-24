@@ -49,6 +49,19 @@ test("only cloud-backed database changes schedule cloud sync", () => {
   assert.equal(db.isCloudSyncRelevantChange({
     type: "sync-conflict-resolved"
   }), true);
+  assert.equal(db.isCloudSyncRelevantChange({
+    type: "upsert-learner-profile",
+    store: "learnerProfiles"
+  }), true);
+  assert.equal(db.isCloudSyncRelevantChange({
+    type: "upsert-learning-evidence",
+    store: "learningEvidence"
+  }), true);
+  assert.equal(db.isCloudSyncRelevantChange({
+    type: "bulk-upsert-learning-evidence",
+    store: "learningEvidence"
+  }), true);
+
   assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-journal" }), false);
   assert.equal(db.isCloudSyncRelevantChange({ type: "bulk-upsert-journal" }), false);
   assert.equal(db.isCloudSyncRelevantChange({ type: "upsert-tag" }), false);

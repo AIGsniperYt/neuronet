@@ -31,11 +31,13 @@ export async function run() {
     });
   });
 
-  check("marks, deadlines and commitments have distinct explanations", () => {
+  check("evidence, marks, deadlines and learner availability changes have distinct explanations", () => {
     const cases = [
+      ["learningEvidence", "New Memory learning evidence was recorded."],
       ["examQuestionAttempts", "A new exam-question attempt or mark was recorded."],
       ["tasks", "A Todo task, checklist or deadline changed."],
       ["commitments", "A recurring commitment changed."],
+      ["learnerProfiles", "Availability or learner settings changed."]
     ];
     for (const [store, reason] of cases) {
       assert.equal(classifySchedulerReplanTrigger({ store, type: "upsert" }, { now: 200 }).reason, reason);
@@ -101,10 +103,12 @@ export async function run() {
   check("every persisted source-watermark category has a readable replan reason", () => {
     const cases = [
       ["learningSessions", "upsert-learning-session"],
+      ["learningEvidence", "bulk-upsert-learning-evidence"],
       ["examQuestionAttempts", "bulk-upsert-exam-question-attempt"],
       ["examQuestions", "upsert-exam-question"],
       ["learningTargets", "bulk-upsert-learning-target"],
       ["learningTargetLinks", "bulk-upsert-learning-target-link"],
+      ["learnerProfiles", "upsert-learner-profile"],
       ["subjects", "bulk-upsert"],
       ["decks", "upsert-deck"],
       ["heaps", "upsert-heap"],

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 15,
+  "schemaVersion": 14,
   "exportedAt": "2026-11-17T17:01:08.835Z",
   "nodes": [
     {
@@ -4540,5 +4540,7 @@
   ],
   "commitments": [],
   "journals": [],
+  "learnerProfiles": [],
+  "learningEvidence": [],
   "topics": []
 }
