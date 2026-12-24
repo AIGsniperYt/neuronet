@@ -31,7 +31,7 @@ export async function run() {
     });
   });
 
-  check("evidence, marks, deadlines and learner availability changes have distinct explanations", () => {
+  check("marks, deadlines and commitments have distinct explanations", () => {
     const cases = [
       ["examQuestionAttempts", "A new exam-question attempt or mark was recorded."],
       ["tasks", "A Todo task, checklist or deadline changed."],
