@@ -34,6 +34,49 @@ async function clearWorkspace() {
   await db.clearSubjects();
 }
 
+test("database upgrade removes deferred learner stores and their queued writes", async () => {
+  const name = "neuronet-adaptive-learning-cleanup-migration";
+  db.closeDB();
+
+  const legacy = await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 23);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      database.createObjectStore("learnerProfiles", { keyPath: "id" });
+      database.createObjectStore("learningEvidence", { keyPath: "id" });
+      database.createObjectStore("syncOutbox", { keyPath: "key" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+
+  await new Promise((resolve, reject) => {
+    const tx = legacy.transaction("syncOutbox", "readwrite");
+    const outbox = tx.objectStore("syncOutbox");
+    outbox.put({ key: "learnerProfiles\\u001fcurrent", collection: "learnerProfiles", recordId: "current" });
+    outbox.put({ key: "learningEvidence\\u001fattempt-1", collection: "learningEvidence", recordId: "attempt-1" });
+    outbox.put({ key: "cards\\u001fcard-1", collection: "cards", recordId: "card-1" });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+  legacy.close();
+
+  const upgraded = await db.initDB(name);
+  assert.equal(upgraded.objectStoreNames.contains("learnerProfiles"), false);
+  assert.equal(upgraded.objectStoreNames.contains("learningEvidence"), false);
+  const remaining = await db.getSyncOutbox(100);
+  assert.deepEqual(remaining.map((operation) => operation.collection), ["cards"]);
+
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Migration test database deletion was blocked"));
+  });
+});
+
 test("topics are canonical local records with manual revision history and no sync outbox entries", async () => {
   await db.initDB();
   await clearWorkspace();
