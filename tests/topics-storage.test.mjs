@@ -53,9 +53,9 @@ test("database upgrade removes deferred learner stores and their queued writes",
   await new Promise((resolve, reject) => {
     const tx = legacy.transaction("syncOutbox", "readwrite");
     const outbox = tx.objectStore("syncOutbox");
-    outbox.put({ key: "learnerProfiles\\u001fcurrent", collection: "learnerProfiles", recordId: "current" });
-    outbox.put({ key: "learningEvidence\\u001fattempt-1", collection: "learningEvidence", recordId: "attempt-1" });
-    outbox.put({ key: "cards\\u001fcard-1", collection: "cards", recordId: "card-1" });
+    outbox.put({ key: "learner-profile-current", collection: "learnerProfiles", recordId: "current" });
+    outbox.put({ key: "learning-evidence-attempt-1", collection: "learningEvidence", recordId: "attempt-1" });
+    outbox.put({ key: "card-record-1", collection: "cards", recordId: "card-1" });
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
