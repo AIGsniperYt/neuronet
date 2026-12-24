@@ -27,8 +27,8 @@ The exact pre-cleanup production snapshot is preserved at:
 The original evidence/profile work is also preserved in the historical PR source:
 
 - PR: [#16 — record learning evidence and account-scoped learner profile](https://github.com/AIGsniperYt/neuronet/pull/16)
-- Head branch: `feature/learning-evidence-ledger`
-- Head commit: `2852d1033008809a3197aa893595349e1ee1f504`
+- Preserved branch: `archive/learning-evidence-ledger-pr16`
+- Preserved commit: `2852d1033008809a3197aa893595349e1ee1f504`
 
 PR #16 is useful implementation history for atomic attempt persistence, idempotency, profile projection and account scoping. It is not, by itself, a complete specification of the eventual NeuroNet learning algorithm.
 
