@@ -92,7 +92,7 @@ export async function initMemoryTool(deps, context = {}) {
 
   // Fixed baseline settings keep Memory deterministic until adaptive retention
   // is redesigned around the wider NeuroNet learning workflow.
-  const DEFAULT_LEARNING_SETTINGS = Object.freeze({
+  const BASELINE_LEARNING_POLICY = Object.freeze({
     expectedTrialsToMastery: 5,
     phaseThresholds: Object.freeze({
       warmingReviews: 2,
@@ -2370,7 +2370,7 @@ export async function initMemoryTool(deps, context = {}) {
     const easyCount = recentGrades.filter((g) => g === "easy").length;
     const gradeVariety = new Set(recentGrades).size;
     const easyStreak = Number(ms.easyStreak || 0);
-    const thresholds = learningSettings.phaseThresholds || DEFAULT_LEARNING_SETTINGS.phaseThresholds;
+    const thresholds = learningSettings.phaseThresholds || BASELINE_LEARNING_POLICY.phaseThresholds;
 
     if (reviewCount === 0) return "new";
     if (reviewCount <= thresholds.warmingReviews) return "warming";
@@ -2923,8 +2923,7 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (route.mode === "focused_block") {
-      const speed = clampNumber(Number(BASELINE_LEARNING_POLICY.learningSpeedFactor || 1), 0.45, 1.8);
-      const maxBlockSize = clampNumber(Math.round(10 * speed), 6, 18);
+      const maxBlockSize = 10;
       const activeCards = rankCardsForRoute(scopedCards, route, BASELINE_LEARNING_POLICY).slice(0, maxBlockSize);
       const activeKeys = new Set(activeCards.map(getCardQueueKey).filter(Boolean));
       return { activeCards, remainder: allCards.filter((card) => !activeKeys.has(getCardQueueKey(card))) };
