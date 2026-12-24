@@ -299,6 +299,7 @@ const tools = {
       addCommitment,
       deleteCommitment,
       getSubjects,
+      getAllTopics,
       escapeHtml
     }, context)
   },

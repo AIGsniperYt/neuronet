@@ -1,5 +1,5 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, compareSubjectRecords } from "./subjectModel.js";
-import { normalizeTopic, sortTopics } from "./tools/topicsModel.js";
+import { normalizeTopic, normalizeTopicIds, sortTopics } from "./tools/topicsModel.js";
 
 let db;
 let activeDBName = null;
@@ -3158,6 +3158,7 @@ function normalizeTaskRecord(task = {}) {
     return out;
   }, []);
   const timeEntries = normalizeDbTimeEntries(task.timeEntries);
+  const topicIds = normalizeTopicIds(task.topicIds);
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3169,6 +3170,7 @@ function normalizeTaskRecord(task = {}) {
     timeEntries,
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
+    topicIds,
     dueDate,
     importance,
     effortLevel,

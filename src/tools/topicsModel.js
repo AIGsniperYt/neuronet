@@ -317,6 +317,69 @@ export function resolveLinkedTopicTitle(topics = [], topicId = "") {
   return normalizeTopicTitle(topic.title) || "";
 }
 
+export const MAX_LINKED_TOPIC_IDS = 8;
+
+/** Normalize a topic-id list: unique trimmed strings, capped, order preserved. */
+export function normalizeTopicIds(value, { max = MAX_LINKED_TOPIC_IDS } = {}) {
+  const source = Array.isArray(value)
+    ? value
+    : (value == null || value === "" ? [] : (typeof value === "object" ? [] : [value]));
+  const numericMax = Number(max);
+  const limit = numericMax === Infinity
+    ? Infinity
+    : (Number.isFinite(numericMax) && numericMax >= 0 ? Math.floor(numericMax) : MAX_LINKED_TOPIC_IDS);
+  if (limit <= 0) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of source) {
+    if (item == null || typeof item === "object") continue;
+    const id = String(item).trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Resolve linked topic ids to existing topic records (order preserved). Missing/deleted ids are skipped. */
+export function resolveLinkedTopics(topicIds, topics = []) {
+  const ids = normalizeTopicIds(topicIds, { max: Infinity });
+  if (!ids.length) return [];
+  const byId = new Map();
+  for (const topic of Array.isArray(topics) ? topics : []) {
+    const id = String(topic?.id || "").trim();
+    if (id && !byId.has(id)) byId.set(id, topic);
+  }
+  const out = [];
+  for (const id of ids) {
+    const topic = byId.get(id);
+    if (topic) out.push(topic);
+  }
+  return out;
+}
+
+/** Topics available to link to a record. No subject scope allows all active topics. */
+export function topicsForAssociationScope(topics = [], { subjectId = "", subjectKey = "" } = {}) {
+  const list = Array.isArray(topics) ? topics.filter(Boolean) : [];
+  const sid = String(subjectId || "").trim();
+  const skey = String(subjectKey || "").trim();
+  if (!sid && !skey) return sortTopics(list);
+  return activeTopicsForSubject(list, { subjectId: sid, subjectKey });
+}
+
+/** Keep only topic ids that belong to the selected subject (identity-safe). */
+export function filterTopicIdsForSubject(topicIds, topics = [], { subjectId = "", subjectKey = "" } = {}) {
+  const ids = normalizeTopicIds(topicIds, { max: Infinity });
+  if (!ids.length) return [];
+  const allowed = new Set(
+    topicsForAssociationScope(topics, { subjectId, subjectKey })
+      .map((topic) => String(topic?.id || "").trim())
+      .filter(Boolean)
+  );
+  return ids.filter((id) => allowed.has(id));
+}
+
 function compareOldestRevisionTopics(a, b) {
   const aLatest = latestRevision(a);
   const bLatest = latestRevision(b);

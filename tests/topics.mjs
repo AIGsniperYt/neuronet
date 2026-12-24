@@ -2,6 +2,7 @@
 import {
   activeTopicsForSubject,
   countNeverRevised,
+  filterTopicIdsForSubject,
   filterTopics,
   filterTopicsBySubjectSelection,
   formatLatestRevisionLabel,
@@ -9,16 +10,20 @@ import {
   getTopicsView,
   groupTopicsBySubject,
   latestRevision,
+  MAX_LINKED_TOPIC_IDS,
   normalizeLocalDateKey,
   normalizeRevision,
   normalizeTopic,
+  normalizeTopicIds,
   normalizeTopicTitle,
   recordTopicRevision,
+  resolveLinkedTopics,
   revisionCount,
   sortTopics,
   toDateKey,
   topicRevisionHistory,
   topicSubjectLabel,
+  topicsForAssociationScope,
   resolveLinkedTopicTitle,
   resolveTopicSubjectNode
 } from "../src/tools/topicsModel.js";
@@ -349,6 +354,30 @@ export async function run() {
     "resolveTopicSubjectNode handles null/empty inputs safely",
     resolveTopicSubjectNode(null, subjectNodes) === null && resolveTopicSubjectNode({ id: "t5", subjectId: "s1" }, []) === null
   );
+
+  // ---- Task topic-id linking helpers (multi-topic, subject-scoped)
+  eq("MAX_LINKED_TOPIC_IDS is a positive cap", MAX_LINKED_TOPIC_IDS > 0, true);
+  eq("normalizeTopicIds trims, dedupes, preserves order, drops blanks", normalizeTopicIds([" tb1 ", "", "tm1", "tb1", "  ", "tb2"]), ["tb1", "tm1", "tb2"]);
+  eq("normalizeTopicIds caps length", normalizeTopicIds(["a","b","c","d","e","f","g","h","i","j"], { max: 3 }), ["a", "b", "c"]);
+  eq("normalizeTopicIds accepts a single string", normalizeTopicIds("tb1"), ["tb1"]);
+  eq("normalizeTopicIds handles null/garbage safely", normalizeTopicIds(null), []);
+  eq("normalizeTopicIds handles object safely", normalizeTopicIds({}), []);
+  eq("normalizeTopicIds caps at MAX_LINKED_TOPIC_IDS by default", normalizeTopicIds(Array.from({ length: MAX_LINKED_TOPIC_IDS + 5 }, (_, i) => `t${i}`)).length, MAX_LINKED_TOPIC_IDS);
+  eq("normalizeTopicIds supports an uncapped max", normalizeTopicIds(Array.from({ length: 12 }, (_, i) => `t${i}`), { max: Infinity }).length, 12);
+  eq("normalizeTopicIds max 0 returns empty", normalizeTopicIds(["a"], { max: 0 }), []);
+
+  const resolved = resolveLinkedTopics(["tb1", "missing", "tm1", "tb1"], deckTopics);
+  eq("resolveLinkedTopics returns existing topics in order and skips missing/duplicates", resolved.map((t) => t.id), ["tb1", "tm1"]);
+  eq("resolveLinkedTopics is safe for dangling deleted topics", resolveLinkedTopics(["gone-1", "gone-2"], deckTopics), []);
+  eq("resolveLinkedTopics handles empty inputs", resolveLinkedTopics([], []), []);
+
+  eq("topicsForAssociationScope scopes to the selected subject", topicsForAssociationScope(deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }).map((t) => t.id), ["tb1", "tb2", "t-legacy", "t-stale"]);
+  eq("topicsForAssociationScope with no subject allows all topics", topicsForAssociationScope(deckTopics, {}).map((t) => t.id).sort(), deckTopics.map((t) => t.id).sort());
+  eq("filterTopicIdsForSubject keeps only ids in selected subject scope", filterTopicIdsForSubject(["tb1", "tm1", "tb2", "missing"], deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }), ["tb1", "tb2"]);
+  eq("filterTopicIdsForSubject prunes ids when subject changes", filterTopicIdsForSubject(["tb1", "tm1"], deckTopics, { subjectId: sMath.id, subjectKey: sMath.key }), ["tm1"]);
+  eq("filterTopicIdsForSubject allows all topics when no subject selected (dangling still dropped)", filterTopicIdsForSubject(["tb1", "tm1", "missing"], deckTopics, { subjectId: "", subjectKey: "" }), ["tb1", "tm1"]);
+  eq("filterTopicIdsForSubject handles dangling deleted topic ids safely", filterTopicIdsForSubject(["gone-1", "tb1"], deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }), ["tb1"]);
+  eq("filterTopicIdsForSubject keeps legacy key-matched topic ids", filterTopicIdsForSubject(["t-legacy", "t-stale", "tm1"], deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }), ["t-legacy", "t-stale"]);
 
   return { passed, failed };
 }

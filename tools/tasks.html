@@ -712,6 +712,27 @@
       padding-top: 10px;
       border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
     }
+
+    .tasks-more-field-full { grid-column: 1 / -1; }
+    .tasks-topic-picker { display: flex; flex-direction: column; gap: 6px; }
+    .tasks-topic-picker[hidden] { display: none; }
+    .tasks-topic-picker-list { display: flex; flex-wrap: wrap; gap: 6px 10px; min-height: 0; }
+    .tasks-topic-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+    }
+    .tasks-topic-option input { margin: 0; accent-color: var(--accent); }
+    .tasks-topic-empty { color: var(--text-muted); font-size: var(--text-sm, 0.84rem); }
+    .task-chip.topic {
+      border-color: rgba(var(--accent-rgb), 0.18);
+      background: rgba(var(--accent-rgb), 0.06);
+      color: var(--text-muted);
+      max-width: 100%;
+    }
     .tasks-links-list { display: flex; flex-direction: column; gap: 6px; }
     .tasks-links-list:empty { display: none; }
     .tasks-link-row {
@@ -1244,6 +1265,11 @@
             <span class="tasks-more-label">Subject</span>
             <select id="tasksQuickSubject" class="tasks-field" aria-label="Subject"></select>
           </label>
+          <div class="tasks-more-field tasks-more-field-full tasks-topic-picker" id="tasksQuickTopicField">
+            <span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>
+            <div id="tasksQuickTopicList" class="tasks-topic-picker-list" aria-label="Topics for this task"></div>
+            <span id="tasksQuickTopicEmpty" class="tasks-topic-empty" hidden>No topics for this subject yet.</span>
+          </div>
         </div>
 
         <div class="tasks-more-fixed">

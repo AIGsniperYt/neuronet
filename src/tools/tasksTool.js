@@ -46,6 +46,12 @@ import {
   undoOccurrence,
   weekdayOf
 } from "./commitmentsModel.js";
+import {
+  filterTopicIdsForSubject,
+  normalizeTopicIds,
+  resolveLinkedTopics,
+  topicsForAssociationScope
+} from "./topicsModel.js";
 
 // Local-first task board. The Classroom button is deliberately a disabled
 // placeholder: OAuth and coursework import belong to a later backend pass, and
@@ -64,6 +70,7 @@ export async function initTasksTool(deps, context = {}) {
     addCommitment,
     deleteCommitment,
     getSubjects,
+    getAllTopics,
     escapeHtml
   } = deps;
   const $ = (id) => document.getElementById(id);
@@ -100,6 +107,9 @@ export async function initTasksTool(deps, context = {}) {
     quickSubtaskInput: $("tasksQuickSubtaskInput"),
     quickSubtaskAdd: $("tasksQuickSubtaskAdd"),
     quickSubtasksBlock: $("tasksQuickSubtasksBlock"),
+    quickTopicField: $("tasksQuickTopicField"),
+    quickTopicList: $("tasksQuickTopicList"),
+    quickTopicEmpty: $("tasksQuickTopicEmpty"),
     quickSubmitLabel: $("tasksQuickSubmitLabel"),
     quickSubmitBtn: $("tasksQuickSubmitBtn"),
     quickSubmitIcon: $("tasksQuickSubmitIcon"),
@@ -125,12 +135,14 @@ export async function initTasksTool(deps, context = {}) {
     tasks: [],
     commitments: [],
     subjects: [],
+    topics: [],
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
     editingCommitmentId: null,
     quickLinks: [],
     quickSubtasks: [],
+    quickTopicIds: [],
     editingTaskLinks: [],
     editingCommitmentLinks: []
   };
@@ -257,6 +269,99 @@ export async function initTasksTool(deps, context = {}) {
     `).join("");
   }
 
+  function subjectRecordForKey(key) {
+    const value = String(key || "");
+    if (!value) return null;
+    return state.subjects.find((item) => item.key === value) || null;
+  }
+
+  function availableTopicsForSubjectKey(subjectKey) {
+    const record = subjectRecordForKey(subjectKey);
+    return topicsForAssociationScope(state.topics, {
+      subjectId: record?.id || "",
+      subjectKey: record?.key || subjectKey || ""
+    });
+  }
+
+  function readCheckedTopicIds(container) {
+    if (!container) return [];
+    return normalizeTopicIds(
+      [...container.querySelectorAll('input[type="checkbox"][data-topic-id]:checked')]
+        .map((input) => input.dataset.topicId)
+    );
+  }
+
+  function renderTopicPicker(container, emptyEl, { subjectKey = "", selectedTopicIds = [] } = {}) {
+    if (!container) return [];
+    const available = availableTopicsForSubjectKey(subjectKey);
+    const selected = new Set(normalizeTopicIds(selectedTopicIds));
+    const pruned = available
+      .map((topic) => String(topic.id || "").trim())
+      .filter((id) => selected.has(id));
+    if (!available.length) {
+      container.innerHTML = "";
+      if (emptyEl) {
+        emptyEl.hidden = false;
+        emptyEl.textContent = String(subjectKey || "").trim()
+          ? "No topics for this subject yet."
+          : "No topics yet.";
+      }
+      return [];
+    }
+    if (emptyEl) {
+      emptyEl.hidden = true;
+      emptyEl.textContent = "";
+    }
+    container.innerHTML = available.map((topic) => {
+      const id = String(topic.id || "").trim();
+      const checked = selected.has(id) ? " checked" : "";
+      const title = escapeHtml(String(topic.title || "").trim() || "Untitled topic");
+      return `<label class="tasks-topic-option"><input type="checkbox" data-topic-id="${escapeHtml(id)}"${checked}><span>${title}</span></label>`;
+    }).join("");
+    return pruned;
+  }
+
+  function syncQuickTopicPicker({ preserveSelection = true } = {}) {
+    if (!el.quickTopicField) return;
+    const recurring = String(el.quickRepeat?.value || "none") !== "none";
+    const editingCommitment = !!state.editingCommitmentId;
+    const show = !recurring && !editingCommitment;
+    el.quickTopicField.hidden = !show;
+    if (!show) {
+      if (el.quickTopicList) {
+        const current = readCheckedTopicIds(el.quickTopicList);
+        if (current.length) state.quickTopicIds = current;
+        el.quickTopicList.innerHTML = "";
+      }
+      if (el.quickTopicEmpty) { el.quickTopicEmpty.hidden = true; el.quickTopicEmpty.textContent = ""; }
+      return;
+    }
+    const subjectKey = String(el.quickSubject?.value || "");
+    const hasRenderedOptions = !!el.quickTopicList?.querySelector("[data-topic-id]");
+    const selected = preserveSelection
+      ? (hasRenderedOptions ? readCheckedTopicIds(el.quickTopicList) : normalizeTopicIds(state.quickTopicIds))
+      : normalizeTopicIds(state.quickTopicIds);
+    state.quickTopicIds = renderTopicPicker(el.quickTopicList, el.quickTopicEmpty, {
+      subjectKey,
+      selectedTopicIds: selected
+    });
+  }
+
+  function renderTopicPickerHtml(subjectKey, selectedTopicIds = []) {
+    const available = availableTopicsForSubjectKey(subjectKey);
+    const selected = new Set(normalizeTopicIds(selectedTopicIds));
+    if (!available.length) {
+      const msg = String(subjectKey || "").trim() ? "No topics for this subject yet." : "No topics yet.";
+      return `<div class="tasks-topic-picker-list" data-edit-topic-list></div><span class="tasks-topic-empty" data-edit-topic-empty>${escapeHtml(msg)}</span>`;
+    }
+    return `<div class="tasks-topic-picker-list" data-edit-topic-list>${available.map((topic) => {
+      const id = String(topic.id || "").trim();
+      const checked = selected.has(id) ? " checked" : "";
+      const title = escapeHtml(String(topic.title || "").trim() || "Untitled topic");
+      return `<label class="tasks-topic-option"><input type="checkbox" data-topic-id="${escapeHtml(id)}"${checked}><span>${title}</span></label>`;
+    }).join("")}</div><span class="tasks-topic-empty" data-edit-topic-empty hidden></span>`;
+  }
+
   function addLinkFromInputs(labelInput, urlInput, list) {
     const url = normalizeLinkUrl(urlInput?.value || "");
     if (!url) {
@@ -349,6 +454,7 @@ export async function initTasksTool(deps, context = {}) {
       seedWeekday(el.quickWeekdays, toDateKey());
     }
     syncFixedMode();
+    syncQuickTopicPicker();
   }
 
   function setQuickEditMode(commitment) {
@@ -381,6 +487,7 @@ export async function initTasksTool(deps, context = {}) {
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
     if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
     state.quickSubtasks = [];
+    state.quickTopicIds = [];
     renderQuickSubtasks();
     if (el.quickRepeat) el.quickRepeat.value = "none";
     el.quickAdd?.querySelectorAll("[data-repeat]").forEach((btn) => {
@@ -392,6 +499,7 @@ export async function initTasksTool(deps, context = {}) {
     setMoreOpen(false);
     el.quickWeekdays?.querySelectorAll(".tasks-weekday").forEach((chip) => setChipActive(chip, false));
     updateQuickRepeatUi();
+    syncQuickTopicPicker({ preserveSelection: false });
     if (focusTitle) el.quickTitle?.focus();
   }
 
@@ -413,6 +521,7 @@ export async function initTasksTool(deps, context = {}) {
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
     if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
     state.quickSubtasks = [];
+    state.quickTopicIds = [];
     renderQuickSubtasks();
 
     const frequency = commitment.recurrence?.frequency === "weekly" ? "weekly" : "daily";
@@ -462,6 +571,9 @@ export async function initTasksTool(deps, context = {}) {
     const notes = normalizeNotes(el.quickNotes?.value || "");
     const links = normalizeLinks(state.quickLinks, makeLinkId);
     const subtasks = normalizeSubtasks(state.quickSubtasks, makeLinkId);
+    const topicIds = mode === "none"
+      ? filterTopicIdsForSubject(readCheckedTopicIds(el.quickTopicList), state.topics, { subjectId: record?.id || "", subjectKey: subject })
+      : [];
     const editingExisting = state.editingCommitmentId
       ? state.commitments.find((item) => item.id === state.editingCommitmentId)
       : null;
@@ -571,7 +683,8 @@ export async function initTasksTool(deps, context = {}) {
           links,
           subtasks,
           subject,
-          subjectId: record?.id || ""
+          subjectId: record?.id || "",
+          topicIds
         });
         state.tasks.push(task);
         keepNewRecordVisible(task.subject);
@@ -679,7 +792,7 @@ export async function initTasksTool(deps, context = {}) {
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
               <span class="tasks-more-label">Subject</span>
-              <select class="tasks-field" name="subject" aria-label="Subject">${subjectOptions(task.subject)}</select>
+              <select class="tasks-field" name="subject" aria-label="Subject" data-edit-subject>${subjectOptions(task.subject)}</select>
             </label>
             <label class="tasks-more-field tasks-more-field-inline task-edit-labeled">
               <span class="tasks-more-label">Start date</span>
@@ -701,6 +814,10 @@ export async function initTasksTool(deps, context = {}) {
               <button type="submit" class="tasks-add-btn">Save</button>
               <button type="button" class="tasks-ghost-btn" data-action="cancel">Cancel</button>
             </div>
+          </div>
+          <div class="tasks-more-field tasks-more-field-full tasks-topic-picker" data-edit-topic-field>
+            <span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>
+            ${renderTopicPickerHtml(String(task.subject || ""), filterTopicIdsForSubject(task.topicIds, state.topics, { subjectId: task.subjectId || "", subjectKey: task.subject || "" }))}
           </div>
           <div class="tasks-more-links">
             <div class="tasks-more-fixed-head">
@@ -755,8 +872,15 @@ export async function initTasksTool(deps, context = {}) {
     const estimateHint = !task.done ? formatEstimateSuggestion(estimateSuggestionForRecord(task)) : "";
     const fixedSlot = formatTaskFixedSlotLabel(task, todayKey);
     const tracked = formatTrackedMinutes(totalTrackedMinutes(task.timeEntries));
+    const topicChips = resolveLinkedTopics(task.topicIds, state.topics)
+      .map((topic) => {
+        const title = String(topic.title || "").trim() || "Untitled topic";
+        return `<span class="task-chip topic" title="${escapeHtml(title)}"><i class="fa-solid fa-tag" aria-hidden="true"></i>${escapeHtml(title)}</span>`;
+      })
+      .join("");
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
+      topicChips,
       importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
@@ -1122,6 +1246,11 @@ export async function initTasksTool(deps, context = {}) {
         completedAt: done ? (Number(row.dataset.subtaskCompletedAt) || Date.now()) : null
       };
     }), makeLinkId);
+    const topicIds = filterTopicIdsForSubject(
+      readCheckedTopicIds(form.querySelector("[data-edit-topic-list]")),
+      state.topics,
+      { subjectId: record?.id || "", subjectKey: subject }
+    );
     try {
       const updated = await addTask({
         ...task,
@@ -1138,7 +1267,8 @@ export async function initTasksTool(deps, context = {}) {
         links,
         subtasks,
         subject,
-        subjectId: record?.id || ""
+        subjectId: record?.id || "",
+        topicIds
       });
       replaceTask(updated);
       state.editingTaskId = null;
@@ -1242,6 +1372,9 @@ export async function initTasksTool(deps, context = {}) {
 
   // ---- Events --------------------------------------------------------------
   el.quickAdd?.addEventListener("submit", addFromQuickForm);
+  el.quickSubject?.addEventListener("change", () => {
+    syncQuickTopicPicker({ preserveSelection: true });
+  });
   el.quickCancelEdit?.addEventListener("click", () => { resetQuickForm(); render(); });
   el.quickCancelEditBtn?.addEventListener("click", () => { resetQuickForm(); render(); });
   el.quickAdd?.addEventListener("keydown", (event) => {
@@ -1413,6 +1546,20 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.list.addEventListener("change", async (event) => {
+    const subjectSelect = event.target.closest("[data-edit-subject]");
+    if (subjectSelect) {
+      const form = subjectSelect.closest("form");
+      if (form) {
+        const subjectKey = String(subjectSelect.value || "");
+        const selected = readCheckedTopicIds(form.querySelector("[data-edit-topic-list]"));
+        const picker = form.querySelector("[data-edit-topic-field]");
+        if (picker) {
+          picker.innerHTML = `<span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>${renderTopicPickerHtml(subjectKey, selected)}`;
+        }
+      }
+      return;
+    }
+
     const checkbox = event.target.closest("[data-subtask-toggle]");
     if (!checkbox) return;
     const row = checkbox.closest("[data-task-id]");
@@ -1459,14 +1606,16 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   async function reload() {
-    const [tasks, commitments, subjects] = await Promise.all([
+    const [tasks, commitments, subjects, topics] = await Promise.all([
       getAllTasks(),
       getAllCommitments(),
-      getSubjects()
+      getSubjects(),
+      typeof getAllTopics === "function" ? getAllTopics().catch(() => []) : Promise.resolve([])
     ]);
     state.tasks = tasks || [];
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
+    state.topics = Array.isArray(topics) ? topics : [];
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
@@ -1481,6 +1630,7 @@ export async function initTasksTool(deps, context = {}) {
     // Do not rebuild an open edit form underneath the user; its save uses
     // the refreshed record, so timer-logged time still survives the save.
     if (state.editingTaskId || state.editingCommitmentId) return;
+    syncQuickTopicPicker();
     render();
   }
 
@@ -1490,14 +1640,16 @@ export async function initTasksTool(deps, context = {}) {
   };
 
   try {
-    const [tasks, commitments, subjects] = await Promise.all([
+    const [tasks, commitments, subjects, topics] = await Promise.all([
       getAllTasks(),
       getAllCommitments(),
-      getSubjects()
+      getSubjects(),
+      typeof getAllTopics === "function" ? getAllTopics().catch(() => []) : Promise.resolve([])
     ]);
     state.tasks = tasks || [];
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
+    state.topics = Array.isArray(topics) ? topics : [];
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
@@ -1511,6 +1663,7 @@ export async function initTasksTool(deps, context = {}) {
     }
     if (el.quickWeekdays) el.quickWeekdays.innerHTML = weekdayChips([]);
     updateQuickRepeatUi();
+    syncQuickTopicPicker({ preserveSelection: false });
     render();
     if (context.intent === "habit") {
       setQuickRepeat("weekly");

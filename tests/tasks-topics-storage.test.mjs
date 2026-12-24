@@ -1,0 +1,176 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "fake-indexeddb/auto";
+
+const dbEvents = [];
+globalThis.window = {
+  DEMO_MODE: true,
+  APP_VERSION: "tasks-topics-storage-tests",
+  localStorage: {
+    getItem() { return null; },
+    setItem() {},
+    removeItem() {}
+  }
+};
+globalThis.CustomEvent = class {
+  constructor(type, options = {}) {
+    this.type = type;
+    this.detail = options.detail;
+  }
+};
+globalThis.document = {
+  dispatchEvent(event) { dbEvents.push(event); }
+};
+
+const db = await import("../src/db.js");
+
+async function clearWorkspace() {
+  await db.clearTasks();
+  await db.clearTopics();
+  await db.clearSubjects();
+  await db.clearCards();
+  await db.clearDecks();
+  await db.clearQuotes();
+  await db.clearCues();
+  await db.clearNodes();
+}
+
+async function freshDb(name) {
+  db.closeDB();
+  await db.initDB(name);
+  await clearWorkspace();
+  return name;
+}
+
+async function deleteDb(name) {
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error(`Test database deletion was blocked: ${name}`));
+  });
+}
+
+test("task topicIds persist, normalize, and travel in sync outbox payloads", async () => {
+  const name = "neuronet-task-topicids-outbox";
+  await freshDb(name);
+
+  const created = await db.addTask({
+    title: "Read chapter 1",
+    subject: "Biology",
+    subjectId: "sub-bio",
+    topicIds: [" topic-1 ", "topic-2", "topic-1", "", "topic-3"]
+  });
+
+  assert.deepEqual(created.topicIds, ["topic-1", "topic-2", "topic-3"]);
+
+  const loaded = await db.getAllTasks();
+  assert.equal(loaded.length, 1);
+  assert.deepEqual(loaded[0].topicIds, ["topic-1", "topic-2", "topic-3"]);
+
+  const outbox = await db.getSyncOutbox(100);
+  const taskOp = outbox.find((operation) => operation.collection === "tasks" && operation.recordId === created.id);
+  assert.ok(taskOp, "task upsert should be queued");
+  assert.equal(taskOp.type, "upsert");
+  assert.deepEqual(taskOp.payload.topicIds, ["topic-1", "topic-2", "topic-3"]);
+
+  await deleteDb(name);
+});
+
+test("task edits preserve topicIds when spread and allow explicit updates", async () => {
+  const name = "neuronet-task-topicids-preserve";
+  await freshDb(name);
+
+  const created = await db.addTask({
+    title: "Essay plan",
+    subject: "Biology",
+    subjectId: "sub-bio",
+    topicIds: ["topic-1", "topic-2"]
+  });
+
+  // Typical UI edit path: spread existing task, change fields, pass topicIds explicitly.
+  const edited = await db.addTask({
+    ...created,
+    title: "Essay plan v2",
+    topicIds: ["topic-2"]
+  });
+  assert.deepEqual(edited.topicIds, ["topic-2"]);
+
+  // Toggle/done-style path spreads task and does not mention topicIds; normalization preserves it.
+  const toggled = await db.addTask({ ...edited, done: true, completedAt: 1234 });
+  assert.equal(toggled.done, true);
+  assert.deepEqual(toggled.topicIds, ["topic-2"]);
+
+  const loaded = (await db.getAllTasks()).find((task) => task.id === created.id);
+  assert.deepEqual(loaded.topicIds, ["topic-2"]);
+  assert.equal(loaded.title, "Essay plan v2");
+  assert.equal(loaded.done, true);
+
+  await deleteDb(name);
+});
+
+test("task topicIds survive local replacement bundle/restore and remote apply round-trip; dangling deleted topics are safe", async () => {
+  const name = "neuronet-task-topicids-roundtrip";
+  await freshDb(name);
+
+  const topic = await db.addTopic({ id: "topic-live", title: "Cells", subject: "Biology", subjectId: "sub-bio" });
+  const task = await db.addTask({
+    id: "task-1",
+    title: "Revise cells",
+    subject: "Biology",
+    subjectId: "sub-bio",
+    topicIds: [topic.id, "topic-deleted"]
+  });
+
+  // Local replacement bundle carries the task record as-is (including topicIds).
+  const bundle = await db.getLocalSyncReplacementBundle();
+  const bundledTask = bundle.records.tasks.find((record) => record.id === "task-1");
+  assert.ok(bundledTask);
+  assert.deepEqual(bundledTask.topicIds, ["topic-live", "topic-deleted"]);
+
+  // Delete the linked topic (dangling reference) - task remains loadable with topicIds intact.
+  await db.deleteTopic("topic-live");
+  const afterTopicDelete = (await db.getAllTasks()).find((record) => record.id === "task-1");
+  assert.deepEqual(afterTopicDelete.topicIds, ["topic-live", "topic-deleted"]);
+
+  // Remote upsert applies and preserves topicIds.
+  await db.applyRemoteSyncChanges([{
+    revision: 1,
+    collection: "tasks",
+    recordId: "task-remote",
+    version: 1,
+    operationId: "op-task-remote-1",
+    type: "upsert",
+    payload: {
+      id: "task-remote",
+      type: "task",
+      title: "Remote linked task",
+      subject: "Biology",
+      subjectId: "sub-bio",
+      topicIds: ["topic-live", "topic-missing"],
+      done: false,
+      createdAt: 1,
+      updatedAt: 1
+    }
+  }], 1);
+  const remote = (await db.getAllTasks()).find((record) => record.id === "task-remote");
+  assert.ok(remote);
+  assert.deepEqual(remote.topicIds, ["topic-live", "topic-missing"]);
+
+  // Remote delete applies normally.
+  await db.applyRemoteSyncChanges([{
+    revision: 2,
+    collection: "tasks",
+    recordId: "task-remote",
+    version: 2,
+    operationId: "op-task-remote-2",
+    type: "delete",
+    payload: null
+  }], 2);
+  const afterDelete = await db.getAllTasks();
+  assert.equal(afterDelete.some((record) => record.id === "task-remote"), false);
+  assert.equal(afterDelete.some((record) => record.id === "task-1"), true);
+
+  await deleteDb(name);
+});
