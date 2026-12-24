@@ -1,5 +1,5 @@
 // tests/demo_data_fixture.mjs — execution-spec #42 integration fixture.
-// The real 112-node export (user's own tracker data, upgraded to schemaVersion 14) is the
+// The real 112-node export (user's own tracker data, upgraded to schemaVersion 15) is the
 // committed demo-data.json. This suite drives the REAL rows through the
 // canonical seams (monthFromWord / seriesId / courseKey identity + the
 // resolveBoundaryDecision decision path) and asserts the honesty contract:
@@ -48,7 +48,7 @@ const check = (name, cond, extra = "") => {
 const eq = (name, a, b) => check(name, JSON.stringify(a) === JSON.stringify(b), `\n      got ${JSON.stringify(a)} want ${JSON.stringify(b)}`);
 
 // ---- 1. The committed fixture is the real export --------------------------
-eq("fixture: schemaVersion 14", demo.schemaVersion, 14);
+eq("fixture: schemaVersion 15", demo.schemaVersion, 15);
 check("fixture: 112 nodes", Array.isArray(demo.nodes) && demo.nodes.length === 112, `len=${demo.nodes && demo.nodes.length}`);
 const byType = {};
 for (const n of demo.nodes) byType[n.type] = (byType[n.type] || 0) + 1;
@@ -60,8 +60,6 @@ check("fixture: 12 subject records", demo.subjects.length === 12, `len=${demo.su
 check("fixture: no commitment records", Array.isArray(demo.commitments) && demo.commitments.length === 0, `len=${demo.commitments && demo.commitments.length}`);
 check("fixture: no journal records", Array.isArray(demo.journals) && demo.journals.length === 0, `len=${demo.journals && demo.journals.length}`);
 check("fixture: 1 task", Array.isArray(demo.tasks) && demo.tasks.length === 1, `len=${demo.tasks && demo.tasks.length}`);
-check("fixture: learnerProfiles empty array", Array.isArray(demo.learnerProfiles) && demo.learnerProfiles.length === 0, `len=${demo.learnerProfiles && demo.learnerProfiles.length}`);
-check("fixture: learningEvidence empty array", Array.isArray(demo.learningEvidence) && demo.learningEvidence.length === 0, `len=${demo.learningEvidence && demo.learningEvidence.length}`);
 check("fixture: topics empty array", Array.isArray(demo.topics) && demo.topics.length === 0, `len=${demo.topics && demo.topics.length}`);
 const legacyTagRecord = [...(demo.nodes || []), ...(demo.quotes || []), ...(demo.cues || [])]
   .find((record) => record?.meta && Object.prototype.hasOwnProperty.call(record.meta, "tags"));
