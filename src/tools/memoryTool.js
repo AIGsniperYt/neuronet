@@ -3087,7 +3087,7 @@ export async function initMemoryTool(deps, context = {}) {
     const candidate = state.session.surprisePool.splice(idx, 1)[0];
     if (candidate?.review && candidate?.memoryState) {
       if (state.flashcards.some((c) => getCardQueueKey(c) === getCardQueueKey(candidate)) || state.session.heap.hasCard(candidate)) return;
-      const phase = getLearningPhase(candidate, BASELINE_LEARNING_POLICY);
+      const phase = getLearningPhase(candidate);
       const priority = computeModePriority(candidate, state.session.learningRoute, Date.now()) + 0.7;
       state.session.heap.push({ priority, card: candidate });
       return;
