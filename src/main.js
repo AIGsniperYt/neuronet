@@ -260,7 +260,11 @@ const tools = {
       addHeap,
       getAllHeaps,
       getHeap,
-      deleteHeap
+      deleteHeap,
+      getAllTopics,
+      getSubjects,
+      addTopic,
+      deleteTopic
     }, context)
   },
   tracker: {
@@ -3506,9 +3510,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("neuronet-open-tool", (e) => {
-    const { tool, nodeId, cardId, heapId, view, subject } = e.detail || {};
+    const { tool, nodeId, cardId, heapId, view, subject, subjectId } = e.detail || {};
     if (tool) {
-      loadTool(tool, { nodeId, cardId, heapId, view, subject });
+      loadTool(tool, { nodeId, cardId, heapId, view, subject, subjectId });
     }
   });
 

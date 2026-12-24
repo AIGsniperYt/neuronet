@@ -10,6 +10,17 @@ import {
   itemAccuracy,
   importanceValue
 } from "./studyItem.js";
+import { compareSubjectRecords, subjectOptionLabel } from "../subjectModel.js";
+import {
+  formatLatestRevisionLabel,
+  normalizeTopicTitle,
+  resolveTopicSubjectNode,
+  resolveTopicSubjectRecord,
+  revisionCount,
+  toDateKey,
+  topicRevisionHistory,
+  topicSubjectLabel
+} from "./topicsModel.js";
 export async function initMindmapTool(deps, context = {}) {
   const {
     getAllNodes,
@@ -17,15 +28,19 @@ export async function initMindmapTool(deps, context = {}) {
     getAllCues,
     getAllCards,
     getAllTags,
+    getAllTopics,
+    getSubjects,
     addNode,
     addQuote,
     addCue,
     addTag,
+    addTopic,
     deleteNode,
     deleteQuote,
     deleteCue,
     deleteCard,
     deleteTag,
+    deleteTopic,
     addHeap,
     getAllHeaps,
     getHeap,
@@ -99,6 +114,9 @@ const state = {
     scopeNodeIds: new Set(),
     nodeVisibility: new Map(),
     cards: [],
+    topics: [],
+    subjects: [],
+    editingTopicId: null,
     librarySearch: "",
     librarySort: contextSort || "deck",
     // Sort direction is deliberately session-local. The library is a browse
@@ -145,6 +163,7 @@ const state = {
   const ringConfig = {
     subject: 0,
     layer: 70,
+    topic: 110,
     source: 150,
     quote: 250,
     analysis: 350
@@ -190,6 +209,7 @@ const state = {
   const metaContent = document.getElementById("metaContent");
   const deleteNodeBtn = document.getElementById("deleteNodeBtn");
   const editNodeBtn = document.getElementById("editNodeBtn");
+  const openInTopicsBtn = document.getElementById("openInTopicsBtn");
   const sidebarClose = document.getElementById("sidebarClose");
   const toggleMetadataBtn = document.getElementById("toggleMetadataBtn");
 
@@ -271,7 +291,7 @@ const state = {
       state.viewMode = saved.viewMode;
     }
 
-    const validFilters = ["all", "subject", "layer", "source", "quote", "analysis", "pastpaper", "cue", "tag", "card"];
+    const validFilters = ["all", "subject", "topic", "layer", "source", "quote", "analysis", "pastpaper", "cue", "tag", "card"];
     if (validFilters.includes(saved.graphTypeFilter)) {
       state.graphTypeFilter = saved.graphTypeFilter;
     }
@@ -386,6 +406,7 @@ const state = {
     maxZoom: 3,
     labelZoomThresholds: {
       "subject": 0.2,
+      "topic": 0.45,
       "layer 1": 0.35,
       "layer 2": 0.45,
       "layer 3": 0.55,
@@ -399,6 +420,7 @@ const state = {
     },
     colors: {
       subject: "#ff6b6b",
+      topic: "#a3e635",
       "layer 1": "#b992fc",
       "layer 2": "#9560ff",
       "layer 3": "#7539dd",
@@ -508,6 +530,11 @@ const state = {
   function getItemSubject(item) {
     if (!item) return "";
     if (item.type === "subject") return item.subject || item.title || "";
+    if (item.type === "topic") {
+      const record = resolveTopicSubjectRecord(item, state.subjects);
+      if (record?.key) return record.key;
+      return item.subject || "";
+    }
     return item.subject || item?.meta?.subject || "";
   }
 
@@ -568,6 +595,7 @@ const state = {
       getNodePreview(data),
       data.title,
       data.subject,
+      data.type === "topic" ? topicSubjectLabel(data, state.subjects) : "",
       data.deck,
       data.section,
       data.text,
@@ -605,6 +633,7 @@ const state = {
   function graphFilterLabel(filter) {
     switch (filter) {
       case "subject": return "Subjects";
+      case "topic": return "Topics";
       case "layer": return "Layers";
       case "source": return "Sources";
       case "quote": return "Quotes";
@@ -653,7 +682,7 @@ const state = {
   }
 
   const GRAPH_FILTER_TYPES = new Set([
-    "all", "subject", "layer", "source", "quote", "analysis", "pastpaper", "cue", "tag", "card"
+    "all", "subject", "topic", "layer", "source", "quote", "analysis", "pastpaper", "cue", "tag", "card"
   ]);
 
   function graphFilterPills() {
@@ -707,9 +736,20 @@ const state = {
     }
 
     const scoped = new Set();
+    const subjectNodes = getAllItems().filter((item) => item.type === "subject");
+    const focusSubjectNode = state.focusSubjectId ? findItemById(state.focusSubjectId) : null;
     state.graph.nodes.forEach((node, id) => {
       if (node.type === "card") {
         if (isCardInScope(node.data)) scoped.add(id);
+        return;
+      }
+      if (node.type === "topic") {
+        const parentNode = resolveTopicSubjectNode(node.data, subjectNodes);
+        if (focusSubjectNode && parentNode?.id === focusSubjectNode.id) {
+          scoped.add(id);
+          return;
+        }
+        if (normalizeSubjectName(getItemSubject(node.data)) === wanted) scoped.add(id);
         return;
       }
       if (normalizeSubjectName(getItemSubject(node.data)) === wanted) scoped.add(id);
@@ -817,6 +857,7 @@ const state = {
     if (type?.startsWith("layer")) return "L";
     switch (type) {
       case "subject": return "📚";
+      case "topic": return "📑";
       case "source": return "📄";
       case "quote": return "💬";
       case "analysis": return "💡";
@@ -1046,6 +1087,9 @@ const state = {
     if (node.type === "subject") {
       return node.title || node.subject || "Untitled Subject";
     }
+    if (node.type === "topic") {
+      return String(node.title || "").trim() || "Untitled Topic";
+    }
     if (node.type === "tag") {
       return `#${node.title || "Untitled Tag"}`;
     }
@@ -1055,8 +1099,15 @@ const state = {
     return node.subject || node.title || "Unknown";
   }
 
+  function topicRevisionSummary(topic, todayKey = toDateKey()) {
+    const count = revisionCount(topic);
+    if (!count) return "Never revised";
+    return `${formatLatestRevisionLabel(topic, todayKey)} · ${count} revision${count === 1 ? "" : "s"}`;
+  }
+
   function getNodePreview(node, maxLength = 150) {
     if (node.type === "card") return node.back || "";
+    if (node.type === "topic") return `${topicSubjectLabel(node, state.subjects)} · ${topicRevisionSummary(node)}`;
     if (node.type === "quote") return node.quote || "";
     if (node.type === "analysis") return node.analysis || "";
     if (node.type?.startsWith("layer")) return (node?.meta?.layerPath || []).join(" > ") || "";
@@ -1073,6 +1124,17 @@ const state = {
       return [front ? `Front\n${front}` : "", back ? `Back\n${back}` : ""]
         .filter(Boolean)
         .join("\n\n");
+    }
+    if (node.type === "topic") {
+      const history = topicRevisionHistory(node);
+      const lines = [
+        `Subject: ${topicSubjectLabel(node, state.subjects)}`,
+        topicRevisionSummary(node)
+      ];
+      if (history.length) {
+        lines.push("", "Revision dates:", ...history.map((entry) => entry.dateKey));
+      }
+      return lines.join("\n");
     }
     if (node.type === "quote") return node.quote || "";
     if (node.type === "analysis") return node.analysis || "";
@@ -1177,11 +1239,25 @@ const state = {
     push("id", node.id);
     push("type", node.type);
     if (node.type !== "card") push("subject", node.subject);
+    if (node.type === "topic" && node.subjectId) push("subjectId", node.subjectId);
 
     const createdAt = formatTimestamp(node.createdAt);
     const updatedAt = formatTimestamp(node.updatedAt);
     if (createdAt) push("createdAt", createdAt);
     if (updatedAt) push("updatedAt", updatedAt);
+
+    if (node.type === "topic") {
+      const history = topicRevisionHistory(node);
+      lines.push("");
+      lines.push("[revisions]");
+      push("count", history.length);
+      push("latest", history[0]?.dateKey || "Never revised");
+      if (history.length) {
+        push("dates", history.map((entry) => entry.dateKey).join(", "));
+      }
+      lines.push("note: Reported by you — not mastery or recall.");
+      return lines.join("\n");
+    }
 
     const meta = node.meta || {};
     const tags = Array.isArray(node.tags) ? node.tags : [];
@@ -3261,18 +3337,26 @@ const state = {
     if (!selectedItem) return;
 
     const isCard = selectedItem.type === "card";
+    const isTopic = selectedItem.type === "topic";
+    const isEditingTopic = isTopic && state.editingTopicId === selectedItem.id;
     sidebarTitle.textContent = getNodeDisplayTitle(selectedItem);
     sidebarType.innerHTML = inspectorTypeMarkup(selectedItem);
     updateLockControls();
 
-    if (editNodeBtn) editNodeBtn.textContent = isCard ? "Open in Memory" : "Edit";
+    if (openInTopicsBtn) openInTopicsBtn.hidden = !isTopic;
+    if (editNodeBtn) {
+      editNodeBtn.hidden = isEditingTopic;
+      editNodeBtn.textContent = isCard ? "Open in Memory" : "Edit";
+    }
     if (deleteNodeBtn) {
-      deleteNodeBtn.hidden = false;
+      deleteNodeBtn.hidden = isEditingTopic;
       deleteNodeBtn.textContent = isCard ? "Delete Card" : "Delete";
     }
 
     const isMeta = state.sidebarView === "metadata";
-    if (sidebarContentLabel) sidebarContentLabel.textContent = isMeta ? "Metadata" : "Content";
+    if (sidebarContentLabel) {
+      sidebarContentLabel.textContent = isMeta ? "Metadata" : (isTopic ? "Topic" : "Content");
+    }
     if (toggleMetadataBtn) toggleMetadataBtn.textContent = isMeta ? "Content" : "Metadata";
 
     if (fullContent) fullContent.style.display = isMeta ? "none" : "block";
@@ -3280,8 +3364,10 @@ const state = {
 
     if (fullContent) {
       const isSource = selectedItem.type === "source";
-      fullContent.classList.toggle("is-plain", !isSource);
-      if (isSource) {
+      fullContent.classList.toggle("is-plain", !isSource && !isTopic);
+      if (isTopic) {
+        renderTopicInspector(fullContent, selectedItem, { editing: isEditingTopic });
+      } else if (isSource) {
         const markdown = sourceMarkdown(selectedItem);
         try {
           fullContent.innerHTML = markdown.trim()
@@ -3333,29 +3419,37 @@ const state = {
         if (connectionTabCount) connectionTabCount.textContent = String(neighbors.length);
         connectionsItems.innerHTML = "";
         setConnectionsEmpty(neighbors.length === 0
-          ? "No connections yet. Select Connect Nodes in Graph view, then tap this node and a target node to link them."
+          ? (isTopic
+            ? "No subject assigned. Use Edit to assign this topic to a subject."
+            : "No connections yet. Select Connect Nodes in Graph view, then tap this node and a target node to link them.")
           : "");
 
         neighbors.forEach(neighborId => {
           const neighbor = findItemById(neighborId);
           if (!neighbor) return;
 
+          const isSubjectTopicEdge = isTopic || neighbor.type === "topic";
           const itemEl = document.createElement("div");
-          itemEl.className = "connection-item";
+          itemEl.className = `connection-item${isSubjectTopicEdge ? " is-readonly" : ""}`;
           itemEl.innerHTML = `
             <div class="connection-info">
               <span>${getNodeTypeIcon(neighbor.type)}</span>
               <span class="connection-name">${escapeHtml(getNodeDisplayTitle(neighbor))}</span>
             </div>
-            <button class="btn-break" title="Break Connection" data-target-id="${escapeHtml(neighborId)}">&times;</button>
+            ${isSubjectTopicEdge
+              ? `<span class="connection-readonly-note">via subject</span>`
+              : `<button class="btn-break" title="Break Connection" data-target-id="${escapeHtml(neighborId)}">&times;</button>`}
           `;
 
-          itemEl.querySelector(".btn-break").addEventListener("click", async (e) => {
-            e.stopPropagation();
-            if (await dialog.confirm(`Break connection to "${getNodeDisplayTitle(neighbor)}"?`)) {
-              breakLink(selectedItem.id, neighborId);
-            }
-          });
+          const breakBtn = itemEl.querySelector(".btn-break");
+          if (breakBtn) {
+            breakBtn.addEventListener("click", async (e) => {
+              e.stopPropagation();
+              if (await dialog.confirm(`Break connection to "${getNodeDisplayTitle(neighbor)}"?`)) {
+                breakLink(selectedItem.id, neighborId);
+              }
+            });
+          }
 
           itemEl.addEventListener("click", () => {
             openNodeSidebar(neighborId);
@@ -3370,6 +3464,168 @@ const state = {
     renderSidebarTags(selectedItem);
   }
 
+  function topicSubjectOptionsMarkup(selectedKey = "", { allowMissing = false } = {}) {
+    const subjects = state.subjects || [];
+    const options = [`<option value=""${selectedKey ? "" : " selected"}>No subject</option>`];
+    const hasSelected = !selectedKey || subjects.some((record) => String(record.key || "") === selectedKey);
+    for (const record of subjects) {
+      const key = String(record.key || "");
+      options.push(
+        `<option value="${escapeHtml(key)}"${key === selectedKey ? " selected" : ""}>${escapeHtml(subjectOptionLabel(record) || key)}</option>`
+      );
+    }
+    if (allowMissing && selectedKey && !hasSelected) {
+      options.push(
+        `<option value="${escapeHtml(selectedKey)}" selected>${escapeHtml(selectedKey)} (missing subject)</option>`
+      );
+    }
+    return options.join("");
+  }
+
+  function resolveTopicSubjectSelectionKey(topic) {
+    const record = resolveTopicSubjectRecord(topic, state.subjects);
+    if (record) return String(record.key || "");
+    return String(topic?.subject || "").trim();
+  }
+
+  function renderTopicInspector(container, topic, { editing = false } = {}) {
+    const subjectLabel = topicSubjectLabel(topic, state.subjects);
+    const history = topicRevisionHistory(topic);
+    const count = history.length;
+    const summary = topicRevisionSummary(topic);
+
+    const historyMarkup = count === 0
+      ? `<p class="topic-inspector-empty">No revisions recorded yet.</p>`
+      : `<ul class="topic-inspector-dates">
+          ${history.map((entry) => `<li>${escapeHtml(entry.dateKey)}</li>`).join("")}
+        </ul>`;
+
+    if (editing) {
+      const selectedKey = resolveTopicSubjectSelectionKey(topic);
+      container.innerHTML = `
+        <div class="topic-inspector">
+          <form id="mindmapTopicEditForm" class="topic-edit-inline" autocomplete="off">
+            <label class="topic-form-field">
+              <span class="topic-form-label">Topic title</span>
+              <input id="mindmapTopicTitleInput" class="topic-form-input" name="title" type="text" maxlength="200" value="${escapeHtml(topic.title || "")}" required>
+            </label>
+            <label class="topic-form-field">
+              <span class="topic-form-label">Subject</span>
+              <select id="mindmapTopicSubjectSelect" class="topic-form-input" name="subject">
+                ${topicSubjectOptionsMarkup(selectedKey, { allowMissing: true })}
+              </select>
+            </label>
+            <p id="mindmapTopicEditError" class="topic-form-error" hidden></p>
+            <div class="topic-form-actions">
+              <button type="submit" class="btn primary">Save</button>
+              <button type="button" id="mindmapTopicCancelEditBtn" class="btn">Cancel</button>
+            </div>
+          </form>
+          <div class="topic-inspector-history">
+            <div class="topic-inspector-history-head">
+              <span class="topic-form-label">Revision history (${count})</span>
+              <span class="topic-inspector-note">Reported by you — not mastery or recall.</span>
+            </div>
+            ${historyMarkup}
+          </div>
+        </div>
+      `;
+
+      const form = container.querySelector("#mindmapTopicEditForm");
+      const titleInput = container.querySelector("#mindmapTopicTitleInput");
+      const subjectSelect = container.querySelector("#mindmapTopicSubjectSelect");
+      const errorEl = container.querySelector("#mindmapTopicEditError");
+      const cancelBtn = container.querySelector("#mindmapTopicCancelEditBtn");
+
+      const cancelEdit = () => {
+        state.editingTopicId = null;
+        renderSidebar(topic);
+        editNodeBtn?.focus({ preventScroll: true });
+      };
+
+      cancelBtn?.addEventListener("click", cancelEdit);
+      form?.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancelEdit();
+      });
+      form?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const title = normalizeTopicTitle(titleInput?.value || "");
+        if (!title) {
+          if (errorEl) {
+            errorEl.textContent = "Give the topic a name first.";
+            errorEl.hidden = false;
+          }
+          titleInput?.focus();
+          return;
+        }
+        if (typeof addTopic !== "function") {
+          dialog.alert("Topic editing is unavailable.");
+          return;
+        }
+        const subject = String(subjectSelect?.value || "");
+        const record = (state.subjects || []).find((entry) => String(entry.key || "") === subject);
+        const current = (state.topics || []).find((entry) => entry.id === topic.id) || topic;
+        try {
+          const updated = await addTopic({
+            ...current,
+            title,
+            subject,
+            subjectId: record?.id || "",
+            updatedAt: Date.now()
+          });
+          state.editingTopicId = null;
+          await refreshData();
+          if (state.focusSubject && !isNodeInScope(updated.id)) {
+            closeSidebar();
+            setGraphStatus(`Moved topic to ${topicSubjectLabel(updated, state.subjects)}`, "success");
+          } else {
+            state.selectedNodeId = updated.id;
+            renderSidebar(updated);
+            setGraphStatus("Topic updated", "success");
+          }
+        } catch (error) {
+          console.error("Failed to update topic:", error);
+          if (errorEl) {
+            errorEl.textContent = "Could not save topic: " + error.message;
+            errorEl.hidden = false;
+          }
+        }
+      });
+
+      setTimeout(() => { titleInput?.focus({ preventScroll: true }); titleInput?.select?.(); }, 0);
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="topic-inspector">
+        <div class="topic-inspector-meta">
+          <div class="topic-inspector-row">
+            <span class="topic-inspector-label">Subject</span>
+            <span class="topic-inspector-value">${escapeHtml(subjectLabel)}</span>
+          </div>
+          <div class="topic-inspector-row">
+            <span class="topic-inspector-label">Latest revision</span>
+            <span class="topic-inspector-value">${escapeHtml(summary)}</span>
+          </div>
+          <div class="topic-inspector-row">
+            <span class="topic-inspector-label">Revision count</span>
+            <span class="topic-inspector-value">${count}</span>
+          </div>
+        </div>
+        <div class="topic-inspector-history">
+          <div class="topic-inspector-history-head">
+            <span class="topic-form-label">Revision history</span>
+            <span class="topic-inspector-note">Reported by you — not mastery or recall.</span>
+          </div>
+          ${historyMarkup}
+        </div>
+      </div>
+    `;
+  }
+
   function renderSidebarTags(item) {
     const sidebarContent = document.querySelector(".sidebar-content");
     let tagsContainer = document.getElementById("sidebarTagsContainer");
@@ -3382,9 +3638,10 @@ const state = {
     }
 
     const isCard = item.type === "card";
+    const isTopic = item.type === "topic";
     const tags = Array.isArray(item.tags) ? item.tags : [];
 
-    if (isCard && !tags.length) {
+    if (isTopic || (isCard && !tags.length)) {
       tagsContainer.hidden = true;
       tagsContainer.innerHTML = "";
       return;
@@ -3425,6 +3682,7 @@ const state = {
   }
 
   async function addTagToNode(item, tagName) {
+    if (!item || item.type === "card" || item.type === "topic") return;
     if (!Array.isArray(item.tags)) item.tags = [];
 
     const normalized = tagName.trim();
@@ -3446,6 +3704,7 @@ const state = {
   }
 
   async function removeTagFromNode(item, tagName) {
+    if (!item || item.type === "card" || item.type === "topic") return;
     if (Array.isArray(item.tags)) {
       item.tags = item.tags.filter(t => t !== tagName);
       await saveItem(item);
@@ -3455,6 +3714,10 @@ const state = {
   }
 
   async function saveItem(item) {
+    if (!item) return;
+    if (item.type === "card" || item.type === "topic") {
+      throw new Error(`Cannot save ${item.type} through generic node storage.`);
+    }
     if (item.type === "quote") await addQuote(item);
     else if (item.type === "cue") await addCue(item);
     else await addNode(item);
@@ -3465,6 +3728,7 @@ const state = {
     ensureCardSceneObjects();
     const items = getAllItems();
     const subjectNodes = items.filter(n => n.type === "subject");
+    const topics = items.filter(n => n.type === "topic");
     const layers = items.filter(n => n.type?.startsWith("layer"));
     const sources = items.filter(n => n.type === "source");
     const quotes = items.filter(n => n.type === "quote");
@@ -3534,6 +3798,15 @@ const state = {
       if (!subjectNode) return;
       const parentId = layer?.meta?.parentLayerId || subjectNode.id;
       addEdge(parentId, layer.id, "layer-chain", 3.2);
+    });
+
+    // Canonical Topics attach directly to their Subject node (subjectId first,
+    // normalized subject key/name fallback). Unassigned topics and topics whose
+    // Subject node is missing remain visible at root level without inventing a
+    // synthetic Subject.
+    topics.forEach((topic) => {
+      const subjectNode = resolveTopicSubjectNode(topic, subjectNodes);
+      if (subjectNode) addEdge(subjectNode.id, topic.id, "subject-topic", 2.8);
     });
 
     sources.forEach(source => {
@@ -4015,6 +4288,7 @@ const state = {
   function computeHierarchyLevel(node) {
     const rawNode = node.data || node;
     if (rawNode.type === "subject") return 0;
+    if (rawNode.type === "topic") return 1;
     if (rawNode.type === "layer 1") return 1;
     if (rawNode.type === "layer 2") return 2;
     if (rawNode.type === "layer 3") return 3;
@@ -4196,7 +4470,7 @@ const state = {
   let itemsCache = null;
   let itemsCacheSources = [];
   function getAllItems() {
-    const sources = [state.nodes, state.quotes, state.cues, state.tags, state.layerNodes];
+    const sources = [state.nodes, state.quotes, state.cues, state.tags, state.topics, state.layerNodes];
     if (itemsCache && sources.every((source, index) => source === itemsCacheSources[index])) {
       return itemsCache;
     }
@@ -4205,6 +4479,7 @@ const state = {
       ...(state.quotes || []),
       ...(state.cues || []),
       ...(state.tags || []),
+      ...(state.topics || []),
       ...(state.layerNodes || [])
     ];
     itemsCacheSources = sources;
@@ -4580,7 +4855,7 @@ const state = {
       // In a dense global map, only the structural labels stay visible until
       // the user zooms in, otherwise 100+ quotes turn the overview into noise.
       const isDenseGlobal = !state.focusSubject && state.graph.nodes.size > 70;
-      const structuralLabel = item.type === "subject" || item.type === "tag" || item.type?.startsWith("layer");
+      const structuralLabel = item.type === "subject" || item.type === "topic" || item.type === "tag" || item.type?.startsWith("layer");
       if (isDenseGlobal && !structuralLabel && state.zoom < 1.35) {
         ctx.globalAlpha = alpha;
         return;
@@ -4664,6 +4939,7 @@ const state = {
   }
 
   function openNodeSidebar(nodeId, trigger = null) {
+    if (state.selectedNodeId !== nodeId) state.editingTopicId = null;
     state.selectedNodeId = nodeId;
     state.sidebarView = "content";
 
@@ -4689,6 +4965,7 @@ const state = {
     }
     nodeSidebarBackdrop?.classList.remove("visible");
     state.selectedNodeId = null;
+    state.editingTopicId = null;
     state.sidebarView = "content";
     state.inspectorTab = "details";
     updateLockControls();
@@ -4707,11 +4984,14 @@ const state = {
     if (!selectedItem) return;
 
     const isCard = selectedItem.type === "card";
+    const isTopic = selectedItem.type === "topic";
     const message = isCard
       ? "Delete this card? This action cannot be undone."
-      : selectedItem.type?.startsWith("layer")
-        ? "Delete this layer and everything inside it? (All sources + their quotes + any now-empty analyses will be removed.)"
-        : `Delete this ${selectedItem.type}? This action cannot be undone.`;
+      : isTopic
+        ? `Delete "${selectedItem.title || "this topic"}"? This removes the topic and its revision history. This can't be undone.`
+        : selectedItem.type?.startsWith("layer")
+          ? "Delete this layer and everything inside it? (All sources + their quotes + any now-empty analyses will be removed.)"
+          : `Delete this ${selectedItem.type}? This action cannot be undone.`;
     const confirmed = await dialog.confirm(message, "Delete", "danger");
     if (!confirmed) return;
 
@@ -4721,6 +5001,11 @@ const state = {
           throw new Error("Card deletion is unavailable.");
         }
         await deleteCard(selectedItem.id);
+      } else if (isTopic) {
+        if (typeof deleteTopic !== "function") {
+          throw new Error("Topic deletion is unavailable.");
+        }
+        await deleteTopic(selectedItem.id);
       } else if (selectedItem.type?.startsWith("layer")) {
         const parts = Array.isArray(selectedItem?.meta?.layerPath) ? selectedItem.meta.layerPath : [];
         const prefix = parts.map((s) => String(s || "").trim()).filter(Boolean);
@@ -4743,15 +5028,17 @@ const state = {
 
       closeSidebar();
       await refreshData();
+      if (isTopic) setGraphStatus("Topic deleted", "success");
     } catch (error) {
       console.error("Failed to delete item:", error);
-      dialog.alert(`Failed to delete ${isCard ? "card" : "node"}: ` + error.message);
+      dialog.alert(`Failed to delete ${isCard ? "card" : (isTopic ? "topic" : "node")}: ` + error.message);
     }
   }
 
   function updateStats() {
     const totalNodes = document.getElementById("totalNodes");
     const totalSubjects = document.getElementById("totalSubjects");
+    const totalTopics = document.getElementById("totalTopics");
     const totalLayers = document.getElementById("totalLayers");
     const totalSources = document.getElementById("totalSources");
     const totalQuotes = document.getElementById("totalQuotes");
@@ -4766,6 +5053,7 @@ const state = {
     const quoteItems = (state.quotes || []).filter((item) => isNodeInScope(item.id));
     const cueItems = (state.cues || []).filter((item) => isNodeInScope(item.id));
     const tagItems = (state.tags || []).filter((item) => isNodeInScope(item.id));
+    const topicItems = (state.topics || []).filter((item) => isNodeInScope(item.id));
     const scopedCards = (state.cards || []).filter(isCardInScope);
     const cardMode = state.viewMode === "dots" || state.viewMode === "grid";
 
@@ -4780,7 +5068,7 @@ const state = {
     if (totalNodes) {
       totalNodes.textContent = cardMode
         ? scopedCards.length
-        : nodeItems.length + quoteItems.length + cueItems.length + tagItems.length
+        : nodeItems.length + quoteItems.length + cueItems.length + tagItems.length + topicItems.length
           + (state.layerNodes || []).filter((item) => isNodeInScope(item.id)).length
           + scopedCards.length;
       setLabel(totalNodes, cardMode ? "Cards" : "Total");
@@ -4790,6 +5078,11 @@ const state = {
         ? new Set(scopedCards.map((card) => String(card.deck || "").trim() || "Unsorted")).size
         : nodeItems.filter(i => i.type === "subject").length;
       setLabel(totalSubjects, cardMode ? "Decks" : "Subjects");
+    }
+    if (totalTopics) {
+      const topicCount = topicItems.length;
+      totalTopics.textContent = topicCount;
+      setPillVisible(totalTopics, !cardMode && (topicCount > 0 || state.graphTypeFilter === "topic"));
     }
 
     if (totalLayers) {
@@ -4846,19 +5139,25 @@ const state = {
   async function refreshData() {
     const cardPromise = typeof getAllCards === "function" ? getAllCards() : Promise.resolve([]);
     const heapPromise = typeof getAllHeaps === "function" ? getAllHeaps() : Promise.resolve([]);
-    const [nodes, quotes, cues, tags, cards, heaps] = await Promise.all([
+    const topicPromise = typeof getAllTopics === "function" ? getAllTopics() : Promise.resolve([]);
+    const subjectPromise = typeof getSubjects === "function" ? getSubjects() : Promise.resolve([]);
+    const [nodes, quotes, cues, tags, cards, heaps, topics, subjects] = await Promise.all([
       getAllNodes(),
       getAllQuotes(),
       getAllCues(),
       getAllTags(),
       cardPromise,
-      heapPromise
+      heapPromise,
+      topicPromise,
+      subjectPromise
     ]);
     state.nodes = nodes;
     state.quotes = quotes;
     state.cues = cues;
     state.tags = tags;
     state.cards = cards || [];
+    state.topics = topics || [];
+    state.subjects = [...(subjects || [])].sort(compareSubjectRecords);
     state.heaps = mergeHeapOrder(heaps);
     const liveHeapIds = new Set(state.heaps.map((entry) => entry.id));
     heapSaveBaselines.forEach((_, id) => {
@@ -4941,7 +5240,114 @@ const state = {
     updateLockControls();
   }
 
+  function openCreateTopicDialog() {
+    if (typeof addTopic !== "function") {
+      dialog.alert("Topic creation is unavailable.");
+      return Promise.resolve(null);
+    }
+
+    const preferredKey = (() => {
+      const wanted = normalizeSubjectName(state.focusSubject || contextSubject || "");
+      if (!wanted) return "";
+      const match = (state.subjects || []).find((entry) => normalizeSubjectName(entry.key) === wanted);
+      return match ? String(match.key || "") : "";
+    })();
+
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.className = "modal-overlay";
+      overlay.style.display = "flex";
+      overlay.style.zIndex = "10021";
+      overlay.setAttribute("aria-hidden", "false");
+      overlay.innerHTML = `
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="mindmapNewTopicTitle">
+          <h3 id="mindmapNewTopicTitle" class="modal-title">New topic</h3>
+          <form class="topic-modal-form" autocomplete="off">
+            <label class="topic-form-field">
+              <span class="topic-form-label">Topic title</span>
+              <input id="mindmapNewTopicTitleInput" class="topic-form-input" name="title" type="text" maxlength="200" placeholder="e.g. Cell biology" required>
+            </label>
+            <label class="topic-form-field">
+              <span class="topic-form-label">Subject</span>
+              <select id="mindmapNewTopicSubjectSelect" class="topic-form-input" name="subject">
+                ${topicSubjectOptionsMarkup(preferredKey)}
+              </select>
+            </label>
+            <p class="topic-form-error" hidden></p>
+            <div class="modal-actions">
+              <button type="button" class="btn" data-action="cancel">Cancel</button>
+              <button type="submit" class="btn primary">Create topic</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      const form = overlay.querySelector("form");
+      const titleInput = overlay.querySelector("#mindmapNewTopicTitleInput");
+      const subjectSelect = overlay.querySelector("#mindmapNewTopicSubjectSelect");
+      const errorEl = overlay.querySelector(".topic-form-error");
+      const cancelBtn = overlay.querySelector('[data-action="cancel"]');
+
+      const finish = (value) => {
+        document.removeEventListener("keydown", onKey);
+        overlay.remove();
+        resolve(value);
+      };
+      const onKey = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          finish(null);
+        }
+      };
+
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) finish(null);
+      });
+      cancelBtn?.addEventListener("click", () => finish(null));
+      document.addEventListener("keydown", onKey);
+
+      form?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const title = normalizeTopicTitle(titleInput?.value || "");
+        if (!title) {
+          if (errorEl) {
+            errorEl.textContent = "Give the topic a name first.";
+            errorEl.hidden = false;
+          }
+          titleInput?.focus();
+          return;
+        }
+        const subject = String(subjectSelect?.value || "");
+        const record = (state.subjects || []).find((entry) => String(entry.key || "") === subject);
+        try {
+          const created = await addTopic({ title, subject, subjectId: record?.id || "" });
+          finish(created);
+        } catch (error) {
+          console.error("Failed to create topic:", error);
+          if (errorEl) {
+            errorEl.textContent = "Could not create topic: " + error.message;
+            errorEl.hidden = false;
+          }
+        }
+      });
+
+      document.body.appendChild(overlay);
+      setTimeout(() => titleInput?.focus({ preventScroll: true }), 0);
+    });
+  }
+
   async function createNewNode(type) {
+    if (type === "topic") {
+      const created = await openCreateTopicDialog();
+      if (!created) return;
+      await refreshData();
+      setGraphStatus("Topic created", "success");
+      if (window.__neuronetCanvas) {
+        window.__neuronetCanvas.triggerVerticalWave(0.8);
+      }
+      return;
+    }
+
     const subject = state.focusSubject || contextSubject || (await dialog.prompt("Enter subject for the new node:")) || "General";
     const now = Date.now();
 
@@ -5000,10 +5406,10 @@ const state = {
   }
 
   function isConnectableItem(item) {
-    // Cards live in the cards store. The generic link path writes through
-    // addNode(), so connecting a card would copy it into the nodes store.
-    // Card linking is a separate design question; keep cards out of Connect.
-    return Boolean(item) && item.type !== "card";
+    // Cards and topics live in their own canonical stores. The generic link
+    // path writes through addNode(), so connecting them would copy them into
+    // the nodes store. Keep both out of Connect/Break.
+    return Boolean(item) && item.type !== "card" && item.type !== "topic";
   }
 
   async function linkNodes(id1, id2) {
@@ -5793,11 +6199,34 @@ const state = {
       deleteNodeBtn.addEventListener("click", handleDeleteNode);
     }
 
+    if (openInTopicsBtn) {
+      openInTopicsBtn.addEventListener("click", () => {
+        if (!state.selectedNodeId) return;
+        const selectedItem = findItemById(state.selectedNodeId);
+        if (!selectedItem || selectedItem.type !== "topic") return;
+        const subjectRecord = resolveTopicSubjectRecord(selectedItem, state.subjects);
+        closeSidebar();
+        window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: {
+            tool: "topics",
+            subject: subjectRecord?.key || selectedItem.subject || "",
+            subjectId: subjectRecord?.id || selectedItem.subjectId || ""
+          }
+        }));
+      });
+    }
+
     if (editNodeBtn) {
       editNodeBtn.addEventListener("click", () => {
         if (state.selectedNodeId) {
           const selectedItem = findItemById(state.selectedNodeId);
           if (selectedItem) {
+            if (selectedItem.type === "topic") {
+              state.sidebarView = "content";
+              state.editingTopicId = selectedItem.id;
+              renderSidebar(selectedItem);
+              return;
+            }
             closeSidebar();
             if (selectedItem.type === "card") {
               window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
@@ -5928,6 +6357,7 @@ const state = {
   function handleSidebarEscape(event) {
     if (event.key !== "Escape") return;
     if (!nodeSidebar?.classList.contains("open")) return;
+    if (event.target?.closest?.("#mindmapTopicEditForm")) return;
     closeSidebar();
   }
 

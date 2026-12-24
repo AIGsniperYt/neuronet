@@ -1,8 +1,8 @@
 // Pure helpers for the Topics tool.
 //
 // A topic is a broad curricular area (e.g. "Cell biology"), optionally tied to
-// a canonical Subject. Topics are deliberately *not* tags or Mindmap nodes:
-// they never leak into analysis/study queues. Revisions are manual,
+// a canonical Subject. Topics are deliberately *not* tags or Memory SRS items:
+// they never leak into study queues. Revisions are manual,
 // student-reported events only — they are not mastery, not recall evidence,
 // and are never inferred from activity elsewhere in the app.
 
@@ -250,6 +250,40 @@ export function resolveTopicSubjectRecord(topic, subjects = []) {
       || null;
   }
   return record;
+}
+
+/**
+ * Resolve a topic's parent Subject node from Mindmap graph subject nodes.
+ * Matches canonical `subjectId` first, then falls back to normalized subject
+ * key/name (`subject`, `title`, or `name`). Returns null for unassigned topics
+ * or when no matching Subject node exists (do not invent synthetic Subjects).
+ */
+export function resolveTopicSubjectNode(topic, subjectNodes = []) {
+  if (!topic || typeof topic !== "object") return null;
+  const candidates = Array.isArray(subjectNodes) ? subjectNodes.filter(Boolean) : [];
+  if (!candidates.length) return null;
+
+  const wantedId = String(topic.subjectId || "").trim();
+  if (wantedId) {
+    const byId = candidates.find((node) => {
+      const nodeSubjectId = String(node.subjectId || "").trim();
+      return (nodeSubjectId && nodeSubjectId === wantedId)
+        || String(node.id || "").trim() === `subject-${wantedId}`;
+    });
+    if (byId) return byId;
+  }
+
+  const wantedKey = collapseWhitespace(topic.subject);
+  if (wantedKey) {
+    const byKey = candidates.find((node) => (
+      subjectKeyMatches(node.subject, wantedKey)
+      || subjectKeyMatches(node.title, wantedKey)
+      || subjectKeyMatches(node.name, wantedKey)
+    ));
+    if (byKey) return byKey;
+  }
+
+  return null;
 }
 
 export function topicSubjectLabel(topic, subjects = []) {

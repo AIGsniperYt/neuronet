@@ -19,7 +19,8 @@ import {
   toDateKey,
   topicRevisionHistory,
   topicSubjectLabel,
-  resolveLinkedTopicTitle
+  resolveLinkedTopicTitle,
+  resolveTopicSubjectNode
 } from "../src/tools/topicsModel.js";
 
 let passed = 0;
@@ -304,6 +305,50 @@ export async function run() {
   eq("resolveLinkedTopicTitle returns empty for missing topic", resolveLinkedTopicTitle(deckTopics, "missing"), "");
   eq("resolveLinkedTopicTitle returns empty for blank id", resolveLinkedTopicTitle(deckTopics, ""), "");
   eq("resolveLinkedTopicTitle returns empty for null inputs", resolveLinkedTopicTitle(null, null), "");
+
+  // ---- Resolve topic parent Subject node (Mindmap graph edges)
+  const subjectNodes = [
+    { id: "subject-s1", type: "subject", subjectId: "s1", subject: "Biology (A-Level)", name: "Biology", level: "A-Level" },
+    { id: "subject-s2", type: "subject", subjectId: "s2", subject: "Maths", name: "Maths", level: "" },
+    { id: "subject-legacy", type: "subject", subject: "Chemistry (GCSE)", title: "Chemistry (GCSE)" }
+  ];
+  eq(
+    "resolveTopicSubjectNode matches canonical subjectId over stale subject key",
+    resolveTopicSubjectNode({ id: "t1", title: "Cells", subjectId: "s1", subject: "Maths" }, subjectNodes)?.id,
+    "subject-s1"
+  );
+  eq(
+    "resolveTopicSubjectNode matches subject-<id> node id when node lacks subjectId",
+    resolveTopicSubjectNode({ id: "t1b", title: "Rates", subjectId: "legacy", subject: "" }, subjectNodes)?.id,
+    "subject-legacy"
+  );
+  eq(
+    "resolveTopicSubjectNode falls back to normalized subject key/name when subjectId is blank",
+    resolveTopicSubjectNode({ id: "t2", title: "Algebra", subjectId: "", subject: "  maths  " }, subjectNodes)?.id,
+    "subject-s2"
+  );
+  eq(
+    "resolveTopicSubjectNode falls back to key when subjectId is missing from graph",
+    resolveTopicSubjectNode({ id: "t2b", title: "Trig", subjectId: "deleted-id", subject: "Maths" }, subjectNodes)?.id,
+    "subject-s2"
+  );
+  eq(
+    "resolveTopicSubjectNode matches subject node name when topic stores bare name",
+    resolveTopicSubjectNode({ id: "t2c", title: "Genetics", subjectId: "", subject: "biology" }, subjectNodes)?.id,
+    "subject-s1"
+  );
+  check(
+    "resolveTopicSubjectNode returns null for unassigned topic",
+    resolveTopicSubjectNode({ id: "t3", title: "Revision skills", subjectId: "", subject: "" }, subjectNodes) === null
+  );
+  check(
+    "resolveTopicSubjectNode returns null when no Subject node matches (no synthetic subject)",
+    resolveTopicSubjectNode({ id: "t4", title: "Tudors", subjectId: "missing", subject: "History" }, subjectNodes) === null
+  );
+  check(
+    "resolveTopicSubjectNode handles null/empty inputs safely",
+    resolveTopicSubjectNode(null, subjectNodes) === null && resolveTopicSubjectNode({ id: "t5", subjectId: "s1" }, []) === null
+  );
 
   return { passed, failed };
 }

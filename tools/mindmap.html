@@ -169,6 +169,7 @@
   /* The pills double as the graph legend: each dot uses the node colour. */
   .stat-pill.stat-total { --pill-rgb: var(--text-rgb); }
   .stat-pill.stat-subjects { --pill-rgb: 255, 107, 107; }
+  .stat-pill.stat-topics { --pill-rgb: 163, 230, 53; }
   .stat-pill.stat-layers { --pill-rgb: 185, 146, 252; }
   .stat-pill.stat-sources { --pill-rgb: 77, 166, 255; }
   .stat-pill.stat-quotes { --pill-rgb: 255, 155, 57; }
@@ -550,8 +551,147 @@
     flex: 1;
   }
 
-  .sidebar-actions #lockNodeBtn {
+  .sidebar-actions #lockNodeBtn,
+  .sidebar-actions #openInTopicsBtn {
     flex: 1 0 100%;
+  }
+
+  .topic-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .topic-inspector-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid rgba(163, 230, 53, 0.24);
+    border-radius: 10px;
+    background: rgba(163, 230, 53, 0.06);
+  }
+
+  .topic-inspector-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    font-size: var(--text-sm, 0.87rem);
+  }
+
+  .topic-inspector-label {
+    color: var(--text-muted);
+    font-size: var(--text-xs, 0.8rem);
+    flex-shrink: 0;
+  }
+
+  .topic-inspector-value {
+    color: var(--text-main);
+    text-align: right;
+    word-break: break-word;
+  }
+
+  .topic-inspector-history {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .topic-inspector-history-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .topic-inspector-note {
+    font-size: var(--text-xs, 0.78rem);
+    color: var(--text-muted);
+  }
+
+  .topic-inspector-dates {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .topic-inspector-dates li {
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: rgba(var(--overlay-rgb), 0.04);
+    border: 1px solid rgba(var(--overlay-rgb), 0.08);
+    font-size: var(--text-sm, 0.87rem);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-main);
+  }
+
+  .topic-inspector-empty {
+    margin: 0;
+    font-size: var(--text-sm, 0.87rem);
+    color: var(--text-muted);
+  }
+
+  .topic-modal-form,
+  .topic-edit-inline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .topic-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .topic-form-label {
+    font-size: var(--text-xs, 0.8rem);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .topic-form-input {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid rgba(var(--overlay-rgb), 0.14);
+    border-radius: 8px;
+    background: var(--field-surface, rgba(var(--surface-deep-rgb), 0.95));
+    color: var(--text-main);
+    font: inherit;
+    font-size: var(--text-base, 0.92rem);
+  }
+
+  .topic-form-input:focus {
+    outline: 2px solid rgba(163, 230, 53, 0.55);
+    outline-offset: 1px;
+  }
+
+  .topic-form-error {
+    margin: 0;
+    font-size: var(--text-xs, 0.82rem);
+    color: #ff6b6b;
+  }
+
+  .topic-form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .connection-item.is-readonly {
+    cursor: pointer;
+  }
+
+  .connection-readonly-note {
+    font-size: var(--text-xs, 0.76rem);
+    color: var(--text-muted);
+    margin-left: auto;
+    padding-left: 8px;
+    white-space: nowrap;
   }
 
   #lockNodeBtn[aria-pressed="true"] {
@@ -2153,6 +2293,7 @@
           <button data-type="analysis"><span>💡</span> Analysis</button>
           <button data-type="quote"><span>💬</span> Quote</button>
           <button data-type="cue"><span>🎯</span> Cue</button>
+          <button data-type="topic"><span>📑</span> Topic</button>
         </div>
       </div>
     </div>
@@ -2167,6 +2308,11 @@
         <i class="stat-dot" aria-hidden="true"></i>
         <strong id="totalSubjects">0</strong>
         <span class="stat-label">Subjects</span>
+      </button>
+      <button type="button" class="stat-pill stat-topics" data-graph-type="topic" aria-pressed="false" title="Filter the graph to topics">
+        <i class="stat-dot" aria-hidden="true"></i>
+        <strong id="totalTopics">0</strong>
+        <span class="stat-label">Topics</span>
       </button>
       <button type="button" class="stat-pill stat-layers" data-graph-type="layer" aria-pressed="false" title="Filter the graph to layers">
         <i class="stat-dot" aria-hidden="true"></i>
@@ -2356,6 +2502,7 @@
 
         <div class="sidebar-actions">
           <button id="lockNodeBtn" class="btn" type="button" aria-pressed="false" title="Keep this node in place during Re-layout">Lock position</button>
+          <button id="openInTopicsBtn" class="btn" type="button" hidden>Open in Topics</button>
           <button id="toggleMetadataBtn" class="btn">Metadata</button>
           <button id="editNodeBtn" class="btn primary">Edit</button>
           <button id="deleteNodeBtn" class="btn danger">Delete</button>
