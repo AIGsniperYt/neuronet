@@ -1384,6 +1384,7 @@ export async function initMemoryTool(deps, context = {}) {
     const shownAt = state.session.shownAt ?? nowMs;
     const revealedAt = state.session.revealedAt ?? nowMs;
     const responseTimeMs = clampNumber(Math.max(0, revealedAt - shownAt), 200, 240000);
+    const dwellMs = Math.max(0, nowMs - revealedAt);
 
     const isBlurt = currentCard.type === "blurt";
     const persistKind = isBlurt ? currentCard.targetKind : currentCard.memoryKind;
@@ -2370,7 +2371,7 @@ export async function initMemoryTool(deps, context = {}) {
     const easyCount = recentGrades.filter((g) => g === "easy").length;
     const gradeVariety = new Set(recentGrades).size;
     const easyStreak = Number(ms.easyStreak || 0);
-    const thresholds = learningSettings.phaseThresholds || getDefaultUserLearningProfile().phaseThresholds;
+    const thresholds = learningSettings.phaseThresholds || DEFAULT_LEARNING_SETTINGS.phaseThresholds;
 
     if (reviewCount === 0) return "new";
     if (reviewCount <= thresholds.warmingReviews) return "warming";
