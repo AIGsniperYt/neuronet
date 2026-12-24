@@ -2405,8 +2405,6 @@ export async function initMemoryTool(deps, context = {}) {
       alphaEffective: 0.25 * phaseMultiplier,
       betaEffective: 0.2 * phaseMultiplier,
       gammaEffective: 0.2 * phaseMultiplier,
-      heapFactor,
-      phaseMultiplier,
       intervalScale: 1 / heapFactor
     };
   }
