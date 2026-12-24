@@ -128,7 +128,7 @@ export async function initMemoryTool(deps, context = {}) {
     showAnalysis: false,
     editMode: false,
     session: {
-        heap: null,
+      heap: null,
       surprisePool: [],
       shownAt: null,
       revealedAt: null,
