@@ -261,7 +261,11 @@ const tools = {
       getAllTopics,
       getSubjects,
       addTopic,
-      deleteTopic
+      deleteTopic,
+      getAllTasks,
+      getAllCommitments,
+      deleteTask,
+      deleteCommitment
     }, context)
   },
   tracker: {
@@ -3475,9 +3479,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("neuronet-open-tool", (e) => {
-    const { tool, nodeId, cardId, heapId, view, subject, subjectId } = e.detail || {};
+    const { tool, nodeId, cardId, heapId, view, subject, subjectId, intent } = e.detail || {};
     if (tool) {
-      loadTool(tool, { nodeId, cardId, heapId, view, subject, subjectId });
+      loadTool(tool, { nodeId, cardId, heapId, view, subject, subjectId, intent });
     }
   });
 

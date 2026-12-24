@@ -14,6 +14,7 @@ import { compareSubjectRecords, subjectOptionLabel } from "../subjectModel.js";
 import {
   formatLatestRevisionLabel,
   normalizeTopicTitle,
+  resolveLinkedTopics,
   resolveTopicSubjectNode,
   resolveTopicSubjectRecord,
   revisionCount,
@@ -21,6 +22,22 @@ import {
   topicRevisionHistory,
   topicSubjectLabel
 } from "./topicsModel.js";
+import {
+  formatDueLabel,
+  formatTaskFixedSlotLabel,
+  importanceLabel,
+  effortLevelLabel,
+  formatEstimateMinutes,
+  totalTrackedMinutes,
+  formatTrackedMinutes,
+  normalizeSubtasks,
+  subtaskProgress
+} from "./tasksModel.js";
+import {
+  formatCadence,
+  nextOccurrenceLabel,
+  occurrenceStatus
+} from "./commitmentsModel.js";
 export async function initMindmapTool(deps, context = {}) {
   const {
     getAllNodes,
@@ -30,6 +47,8 @@ export async function initMindmapTool(deps, context = {}) {
     getAllTags,
     getAllTopics,
     getSubjects,
+    getAllTasks,
+    getAllCommitments,
     addNode,
     addQuote,
     addCue,
@@ -41,6 +60,8 @@ export async function initMindmapTool(deps, context = {}) {
     deleteCard,
     deleteTag,
     deleteTopic,
+    deleteTask,
+    deleteCommitment,
     addHeap,
     getAllHeaps,
     getHeap,
@@ -116,6 +137,8 @@ const state = {
     cards: [],
     topics: [],
     subjects: [],
+    tasks: [],
+    commitments: [],
     editingTopicId: null,
     librarySearch: "",
     librarySort: contextSort || "deck",
@@ -164,6 +187,8 @@ const state = {
     subject: 0,
     layer: 70,
     topic: 110,
+    task: 140,
+    commitment: 150,
     source: 150,
     quote: 250,
     analysis: 350
@@ -210,6 +235,7 @@ const state = {
   const deleteNodeBtn = document.getElementById("deleteNodeBtn");
   const editNodeBtn = document.getElementById("editNodeBtn");
   const openInTopicsBtn = document.getElementById("openInTopicsBtn");
+  const openInTasksBtn = document.getElementById("openInTasksBtn");
   const sidebarClose = document.getElementById("sidebarClose");
   const toggleMetadataBtn = document.getElementById("toggleMetadataBtn");
 
@@ -407,6 +433,8 @@ const state = {
     labelZoomThresholds: {
       "subject": 0.2,
       "topic": 0.45,
+      "task": 0.6,
+      "commitment": 0.6,
       "layer 1": 0.35,
       "layer 2": 0.45,
       "layer 3": 0.55,
@@ -421,6 +449,8 @@ const state = {
     colors: {
       subject: "#ff6b6b",
       topic: "#a3e635",
+      task: "#f59e0b",
+      commitment: "#c084fc",
       "layer 1": "#b992fc",
       "layer 2": "#9560ff",
       "layer 3": "#7539dd",
@@ -611,6 +641,10 @@ const state = {
       data.examBoard,
       data.paper,
       data.paperCode,
+      data.notes,
+      ...(data.type === "task" ? ["task", "todo", data.done ? "done completed" : "open", formatDueLabel(data.dueDate, toDateKey())] : []),
+      ...(data.type === "commitment" ? ["commitment", "repeat", "recurring", formatCadence(data.recurrence), nextOccurrenceLabel(data, toDateKey())] : []),
+      ...(data.type === "task" ? resolveLinkedTopics(data.topicIds, state.topics).map((t) => t?.title || "") : []),
       ...(Array.isArray(data.tags) ? data.tags : []),
       ...(Array.isArray(meta.layerPath) ? meta.layerPath : [])
     ];
@@ -634,6 +668,8 @@ const state = {
     switch (filter) {
       case "subject": return "Subjects";
       case "topic": return "Topics";
+      case "task": return "Tasks";
+      case "commitment": return "Repeats";
       case "layer": return "Layers";
       case "source": return "Sources";
       case "quote": return "Quotes";
@@ -682,7 +718,7 @@ const state = {
   }
 
   const GRAPH_FILTER_TYPES = new Set([
-    "all", "subject", "topic", "layer", "source", "quote", "analysis", "pastpaper", "cue", "tag", "card"
+    "all", "subject", "topic", "task", "commitment", "layer", "source", "quote", "analysis", "pastpaper", "cue", "tag", "card"
   ]);
 
   function graphFilterPills() {
@@ -747,6 +783,15 @@ const state = {
         const parentNode = resolveTopicSubjectNode(node.data, subjectNodes);
         if (focusSubjectNode && parentNode?.id === focusSubjectNode.id) {
           scoped.add(id);
+          return;
+        }
+        if (normalizeSubjectName(getItemSubject(node.data)) === wanted) scoped.add(id);
+        return;
+      }
+      if (node.type === "task" || node.type === "commitment") {
+        const parentNode = resolveTopicSubjectNode(node.data, subjectNodes);
+        if (parentNode) {
+          if (focusSubjectNode && parentNode.id === focusSubjectNode.id) scoped.add(id);
           return;
         }
         if (normalizeSubjectName(getItemSubject(node.data)) === wanted) scoped.add(id);
@@ -858,6 +903,8 @@ const state = {
     switch (type) {
       case "subject": return "📚";
       case "topic": return "📑";
+      case "task": return "☑";
+      case "commitment": return "↻";
       case "source": return "📄";
       case "quote": return "💬";
       case "analysis": return "💡";
@@ -1090,6 +1137,12 @@ const state = {
     if (node.type === "topic") {
       return String(node.title || "").trim() || "Untitled Topic";
     }
+    if (node.type === "task") {
+      return String(node.title || "").trim() || "Untitled Task";
+    }
+    if (node.type === "commitment") {
+      return String(node.title || "").trim() || "Untitled Repeat";
+    }
     if (node.type === "tag") {
       return `#${node.title || "Untitled Tag"}`;
     }
@@ -1105,9 +1158,47 @@ const state = {
     return `${formatLatestRevisionLabel(topic, todayKey)} · ${count} revision${count === 1 ? "" : "s"}`;
   }
 
+  function commitmentStatusSummary(commitment, todayKey = toDateKey()) {
+    if (commitment?.archivedAt) return "Paused";
+    const status = occurrenceStatus(commitment, todayKey);
+    if (status === "done") return "Done today";
+    if (status === "skipped") return "Skipped today";
+    if (status === "due") return "Due today";
+    return "Not due today";
+  }
+
+  function commitmentNextSummary(commitment, todayKey = toDateKey()) {
+    if (commitment?.archivedAt) return "";
+    const next = nextOccurrenceLabel(commitment, todayKey);
+    if (!next) return "";
+    if (next === "Ended" || next === "No upcoming dates") return next;
+    return `Next ${next}`;
+  }
+
   function getNodePreview(node, maxLength = 150) {
     if (node.type === "card") return node.back || "";
     if (node.type === "topic") return `${topicSubjectLabel(node, state.subjects)} · ${topicRevisionSummary(node)}`;
+    if (node.type === "task") {
+      const todayKey = toDateKey();
+      const status = node.done ? "Done" : "Open";
+      const due = formatDueLabel(node.dueDate, todayKey);
+      const subjectValue = topicSubjectLabel(node, state.subjects);
+      const subject = subjectValue === "No subject" ? "" : subjectValue;
+      const topics = resolveLinkedTopics(node.topicIds, state.topics).map((t) => String(t.title || "").trim()).filter(Boolean);
+      return [status, due ? `Due ${due}` : "", subject, topics.length ? `Topics: ${topics.join(", ")}` : ""].filter(Boolean).join(" · ");
+    }
+    if (node.type === "commitment") {
+      const todayKey = toDateKey();
+      const cadence = formatCadence(node.recurrence);
+      const subjectValue = topicSubjectLabel(node, state.subjects);
+      const subject = subjectValue === "No subject" ? "" : subjectValue;
+      return [
+        commitmentStatusSummary(node, todayKey),
+        cadence,
+        commitmentNextSummary(node, todayKey),
+        subject
+      ].filter(Boolean).join(" · ");
+    }
     if (node.type === "quote") return node.quote || "";
     if (node.type === "analysis") return node.analysis || "";
     if (node.type?.startsWith("layer")) return (node?.meta?.layerPath || []).join(" > ") || "";
@@ -1134,6 +1225,49 @@ const state = {
       if (history.length) {
         lines.push("", "Revision dates:", ...history.map((entry) => entry.dateKey));
       }
+      return lines.join("\n");
+    }
+    if (node.type === "task") {
+      const todayKey = toDateKey();
+      const subject = topicSubjectLabel(node, state.subjects);
+      const status = node.done ? "Done" : "Open";
+      const due = formatDueLabel(node.dueDate, todayKey);
+      const fixed = formatTaskFixedSlotLabel(node, todayKey);
+      const importance = importanceLabel(node.importance);
+      const effort = effortLevelLabel(node.effortLevel);
+      const estimate = formatEstimateMinutes(node.estimateMinutes);
+      const tracked = formatTrackedMinutes(totalTrackedMinutes(node.timeEntries));
+      const topics = resolveLinkedTopics(node.topicIds, state.topics)
+        .map((topic) => String(topic.title || "").trim())
+        .filter(Boolean);
+      const subtasks = normalizeSubtasks(node.subtasks);
+      const progress = subtaskProgress(subtasks);
+      const lines = [
+        `Status: ${status}`,
+        `Subject: ${subject}`,
+        due ? `Due: ${due}` : "",
+        fixed ? `Fixed slot: ${fixed}` : "",
+        importance ? `Importance: ${importance}` : "",
+        effort ? `Effort: ${effort}` : "",
+        estimate ? `Estimate: ${estimate}` : "",
+        tracked ? `Tracked: ${tracked}` : "",
+        topics.length ? `Topics: ${topics.join(", ")}` : "Topics: None",
+        subtasks.length ? `Subtasks: ${progress.done}/${progress.total} done` : ""
+      ].filter(Boolean);
+      const notes = String(node.notes || "").trim();
+      if (notes) lines.push("", "Notes:", notes);
+      return lines.join("\n");
+    }
+    if (node.type === "commitment") {
+      const todayKey = toDateKey();
+      const lines = [
+        `Status: ${commitmentStatusSummary(node, todayKey)}`,
+        `Subject: ${topicSubjectLabel(node, state.subjects)}`,
+        `Cadence: ${formatCadence(node.recurrence)}`,
+        commitmentNextSummary(node, todayKey)
+      ].filter(Boolean);
+      const notes = String(node.notes || "").trim();
+      if (notes) lines.push("", "Notes:", notes);
       return lines.join("\n");
     }
     if (node.type === "quote") return node.quote || "";
@@ -3338,19 +3472,23 @@ const state = {
 
     const isCard = selectedItem.type === "card";
     const isTopic = selectedItem.type === "topic";
+    const isTask = selectedItem.type === "task";
+    const isCommitment = selectedItem.type === "commitment";
+    const isTaskLike = isTask || isCommitment;
     const isEditingTopic = isTopic && state.editingTopicId === selectedItem.id;
     sidebarTitle.textContent = getNodeDisplayTitle(selectedItem);
     sidebarType.innerHTML = inspectorTypeMarkup(selectedItem);
     updateLockControls();
 
     if (openInTopicsBtn) openInTopicsBtn.hidden = !isTopic;
+    if (openInTasksBtn) openInTasksBtn.hidden = !isTaskLike;
     if (editNodeBtn) {
-      editNodeBtn.hidden = isEditingTopic;
+      editNodeBtn.hidden = isEditingTopic || isTaskLike;
       editNodeBtn.textContent = isCard ? "Open in Memory" : "Edit";
     }
     if (deleteNodeBtn) {
       deleteNodeBtn.hidden = isEditingTopic;
-      deleteNodeBtn.textContent = isCard ? "Delete Card" : "Delete";
+      deleteNodeBtn.textContent = isCard ? "Delete Card" : (isTask ? "Delete Task" : (isCommitment ? "Delete Repeat" : "Delete"));
     }
 
     const isMeta = state.sidebarView === "metadata";
@@ -3421,23 +3559,29 @@ const state = {
         setConnectionsEmpty(neighbors.length === 0
           ? (isTopic
             ? "No subject assigned. Use Edit to assign this topic to a subject."
-            : "No connections yet. Select Connect Nodes in Graph view, then tap this node and a target node to link them.")
+            : (isTaskLike
+              ? "No linked subject or topics yet. Open in Tasks to edit this item."
+              : "No connections yet. Select Connect Nodes in Graph view, then tap this node and a target node to link them."))
           : "");
 
         neighbors.forEach(neighborId => {
           const neighbor = findItemById(neighborId);
           if (!neighbor) return;
 
-          const isSubjectTopicEdge = isTopic || neighbor.type === "topic";
+          const isDerivedEdge = isTopic || isTaskLike
+            || neighbor.type === "topic" || neighbor.type === "task" || neighbor.type === "commitment";
+          const readonlyNote = (isTask || neighbor.type === "task") && (isTopic || neighbor.type === "topic")
+            ? "linked topic"
+            : "via subject";
           const itemEl = document.createElement("div");
-          itemEl.className = `connection-item${isSubjectTopicEdge ? " is-readonly" : ""}`;
+          itemEl.className = `connection-item${isDerivedEdge ? " is-readonly" : ""}`;
           itemEl.innerHTML = `
             <div class="connection-info">
               <span>${getNodeTypeIcon(neighbor.type)}</span>
               <span class="connection-name">${escapeHtml(getNodeDisplayTitle(neighbor))}</span>
             </div>
-            ${isSubjectTopicEdge
-              ? `<span class="connection-readonly-note">via subject</span>`
+            ${isDerivedEdge
+              ? `<span class="connection-readonly-note">${readonlyNote}</span>`
               : `<button class="btn-break" title="Break Connection" data-target-id="${escapeHtml(neighborId)}">&times;</button>`}
           `;
 
@@ -3639,9 +3783,10 @@ const state = {
 
     const isCard = item.type === "card";
     const isTopic = item.type === "topic";
+    const isTaskLike = item.type === "task" || item.type === "commitment";
     const tags = Array.isArray(item.tags) ? item.tags : [];
 
-    if (isTopic || (isCard && !tags.length)) {
+    if (isTopic || isTaskLike || (isCard && !tags.length)) {
       tagsContainer.hidden = true;
       tagsContainer.innerHTML = "";
       return;
@@ -3682,7 +3827,7 @@ const state = {
   }
 
   async function addTagToNode(item, tagName) {
-    if (!item || item.type === "card" || item.type === "topic") return;
+    if (!item || item.type === "card" || item.type === "topic" || item.type === "task" || item.type === "commitment") return;
     if (!Array.isArray(item.tags)) item.tags = [];
 
     const normalized = tagName.trim();
@@ -3704,7 +3849,7 @@ const state = {
   }
 
   async function removeTagFromNode(item, tagName) {
-    if (!item || item.type === "card" || item.type === "topic") return;
+    if (!item || item.type === "card" || item.type === "topic" || item.type === "task" || item.type === "commitment") return;
     if (Array.isArray(item.tags)) {
       item.tags = item.tags.filter(t => t !== tagName);
       await saveItem(item);
@@ -3715,7 +3860,7 @@ const state = {
 
   async function saveItem(item) {
     if (!item) return;
-    if (item.type === "card" || item.type === "topic") {
+    if (item.type === "card" || item.type === "topic" || item.type === "task" || item.type === "commitment") {
       throw new Error(`Cannot save ${item.type} through generic node storage.`);
     }
     if (item.type === "quote") await addQuote(item);
@@ -3729,6 +3874,8 @@ const state = {
     const items = getAllItems();
     const subjectNodes = items.filter(n => n.type === "subject");
     const topics = items.filter(n => n.type === "topic");
+    const tasks = items.filter(n => n.type === "task");
+    const commitments = items.filter(n => n.type === "commitment");
     const layers = items.filter(n => n.type?.startsWith("layer"));
     const sources = items.filter(n => n.type === "source");
     const quotes = items.filter(n => n.type === "quote");
@@ -3807,6 +3954,19 @@ const state = {
     topics.forEach((topic) => {
       const subjectNode = resolveTopicSubjectNode(topic, subjectNodes);
       if (subjectNode) addEdge(subjectNode.id, topic.id, "subject-topic", 2.8);
+    });
+
+    tasks.forEach((task) => {
+      const subjectNode = resolveTopicSubjectNode(task, subjectNodes);
+      if (subjectNode) addEdge(subjectNode.id, task.id, "subject-task", 2.4);
+      resolveLinkedTopics(task.topicIds, state.topics).forEach((topic) => {
+        if (topic?.id) addEdge(task.id, topic.id, "task-topic", 2.0);
+      });
+    });
+
+    commitments.forEach((commitment) => {
+      const subjectNode = resolveTopicSubjectNode(commitment, subjectNodes);
+      if (subjectNode) addEdge(subjectNode.id, commitment.id, "subject-commitment", 2.4);
     });
 
     sources.forEach(source => {
@@ -4289,6 +4449,7 @@ const state = {
     const rawNode = node.data || node;
     if (rawNode.type === "subject") return 0;
     if (rawNode.type === "topic") return 1;
+    if (rawNode.type === "task" || rawNode.type === "commitment") return 1;
     if (rawNode.type === "layer 1") return 1;
     if (rawNode.type === "layer 2") return 2;
     if (rawNode.type === "layer 3") return 3;
@@ -4470,7 +4631,7 @@ const state = {
   let itemsCache = null;
   let itemsCacheSources = [];
   function getAllItems() {
-    const sources = [state.nodes, state.quotes, state.cues, state.tags, state.topics, state.layerNodes];
+    const sources = [state.nodes, state.quotes, state.cues, state.tags, state.topics, state.tasks, state.commitments, state.layerNodes];
     if (itemsCache && sources.every((source, index) => source === itemsCacheSources[index])) {
       return itemsCache;
     }
@@ -4480,6 +4641,8 @@ const state = {
       ...(state.cues || []),
       ...(state.tags || []),
       ...(state.topics || []),
+      ...(state.tasks || []),
+      ...(state.commitments || []),
       ...(state.layerNodes || [])
     ];
     itemsCacheSources = sources;
@@ -4985,10 +5148,16 @@ const state = {
 
     const isCard = selectedItem.type === "card";
     const isTopic = selectedItem.type === "topic";
+    const isTask = selectedItem.type === "task";
+    const isCommitment = selectedItem.type === "commitment";
     const message = isCard
       ? "Delete this card? This action cannot be undone."
       : isTopic
         ? `Delete "${selectedItem.title || "this topic"}"? This removes the topic and its revision history. This can't be undone.`
+        : isTask
+          ? `Delete "${selectedItem.title || "this task"}"? This action cannot be undone.`
+          : isCommitment
+            ? `Delete "${selectedItem.title || "this repeat"}"? Its completion history will be lost. This action cannot be undone.`
         : selectedItem.type?.startsWith("layer")
           ? "Delete this layer and everything inside it? (All sources + their quotes + any now-empty analyses will be removed.)"
           : `Delete this ${selectedItem.type}? This action cannot be undone.`;
@@ -5006,6 +5175,16 @@ const state = {
           throw new Error("Topic deletion is unavailable.");
         }
         await deleteTopic(selectedItem.id);
+      } else if (isTask) {
+        if (typeof deleteTask !== "function") {
+          throw new Error("Task deletion is unavailable.");
+        }
+        await deleteTask(selectedItem.id);
+      } else if (isCommitment) {
+        if (typeof deleteCommitment !== "function") {
+          throw new Error("Repeat deletion is unavailable.");
+        }
+        await deleteCommitment(selectedItem.id);
       } else if (selectedItem.type?.startsWith("layer")) {
         const parts = Array.isArray(selectedItem?.meta?.layerPath) ? selectedItem.meta.layerPath : [];
         const prefix = parts.map((s) => String(s || "").trim()).filter(Boolean);
@@ -5029,9 +5208,12 @@ const state = {
       closeSidebar();
       await refreshData();
       if (isTopic) setGraphStatus("Topic deleted", "success");
+      else if (isTask) setGraphStatus("Task deleted", "success");
+      else if (isCommitment) setGraphStatus("Repeat deleted", "success");
     } catch (error) {
       console.error("Failed to delete item:", error);
-      dialog.alert(`Failed to delete ${isCard ? "card" : (isTopic ? "topic" : "node")}: ` + error.message);
+      const label = isCard ? "card" : isTopic ? "topic" : isTask ? "task" : isCommitment ? "repeat" : "node";
+      dialog.alert(`Failed to delete ${label}: ` + error.message);
     }
   }
 
@@ -5039,6 +5221,8 @@ const state = {
     const totalNodes = document.getElementById("totalNodes");
     const totalSubjects = document.getElementById("totalSubjects");
     const totalTopics = document.getElementById("totalTopics");
+    const totalTasks = document.getElementById("totalTasks");
+    const totalCommitments = document.getElementById("totalCommitments");
     const totalLayers = document.getElementById("totalLayers");
     const totalSources = document.getElementById("totalSources");
     const totalQuotes = document.getElementById("totalQuotes");
@@ -5054,6 +5238,8 @@ const state = {
     const cueItems = (state.cues || []).filter((item) => isNodeInScope(item.id));
     const tagItems = (state.tags || []).filter((item) => isNodeInScope(item.id));
     const topicItems = (state.topics || []).filter((item) => isNodeInScope(item.id));
+    const taskItems = (state.tasks || []).filter((item) => isNodeInScope(item.id));
+    const commitmentItems = (state.commitments || []).filter((item) => isNodeInScope(item.id));
     const scopedCards = (state.cards || []).filter(isCardInScope);
     const cardMode = state.viewMode === "dots" || state.viewMode === "grid";
 
@@ -5068,7 +5254,7 @@ const state = {
     if (totalNodes) {
       totalNodes.textContent = cardMode
         ? scopedCards.length
-        : nodeItems.length + quoteItems.length + cueItems.length + tagItems.length + topicItems.length
+        : nodeItems.length + quoteItems.length + cueItems.length + tagItems.length + topicItems.length + taskItems.length + commitmentItems.length
           + (state.layerNodes || []).filter((item) => isNodeInScope(item.id)).length
           + scopedCards.length;
       setLabel(totalNodes, cardMode ? "Cards" : "Total");
@@ -5083,6 +5269,16 @@ const state = {
       const topicCount = topicItems.length;
       totalTopics.textContent = topicCount;
       setPillVisible(totalTopics, !cardMode && (topicCount > 0 || state.graphTypeFilter === "topic"));
+    }
+    if (totalTasks) {
+      const taskCount = taskItems.length;
+      totalTasks.textContent = taskCount;
+      setPillVisible(totalTasks, !cardMode && (taskCount > 0 || state.graphTypeFilter === "task"));
+    }
+    if (totalCommitments) {
+      const commitmentCount = commitmentItems.length;
+      totalCommitments.textContent = commitmentCount;
+      setPillVisible(totalCommitments, !cardMode && (commitmentCount > 0 || state.graphTypeFilter === "commitment"));
     }
 
     if (totalLayers) {
@@ -5141,7 +5337,9 @@ const state = {
     const heapPromise = typeof getAllHeaps === "function" ? getAllHeaps() : Promise.resolve([]);
     const topicPromise = typeof getAllTopics === "function" ? getAllTopics() : Promise.resolve([]);
     const subjectPromise = typeof getSubjects === "function" ? getSubjects() : Promise.resolve([]);
-    const [nodes, quotes, cues, tags, cards, heaps, topics, subjects] = await Promise.all([
+    const taskPromise = typeof getAllTasks === "function" ? getAllTasks() : Promise.resolve([]);
+    const commitmentPromise = typeof getAllCommitments === "function" ? getAllCommitments() : Promise.resolve([]);
+    const [nodes, quotes, cues, tags, cards, heaps, topics, subjects, tasks, commitments] = await Promise.all([
       getAllNodes(),
       getAllQuotes(),
       getAllCues(),
@@ -5149,7 +5347,9 @@ const state = {
       cardPromise,
       heapPromise,
       topicPromise,
-      subjectPromise
+      subjectPromise,
+      taskPromise,
+      commitmentPromise
     ]);
     state.nodes = nodes;
     state.quotes = quotes;
@@ -5158,6 +5358,8 @@ const state = {
     state.cards = cards || [];
     state.topics = topics || [];
     state.subjects = [...(subjects || [])].sort(compareSubjectRecords);
+    state.tasks = Array.isArray(tasks) ? tasks : [];
+    state.commitments = Array.isArray(commitments) ? commitments : [];
     state.heaps = mergeHeapOrder(heaps);
     const liveHeapIds = new Set(state.heaps.map((entry) => entry.id));
     heapSaveBaselines.forEach((_, id) => {
@@ -5406,10 +5608,14 @@ const state = {
   }
 
   function isConnectableItem(item) {
-    // Cards and topics live in their own canonical stores. The generic link
-    // path writes through addNode(), so connecting them would copy them into
-    // the nodes store. Keep both out of Connect/Break.
-    return Boolean(item) && item.type !== "card" && item.type !== "topic";
+    // Cards/topics/tasks/commitments live in their own canonical stores. The
+    // generic link path writes through addNode(), so connecting them would copy
+    // them into the nodes store. Keep them out of Connect/Break.
+    return Boolean(item)
+      && item.type !== "card"
+      && item.type !== "topic"
+      && item.type !== "task"
+      && item.type !== "commitment";
   }
 
   async function linkNodes(id1, id2) {
@@ -6211,6 +6417,24 @@ const state = {
             tool: "topics",
             subject: subjectRecord?.key || selectedItem.subject || "",
             subjectId: subjectRecord?.id || selectedItem.subjectId || ""
+          }
+        }));
+      });
+    }
+
+    if (openInTasksBtn) {
+      openInTasksBtn.addEventListener("click", () => {
+        if (!state.selectedNodeId) return;
+        const selectedItem = findItemById(state.selectedNodeId);
+        if (!selectedItem || (selectedItem.type !== "task" && selectedItem.type !== "commitment")) return;
+        const subjectRecord = resolveTopicSubjectRecord(selectedItem, state.subjects);
+        closeSidebar();
+        window.dispatchEvent(new CustomEvent("neuronet-open-tool", {
+          detail: {
+            tool: "tasks",
+            subject: subjectRecord?.key || selectedItem.subject || "",
+            subjectId: subjectRecord?.id || selectedItem.subjectId || "",
+            intent: selectedItem.type === "commitment" ? "habit" : "task"
           }
         }));
       });

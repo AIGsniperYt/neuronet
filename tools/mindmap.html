@@ -170,6 +170,8 @@
   .stat-pill.stat-total { --pill-rgb: var(--text-rgb); }
   .stat-pill.stat-subjects { --pill-rgb: 255, 107, 107; }
   .stat-pill.stat-topics { --pill-rgb: 163, 230, 53; }
+  .stat-pill.stat-tasks { --pill-rgb: 245, 158, 11; }
+  .stat-pill.stat-commitments { --pill-rgb: 192, 132, 252; }
   .stat-pill.stat-layers { --pill-rgb: 185, 146, 252; }
   .stat-pill.stat-sources { --pill-rgb: 77, 166, 255; }
   .stat-pill.stat-quotes { --pill-rgb: 255, 155, 57; }
@@ -552,7 +554,8 @@
   }
 
   .sidebar-actions #lockNodeBtn,
-  .sidebar-actions #openInTopicsBtn {
+  .sidebar-actions #openInTopicsBtn,
+  .sidebar-actions #openInTasksBtn {
     flex: 1 0 100%;
   }
 
@@ -2314,6 +2317,16 @@
         <strong id="totalTopics">0</strong>
         <span class="stat-label">Topics</span>
       </button>
+      <button type="button" class="stat-pill stat-tasks" data-graph-type="task" aria-pressed="false" title="Filter the graph to tasks">
+        <i class="stat-dot" aria-hidden="true"></i>
+        <strong id="totalTasks">0</strong>
+        <span class="stat-label">Tasks</span>
+      </button>
+      <button type="button" class="stat-pill stat-commitments" data-graph-type="commitment" aria-pressed="false" title="Filter the graph to repeats">
+        <i class="stat-dot" aria-hidden="true"></i>
+        <strong id="totalCommitments">0</strong>
+        <span class="stat-label">Repeats</span>
+      </button>
       <button type="button" class="stat-pill stat-layers" data-graph-type="layer" aria-pressed="false" title="Filter the graph to layers">
         <i class="stat-dot" aria-hidden="true"></i>
         <strong id="totalLayers">0</strong>
@@ -2503,6 +2516,7 @@
         <div class="sidebar-actions">
           <button id="lockNodeBtn" class="btn" type="button" aria-pressed="false" title="Keep this node in place during Re-layout">Lock position</button>
           <button id="openInTopicsBtn" class="btn" type="button" hidden>Open in Topics</button>
+          <button id="openInTasksBtn" class="btn" type="button" hidden>Open in Tasks</button>
           <button id="toggleMetadataBtn" class="btn">Metadata</button>
           <button id="editNodeBtn" class="btn primary">Edit</button>
           <button id="deleteNodeBtn" class="btn danger">Delete</button>
