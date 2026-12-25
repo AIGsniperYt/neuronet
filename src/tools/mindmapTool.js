@@ -449,15 +449,16 @@ const state = {
     colors: {
       subject: "#ff6b6b",
       topic: "#a3e635",
-      // Tasks are actions, not highlights. True green keeps them clear of
-      // quote orange and past-paper gold in the warm cluster, while staying
-      // distinct from topic lime and analysis mint on the dark canvas.
-      task: "#22c55e",
-      commitment: "#c084fc",
+      // Tasks and repeats are both action items, so they share one blue.
+      // The inspector icon and Open in Tasks intent still distinguish them.
+      task: "#4da6ff",
+      commitment: "#4da6ff",
       "layer 1": "#b992fc",
       "layer 2": "#9560ff",
       "layer 3": "#7539dd",
-      source: "#4da6ff",
+      // Sources are reference material, not actions: keep them neutral so
+      // blue is reserved for tasks/repeats and cyan stays distinct for cards.
+      source: "#94a3b8",
       quote: "#ff9b39",
       analysis: "#2cffb3",
       cue: "#ff79c6",
@@ -481,7 +482,6 @@ const state = {
     themePalette.textRgb = read("--text-rgb", "230, 255, 245");
     themePalette.bgRgb = read("--bg-rgb", "10, 30, 22");
     themePalette.overlayRgb = read("--overlay-rgb", "255, 255, 255");
-    config.colors.source = read("--info", "#4da6ff");
     config.colors.quote = read("--quote", "#ff9b39");
     config.colors.analysis = themePalette.accent;
     config.colors.tag = read("--tag", "#f1fa8c");
