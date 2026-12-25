@@ -48,7 +48,7 @@ const check = (name, cond, extra = "") => {
 const eq = (name, a, b) => check(name, JSON.stringify(a) === JSON.stringify(b), `\n      got ${JSON.stringify(a)} want ${JSON.stringify(b)}`);
 
 // ---- 1. The committed fixture is the real export --------------------------
-eq("fixture: schemaVersion 16", demo.schemaVersion, 16);
+eq("fixture: schemaVersion 17", demo.schemaVersion, 17);
 check("fixture: 112 nodes", Array.isArray(demo.nodes) && demo.nodes.length === 112, `len=${demo.nodes && demo.nodes.length}`);
 const byType = {};
 for (const n of demo.nodes) byType[n.type] = (byType[n.type] || 0) + 1;
@@ -63,6 +63,7 @@ check("fixture: 1 task", Array.isArray(demo.tasks) && demo.tasks.length === 1, `
 check("fixture: topics empty array", Array.isArray(demo.topics) && demo.topics.length === 0, `len=${demo.topics && demo.topics.length}`);
 check("fixture: examQuestions empty array", Array.isArray(demo.examQuestions) && demo.examQuestions.length === 0, `len=${demo.examQuestions && demo.examQuestions.length}`);
 check("fixture: examPapers empty array", Array.isArray(demo.examPapers) && demo.examPapers.length === 0, `len=${demo.examPapers && demo.examPapers.length}`);
+check("fixture: examAttempts empty array", Array.isArray(demo.examAttempts) && demo.examAttempts.length === 0, `len=${demo.examAttempts && demo.examAttempts.length}`);
 const legacyTagRecord = [...(demo.nodes || []), ...(demo.quotes || []), ...(demo.cues || [])]
   .find((record) => record?.meta && Object.prototype.hasOwnProperty.call(record.meta, "tags"));
 check("fixture: tags live top-level, not in meta", !legacyTagRecord, legacyTagRecord ? `record ${legacyTagRecord.id}` : "");

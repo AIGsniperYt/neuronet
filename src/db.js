@@ -1,11 +1,12 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, compareSubjectRecords } from "./subjectModel.js";
 import { normalizeTopic, normalizeTopicIds, sortTopics } from "./tools/topicsModel.js";
 import { normalizeExamQuestion, normalizeExamPaper, sortExamQuestions, sortExamPapers } from "./tools/questionsModel.js";
+import { normalizeExamAttempt, validateExamAttempt, sortExamAttempts } from "./tools/attemptsModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 25;
+export const DB_VERSION = 26;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -651,6 +652,13 @@ export function initDB(nameOverride = null) {
         questionStore.createIndex("paperId", "paperId", { unique: false });
         questionStore.createIndex("createdAt", "createdAt", { unique: false });
         questionStore.createIndex("archivedAt", "archivedAt", { unique: false });
+      }
+      // Exam attempts (local-only in Slice 2: no sync/outbox/Worker).
+      if (!db.objectStoreNames.contains("examAttempts")) {
+        const attemptStore = db.createObjectStore("examAttempts", { keyPath: "id" });
+        attemptStore.createIndex("questionId", "questionId", { unique: false });
+        attemptStore.createIndex("attemptedAt", "attemptedAt", { unique: false });
+        attemptStore.createIndex("createdAt", "createdAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("activityEvents")) {
         const activityStore = db.createObjectStore("activityEvents", { keyPath: "id" });
@@ -3946,9 +3954,25 @@ export function deleteExamQuestion(id) {
       resolve(id);
       return;
     }
-    const tx = db.transaction("examQuestions", "readwrite");
-    tx.objectStore("examQuestions").delete(id);
+    const hasAttemptsStore = examAttemptStoreExists();
+    const tx = db.transaction(hasAttemptsStore ? ["examQuestions", "examAttempts"] : ["examQuestions"], "readwrite");
+    const questions = tx.objectStore("examQuestions");
+    let blockedByAttempts = false;
+    const remove = () => questions.delete(id);
+    if (hasAttemptsStore) {
+      const countReq = tx.objectStore("examAttempts").index("questionId").count(String(id));
+      countReq.onsuccess = () => {
+        if (countReq.result > 0) blockedByAttempts = true;
+        else remove();
+      };
+    } else {
+      remove();
+    }
     tx.oncomplete = () => {
+      if (blockedByAttempts) {
+        reject(new Error("This question has attempts. Archive it instead to keep history."));
+        return;
+      }
       emitDBChange({ type: "delete-examQuestion", ids: [id] });
       resolve(id);
     };
@@ -3967,6 +3991,119 @@ export function clearExamQuestions() {
     tx.objectStore("examQuestions").clear();
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "examQuestions" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// ========== EXAM ATTEMPTS ==========
+// Local-only question attempts (Slice 2). Not synced.
+
+function examAttemptStoreExists() {
+  return db && db.objectStoreNames.contains("examAttempts");
+}
+
+export function addExamAttempt(attempt, options = {}) {
+  return new Promise((resolve, reject) => {
+    const validated = validateExamAttempt(attempt || {}, options);
+    if (!validated.ok) {
+      reject(new Error(validated.error));
+      return;
+    }
+    const record = validated.value;
+    if (!db || !examAttemptStoreExists()) {
+      reject(new Error("Exam attempts store not available"));
+      return;
+    }
+    const tx = db.transaction("examAttempts", "readwrite");
+    tx.objectStore("examAttempts").put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-examAttempt", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function addExamAttempts(attempts, options = {}) {
+  return new Promise((resolve, reject) => {
+    if (!db || !examAttemptStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const list = Array.isArray(attempts) ? attempts : [];
+    const records = [];
+    for (const item of list) {
+      const validated = validateExamAttempt(item || {}, options);
+      if (!validated.ok) {
+        reject(new Error(validated.error));
+        return;
+      }
+      records.push(validated.value);
+    }
+    if (records.length === 0) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("examAttempts", "readwrite");
+    const store = tx.objectStore("examAttempts");
+    for (const record of records) store.put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-examAttempt", ids: records.map((record) => record.id) });
+      resolve(records);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function getAllExamAttempts() {
+  return new Promise((resolve, reject) => {
+    if (!db || !examAttemptStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("examAttempts", "readonly");
+    const req = tx.objectStore("examAttempts").getAll();
+    req.onsuccess = () => {
+      const attempts = (req.result || []).map((record) => normalizeExamAttempt(record || {}).value).filter(Boolean);
+      resolve(sortExamAttempts(attempts));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function deleteExamAttempt(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !examAttemptStoreExists()) {
+      resolve(id);
+      return;
+    }
+    const tx = db.transaction("examAttempts", "readwrite");
+    tx.objectStore("examAttempts").delete(id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete-examAttempt", ids: [id] });
+      resolve(id);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function clearExamAttempts() {
+  return new Promise((resolve, reject) => {
+    if (!db || !examAttemptStoreExists()) {
+      resolve();
+      return;
+    }
+    const tx = db.transaction("examAttempts", "readwrite");
+    tx.objectStore("examAttempts").clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "examAttempts" });
       resolve();
     };
     tx.onerror = () => reject(tx.error);

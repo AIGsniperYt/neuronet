@@ -21,6 +21,7 @@ import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
 import { run as runTopics } from "./topics.mjs";
 import { run as runQuestions } from "./questions.mjs";
+import { run as runAttempts } from "./attempts.mjs";
 
 async function main() {
   console.log("==================================================");
@@ -50,7 +51,8 @@ async function main() {
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal },
     { name: "topics", fn: runTopics },
-    { name: "questions", fn: runQuestions }
+    { name: "questions", fn: runQuestions },
+    { name: "attempts", fn: runAttempts }
   ];
 
   for (const suite of suites) {
