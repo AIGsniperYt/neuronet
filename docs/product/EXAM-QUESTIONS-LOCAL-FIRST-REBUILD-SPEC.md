@@ -14,6 +14,8 @@ The next substantial learning-tool delivery should be **Exam Questions**, built 
 
 This is a recommendation to prioritise the missing Exam Questions workflow, not to merge any old branch. The current main already has Memory and Topics; it does not yet have the canonical Exam Question domain, attempt history, marking workflow or custom-test experience. A useful standalone question-practice workflow is therefore a meaningful product gap and can be built against the existing subject/Topic foundation. It should not wait for the full Scheduler redesign.
 
+**Roadmap correction:** the earlier 22 December master checklist put Memory before Exam Questions. That was a provisional generic sequence, not a dependency proven by the application. The current-main audit changes the next-feature priority: Memory and Topics already exist, while the entire Exam Questions workflow is absent. Build the Exam Questions loop next; simplify Memory afterwards without losing its existing review behaviour.
+
 The first delivery should be a usable end-to-end loop:
 
 **collect → organise → select → attempt → mark → record → review history → generate the next useful test.**
