@@ -327,11 +327,11 @@ An attempt may create or link a learner-authored mistake record. The Error Log o
 Deliver working user outcomes in small reviewed increments:
 
 1. **Domain contract and manual question workflow:** canonical question record, stable IDs, subjects/Topics, create/edit/archive, parts and mark scheme. Keep the screen usable with manually entered questions.
-2. **Attempt lifecycle:** cold-first versus ordinary attempt, response capture, timing, save-unmarked, manual marking, attempt history and content-version snapshots.
-3. **Marking quality:** per-part marks, optional criteria, lost-mark categories and append-only corrections. Preserve the simple overall-mark route.
-4. **Custom tests:** scope by subject/Topic, finite count, coverage/weakness/mixed modes, inspectable selection reasons, deterministic resumable set.
-5. **Tracker and Error Log:** read-only analytics and learner-authored mistake linkage.
-6. **PDF capture/import:** extraction review, page/region capture, image crops, linked answer/mark-scheme documents, saved import review and provenance. Build only after the canonical manual workflow is stable.
+2. **PDF capture/import:** bring in local practice material early enough to make the bank practical. Extract candidate text/layout, let the learner review/edit it, preserve source/page provenance, and support manual page/region capture with optional image crops. Link answer/mark-scheme documents without duplicating questions.
+3. **Attempt lifecycle:** cold-first versus ordinary attempt, response capture, timing, save-unmarked, manual marking, attempt history and content-version snapshots.
+4. **Marking quality:** per-part marks, optional criteria, lost-mark categories and append-only corrections. Preserve the simple overall-mark route.
+5. **Custom tests:** scope by subject/Topic, finite count, coverage/weakness/mixed modes, inspectable selection reasons, deterministic resumable set.
+6. **Tracker and Error Log:** read-only analytics and learner-authored mistake linkage.
 7. **Scheduler integration:** finite source candidates, duration estimates with confidence, launch/return lifecycle and outcome feedback.
 8. **Backup/restore and cloud sync:** verify local export/restore first; implement paired backend support only if/when cloud sync is authorised.
 9. **Full-paper workflows and historical imports:** separate later scope, not prerequisites for the first useful question bank.
