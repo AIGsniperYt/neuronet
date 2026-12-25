@@ -22,6 +22,7 @@ import {
   formatAttemptDate
 } from "./attemptsModel.js";
 import { normalizeTopicIds, resolveLinkedTopics, MAX_LINKED_TOPIC_IDS } from "./topicsModel.js";
+import { buildCustomTestCandidates, buildCustomTestSelection, summarizeCustomTestSelection } from "./customTestModel.js";
 
 const NEW_PAPER_VALUE = "__new_paper__";
 
@@ -804,6 +805,9 @@ export async function initQuestionsTool(deps, context = {}) {
     mountRenderedMarkdown();
     mountActiveAttemptPanel();
   }
+  // Do not rebuild an in-progress custom test session from unrelated bank renders.
+  if (ct.open && !ct.session) renderCustomTest();
+
 
   function getAttemptPanelEl(questionId) {
     return el.list?.querySelector(`[data-attempt-panel="${CSS.escape(String(questionId))}"]`) || null;
@@ -1131,7 +1135,595 @@ export async function initQuestionsTool(deps, context = {}) {
     }
   }
 
+
+  // ---------- Custom tests (Slice 3) ----------
+  const ct = {
+    open: false,
+    mode: "new",
+    topicId: "",
+    paperId: "",
+    count: 10,
+    sessionType: "practice", // practice | test
+    selectedIds: new Set(),
+    preview: null,
+    session: null // { items, index, answers: { [qid]: { answer, revealed, awardedMarks, partMarks, flagged, skipped, savedAttemptId } }, startedAt, deadlineAt, concluded, markingIndex }
+  };
+
+  function getCustomTestEls() {
+    return {
+      section: document.getElementById("questionsCustomTestSection"),
+      body: document.getElementById("questionsCustomTestBody"),
+      btn: document.getElementById("questionsCustomTestBtn"),
+      close: document.getElementById("questionsCustomTestCloseBtn")
+    };
+  }
+
+  function currentSelection() {
+    return buildCustomTestSelection({
+      questions: state.questions,
+      attempts: state.attempts,
+      topics: state.topics,
+      mode: ct.mode,
+      topicId: ct.topicId,
+      paperId: ct.paperId,
+      count: ct.count,
+      selectedQuestionIds: [...ct.selectedIds]
+    });
+  }
+
+  function customTestTopicGroups(items) {
+    const topicsById = new Map((state.topics || []).map((t) => [String(t.id), t]));
+    const groups = [];
+    const byKey = new Map();
+    items.forEach((item, idx) => {
+      const firstId = String(item.topicIds?.[0] || "");
+      const key = firstId && topicsById.has(firstId) ? firstId : "__unassigned__";
+      if (!byKey.has(key)) {
+        const group = { key, label: key === "__unassigned__" ? "Unassigned" : (topicsById.get(key)?.title || "Untitled topic"), entries: [] };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      byKey.get(key).entries.push({ item, idx });
+    });
+    return groups;
+  }
+
+  function renderCustomTestPreviewList(items) {
+    if (!items.length) return `<div class="q-empty">No eligible questions for this selection.</div>`;
+    return customTestTopicGroups(items).map((group) => `<div class="q-group" style="margin-top:10px;">
+      <h3 class="q-group-title"><span>${esc(group.label)}</span><span class="q-group-count">${group.entries.length}</span></h3>
+      <div class="q-list">${group.entries.map(({ item, idx }) => renderCustomTestPreviewItem(item, idx)).join("")}</div>
+    </div>`).join("");
+  }
+
+  function renderCustomTest() {
+    const { section, body } = getCustomTestEls();
+    if (!section || !body) return;
+    section.hidden = !ct.open;
+    if (!ct.open) { body.innerHTML = ""; return; }
+    if (ct.session) { renderCustomTestSession(body); return; }
+    ct.preview = currentSelection();
+    const preview = ct.preview;
+    const candidates = ct.mode === "selected"
+      ? buildCustomTestCandidates({ questions: state.questions, attempts: state.attempts, topics: state.topics, topicId: ct.topicId, paperId: ct.paperId })
+      : null;
+    const displayedItems = candidates || preview.items;
+    const topicOpts = ['<option value="">All topics</option>'].concat((state.topics || []).map((t) => `<option value="${esc(t.id)}" ${ct.topicId===String(t.id)?"selected":""}>${esc(t.title||"Untitled topic")}</option>`));
+    const paperOpts = ['<option value="">All papers</option>','<option value="__none__">No paper</option>'].concat(sortExamPapers(state.papers).map((p)=>`<option value="${esc(p.id)}" ${ct.paperId===String(p.id)?"selected":""}>${esc(paperLabel(p))}</option>`));
+    const modeOpt = (val,label) => `<option value="${val}" ${ct.mode===val?"selected":""}>${label}</option>`;
+    const totalMarks = summarizeCustomTestSelection(preview).totalMarks;
+    const summaryText = `${preview.items.length} selected · ${totalMarks} marks${preview.note ? ` · ${preview.note}` : ""}`;
+    body.innerHTML = `
+      <div class="q-form-grid">
+        <label class="q-field"><span class="q-label">Mode</span><select id="ctMode" class="q-select">${modeOpt("new","New")}${modeOpt("weakness","Weakness")}${modeOpt("coverage","Coverage")}${modeOpt("mixed","Mixed")}${modeOpt("selected","Selected")}</select></label>
+        <label class="q-field"><span class="q-label">Topic</span><select id="ctTopic" class="q-select">${topicOpts.join("")}</select></label>
+        <label class="q-field"><span class="q-label">Paper</span><select id="ctPaper" class="q-select">${paperOpts.join("")}</select></label>
+        <label class="q-field"><span class="q-label">Question count</span><input id="ctCount" class="q-input" type="number" min="1" max="50" value="${esc(String(ct.count))}"></label>
+        <label class="q-field"><span class="q-label">Session type</span><select id="ctSessionType" class="q-select"><option value="practice" ${ct.sessionType==="practice"?"selected":""}>Practice</option><option value="test" ${ct.sessionType==="test"?"selected":""}>Test conditions</option></select></label>
+      </div>
+      <div class="q-form-actions">
+        <button type="button" class="q-btn-primary" id="ctStartBtn"${preview.items.length ? "" : " disabled"}>Start</button>
+        <button type="button" class="q-btn-ghost" id="ctRefreshBtn">Refresh preview</button>
+        <span class="q-muted">${esc(summaryText)}</span>
+      </div>
+      <div class="q-inline-note">${ct.mode === "selected"
+        ? "Tick questions to include. Selection order follows the bank's created order."
+        : "Questions are grouped by primary topic below; # numbers show the test order. Practice reveals mark schemes after each question. Test conditions hide mark schemes until you conclude, use one overall countdown, and let you move/flag before concluding."}</div>
+      <div id="ctPreview" style="margin-top:10px;">
+        ${renderCustomTestPreviewList(displayedItems)}
+      </div>
+    `;
+    bindCustomTestSetupEvents();
+  }
+
+  function renderCustomTestPreviewItem(item, idx) {
+    const q = item.question;
+    const topicLine = (item.topicTitles || ["Unassigned"]).map((t) => `<span class="q-topic-chip">${esc(t)}</span>`).join("");
+    const isSelectedMode = ct.mode === "selected";
+    const checked = ct.selectedIds.has(String(q.id));
+    const checkbox = isSelectedMode
+      ? `<label class="q-check" style="margin-right:8px;"><input type="checkbox" data-ct-select="${esc(q.id)}" ${checked ? "checked" : ""}> <span>Include</span></label>`
+      : "";
+    const reason = isSelectedMode ? (checked ? "Selected by you" : "Select to include") : item.reason;
+    const indexLabel = isSelectedMode ? "" : `<strong>#${idx + 1}</strong> · `;
+    return `<div class="q-row" style="padding:10px;">
+      <div class="q-row-top">
+        <div class="q-row-main">
+          <div class="q-muted" style="margin-bottom:4px;">${checkbox}${indexLabel}${esc(reason)}</div>
+          <div class="q-rendered" data-ct-preview-md="${esc(q.id)}"></div>
+          <div class="q-row-meta"><span class="q-badge">${esc(String(q.marks||0))} marks</span><span class="q-badge">${esc(item.attemptContext || "No information yet")}</span>${topicLine}</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function mountCustomTestPreviewMarkdown() {
+    const { body } = getCustomTestEls();
+    if (!body) return;
+    const byId = new Map((state.questions || []).map((q) => [String(q.id), q]));
+    for (const host of body.querySelectorAll("[data-ct-preview-md]")) {
+      const q = byId.get(String(host.getAttribute("data-ct-preview-md") || ""));
+      if (q) injectRendered(host, q.text || questionDisplayTitle(q));
+    }
+  }
+
+  function bindCustomTestSetupEvents() {
+    const { body } = getCustomTestEls();
+    if (!body) return;
+    body.querySelector('#ctMode')?.addEventListener('change', (e) => { ct.mode = e.target.value; if (ct.mode !== 'selected') ct.selectedIds.clear(); renderCustomTest(); });
+    body.querySelector('#ctTopic')?.addEventListener('change', (e) => { ct.topicId = e.target.value; renderCustomTest(); });
+    body.querySelector('#ctPaper')?.addEventListener('change', (e) => { ct.paperId = e.target.value; renderCustomTest(); });
+    body.querySelector('#ctCount')?.addEventListener('change', (e) => { ct.count = Math.max(1, Math.min(50, Number(e.target.value) || 10)); renderCustomTest(); });
+    body.querySelector('#ctSessionType')?.addEventListener('change', (e) => { ct.sessionType = e.target.value; });
+    body.querySelector('#ctRefreshBtn')?.addEventListener('click', () => renderCustomTest());
+    body.querySelector('#ctStartBtn')?.addEventListener('click', startCustomTestSession);
+    body.querySelectorAll('[data-ct-select]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const id = String(input.getAttribute('data-ct-select') || '');
+        if (!id) return;
+        if (input.checked) ct.selectedIds.add(id); else ct.selectedIds.delete(id);
+        const preview = currentSelection();
+        ct.preview = preview;
+        const note = body.querySelector('.q-form-actions .q-muted');
+        if (note) note.textContent = `${preview.items.length} selected · ${summarizeCustomTestSelection(preview).totalMarks} marks${preview.note ? ` · ${preview.note}` : ''}`;
+        const startBtn = body.querySelector('#ctStartBtn');
+        if (startBtn) startBtn.disabled = preview.items.length === 0;
+      });
+    });
+    mountCustomTestPreviewMarkdown();
+  }
+
+  function startCustomTestSession() {
+    ct.preview = currentSelection();
+    const items = ct.preview.items || [];
+    if (!items.length) { setStatus('No eligible questions to start this custom test.', 'error'); return; }
+    const now = Date.now();
+    const totalMarks = items.reduce((sum, it) => sum + (Number(it.question?.marks) || 0), 0);
+    const sessionType = ct.sessionType === 'test' ? 'test' : 'practice';
+    clearAttemptPanel();
+    ct.session = {
+      items,
+      index: 0,
+      mode: ct.mode,
+      sessionType,
+      startedAt: now,
+      deadlineAt: sessionType === 'test' ? now + Math.max(1, totalMarks) * 60 * 1000 : null,
+      timeUp: false,
+      concluded: false,
+      markingIndex: 0,
+      answers: Object.fromEntries(items.map((it) => [String(it.questionId), {
+        answer: '',
+        revealed: false,
+        awardedMarks: '',
+        partMarks: {},
+        flagged: false,
+        skipped: false,
+        savedAttemptId: null,
+        answeredAt: null,
+        startedAt: null,
+        cold: null,
+        deadlineAt: null,
+        timeUp: false,
+        awardedMarksValue: null
+      }]))
+    };
+    renderCustomTest();
+  }
+
+  function startCustomTestTimer() {
+    stopAttemptTimer();
+    if (!ct.session || ct.session.concluded) return;
+    const tick = () => {
+      const session = ct.session;
+      if (!session || session.concluded) { stopAttemptTimer(); return; }
+      const body = getCustomTestEls().body;
+      const timerEl = body?.querySelector('#ctTimer');
+      const noticeEl = body?.querySelector('#ctTimeUp');
+      if (session.sessionType === 'test') {
+        const rem = (session.deadlineAt || 0) - Date.now();
+        if (rem <= 0) {
+          session.timeUp = true;
+          if (timerEl) { timerEl.textContent = '0:00'; timerEl.classList.add('timeup'); }
+          if (noticeEl) noticeEl.style.display = 'block';
+          stopAttemptTimer();
+          return;
+        }
+        if (timerEl) { timerEl.textContent = fmtDuration(rem); timerEl.classList.remove('timeup'); }
+        return;
+      }
+      const item = currentCtItem();
+      const ans = item ? ctAnswer(item) : null;
+      if (!ans || !ans.cold || ans.revealed) { stopAttemptTimer(); return; }
+      const rem = (ans.deadlineAt || 0) - Date.now();
+      if (rem <= 0) {
+        ans.timeUp = true;
+        if (timerEl) { timerEl.textContent = '0:00'; timerEl.classList.add('timeup'); }
+        if (noticeEl) noticeEl.style.display = 'block';
+        stopAttemptTimer();
+        return;
+      }
+      if (timerEl) { timerEl.textContent = fmtDuration(rem); timerEl.classList.remove('timeup'); }
+    };
+    tick();
+    const session = ct.session;
+    if (!session || session.concluded) return;
+    let active = false;
+    if (session.sessionType === 'test') {
+      active = !session.timeUp;
+    } else {
+      const ans = ctAnswer(currentCtItem());
+      active = !!(ans && ans.cold && !ans.revealed && !ans.timeUp);
+    }
+    if (active) attemptTimerId = setInterval(tick, 500);
+  }
+
+  function currentCtItem() { return ct.session?.items?.[ct.session.index] || null; }
+  function ctAnswer(item) { return ct.session?.answers?.[String(item.questionId)] || null; }
+
+  function renderCustomTestSession(body) {
+    const session = ct.session;
+    const item = currentCtItem();
+    if (!item) { body.innerHTML = '<div class="q-empty">No test item.</div>'; return; }
+    if (session.concluded) { renderCustomTestMarking(body); return; }
+    const q = item.question;
+    const ans = ctAnswer(item);
+    const total = session.items.length;
+    const pos = session.index + 1;
+    const isTest = session.sessionType === 'test';
+    if (!isTest && ans.startedAt == null) ans.startedAt = Date.now();
+    if (!isTest && ans.cold == null) {
+      ans.cold = needsColdFlow(q, attemptsForQuestion(state.attempts, q.id));
+      if (ans.cold) ans.deadlineAt = ans.startedAt + Math.max(1, Number(q.marks) || 1) * 60 * 1000;
+    }
+    const answeredCount = session.items.filter((it) => String(session.answers[it.questionId]?.answer || '').trim()).length;
+    const nav = isTest ? `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">
+        ${session.items.map((it, i) => {
+          const a = session.answers[String(it.questionId)] || {};
+          const has = String(a.answer || '').trim().length > 0;
+          const cls = a.flagged ? 'q-badge-archived' : (has ? 'q-badge-seen' : '');
+          return `<button type="button" class="q-btn-ghost ${i===session.index?'q-btn-primary':''}" data-ct-nav="${i}" style="padding:4px 8px;"><span class="q-badge ${cls}" style="pointer-events:none;">${i+1}${a.flagged?' ⚑':''}</span></button>`;
+        }).join('')}
+      </div>
+      <div class="q-muted" style="margin:0 0 4px;">Grid: coloured = answered, amber = flagged, plain = unanswered/skipped.</div>` : '';
+    let timer;
+    if (isTest) {
+      const rem = Math.max(0, (session.deadlineAt || 0) - Date.now());
+      const timeUp = session.timeUp || rem <= 0;
+      timer = `<div>
+        <div>Time left: <span id="ctTimer" class="q-timer${timeUp ? ' timeup' : ''}">${esc(fmtDuration(rem))}</span></div>
+        <div id="ctTimeUp" class="q-status error" style="display:${timeUp ? 'block' : 'none'};margin:4px 0 0;">Time’s up. You can keep working, then conclude when ready.</div>
+      </div>`;
+    } else if (ans.cold && !ans.revealed) {
+      const rem = Math.max(0, (ans.deadlineAt || 0) - Date.now());
+      const timeUp = ans.timeUp || rem <= 0;
+      timer = `<div>
+        <div>Cold session · Time left: <span id="ctTimer" class="q-timer${timeUp ? ' timeup' : ''}">${esc(fmtDuration(rem))}</span></div>
+        <div id="ctTimeUp" class="q-status error" style="display:${timeUp ? 'block' : 'none'};margin:4px 0 0;">Time’s up. You can keep writing, then reveal when ready.</div>
+      </div>`;
+    } else {
+      timer = `<div class="q-muted">${ans.revealed ? 'Practice mode: mark scheme revealed.' : 'Practice mode: no enforced countdown.'}</div>`;
+    }
+    const practiceReveal = (!isTest && ans.revealed);
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+        <div><strong>Question ${pos} / ${total}</strong> <span class="q-muted">· ${esc(session.mode)} · ${esc(isTest ? 'Test conditions' : 'Practice')}</span></div>
+        ${timer}
+      </div>
+      ${nav}
+      <div class="q-row" style="margin-top:10px;">
+        <div class="q-row-meta" style="margin-bottom:8px;"><span class="q-badge">${esc(String(q.marks||0))} marks</span>${(item.topicTitles||[]).map((t)=>`<span class="q-topic-chip">${esc(t)}</span>`).join('')}<span class="q-muted">${esc(item.reason)}</span></div>
+        <div class="q-rendered" data-ct-question-md="1"></div>
+        ${(q.parts||[]).length ? renderQuestionPartsReference(q) : ''}
+        ${practiceReveal
+          ? `<details class="q-details" open><summary>Your answer</summary><div class="q-rendered" data-ct-answer-md="1"></div></details>`
+          : `<div class="q-field q-field-wide" style="margin-top:10px;"><span class="q-label">Your answer</span><div id="ctAnswerEditor" class="q-md-editor q-md-small"></div></div>`}
+        ${isTest ? `
+          <div class="q-form-actions">
+            <button type="button" class="q-btn-ghost" id="ctPrevBtn">Back</button>
+            <button type="button" class="q-btn-ghost" id="ctFlagBtn">${ans.flagged ? 'Unflag' : 'Flag for review'}</button>
+            <button type="button" class="q-btn-ghost" id="ctSkipBtn">Skip</button>
+            <button type="button" class="q-btn-ghost" id="ctNextBtn">Next</button>
+            <button type="button" class="q-btn-primary" id="ctConcludeBtn">Conclude</button>
+            <span class="q-muted">${answeredCount}/${total} answered</span>
+          </div>
+        ` : `
+          ${practiceReveal ? `<details class="q-details" open><summary>Mark scheme</summary><div data-ct-scheme-host>${renderMarkSchemesMarkup(q, "ct")}</div></details>${renderMarkInputs(q, null)}` : ''}
+          <div class="q-form-actions">
+            ${!practiceReveal ? `<button type="button" class="q-btn-ghost" id="ctSkipBtn">Skip</button><button type="button" class="q-btn-primary" id="ctFinishRevealBtn">Finish & reveal mark scheme</button>` : `<button type="button" class="q-btn-primary" id="ctSaveNextBtn">Save attempt & next</button>`}
+            <button type="button" class="q-btn-ghost" id="ctExitBtn">End session</button>
+          </div>
+          <div id="ctPanelStatus" class="q-status"></div>
+        `}
+      </div>
+    `;
+
+    // mount markdown
+    const qHost = body.querySelector('[data-ct-question-md]');
+    if (qHost) injectRendered(qHost, q.text || questionDisplayTitle(q));
+    const refParts = body.querySelectorAll('.q-part-display');
+    (q.parts || []).forEach((part, idx) => { const t = refParts[idx]?.querySelector('[data-md-render="part-text"]'); if (t) injectRendered(t, part.text || ''); });
+    if (practiceReveal) {
+      const aHost = body.querySelector('[data-ct-answer-md]');
+      if (aHost) injectRendered(aHost, ans.answer || '');
+      const sHost = body.querySelector('[data-ct-scheme-host]');
+      if (sHost) injectMarkSchemes(sHost, q, "ct");
+    }
+
+    // mount answer editor
+    destroyAttemptEditors();
+    const editorHost = body.querySelector('#ctAnswerEditor');
+    if (editorHost) {
+      const ed = makeMarkdownEditor(editorHost, ans.answer || '', { compact: true, placeholder: 'Write your answer...' });
+      attemptEditors.set('ct-answer', ed);
+    }
+
+    bindCustomTestSessionEvents();
+    startCustomTestTimer();
+  }
+
+  function captureCtAnswer() {
+    if (!ct.session) return;
+    const item = currentCtItem();
+    if (!item) return;
+    const ans = ctAnswer(item);
+    if (!ans) return;
+    const ed = attemptEditors.get('ct-answer');
+    if (ed) ans.answer = editorMarkdown(ed);
+    if (String(ans.answer || '').trim() && !ans.answeredAt) ans.answeredAt = Date.now();
+  }
+
+  function ctPanelStatus(msg, kind='') {
+    const node = getCustomTestEls().body?.querySelector('#ctPanelStatus');
+    if (node) { node.textContent = msg || ''; node.className = `q-status${kind ? ' '+kind : ''}`; }
+    else setStatus(msg, kind);
+  }
+
+  async function saveCustomTestPracticeAttempt() {
+    const item = currentCtItem();
+    const session = ct.session;
+    if (!item || !session) return false;
+    const q = item.question;
+    const ans = ctAnswer(item);
+    captureCtAnswer();
+    const host = getCustomTestEls().body;
+    const partResults = collectPartMarkInputs(q, host);
+    const awardedInput = host?.querySelector('#attemptAwardedMarks');
+    const awardedMarks = partResults ? undefined : (awardedInput ? awardedInput.value : '');
+    const now = Date.now();
+    const payload = {
+      questionId: q.id,
+      availableMarks: q.marks,
+      answer: ans.answer || '',
+      attemptedAt: ans.startedAt || session.startedAt || now,
+      startedAt: ans.startedAt || session.startedAt || null,
+      answeredAt: ans.answeredAt || now,
+      markedAt: now,
+      createdAt: now,
+      updatedAt: now
+    };
+    if (partResults) payload.partResults = partResults; else payload.awardedMarks = awardedMarks;
+    const validated = validateAttemptRecord(q, payload);
+    if (!validated.ok) { ctPanelStatus(validated.error, 'error'); return false; }
+    await addExamAttempt(validated.value);
+    ans.savedAttemptId = validated.value.id;
+    return true;
+  }
+
+  function bindCustomTestSessionEvents() {
+    const body = getCustomTestEls().body;
+    if (!body || !ct.session) return;
+    const session = ct.session;
+    const isTest = session.sessionType === 'test';
+
+    body.querySelector('#ctPrevBtn')?.addEventListener('click', () => { captureCtAnswer(); if (session.index > 0) session.index -= 1; renderCustomTest(); });
+    body.querySelector('#ctNextBtn')?.addEventListener('click', () => { captureCtAnswer(); if (session.index < session.items.length - 1) session.index += 1; renderCustomTest(); });
+    body.querySelectorAll('[data-ct-nav]').forEach((btn) => btn.addEventListener('click', () => { captureCtAnswer(); session.index = Number(btn.getAttribute('data-ct-nav')) || 0; renderCustomTest(); }));
+    body.querySelector('#ctFlagBtn')?.addEventListener('click', () => { const ans = ctAnswer(currentCtItem()); if (ans) ans.flagged = !ans.flagged; captureCtAnswer(); renderCustomTest(); });
+    body.querySelector('#ctSkipBtn')?.addEventListener('click', async () => {
+      const item = currentCtItem(); const ans = ctAnswer(item); if (ans) { captureCtAnswer(); ans.skipped = true; }
+      if (isTest) { if (session.index < session.items.length - 1) session.index += 1; renderCustomTest(); }
+      else { // practice skip moves next
+        if (session.index < session.items.length - 1) { session.index += 1; renderCustomTest(); } else { await finishCustomTestPractice(); }
+      }
+    });
+
+    if (isTest) {
+      body.querySelector('#ctConcludeBtn')?.addEventListener('click', async () => {
+        captureCtAnswer();
+        const unanswered = session.items.filter((it) => !String(session.answers[it.questionId]?.answer || '').trim());
+        if (unanswered.length > 0) {
+          const ok = await dialog.confirm(`${unanswered.length} question${unanswered.length===1?'':'s'} are unanswered. Conclude anyway? Unanswered questions will not create attempts.`, "Conclude", "danger", "Keep working");
+          if (!ok) return;
+        }
+        session.concluded = true;
+        session.markingIndex = 0;
+        stopAttemptTimer();
+        renderCustomTest();
+      });
+    } else {
+      body.querySelector('#ctFinishRevealBtn')?.addEventListener('click', () => {
+        const item = currentCtItem(); const ans = ctAnswer(item); if (!ans) return;
+        captureCtAnswer();
+        ans.revealed = true;
+        ans.answeredAt = Date.now();
+        if (!ans.startedAt) ans.startedAt = session.startedAt;
+        renderCustomTest();
+      });
+      body.querySelector('#ctSaveNextBtn')?.addEventListener('click', async () => {
+        try {
+          const ok = await saveCustomTestPracticeAttempt();
+          if (!ok) return;
+          if (session.index < session.items.length - 1) { session.index += 1; renderCustomTest(); }
+          else { await finishCustomTestPractice(); }
+        } catch (err) { console.warn('[questions] custom test save failed', err); ctPanelStatus(err?.message || 'Could not save attempt.', 'error'); }
+      });
+      body.querySelector('#ctExitBtn')?.addEventListener('click', async () => {
+        const item = currentCtItem();
+        const ans = item ? ctAnswer(item) : null;
+        captureCtAnswer();
+        if (ans && !ans.savedAttemptId && String(ans.answer || '').trim()) {
+          const ok = await dialog.confirm("End this custom test? The current answer has not been saved as an attempt.", "End session", "danger", "Keep working");
+          if (!ok) return;
+        }
+        await finishCustomTestPractice(true);
+      });
+    }
+  }
+
+  async function finishCustomTestPractice(exitedEarly = false) {
+    const session = ct.session;
+    if (!session) return;
+    stopAttemptTimer();
+    destroyAttemptEditors();
+    const answered = session.items.filter((it) => session.answers[it.questionId]?.savedAttemptId).length;
+    const skipped = session.items.filter((it) => session.answers[it.questionId]?.skipped && !session.answers[it.questionId]?.savedAttemptId).length;
+    ct.session = null;
+    ct.open = true;
+    await reload();
+    render();
+    setStatus(`Custom test ${exitedEarly ? 'ended' : 'complete'}. Saved ${answered} attempt${answered===1?'':'s'}${skipped ? `, skipped ${skipped}` : ''}.`, 'success');
+  }
+
+  function ctAnsweredItemsForMarking() {
+    const session = ct.session;
+    if (!session) return [];
+    return session.items.filter((it) => {
+      const a = session.answers[String(it.questionId)] || {};
+      return String(a.answer || '').trim().length > 0;
+    });
+  }
+
+  function renderCustomTestMarking(body) {
+    const session = ct.session;
+    const markItems = ctAnsweredItemsForMarking();
+    if (markItems.length === 0) {
+      body.innerHTML = `<div class="q-empty">No answered questions to mark. No attempts were created.</div><div class="q-form-actions"><button type="button" class="q-btn-primary" id="ctDoneBtn">Back to setup</button></div>`;
+      body.querySelector('#ctDoneBtn')?.addEventListener('click', () => { ct.session = null; renderCustomTest(); });
+      return;
+    }
+    if (session.markingIndex >= markItems.length) {
+      // summary
+      const answered = markItems.length;
+      const skipped = session.items.length - answered;
+      let awarded = 0; let available = 0; let anyUnmarked = false;
+      for (const it of markItems) {
+        const a = session.answers[String(it.questionId)] || {};
+        available += Number(it.question?.marks) || 0;
+        if (a.savedAttemptId && a.awardedMarksValue != null && a.awardedMarksValue !== '') awarded += Number(a.awardedMarksValue) || 0;
+        else anyUnmarked = true;
+      }
+      body.innerHTML = `<div class="q-empty" style="text-align:left;">
+        <p style="margin:0 0 6px;font-weight:600;color:var(--text-main);">Test complete</p>
+        <p style="margin:0;">Answered: ${answered} · Skipped/unanswered: ${skipped} · Marks: ${awarded}/${available}${anyUnmarked ? ' (some unmarked)' : ''}</p>
+      </div>
+      <div class="q-form-actions"><button type="button" class="q-btn-primary" id="ctDoneBtn">Back to setup</button></div>`;
+      body.querySelector('#ctDoneBtn')?.addEventListener('click', async () => { ct.session = null; await reload(); render(); });
+      return;
+    }
+    const item = markItems[session.markingIndex];
+    const q = item.question;
+    const ans = ctAnswer(item);
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+        <div><strong>Marking ${session.markingIndex + 1} / ${markItems.length}</strong> <span class="q-muted">· Test conditions</span></div>
+        <span class="q-muted">Answered ${markItems.length} · Skipped ${session.items.length - markItems.length}</span>
+      </div>
+      <div class="q-row" style="margin-top:10px;">
+        <div class="q-row-meta" style="margin-bottom:8px;"><span class="q-badge">${esc(String(q.marks||0))} marks</span>${(item.topicTitles||[]).map((t)=>`<span class="q-topic-chip">${esc(t)}</span>`).join('')}</div>
+        <div class="q-rendered" data-ct-question-md="1"></div>
+        ${(q.parts||[]).length ? renderQuestionPartsReference(q) : ''}
+        <details class="q-details" open><summary>Your answer</summary><div class="q-rendered" data-ct-answer-md="1"></div></details>
+        <details class="q-details" open><summary>Mark scheme</summary><div data-ct-scheme-host>${renderMarkSchemesMarkup(q, "ct")}</div></details>
+        ${renderMarkInputs(q, null)}
+        <div class="q-form-actions">
+          <button type="button" class="q-btn-primary" id="ctSaveMarkBtn">Save attempt & next</button>
+          <button type="button" class="q-btn-ghost" id="ctUnmarkedBtn">Save unmarked & next</button>
+        </div>
+        <div id="ctPanelStatus" class="q-status"></div>
+      </div>`;
+    const qHost = body.querySelector('[data-ct-question-md]'); if (qHost) injectRendered(qHost, q.text || questionDisplayTitle(q));
+    const aHost = body.querySelector('[data-ct-answer-md]'); if (aHost) injectRendered(aHost, ans.answer || '');
+    const sHost = body.querySelector('[data-ct-scheme-host]'); if (sHost) injectMarkSchemes(sHost, q, "ct");
+    const refParts = body.querySelectorAll('.q-part-display');
+    (q.parts || []).forEach((part, idx) => { const t = refParts[idx]?.querySelector('[data-md-render="part-text"]'); if (t) injectRendered(t, part.text || ''); });
+
+    let saving = false;
+    const saveMark = async (unmarked = false) => {
+      if (saving) return;
+      saving = true;
+      try {
+        const host = getCustomTestEls().body;
+        const now = Date.now();
+        const payload = { questionId: q.id, availableMarks: q.marks, answer: ans.answer || '', attemptedAt: session.startedAt || now, startedAt: session.startedAt || null, answeredAt: ans.answeredAt || session.startedAt || null, markedAt: now, createdAt: now, updatedAt: now };
+        if (!unmarked) {
+          const partResults = collectPartMarkInputs(q, host);
+          const awardedInput = host?.querySelector('#attemptAwardedMarks');
+          const awardedMarks = partResults ? undefined : (awardedInput ? awardedInput.value : '');
+          if (partResults) payload.partResults = partResults; else payload.awardedMarks = awardedMarks;
+        }
+        const validated = validateAttemptRecord(q, payload);
+        if (!validated.ok) { ctPanelStatus(validated.error, 'error'); return; }
+        await addExamAttempt(validated.value);
+        ans.savedAttemptId = validated.value.id;
+        ans.awardedMarksValue = validated.value.awardedMarks == null ? '' : validated.value.awardedMarks;
+        session.markingIndex += 1;
+        renderCustomTest();
+      } catch (err) { console.warn('[questions] test marking save failed', err); ctPanelStatus(err?.message || 'Could not save attempt.', 'error'); }
+      finally { saving = false; }
+    };
+    body.querySelector('#ctSaveMarkBtn')?.addEventListener('click', () => saveMark(false));
+    body.querySelector('#ctUnmarkedBtn')?.addEventListener('click', () => saveMark(true));
+  }
   function bindEvents() {
+    getCustomTestEls().btn?.addEventListener("click", () => {
+      if (ct.open && ct.session) {
+        getCustomTestEls().section?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
+      ct.open = !ct.open;
+      renderCustomTest();
+      if (ct.open) getCustomTestEls().section?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    getCustomTestEls().close?.addEventListener("click", async () => {
+      const session = ct.session;
+      const markingInProgress = !!(session?.concluded && session.markingIndex < ctAnsweredItemsForMarking().length);
+      if (session && (!session.concluded || markingInProgress)) {
+        const message = session.concluded
+          ? "Close this custom test? Remaining answered questions won't be saved as attempts."
+          : "Close this custom test session? Unsaved in-progress answers will be lost.";
+        const ok = await dialog.confirm(message, "Close", "danger", "Stay");
+        if (!ok) return;
+      }
+      const hadSession = !!ct.session;
+      stopAttemptTimer();
+      destroyAttemptEditors();
+      ct.session = null;
+      ct.open = false;
+      if (hadSession) await reload();
+      render();
+      renderCustomTest();
+    });
     el.form.addEventListener("submit", async (event) => { event.preventDefault(); await saveQuestionFromForm({ mode: "save" }); });
     el.logPastBtn?.addEventListener("click", async () => { await saveQuestionFromForm({ mode: "logPast" }); });
     el.startColdBtn?.addEventListener("click", async () => { await saveQuestionFromForm({ mode: "startCold" }); });
@@ -1172,6 +1764,7 @@ export async function initQuestionsTool(deps, context = {}) {
     el.showArchived?.addEventListener("change", () => { state.filters.showArchived = !!el.showArchived.checked; render(); });
 
     el.list.addEventListener("click", async (event) => {
+      if (ct.session) { setStatus("Finish or close the current custom test before using the bank.", "error"); return; }
       const btn = event.target.closest("button[data-action]");
       if (!btn) return;
       const action = btn.dataset.action;

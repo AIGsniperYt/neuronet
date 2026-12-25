@@ -22,6 +22,7 @@ import { run as runJournal } from "./journal.mjs";
 import { run as runTopics } from "./topics.mjs";
 import { run as runQuestions } from "./questions.mjs";
 import { run as runAttempts } from "./attempts.mjs";
+import { run as runCustomTests } from "./customTests.mjs";
 
 async function main() {
   console.log("==================================================");
@@ -52,7 +53,8 @@ async function main() {
     { name: "journal", fn: runJournal },
     { name: "topics", fn: runTopics },
     { name: "questions", fn: runQuestions },
-    { name: "attempts", fn: runAttempts }
+    { name: "attempts", fn: runAttempts },
+    { name: "customTests", fn: runCustomTests }
   ];
 
   for (const suite of suites) {
