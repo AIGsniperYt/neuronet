@@ -104,7 +104,7 @@
   <div id="questionsHeader">
     <div>
       <h1>Exam Questions</h1>
-      <p id="questionsSubtitle">Build a local question bank by paper and topic.</p>
+      <p id="questionsSubtitle">Build a local question bank from any source — past papers and topics are optional.</p>
     </div>
     <div class="questions-head-actions">
       <span id="questionsMeta" class="questions-meta">0 questions</span>
@@ -116,30 +116,7 @@
     <section class="q-card" aria-labelledby="questionsFormTitle">
       <h2 id="questionsFormTitle" class="q-card-title">Add question</h2>
       <form id="questionForm" autocomplete="off">
-        <div class="q-form-grid">
-          <label class="q-field">
-            <span class="q-label">Paper</span>
-            <select id="questionPaperSelect" class="q-select"></select>
-          </label>
-          <div class="q-field" style="justify-content:flex-end;">
-            <button type="button" id="questionImportPapersBtn" class="q-btn-ghost">Import from past papers</button>
-          </div>
-        </div>
-        <div id="questionNewPaperFields" class="q-paper-inline" hidden>
-          <div class="q-form-grid">
-            <label class="q-field"><span class="q-label">Exam board</span><input id="paperBoard" class="q-input" type="text" maxlength="120" placeholder="e.g. AQA"></label>
-            <label class="q-field"><span class="q-label">Qualification</span><input id="paperQualification" class="q-input" type="text" maxlength="120" placeholder="e.g. GCSE"></label>
-            <label class="q-field"><span class="q-label">Year</span><input id="paperYear" class="q-input" type="number" min="1900" max="2100" step="1" placeholder="2024"></label>
-            <label class="q-field"><span class="q-label">Series</span><input id="paperSeries" class="q-input" type="text" maxlength="120" placeholder="e.g. June"></label>
-            <label class="q-field"><span class="q-label">Paper</span><input id="paperName" class="q-input" type="text" maxlength="120" placeholder="e.g. Paper 1"></label>
-            <label class="q-field"><span class="q-label">Paper code</span><input id="paperCode" class="q-input" type="text" maxlength="120" placeholder="e.g. 8461/1H"></label>
-            <label class="q-field q-field-wide"><span class="q-label">Paper source (optional)</span><input id="paperSource" class="q-input" type="text" maxlength="500" placeholder="Optional source or note"></label>
-          </div>
-          <p class="q-inline-note">Optional. Fill any details to create/reuse this paper when you save the question.</p>
-        </div>
-        <div id="paperImportStatus" class="q-status" aria-live="polite"></div>
-
-        <div class="q-field q-field-wide" style="margin-top:10px;">
+        <div class="q-field q-field-wide">
           <span class="q-label">Question</span>
           <div id="questionTextEditor" class="q-md-editor"></div>
         </div>
@@ -150,7 +127,7 @@
           </label>
           <label class="q-field">
             <span class="q-label">Source (optional)</span>
-            <input id="questionSource" class="q-input" type="text" maxlength="500" placeholder="e.g. Q3, adapted">
+            <input id="questionSource" class="q-input" type="text" maxlength="500" placeholder="e.g. Q3, adapted, website">
           </label>
         </div>
         <div class="q-field q-field-wide" style="margin-top:10px;">
@@ -159,9 +136,9 @@
         </div>
 
         <div class="q-field" style="margin-top:10px;">
-          <span class="q-label">Topics</span>
+          <span class="q-label">Topics (optional)</span>
           <div id="questionTopicList" class="q-checklist"></div>
-          <div id="questionTopicEmpty" class="q-muted">No topics yet. Add topics in the Topics tool to link them here.</div>
+          <div id="questionTopicEmpty" class="q-muted">No topics yet. You can save the question without topics and link them later in Topics.</div>
         </div>
 
         <div class="q-divider"></div>
@@ -171,6 +148,34 @@
         </div>
         <p class="q-inline-note">Use parts for multipart questions. When parts exist, total marks are the sum of part marks.</p>
         <div id="questionParts" class="q-parts"></div>
+
+        <div class="q-divider"></div>
+        <details class="q-details">
+          <summary>Paper metadata (optional)</summary>
+          <p class="q-inline-note">Only link a paper if this question came from one. Topic-bank, website or community questions can stay as “No paper”.</p>
+          <div class="q-form-grid" style="margin-top:8px;">
+            <label class="q-field">
+              <span class="q-label">Paper</span>
+              <select id="questionPaperSelect" class="q-select"></select>
+            </label>
+            <div class="q-field" style="justify-content:flex-end;">
+              <button type="button" id="questionImportPapersBtn" class="q-btn-ghost">Import from Tracker past papers</button>
+            </div>
+          </div>
+          <div id="questionNewPaperFields" class="q-paper-inline" hidden>
+            <div class="q-form-grid">
+              <label class="q-field"><span class="q-label">Exam board</span><input id="paperBoard" class="q-input" type="text" maxlength="120" placeholder="e.g. AQA"></label>
+              <label class="q-field"><span class="q-label">Qualification</span><input id="paperQualification" class="q-input" type="text" maxlength="120" placeholder="e.g. GCSE"></label>
+              <label class="q-field"><span class="q-label">Year</span><input id="paperYear" class="q-input" type="number" min="1900" max="2100" step="1" placeholder="2024"></label>
+              <label class="q-field"><span class="q-label">Series</span><input id="paperSeries" class="q-input" type="text" maxlength="120" placeholder="e.g. June"></label>
+              <label class="q-field"><span class="q-label">Paper</span><input id="paperName" class="q-input" type="text" maxlength="120" placeholder="e.g. Paper 1"></label>
+              <label class="q-field"><span class="q-label">Paper code</span><input id="paperCode" class="q-input" type="text" maxlength="120" placeholder="e.g. 8461/1H"></label>
+              <label class="q-field q-field-wide"><span class="q-label">Paper source (optional)</span><input id="paperSource" class="q-input" type="text" maxlength="500" placeholder="Optional source or note"></label>
+            </div>
+            <p class="q-inline-note">Fill any details to create/reuse this paper when you save the question.</p>
+          </div>
+          <div id="paperImportStatus" class="q-status" aria-live="polite"></div>
+        </details>
 
         <div class="q-form-actions">
           <button type="submit" id="questionSaveBtn" class="q-btn-primary">Save question</button>

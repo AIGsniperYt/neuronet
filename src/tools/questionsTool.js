@@ -804,9 +804,9 @@ export async function initQuestionsTool(deps, context = {}) {
     renderPaperGroups(filtered);
     mountRenderedMarkdown();
     mountActiveAttemptPanel();
+    // Do not rebuild an in-progress custom test session from unrelated bank renders.
+    if (ct.open && !ct.session) renderCustomTest();
   }
-  // Do not rebuild an in-progress custom test session from unrelated bank renders.
-  if (ct.open && !ct.session) renderCustomTest();
 
 
   function getAttemptPanelEl(questionId) {
