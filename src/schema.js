@@ -7,12 +7,14 @@
  * loads it exactly as written.
  */
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 // journals: personal reflective entries (STUB — IndexedDB today, planned
 // migration to user-owned PC/file storage later). Exported with the dataset so
 // they survive browser resets and travel with the user's JSON backup.
-const COLLECTIONS = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "topics"];
+// examQuestions/examPapers: local-only exam question bank (Slice 1), exported
+// with backups but not cloud-synced.
+const COLLECTIONS = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "topics", "examQuestions", "examPapers"];
 
 export function assertCurrentDataset(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {

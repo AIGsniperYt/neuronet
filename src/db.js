@@ -1,10 +1,11 @@
 import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, compareSubjectRecords } from "./subjectModel.js";
 import { normalizeTopic, normalizeTopicIds, sortTopics } from "./tools/topicsModel.js";
+import { normalizeExamQuestion, normalizeExamPaper, sortExamQuestions, sortExamPapers } from "./tools/questionsModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 24;
+export const DB_VERSION = 25;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -638,6 +639,18 @@ export function initDB(nameOverride = null) {
         topicStore.createIndex("subjectId", "subjectId", { unique: false });
         topicStore.createIndex("subject", "subject", { unique: false });
         topicStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+
+      // Exam question bank (local-only in Slice 1: no sync/outbox/Worker).
+      if (!db.objectStoreNames.contains("examPapers")) {
+        const paperStore = db.createObjectStore("examPapers", { keyPath: "id" });
+        paperStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      if (!db.objectStoreNames.contains("examQuestions")) {
+        const questionStore = db.createObjectStore("examQuestions", { keyPath: "id" });
+        questionStore.createIndex("paperId", "paperId", { unique: false });
+        questionStore.createIndex("createdAt", "createdAt", { unique: false });
+        questionStore.createIndex("archivedAt", "archivedAt", { unique: false });
       }
       if (!db.objectStoreNames.contains("activityEvents")) {
         const activityStore = db.createObjectStore("activityEvents", { keyPath: "id" });
@@ -3754,6 +3767,206 @@ export function clearTopics() {
     req.onerror = () => reject(req.error);
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "topics" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// ========== EXAM PAPERS ==========
+// Local-only question-bank papers (Slice 1). Not synced.
+
+function examPaperStoreExists() {
+  return db && db.objectStoreNames.contains("examPapers");
+}
+
+export function addExamPaper(paper) {
+  return new Promise((resolve, reject) => {
+    const record = normalizeExamPaper(paper || {});
+    if (!db || !examPaperStoreExists()) {
+      reject(new Error("Exam papers store not available"));
+      return;
+    }
+    const tx = db.transaction("examPapers", "readwrite");
+    tx.objectStore("examPapers").put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-examPaper", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function addExamPapers(papers) {
+  return new Promise((resolve, reject) => {
+    if (!db || !examPaperStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const records = (Array.isArray(papers) ? papers : [])
+      .map((paper) => normalizeExamPaper(paper || {}));
+    if (records.length === 0) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("examPapers", "readwrite");
+    const store = tx.objectStore("examPapers");
+    for (const record of records) store.put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-examPaper", ids: records.map((record) => record.id) });
+      resolve(records);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function getAllExamPapers() {
+  return new Promise((resolve, reject) => {
+    if (!db || !examPaperStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("examPapers", "readonly");
+    const req = tx.objectStore("examPapers").getAll();
+    req.onsuccess = () => {
+      const papers = (req.result || []).map((record) => normalizeExamPaper(record || {}));
+      resolve(sortExamPapers(papers));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function deleteExamPaper(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !examPaperStoreExists()) {
+      resolve(id);
+      return;
+    }
+    const tx = db.transaction("examPapers", "readwrite");
+    tx.objectStore("examPapers").delete(id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete-examPaper", ids: [id] });
+      resolve(id);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function clearExamPapers() {
+  return new Promise((resolve, reject) => {
+    if (!db || !examPaperStoreExists()) {
+      resolve();
+      return;
+    }
+    const tx = db.transaction("examPapers", "readwrite");
+    tx.objectStore("examPapers").clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "examPapers" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// ========== EXAM QUESTIONS ==========
+// Local-only question bank (Slice 1). Not synced.
+
+function examQuestionStoreExists() {
+  return db && db.objectStoreNames.contains("examQuestions");
+}
+
+export function addExamQuestion(question) {
+  return new Promise((resolve, reject) => {
+    const record = normalizeExamQuestion(question || {});
+    if (!db || !examQuestionStoreExists()) {
+      reject(new Error("Exam questions store not available"));
+      return;
+    }
+    const tx = db.transaction("examQuestions", "readwrite");
+    tx.objectStore("examQuestions").put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-examQuestion", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function addExamQuestions(questions) {
+  return new Promise((resolve, reject) => {
+    if (!db || !examQuestionStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const records = (Array.isArray(questions) ? questions : [])
+      .map((question) => normalizeExamQuestion(question || {}));
+    if (records.length === 0) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("examQuestions", "readwrite");
+    const store = tx.objectStore("examQuestions");
+    for (const record of records) store.put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-examQuestion", ids: records.map((record) => record.id) });
+      resolve(records);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function getAllExamQuestions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !examQuestionStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("examQuestions", "readonly");
+    const req = tx.objectStore("examQuestions").getAll();
+    req.onsuccess = () => {
+      const questions = (req.result || []).map((record) => normalizeExamQuestion(record || {}));
+      resolve(sortExamQuestions(questions));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function deleteExamQuestion(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !examQuestionStoreExists()) {
+      resolve(id);
+      return;
+    }
+    const tx = db.transaction("examQuestions", "readwrite");
+    tx.objectStore("examQuestions").delete(id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete-examQuestion", ids: [id] });
+      resolve(id);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function clearExamQuestions() {
+  return new Promise((resolve, reject) => {
+    if (!db || !examQuestionStoreExists()) {
+      resolve();
+      return;
+    }
+    const tx = db.transaction("examQuestions", "readwrite");
+    tx.objectStore("examQuestions").clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "examQuestions" });
       resolve();
     };
     tx.onerror = () => reject(tx.error);

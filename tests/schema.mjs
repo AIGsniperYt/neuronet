@@ -19,32 +19,43 @@ const throws = (name, fn) => {
 };
 
 export async function run() {
-  eq("schema version is 15", SCHEMA_VERSION, 15);
+  eq("schema version is 16", SCHEMA_VERSION, 16);
 
-  const minimal = assertCurrentDataset({ schemaVersion: 15 });
-  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "topics"].every((key) => Array.isArray(minimal[key])));
+  const minimal = assertCurrentDataset({ schemaVersion: 16 });
+  check("missing collections default to arrays", ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "topics", "examQuestions", "examPapers"].every((key) => Array.isArray(minimal[key])));
   eq("commitments defaults to empty", minimal.commitments, []);
   eq("journals defaults to empty", minimal.journals, []);
   eq("topics defaults to empty", minimal.topics, []);
+  eq("examQuestions defaults to empty", minimal.examQuestions, []);
+  eq("examPapers defaults to empty", minimal.examPapers, []);
 
   const withCommitments = assertCurrentDataset({
-    schemaVersion: 15,
+    schemaVersion: 16,
     commitments: [{ id: "c1", type: "commitment", title: "Biology recall" }]
   });
   eq("commitments are preserved", withCommitments.commitments.length, 1);
-  const withJournal = assertCurrentDataset({ schemaVersion: 15, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
+  const withJournal = assertCurrentDataset({ schemaVersion: 16, journals: [{ id: "j1", type: "journal", body: "A thought" }] });
   eq("journals are preserved", withJournal.journals.length, 1);
   const withTopics = assertCurrentDataset({
-    schemaVersion: 15,
+    schemaVersion: 16,
     topics: [{ id: "t1", type: "topic", title: "Cell biology", revisions: [] }]
   });
   eq("topics are preserved", withTopics.topics.length, 1);
+  const withExam = assertCurrentDataset({
+    schemaVersion: 16,
+    examPapers: [{ id: "qp1", type: "examPaper", examBoard: "AQA" }],
+    examQuestions: [{ id: "q1", type: "examQuestion", text: "Explain X", marks: 2, markScheme: "..." }]
+  });
+  eq("examPapers are preserved", withExam.examPapers.length, 1);
+  eq("examQuestions are preserved", withExam.examQuestions.length, 1);
 
-  throws("old schema 14 export is rejected", () => assertCurrentDataset({ schemaVersion: 14 }));
+  throws("old schema 15 export is rejected", () => assertCurrentDataset({ schemaVersion: 15 }));
   throws("missing schema version is rejected", () => assertCurrentDataset({ nodes: [] }));
-  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 15, commitments: {} }));
-  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 15, journals: {} }));
-  throws("non-array topics are rejected", () => assertCurrentDataset({ schemaVersion: 15, topics: {} }));
+  throws("non-array commitments are rejected", () => assertCurrentDataset({ schemaVersion: 16, commitments: {} }));
+  throws("non-array journals are rejected", () => assertCurrentDataset({ schemaVersion: 16, journals: {} }));
+  throws("non-array topics are rejected", () => assertCurrentDataset({ schemaVersion: 16, topics: {} }));
+  throws("non-array examQuestions are rejected", () => assertCurrentDataset({ schemaVersion: 16, examQuestions: {} }));
+  throws("non-array examPapers are rejected", () => assertCurrentDataset({ schemaVersion: 16, examPapers: {} }));
   throws("non-object payload is rejected", () => assertCurrentDataset([]));
 
   return { passed, failed };
