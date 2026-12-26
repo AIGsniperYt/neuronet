@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, addTopic, addTopics, getAllTopics, deleteTopic, clearTopics, addExamQuestion, addExamQuestions, getAllExamQuestions, deleteExamQuestion, clearExamQuestions, addExamPaper, addExamPapers, getAllExamPapers, deleteExamPaper, clearExamPapers, addExamAttempt, addExamAttempts, getAllExamAttempts, deleteExamAttempt, clearExamAttempts } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, addTopic, addTopics, getAllTopics, deleteTopic, clearTopics, addExamQuestion, addExamQuestions, getAllExamQuestions, deleteExamQuestion, clearExamQuestions, addExamPaper, addExamPapers, getAllExamPapers, deleteExamPaper, clearExamPapers, addExamAttempt, addExamAttempts, getAllExamAttempts, deleteExamAttempt, clearExamAttempts, clearExamData } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -1519,9 +1519,7 @@ async function importPayload(payload) {
   await clearCommitments();
   await clearJournals();
   await clearTopics();
-  await clearExamQuestions();
-  await clearExamPapers();
-  await clearExamAttempts();
+  await clearExamData();
   await addNodes(nodes);
   await addQuotes(quotes);
   await addCues(cues);
@@ -1680,9 +1678,7 @@ async function wipeDatabase() {
   await clearTasks();
   await clearCommitments();
   await clearTopics();
-  await clearExamQuestions();
-  await clearExamPapers();
-  await clearExamAttempts();
+  await clearExamData();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();

@@ -153,3 +153,21 @@ test("exam attempt CRUD, correction updates in place, events, reopen persistence
   assert.equal(await syncOutboxCountRaw(name), 0);
   await deleteDb(name);
 });
+test("clearExamQuestions is blocked while attempts exist; clearExamData clears together intentionally", async () => {
+  const name = "neuronet-attempts-clear-protection";
+  await freshDb(name);
+
+  await db.addExamQuestion({ id: "q1", text: "Q", marks: 2, markScheme: "M" });
+  await db.addExamAttempt({ id: "a1", questionId: "q1", availableMarks: 2, awardedMarks: null, answer: "draft", attemptedAt: 1000, createdAt: 1000, updatedAt: 1000 });
+
+  await assert.rejects(() => db.clearExamQuestions(), /Cannot clear questions while attempts exist/);
+  assert.equal((await db.getAllExamQuestions()).length, 1);
+  assert.equal((await db.getAllExamAttempts()).length, 1);
+
+  await db.clearExamData();
+  assert.equal((await db.getAllExamQuestions()).length, 0);
+  assert.equal((await db.getAllExamPapers()).length, 0);
+  assert.equal((await db.getAllExamAttempts()).length, 0);
+
+  await deleteDb(name);
+});

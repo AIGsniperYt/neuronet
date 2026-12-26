@@ -3987,10 +3987,44 @@ export function clearExamQuestions() {
       resolve();
       return;
     }
-    const tx = db.transaction("examQuestions", "readwrite");
-    tx.objectStore("examQuestions").clear();
+    const hasAttemptsStore = examAttemptStoreExists();
+    const tx = db.transaction(hasAttemptsStore ? ["examQuestions", "examAttempts"] : ["examQuestions"], "readwrite");
+    const questions = tx.objectStore("examQuestions");
+    let blockedByAttempts = false;
+    if (hasAttemptsStore) {
+      const countReq = tx.objectStore("examAttempts").count();
+      countReq.onsuccess = () => {
+        if (countReq.result > 0) blockedByAttempts = true;
+        else questions.clear();
+      };
+    } else {
+      questions.clear();
+    }
     tx.oncomplete = () => {
+      if (blockedByAttempts) {
+        reject(new Error("Cannot clear questions while attempts exist. Clear exam data as a whole."));
+        return;
+      }
       emitDBChange({ type: "clear", store: "examQuestions" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// Intentional workspace-reset: clears questions, papers and attempts together
+// so attempt history is never orphaned by a questions-only clear.
+export function clearExamData() {
+  return new Promise((resolve, reject) => {
+    if (!db) { resolve(); return; }
+    const storeNames = ["examAttempts", "examQuestions", "examPapers"].filter((name) => db.objectStoreNames.contains(name));
+    if (storeNames.length === 0) { resolve(); return; }
+    const tx = db.transaction(storeNames, "readwrite");
+    for (const name of storeNames) tx.objectStore(name).clear();
+    tx.oncomplete = () => {
+      // Emit per-store clear events so listeners stay consistent.
+      for (const name of storeNames) emitDBChange({ type: "clear", store: name });
       resolve();
     };
     tx.onerror = () => reject(tx.error);

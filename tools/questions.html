@@ -30,9 +30,15 @@
     .q-status { min-height:1.2em; margin-top:8px; font-size:var(--text-sm,0.87rem); color:var(--text-muted); }
     .q-status.error { color:#ff9d9d; } .q-status.success { color:#9de3b3; }
     .q-inline-note { font-size:var(--text-sm,0.87rem); color:var(--text-muted); margin:6px 0 0; }
-    .q-checklist { display:flex; flex-wrap:wrap; gap:8px 14px; padding:8px 0; }
+    .q-checklist { display:flex; flex-wrap:wrap; gap:8px 10px; padding:8px 0; }
     .q-check { display:inline-flex; align-items:center; gap:7px; font-size:var(--text-sm,0.87rem); color:var(--text-main); }
     .q-check input { accent-color:var(--accent); }
+    .q-topic-pick { position:relative; display:inline-flex; align-items:center; max-width:100%; min-width:0; cursor:pointer; user-select:none; }
+    .q-topic-pick input { position:absolute; opacity:0; width:1px; height:1px; margin:0; padding:0; border:0; }
+    .q-topic-pick span { display:inline-flex; align-items:center; max-width:100%; min-width:0; box-sizing:border-box; padding:6px 12px; border-radius:999px; font-size:var(--text-sm,0.87rem); line-height:1.3; color:var(--text-muted); border:1px solid rgba(var(--overlay-rgb),.12); background:rgba(var(--overlay-rgb),.03); overflow-wrap:anywhere; transition:border-color .15s ease, background .15s ease, color .15s ease; }
+    .q-topic-pick:hover span { border-color:rgba(var(--accent-rgb),.35); color:var(--text-main); }
+    .q-topic-pick input:checked + span { color:var(--accent); border-color:rgba(var(--accent-rgb),.45); background:rgba(var(--accent-rgb),.12); }
+    .q-topic-pick input:focus-visible + span { outline:2px solid rgba(var(--accent-rgb),.35); outline-offset:2px; }
     .q-muted { color:var(--text-muted); font-size:var(--text-sm,0.87rem); }
     .q-parts { display:flex; flex-direction:column; gap:10px; margin-top:8px; }
     .q-part { padding:10px; border:1px solid rgba(var(--overlay-rgb),.1); border-radius:12px; background:rgba(var(--overlay-rgb),.03); }
@@ -67,7 +73,7 @@
     .q-row-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:flex-start; }
     .q-row-actions .q-btn-ghost { padding:6px 10px; font-size:var(--text-sm,0.87rem); }
     .q-details { margin-top:10px; }
-    .q-details summary { cursor:pointer; color:var(--text-muted); font-size:var(--text-sm,0.87rem); }
+    .q-details summary { cursor:pointer; color:var(--text-main); font-size:0.92rem; font-weight:500; }
     .q-markscheme,.q-rendered { margin-top:8px; padding:10px; border-radius:10px; background:rgba(var(--overlay-rgb),.04); font-size:var(--text-sm,0.87rem); line-height:1.5; word-break:break-word; }
     .q-rendered p { margin:0 0 .6em; } .q-rendered p:last-child { margin-bottom:0; }
     .q-rendered ul,.q-rendered ol { margin:.4em 0 .6em 1.2em; }
@@ -77,12 +83,38 @@
     .q-part-label { font-weight:600; color:var(--text-main); font-size:var(--text-sm,0.87rem); }
     .q-empty { padding:18px; border:1px dashed rgba(var(--overlay-rgb),.16); border-radius:14px; color:var(--text-muted); text-align:center; }
     .q-divider { height:1px; background:rgba(var(--overlay-rgb),.08); margin:10px 0; }
-    .q-md-editor { height:170px; min-height:120px; overflow:hidden; background:transparent; }
+    .q-md-editor { height:280px; min-height:160px; overflow:hidden; background:rgba(var(--overlay-rgb),.025); border:1px solid rgba(var(--overlay-rgb),.14); border-radius:12px; }
+    .q-md-editor:focus-within { border-color:rgba(var(--accent-rgb),.45); outline:2px solid rgba(var(--accent-rgb),.20); outline-offset:1px; }
     .q-md-editor .mdedit { height:100%; border:0; background:transparent; }
-    .q-md-editor .mdedit-bar { padding:4px 0 6px; border-bottom-color:rgba(var(--overlay-rgb),.1); }
-    .q-md-editor .mdedit-scroll { padding:10px 2px 18px; }
-    .q-md-small { height:125px; min-height:100px; }
+    .q-md-editor .mdedit-bar { padding:6px 10px; border-bottom:1px solid rgba(var(--overlay-rgb),.1); background:rgba(var(--overlay-rgb),.02); }
+    .q-md-editor .mdedit-scroll { padding:12px 12px 20px; }
+    .q-md-small { height:130px; min-height:100px; }
     .q-md-small .mdedit-editor, .q-md-small .mdedit-scroll { min-height:0; }
+
+    /* Compose layout: question + mark scheme */
+    .q-compose { display:grid; grid-template-columns:minmax(0,0.95fr) minmax(0,1.25fr); gap:14px; align-items:stretch; }
+    .q-compose-panel { min-width:0; display:flex; flex-direction:column; }
+    .q-compose-panel .q-md-editor { flex:1 1 auto; }
+    .q-panel-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; min-height:32px; flex-wrap:wrap; }
+    .q-panel-title { font-size:1rem; font-weight:600; color:var(--text-main); letter-spacing:0.01em; }
+    .q-panel-title-muted { color:var(--text-muted); font-weight:500; }
+    .q-meta-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-top:12px; }
+    .q-meta-row .q-field-marks { flex:0 0 110px; width:110px; }
+    .q-meta-row .q-field-source { flex:1 1 220px; max-width:420px; min-width:180px; }
+
+    .q-primary-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .q-secondary-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto; }
+
+    @media (max-width: 980px) {
+      .q-compose { grid-template-columns:1fr; gap:12px; }
+      .q-compose-panel .q-md-editor { height:240px; flex:0 0 auto; }
+      .q-meta-row .q-field-source { max-width:none; }
+    }
+    @media (max-width: 560px) {
+      .q-compose-panel .q-md-editor { height:210px; }
+      .q-secondary-actions { margin-left:0; width:100%; }
+      .q-panel-head { min-height:0; }
+    }
     .q-scheme-part { margin-top:8px; }
     .q-attempt-panel { margin-top:10px; padding:12px; border:1px solid rgba(var(--accent-rgb),.2); border-radius:12px; background:rgba(var(--accent-rgb),.04); }
     .q-attempt-panel h4 { margin:0 0 8px; font-size:.95rem; color:var(--text-main); }
@@ -118,43 +150,53 @@
     <section class="q-card" aria-labelledby="questionsFormTitle">
       <h2 id="questionsFormTitle" class="q-card-title">Add question</h2>
       <form id="questionForm" autocomplete="off">
-        <div class="q-field q-field-wide">
-          <span class="q-label">Question</span>
-          <div id="questionTextEditor" class="q-md-editor"></div>
-        </div>
-        <div class="q-form-grid">
-          <label class="q-field">
-            <span class="q-label">Marks</span>
-            <input id="questionMarks" class="q-input" type="number" min="0" step="0.5" placeholder="e.g. 4">
-          </label>
-          <label class="q-field">
-            <span class="q-label">Source (optional)</span>
-            <input id="questionSource" class="q-input" type="text" maxlength="500" placeholder="e.g. Q3, adapted, website">
-          </label>
-        </div>
-        <div class="q-field q-field-wide" style="margin-top:10px;">
-          <span class="q-label">Mark scheme</span>
-          <div id="questionMarkSchemeEditor" class="q-md-editor"></div>
+        <div class="q-compose">
+          <div class="q-compose-panel">
+            <div class="q-panel-head">
+              <span class="q-panel-title">Question</span>
+            </div>
+            <div id="questionTextEditor" class="q-md-editor"></div>
+          </div>
+
+          <div class="q-compose-panel">
+            <div class="q-panel-head">
+              <span class="q-panel-title">Mark scheme <span class="q-panel-title-muted">(optional)</span></span>
+            </div>
+            <div id="questionMarkSchemeEditor" class="q-md-editor"></div>
+          </div>
         </div>
 
-        <div class="q-field" style="margin-top:10px;">
-          <span class="q-label">Topics (optional)</span>
+        <div class="q-meta-row">
+          <label class="q-field q-field-marks">
+            <span class="q-label">Marks</span>
+            <input id="questionMarks" class="q-input" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0">
+          </label>
+          <label class="q-field q-field-source">
+            <span class="q-label">Source <span class="q-panel-title-muted">(optional)</span></span>
+            <input id="questionSource" class="q-input" type="text" maxlength="500" placeholder="e.g. Q3, website, own note">
+          </label>
+        </div>
+
+        <div class="q-divider"></div>
+
+        <div class="q-field">
+          <span class="q-panel-title" style="font-size:0.95rem;">Topics <span class="q-panel-title-muted">(optional)</span></span>
           <div id="questionTopicList" class="q-checklist"></div>
-          <div id="questionTopicEmpty" class="q-muted">No topics yet. You can save the question without topics and link them later in Topics.</div>
+          <div id="questionTopicEmpty" class="q-muted">No topics yet. You can save now and link topics later.</div>
         </div>
 
         <div class="q-divider"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span class="q-label">Parts (optional)</span>
+          <span class="q-panel-title" style="font-size:0.95rem;">Parts <span class="q-panel-title-muted">(optional)</span></span>
           <button type="button" id="questionAddPartBtn" class="q-btn-ghost">+ Add part</button>
         </div>
-        <p class="q-inline-note">Use parts for multipart questions. When parts exist, total marks are the sum of part marks.</p>
+        <p class="q-inline-note">If you add parts, total marks are added up from the parts.</p>
         <div id="questionParts" class="q-parts"></div>
 
         <div class="q-divider"></div>
         <details class="q-details">
-          <summary>Paper metadata (optional)</summary>
-          <p class="q-inline-note">Only link a paper if this question came from one. Topic-bank, website or community questions can stay as “No paper”.</p>
+          <summary>Paper details (optional)</summary>
+          <p class="q-inline-note">Only use this if the question came from a past paper.</p>
           <div class="q-form-grid" style="margin-top:8px;">
             <label class="q-field">
               <span class="q-label">Paper</span>
@@ -174,17 +216,21 @@
               <label class="q-field"><span class="q-label">Paper code</span><input id="paperCode" class="q-input" type="text" maxlength="120" placeholder="e.g. 8461/1H"></label>
               <label class="q-field q-field-wide"><span class="q-label">Paper source (optional)</span><input id="paperSource" class="q-input" type="text" maxlength="500" placeholder="Optional source or note"></label>
             </div>
-            <p class="q-inline-note">Fill any details to create/reuse this paper when you save the question.</p>
+            <p class="q-inline-note">Add any details you know. NeuroNet will reuse the same paper next time if it matches.</p>
           </div>
           <div id="paperImportStatus" class="q-status" aria-live="polite"></div>
         </details>
 
-        <div class="q-form-actions">
-          <button type="submit" id="questionSaveBtn" class="q-btn-primary">Save question</button>
-          <button type="button" id="questionLogPastBtn" class="q-btn-ghost">Log past session</button>
-          <button type="button" id="questionStartColdBtn" class="q-btn-ghost">Start cold session</button>
-          <button type="button" id="questionCancelEditBtn" class="q-btn-ghost" hidden>Cancel edit</button>
-          <span id="questionEditHint" class="q-muted"></span>
+        <div class="q-form-actions" style="margin-top:14px;">
+          <div class="q-primary-actions">
+            <button type="submit" id="questionSaveBtn" class="q-btn-primary">Save question</button>
+            <button type="button" id="questionCancelEditBtn" class="q-btn-ghost" hidden>Cancel edit</button>
+            <span id="questionEditHint" class="q-muted"></span>
+          </div>
+          <div class="q-secondary-actions">
+            <button type="button" id="questionLogPastBtn" class="q-btn-ghost">Log past session</button>
+            <button type="button" id="questionStartColdBtn" class="q-btn-ghost">Start cold session</button>
+          </div>
         </div>
         <div id="questionStatus" class="q-status" aria-live="polite"></div>
       </form>

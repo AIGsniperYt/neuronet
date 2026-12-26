@@ -165,7 +165,7 @@ export async function initQuestionsTool(deps, context = {}) {
     if (emptyEl) emptyEl.hidden = true;
     container.innerHTML = topics.map((topic) => {
       const id = String(topic.id || "");
-      return `<label class="q-check"><input type="checkbox" data-topic-id="${esc(id)}"${selected.has(id) ? " checked" : ""}> <span>${esc(topic.title || "Untitled topic")}</span></label>`;
+      return `<label class="q-topic-pick"><input type="checkbox" data-topic-id="${esc(id)}"${selected.has(id) ? " checked" : ""}><span>${esc(topic.title || "Untitled topic")}</span></label>`;
     }).join("");
   }
 
@@ -284,7 +284,7 @@ export async function initQuestionsTool(deps, context = {}) {
     const selected = new Set(topicIds);
     const topicChecklist = topics.length ? `<div class="q-checklist">${topics.map((topic) => {
       const id = String(topic.id || "");
-      return `<label class="q-check"><input type="checkbox" data-part-topic-id="${esc(id)}"${selected.has(id) ? " checked" : ""}> <span>${esc(topic.title || "Untitled topic")}</span></label>`;
+      return `<label class="q-topic-pick"><input type="checkbox" data-part-topic-id="${esc(id)}"${selected.has(id) ? " checked" : ""}><span>${esc(topic.title || "Untitled topic")}</span></label>`;
     }).join("")}</div>` : `<div class="q-muted">No topics available.</div>`;
     return `<div class="q-part" data-part-id="${esc(partId)}">
       <div class="q-part-head">
@@ -960,9 +960,36 @@ export async function initQuestionsTool(deps, context = {}) {
       if (action === "finish-attempt") {
         panel.answerDraft = getActiveAnswerMarkdown();
         panel.answeredAt = Date.now();
-        panel.revealed = true;
         stopAttemptTimer();
+        // Save a durable unmarked attempt before self-marking (data-loss protection).
+        if (!panel.attemptId) panel.attemptId = uid("att");
+        const now = Date.now();
+        const isMultipart = Array.isArray(question.parts) && question.parts.length > 0;
+        const payload = {
+          id: panel.attemptId,
+          questionId: question.id,
+          availableMarks: question.marks,
+          answer: panel.answerDraft,
+          attemptedAt: panel.startedAt || now,
+          startedAt: panel.startedAt || null,
+          answeredAt: panel.answeredAt || now,
+          markedAt: null,
+          createdAt: panel.createdAt || now,
+          updatedAt: now
+        };
+        if (isMultipart) {
+          payload.partResults = question.parts.map((p) => ({ partId: p.id, label: p.label || "", availableMarks: p.marks, awardedMarks: null }));
+        } else {
+          payload.awardedMarks = null;
+        }
+        const validated = validateAttemptRecord(question, payload);
+        if (!validated.ok) { panelStatus(validated.error, "error"); return; }
+        await addExamAttempt(validated.value);
+        panel.createdAt = validated.value.createdAt;
+        panel.revealed = true;
+        await reload();
         render();
+        panelStatus("Answer saved. You can self-mark now.", "success");
         return;
       }
 
@@ -1008,6 +1035,7 @@ export async function initQuestionsTool(deps, context = {}) {
         const awardedMarks = partResults ? undefined : (awardedInput ? awardedInput.value : "");
         const now = Date.now();
         const payload = {
+          id: panel.attemptId || uid("att"),
           questionId: question.id,
           availableMarks: question.marks,
           answer,
@@ -1015,7 +1043,7 @@ export async function initQuestionsTool(deps, context = {}) {
           startedAt: panel.startedAt || null,
           answeredAt: panel.answeredAt || now,
           markedAt: now,
-          createdAt: now,
+          createdAt: panel.createdAt || now,
           updatedAt: now
         };
         if (partResults) payload.partResults = partResults;
@@ -1496,7 +1524,7 @@ export async function initQuestionsTool(deps, context = {}) {
     else setStatus(msg, kind);
   }
 
-  async function saveCustomTestPracticeAttempt() {
+  async function saveCustomTestPracticeAttempt({ mark = true } = {}) {
     const item = currentCtItem();
     const session = ct.session;
     if (!item || !session) return false;
@@ -1504,26 +1532,32 @@ export async function initQuestionsTool(deps, context = {}) {
     const ans = ctAnswer(item);
     captureCtAnswer();
     const host = getCustomTestEls().body;
-    const partResults = collectPartMarkInputs(q, host);
+    const isMultipart = Array.isArray(q.parts) && q.parts.length > 0;
+    const partResults = mark
+      ? collectPartMarkInputs(q, host)
+      : (isMultipart ? q.parts.map((p) => ({ partId: p.id, label: p.label || "", availableMarks: p.marks, awardedMarks: null })) : null);
     const awardedInput = host?.querySelector('#attemptAwardedMarks');
-    const awardedMarks = partResults ? undefined : (awardedInput ? awardedInput.value : '');
+    const awardedMarks = isMultipart ? undefined : (mark ? (awardedInput ? awardedInput.value : '') : null);
     const now = Date.now();
     const payload = {
+      id: ans.savedAttemptId || uid('att'),
       questionId: q.id,
       availableMarks: q.marks,
       answer: ans.answer || '',
       attemptedAt: ans.startedAt || session.startedAt || now,
       startedAt: ans.startedAt || session.startedAt || null,
       answeredAt: ans.answeredAt || now,
-      markedAt: now,
-      createdAt: now,
+      markedAt: mark ? now : null,
+      createdAt: ans.createdAt || now,
       updatedAt: now
     };
-    if (partResults) payload.partResults = partResults; else payload.awardedMarks = awardedMarks;
+    if (isMultipart) payload.partResults = partResults;
+    else payload.awardedMarks = awardedMarks;
     const validated = validateAttemptRecord(q, payload);
     if (!validated.ok) { ctPanelStatus(validated.error, 'error'); return false; }
     await addExamAttempt(validated.value);
     ans.savedAttemptId = validated.value.id;
+    ans.createdAt = validated.value.createdAt;
     return true;
   }
 
@@ -1559,15 +1593,35 @@ export async function initQuestionsTool(deps, context = {}) {
         renderCustomTest();
       });
     } else {
-      body.querySelector('#ctFinishRevealBtn')?.addEventListener('click', () => {
-        const item = currentCtItem(); const ans = ctAnswer(item); if (!ans) return;
-        captureCtAnswer();
-        ans.revealed = true;
-        ans.answeredAt = Date.now();
-        if (!ans.startedAt) ans.startedAt = session.startedAt;
-        renderCustomTest();
+      let practiceBusy = false;
+      const bindPracticeAction = (selector, handler) => {
+        const btn = body.querySelector(selector);
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+          if (practiceBusy) return;
+          practiceBusy = true;
+          btn.disabled = true;
+          try { await handler(); }
+          finally {
+            practiceBusy = false;
+            if (btn.isConnected) btn.disabled = false;
+          }
+        });
+      };
+      bindPracticeAction('#ctFinishRevealBtn', async () => {
+        const item = currentCtItem(); const ans = ctAnswer(item); if (!ans || ans.revealed) return;
+        try {
+          captureCtAnswer();
+          ans.answeredAt = ans.answeredAt || Date.now();
+          if (!ans.startedAt) ans.startedAt = session.startedAt;
+          const ok = await saveCustomTestPracticeAttempt({ mark: false });
+          if (!ok) return;
+          ans.revealed = true;
+          renderCustomTest();
+          ctPanelStatus('Answer saved. You can self-mark now.', 'success');
+        } catch (err) { console.warn('[questions] custom test finish failed', err); ctPanelStatus(err?.message || 'Could not save attempt.', 'error'); }
       });
-      body.querySelector('#ctSaveNextBtn')?.addEventListener('click', async () => {
+      bindPracticeAction('#ctSaveNextBtn', async () => {
         try {
           const ok = await saveCustomTestPracticeAttempt();
           if (!ok) return;
@@ -1575,7 +1629,7 @@ export async function initQuestionsTool(deps, context = {}) {
           else { await finishCustomTestPractice(); }
         } catch (err) { console.warn('[questions] custom test save failed', err); ctPanelStatus(err?.message || 'Could not save attempt.', 'error'); }
       });
-      body.querySelector('#ctExitBtn')?.addEventListener('click', async () => {
+      bindPracticeAction('#ctExitBtn', async () => {
         const item = currentCtItem();
         const ans = item ? ctAnswer(item) : null;
         captureCtAnswer();
