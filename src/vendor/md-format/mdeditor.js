@@ -778,16 +778,33 @@ export function createEditor(container, opts = {}) {
         // markdown round-trip. A block-local text offset survives that shape
         // change and is the preferred restoration route.
         let block = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-        while (block && block.parentElement !== container) block = block.parentElement;
-        let blockIndex = block ? Array.prototype.indexOf.call(container.children, block) : -1;
+        const rootText = node.nodeType === Node.TEXT_NODE && node.parentNode === container;
+        let blockIndex = -1;
         let blockOffset = 0;
-        if (block && blockIndex >= 0) {
-            try {
-                const before = document.createRange();
-                before.selectNodeContents(block);
-                before.setEnd(node, off);
-                blockOffset = before.toString().length;
-            } catch { blockIndex = -1; }
+        if (rootText) {
+            // Typing into an empty contenteditable drops a raw text node
+            // straight under the root. The markdown round-trip wraps it in
+            // <p>, so anchor it to the corresponding logical block: otherwise
+            // the path resolves to the new <p> as an element and the caret
+            // lands at offset 0 (the start of what was just typed).
+            for (const child of container.childNodes) {
+                if (child === node) break;
+                if (child.nodeType === Node.ELEMENT_NODE) blockIndex++;
+                else if (child.nodeType === Node.TEXT_NODE && /\S/.test(child.data)) blockIndex++;
+            }
+            blockIndex++;
+            blockOffset = off;
+        } else {
+            while (block && block.parentElement !== container) block = block.parentElement;
+            blockIndex = block ? Array.prototype.indexOf.call(container.children, block) : -1;
+            if (block && blockIndex >= 0) {
+                try {
+                    const before = document.createRange();
+                    before.selectNodeContents(block);
+                    before.setEnd(node, off);
+                    blockOffset = before.toString().length;
+                } catch { blockIndex = -1; }
+            }
         }
         const isText = node.nodeType === Node.TEXT_NODE;
         const path = [];
