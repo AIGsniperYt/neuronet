@@ -1434,6 +1434,21 @@ select {
   font-size: 16px;
 }
 
+/* The editor is a writing surface, not a boxed input: inherit the card/page
+   surface and keep the chrome borderless so writing feels like a page. */
+.mdedit,
+.mdedit .mdedit-bar,
+.mdedit .mdedit-editor,
+.mdedit .mdedit-scroll {
+  background: transparent;
+}
+.mdedit .mdedit-bar {
+  border-bottom-color: rgba(var(--overlay-rgb), 0.1);
+}
+.mdedit .mdedit-scroll .md {
+  outline: none;
+}
+
 .icon-btn {
   width: 28px;
   height: 28px;

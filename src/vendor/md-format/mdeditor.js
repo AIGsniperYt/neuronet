@@ -237,6 +237,7 @@ const OUTPUTS = ["html", "htmlsrc", "text", "ansi", "markdown", "ast"];
 
 /* tiny helper: make a div with the given class */
 const div = cls => { const d = document.createElement("div"); d.className = cls; return d; };
+let helpTipCounter = 0;
 
 /* ============================================================================
  * createEditor(container, opts) — THE one factory.
@@ -312,6 +313,9 @@ export function createEditor(container, opts = {}) {
     let moreToggle = null;
     let moreTray = null;
     let optionsToggle = null;
+    let helpToggle = null;
+    let helpPanel = null;
+    let helpPinned = false;
 
     function makeToolButton(tool, { showLabel = false } = {}) {
         const btn = document.createElement("button");
@@ -400,10 +404,24 @@ export function createEditor(container, opts = {}) {
                 btn.textContent = label;
                 historyControls.appendChild(btn);
             }
-            const optionLabel = (text) => {
+            const optionLabel = (text, help) => {
                 const span = document.createElement("span");
                 span.className = "mdedit-tray-label";
-                span.textContent = text;
+                if (!help) {
+                    span.textContent = text;
+                    return span;
+                }
+                span.classList.add("mdedit-label-with-help");
+                span.appendChild(document.createTextNode(text));
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "mdedit-help";
+                btn.dataset.helpToggle = "";
+                btn.textContent = "?";
+                btn.setAttribute("aria-label", "Explain line break options");
+                btn.setAttribute("aria-expanded", "false");
+                span.appendChild(btn);
+                helpToggle = btn;
                 return span;
             };
             const viewGroup = div("mdedit-action-group");
@@ -439,7 +457,21 @@ export function createEditor(container, opts = {}) {
                 btn.textContent = label;
                 breakGroup.appendChild(btn);
             }
-            viewControls.append(historyControls, optionLabel("View"), viewGroup, optionLabel("Line breaks"), breakGroup);
+            const LINE_BREAK_HELP = "Line breaks controls what pressing Enter does. Word breaks: each Enter starts a new visible line, like a word processor. Strict lines: a single Enter stays in the same paragraph; leave a blank line to start a new paragraph.";
+            viewControls.append(
+                historyControls,
+                optionLabel("View"),
+                viewGroup,
+                optionLabel("Line breaks", LINE_BREAK_HELP),
+                breakGroup
+            );
+            helpPanel = div("mdedit-help-panel");
+            helpPanel.id = `mdedit-help-tip-${++helpTipCounter}`;
+            helpPanel.hidden = true;
+            helpPanel.setAttribute("role", "tooltip");
+            helpPanel.innerHTML = "<strong>Line breaks</strong> controls what Enter does.<br><strong>Word breaks</strong> — each Enter starts a new visible line, like a word processor.<br><strong>Strict lines</strong> — a single Enter stays in the same paragraph; leave a blank line to start a new paragraph.";
+            if (helpToggle) helpToggle.setAttribute("aria-describedby", helpPanel.id);
+            viewControls.append(helpPanel);
         }
         if (moreTray) toolbarBar.appendChild(moreTray);
         if (viewControls) toolbarBar.appendChild(viewControls);
@@ -717,9 +749,15 @@ export function createEditor(container, opts = {}) {
      * ================================================================== */
 
     /* snap the caret into {path, offset, context} — path is the child-index
-    /* Filter out formatting-only whitespace text nodes between top-level block elements */
+    /* Filter out formatting-only whitespace text nodes between top-level block
+     * elements and between list items. The renderer emits newlines/indentation
+     * between <ul>/<li> nodes, while browsers insert or drop those whitespace
+     * nodes while editing — counting them shifts the DOM path by one and makes
+     * an Enter-created empty bullet resolve to the previous item. */
     function getFilteredKids(parent, rootContainer) {
-        if (parent === rootContainer) {
+        const isList = parent && parent.nodeType === Node.ELEMENT_NODE &&
+            (parent.tagName === "UL" || parent.tagName === "OL");
+        if (parent === rootContainer || isList) {
             return Array.from(parent.childNodes).filter(c => !(c.nodeType === Node.TEXT_NODE && /^\s+$/.test(c.data)));
         }
         return Array.from(parent.childNodes);
@@ -789,32 +827,60 @@ export function createEditor(container, opts = {}) {
         mdEl.focus({ preventScroll: true });
         if (!state) return;
 
+        const applyRange = (range) => {
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            mdEl.focus({ preventScroll: true });
+        };
+
+        /* Prefer the exact DOM path when the re-rendered tree still has the
+         * same shape. This is what keeps a newly created empty list item
+         * selected: the block-level text-offset fallback below can only see
+         * flattened text, so it lands at the end of the previous item. */
+        const pathNode = locateCaretNode(container, state.path);
+        if (pathNode && (state.isText
+                ? pathNode.nodeType === Node.TEXT_NODE
+                : pathNode.nodeType === Node.ELEMENT_NODE)) {
+            try {
+                const range = document.createRange();
+                if (pathNode.nodeType === Node.TEXT_NODE) {
+                    range.setStart(pathNode, Math.min(state.off, pathNode.data.length));
+                } else {
+                    const off = Math.min(state.off, pathNode.childNodes.length);
+                    range.setStart(pathNode, off);
+                }
+                range.collapse(true);
+                applyRange(range);
+                return;
+            } catch { /* fall through to the semantic anchor */ }
+        }
+
         if (state.blockIndex >= 0) {
             const block = container.children[state.blockIndex];
             if (block) {
                 const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
                 let n, left = state.blockOffset;
                 while ((n = walker.nextNode())) {
-                    if (left <= n.data.length) {
+                    // Strictly inside this text node; an offset exactly at its
+                    // end may belong to a following (possibly empty) block.
+                    if (left < n.data.length) {
                         const range = document.createRange();
                         range.setStart(n, left); range.collapse(true);
-                        const sel = window.getSelection();
-                        sel.removeAllRanges(); sel.addRange(range);
-                        mdEl.focus({ preventScroll: true });
+                        applyRange(range);
                         return;
                     }
                     left -= n.data.length;
                 }
                 const range = document.createRange();
-                range.selectNodeContents(block); range.collapse(false);
-                const sel = window.getSelection();
-                sel.removeAllRanges(); sel.addRange(range);
-                mdEl.focus({ preventScroll: true });
+                range.selectNodeContents(block);
+                range.collapse(false);
+                applyRange(range);
                 return;
             }
         }
 
-        let node = locateCaretNode(container, state.path);
+        let node = pathNode;
         if (!node) {
             // structure moved under us — find the survivor whose text matches.
             if (state.context && state.context.trim()) {
@@ -843,31 +909,18 @@ export function createEditor(container, opts = {}) {
         try {
             const range = document.createRange();
             if (node.nodeType === Node.TEXT_NODE) {
-                const off = Math.min(state.off, node.data.length);
+                const off = state.isText ? Math.min(state.off, node.data.length) : 0;
                 range.setStart(node, off);
                 range.collapse(true);
             } else if (node.nodeType === Node.ELEMENT_NODE) {
-                const textChild = Array.from(node.childNodes).find(c => c.nodeType === Node.TEXT_NODE);
-                if (textChild) {
-                    const off = Math.min(state.off, textChild.data.length);
-                    range.setStart(textChild, off);
-                    range.collapse(true);
-                } else if (node.childNodes.length > 0) {
-                    const off = Math.min(state.off, node.childNodes.length);
-                    range.setStart(node, off);
-                    range.collapse(true);
-                } else {
-                    range.selectNodeContents(node);
-                    range.collapse(true);
-                }
+                const off = state.isText ? 0 : Math.min(state.off, node.childNodes.length);
+                range.setStart(node, off);
+                range.collapse(true);
             }
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
+            applyRange(range);
         } catch (err) {
             // fallback: focus container
         }
-        mdEl.focus({ preventScroll: true });
     }
 
     /* the full round trip for one preview edit */
@@ -994,9 +1047,37 @@ export function createEditor(container, opts = {}) {
         toggle.classList.toggle("active", open);
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
     }
+    function positionHelpTip() {
+        if (!helpPanel || !helpToggle || helpPanel.hidden) return;
+        const rect = helpToggle.getBoundingClientRect();
+        // Measure with the tooltip parked at 0,0: a host shell with
+        // backdrop-filter/filter can turn itself into the fixed-position
+        // containing block, so viewport coordinates need compensating.
+        helpPanel.style.left = "0px";
+        helpPanel.style.top = "0px";
+        const tip = helpPanel.getBoundingClientRect();
+        const originX = tip.left;
+        const originY = tip.top;
+        const margin = 8;
+        let left = rect.left;
+        if (left + tip.width > window.innerWidth - margin) left = window.innerWidth - tip.width - margin;
+        left = Math.max(margin, left);
+        let top = rect.bottom + 8;
+        if (top + tip.height > window.innerHeight - margin) top = Math.max(margin, rect.top - tip.height - 8);
+        helpPanel.style.left = `${Math.round(left - originX)}px`;
+        helpPanel.style.top = `${Math.round(top - originY)}px`;
+    }
+    function setHelpTipOpen(open) {
+        if (!helpPanel || !helpToggle) return;
+        helpPanel.hidden = !open;
+        helpToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) positionHelpTip();
+    }
     function closeTrays() {
         setTrayOpen(moreTray, moreToggle, false);
         setTrayOpen(viewControls, optionsToggle, false);
+        helpPinned = false;
+        setHelpTipOpen(false);
     }
     if (toolbarBar) {
         toolbarBar.addEventListener("mousedown", (e) => {
@@ -1030,6 +1111,21 @@ export function createEditor(container, opts = {}) {
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") closeTrays();
         }, sig);
+        if (helpToggle && helpPanel) {
+            helpToggle.addEventListener("mouseenter", () => setHelpTipOpen(true));
+            helpToggle.addEventListener("mouseleave", () => { if (!helpPinned) setHelpTipOpen(false); });
+            helpToggle.addEventListener("focus", () => setHelpTipOpen(true));
+            helpToggle.addEventListener("blur", () => { helpPinned = false; setHelpTipOpen(false); });
+            helpToggle.addEventListener("click", (event) => {
+                event.preventDefault();
+                helpPinned = !helpPinned;
+                if (helpPinned) setHelpTipOpen(true);
+                else setHelpTipOpen(false);
+            });
+            helpToggle.addEventListener("mousedown", (event) => event.preventDefault());
+            window.addEventListener("scroll", () => positionHelpTip(), { passive: true, signal: ac.signal });
+            window.addEventListener("resize", () => positionHelpTip(), { passive: true, signal: ac.signal });
+        }
     }
 
     /* placeSentinelInDom: drop a private-use sentinel into the LIVE dom at a

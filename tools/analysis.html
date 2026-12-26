@@ -596,9 +596,9 @@ html, body, * {
   padding: 0;
   overflow: hidden;
   display: flex;
-  border: 1px solid rgba(var(--overlay-rgb), 0.1);
-  background: rgba(var(--surface-deep-rgb), 0.85);
-  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
   box-shadow: none;
   min-width: 0;
 }
@@ -632,9 +632,12 @@ html, body, * {
 /* the editor is the field that replaces the reader surface: give the inner
  * scroll a distinct page/input look (not the flat card bg) and let it grow to
  * fill the pane, so it reads as the editing surface instead of a small well. */
+#sourceEditor .mdedit-bar {
+  padding: 4px 0 8px;
+}
 #sourceEditor .mdedit-scroll {
-  background: var(--md-bg, rgba(var(--surface-deep-rgb), 0.85));
-  padding: 10px 12px 32px;
+  background: transparent;
+  padding: 10px 4px 32px;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -657,15 +660,12 @@ html, body, * {
 }
 
 #sourceEditor .mdedit-editor {
-  padding: 12px 14px 32px;
-  background: rgba(var(--surface-deep-rgb), 0.72);
+  padding: 12px 4px 32px;
+  background: transparent;
 }
 
-/* deliberate, non-jumpy focus: accent ring on the field, no browser outline
- * that would expose the small interior area. */
+/* no boxed focus ring: the page surface itself is the writing area */
 #sourceEditor:focus-within {
-  border-color: rgba(var(--accent-rgb), 0.45);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.08);
   outline: none;
 }
 #sourceEditor .mdedit-scroll:focus,

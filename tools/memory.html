@@ -3022,15 +3022,22 @@
   .card-md-editor {
     height: 160px;
     min-height: 160px;
-    border: 1px solid var(--glass-border);
-    border-radius: 10px;
     overflow: hidden;
-    background: rgba(var(--overlay-rgb),0.03);
+    background: transparent;
   }
 
   .card-md-editor .mdedit {
     height: 100%;
     border: 0;
+    background: transparent;
+  }
+
+  .card-md-editor .mdedit-bar {
+    padding: 4px 0 6px;
+  }
+
+  .card-md-editor .mdedit-scroll {
+    padding: 10px 2px 16px;
   }
 
   /* Rendered card markdown: prose stays centred, but lists, quotes, code and

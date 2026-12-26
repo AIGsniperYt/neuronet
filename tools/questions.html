@@ -77,8 +77,10 @@
     .q-part-label { font-weight:600; color:var(--text-main); font-size:var(--text-sm,0.87rem); }
     .q-empty { padding:18px; border:1px dashed rgba(var(--overlay-rgb),.16); border-radius:14px; color:var(--text-muted); text-align:center; }
     .q-divider { height:1px; background:rgba(var(--overlay-rgb),.08); margin:10px 0; }
-    .q-md-editor { height:170px; min-height:120px; border:1px solid rgba(var(--overlay-rgb),.14); border-radius:10px; overflow:hidden; background:rgba(var(--overlay-rgb),.02); }
-    .q-md-editor .mdedit { height:100%; border:0; }
+    .q-md-editor { height:170px; min-height:120px; overflow:hidden; background:transparent; }
+    .q-md-editor .mdedit { height:100%; border:0; background:transparent; }
+    .q-md-editor .mdedit-bar { padding:4px 0 6px; border-bottom-color:rgba(var(--overlay-rgb),.1); }
+    .q-md-editor .mdedit-scroll { padding:10px 2px 18px; }
     .q-md-small { height:125px; min-height:100px; }
     .q-md-small .mdedit-editor, .q-md-small .mdedit-scroll { min-height:0; }
     .q-scheme-part { margin-top:8px; }
