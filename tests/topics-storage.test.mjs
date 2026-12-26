@@ -82,7 +82,7 @@ test("topics are canonical records and queue synced outbox operations", async ()
   db.closeDB();
   await db.initDB(name);
   await clearWorkspace();
-  assert.equal(db.DB_VERSION, 24);
+  assert.equal(db.DB_VERSION, 26);
 
   const created = await db.addTopic({
     title: "  Cell   biology ",
