@@ -112,14 +112,11 @@ export async function initQuestionsTool(deps, context = {}) {
   function destroyAllPartEditors() { for (const entry of partEditors.values()) { destroyEditor(entry.text); destroyEditor(entry.markScheme); } partEditors.clear(); }
   function destroyAttemptEditors() { for (const ed of attemptEditors.values()) destroyEditor(ed); attemptEditors.clear(); }
 
-  function makeMarkdownEditor(container, value = "", { compact = false, placeholder = "Write..." } = {}) {
+  function makeMarkdownEditor(container, value = "", { placeholder = "Write..." } = {}) {
     if (!container) return null;
     container.innerHTML = "";
     const ed = createEditor(container, {
       value: String(value || ""),
-      view: "split",
-      toolbar: ["bold", "italic", "strike", "code", "h1", "h2", "h3", "quote", "ul", "ol", "task", "link", "codeblock", "hr"],
-      taskbar: false,
       storage: false,
       softBreaks: true,
       placeholder
@@ -536,7 +533,7 @@ export async function initQuestionsTool(deps, context = {}) {
           <label class="q-field"><span class="q-label">Attempt date</span><input id="attemptDateInput" class="q-input" type="date" value="${esc(todayLocalDateKey())}"></label>
           <div class="q-field"><span class="q-label">Question marks</span><div class="q-muted" style="padding:10px 0;">${esc(marksLabel(question))}</div></div>
         </div>
-        <div class="q-field q-field-wide" style="margin-top:8px;"><span class="q-label">Answer (optional, Markdown)</span><div id="attemptAnswerEditor" class="q-md-editor q-md-small"></div></div>
+        <div class="q-field q-field-wide" style="margin-top:8px;"><span class="q-label">Answer (optional)</span><div id="attemptAnswerEditor" class="q-md-editor q-md-small"></div></div>
         ${renderMarkInputs(question, null)}
       `;
     } else if (isEditMarks) {

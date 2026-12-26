@@ -18,11 +18,6 @@ import {
 // the PC/file system — replace that persistence layer, keep this writing
 // experience intact.
 
-const EDITOR_TOOLBAR = [
-  "bold", "italic", "strike", "code",
-  "ul", "ol", "task", "quote", "link"
-];
-
 export async function initJournalTool(deps = {}, context = {}) {
   const { getAllJournals, getJournal, addJournal, deleteJournal, escapeHtml, dialog, toast } = deps;
   const $ = (id) => document.getElementById(id);
@@ -351,11 +346,6 @@ export async function initJournalTool(deps = {}, context = {}) {
 
   editor = createEditor(el.editorHost, {
     value: "",
-    // Default to source for full writing space; the vendored editor's taskbar
-    // exposes source/split/preview so users can switch when they want to.
-    view: "md",
-    toolbar: EDITOR_TOOLBAR,
-    taskbar: true,
     storage: "nn-journal-editor",
     softBreaks: true,
     placeholder: "Write what's on your mind."

@@ -3,21 +3,45 @@
  * ----------------------------------------------------------------------------
  * All the colours are CSS variables declared ON the .mdedit root, so theming
  * an instance is just "drop a palette in": either pick one of the built-in
- * data-theme blocks below, or set the --md-* variables yourself (via
- * createEditor's `theme` option) and every pane inherits them. Nothing here
- * leaks out past the container, so a page embedding the editor keeps its own
- * look — the whole demo page next door is proof.
+ * data-theme blocks below, or set the --md-* variables yourself. By default
+ * createEditor() uses "auto" and copies the host page's live palette into
+ * these variables, so the editor follows light/dark switches automatically.
+ * Nothing here leaks out past the container, so a page embedding the editor
+ * keeps its own look.
  * ========================================================================== */
 
 /* ---- palettes -------------------------------------------------------
  * .mdedit carries an inline theme trunk that everything below reads.
+ * data-theme="auto"    → host page palette copied in as --md-* inline vars
+ * data-theme="custom"  → host palette plus caller overrides (also inline)
  * data-theme="light"   → the paper-daylight mint
- * data-theme="nightowl" → the VS Code Night Owl palette people keep asking for
+ * data-theme="nightowl" → the VS Code Night Owl palette
  * anything else        → the default deep-green that matches the md-format
  *                        project (and what a bare <div class="mdedit"> shows).
- * A runtime setTheme() just overrides individual --md-* via inline style. */
+ * color-scheme follows data-color-scheme so native scrollbars and controls
+ * stay legible in both light and dark mode.
+ * ========================================================================== */
+.mdedit,
+.mdedit * {
+    box-sizing: border-box;
+}
+/* Host apps often set user-select:none globally for app chrome; the editor
+ * is a writing surface, so keep its text selectable while leaving its toolbar
+ * buttons non-selectable like normal controls. */
+.mdedit .mdedit-editor,
+.mdedit .mdedit-scroll,
+.mdedit .mdedit-scroll .md,
+.mdedit .mdedit-scroll .md * {
+    user-select: text;
+    -webkit-user-select: text;
+}
+.mdedit .mdedit-bar,
+.mdedit .mdedit-bar * {
+    user-select: none;
+    -webkit-user-select: none;
+}
 .mdedit {
-    color-scheme: dark;
+    color-scheme: light dark;
     --md-bg: #0b0f0c;          /* editor + preview background         */
     --md-panel: #101612;       /* chrome: toolbar, dividers, th       */
     --md-panel2: #151d17;      /* slightly lighter panels             */
@@ -30,8 +54,15 @@
     --md-link: #5fb8ff;
     --md-strike: #9aa;
 }
+.mdedit[data-color-scheme="light"],
 .mdedit[data-theme="light"] {
     color-scheme: light;
+}
+.mdedit[data-color-scheme="dark"],
+.mdedit[data-theme="nightowl"] {
+    color-scheme: dark;
+}
+.mdedit[data-theme="light"] {
     --md-bg: #f7f8f5;
     --md-panel: #ffffff;
     --md-panel2: #f0f2ec;
@@ -60,7 +91,7 @@
 }
 
 /* ============================================================================
- * LAYOUT — a column stack: [taskbar] [the split panes]
+ * LAYOUT — a column stack: [compact toolbar] [the writing surface]
  * ========================================================================== */
 .mdedit {
     display: flex;
@@ -74,9 +105,10 @@
     position: relative;
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
+.mdedit [hidden] { display: none !important; }
 
-/* the split row: two panes + the draggable divider. `.gone` hides a pane
- * entirely when a single-view mode is active. */
+/* the writing surface: one or two panes + the draggable divider. `.gone`
+ * hides a pane entirely when a single-view mode is active. */
 .mdedit .mdedit-cols {
     display: flex;
     flex: 1 1 auto;
@@ -96,27 +128,113 @@
     overflow: hidden;
 }
 
-/* ---- the formatting toolbar -----------------------------------------
- * A flex row that wraps on narrow windows. Buttons are transparent until
- * hovered so they read as tools rather than form fields, and they're split
- * into clusters by 1px `.sep` dividers: marks | headings | blocks. */
+/* ---- the compact formatting toolbar ----------------------------------
+ * Only the common writing tools sit in the bar. Everything else is one
+ * click away in the More tray, and view/line-break/history controls live in
+ * the Options tray. Trays take a full row below the buttons (rather than
+ * floating popovers) so they never clip inside short editor hosts. */
 .mdedit .mdedit-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--md-border);
+    background: var(--md-panel);
+}
+.mdedit .mdedit-spacer { flex: 1 1 auto; }
+.mdedit .mdedit-bar .sep {
+    width: 1px;
+    height: 18px;
+    background: var(--md-border);
+    margin: 0 3px;
+}
+.mdedit .tbtn,
+.mdedit .mdedit-toggle {
+    font: inherit;
+    font-size: 0.74rem;
+    line-height: 1;
+    min-width: 30px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--md-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.mdedit .tbtn:hover,
+.mdedit .mdedit-toggle:hover {
+    color: var(--md-text);
+    background: var(--md-panel2);
+    border-color: var(--md-border);
+}
+.mdedit .tbtn:active { background: color-mix(in srgb, var(--md-accent) 10%, transparent); color: var(--md-accent); }
+.mdedit .tbtn:focus-visible,
+.mdedit .mdedit-toggle:focus-visible,
+.mdedit .mdedit-action:focus-visible {
+    outline: 2px solid var(--md-accent);
+    outline-offset: 1px;
+}
+.mdedit .mdedit-toggle.active {
+    color: var(--md-text);
+    background: color-mix(in srgb, var(--md-accent) 14%, var(--md-panel));
+    border-color: color-mix(in srgb, var(--md-accent) 32%, var(--md-border));
+}
+.mdedit .mdedit-caret { font-size: 0.62rem; opacity: 0.72; line-height: 1; }
+.mdedit .tbtn b { font-weight: 700; }
+.mdedit .tbtn s { text-decoration: line-through; }
+.mdedit .tbtn svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.mdedit .tbtn .tbtn-label { font-size: 0.74rem; line-height: 1.1; }
+
+/* trays: full-width rows that push the writing surface down instead of
+ * overlaying it, so short containers keep every control reachable. */
+.mdedit .mdedit-tray {
     display: flex;
     align-items: center;
     gap: 4px;
     flex-wrap: wrap;
-    padding: 8px 14px;
-    border-bottom: 1px solid var(--md-border);
-    background: var(--md-panel);
+    flex: 0 0 100%;
+    width: 100%;
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--md-border);
+}
+.mdedit .mdedit-more-tray .tbtn {
+    padding: 0 9px;
+    justify-content: flex-start;
 }
 .mdedit .mdedit-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-left: auto;
-    padding-left: 10px;
-    border-left: 1px solid var(--md-border);
+    flex: 0 0 100%;
+    width: 100%;
+}
+.mdedit .mdedit-tray-label {
+    color: var(--md-muted);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 .mdedit .mdedit-action-group {
     display: flex;
@@ -150,54 +268,6 @@
     background: color-mix(in srgb, var(--md-accent) 16%, var(--md-panel));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-accent) 35%, transparent);
 }
-.mdedit .mdedit-view-group {
-    gap: 1px;
-    padding: 2px;
-}
-.mdedit .mdedit-view-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    min-width: 28px;
-    height: 26px;
-    min-height: 26px;
-    padding: 0;
-}
-.mdedit .mdedit-view-action svg {
-    width: 14px;
-    height: 14px;
-    display: block;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-.mdedit .mdedit-bar .sep {
-    width: 1px;
-    height: 18px;
-    background: var(--md-border);
-    margin: 0 6px;
-}
-.mdedit .tbtn {
-    font: inherit;
-    font-size: 0.78rem;
-    line-height: 1;
-    min-width: 30px;
-    height: 28px;
-    padding: 0 9px;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    background: none;
-    color: var(--md-muted);
-    cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-}
-.mdedit .tbtn:hover { color: var(--md-text); background: var(--md-panel2); border-color: var(--md-border); }
-.mdedit .tbtn:active { background: color-mix(in srgb, var(--md-accent) 10%, transparent); color: var(--md-accent); }
-.mdedit .tbtn b { font-weight: 700; }
-.mdedit .tbtn s { text-decoration: line-through; }
 
 /* ---- the source editor ---------------------------------------------- */
 .mdedit .mdedit-editor {
@@ -215,8 +285,13 @@
     padding: 16px 18px;
     tab-size: 4;
 }
-.mdedit .mdedit-editor::selection {
+.mdedit .mdedit-editor::selection,
+.mdedit .mdedit-scroll ::selection {
     background: color-mix(in srgb, var(--md-accent) 25%, transparent);
+}
+.mdedit .mdedit-editor::placeholder {
+    color: var(--md-muted);
+    opacity: 0.78;
 }
 
 /* scrollbars belong to the theme, not the OS: thin, quiet, only loud on

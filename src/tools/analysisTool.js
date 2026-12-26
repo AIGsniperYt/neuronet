@@ -80,10 +80,9 @@ export async function initAnalysisToolV2(deps, context = {}) {
   const sourceLevel3Input = document.getElementById("sourceLevel3");
   const sourceEditor = document.getElementById("sourceEditor");
 
-  // Soft line breaks: the library is markdown-first (softBreaks OFF by
-  // default). Neuronet opts IN by default so the editor behaves like a regular
-  // word processor (single Enter = new line). The choice is remembered both
-  // account-wide (default for new documents) and per document (meta).
+  // Soft line breaks: the editor now defaults to word-processor line breaks
+  // too, but Neuronet still remembers its own choice account-wide (default
+  // for new documents) and per document (meta).
   const SOFT_BREAKS_KEY = "nn-analysis-soft-breaks";
   function getSoftBreaksDefault() {
     try { return localStorage.getItem(SOFT_BREAKS_KEY) !== "0"; } catch { return true; }
@@ -4108,6 +4107,7 @@ if (saveSourceBtn) {
   window.__neuronetAnalysisCleanup = () => {
     document.removeEventListener("db-change", handleDBChange);
     window.__neuronetCanFocus = () => false;
+    try { mdEditor?.destroy?.(); } catch { /* ignore */ }
   };
 
   // Register cleanup for returning to global launchpad
