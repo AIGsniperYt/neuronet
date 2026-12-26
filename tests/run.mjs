@@ -23,6 +23,7 @@ import { run as runTopics } from "./topics.mjs";
 import { run as runQuestions } from "./questions.mjs";
 import { run as runAttempts } from "./attempts.mjs";
 import { run as runCustomTests } from "./customTests.mjs";
+import { run as runAttemptStats } from "./attemptStats.mjs";
 
 async function main() {
   console.log("==================================================");
@@ -54,7 +55,8 @@ async function main() {
     { name: "topics", fn: runTopics },
     { name: "questions", fn: runQuestions },
     { name: "attempts", fn: runAttempts },
-    { name: "customTests", fn: runCustomTests }
+    { name: "customTests", fn: runCustomTests },
+    { name: "attemptStats", fn: runAttemptStats }
   ];
 
   for (const suite of suites) {

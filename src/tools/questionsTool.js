@@ -23,6 +23,7 @@ import {
 } from "./attemptsModel.js";
 import { normalizeTopicIds, resolveLinkedTopics, MAX_LINKED_TOPIC_IDS } from "./topicsModel.js";
 import { buildCustomTestCandidates, buildCustomTestSelection, summarizeCustomTestSelection } from "./customTestModel.js";
+import { computeQuestionAttemptStats, computeBankAttemptStats, formatDurationMs, formatPct, formatAttemptShortDate } from "./attemptStatsModel.js";
 
 const NEW_PAPER_VALUE = "__new_paper__";
 
@@ -69,7 +70,8 @@ export async function initQuestionsTool(deps, context = {}) {
     saveBtn: $("questionSaveBtn"), logPastBtn: $("questionLogPastBtn"), startColdBtn: $("questionStartColdBtn"),
     cancelEditBtn: $("questionCancelEditBtn"), editHint: $("questionEditHint"), status: $("questionStatus"),
     search: $("questionsSearch"), topicFilter: $("questionsTopicFilter"), paperFilter: $("questionsPaperFilter"),
-    exposureFilter: $("questionsExposureFilter"), showArchived: $("questionsShowArchived"), list: $("questionsList")
+    exposureFilter: $("questionsExposureFilter"), showArchived: $("questionsShowArchived"), list: $("questionsList"),
+    statsCard: $("questionsStatsCard"), statsBody: $("questionsStatsBody")
   };
   if (!el.form || !el.list) return;
 
@@ -581,6 +583,31 @@ export async function initQuestionsTool(deps, context = {}) {
     </div>`;
   }
 
+  function renderQuestionStatsStrip(question) {
+    const stats = computeQuestionAttemptStats(question, state.attempts);
+    if (!stats.totalAttempts) return "";
+    const parts = [];
+    parts.push(`${stats.totalAttempts} attempt${stats.totalAttempts === 1 ? "" : "s"}`);
+    if (stats.latestMarked) {
+      parts.push(`Latest ${stats.latestMarked.awardedMarks}/${stats.latestMarked.availableMarks} (${formatPct(stats.latestMarked.pct)}%)`);
+    } else {
+      parts.push("Latest unmarked");
+    }
+    if (stats.bestMarked && (stats.markedCount > 1 || (stats.latestMarked && stats.bestMarked.attemptId !== stats.latestMarked.attemptId))) {
+      parts.push(`Best ${stats.bestMarked.awardedMarks}/${stats.bestMarked.availableMarks} (${formatPct(stats.bestMarked.pct)}%)`);
+    } else if (stats.bestMarked && stats.markedCount === 1 && stats.latestMarked && stats.bestMarked.attemptId === stats.latestMarked.attemptId) {
+      // same as latest and only one marked attempt - skip duplicate
+    }
+    if (stats.averagePct != null && stats.markedCount > 1) {
+      parts.push(`Avg ${formatPct(stats.averagePct)}%`);
+    }
+    const dur = formatDurationMs(stats.averageDurationMs);
+    if (dur) parts.push(`Avg time ${dur}`);
+    const last = formatAttemptShortDate(stats.lastAttemptedAt);
+    if (last) parts.push(`Last ${last}`);
+    return `<div class="q-stats-strip" aria-label="Question practice stats">${parts.map((p) => `<span class="q-stat">${esc(p)}</span>`).join("")}</div>`;
+  }
+
   function renderQuestionPartsReference(question) {
     const parts = Array.isArray(question.parts) ? question.parts : [];
     if (!parts.length) return "";
@@ -661,6 +688,7 @@ export async function initQuestionsTool(deps, context = {}) {
         <div class="q-row-main">
           <div class="q-row-title q-rendered" data-md-render="question-text"></div>
           <div class="q-row-meta">${metaBits.join("")}${chips}</div>
+          ${renderQuestionStatsStrip(question)}
         </div>
         <div class="q-row-actions">
           <button type="button" class="q-btn-ghost" data-action="attempt-question">Attempt</button>
@@ -721,6 +749,80 @@ export async function initQuestionsTool(deps, context = {}) {
         });
       }
     }
+  }
+
+  function renderBankStats() {
+    if (!el.statsCard || !el.statsBody) return;
+    const bank = computeBankAttemptStats({
+      questions: state.questions,
+      attempts: state.attempts,
+      topics: state.topics,
+      subjects: state.subjects,
+      papers: state.papers
+    });
+    if (!bank.hasAnyAttempts) {
+      el.statsCard.hidden = true;
+      el.statsBody.innerHTML = "";
+      return;
+    }
+    el.statsCard.hidden = false;
+    const o = bank.overall;
+    const chips = [];
+    chips.push({ value: `${o.questionsAttempted} / ${o.questionsTotal}`, label: "Questions attempted" });
+    const attemptsLabel = `${o.markedCount} marked · ${o.unmarkedCount} unmarked`;
+    chips.push({ value: String(o.attemptsCount), label: `Attempts (${attemptsLabel})` });
+    if (o.marksAvailable > 0) {
+      const acc = formatPct(o.accuracyPct);
+      chips.push({ value: `${acc}%`, label: `Accuracy (${o.marksEarned}/${o.marksAvailable} marks)` });
+    } else {
+      chips.push({ value: "Unmarked", label: "Accuracy" });
+    }
+    const dur = formatDurationMs(o.averageDurationMs);
+    if (dur) chips.push({ value: dur, label: "Avg answer time" });
+    const last = formatAttemptShortDate(o.lastAttemptedAt);
+    if (last) chips.push({ value: last, label: "Last attempt" });
+
+    const chipHtml = `<div class="q-stats-chips">${chips.map((c) => `
+      <div class="q-stat-chip">
+        <span class="q-stat-chip-value">${esc(c.value)}</span>
+        <span class="q-stat-chip-label">${esc(c.label)}</span>
+      </div>`).join("")}</div>`;
+
+    const renderRows = (rows) => {
+      if (!rows.length) return `<p class="q-muted" style="margin:8px 0 0;">No data.</p>`;
+      return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;"><table class="q-stats-table">
+        <thead><tr><th>Group</th><th>Attempted</th><th>Attempts</th><th>Accuracy</th><th>Avg time</th></tr></thead>
+        <tbody>${rows.map((r) => {
+          const attempted = `${r.questionsAttempted}/${r.questionsTotal}`;
+          const attempts = `${r.attemptsCount} (${r.markedCount} marked)`;
+          const acc = (r.marksAvailable > 0) ? `${formatPct(r.accuracyPct)}% (${r.marksEarned}/${r.marksAvailable})` : (r.attemptsCount ? "Unmarked" : "—");
+          const avg = formatDurationMs(r.averageDurationMs) || "—";
+          return `<tr>
+            <td>${esc(r.label)}</td>
+            <td class="q-muted-cell">${esc(attempted)}</td>
+            <td class="q-muted-cell">${esc(attempts)}</td>
+            <td>${esc(acc)}</td>
+            <td class="q-muted-cell">${esc(avg)}</td>
+          </tr>`;
+        }).join("")}</tbody>
+      </table></div>`;
+    };
+
+    const breakdownHtml = `
+      <details class="q-stats-breakdown">
+        <summary>Breakdown by paper, topic, subject</summary>
+        <div style="margin-top:8px;">
+          <div class="q-muted" style="margin-bottom:4px;font-weight:600;">By paper</div>
+          ${renderRows(bank.byPaper)}
+          <div class="q-muted" style="margin:10px 0 4px;font-weight:600;">By topic</div>
+          ${renderRows(bank.byTopic)}
+          <div class="q-muted" style="margin:10px 0 4px;font-weight:600;">By subject</div>
+          ${renderRows(bank.bySubject)}
+          <p class="q-stats-note">Questions with multiple topics or subjects appear in each matching group, so breakdown totals can overlap.</p>
+        </div>
+      </details>`;
+
+    el.statsBody.innerHTML = chipHtml + breakdownHtml;
   }
 
   function renderPaperGroups(filtered) {
@@ -798,6 +900,7 @@ export async function initQuestionsTool(deps, context = {}) {
       papersById,
       topicsById
     });
+    renderBankStats();
     renderPaperGroups(filtered);
     mountRenderedMarkdown();
     mountActiveAttemptPanel();
