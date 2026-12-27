@@ -1,0 +1,121 @@
+import {
+  ERROR_LOG_CATEGORIES,
+  normalizeErrorLogEntry,
+  validateErrorLogEntry,
+  sortErrorLogEntries,
+  isManualErrorLogEntry,
+  errorLogNeedsManualNoteWarning,
+  errorLogSourceLabel,
+  resolveErrorLogSubjectLabel,
+  resolveErrorLogTopicLabels,
+  errorLogEntryMatchesFilters,
+  occurredAtDateKey
+} from "../src/tools/errorLogModel.js";
+
+let passed = 0;
+let failed = 0;
+const check = (name, cond, extra = "") => {
+  if (cond) { passed += 1; console.log(`ok   ${name}`); }
+  else { failed += 1; console.log(`FAIL ${name} ${extra}`); }
+};
+const eq = (name, a, b) => check(name, JSON.stringify(a) === JSON.stringify(b), `\n      got ${JSON.stringify(a)} want ${JSON.stringify(b)}`);
+
+export async function run() {
+  eq("taxonomy fixed order/codes", ERROR_LOG_CATEGORIES.map((c) => c.code), ["K","C","M","A","P","Q","T"]);
+  eq("taxonomy labels", ERROR_LOG_CATEGORIES.map((c) => c.label), [
+    "Knowledge gap",
+    "Misunderstood concept",
+    "Calculation, units or conversions",
+    "Could not apply knowledge",
+    "Practical/data interpretation",
+    "Misread question",
+    "Imprecise terminology"
+  ]);
+
+  // category-only save works
+  const min = validateErrorLogEntry({ category: "K" }, { now: 1000 });
+  check("category-only validates", min.ok === true);
+  check("category-only has defaults", min.value.category === "K" && min.value.explanation === "" && min.value.notes === "" && min.value.source === null && min.value.subjectId === "" && min.value.topicIds.length === 0);
+  check("category-only timestamps defaulted", min.value.createdAt === 1000 && min.value.updatedAt === 1000 && min.value.occurredAt === 1000);
+
+  // validation
+  const bad = validateErrorLogEntry({ category: "" });
+  check("missing category rejected", bad.ok === false && /category/i.test(bad.error));
+  const bad2 = validateErrorLogEntry({ category: "Z" });
+  check("unknown category rejected", bad2.ok === false);
+
+  // normalization preserves fields
+  const full = normalizeErrorLogEntry({
+    id: "err-1",
+    category: "q",
+    explanation: "  misread axis  ",
+    notes: " check units ",
+    subjectId: "sub1",
+    subjectName: " Physics ",
+    topicIds: ["t1", "t1", "t2"],
+    topicLabels: ["Forces", " Forces "],
+    occurredAt: "2026-12-25",
+    createdAt: 100,
+    updatedAt: 200,
+    source: null
+  }, { now: 999 });
+  eq("normalizes category uppercase", full.category, "Q");
+  eq("normalizes text", [full.explanation, full.notes], ["misread axis", "check units"]);
+  eq("normalizes subject snapshot", [full.subjectId, full.subjectName], ["sub1", "Physics"]);
+  eq("normalizes topic ids deduped", full.topicIds, ["t1", "t2"]);
+  eq("keeps topic label snapshots aligned by index", full.topicLabels, ["Forces", "Forces"]);
+  check("occurredAt date key from date string", occurredAtDateKey(full.occurredAt) === "2026-12-25");
+  check("source null preserved", full.source === null);
+
+  // source/manual preservation
+  check("manual when no source", isManualErrorLogEntry({ source: null }) === true);
+  const sourced = { source: { type: "examQuestion", id: "q1", label: "Q1" } };
+  check("not manual when source exists", isManualErrorLogEntry(sourced) === false);
+  eq("source label manual", errorLogSourceLabel({ source: null }), "Manual entry");
+  eq("source label uses label", errorLogSourceLabel(sourced), "Q1");
+  eq("source label unavailable fallback", errorLogSourceLabel({ source: { foo: "bar" } }), "Source unavailable");
+  const preserved = normalizeErrorLogEntry({ category: "K", source: { type: "futureThing", id: "x", label: "Future", extra: 1 } });
+  check("future source object preserved", preserved.source && preserved.source.type === "futureThing" && preserved.source.extra === 1 && preserved.source.label === "Future");
+
+  // manual warning
+  check("warning when manual and no text", errorLogNeedsManualNoteWarning({ source: null, explanation: "", notes: "" }) === true);
+  check("no warning when explanation exists", errorLogNeedsManualNoteWarning({ source: null, explanation: "x", notes: "" }) === false);
+  check("no warning when notes exist", errorLogNeedsManualNoteWarning({ source: null, explanation: "", notes: "x" }) === false);
+  check("no warning when source attached", errorLogNeedsManualNoteWarning({ source: { type: "x" }, explanation: "", notes: "" }) === false);
+
+  // sort newest-first
+  const sorted = sortErrorLogEntries([
+    { id: "a", occurredAt: 100, createdAt: 100 },
+    { id: "b", occurredAt: 200, createdAt: 100 },
+    { id: "c", occurredAt: 200, createdAt: 150 },
+  ]);
+  eq("sort by occurredAt desc then createdAt desc", sorted.map((e) => e.id), ["c","b","a"]);
+
+  // context resolution
+  const subjects = [{ id: "s1", name: "Biology" }];
+  const topics = [{ id: "t1", title: "Cells" }];
+  const entry = { subjectId: "s1", subjectName: "Old bio", topicIds: ["t1", "missing"], topicLabels: ["Old topic"] };
+  eq("subject label resolves live", resolveErrorLogSubjectLabel(entry, subjects), "Biology");
+  eq("topic labels resolve live, dangling without snapshot ignored", resolveErrorLogTopicLabels(entry, topics), ["Cells"]);
+  eq("deleted topic falls back to its snapshot alongside live topics", resolveErrorLogTopicLabels({ topicIds: ["t1", "gone"], topicLabels: ["Cells", "Deleted topic"] }, topics), ["Cells", "Deleted topic"]);
+  eq("subject fallback to snapshot", resolveErrorLogSubjectLabel({ subjectId: "gone", subjectName: "Snapshot" }, subjects), "Snapshot");
+  eq("topic fallback to snapshots when no live", resolveErrorLogTopicLabels({ topicIds: ["missing"], topicLabels: ["Snap A"] }, topics), ["Snap A"]);
+
+  // filters
+  const entries = [
+    { id: "e1", category: "K", subjectId: "s1", topicIds: ["t1"], source: null },
+    { id: "e2", category: "M", subjectId: "", topicIds: [], source: { type: "examQuestion", id: "q1" } },
+    { id: "e3", category: "", subjectId: "", topicIds: [], source: null }
+  ];
+  check("filter by subject", errorLogEntryMatchesFilters(entries[0], { subjectId: "s1" }, { subjects, topics }) === true);
+  check("filter by subject none", errorLogEntryMatchesFilters(entries[1], { subjectId: "__none__" }, { subjects, topics }) === true);
+  check("filter by topic", errorLogEntryMatchesFilters(entries[0], { topicId: "t1" }, { subjects, topics }) === true);
+  check("filter by category", errorLogEntryMatchesFilters(entries[1], { category: "M" }, { subjects, topics }) === true);
+  check("filter manual", errorLogEntryMatchesFilters(entries[0], { source: "manual" }, { subjects, topics }) === true);
+  check("filter sourced", errorLogEntryMatchesFilters(entries[1], { source: "sourced" }, { subjects, topics }) === true);
+  check("filter uncategorised", errorLogEntryMatchesFilters(entries[2], { uncategorisedOnly: true }, { subjects, topics }) === true);
+  check("filter unassigned", errorLogEntryMatchesFilters(entries[1], { unassignedOnly: true }, { subjects, topics }) === true);
+  check("unassigned excludes assigned", errorLogEntryMatchesFilters(entries[0], { unassignedOnly: true }, { subjects, topics }) === false);
+
+  return { passed, failed };
+}

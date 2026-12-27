@@ -1,4 +1,4 @@
-import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, addTopic, addTopics, getAllTopics, deleteTopic, clearTopics, addExamQuestion, addExamQuestions, getAllExamQuestions, deleteExamQuestion, clearExamQuestions, addExamPaper, addExamPapers, getAllExamPapers, deleteExamPaper, clearExamPapers, addExamAttempt, addExamAttempts, getAllExamAttempts, deleteExamAttempt, clearExamAttempts, clearExamData } from "./db.js";
+import { initDB, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, addTopic, addTopics, getAllTopics, deleteTopic, clearTopics, addExamQuestion, addExamQuestions, getAllExamQuestions, deleteExamQuestion, clearExamQuestions, addExamPaper, addExamPapers, getAllExamPapers, deleteExamPaper, clearExamPapers, addExamAttempt, addExamAttempts, getAllExamAttempts, deleteExamAttempt, clearExamAttempts, clearExamData, addErrorLogEntry, addErrorLogEntries, getAllErrorLogEntries, deleteErrorLogEntry, clearErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice } from "./sync.js";
 import { prepareGoogleAuth, startGoogleLogin as startGoogleOAuthLogin, getAuthToken, clearAuthToken, authHeaders, getOrCreateDeviceId, AUTH_TOKEN_KEY, rememberVerifiedAuthSession, getVerifiedAuthSession, assertAuthSessionCurrent } from "./auth.js";
 import { getDataInsights, getActivitySummarySince } from "./dataInsights.js";
@@ -15,6 +15,7 @@ import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initTopicsTool } from "./tools/topicsTool.js";
 import { initQuestionsTool } from "./tools/questionsTool.js";
+import { initErrorLogTool } from "./tools/errorLogTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
 import { initTimerDock } from "./timerDock.js";
 import { createTimerStore } from "./timerEngine.js";
@@ -343,6 +344,20 @@ const tools = {
       escapeHtml
     }, context)
   },
+  errorLog: {
+    name: "Error Log",
+    file: "error-log.html",
+    init: (context) => initErrorLogTool({
+      addErrorLogEntry,
+      addErrorLogEntries,
+      getAllErrorLogEntries,
+      deleteErrorLogEntry,
+      getSubjects,
+      getAllTopics,
+      dialog,
+      escapeHtml
+    }, context)
+  },
   timer: {
     name: "Timer",
     file: "timer.html",
@@ -382,6 +397,7 @@ const toolDefinitions = {
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
   topics: { name: "Topics", file: "topics.html", icon: "fa-solid fa-layer-group", desc: "Broad areas by subject, with a calm record of when you revised them" },
   questions: { name: "Exam Questions", file: "questions.html", icon: "fa-solid fa-file-circle-question", desc: "Build a local question bank by paper and topic, with mark schemes and unseen/seen-before tracking" },
+  errorLog: { name: "Error Log", file: "error-log.html", icon: "fa-solid fa-triangle-exclamation", desc: "Log mistakes by category so you can learn from them" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
   observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }
@@ -784,7 +800,8 @@ async function loadTool(toolName, context = {}) {
     timer: window.__neuronetTimerCleanup,
     journal: window.__neuronetJournalCleanup,
     observatory: window.__neuronetObservatoryCleanup,
-    questions: window.__neuronetQuestionsCleanup
+    questions: window.__neuronetQuestionsCleanup,
+    errorLog: window.__neuronetErrorLogCleanup
   }[currentToolName];
   if (typeof previousCleanup === "function") {
     previousCleanup();
@@ -1391,7 +1408,7 @@ async function fetchDemoPayload() {
 }
 
 async function exportDatabaseJson() {
-  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, topics, examQuestions, examPapers, examAttempts] = await Promise.all([
+  const [nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments, journals, topics, examQuestions, examPapers, examAttempts, errorLogEntries] = await Promise.all([
     getAllNodes(),
     getAllQuotes(),
     getAllCues(),
@@ -1405,7 +1422,8 @@ async function exportDatabaseJson() {
     getAllTopics(),
     getAllExamQuestions(),
     getAllExamPapers(),
-    getAllExamAttempts()
+    getAllExamAttempts(),
+    getAllErrorLogEntries()
   ]);
   const payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -1428,7 +1446,9 @@ async function exportDatabaseJson() {
     // Local-only exam question bank. Not cloud-synced.
     examQuestions,
     examPapers,
-    examAttempts
+    examAttempts,
+    // Local-only error log. Not cloud-synced.
+    errorLogEntries
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1507,6 +1527,7 @@ async function importPayload(payload) {
   const examQuestions = dataset.examQuestions || [];
   const examPapers = dataset.examPapers || [];
   const examAttempts = dataset.examAttempts || [];
+  const errorLogEntries = dataset.errorLogEntries || [];
 
   await clearNodes();
   await clearQuotes();
@@ -1520,6 +1541,7 @@ async function importPayload(payload) {
   await clearJournals();
   await clearTopics();
   await clearExamData();
+  await clearErrorLogEntries();
   await addNodes(nodes);
   await addQuotes(quotes);
   await addCues(cues);
@@ -1535,6 +1557,7 @@ async function importPayload(payload) {
   await addExamPapers(examPapers);
   await addExamQuestions(examQuestions);
   await addExamAttempts(examAttempts);
+  await addErrorLogEntries(errorLogEntries);
   // Rebuild the derived tag index from the final imported records. This also
   // removes stale tags from the DB the import replaced.
   const [finalNodes, finalQuotes, finalCards] = await Promise.all([
@@ -1679,6 +1702,7 @@ async function wipeDatabase() {
   await clearCommitments();
   await clearTopics();
   await clearExamData();
+  await clearErrorLogEntries();
   // STUB: journals live in IndexedDB now; the PC/file-system migration will
   // need its own wipe path. Clearing them here keeps "delete all data" honest.
   await clearJournals();

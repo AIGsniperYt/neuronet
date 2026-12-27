@@ -1,0 +1,164 @@
+<div id="errorLogTool">
+  <style>
+    #errorLogTool { width:100%; height:100%; display:flex; flex-direction:column; overflow:hidden; color:var(--text-main); font-family:var(--font-ui,"Source Sans 3",Inter,system-ui,-apple-system,"Segoe UI",sans-serif); }
+    #errorLogTool [hidden] { display:none !important; }
+    #errorLogHeader { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:16px; background:var(--glass-surface); backdrop-filter:blur(var(--glass-blur)); border-bottom:1px solid var(--glass-border); }
+    #errorLogHeader h1 { margin:0; color:var(--accent); font-size:1.5rem; font-weight:600; }
+    #errorLogSubtitle { margin:4px 0 0; color:var(--text-muted); font-size:var(--text-base,0.92rem); }
+    .el-head-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .el-meta { color:var(--text-muted); font-size:var(--text-sm,0.87rem); white-space:nowrap; }
+    .el-btn-ghost,.el-btn-primary { font:inherit; font-size:var(--text-base,0.92rem); border-radius:999px; cursor:pointer; transition:border-color .16s ease,background .16s ease,color .16s ease; }
+    .el-btn-ghost { display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border:1px solid rgba(var(--overlay-rgb),.12); background:rgba(var(--overlay-rgb),.04); color:var(--text-main); }
+    .el-btn-ghost:hover:not(:disabled) { border-color:rgba(var(--accent-rgb),.45); background:rgba(var(--accent-rgb),.08); color:var(--accent); }
+    .el-btn-primary { display:inline-flex; align-items:center; gap:7px; padding:8px 16px; border:1px solid rgba(var(--accent-rgb),.55); background:rgba(var(--accent-rgb),.14); color:var(--accent); font-weight:600; }
+    .el-btn-primary:hover { background:rgba(var(--accent-rgb),.22); }
+    .el-btn-danger { color:#f0a0a0; }
+    .el-btn-danger:hover:not(:disabled) { border-color:rgba(255,120,120,.4); background:rgba(255,120,120,.08); color:#ffb3b3; }
+    #errorLogContent { flex:1; min-height:0; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
+    #errorLogContent > * { width:100%; max-width:1100px; margin-inline:auto; }
+    .el-layout { display:grid; grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr); gap:12px; align-items:start; }
+    .el-card { padding:14px; border:1px solid var(--glass-border); border-radius:16px; background:linear-gradient(135deg,var(--panel-strong),var(--panel-bg)); min-width:0; }
+    .el-card-title { margin:0 0 10px; font-size:1rem; color:var(--text-main); font-weight:600; }
+    .el-field { display:flex; flex-direction:column; gap:5px; min-width:0; }
+    .el-label { font-size:var(--text-sm,0.87rem); color:var(--text-muted); }
+    .el-label-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .el-hint { font-size:var(--text-xs,0.78rem); color:var(--text-muted); }
+    .el-input,.el-select,.el-textarea { width:100%; min-width:0; box-sizing:border-box; padding:9px 11px; border-radius:10px; border:1px solid rgba(var(--overlay-rgb),.14); background:rgba(var(--overlay-rgb),.04); color:var(--text-main); font:inherit; font-size:var(--text-base,0.92rem); }
+    .el-textarea { resize:vertical; min-height:90px; line-height:1.45; }
+    .el-textarea-notes { min-height:72px; }
+    .el-input:focus,.el-select:focus,.el-textarea:focus { outline:2px solid rgba(var(--accent-rgb),.35); outline-offset:1px; border-color:rgba(var(--accent-rgb),.45); }
+    .el-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    .el-form-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    .el-status { min-height:1.2em; margin-top:8px; font-size:var(--text-sm,0.87rem); color:var(--text-muted); }
+    .el-status.error { color:#ff9d9d; } .el-status.success { color:#9de3b3; }
+    .el-muted { color:var(--text-muted); font-size:var(--text-sm,0.87rem); }
+    .el-divider { height:1px; background:rgba(var(--overlay-rgb),.08); margin:10px 0; }
+    .el-source-row { margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(var(--overlay-rgb),.1); background:rgba(var(--overlay-rgb),.03); }
+    .el-source-label { font-size:var(--text-sm,0.87rem); color:var(--text-muted); }
+    .el-source-value { color:var(--text-main); font-weight:500; }
+    .el-manual-warning { margin-top:8px; font-size:var(--text-sm,0.87rem); color:#ff8a8a; text-decoration:underline; text-underline-offset:2px; }
+    .el-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+    .el-toolbar .el-select, .el-toolbar .el-input { width:auto; min-width:140px; flex:1 1 140px; }
+    .el-toggle { display:inline-flex; align-items:center; gap:8px; font-size:var(--text-sm,0.87rem); color:var(--text-muted); padding:8px 4px; }
+    .el-toggle input { accent-color:var(--accent); }
+    .el-list { display:flex; flex-direction:column; gap:10px; }
+    .el-row { padding:12px; border:1px solid rgba(var(--overlay-rgb),.1); border-radius:14px; background:rgba(var(--overlay-rgb),.03); cursor:pointer; }
+    .el-row:hover { border-color:rgba(var(--accent-rgb),.28); background:rgba(var(--accent-rgb),.04); }
+    .el-row.selected { border-color:rgba(var(--accent-rgb),.45); background:rgba(var(--accent-rgb),.06); }
+    .el-row-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .el-row-main { min-width:0; flex:1 1 220px; }
+    .el-row-title { margin:0; font-size:0.96rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; color:var(--text-main); }
+    .el-row-meta { display:flex; flex-wrap:wrap; gap:6px 10px; margin-top:8px; align-items:center; }
+    .el-badge { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; font-size:var(--text-xs,0.78rem); border:1px solid rgba(var(--overlay-rgb),.12); color:var(--text-muted); background:rgba(var(--overlay-rgb),.03); }
+    .el-badge-cat { color:var(--accent); border-color:rgba(var(--accent-rgb),.28); background:rgba(var(--accent-rgb),.08); font-weight:600; }
+    .el-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:var(--text-xs,0.78rem); color:var(--text-muted); border:1px solid rgba(var(--overlay-rgb),.1); background:rgba(var(--overlay-rgb),.03); }
+    .el-empty { padding:18px; border:1px dashed rgba(var(--overlay-rgb),.16); border-radius:14px; color:var(--text-muted); text-align:center; }
+    .el-topic-list { display:flex; flex-wrap:wrap; gap:8px 10px; padding:8px 0; }
+    .el-topic-pick { position:relative; display:inline-flex; align-items:center; cursor:pointer; user-select:none; }
+    .el-topic-pick input { position:absolute; opacity:0; width:1px; height:1px; margin:0; padding:0; border:0; }
+    .el-topic-pick span { display:inline-flex; align-items:center; padding:6px 12px; border-radius:999px; font-size:var(--text-sm,0.87rem); color:var(--text-muted); border:1px solid rgba(var(--overlay-rgb),.12); background:rgba(var(--overlay-rgb),.03); transition:border-color .15s ease, background .15s ease, color .15s ease; }
+    .el-topic-pick:hover span { border-color:rgba(var(--accent-rgb),.35); color:var(--text-main); }
+    .el-topic-pick input:checked + span { color:var(--accent); border-color:rgba(var(--accent-rgb),.45); background:rgba(var(--accent-rgb),.12); }
+    .el-topic-pick-missing span { border-style:dashed; opacity:.78; }
+    .el-topic-pick input:focus-visible + span { outline:2px solid rgba(var(--accent-rgb),.35); outline-offset:2px; }
+    @media (max-width: 980px) {
+      .el-layout { grid-template-columns:1fr; }
+    }
+  </style>
+
+  <div id="errorLogHeader">
+    <div>
+      <h1>Error Log</h1>
+      <p id="errorLogSubtitle">Record specific mistakes so you can understand them and improve.</p>
+    </div>
+    <div class="el-head-actions">
+      <span id="errorLogMeta" class="el-meta">0 entries</span>
+      <button type="button" id="errorLogNewBtn" class="el-btn-primary">New entry</button>
+    </div>
+  </div>
+
+  <div id="errorLogContent">
+    <div class="el-layout">
+      <section class="el-card" aria-labelledby="errorLogEditorTitle">
+        <h2 id="errorLogEditorTitle" class="el-card-title">New entry</h2>
+        <form id="errorLogForm" autocomplete="off">
+          <div class="el-form-grid">
+            <label class="el-field">
+              <span class="el-label">Date</span>
+              <input id="errorLogDate" class="el-input" type="date">
+            </label>
+            <label class="el-field">
+              <span class="el-label">Category <span class="el-hint">(required)</span></span>
+              <select id="errorLogCategory" class="el-select">
+                <option value="">Select category...</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="el-field" style="margin-top:10px;">
+            <div class="el-label-row">
+              <span class="el-label">What went wrong? <span class="el-hint">(optional)</span></span>
+            </div>
+            <textarea id="errorLogExplanation" class="el-textarea" maxlength="4000" placeholder="e.g. I used the wrong formula for area"></textarea>
+          </div>
+
+          <div class="el-field" style="margin-top:10px;">
+            <div class="el-label-row">
+              <span class="el-label">Notes / correction <span class="el-hint">(optional)</span></span>
+            </div>
+            <textarea id="errorLogNotes" class="el-textarea el-textarea-notes" maxlength="4000" placeholder="What you learned, or the correct method"></textarea>
+          </div>
+
+          <div class="el-source-row">
+            <div class="el-source-label">Source: <span id="errorLogSourceValue" class="el-source-value">Manual entry</span></div>
+            <div id="errorLogManualWarning" class="el-manual-warning" hidden>You have not selected a source or written a note. It's strongly recommended to write what you got wrong — without a source or note you may forget the mistake.</div>
+          </div>
+
+          <div class="el-divider"></div>
+
+          <div class="el-form-grid">
+            <label class="el-field">
+              <span class="el-label">Subject <span class="el-hint">(optional)</span></span>
+              <select id="errorLogSubject" class="el-select">
+                <option value="">No subject</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="el-field" style="margin-top:10px;">
+            <span class="el-label">Topics <span class="el-hint">(optional)</span></span>
+            <div id="errorLogTopicList" class="el-topic-list"></div>
+            <div id="errorLogTopicEmpty" class="el-muted">No topics yet. You can save without topics.</div>
+          </div>
+
+          <div class="el-form-actions">
+            <button type="submit" id="errorLogSaveBtn" class="el-btn-primary">Save entry</button>
+            <button type="button" id="errorLogCancelEditBtn" class="el-btn-ghost" hidden>Cancel edit</button>
+            <span id="errorLogEditHint" class="el-muted"></span>
+          </div>
+          <div id="errorLogStatus" class="el-status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="el-card" aria-labelledby="errorLogListTitle">
+        <h2 id="errorLogListTitle" class="el-card-title">Entries</h2>
+        <div class="el-toolbar">
+          <select id="errorLogFilterSubject" class="el-select"><option value="">All subjects</option><option value="__none__">No subject</option></select>
+          <select id="errorLogFilterTopic" class="el-select"><option value="">All topics</option><option value="__none__">No topic</option></select>
+          <select id="errorLogFilterCategory" class="el-select"><option value="">All categories</option></select>
+          <select id="errorLogFilterSource" class="el-select">
+            <option value="all">All sources</option>
+            <option value="manual">Manual entries</option>
+            <option value="sourced">Has source</option>
+          </select>
+        </div>
+        <div class="el-toolbar" style="margin-top:-2px;">
+          <label class="el-toggle"><input type="checkbox" id="errorLogFilterUncategorised"> <span>Uncategorised</span></label>
+          <label class="el-toggle"><input type="checkbox" id="errorLogFilterUnassigned"> <span>Unassigned</span></label>
+          <button type="button" id="errorLogClearFiltersBtn" class="el-btn-ghost">Clear filters</button>
+        </div>
+        <div id="errorLogList" class="el-list"></div>
+      </section>
+    </div>
+  </div>
+</div>

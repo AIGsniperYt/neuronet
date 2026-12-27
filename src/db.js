@@ -2,11 +2,12 @@ import { createSubjectRecord, parseSubjectName, subjectKey, subjectKeyMatches, c
 import { normalizeTopic, normalizeTopicIds, sortTopics } from "./tools/topicsModel.js";
 import { normalizeExamQuestion, normalizeExamPaper, sortExamQuestions, sortExamPapers } from "./tools/questionsModel.js";
 import { normalizeExamAttempt, validateExamAttempt, sortExamAttempts } from "./tools/attemptsModel.js";
+import { normalizeErrorLogEntry, validateErrorLogEntry, sortErrorLogEntries } from "./tools/errorLogModel.js";
 
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 26;
+export const DB_VERSION = 27;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
@@ -659,6 +660,14 @@ export function initDB(nameOverride = null) {
         attemptStore.createIndex("questionId", "questionId", { unique: false });
         attemptStore.createIndex("attemptedAt", "attemptedAt", { unique: false });
         attemptStore.createIndex("createdAt", "createdAt", { unique: false });
+      }
+      // Error log entries (local-only: no sync/outbox/Worker).
+      if (!db.objectStoreNames.contains("errorLogEntries")) {
+        const errorLogStore = db.createObjectStore("errorLogEntries", { keyPath: "id" });
+        errorLogStore.createIndex("occurredAt", "occurredAt", { unique: false });
+        errorLogStore.createIndex("createdAt", "createdAt", { unique: false });
+        errorLogStore.createIndex("category", "category", { unique: false });
+        errorLogStore.createIndex("subjectId", "subjectId", { unique: false });
       }
       if (!db.objectStoreNames.contains("activityEvents")) {
         const activityStore = db.createObjectStore("activityEvents", { keyPath: "id" });
@@ -4138,6 +4147,118 @@ export function clearExamAttempts() {
     tx.objectStore("examAttempts").clear();
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "examAttempts" });
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// ========== ERROR LOG (local-only) ==========
+
+function errorLogStoreExists() {
+  return db && db.objectStoreNames.contains("errorLogEntries");
+}
+
+export function addErrorLogEntry(entry, options = {}) {
+  return new Promise((resolve, reject) => {
+    const validated = validateErrorLogEntry(entry || {}, options);
+    if (!validated.ok) {
+      reject(new Error(validated.error));
+      return;
+    }
+    const record = validated.value;
+    if (!db || !errorLogStoreExists()) {
+      reject(new Error("Error log store not available"));
+      return;
+    }
+    const tx = db.transaction("errorLogEntries", "readwrite");
+    tx.objectStore("errorLogEntries").put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "upsert-errorLogEntry", ids: [record.id] });
+      resolve(record);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function addErrorLogEntries(entries, options = {}) {
+  return new Promise((resolve, reject) => {
+    if (!db || !errorLogStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const list = Array.isArray(entries) ? entries : [];
+    const records = [];
+    for (const item of list) {
+      const validated = validateErrorLogEntry(item || {}, options);
+      if (!validated.ok) {
+        reject(new Error(validated.error));
+        return;
+      }
+      records.push(validated.value);
+    }
+    if (records.length === 0) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("errorLogEntries", "readwrite");
+    const store = tx.objectStore("errorLogEntries");
+    for (const record of records) store.put(record);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "bulk-upsert-errorLogEntry", ids: records.map((record) => record.id) });
+      resolve(records);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function getAllErrorLogEntries() {
+  return new Promise((resolve, reject) => {
+    if (!db || !errorLogStoreExists()) {
+      resolve([]);
+      return;
+    }
+    const tx = db.transaction("errorLogEntries", "readonly");
+    const req = tx.objectStore("errorLogEntries").getAll();
+    req.onsuccess = () => {
+      const entries = (req.result || []).map((record) => normalizeErrorLogEntry(record || {})).filter(Boolean);
+      resolve(sortErrorLogEntries(entries));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export function deleteErrorLogEntry(id) {
+  return new Promise((resolve, reject) => {
+    if (!db || !errorLogStoreExists()) {
+      resolve(id);
+      return;
+    }
+    const tx = db.transaction("errorLogEntries", "readwrite");
+    tx.objectStore("errorLogEntries").delete(id);
+    tx.oncomplete = () => {
+      emitDBChange({ type: "delete-errorLogEntry", ids: [id] });
+      resolve(id);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function clearErrorLogEntries() {
+  return new Promise((resolve, reject) => {
+    if (!db || !errorLogStoreExists()) {
+      resolve();
+      return;
+    }
+    const tx = db.transaction("errorLogEntries", "readwrite");
+    tx.objectStore("errorLogEntries").clear();
+    tx.oncomplete = () => {
+      emitDBChange({ type: "clear", store: "errorLogEntries" });
       resolve();
     };
     tx.onerror = () => reject(tx.error);
