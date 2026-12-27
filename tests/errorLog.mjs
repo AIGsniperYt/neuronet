@@ -162,5 +162,25 @@ export async function run() {
   const normalizedMem = normalizeErrorLogEntry({ category: "A", source: { type: "memoryCard", cardId: "card-1", deckId: "deck-1", label: "Memory card" } });
   check("memory source preserved by normalize", normalizedMem.source && normalizedMem.source.type === "memoryCard" && normalizedMem.source.cardId === "card-1");
 
+  const memReviewedEntry = {
+    category: "K",
+    source: {
+      type: "memoryCard",
+      cardId: "card-1",
+      deckId: "deck-1",
+      label: "Memory card",
+      reviewedAt: 1700000000123,
+      reviewGrade: "didnt_know"
+    }
+  };
+  const memReviewed = getErrorLogMemoryCardSource(memReviewedEntry);
+  check("memory source preserves review timestamp and native grade", memReviewed && memReviewed.reviewedAt === 1700000000123 && memReviewed.reviewGrade === "didnt_know");
+  const memGradeCase = getErrorLogMemoryCardSource({ source: { type: "memoryCard", cardId: "card-1", reviewGrade: " Kinda " } });
+  check("memory source normalizes native grade", memGradeCase && memGradeCase.reviewGrade === "kinda");
+  const memInvalidReview = getErrorLogMemoryCardSource({ source: { type: "memoryCard", cardId: "card-1", reviewedAt: "not-a-time", reviewGrade: "perfect" } });
+  check("memory source ignores invalid review context", memInvalidReview && memInvalidReview.reviewedAt === null && memInvalidReview.reviewGrade === null);
+  const normalizedMemReviewed = normalizeErrorLogEntry(memReviewedEntry);
+  check("memory source review context preserved by normalize", normalizedMemReviewed.source && normalizedMemReviewed.source.reviewedAt === 1700000000123 && normalizedMemReviewed.source.reviewGrade === "didnt_know");
+
   return { passed, failed };
 }

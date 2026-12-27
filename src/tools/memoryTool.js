@@ -130,7 +130,7 @@ export async function initMemoryTool(deps, context = {}) {
     isFlipped: false,
     showAnalysis: false,
     editMode: false,
-    pendingErrorLog: null, // { cardKey, cardId, deckId, categories:Set<string> }
+    pendingErrorLog: null, // { cardKey, cardId, deckId, categories:Set<string>, reviewedAt:number|null, reviewGrade:string|null }
     pendingErrorLogSaving: false,
     memoryMistakeBarExpanded: false,
     session: {
@@ -1507,10 +1507,23 @@ export async function initMemoryTool(deps, context = {}) {
 
     currentCard.review.graded = true;
     currentCard.review.grade = grade;
+    currentCard.review.reviewedAt = nowMs;
     currentCard.review.responseTimeMs = responseTimeMs;
     currentCard.memoryState = updatedMemoryState;
     if (isBlurt) currentCard.targetRecord = updatedRecord;
     else currentCard.record = updatedRecord;
+    if (state.pendingErrorLog) {
+      const pendingCtx = getCurrentMemoryMistakeContext(currentCard);
+      if (pendingCtx && state.pendingErrorLog.cardKey === pendingCtx.cardKey) {
+        state.pendingErrorLog = {
+          ...state.pendingErrorLog,
+          cardId: pendingCtx.cardId,
+          deckId: pendingCtx.deckId ?? state.pendingErrorLog.deckId ?? null,
+          reviewedAt: nowMs,
+          reviewGrade: normalizeMemoryReviewGrade(grade)
+        };
+      }
+    }
 
     state.stats.totalStudied++;
     if (grade === "easy") {
@@ -3874,6 +3887,21 @@ export async function initMemoryTool(deps, context = {}) {
     return current.memoryKind === "card" || current.type === "card-learning";
   }
 
+  function normalizeMemoryReviewGrade(value) {
+    const grade = String(value ?? "").trim().toLowerCase();
+    return grade === "easy" || grade === "kinda" || grade === "didnt_know" ? grade : null;
+  }
+
+  function getMemoryCardReviewContext(card) {
+    if (!card?.review?.graded) return { reviewedAt: null, reviewGrade: null };
+    const reviewedAtRaw = Number(card.review.reviewedAt ?? card.memoryState?.lastReview);
+    const reviewedAt = Number.isFinite(reviewedAtRaw) && reviewedAtRaw > 0 ? Math.round(reviewedAtRaw) : null;
+    return {
+      reviewedAt,
+      reviewGrade: normalizeMemoryReviewGrade(card.review.grade ?? card.memoryState?.lastGrade)
+    };
+  }
+
   function getCurrentMemoryMistakeContext(card = null) {
     const current = card || state.flashcards[state.currentIndex] || null;
     if (!isMemoryMistakeEligibleCard(current)) return null;
@@ -3882,7 +3910,8 @@ export async function initMemoryTool(deps, context = {}) {
     return {
       cardKey: getCardQueueKey(current) || `card:${cardId}`,
       cardId,
-      deckId: current.record?.deckId ? String(current.record.deckId) : null
+      deckId: current.record?.deckId ? String(current.record.deckId) : null,
+      ...getMemoryCardReviewContext(current)
     };
   }
 
@@ -4001,10 +4030,28 @@ export async function initMemoryTool(deps, context = {}) {
         : { deckId: pending.deckId || null, subjectId: "", subjectName: "", topicIds: [], topicLabels: [] };
       const cardId = String(cardForContext?.record?.id || cardForContext?.id || pending.cardId || "").trim();
       if (!cardId) return;
+      const pendingReviewedAt = Number(pending.reviewedAt);
+      let reviewedAt = Number.isFinite(pendingReviewedAt) && pendingReviewedAt > 0 ? Math.round(pendingReviewedAt) : null;
+      let reviewGrade = normalizeMemoryReviewGrade(pending.reviewGrade);
+      // Only reuse the live card's review when it is still the same queue item;
+      // a later review of a fetched card must not rewrite this occurrence.
+      if (cardForContext && currentKey && currentKey === pending.cardKey && (!reviewedAt || !reviewGrade)) {
+        const liveReview = getMemoryCardReviewContext(cardForContext);
+        reviewedAt = reviewedAt ?? liveReview.reviewedAt;
+        reviewGrade = reviewGrade ?? liveReview.reviewGrade;
+      }
+      const source = {
+        type: "memoryCard",
+        cardId,
+        deckId: snapshot.deckId || null,
+        label: "Memory card"
+      };
+      if (reviewedAt) source.reviewedAt = reviewedAt;
+      if (reviewGrade) source.reviewGrade = reviewGrade;
       const now = Date.now();
       const entries = categories.map((category) => ({
         type: "errorLogEntry",
-        occurredAt: now,
+        occurredAt: reviewedAt || now,
         category,
         explanation: "",
         notes: "",
@@ -4012,7 +4059,7 @@ export async function initMemoryTool(deps, context = {}) {
         subjectName: snapshot.subjectName || "",
         topicIds: snapshot.topicIds,
         topicLabels: snapshot.topicLabels,
-        source: { type: "memoryCard", cardId, deckId: snapshot.deckId || null, label: "Memory card" }
+        source
       }));
       const saved = await addErrorLogEntries(entries);
       if (!Array.isArray(saved) || saved.length === 0) {

@@ -208,6 +208,8 @@ export function getErrorLogExamAttemptSource(entry) {
   };
 }
 
+const MEMORY_REVIEW_GRADES = new Set(["easy", "kinda", "didnt_know"]);
+
 export function getErrorLogMemoryCardSource(entry) {
   const source = entry?.source;
   if (!source || typeof source !== "object") return null;
@@ -215,11 +217,14 @@ export function getErrorLogMemoryCardSource(entry) {
   const cardId = String(source.cardId || "").trim();
   if (!cardId) return null;
   const deckIdRaw = String(source.deckId ?? "").trim();
+  const gradeRaw = String(source.reviewGrade ?? "").trim().toLowerCase();
   return {
     type: "memoryCard",
     cardId,
     deckId: deckIdRaw || null,
-    label: normalizeLabel(source.label || "Memory card", MAX_ERROR_LOG_LABEL_LENGTH) || "Memory card"
+    label: normalizeLabel(source.label || "Memory card", MAX_ERROR_LOG_LABEL_LENGTH) || "Memory card",
+    reviewedAt: normalizeTimestamp(source.reviewedAt, null),
+    reviewGrade: MEMORY_REVIEW_GRADES.has(gradeRaw) ? gradeRaw : null
   };
 }
 
