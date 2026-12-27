@@ -132,6 +132,7 @@ export async function initMemoryTool(deps, context = {}) {
     editMode: false,
     pendingErrorLog: null, // { cardKey, cardId, deckId, categories:Set<string> }
     pendingErrorLogSaving: false,
+    memoryMistakeBarExpanded: false,
     session: {
       heap: null,
       surprisePool: [],
@@ -341,10 +342,16 @@ export async function initMemoryTool(deps, context = {}) {
     memoryMistakeBar = document.getElementById("memoryMistakeBar");
     memoryMistakePills = document.getElementById("memoryMistakePills");
     if (memoryMistakePills && memoryMistakePills.childElementCount === 0) {
-      memoryMistakePills.innerHTML = ERROR_LOG_CATEGORIES.map((category, index) => {
-        const label = `${category.code} - ${category.label} (${index + 1})`;
+      memoryMistakePills.innerHTML = ERROR_LOG_CATEGORIES.map((category) => {
+        const label = `${category.code} - ${category.label} (${category.code})`;
         return `<button type="button" class="memory-mistake-pill" data-mistake-code="${escapeHtml(category.code)}" aria-pressed="false" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${escapeHtml(category.code)}</button>`;
       }).join("");
+    }
+    const memoryMistakeTaxonomyList = document.getElementById("memoryMistakeTaxonomyList");
+    if (memoryMistakeTaxonomyList && memoryMistakeTaxonomyList.childElementCount === 0) {
+      memoryMistakeTaxonomyList.innerHTML = ERROR_LOG_CATEGORIES.map((category) => (
+        `<li><span class="memory-mistake-taxonomy-key">${escapeHtml(category.code)}</span><span>${escapeHtml(category.label)}</span></li>`
+      )).join("");
     }
     gradeDidntKnowBtn = document.getElementById("gradeDidntKnowBtn");
     gradeKindaBtn = document.getElementById("gradeKindaBtn");
@@ -793,9 +800,17 @@ export async function initMemoryTool(deps, context = {}) {
     if (memoryMistakeBar && !memoryMistakeBar.dataset.bound) {
       memoryMistakeBar.dataset.bound = "1";
       memoryMistakeBar.addEventListener("click", (event) => {
+        const toggle = event.target.closest("#memoryMistakeToggle");
+        if (toggle) {
+          event.preventDefault();
+          state.memoryMistakeBarExpanded = !state.memoryMistakeBarExpanded;
+          syncMemoryMistakeBar();
+          return;
+        }
         const btn = event.target.closest("[data-mistake-code]");
         if (!btn) return;
         event.preventDefault();
+        state.memoryMistakeBarExpanded = true;
         toggleMemoryMistakeCategory(btn.getAttribute("data-mistake-code"));
       });
     }
@@ -1373,13 +1388,30 @@ export async function initMemoryTool(deps, context = {}) {
       }
     }
 
-    // Error Log mistake pills (canonical cards only). Keep Ctrl+1-5 priority shortcut above.
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[1-7]$/.test(e.key)) {
+    // Error Log mistake pills (canonical cards only). Letters match category codes.
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[kcmapqt]$/i.test(e.key)) {
       const currentCard = state.flashcards[state.currentIndex];
       if (isMemoryMistakeEligibleCard(currentCard)) {
         e.preventDefault();
-        const category = ERROR_LOG_CATEGORIES[parseInt(e.key, 10) - 1];
-        if (category) toggleMemoryMistakeCategory(category.code);
+        state.memoryMistakeBarExpanded = true;
+        toggleMemoryMistakeCategory(String(e.key).toUpperCase());
+        return;
+      }
+    }
+
+    // Grading shortcuts (only when grading is actionable).
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[1-3]$/.test(e.key)) {
+      const currentCard = state.flashcards[state.currentIndex];
+      const canGrade = state.view === "study"
+        && state.currentMode !== "evidence-matching"
+        && !!currentCard?.review?.required
+        && !currentCard.review.graded
+        && state.isFlipped
+        && (currentCard.type !== "blurt" || !!currentCard.blurt?.submitted);
+      if (canGrade) {
+        e.preventDefault();
+        const grade = e.key === "1" ? "didnt_know" : (e.key === "2" ? "kinda" : "easy");
+        await gradeCurrentCard(grade);
         return;
       }
     }
@@ -1410,12 +1442,14 @@ export async function initMemoryTool(deps, context = {}) {
       if (currentCard?.type !== "blurt") {
         state.session.revealedAt = Date.now();
       }
+      state.memoryMistakeBarExpanded = true;
     }
     renderUI();
   }
 
   async function gradeCurrentCard(grade) {
     const currentCard = state.flashcards[state.currentIndex];
+    if (state.view !== "study") return;
     if (!currentCard?.review?.required || currentCard.review.graded) return;
     if (!state.isFlipped) return;
     const nowMs = Date.now();
@@ -1567,6 +1601,7 @@ export async function initMemoryTool(deps, context = {}) {
 
     if (state.session.heap && state.session.heap.size() > 0) {
       await flushPendingErrorLog({ reason: "navigate" });
+      state.memoryMistakeBarExpanded = false;
       if (flashcard) {
         flashcard.classList.add("slide-away");
         setTimeout(() => {
@@ -1590,6 +1625,7 @@ export async function initMemoryTool(deps, context = {}) {
   async function navigateTo(index) {
     if (index === state.currentIndex || index < 0 || index >= state.flashcards.length) return;
     await flushPendingErrorLog({ reason: "navigate" });
+    state.memoryMistakeBarExpanded = false;
 
     updateSystemThought();
 
@@ -1946,6 +1982,7 @@ export async function initMemoryTool(deps, context = {}) {
 
   async function loadFlashcards({ focusCardId = null } = {}) {
     await flushPendingErrorLog({ reason: "load" });
+    state.memoryMistakeBarExpanded = false;
     if (!state.currentSubject && state.currentMode !== "manual") {
       state.flashcards = [];
       return;
@@ -3861,6 +3898,11 @@ export async function initMemoryTool(deps, context = {}) {
     const ctx = getCurrentMemoryMistakeContext();
     memoryMistakeBar.hidden = !ctx;
     const selected = getPendingMistakeSelection();
+    const expanded = !!(ctx && (state.memoryMistakeBarExpanded || selected.size > 0));
+    const toggle = memoryMistakeBar.querySelector("#memoryMistakeToggle");
+    if (toggle) toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    const pills = memoryMistakeBar.querySelector("#memoryMistakePills");
+    if (pills) pills.hidden = !expanded;
     const buttons = memoryMistakeBar.querySelectorAll("[data-mistake-code]");
     buttons.forEach((btn) => {
       const code = String(btn.getAttribute("data-mistake-code") || "");

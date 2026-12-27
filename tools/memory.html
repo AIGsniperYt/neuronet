@@ -412,14 +412,20 @@
     </div>
 
     <div id="memoryMistakeBar" class="memory-mistake-bar" hidden>
-      <span class="memory-mistake-label">Mistake?</span>
-      <div id="memoryMistakePills" class="memory-mistake-pills" role="group" aria-label="Log mistake category"></div>
+      <div class="memory-mistake-toggle-wrap">
+        <button type="button" id="memoryMistakeToggle" class="memory-mistake-toggle" aria-expanded="false" aria-controls="memoryMistakePills" aria-describedby="memoryMistakeTaxonomy" title="Log a mistake category for this card">Mistake?</button>
+        <div id="memoryMistakeTaxonomy" class="memory-mistake-taxonomy" role="tooltip">
+          <div class="memory-mistake-taxonomy-title">Mistake categories</div>
+          <ul id="memoryMistakeTaxonomyList" class="memory-mistake-taxonomy-list"></ul>
+        </div>
+      </div>
+      <div id="memoryMistakePills" class="memory-mistake-pills" role="group" aria-label="Log mistake category" hidden></div>
     </div>
 
     <div id="gradingControls">
-      <button id="gradeDidntKnowBtn" class="grade-btn grade-dk">Didn't Know</button>
-      <button id="gradeKindaBtn" class="grade-btn grade-kinda">Kinda</button>
-      <button id="gradeEasyBtn" class="grade-btn grade-easy">Easy</button>
+      <button id="gradeDidntKnowBtn" class="grade-btn grade-dk" title="Didn't Know (1)">Didn't Know</button>
+      <button id="gradeKindaBtn" class="grade-btn grade-kinda" title="Kinda (2)">Kinda</button>
+      <button id="gradeEasyBtn" class="grade-btn grade-easy" title="Easy (3)">Easy</button>
     </div>
 
     <div id="priorityControls" style="display: none;">
@@ -964,6 +970,91 @@
     letter-spacing: 0.2px;
     white-space: nowrap;
   }
+  .memory-mistake-toggle {
+    font: inherit;
+    font-size: var(--text-xs, 0.78rem);
+    color: var(--text-muted);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: color .14s ease, background .14s ease, border-color .14s ease;
+  }
+  .memory-mistake-toggle:hover {
+    color: var(--text-main);
+    background: rgba(var(--overlay-rgb), 0.04);
+    border-color: rgba(var(--overlay-rgb), 0.10);
+  }
+  .memory-mistake-toggle:focus-visible {
+    outline: 2px solid rgba(var(--accent-rgb), 0.7);
+    outline-offset: 2px;
+  }
+  .memory-mistake-toggle[aria-expanded="true"] {
+    color: var(--text-main);
+  }
+  .memory-mistake-toggle-wrap { position: relative; display: inline-flex; align-items: center; }
+  .memory-mistake-taxonomy {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(320px, calc(100vw - 32px));
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(var(--overlay-rgb), 0.14);
+    background: var(--glass-surface, rgba(20,20,24,0.96));
+    backdrop-filter: blur(var(--glass-blur, 12px));
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+    z-index: 30;
+    text-align: left;
+  }
+  .memory-mistake-toggle-wrap:hover .memory-mistake-taxonomy,
+  .memory-mistake-toggle-wrap:focus-within .memory-mistake-taxonomy { display: block; }
+  .memory-mistake-taxonomy-title {
+    font-size: var(--text-xs, 0.78rem);
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: 0.2px;
+  }
+  .memory-mistake-taxonomy-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .memory-mistake-taxonomy-list li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    font-size: var(--text-xs, 0.78rem);
+    color: var(--text-main);
+    line-height: 1.35;
+  }
+  .memory-mistake-taxonomy-key {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    padding: 1px 0 0;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--accent-rgb), 0.28);
+    background: rgba(var(--accent-rgb), 0.10);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 0.72rem;
+    line-height: 1;
+    text-align: center;
+  }
   .memory-mistake-pills {
     display: flex;
     align-items: center;
@@ -972,6 +1063,7 @@
     flex-wrap: wrap;
     min-width: 0;
   }
+  .memory-mistake-pills[hidden] { display: none !important; }
   .memory-mistake-pill {
     width: 36px;
     height: 36px;
@@ -984,11 +1076,16 @@
     font-size: 0.8rem;
     font-weight: 700;
     line-height: 1;
-    padding: 0;
+    padding: 1px 0 0; /* optical vertical nudge; keeps glyphs horizontally centered */
+    margin: 0;
+    box-sizing: border-box;
+    appearance: none;
+    -webkit-appearance: none;
+    text-align: center;
     cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
     transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
   }
   .memory-mistake-pill:hover {
@@ -1059,23 +1156,6 @@
       background: rgba(63,208,125,0.12);
     }
 
-   #priorityControls {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 16px;
-      flex-shrink: 0;
-    }
-
-   .priority-label {
-      font-size: var(--text-sm, 0.87rem);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-muted);
-    }
-
    .priority-pills {
       display: flex;
       gap: 8px;
@@ -1125,51 +1205,91 @@
       pointer-events: none;
     }
 
-   #priorityToggle {
-      font-size: 1.1rem;
-      padding: 6px 10px;
-    }
-
    .priority-toggle-btn {
       position: fixed;
       bottom: 24px;
       right: 24px;
       z-index: 100;
       min-width: 120px;
-      height: 48px;
-      border-radius: 24px;
+      height: 44px;
+      border-radius: 999px;
       background: var(--panel-bg);
       border: 1px solid var(--glass-border);
       color: var(--accent);
-      font-size: 1.1rem;
+      font-size: 1rem;
       cursor: pointer;
       box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-      transition: all 0.2s ease;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
       display: none;
       padding: 0 16px;
       white-space: nowrap;
     }
 
    .priority-toggle-btn:hover {
-      background: rgba(var(--accent-rgb),0.15);
-      border-color: var(--accent);
-      transform: scale(1.1);
+      background: rgba(var(--accent-rgb),0.12);
+      border-color: rgba(var(--accent-rgb),0.45);
+      transform: translateY(-1px);
     }
 
    #priorityControls {
       position: fixed;
-      bottom: 80px;
+      bottom: 78px;
       right: 24px;
       z-index: 99;
       background: var(--panel-bg);
       backdrop-filter: blur(var(--glass-blur));
       border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      padding: 12px 16px;
-      display: flex;
-      gap: 8px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35);
     }
+
+   .priority-label {
+      font-size: var(--text-xs, 0.78rem);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-right: 6px;
+      white-space: nowrap;
+    }
+
+   .priority-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      margin: 0;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 1.25rem;
+      line-height: 1;
+      display: inline-grid;
+      place-items: center;
+      transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+   }
+
+   .priority-btn:hover {
+      transform: translateY(-1px) scale(1.06);
+      background: rgba(var(--overlay-rgb), 0.05);
+      border-color: rgba(var(--overlay-rgb), 0.10);
+   }
+
+   .priority-btn.active {
+      background: rgba(var(--accent-rgb), 0.08);
+      border-color: rgba(var(--accent-rgb), 0.18);
+   }
+
+   .priority-btn:focus-visible {
+      outline: 2px solid rgba(var(--accent-rgb), 0.7);
+      outline-offset: 2px;
+   }
 
    .priority-distribution {
       margin-top: 4px;
