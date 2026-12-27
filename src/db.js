@@ -286,7 +286,11 @@ function emitDBChange(detail) {
   }
 }
 
-const SYNC_COLLECTIONS = new Set(["nodes","quotes","cues","cards","heaps","decks","subjects","tasks","commitments","topics"]);
+const SYNC_COLLECTIONS = new Set([
+  "nodes", "quotes", "cues", "cards", "heaps", "decks",
+  "subjects", "tasks", "commitments", "topics",
+  "examPapers", "examQuestions", "examAttempts", "errorLogEntries"
+]);
 const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert", "bulk-upsert", "delete",
   "upsert-quote", "bulk-upsert-quote", "delete-quote",
@@ -297,6 +301,10 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-task", "bulk-upsert-task", "delete-task",
   "upsert-commitment", "bulk-upsert-commitment", "delete-commitment",
   "upsert-topic", "bulk-upsert-topic", "delete-topic",
+  "upsert-examPaper", "bulk-upsert-examPaper", "delete-examPaper",
+  "upsert-examQuestion", "bulk-upsert-examQuestion", "delete-examQuestion",
+  "upsert-examAttempt", "bulk-upsert-examAttempt", "delete-examAttempt",
+  "upsert-errorLogEntry", "bulk-upsert-errorLogEntry", "delete-errorLogEntry",
   "sync-conflict-resolved"
 ]);
 
@@ -643,7 +651,7 @@ export function initDB(nameOverride = null) {
         topicStore.createIndex("createdAt", "createdAt", { unique: false });
       }
 
-      // Exam question bank (local-only in Slice 1: no sync/outbox/Worker).
+      // Exam question bank (cloud-synced).
       if (!db.objectStoreNames.contains("examPapers")) {
         const paperStore = db.createObjectStore("examPapers", { keyPath: "id" });
         paperStore.createIndex("createdAt", "createdAt", { unique: false });
@@ -654,14 +662,14 @@ export function initDB(nameOverride = null) {
         questionStore.createIndex("createdAt", "createdAt", { unique: false });
         questionStore.createIndex("archivedAt", "archivedAt", { unique: false });
       }
-      // Exam attempts (local-only in Slice 2: no sync/outbox/Worker).
+      // Exam attempts (cloud-synced).
       if (!db.objectStoreNames.contains("examAttempts")) {
         const attemptStore = db.createObjectStore("examAttempts", { keyPath: "id" });
         attemptStore.createIndex("questionId", "questionId", { unique: false });
         attemptStore.createIndex("attemptedAt", "attemptedAt", { unique: false });
         attemptStore.createIndex("createdAt", "createdAt", { unique: false });
       }
-      // Error log entries (local-only: no sync/outbox/Worker).
+      // Error log entries (cloud-synced).
       if (!db.objectStoreNames.contains("errorLogEntries")) {
         const errorLogStore = db.createObjectStore("errorLogEntries", { keyPath: "id" });
         errorLogStore.createIndex("occurredAt", "occurredAt", { unique: false });
@@ -3792,7 +3800,7 @@ export function clearTopics() {
 }
 
 // ========== EXAM PAPERS ==========
-// Local-only question-bank papers (Slice 1). Not synced.
+// Question-bank papers (cloud-synced).
 
 function examPaperStoreExists() {
   return db && db.objectStoreNames.contains("examPapers");
@@ -3805,8 +3813,9 @@ export function addExamPaper(paper) {
       reject(new Error("Exam papers store not available"));
       return;
     }
-    const tx = db.transaction("examPapers", "readwrite");
+    const tx = mutationTransaction("examPapers");
     tx.objectStore("examPapers").put(record);
+    queueSyncUpsert(tx, "examPapers", record);
     tx.oncomplete = () => {
       emitDBChange({ type: "upsert-examPaper", ids: [record.id] });
       resolve(record);
@@ -3828,9 +3837,12 @@ export function addExamPapers(papers) {
       resolve([]);
       return;
     }
-    const tx = db.transaction("examPapers", "readwrite");
+    const tx = mutationTransaction("examPapers");
     const store = tx.objectStore("examPapers");
-    for (const record of records) store.put(record);
+    for (const record of records) {
+      store.put(record);
+      queueSyncUpsert(tx, "examPapers", record);
+    }
     tx.oncomplete = () => {
       emitDBChange({ type: "bulk-upsert-examPaper", ids: records.map((record) => record.id) });
       resolve(records);
@@ -3863,8 +3875,9 @@ export function deleteExamPaper(id) {
       resolve(id);
       return;
     }
-    const tx = db.transaction("examPapers", "readwrite");
+    const tx = mutationTransaction("examPapers");
     tx.objectStore("examPapers").delete(id);
+    queueSyncDelete(tx, "examPapers", id);
     tx.oncomplete = () => {
       emitDBChange({ type: "delete-examPaper", ids: [id] });
       resolve(id);
@@ -3880,8 +3893,10 @@ export function clearExamPapers() {
       resolve();
       return;
     }
-    const tx = db.transaction("examPapers", "readwrite");
-    tx.objectStore("examPapers").clear();
+    const tx = mutationTransaction("examPapers");
+    const store = tx.objectStore("examPapers");
+    queueSyncClear(tx, "examPapers", store);
+    store.clear();
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "examPapers" });
       resolve();
@@ -3892,7 +3907,7 @@ export function clearExamPapers() {
 }
 
 // ========== EXAM QUESTIONS ==========
-// Local-only question bank (Slice 1). Not synced.
+// Question bank (cloud-synced).
 
 function examQuestionStoreExists() {
   return db && db.objectStoreNames.contains("examQuestions");
@@ -3905,8 +3920,9 @@ export function addExamQuestion(question) {
       reject(new Error("Exam questions store not available"));
       return;
     }
-    const tx = db.transaction("examQuestions", "readwrite");
+    const tx = mutationTransaction("examQuestions");
     tx.objectStore("examQuestions").put(record);
+    queueSyncUpsert(tx, "examQuestions", record);
     tx.oncomplete = () => {
       emitDBChange({ type: "upsert-examQuestion", ids: [record.id] });
       resolve(record);
@@ -3928,9 +3944,12 @@ export function addExamQuestions(questions) {
       resolve([]);
       return;
     }
-    const tx = db.transaction("examQuestions", "readwrite");
+    const tx = mutationTransaction("examQuestions");
     const store = tx.objectStore("examQuestions");
-    for (const record of records) store.put(record);
+    for (const record of records) {
+      store.put(record);
+      queueSyncUpsert(tx, "examQuestions", record);
+    }
     tx.oncomplete = () => {
       emitDBChange({ type: "bulk-upsert-examQuestion", ids: records.map((record) => record.id) });
       resolve(records);
@@ -3964,10 +3983,13 @@ export function deleteExamQuestion(id) {
       return;
     }
     const hasAttemptsStore = examAttemptStoreExists();
-    const tx = db.transaction(hasAttemptsStore ? ["examQuestions", "examAttempts"] : ["examQuestions"], "readwrite");
+    const tx = mutationTransaction(hasAttemptsStore ? ["examQuestions", "examAttempts"] : ["examQuestions"]);
     const questions = tx.objectStore("examQuestions");
     let blockedByAttempts = false;
-    const remove = () => questions.delete(id);
+    const remove = () => {
+      questions.delete(id);
+      queueSyncDelete(tx, "examQuestions", id);
+    };
     if (hasAttemptsStore) {
       const countReq = tx.objectStore("examAttempts").index("questionId").count(String(id));
       countReq.onsuccess = () => {
@@ -3997,17 +4019,21 @@ export function clearExamQuestions() {
       return;
     }
     const hasAttemptsStore = examAttemptStoreExists();
-    const tx = db.transaction(hasAttemptsStore ? ["examQuestions", "examAttempts"] : ["examQuestions"], "readwrite");
+    const tx = mutationTransaction(hasAttemptsStore ? ["examQuestions", "examAttempts"] : ["examQuestions"]);
     const questions = tx.objectStore("examQuestions");
     let blockedByAttempts = false;
+    const doClear = () => {
+      queueSyncClear(tx, "examQuestions", questions);
+      questions.clear();
+    };
     if (hasAttemptsStore) {
       const countReq = tx.objectStore("examAttempts").count();
       countReq.onsuccess = () => {
         if (countReq.result > 0) blockedByAttempts = true;
-        else questions.clear();
+        else doClear();
       };
     } else {
-      questions.clear();
+      doClear();
     }
     tx.oncomplete = () => {
       if (blockedByAttempts) {
@@ -4029,8 +4055,12 @@ export function clearExamData() {
     if (!db) { resolve(); return; }
     const storeNames = ["examAttempts", "examQuestions", "examPapers"].filter((name) => db.objectStoreNames.contains(name));
     if (storeNames.length === 0) { resolve(); return; }
-    const tx = db.transaction(storeNames, "readwrite");
-    for (const name of storeNames) tx.objectStore(name).clear();
+    const tx = mutationTransaction(storeNames);
+    for (const name of storeNames) {
+      const store = tx.objectStore(name);
+      queueSyncClear(tx, name, store);
+      store.clear();
+    }
     tx.oncomplete = () => {
       // Emit per-store clear events so listeners stay consistent.
       for (const name of storeNames) emitDBChange({ type: "clear", store: name });
@@ -4042,7 +4072,7 @@ export function clearExamData() {
 }
 
 // ========== EXAM ATTEMPTS ==========
-// Local-only question attempts (Slice 2). Not synced.
+// Question attempts (cloud-synced).
 
 function examAttemptStoreExists() {
   return db && db.objectStoreNames.contains("examAttempts");
@@ -4060,8 +4090,9 @@ export function addExamAttempt(attempt, options = {}) {
       reject(new Error("Exam attempts store not available"));
       return;
     }
-    const tx = db.transaction("examAttempts", "readwrite");
+    const tx = mutationTransaction("examAttempts");
     tx.objectStore("examAttempts").put(record);
+    queueSyncUpsert(tx, "examAttempts", record);
     tx.oncomplete = () => {
       emitDBChange({ type: "upsert-examAttempt", ids: [record.id] });
       resolve(record);
@@ -4091,9 +4122,12 @@ export function addExamAttempts(attempts, options = {}) {
       resolve([]);
       return;
     }
-    const tx = db.transaction("examAttempts", "readwrite");
+    const tx = mutationTransaction("examAttempts");
     const store = tx.objectStore("examAttempts");
-    for (const record of records) store.put(record);
+    for (const record of records) {
+      store.put(record);
+      queueSyncUpsert(tx, "examAttempts", record);
+    }
     tx.oncomplete = () => {
       emitDBChange({ type: "bulk-upsert-examAttempt", ids: records.map((record) => record.id) });
       resolve(records);
@@ -4126,8 +4160,9 @@ export function deleteExamAttempt(id) {
       resolve(id);
       return;
     }
-    const tx = db.transaction("examAttempts", "readwrite");
+    const tx = mutationTransaction("examAttempts");
     tx.objectStore("examAttempts").delete(id);
+    queueSyncDelete(tx, "examAttempts", id);
     tx.oncomplete = () => {
       emitDBChange({ type: "delete-examAttempt", ids: [id] });
       resolve(id);
@@ -4143,8 +4178,10 @@ export function clearExamAttempts() {
       resolve();
       return;
     }
-    const tx = db.transaction("examAttempts", "readwrite");
-    tx.objectStore("examAttempts").clear();
+    const tx = mutationTransaction("examAttempts");
+    const store = tx.objectStore("examAttempts");
+    queueSyncClear(tx, "examAttempts", store);
+    store.clear();
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "examAttempts" });
       resolve();
@@ -4154,7 +4191,7 @@ export function clearExamAttempts() {
   });
 }
 
-// ========== ERROR LOG (local-only) ==========
+// ========== ERROR LOG (cloud-synced) ==========
 
 function errorLogStoreExists() {
   return db && db.objectStoreNames.contains("errorLogEntries");
@@ -4172,8 +4209,9 @@ export function addErrorLogEntry(entry, options = {}) {
       reject(new Error("Error log store not available"));
       return;
     }
-    const tx = db.transaction("errorLogEntries", "readwrite");
+    const tx = mutationTransaction("errorLogEntries");
     tx.objectStore("errorLogEntries").put(record);
+    queueSyncUpsert(tx, "errorLogEntries", record);
     tx.oncomplete = () => {
       emitDBChange({ type: "upsert-errorLogEntry", ids: [record.id] });
       resolve(record);
@@ -4203,9 +4241,12 @@ export function addErrorLogEntries(entries, options = {}) {
       resolve([]);
       return;
     }
-    const tx = db.transaction("errorLogEntries", "readwrite");
+    const tx = mutationTransaction("errorLogEntries");
     const store = tx.objectStore("errorLogEntries");
-    for (const record of records) store.put(record);
+    for (const record of records) {
+      store.put(record);
+      queueSyncUpsert(tx, "errorLogEntries", record);
+    }
     tx.oncomplete = () => {
       emitDBChange({ type: "bulk-upsert-errorLogEntry", ids: records.map((record) => record.id) });
       resolve(records);
@@ -4238,8 +4279,9 @@ export function deleteErrorLogEntry(id) {
       resolve(id);
       return;
     }
-    const tx = db.transaction("errorLogEntries", "readwrite");
+    const tx = mutationTransaction("errorLogEntries");
     tx.objectStore("errorLogEntries").delete(id);
+    queueSyncDelete(tx, "errorLogEntries", id);
     tx.oncomplete = () => {
       emitDBChange({ type: "delete-errorLogEntry", ids: [id] });
       resolve(id);
@@ -4255,8 +4297,10 @@ export function clearErrorLogEntries() {
       resolve();
       return;
     }
-    const tx = db.transaction("errorLogEntries", "readwrite");
-    tx.objectStore("errorLogEntries").clear();
+    const tx = mutationTransaction("errorLogEntries");
+    const store = tx.objectStore("errorLogEntries");
+    queueSyncClear(tx, "errorLogEntries", store);
+    store.clear();
     tx.oncomplete = () => {
       emitDBChange({ type: "clear", store: "errorLogEntries" });
       resolve();
@@ -5356,11 +5400,24 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
 }
 
 export function queueSyncSnapshot() {
-  return Promise.all([
-    getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(),
-    getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasks(), getAllCommitments()
-  ]).then((collections) => {
-    const names = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments"];
+  const sources = [
+    ["nodes", getAllNodes],
+    ["quotes", getAllQuotes],
+    ["cues", getAllCues],
+    ["cards", getAllCards],
+    ["heaps", getAllHeaps],
+    ["decks", getAllDecks],
+    ["subjects", getAllSubjects],
+    ["tasks", getAllTasks],
+    ["commitments", getAllCommitments],
+    ["topics", getAllTopics],
+    ["examPapers", getAllExamPapers],
+    ["examQuestions", getAllExamQuestions],
+    ["examAttempts", getAllExamAttempts],
+    ["errorLogEntries", getAllErrorLogEntries]
+  ];
+  return Promise.all(sources.map(([, getter]) => getter())).then((collections) => {
+    const names = sources.map(([name]) => name);
     const tx = db.transaction([...names, "syncOutbox", "syncState"], "readwrite");
     const outbox = tx.objectStore("syncOutbox");
     for (let i = 0; i < names.length; i += 1) {

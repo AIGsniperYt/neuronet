@@ -100,7 +100,21 @@ test("upgrading a v27 database missing errorLogEntries creates the store and pre
   await deleteDb(name);
 });
 
-test("error log CRUD is local-only and emits local events (no syncOutbox)", async () => {
+async function readOutbox(name) {
+  const req = indexedDB.open(name);
+  const database = await new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+  if (!database.objectStoreNames.contains("syncOutbox")) { database.close(); return []; }
+  const tx = database.transaction("syncOutbox", "readonly");
+  const rows = await new Promise((resolve, reject) => {
+    const getAll = tx.objectStore("syncOutbox").getAll();
+    getAll.onsuccess = () => resolve(getAll.result || []);
+    getAll.onerror = () => reject(getAll.error);
+  });
+  database.close();
+  return rows;
+}
+
+test("error log CRUD queues sync outbox entries and emits local events", async () => {
   const name = "neuronet-errorlog-crud";
   await freshDb(name);
 
@@ -112,11 +126,22 @@ test("error log CRUD is local-only and emits local events (no syncOutbox)", asyn
   assert.ok(saved.id.startsWith("err-") || typeof saved.id === "string");
   assert.ok(dbEvents.some((e) => e.detail?.type === "upsert-errorLogEntry" && e.detail.ids?.includes(saved.id)));
 
-  // update in place
+  let outbox = await readOutbox(name);
+  let savedOps = outbox.filter((row) => row.collection === "errorLogEntries" && row.recordId === saved.id);
+  assert.equal(savedOps.length, 1);
+  assert.equal(savedOps[0].type, "upsert");
+
+  // update in place coalesces
   const updated = await db.addErrorLogEntry({ ...saved, explanation: "I mixed up terms", notes: "Use precise definition", updatedAt: 1010 });
   assert.equal(updated.id, saved.id);
   assert.equal(updated.createdAt, saved.createdAt);
   assert.equal(updated.explanation, "I mixed up terms");
+
+  outbox = await readOutbox(name);
+  savedOps = outbox.filter((row) => row.collection === "errorLogEntries" && row.recordId === saved.id);
+  assert.equal(savedOps.length, 1, "update should coalesce to one outbox row");
+  assert.equal(savedOps[0].type, "upsert");
+  assert.equal(savedOps[0].payload.explanation, "I mixed up terms");
 
   const all = await db.getAllErrorLogEntries();
   assert.equal(all.length, 1);
@@ -130,6 +155,10 @@ test("error log CRUD is local-only and emits local events (no syncOutbox)", asyn
   assert.equal(bulk.length, 2);
   assert.ok(dbEvents.some((e) => e.detail?.type === "bulk-upsert-errorLogEntry"));
 
+  outbox = await readOutbox(name);
+  const bulkUpserts = outbox.filter((row) => row.collection === "errorLogEntries" && row.type === "upsert");
+  assert.deepEqual(bulkUpserts.map((row) => row.recordId).sort(), ["e2", "e3", saved.id].sort());
+
   const sorted = await db.getAllErrorLogEntries();
   assert.deepEqual(sorted.map((e) => e.id), ["e3", "e2", saved.id]); // newest occurredAt first
 
@@ -137,23 +166,30 @@ test("error log CRUD is local-only and emits local events (no syncOutbox)", asyn
   await db.deleteErrorLogEntry("e2");
   assert.ok(dbEvents.some((e) => e.detail?.type === "delete-errorLogEntry" && e.detail.ids?.includes("e2")));
   assert.equal((await db.getAllErrorLogEntries()).length, 2);
+  outbox = await readOutbox(name);
+  const e2Op = outbox.find((row) => row.collection === "errorLogEntries" && row.recordId === "e2");
+  assert.equal(e2Op?.type, "delete");
 
   // clear
   await db.clearErrorLogEntries();
   assert.ok(dbEvents.some((e) => e.detail?.type === "clear" && e.detail.store === "errorLogEntries"));
   assert.equal((await db.getAllErrorLogEntries()).length, 0);
 
-  const outboxCount = await syncOutboxCountRaw(name);
-  assert.equal(outboxCount, 0, "error log ops must not queue sync outbox entries");
+  outbox = await readOutbox(name);
+  const tombstones = outbox.filter((row) => row.collection === "errorLogEntries" && row.type === "delete").map((row) => row.recordId).sort();
+  assert.deepEqual(tombstones, ["e2", "e3", saved.id].sort());
   await deleteDb(name);
 });
 
-test("error log rejects invalid category and tolerates preserved source object", async () => {
+test("error log rejects invalid category, preserves source, and invalid saves queue nothing", async () => {
   const name = "neuronet-errorlog-validation";
   await freshDb(name);
 
   await assert.rejects(() => db.addErrorLogEntry({ explanation: "no category" }), /category/i);
   await assert.rejects(() => db.addErrorLogEntry({ category: "Z" }), /category/i);
+
+  let outbox = await readOutbox(name);
+  assert.equal(outbox.length, 0, "validation failures must not queue sync outbox entries");
 
   const withSource = await db.addErrorLogEntry({
     category: "C",
@@ -162,7 +198,14 @@ test("error log rejects invalid category and tolerates preserved source object",
   });
   assert.deepEqual(withSource.source, { type: "futureSource", id: "x1", label: "Future source" });
 
-  const outboxCount = await syncOutboxCountRaw(name);
-  assert.equal(outboxCount, 0);
+  outbox = await readOutbox(name);
+  const sourceOps = outbox.filter((row) => row.collection === "errorLogEntries" && row.recordId === withSource.id);
+  assert.equal(sourceOps.length, 1);
+  assert.equal(sourceOps[0].type, "upsert");
+
+  for (const type of ["upsert-errorLogEntry", "bulk-upsert-errorLogEntry", "delete-errorLogEntry"]) {
+    assert.equal(db.isCloudSyncRelevantChange({ type }), true, type);
+  }
+  assert.equal(db.isCloudSyncRelevantChange({ type: "clear", store: "errorLogEntries" }), true);
   await deleteDb(name);
 });

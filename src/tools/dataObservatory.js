@@ -597,7 +597,7 @@ export async function initDataObservatory() {
         "This will replace the cloud-synced study data on THIS DEVICE with the current cloud snapshot. " +
         "Unsynced device edits and existing conflict decisions will be discarded. Device-only journals and preferences are not part of cloud sync and will remain untouched.",
       finalWarning:
-        "FINAL WARNING: the cloud copy wins for all nine cloud-synchronised collections on this device. " +
+        "FINAL WARNING: the cloud copy wins for all cloud-synchronised collections on this device. " +
         "The cloud itself is not changed by this action.",
       phrase: "RESTORE CLOUD",
       finalLabel: "Confirm Cloud Restore"

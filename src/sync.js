@@ -1,6 +1,7 @@
 import {
   getAllNodes, getAllQuotes, getAllCues, getAllCards, getAllHeaps,
   getAllDecks, getAllSubjects, getAllTasks, getAllCommitments, getAllTopics,
+  getAllExamPapers, getAllExamQuestions, getAllExamAttempts, getAllErrorLogEntries,
   getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
@@ -350,7 +351,8 @@ export async function getLocalSyncRecordCount() {
   const collections = await Promise.all([
     getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(),
     getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasks(), getAllCommitments(),
-    getAllTopics()
+    getAllTopics(),
+    getAllExamPapers(), getAllExamQuestions(), getAllExamAttempts(), getAllErrorLogEntries()
   ]);
   return collections.reduce((count, rows) => count + (rows || []).length, 0);
 }

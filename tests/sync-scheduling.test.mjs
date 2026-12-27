@@ -149,3 +149,27 @@ test("merging an otherwise-empty subject still emits its deletion event", async 
     operation.type === "delete"
   ));
 });
+
+test("new exam/error-log change events are cloud-sync relevant", () => {
+  for (const type of [
+    "upsert-examPaper", "bulk-upsert-examPaper", "delete-examPaper",
+    "upsert-examQuestion", "bulk-upsert-examQuestion", "delete-examQuestion",
+    "upsert-examAttempt", "bulk-upsert-examAttempt", "delete-examAttempt",
+    "upsert-errorLogEntry", "bulk-upsert-errorLogEntry", "delete-errorLogEntry"
+  ]) {
+    assert.equal(db.isCloudSyncRelevantChange({ type }), true, type);
+  }
+  for (const store of ["examPapers", "examQuestions", "examAttempts", "errorLogEntries"]) {
+    assert.equal(db.isCloudSyncRelevantChange({ type: "clear", store }), true, store);
+  }
+});
+
+test("local sync record count includes exam and error-log collections", async () => {
+  const sync = await import("../src/sync.js");
+  await db.addExamPaper({ id: "sync-paper-1", examBoard: "AQA" });
+  await db.addExamQuestion({ id: "sync-question-1", text: "Q", marks: 1, markScheme: "M" });
+  await db.addExamAttempt({ id: "sync-attempt-1", questionId: "sync-question-1", availableMarks: 1, awardedMarks: 1 });
+  await db.addErrorLogEntry({ id: "sync-err-1", category: "K", occurredAt: 1, createdAt: 1 });
+  const count = await sync.getLocalSyncRecordCount();
+  assert.ok(count >= 4);
+});

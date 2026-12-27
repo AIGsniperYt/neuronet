@@ -1451,11 +1451,12 @@ async function exportDatabaseJson() {
     // Topics are cloud-synced and also travel with the JSON backup so
     // revision history survives a browser reset.
     topics,
-    // Local-only exam question bank. Not cloud-synced.
+    // Exam question bank, papers and attempts are cloud-synced and also
+    // included in JSON backup for portability.
     examQuestions,
     examPapers,
     examAttempts,
-    // Local-only error log. Not cloud-synced.
+    // Error log entries are cloud-synced and also included in JSON backup.
     errorLogEntries
   };
 

@@ -12,10 +12,10 @@ export const SCHEMA_VERSION = 18;
 // journals: personal reflective entries (STUB — IndexedDB today, planned
 // migration to user-owned PC/file storage later). Exported with the dataset so
 // they survive browser resets and travel with the user's JSON backup.
-// examQuestions/examPapers/examAttempts: local-only exam question bank, exported
-// with backups but not cloud-synced.
-// errorLogEntries: local-only learner-authored mistake log, exported with backups
-// but not cloud-synced.
+// examQuestions/examPapers/examAttempts: cloud-synced exam question bank,
+// exported with backups for portability.
+// errorLogEntries: cloud-synced learner-authored mistake log, exported with
+// backups for portability.
 const COLLECTIONS = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments", "journals", "topics", "examQuestions", "examPapers", "examAttempts", "errorLogEntries"];
 
 export function assertCurrentDataset(payload) {

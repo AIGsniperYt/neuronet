@@ -642,3 +642,83 @@ test("server baseline returned with a push conflict is persisted before keep-loc
   assert.equal(resolved.blocked, undefined);
   assert.equal(resolved.baseBaselineRevision, 9);
 });
+
+test("exam/error-log collections participate in replacement bundle, remote apply, and conflict resolution", async () => {
+  const previousVersion = window.APP_VERSION;
+  window.APP_VERSION = "sync-exam-errorlog-recovery-tests";
+  try {
+    await openTestDatabase();
+    await db.setSyncState("cloudBaselineRevision", 3);
+
+    const paper = await db.addExamPaper({ id: "sync-paper-r", examBoard: "AQA" });
+    const question = await db.addExamQuestion({ id: "sync-question-r", text: "Q", marks: 2, markScheme: "M", paperId: paper.id });
+    const attempt = await db.addExamAttempt({ id: "sync-attempt-r", questionId: question.id, availableMarks: 2, awardedMarks: 1 });
+    const err = await db.addErrorLogEntry({ id: "sync-err-r", category: "K", occurredAt: 1000, createdAt: 1000 });
+
+    const bundle = await db.getLocalSyncReplacementBundle();
+    assert.ok(Array.isArray(bundle.records.examPapers));
+    assert.ok(Array.isArray(bundle.records.examQuestions));
+    assert.ok(Array.isArray(bundle.records.examAttempts));
+    assert.ok(Array.isArray(bundle.records.errorLogEntries));
+    assert.ok(bundle.records.examPapers.some((r) => r.id === paper.id));
+    assert.ok(bundle.records.examQuestions.some((r) => r.id === question.id));
+    assert.ok(bundle.records.examAttempts.some((r) => r.id === attempt.id));
+    assert.ok(bundle.records.errorLogEntries.some((r) => r.id === err.id));
+
+    // Remote apply for a new collection.
+    await db.applyRemoteSyncChanges([{
+      collection: "errorLogEntries",
+      recordId: "sync-err-remote",
+      type: "upsert",
+      payload: { id: "sync-err-remote", type: "errorLogEntry", category: "M", occurredAt: 2000, createdAt: 2000, updatedAt: 2000 },
+      version: 1,
+      revision: 4,
+      updatedAt: Date.now()
+    }]);
+    const entries = await db.getAllErrorLogEntries();
+    assert.ok(entries.some((row) => row.id === "sync-err-remote"));
+
+    // Conflict resolution works for a new collection.
+    const localOp = (await db.getSyncOutbox(100)).find((op) => op.collection === "errorLogEntries" && op.recordId === err.id);
+    assert.ok(localOp, "expected pending local error-log op");
+    await db.saveSyncConflict({
+      collection: "errorLogEntries",
+      recordId: err.id,
+      localOperation: localOp,
+      remoteChange: {
+        type: "upsert",
+        payload: { ...err, notes: "cloud note" },
+        version: 2,
+        revision: 4,
+        currentBaselineRevision: 3
+      }
+    });
+    const conflicts = await db.getSyncConflicts();
+    assert.ok(conflicts.some((c) => c.collection === "errorLogEntries" && c.recordId === err.id));
+    await db.resolveSyncConflict("errorLogEntries", err.id, "local");
+    const remaining = await db.getSyncConflicts();
+    assert.ok(!remaining.some((c) => c.collection === "errorLogEntries" && c.recordId === err.id));
+
+    // Snapshot apply handles the new collections.
+    await db.beginSyncSnapshot("snapshot-exam-errorlog-0001", 10);
+    await db.stageSyncSnapshotPage("snapshot-exam-errorlog-0001", [
+      { collection: "examPapers", recordId: "snap-paper", payload: { id: "snap-paper", examBoard: "OCR" }, version: 1, revision: 10, updatedAt: Date.now() },
+      { collection: "examQuestions", recordId: "snap-question", payload: { id: "snap-question", text: "Snap Q", marks: 1, markScheme: "M" }, version: 1, revision: 10, updatedAt: Date.now() },
+      { collection: "examAttempts", recordId: "snap-attempt", payload: { id: "snap-attempt", questionId: "snap-question", availableMarks: 1, awardedMarks: 1 }, version: 1, revision: 10, updatedAt: Date.now() },
+      { collection: "errorLogEntries", recordId: "snap-err", payload: { id: "snap-err", type: "errorLogEntry", category: "C", occurredAt: 3000, createdAt: 3000, updatedAt: 3000 }, version: 1, revision: 10, updatedAt: Date.now() }
+    ]);
+    const summary = await db.completeSyncSnapshot("snapshot-exam-errorlog-0001", 10, 0, 10);
+    assert.ok(summary.recordCount >= 4);
+    const papers = await db.getAllExamPapers();
+    const questions = await db.getAllExamQuestions();
+    const attempts = await db.getAllExamAttempts();
+    const errs = await db.getAllErrorLogEntries();
+    assert.ok(papers.some((r) => r.id === "snap-paper"));
+    assert.ok(questions.some((r) => r.id === "snap-question"));
+    assert.ok(attempts.some((r) => r.id === "snap-attempt"));
+    assert.ok(errs.some((r) => r.id === "snap-err"));
+  } finally {
+    window.APP_VERSION = previousVersion;
+    await db.initDB();
+  }
+});
