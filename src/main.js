@@ -397,7 +397,7 @@ const toolDefinitions = {
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
   topics: { name: "Topics", file: "topics.html", icon: "fa-solid fa-layer-group", desc: "Broad areas by subject, with a calm record of when you revised them" },
   questions: { name: "Exam Questions", file: "questions.html", icon: "fa-solid fa-file-circle-question", desc: "Build a local question bank by paper and topic, with mark schemes and unseen/seen-before tracking" },
-  errorLog: { name: "Error Log", file: "error-log.html", icon: "fa-solid fa-triangle-exclamation", desc: "Log mistakes by category so you can learn from them" },
+  errorLog: { name: "Error Log", file: "error-log.html", icon: "fa-solid fa-feather-pointed", desc: "Log mistakes by category so you can learn from them" },
   timer: { name: "Timer", file: "timer.html", icon: "fa-solid fa-stopwatch", desc: "Pomodoro, countdown and stopwatch timers that dock over the rest of the app" },
   journal: { name: "Journal", file: "journal.html", icon: "fa-solid fa-book-open", desc: "A private space to reflect, think out loud, and keep a record of your insights" },
   observatory: { name: "Cloud Sync", file: "observatory.html", icon: "fa-solid fa-database", desc: "Track queued changes, cloud acknowledgements and sync conflicts" }

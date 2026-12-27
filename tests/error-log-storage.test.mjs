@@ -46,13 +46,13 @@ function syncOutboxCountRaw(name) {
   });
 }
 
-test("DB_VERSION is 27 and errorLogEntries store/indexes exist", async () => {
+test("DB_VERSION is 28 and errorLogEntries store/indexes exist", async () => {
   const name = "neuronet-errorlog-upgrade";
   db.closeDB();
   await new Promise((resolve, reject) => { const req = indexedDB.deleteDatabase(name); req.onsuccess = resolve; req.onerror = () => reject(req.error); });
 
   await db.initDB(name);
-  assert.equal(db.DB_VERSION, 27);
+  assert.equal(db.DB_VERSION, 28);
 
   const req = indexedDB.open(name);
   const database = await new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -63,6 +63,40 @@ test("DB_VERSION is 27 and errorLogEntries store/indexes exist", async () => {
     assert.ok(store.indexNames.contains(idx), `missing index ${idx}`);
   }
   database.close();
+  await deleteDb(name);
+});
+
+test("upgrading a v27 database missing errorLogEntries creates the store and preserves data", async () => {
+  const name = "neuronet-errorlog-legacy-v27";
+  db.closeDB();
+  await deleteDb(name);
+
+  const legacy = await new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, 27);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore("nodes", { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = legacy.transaction("nodes", "readwrite");
+      tx.objectStore("nodes").put({ id: "node_keep", type: "card", front: "Kept" });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    legacy.close();
+  }
+
+  const upgraded = await db.initDB(name);
+  assert.equal(upgraded.version, 28);
+  assert.ok(upgraded.objectStoreNames.contains("errorLogEntries"));
+  const nodes = await db.getAllNodes();
+  assert.deepEqual(nodes.map((node) => node.id), ["node_keep"]);
+  const saved = await db.addErrorLogEntry({ category: "K", occurredAt: 2000, createdAt: 2000, updatedAt: 2000 });
+  assert.equal(saved.category, "K");
   await deleteDb(name);
 });
 

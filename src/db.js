@@ -7,7 +7,7 @@ import { normalizeErrorLogEntry, validateErrorLogEntry, sortErrorLogEntries } fr
 let db;
 let activeDBName = null;
 
-export const DB_VERSION = 27;
+export const DB_VERSION = 28;
 const LEGACY_DB_NAME = "neuronet";
 export const ACTIVE_DB_NAME_KEY = "neuronet.active-db-name.v1";
 function getDBName() {
