@@ -208,7 +208,22 @@ export function getErrorLogExamAttemptSource(entry) {
   };
 }
 
-export function isErrorLogSourceAvailable(entry, { questionsById = null, attemptsById = null } = {}) {
+export function getErrorLogMemoryCardSource(entry) {
+  const source = entry?.source;
+  if (!source || typeof source !== "object") return null;
+  if (String(source.type || "") !== "memoryCard") return null;
+  const cardId = String(source.cardId || "").trim();
+  if (!cardId) return null;
+  const deckIdRaw = String(source.deckId ?? "").trim();
+  return {
+    type: "memoryCard",
+    cardId,
+    deckId: deckIdRaw || null,
+    label: normalizeLabel(source.label || "Memory card", MAX_ERROR_LOG_LABEL_LENGTH) || "Memory card"
+  };
+}
+
+export function isErrorLogSourceAvailable(entry, { questionsById = null, attemptsById = null, cardsById = null } = {}) {
   const source = entry?.source;
   if (!source) return true; // manual entry
   const exam = getErrorLogExamAttemptSource(entry);
@@ -224,7 +239,12 @@ export function isErrorLogSourceAvailable(entry, { questionsById = null, attempt
     }
     return true;
   }
-  // Unknown/future source types: cannot be opened in Slice B.
+  const memory = getErrorLogMemoryCardSource(entry);
+  if (memory) {
+    if (!(cardsById instanceof Map)) return false;
+    return cardsById.has(memory.cardId);
+  }
+  // Unknown/future source types: cannot be opened.
   return false;
 }
 

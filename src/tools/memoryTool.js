@@ -12,6 +12,7 @@ import { shouldAutoCredit } from "./commitmentsModel.js";
 import { summarizeSignals } from "./studyItem.js";
 import { getMemoryStateFromMeta, mergeMemoryStateIntoMeta } from "./memoryState.js";
 import { activeTopicsForSubject, resolveLinkedTopicTitle } from "./topicsModel.js";
+import { ERROR_LOG_CATEGORIES } from "./errorLogModel.js";
 
 export const STUDY_COMPLETE_EVENT = "neuronet:study-complete";
 
@@ -69,7 +70,9 @@ export async function initMemoryTool(deps, context = {}) {
     getAllHeaps,
     getHeap,
     deleteHeap,
-    getAllTopics
+    getAllTopics,
+    addErrorLogEntries,
+    toast
   } = deps;
 
   const { subject: contextSubject, cardId: contextCardId, heapId: contextHeapId, createDeck, quickAdd } = context;
@@ -127,6 +130,8 @@ export async function initMemoryTool(deps, context = {}) {
     isFlipped: false,
     showAnalysis: false,
     editMode: false,
+    pendingErrorLog: null, // { cardKey, cardId, deckId, categories:Set<string> }
+    pendingErrorLogSaving: false,
     session: {
       heap: null,
       surprisePool: [],
@@ -250,6 +255,8 @@ export async function initMemoryTool(deps, context = {}) {
   let manualHeapPanel, manualHeapList, manualNewHeapBtn, manualOpenLibraryBtn, manualStudyHeapBtn;
   let flashcardContainer, flashcard, flashcardContent, flashcardBackContent;
   let gradingControls, gradeDidntKnowBtn, gradeKindaBtn, gradeEasyBtn, priorityControls, priorityToggle;
+  let memoryMistakeBar = null;
+  let memoryMistakePills = null;
   let evidenceMatchingContainer, evidencePrompt, quoteOptions, evidenceFeedback;
   let memoryStats, statsContent, closeStatsBtn, roundProgress, resetMemoryBtn;
   let memoryEtaPill, memoryEtaMain, memoryEtaRange, memoryEtaCards, memoryEtaClose;
@@ -331,6 +338,14 @@ export async function initMemoryTool(deps, context = {}) {
     flashcardBackContent = document.getElementById("flashcardBackContent");
 
     gradingControls = document.getElementById("gradingControls");
+    memoryMistakeBar = document.getElementById("memoryMistakeBar");
+    memoryMistakePills = document.getElementById("memoryMistakePills");
+    if (memoryMistakePills && memoryMistakePills.childElementCount === 0) {
+      memoryMistakePills.innerHTML = ERROR_LOG_CATEGORIES.map((category, index) => {
+        const label = `${category.code} - ${category.label} (${index + 1})`;
+        return `<button type="button" class="memory-mistake-pill" data-mistake-code="${escapeHtml(category.code)}" aria-pressed="false" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${escapeHtml(category.code)}</button>`;
+      }).join("");
+    }
     gradeDidntKnowBtn = document.getElementById("gradeDidntKnowBtn");
     gradeKindaBtn = document.getElementById("gradeKindaBtn");
     gradeEasyBtn = document.getElementById("gradeEasyBtn");
@@ -697,6 +712,7 @@ export async function initMemoryTool(deps, context = {}) {
   function attachEventListeners() {
     if (backToDecksBtn) {
       backToDecksBtn.addEventListener("click", async () => {
+        await flushPendingErrorLog({ reason: "back-to-decks" });
         state.view = "launchpad";
         state.currentSubject = "";
         clearDeckScope();
@@ -732,6 +748,7 @@ export async function initMemoryTool(deps, context = {}) {
 
     if (newSessionBtn) {
       newSessionBtn.addEventListener("click", async () => {
+        await flushPendingErrorLog({ reason: "new-session" });
         state.currentIndex = 0;
         state.isFlipped = false;
         state.showAnalysis = false;
@@ -770,6 +787,16 @@ export async function initMemoryTool(deps, context = {}) {
     if (gradeEasyBtn) {
       gradeEasyBtn.addEventListener("click", async () => {
         await gradeCurrentCard("easy");
+      });
+    }
+
+    if (memoryMistakeBar && !memoryMistakeBar.dataset.bound) {
+      memoryMistakeBar.dataset.bound = "1";
+      memoryMistakeBar.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-mistake-code]");
+        if (!btn) return;
+        event.preventDefault();
+        toggleMemoryMistakeCategory(btn.getAttribute("data-mistake-code"));
       });
     }
 
@@ -1201,6 +1228,7 @@ export async function initMemoryTool(deps, context = {}) {
     // Middle UI event listeners
     if (middleBackBtn) {
       middleBackBtn.addEventListener("click", async () => {
+        await flushPendingErrorLog({ reason: "launchpad" });
         state.view = "launchpad";
         state.currentSubject = "";
         clearDeckScope();
@@ -1341,6 +1369,17 @@ export async function initMemoryTool(deps, context = {}) {
       if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();
         await navigateNext();
+        return;
+      }
+    }
+
+    // Error Log mistake pills (canonical cards only). Keep Ctrl+1-5 priority shortcut above.
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[1-7]$/.test(e.key)) {
+      const currentCard = state.flashcards[state.currentIndex];
+      if (isMemoryMistakeEligibleCard(currentCard)) {
+        e.preventDefault();
+        const category = ERROR_LOG_CATEGORIES[parseInt(e.key, 10) - 1];
+        if (category) toggleMemoryMistakeCategory(category.code);
         return;
       }
     }
@@ -1527,6 +1566,7 @@ export async function initMemoryTool(deps, context = {}) {
     }
 
     if (state.session.heap && state.session.heap.size() > 0) {
+      await flushPendingErrorLog({ reason: "navigate" });
       if (flashcard) {
         flashcard.classList.add("slide-away");
         setTimeout(() => {
@@ -1542,11 +1582,14 @@ export async function initMemoryTool(deps, context = {}) {
         drawNextCardFromHeap();
         renderUI();
       }
+    } else {
+      await flushPendingErrorLog({ reason: "session-end" });
     }
   }
 
   async function navigateTo(index) {
     if (index === state.currentIndex || index < 0 || index >= state.flashcards.length) return;
+    await flushPendingErrorLog({ reason: "navigate" });
 
     updateSystemThought();
 
@@ -1594,6 +1637,8 @@ export async function initMemoryTool(deps, context = {}) {
 
   function handleDBChange(event) {
     if (quickAddState.isOpen) return;
+    const detail = event?.detail || {};
+    if (detail.store === "errorLogEntries" || String(detail.type || "").includes("errorLogEntry")) return;
     if (state.session.suppressDBChange > 0) {
       state.session.suppressDBChange--;
       return;
@@ -1607,6 +1652,7 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   async function loadLaunchpad() {
+    await flushPendingErrorLog({ reason: "launchpad" });
     const [allDecks, allCards, allTopics] = await Promise.all([
       getAllDecks(),
       getAllCards(),
@@ -1899,6 +1945,7 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   async function loadFlashcards({ focusCardId = null } = {}) {
+    await flushPendingErrorLog({ reason: "load" });
     if (!state.currentSubject && state.currentMode !== "manual") {
       state.flashcards = [];
       return;
@@ -3782,6 +3829,170 @@ export async function initMemoryTool(deps, context = {}) {
     host.innerHTML = html;
   }
 
+  function isMemoryMistakeEligibleCard(card = null) {
+    const current = card || state.flashcards[state.currentIndex] || null;
+    if (!current) return false;
+    if (state.view !== "study") return false;
+    if (state.currentMode === "evidence-matching") return false;
+    return current.memoryKind === "card" || current.type === "card-learning";
+  }
+
+  function getCurrentMemoryMistakeContext(card = null) {
+    const current = card || state.flashcards[state.currentIndex] || null;
+    if (!isMemoryMistakeEligibleCard(current)) return null;
+    const cardId = String(current.record?.id || current.id || "").trim();
+    if (!cardId) return null;
+    return {
+      cardKey: getCardQueueKey(current) || `card:${cardId}`,
+      cardId,
+      deckId: current.record?.deckId ? String(current.record.deckId) : null
+    };
+  }
+
+  function getPendingMistakeSelection(card = null) {
+    const ctx = getCurrentMemoryMistakeContext(card);
+    if (!ctx || !state.pendingErrorLog) return new Set();
+    if (state.pendingErrorLog.cardKey !== ctx.cardKey) return new Set();
+    return new Set(state.pendingErrorLog.categories || []);
+  }
+
+  function syncMemoryMistakeBar() {
+    if (!memoryMistakeBar) return;
+    const ctx = getCurrentMemoryMistakeContext();
+    memoryMistakeBar.hidden = !ctx;
+    const selected = getPendingMistakeSelection();
+    const buttons = memoryMistakeBar.querySelectorAll("[data-mistake-code]");
+    buttons.forEach((btn) => {
+      const code = String(btn.getAttribute("data-mistake-code") || "");
+      const isOn = selected.has(code);
+      btn.setAttribute("aria-pressed", isOn ? "true" : "false");
+      btn.classList.toggle("selected", isOn);
+    });
+  }
+
+  function toggleMemoryMistakeCategory(code) {
+    if (state.pendingErrorLogSaving) return;
+    const ctx = getCurrentMemoryMistakeContext();
+    if (!ctx) return;
+    const normalized = String(code || "").trim().toUpperCase();
+    if (!ERROR_LOG_CATEGORIES.some((c) => c.code === normalized)) return;
+    const existing = state.pendingErrorLog && state.pendingErrorLog.cardKey === ctx.cardKey
+      ? state.pendingErrorLog.categories
+      : null;
+    const set = existing instanceof Set ? new Set(existing) : new Set();
+    if (set.has(normalized)) set.delete(normalized);
+    else set.add(normalized);
+    state.pendingErrorLog = set.size ? { ...ctx, categories: set } : null;
+    syncMemoryMistakeBar();
+  }
+
+  async function resolveMemoryMistakeSnapshot(card) {
+    const record = card?.record || {};
+    const deckId = String(record.deckId || card?.deckId || "").trim();
+    let deck = null;
+    if (deckId && typeof getDeck === "function") {
+      try { deck = await getDeck(deckId); } catch { deck = null; }
+    }
+    const subjectIdRaw = String(record.subjectId || card?.subjectId || deck?.subjectId || state.currentSubjectId || "").trim();
+    let subject = subjectIdRaw
+      ? (state.subjects || []).find((s) => String(s?.id || "") === subjectIdRaw)
+      : null;
+    if (!subject) {
+      const rawKey = String(record.subject || record.subjectKey || deck?.subject || state.currentSubject || "").trim();
+      if (rawKey) {
+        const lower = rawKey.toLowerCase();
+        subject = state.subjectByKey?.get(rawKey)
+          || (state.subjects || []).find((s) => (
+            String(s?.key || "").trim().toLowerCase() === lower
+            || String(s?.name || "").trim().toLowerCase() === lower
+          ))
+          || null;
+      }
+    }
+    const subjectName = subject
+      ? String(subject.name || subject.key || "").trim()
+      : String(deck?.subject || record.subjectName || record.subject || state.currentSubject || "").trim();
+    const topicId = String(deck?.topicId || "").trim();
+    const topic = topicId
+      ? (state.topics || []).find((t) => String(t?.id || "") === topicId)
+      : null;
+    const topicTitle = topic ? String(topic.title || topic.name || "").trim() : "";
+    return {
+      deckId: deckId || null,
+      subjectId: subject ? String(subject.id || "") : subjectIdRaw,
+      subjectName,
+      topicIds: topic ? [topicId] : [],
+      topicLabels: topic ? [topicTitle] : []
+    };
+  }
+
+  async function flushPendingErrorLog({ reason = "" } = {}) {
+    const pending = state.pendingErrorLog;
+    if (!pending || !(pending.categories instanceof Set) || pending.categories.size === 0) {
+      if (pending) state.pendingErrorLog = null;
+      return;
+    }
+    if (state.pendingErrorLogSaving) return;
+    // Capture and clear first to prevent double-saves.
+    const categories = Array.from(pending.categories).filter((code) => ERROR_LOG_CATEGORIES.some((c) => c.code === code));
+    state.pendingErrorLog = null;
+    if (categories.length === 0) {
+      syncMemoryMistakeBar();
+      return;
+    }
+    if (typeof addErrorLogEntries !== "function") {
+      syncMemoryMistakeBar();
+      return;
+    }
+    state.pendingErrorLogSaving = true;
+    try {
+      // Resolve the current card for freshest context; if the queue already moved on, look it up by id.
+      const currentCard = state.flashcards[state.currentIndex];
+      const currentKey = currentCard ? getCardQueueKey(currentCard) : null;
+      let cardForContext = (currentKey && currentKey === pending.cardKey) ? currentCard : null;
+      if (!cardForContext && pending.cardId && typeof getCard === "function") {
+        const fetched = await getCard(pending.cardId).catch(() => null);
+        if (fetched) cardForContext = { id: fetched.id, memoryKind: "card", record: fetched };
+      }
+      const snapshot = cardForContext
+        ? await resolveMemoryMistakeSnapshot(cardForContext)
+        : { deckId: pending.deckId || null, subjectId: "", subjectName: "", topicIds: [], topicLabels: [] };
+      const cardId = String(cardForContext?.record?.id || cardForContext?.id || pending.cardId || "").trim();
+      if (!cardId) return;
+      const now = Date.now();
+      const entries = categories.map((category) => ({
+        type: "errorLogEntry",
+        occurredAt: now,
+        category,
+        explanation: "",
+        notes: "",
+        subjectId: snapshot.subjectId || "",
+        subjectName: snapshot.subjectName || "",
+        topicIds: snapshot.topicIds,
+        topicLabels: snapshot.topicLabels,
+        source: { type: "memoryCard", cardId, deckId: snapshot.deckId || null, label: "Memory card" }
+      }));
+      const saved = await addErrorLogEntries(entries);
+      if (!Array.isArray(saved) || saved.length === 0) {
+        throw new Error("Error log store not available");
+      }
+      if (typeof toast === "function") {
+        toast(
+          categories.length === 1 ? "Mistake saved to Error Log" : `${categories.length} mistakes saved to Error Log`,
+          { passive: true, duration: 2200 }
+        );
+      }
+    } catch (err) {
+      console.warn("Could not save Memory mistake to Error Log:", err);
+      if (typeof toast === "function") {
+        toast("Could not save mistake to Error Log", { passive: true, duration: 3000 });
+      }
+    } finally {
+      state.pendingErrorLogSaving = false;
+      syncMemoryMistakeBar();
+    }
+  }
+
   function renderUI() {
     if (!flashcardContainer || !flashcardContent || !flashcardBackContent) {
       getDOMElements();
@@ -3857,6 +4068,8 @@ export async function initMemoryTool(deps, context = {}) {
         gradingControls.classList.remove("visible");
       }
     }
+
+    syncMemoryMistakeBar();
 
     // Show/hide priority toggle button (bottom-right)
     const priorityToggleBtn = document.getElementById("priorityToggle");
@@ -7041,6 +7254,7 @@ export async function initMemoryTool(deps, context = {}) {
   }
 
   window.__neuronetMemoryCleanup = () => {
+    const flushed = flushPendingErrorLog({ reason: "cleanup" });
     document.removeEventListener("db-change", handleDBChange);
     document.removeEventListener("keydown", handleKeyDown);
     document.removeEventListener("visibilitychange", handleEtaVisibility);
@@ -7059,6 +7273,7 @@ export async function initMemoryTool(deps, context = {}) {
     quickAddModal?.remove();
     deckDeleteModal?.remove();
     cardPeekModal?.remove();
+    return flushed;
   };
 
   await initialize();

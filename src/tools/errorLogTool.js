@@ -14,6 +14,7 @@ import {
   normalizeOccurredAt,
   MAX_ERROR_LOG_TOPIC_IDS,
   getErrorLogExamAttemptSource,
+  getErrorLogMemoryCardSource,
   isErrorLogSourceAvailable
 } from "./errorLogModel.js";
 import { normalizeTopicIds } from "./topicsModel.js";
@@ -56,6 +57,7 @@ export async function initErrorLogTool(deps, context = {}) {
     getAllTopics,
     getAllExamQuestions,
     getAllExamAttempts,
+    getAllCards,
     openTool,
     dialog,
     escapeHtml
@@ -101,6 +103,7 @@ export async function initErrorLogTool(deps, context = {}) {
     topics: [],
     examQuestions: [],
     examAttempts: [],
+    memoryCards: [],
     editingId: "",
     editingSource: null, // preserved when editing
     selectedId: "",
@@ -357,6 +360,7 @@ export async function initErrorLogTool(deps, context = {}) {
     }
     const questionsById = new Map((state.examQuestions || []).map((q) => [String(q.id), q]));
     const attemptsById = new Map((state.examAttempts || []).map((a) => [String(a.id), a]));
+    const cardsById = new Map((state.memoryCards || []).map((c) => [String(c.id), c]));
     el.list.innerHTML = filtered.map((entry) => {
       const subjectLabel = resolveErrorLogSubjectLabel(entry, state.subjects);
       const topicLabels = resolveErrorLogTopicLabels(entry, state.topics);
@@ -369,13 +373,18 @@ export async function initErrorLogTool(deps, context = {}) {
       const title = explanation || notes || (catDef ? `${catDef.label}` : "Mistake");
       const isPlaceholder = !explanation && !notes;
       const examSource = getErrorLogExamAttemptSource(entry);
-      const sourceAvailable = isErrorLogSourceAvailable(entry, { questionsById, attemptsById });
+      const memorySource = getErrorLogMemoryCardSource(entry);
+      const sourceAvailable = isErrorLogSourceAvailable(entry, { questionsById, attemptsById, cardsById });
       let sourceText = errorLogSourceLabel(entry);
       if (examSource && !sourceAvailable) sourceText = `${examSource.label || "Exam Questions"} (unavailable)`;
+      if (memorySource && !sourceAvailable) sourceText = `${memorySource.label || "Memory card"} (unavailable)`;
+      if (!sourceAvailable && !examSource && !memorySource && String(entry?.source?.type || "") === "memoryCard") {
+        sourceText = `${errorLogSourceLabel(entry)} (unavailable)`;
+      }
       const context = [];
       if (subjectLabel) context.push(`<span class="el-chip">${esc(subjectLabel)}</span>`);
       for (const label of topicLabels) context.push(`<span class="el-chip">${esc(label)}</span>`);
-      const canOpenSource = !!(examSource && sourceAvailable && typeof openTool === "function");
+      const canOpenSource = !!((examSource || memorySource) && sourceAvailable && typeof openTool === "function");
       return `<article class="el-row${selected ? " selected" : ""}" data-entry-id="${esc(entry.id)}" tabindex="0" role="button" aria-label="Open error log entry">
         <div class="el-row-head">
           <div class="el-row-main">
@@ -412,18 +421,20 @@ export async function initErrorLogTool(deps, context = {}) {
   }
 
   async function reload() {
-    const [entries, subjects, topics, examQuestions, examAttempts] = await Promise.all([
+    const [entries, subjects, topics, examQuestions, examAttempts, memoryCards] = await Promise.all([
       getAllErrorLogEntries(),
       getSubjects ? getSubjects() : [],
       getAllTopics ? getAllTopics() : [],
       typeof getAllExamQuestions === "function" ? getAllExamQuestions() : [],
-      typeof getAllExamAttempts === "function" ? getAllExamAttempts() : []
+      typeof getAllExamAttempts === "function" ? getAllExamAttempts() : [],
+      typeof getAllCards === "function" ? getAllCards() : []
     ]);
     state.entries = sortErrorLogEntries(entries || []);
     state.subjects = Array.isArray(subjects) ? subjects : [];
     state.topics = Array.isArray(topics) ? topics : [];
     state.examQuestions = Array.isArray(examQuestions) ? examQuestions : [];
     state.examAttempts = Array.isArray(examAttempts) ? examAttempts : [];
+    state.memoryCards = Array.isArray(memoryCards) ? memoryCards : [];
   }
 
   async function saveFromForm() {
@@ -503,9 +514,14 @@ export async function initErrorLogTool(deps, context = {}) {
       event.stopPropagation();
       const id = String(openBtn.getAttribute("data-entry-id") || "");
       const entry = state.entries.find((e) => String(e.id) === id);
-      const src = getErrorLogExamAttemptSource(entry);
-      if (src && typeof openTool === "function") {
-        openTool("questions", { questionId: src.questionId, attemptId: src.attemptId, partId: src.partId || null });
+      const examSrc = getErrorLogExamAttemptSource(entry);
+      if (examSrc && typeof openTool === "function") {
+        openTool("questions", { questionId: examSrc.questionId, attemptId: examSrc.attemptId, partId: examSrc.partId || null });
+        return;
+      }
+      const memSrc = getErrorLogMemoryCardSource(entry);
+      if (memSrc && typeof openTool === "function") {
+        openTool("memory", { cardId: memSrc.cardId });
       }
       return;
     }

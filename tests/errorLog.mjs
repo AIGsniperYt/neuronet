@@ -142,5 +142,25 @@ export async function run() {
   const normalized = normalizeErrorLogEntry({ category: "C", source: { type: "examAttempt", attemptId: "a1", questionId: "q1", partId: null, label: "Exam Questions" } });
   check("exam source preserved by normalize", normalized.source && normalized.source.type === "examAttempt" && normalized.source.attemptId === "a1" && normalized.source.questionId === "q1");
 
+  // Slice C: memory card source helpers
+  const { getErrorLogMemoryCardSource } = await import("../src/tools/errorLogModel.js");
+  const memEntry = { category: "K", source: { type: "memoryCard", cardId: "card-1", deckId: "deck-1", label: "Memory card" } };
+  const memSrc = getErrorLogMemoryCardSource(memEntry);
+  check("memory source parsed", memSrc && memSrc.cardId === "card-1" && memSrc.deckId === "deck-1" && memSrc.label === "Memory card");
+  const memNoDeck = getErrorLogMemoryCardSource({ source: { type: "memoryCard", cardId: "card-2" } });
+  check("memory source deckId null when missing", memNoDeck && memNoDeck.cardId === "card-2" && memNoDeck.deckId === null);
+  check("memory source malformed missing cardId returns null", getErrorLogMemoryCardSource({ source: { type: "memoryCard", deckId: "deck-1" } }) === null);
+  check("memory source wrong type returns null", getErrorLogMemoryCardSource({ source: { type: "examAttempt", cardId: "card-1" } }) === null);
+
+  const cardsById = new Map([["card-1", { id: "card-1" }]]);
+  check("memory source available when card exists", isErrorLogSourceAvailable(memEntry, { questionsById, attemptsById, cardsById }) === true);
+  check("memory source unavailable when card missing", isErrorLogSourceAvailable(memEntry, { questionsById, attemptsById, cardsById: new Map() }) === false);
+  check("memory source unavailable when cardsById not a map", isErrorLogSourceAvailable(memEntry, { questionsById, attemptsById }) === false);
+  check("unknown/future source still unavailable", isErrorLogSourceAvailable({ source: { type: "mystery", id: "x" } }, { questionsById, attemptsById, cardsById }) === false);
+  check("manual entry still available with cards context", isErrorLogSourceAvailable({ source: null }, { questionsById, attemptsById, cardsById }) === true);
+
+  const normalizedMem = normalizeErrorLogEntry({ category: "A", source: { type: "memoryCard", cardId: "card-1", deckId: "deck-1", label: "Memory card" } });
+  check("memory source preserved by normalize", normalizedMem.source && normalizedMem.source.type === "memoryCard" && normalizedMem.source.cardId === "card-1");
+
   return { passed, failed };
 }

@@ -229,7 +229,9 @@ const tools = {
       getAllHeaps,
       getHeap,
       deleteHeap,
-      getAllTopics
+      getAllTopics,
+      addErrorLogEntries,
+      toast
     }, context)
   },
 
@@ -355,6 +357,7 @@ const tools = {
       deleteErrorLogEntry,
       getAllExamQuestions,
       getAllExamAttempts,
+      getAllCards,
       getSubjects,
       getAllTopics,
       openTool: (name, ctx) => window.__neuronetOpenTool?.(name, ctx),
@@ -808,7 +811,8 @@ async function loadTool(toolName, context = {}) {
     errorLog: window.__neuronetErrorLogCleanup
   }[currentToolName];
   if (typeof previousCleanup === "function") {
-    previousCleanup();
+    const cleanupResult = previousCleanup();
+    if (cleanupResult && typeof cleanupResult.then === "function") await cleanupResult;
   }
 
   if (currentToolName && currentToolName !== toolName) previousToolName = currentToolName;
@@ -1143,11 +1147,11 @@ function activityToast(message, {
   };
 }
 
-function toast(message, { sticky = false, action = null, dismissAction = null } = {}) {
+function toast(message, { sticky = false, action = null, dismissAction = null, passive = false, duration = 7000 } = {}) {
   const root = document.getElementById("nnToastRoot");
   if (!root) return;
   const el = document.createElement("div");
-  el.className = "nn-toast";
+  el.className = passive ? "nn-toast is-passive" : "nn-toast";
   const text = document.createElement("span");
   text.textContent = message;
   el.appendChild(text);
@@ -1175,7 +1179,7 @@ function toast(message, { sticky = false, action = null, dismissAction = null } 
     dismiss();
   });
   root.appendChild(el);
-  if (!sticky) setTimeout(dismiss, 7000);
+  if (!sticky) setTimeout(dismiss, Math.max(0, Number(duration) || 7000));
   return dismiss;
 }
 
@@ -2864,6 +2868,9 @@ async function enterSubjectWorkspace(subject) {
 
 function returnToGlobalLaunchpad() {
   console.log("Returning to global launchpad");
+  if (currentToolName === "memory" && typeof window.__neuronetMemoryCleanup === "function") {
+    window.__neuronetMemoryCleanup();
+  }
   previousToolName = "";
   currentToolName = "";
   currentSubject = null;
