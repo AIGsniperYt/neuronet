@@ -12,7 +12,9 @@ import {
   errorLogEntryMatchesFilters,
   occurredAtDateKey,
   normalizeOccurredAt,
-  MAX_ERROR_LOG_TOPIC_IDS
+  MAX_ERROR_LOG_TOPIC_IDS,
+  getErrorLogExamAttemptSource,
+  isErrorLogSourceAvailable
 } from "./errorLogModel.js";
 import { normalizeTopicIds } from "./topicsModel.js";
 
@@ -52,6 +54,9 @@ export async function initErrorLogTool(deps, context = {}) {
     deleteErrorLogEntry,
     getSubjects,
     getAllTopics,
+    getAllExamQuestions,
+    getAllExamAttempts,
+    openTool,
     dialog,
     escapeHtml
   } = deps;
@@ -94,6 +99,8 @@ export async function initErrorLogTool(deps, context = {}) {
     entries: [],
     subjects: [],
     topics: [],
+    examQuestions: [],
+    examAttempts: [],
     editingId: "",
     editingSource: null, // preserved when editing
     selectedId: "",
@@ -178,6 +185,19 @@ export async function initErrorLogTool(deps, context = {}) {
     }
   }
 
+  const LAST_SUBJECT_KEY = "neuronet.errorlog.lastSubjectId";
+
+  function loadLastSubjectId() {
+    try { return String(localStorage.getItem(LAST_SUBJECT_KEY) || "").trim(); } catch { return ""; }
+  }
+  function saveLastSubjectId(value) {
+    try {
+      const v = String(value || "").trim();
+      if (v) localStorage.setItem(LAST_SUBJECT_KEY, v);
+      else localStorage.removeItem(LAST_SUBJECT_KEY);
+    } catch { /* ignore */ }
+  }
+
   function editingTopicLabel(id) {
     const editing = editingEntry();
     if (!editing) return "";
@@ -187,33 +207,66 @@ export async function initErrorLogTool(deps, context = {}) {
     return String(editing.topicLabels[index] || "").trim();
   }
 
+  function topicSubjectLabel(topic) {
+    const sid = String(topic?.subjectId || "").trim();
+    if (sid) {
+      const subject = (state.subjects || []).find((s) => String(s?.id || "") === sid);
+      if (subject) return String(subject.name || subject.key || "").trim();
+    }
+    return String(topic?.subject || topic?.subjectName || "").trim();
+  }
+
+  function topicMatchesSubject(topic, subjectId) {
+    const sid = String(subjectId || "").trim();
+    if (!sid) return true;
+    const topicSubjectId = String(topic?.subjectId || "").trim();
+    if (topicSubjectId) return topicSubjectId === sid;
+    // Fallback: name match for legacy topics without subjectId.
+    const subject = (state.subjects || []).find((s) => String(s?.id || "") === sid);
+    const subjectName = String(subject?.name || subject?.key || "").trim().toLowerCase();
+    const topicSubjectName = String(topic?.subject || "").trim().toLowerCase();
+    return !!subjectName && !!topicSubjectName && subjectName === topicSubjectName;
+  }
+
   function renderTopicChecklist(selectedIds = []) {
     if (!el.topicList) return;
     const selected = new Set(normalizeTopicIds(selectedIds, { max: MAX_ERROR_LOG_TOPIC_IDS }));
-    const topics = Array.isArray(state.topics) ? state.topics : [];
-    const liveIds = new Set(topics.map((topic) => String(topic?.id || "")));
+    const allTopics = Array.isArray(state.topics) ? state.topics : [];
+    const subjectId = String(el.subject?.value || "").trim();
+    const liveIds = new Set(allTopics.map((topic) => String(topic?.id || "")));
     const missingSelected = [...selected].filter((id) => !liveIds.has(String(id)));
-    if (!topics.length && !missingSelected.length) {
+    const visibleTopics = subjectId
+      ? allTopics.filter((topic) => selected.has(String(topic?.id || "")) || topicMatchesSubject(topic, subjectId))
+      : allTopics;
+
+    if (!allTopics.length && !missingSelected.length) {
       el.topicList.innerHTML = "";
-      if (el.topicEmpty) el.topicEmpty.hidden = false;
-      return;
+      if (el.topicEmpty) { el.topicEmpty.hidden = false; el.topicEmpty.textContent = "No topics yet. You can save without topics."; }
+    } else if (!visibleTopics.length && !missingSelected.length) {
+      el.topicList.innerHTML = "";
+      if (el.topicEmpty) { el.topicEmpty.hidden = false; el.topicEmpty.textContent = "No topics for this subject yet. You can save without topics, or choose a different subject."; }
+    } else {
+      if (el.topicEmpty) el.topicEmpty.hidden = true;
+      const liveHtml = visibleTopics.map((topic) => {
+        const id = String(topic?.id || "");
+        const title = String(topic?.title || "Untitled topic");
+        const topicSubject = topicSubjectLabel(topic);
+        const subjectTag = (!subjectId && topicSubject)
+          ? ` <span class="el-hint">(${esc(topicSubject)})</span>`
+          : "";
+        return `<label class="el-topic-pick"><input type="checkbox" data-topic-id="${esc(id)}"${selected.has(id) ? " checked" : ""}><span>${esc(title)}${subjectTag}</span></label>`;
+      });
+      const missingHtml = missingSelected.map((id) => {
+        const label = editingTopicLabel(id);
+        return `<label class="el-topic-pick el-topic-pick-missing" title="Topic no longer in Topics"><input type="checkbox" data-topic-id="${esc(id)}" checked><span>${esc(label ? `${label} (unavailable)` : "Unavailable topic")}</span></label>`;
+      });
+      el.topicList.innerHTML = liveHtml.concat(missingHtml).join("");
     }
-    if (el.topicEmpty) el.topicEmpty.hidden = true;
-    const liveHtml = topics.map((topic) => {
-      const id = String(topic?.id || "");
-      const title = String(topic?.title || "Untitled topic");
-      return `<label class="el-topic-pick"><input type="checkbox" data-topic-id="${esc(id)}"${selected.has(id) ? " checked" : ""}><span>${esc(title)}</span></label>`;
-    });
-    const missingHtml = missingSelected.map((id) => {
-      const label = editingTopicLabel(id);
-      return `<label class="el-topic-pick el-topic-pick-missing" title="Topic no longer in Topics"><input type="checkbox" data-topic-id="${esc(id)}" checked><span>${esc(label ? `${label} (unavailable)` : "Unavailable topic")}</span></label>`;
-    });
-    el.topicList.innerHTML = liveHtml.concat(missingHtml).join("");
 
     if (el.filterTopic) {
       const f = state.filters.topicId || "";
       const opts = ['<option value="">All topics</option>', '<option value="__none__">No topic</option>'];
-      for (const topic of topics) {
+      for (const topic of allTopics) {
         const id = String(topic?.id || "");
         const title = String(topic?.title || "Untitled topic");
         opts.push(`<option value="${esc(id)}">${esc(title)}</option>`);
@@ -252,7 +305,11 @@ export async function initErrorLogTool(deps, context = {}) {
     if (el.category) el.category.value = "";
     if (el.explanation) el.explanation.value = "";
     if (el.notes) el.notes.value = "";
-    if (el.subject) el.subject.value = "";
+    if (el.subject) {
+      const last = loadLastSubjectId();
+      const hasLast = last && Array.from(el.subject.options || []).some((o) => o.value === last);
+      el.subject.value = hasLast ? last : "";
+    }
     if (el.saveBtn) el.saveBtn.textContent = "Save entry";
     if (el.cancelEditBtn) el.cancelEditBtn.hidden = true;
     if (el.editHint) el.editHint.textContent = "";
@@ -298,24 +355,42 @@ export async function initErrorLogTool(deps, context = {}) {
       el.list.innerHTML = `<div class="el-empty"><p style="margin:0 0 6px;font-weight:600;color:var(--text-main);">${hasAny ? "No entries match these filters." : "No mistakes logged yet."}</p><p style="margin:0;">${hasAny ? "Try clearing a filter." : "When something goes wrong, add a quick entry here. Category alone is enough."}</p></div>`;
       return;
     }
+    const questionsById = new Map((state.examQuestions || []).map((q) => [String(q.id), q]));
+    const attemptsById = new Map((state.examAttempts || []).map((a) => [String(a.id), a]));
     el.list.innerHTML = filtered.map((entry) => {
       const subjectLabel = resolveErrorLogSubjectLabel(entry, state.subjects);
       const topicLabels = resolveErrorLogTopicLabels(entry, state.topics);
       const cat = normalizeErrorLogCategory(entry.category);
+      const catDef = ERROR_LOG_CATEGORIES.find((c) => c.code === cat);
+      const catText = catDef ? `${catDef.label}` : "Uncategorised";
       const selected = String(entry.id) === String(state.selectedId);
+      const explanation = String(entry?.explanation || "").trim();
+      const notes = String(entry?.notes || "").trim();
+      const title = explanation || notes || (catDef ? `${catDef.label}` : "Mistake");
+      const isPlaceholder = !explanation && !notes;
+      const examSource = getErrorLogExamAttemptSource(entry);
+      const sourceAvailable = isErrorLogSourceAvailable(entry, { questionsById, attemptsById });
+      let sourceText = errorLogSourceLabel(entry);
+      if (examSource && !sourceAvailable) sourceText = `${examSource.label || "Exam Questions"} (unavailable)`;
+      const context = [];
+      if (subjectLabel) context.push(`<span class="el-chip">${esc(subjectLabel)}</span>`);
+      for (const label of topicLabels) context.push(`<span class="el-chip">${esc(label)}</span>`);
+      const canOpenSource = !!(examSource && sourceAvailable && typeof openTool === "function");
       return `<article class="el-row${selected ? " selected" : ""}" data-entry-id="${esc(entry.id)}" tabindex="0" role="button" aria-label="Open error log entry">
-        <div class="el-row-top">
+        <div class="el-row-head">
           <div class="el-row-main">
-            <p class="el-row-title">${esc(entryTitle(entry))}</p>
             <div class="el-row-meta">
-              <span class="el-badge">${esc(formatDateLabel(entry.occurredAt))}</span>
-              <span class="el-badge ${cat ? "el-badge-cat" : ""}">${esc(categoryLabel(cat))}</span>
-              <span class="el-badge">${esc(errorLogSourceLabel(entry))}</span>
-              ${subjectLabel ? `<span class="el-chip">${esc(subjectLabel)}</span>` : ""}
-              ${topicLabels.map((label) => `<span class="el-chip">${esc(label)}</span>`).join("")}
+              <span class="el-row-date">${esc(formatDateLabel(entry.occurredAt))}</span>
+              <span class="el-row-cat"><span class="el-row-cat-code">${esc(cat || "?")}</span><span>${esc(catText)}</span></span>
+              <span class="el-row-source">${esc(sourceText)}</span>
             </div>
+            <p class="el-row-title${isPlaceholder ? " is-placeholder" : ""}">${esc(title)}${isPlaceholder ? '<span class="el-context-label"> · no details yet</span>' : ""}</p>
+            ${context.length ? `<div class="el-row-context"><span class="el-context-label">Context</span>${context.join("")}</div>` : ""}
           </div>
-          <button type="button" class="el-btn-ghost el-btn-danger" data-action="delete-entry" data-entry-id="${esc(entry.id)}">Delete</button>
+          <div class="el-row-actions">
+            ${canOpenSource ? `<button type="button" class="el-row-action" data-action="open-source" data-entry-id="${esc(entry.id)}">Open source</button>` : ""}
+            <button type="button" class="el-row-delete" data-action="delete-entry" data-entry-id="${esc(entry.id)}" aria-label="Delete entry">Delete</button>
+          </div>
         </div>
       </article>`;
     }).join("");
@@ -337,14 +412,18 @@ export async function initErrorLogTool(deps, context = {}) {
   }
 
   async function reload() {
-    const [entries, subjects, topics] = await Promise.all([
+    const [entries, subjects, topics, examQuestions, examAttempts] = await Promise.all([
       getAllErrorLogEntries(),
       getSubjects ? getSubjects() : [],
-      getAllTopics ? getAllTopics() : []
+      getAllTopics ? getAllTopics() : [],
+      typeof getAllExamQuestions === "function" ? getAllExamQuestions() : [],
+      typeof getAllExamAttempts === "function" ? getAllExamAttempts() : []
     ]);
     state.entries = sortErrorLogEntries(entries || []);
     state.subjects = Array.isArray(subjects) ? subjects : [];
     state.topics = Array.isArray(topics) ? topics : [];
+    state.examQuestions = Array.isArray(examQuestions) ? examQuestions : [];
+    state.examAttempts = Array.isArray(examAttempts) ? examAttempts : [];
   }
 
   async function saveFromForm() {
@@ -398,6 +477,7 @@ export async function initErrorLogTool(deps, context = {}) {
       }
       await addErrorLogEntry(validated.value);
       const wasEditing = !!existing;
+      if (!wasEditing) saveLastSubjectId(subjectId);
       await reload();
       state.selectedId = validated.value.id;
       if (wasEditing) {
@@ -417,6 +497,18 @@ export async function initErrorLogTool(deps, context = {}) {
   }
 
   function onListClick(event) {
+    const openBtn = event.target.closest('[data-action="open-source"]');
+    if (openBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = String(openBtn.getAttribute("data-entry-id") || "");
+      const entry = state.entries.find((e) => String(e.id) === id);
+      const src = getErrorLogExamAttemptSource(entry);
+      if (src && typeof openTool === "function") {
+        openTool("questions", { questionId: src.questionId, attemptId: src.attemptId, partId: src.partId || null });
+      }
+      return;
+    }
     const deleteBtn = event.target.closest('[data-action="delete-entry"]');
     if (deleteBtn) {
       event.preventDefault();
@@ -465,10 +557,19 @@ export async function initErrorLogTool(deps, context = {}) {
         setStatus(err?.message || "Could not save entry.", "error");
       });
     });
-    el.newBtn?.addEventListener("click", () => { resetForm(); render(); });
+    el.newBtn?.addEventListener("click", () => {
+      resetForm();
+      render();
+      document.querySelector(".el-editor-panel")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      el.category?.focus?.({ preventScroll: true });
+    });
     el.cancelEditBtn?.addEventListener("click", () => { resetForm(); render(); });
     el.explanation?.addEventListener("input", updateSourceAndWarning);
     el.notes?.addEventListener("input", updateSourceAndWarning);
+    el.subject?.addEventListener("change", () => {
+      if (!state.editingId) saveLastSubjectId(el.subject?.value || "");
+      renderTopicChecklist(selectedTopicIds());
+    });
     el.filterSubject?.addEventListener("change", () => { state.filters.subjectId = el.filterSubject.value || ""; renderList(); });
     el.filterTopic?.addEventListener("change", () => { state.filters.topicId = el.filterTopic.value || ""; renderList(); });
     el.filterCategory?.addEventListener("change", () => { state.filters.category = el.filterCategory.value || ""; renderList(); });
@@ -500,6 +601,6 @@ export async function initErrorLogTool(deps, context = {}) {
   renderFilterCategoryOptions();
   bindEvents();
   await reload();
-  resetForm();
   render();
+  resetForm();
 }

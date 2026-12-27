@@ -16,7 +16,9 @@
     .el-btn-danger:hover:not(:disabled) { border-color:rgba(255,120,120,.4); background:rgba(255,120,120,.08); color:#ffb3b3; }
     #errorLogContent { flex:1; min-height:0; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
     #errorLogContent > * { width:100%; max-width:1100px; margin-inline:auto; }
-    .el-layout { display:grid; grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr); gap:12px; align-items:start; }
+    .el-layout { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,0.8fr); gap:12px; align-items:start; }
+    .el-layout > .el-list-panel { order:1; }
+    .el-layout > .el-editor-panel { order:2; }
     .el-card { padding:14px; border:1px solid var(--glass-border); border-radius:16px; background:linear-gradient(135deg,var(--panel-strong),var(--panel-bg)); min-width:0; }
     .el-card-title { margin:0 0 10px; font-size:1rem; color:var(--text-main); font-weight:600; }
     .el-field { display:flex; flex-direction:column; gap:5px; min-width:0; }
@@ -40,19 +42,38 @@
     .el-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
     .el-toolbar .el-select, .el-toolbar .el-input { width:auto; min-width:140px; flex:1 1 140px; }
     .el-toggle { display:inline-flex; align-items:center; gap:8px; font-size:var(--text-sm,0.87rem); color:var(--text-muted); padding:8px 4px; }
+    .el-list-panel-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+    .el-filters { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; padding:10px 0 12px; margin-bottom:12px; border-bottom:1px solid rgba(var(--overlay-rgb),.08); }
+    .el-filters-label { font-size:var(--text-xs,0.78rem); font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:.04em; margin-right:4px; }
+    .el-filters .el-select { width:auto; min-width:0; flex:1 1 150px; max-width:220px; padding:7px 10px; font-size:var(--text-sm,0.87rem); }
+    .el-filters .el-toggle { padding:4px 2px; }
+    .el-filters-clear { margin-left:auto; padding:6px 10px; font-size:var(--text-sm,0.87rem); }
     .el-toggle input { accent-color:var(--accent); }
-    .el-list { display:flex; flex-direction:column; gap:10px; }
-    .el-row { padding:12px; border:1px solid rgba(var(--overlay-rgb),.1); border-radius:14px; background:rgba(var(--overlay-rgb),.03); cursor:pointer; }
-    .el-row:hover { border-color:rgba(var(--accent-rgb),.28); background:rgba(var(--accent-rgb),.04); }
-    .el-row.selected { border-color:rgba(var(--accent-rgb),.45); background:rgba(var(--accent-rgb),.06); }
-    .el-row-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-    .el-row-main { min-width:0; flex:1 1 220px; }
-    .el-row-title { margin:0; font-size:0.96rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; color:var(--text-main); }
-    .el-row-meta { display:flex; flex-wrap:wrap; gap:6px 10px; margin-top:8px; align-items:center; }
-    .el-badge { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; font-size:var(--text-xs,0.78rem); border:1px solid rgba(var(--overlay-rgb),.12); color:var(--text-muted); background:rgba(var(--overlay-rgb),.03); }
-    .el-badge-cat { color:var(--accent); border-color:rgba(var(--accent-rgb),.28); background:rgba(var(--accent-rgb),.08); font-weight:600; }
+    .el-list { display:flex; flex-direction:column; gap:0; border:1px solid rgba(var(--overlay-rgb),.1); border-radius:14px; overflow:hidden; background:rgba(var(--overlay-rgb),.02); }
+    .el-row { padding:12px 14px; border:0; border-bottom:1px solid rgba(var(--overlay-rgb),.08); background:transparent; cursor:pointer; transition:background .14s ease; }
+    .el-row:last-child { border-bottom:0; }
+    .el-row:hover { background:rgba(var(--accent-rgb),.04); }
+    .el-row.selected { background:rgba(var(--accent-rgb),.07); box-shadow:inset 3px 0 0 rgba(var(--accent-rgb),.55); }
+    .el-row-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .el-row-main { min-width:0; flex:1 1 auto; }
+    .el-row-meta { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin-bottom:6px; font-size:var(--text-xs,0.78rem); color:var(--text-muted); }
+    .el-row-date { color:var(--text-muted); white-space:nowrap; }
+    .el-row-cat { display:inline-flex; align-items:center; gap:6px; color:var(--accent); font-weight:600; }
+    .el-row-cat-code { display:inline-flex; align-items:center; justify-content:center; min-width:20px; padding:1px 6px; border-radius:6px; background:rgba(var(--accent-rgb),.12); border:1px solid rgba(var(--accent-rgb),.22); font-size:11px; line-height:1.4; }
+    .el-row-source { color:var(--text-muted); }
+    .el-row-source::before { content:"·"; margin-right:10px; opacity:.7; }
+    .el-row-title { margin:0; font-size:0.95rem; line-height:1.5; white-space:pre-wrap; word-break:break-word; color:var(--text-main); }
+    .el-row-title.is-placeholder { color:var(--text-muted); font-style:italic; }
+    .el-row-context { display:flex; flex-wrap:wrap; gap:6px 8px; margin-top:8px; align-items:center; }
+    .el-context-label { font-size:var(--text-xs,0.78rem); color:var(--text-muted); }
     .el-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:var(--text-xs,0.78rem); color:var(--text-muted); border:1px solid rgba(var(--overlay-rgb),.1); background:rgba(var(--overlay-rgb),.03); }
-    .el-empty { padding:18px; border:1px dashed rgba(var(--overlay-rgb),.16); border-radius:14px; color:var(--text-muted); text-align:center; }
+    .el-row-actions { flex:0 0 auto; display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; padding-top:2px; }
+    .el-row-action { font:inherit; font-size:var(--text-xs,0.78rem); padding:6px 8px; border:0; border-radius:8px; background:transparent; color:var(--text-muted); cursor:pointer; white-space:nowrap; }
+    .el-row-action:hover { color:var(--text-main); background:rgba(var(--overlay-rgb),.06); }
+    .el-row-delete { font:inherit; font-size:var(--text-xs,0.78rem); padding:6px 8px; border:0; border-radius:8px; background:transparent; color:var(--text-muted); cursor:pointer; }
+    .el-row-delete:hover { color:#f0a0a0; background:rgba(255,120,120,.08); }
+    .el-empty { padding:22px 18px; color:var(--text-muted); text-align:center; }
+    .el-list .el-empty { border:0; border-radius:0; }
     .el-topic-list { display:flex; flex-wrap:wrap; gap:8px 10px; padding:8px 0; }
     .el-topic-pick { position:relative; display:inline-flex; align-items:center; cursor:pointer; user-select:none; }
     .el-topic-pick input { position:absolute; opacity:0; width:1px; height:1px; margin:0; padding:0; border:0; }
@@ -79,7 +100,28 @@
 
   <div id="errorLogContent">
     <div class="el-layout">
-      <section class="el-card" aria-labelledby="errorLogEditorTitle">
+      <section class="el-card el-list-panel" aria-labelledby="errorLogListTitle">
+        <div class="el-list-panel-head">
+          <h2 id="errorLogListTitle" class="el-card-title" style="margin:0;">Entries</h2>
+        </div>
+        <div class="el-filters">
+          <span class="el-filters-label">Filter</span>
+          <select id="errorLogFilterSubject" class="el-select"><option value="">All subjects</option><option value="__none__">No subject</option></select>
+          <select id="errorLogFilterTopic" class="el-select"><option value="">All topics</option><option value="__none__">No topic</option></select>
+          <select id="errorLogFilterCategory" class="el-select"><option value="">All categories</option></select>
+          <select id="errorLogFilterSource" class="el-select">
+            <option value="all">All sources</option>
+            <option value="manual">Manual entries</option>
+            <option value="sourced">Has source</option>
+          </select>
+          <label class="el-toggle"><input type="checkbox" id="errorLogFilterUncategorised"> <span>Uncategorised</span></label>
+          <label class="el-toggle"><input type="checkbox" id="errorLogFilterUnassigned"> <span>Unassigned</span></label>
+          <button type="button" id="errorLogClearFiltersBtn" class="el-btn-ghost el-filters-clear">Clear</button>
+        </div>
+        <div id="errorLogList" class="el-list"></div>
+      </section>
+
+      <section class="el-card el-editor-panel" aria-labelledby="errorLogEditorTitle">
         <h2 id="errorLogEditorTitle" class="el-card-title">New entry</h2>
         <form id="errorLogForm" autocomplete="off">
           <div class="el-form-grid">
@@ -138,26 +180,6 @@
           </div>
           <div id="errorLogStatus" class="el-status" aria-live="polite"></div>
         </form>
-      </section>
-
-      <section class="el-card" aria-labelledby="errorLogListTitle">
-        <h2 id="errorLogListTitle" class="el-card-title">Entries</h2>
-        <div class="el-toolbar">
-          <select id="errorLogFilterSubject" class="el-select"><option value="">All subjects</option><option value="__none__">No subject</option></select>
-          <select id="errorLogFilterTopic" class="el-select"><option value="">All topics</option><option value="__none__">No topic</option></select>
-          <select id="errorLogFilterCategory" class="el-select"><option value="">All categories</option></select>
-          <select id="errorLogFilterSource" class="el-select">
-            <option value="all">All sources</option>
-            <option value="manual">Manual entries</option>
-            <option value="sourced">Has source</option>
-          </select>
-        </div>
-        <div class="el-toolbar" style="margin-top:-2px;">
-          <label class="el-toggle"><input type="checkbox" id="errorLogFilterUncategorised"> <span>Uncategorised</span></label>
-          <label class="el-toggle"><input type="checkbox" id="errorLogFilterUnassigned"> <span>Unassigned</span></label>
-          <button type="button" id="errorLogClearFiltersBtn" class="el-btn-ghost">Clear filters</button>
-        </div>
-        <div id="errorLogList" class="el-list"></div>
       </section>
     </div>
   </div>

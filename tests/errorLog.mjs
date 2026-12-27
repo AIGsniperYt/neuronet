@@ -117,5 +117,30 @@ export async function run() {
   check("filter unassigned", errorLogEntryMatchesFilters(entries[1], { unassignedOnly: true }, { subjects, topics }) === true);
   check("unassigned excludes assigned", errorLogEntryMatchesFilters(entries[0], { unassignedOnly: true }, { subjects, topics }) === false);
 
+  // Slice B: exam attempt source helpers
+  const srcEntry = {
+    category: "K",
+    source: { type: "examAttempt", attemptId: "a1", questionId: "q1", partId: "p2", label: "Exam Questions" }
+  };
+  const examSrc = (await import("../src/tools/errorLogModel.js")).getErrorLogExamAttemptSource(srcEntry);
+  check("exam source parsed", examSrc && examSrc.attemptId === "a1" && examSrc.questionId === "q1" && examSrc.partId === "p2");
+  const noPart = (await import("../src/tools/errorLogModel.js")).getErrorLogExamAttemptSource({ source: { type: "examAttempt", attemptId: "a1", questionId: "q1" } });
+  check("exam source partId null when missing", noPart && noPart.partId === null);
+  check("non-exam source returns null", (await import("../src/tools/errorLogModel.js")).getErrorLogExamAttemptSource({ source: { type: "other" } }) === null);
+
+  const { isErrorLogSourceAvailable } = await import("../src/tools/errorLogModel.js");
+  const questionsById = new Map([["q1", { id: "q1" }]]);
+  const attemptsById = new Map([["a1", { id: "a1", questionId: "q1", partResults: [{ partId: "p2" }] }]]);
+  check("source available when question+attempt+part exist", isErrorLogSourceAvailable(srcEntry, { questionsById, attemptsById }) === true);
+  check("source unavailable when attempt missing", isErrorLogSourceAvailable(srcEntry, { questionsById, attemptsById: new Map() }) === false);
+  check("source unavailable when question missing", isErrorLogSourceAvailable(srcEntry, { questionsById: new Map([["q2",{id:"q2"}]]), attemptsById }) === false);
+  check("source unavailable when part missing", isErrorLogSourceAvailable(srcEntry, { questionsById, attemptsById: new Map([["a1", { id: "a1", questionId: "q1", partResults: [{ partId: "p9" }] }]]) }) === false);
+  check("manual entry source considered available", isErrorLogSourceAvailable({ source: null }, { questionsById, attemptsById }) === true);
+  check("unknown source type unavailable", isErrorLogSourceAvailable({ source: { type: "memory", id: "x" } }, { questionsById, attemptsById }) === false);
+
+  // source preserved through normalize
+  const normalized = normalizeErrorLogEntry({ category: "C", source: { type: "examAttempt", attemptId: "a1", questionId: "q1", partId: null, label: "Exam Questions" } });
+  check("exam source preserved by normalize", normalized.source && normalized.source.type === "examAttempt" && normalized.source.attemptId === "a1" && normalized.source.questionId === "q1");
+
   return { passed, failed };
 }

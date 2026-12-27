@@ -24,6 +24,7 @@ import {
 import { normalizeTopicIds, resolveLinkedTopics, MAX_LINKED_TOPIC_IDS } from "./topicsModel.js";
 import { buildCustomTestCandidates, buildCustomTestSelection, summarizeCustomTestSelection } from "./customTestModel.js";
 import { computeQuestionAttemptStats, computeBankAttemptStats, formatDurationMs, formatPct, formatAttemptShortDate } from "./attemptStatsModel.js";
+import { ERROR_LOG_CATEGORIES, validateErrorLogEntry, normalizeOccurredAt, occurredAtDateKey, MAX_ERROR_LOG_TOPIC_IDS } from "./errorLogModel.js";
 
 const NEW_PAPER_VALUE = "__new_paper__";
 
@@ -41,6 +42,7 @@ export async function initQuestionsTool(deps, context = {}) {
     addExamAttempt,
     addExamAttempts,
     deleteExamAttempt,
+    addErrorLogEntry,
     getAllTopics,
     getSubjects,
     getAllNodes,
@@ -84,12 +86,14 @@ export async function initQuestionsTool(deps, context = {}) {
     editingQuestionId: "",
     filters: { search: "", topicId: "", paperId: "", exposure: "all", showArchived: false },
     activeAttempt: null, // { questionId, mode: 'logPast'|'cold'|'practice'|'mark'|'editMarks', attemptId?, startedAt?, answeredAt?, deadlineAt?, timeUp? }
-    editingPaperId: "" // inline paper edit in list
+    editingPaperId: "", // inline paper edit in list
+    logMistake: null // { questionId, attemptId, partId }
   };
 
   let statusTimer = null;
   let importStatusTimer = null;
   let attemptTimerId = null;
+  let savingLogMistake = false;
   const partEditors = new Map(); // partId -> {text, markScheme}
   let questionTextEditor = null;
   let questionMarkSchemeEditor = null;
@@ -489,6 +493,115 @@ export async function initQuestionsTool(deps, context = {}) {
       </div>`).join("")}`;
   }
 
+  function logMistakePrefill(question, attempt, partId = "") {
+    const qTopicIds = normalizeTopicIds(question?.topicIds, { max: MAX_ERROR_LOG_TOPIC_IDS });
+    const parts = Array.isArray(question?.parts) ? question.parts : [];
+    const selectedPartId = String(partId || "").trim();
+    const selectedQuestionPart = selectedPartId ? parts.find((p) => String(p?.id || "") === selectedPartId) : null;
+    const partTopicIds = selectedQuestionPart ? normalizeTopicIds(selectedQuestionPart.topicIds, { max: MAX_ERROR_LOG_TOPIC_IDS }) : [];
+    const topicIds = normalizeTopicIds([...qTopicIds, ...partTopicIds], { max: MAX_ERROR_LOG_TOPIC_IDS });
+    const topicLabels = topicIds.map((id) => {
+      const t = state.topics.find((topic) => String(topic?.id || "") === String(id));
+      return String(t?.title || "").trim();
+    });
+
+    // Subject derived from canonical linked topics (question + selected part).
+    const topicRecords = topicIds.map((id) => state.topics.find((t) => String(t?.id || "") === String(id))).filter(Boolean);
+    let subjectId = "";
+    let subjectName = "";
+    for (const topic of topicRecords) {
+      const sid = String(topic?.subjectId || "").trim();
+      const srec = sid ? state.subjects.find((s) => String(s?.id || "") === sid) : null;
+      if (srec) { subjectId = String(srec.id); subjectName = String(srec.name || srec.key || "").trim(); break; }
+      const sname = String(topic?.subject || "").trim();
+      if (sname) { subjectName = sname; break; }
+    }
+    // fallback to question's derived subject labels if no topic subject record
+    if (!subjectId && !subjectName) {
+      const labels = resolveQuestionSubjectLabels(question, state.topics, state.subjects);
+      if (labels[0]) subjectName = labels[0];
+    }
+
+    return {
+      occurredAt: attempt?.attemptedAt || attempt?.createdAt || Date.now(),
+      subjectId,
+      subjectName,
+      topicIds,
+      topicLabels
+    };
+  }
+
+  function renderLogMistakePanel(question, attempt) {
+    const lm = state.logMistake;
+    if (!lm || String(lm.questionId) !== String(question.id) || String(lm.attemptId) !== String(attempt.id)) return "";
+    const attemptParts = Array.isArray(attempt?.partResults) ? attempt.partResults : [];
+    const prefill = logMistakePrefill(question, attempt, lm.partId || "");
+    const catOptions = ['<option value="">Select category...</option>'].concat(
+      ERROR_LOG_CATEGORIES.map((c) => `<option value="${esc(c.code)}" ${lm.category===c.code?"selected":""}>${esc(c.code)} — ${esc(c.label)}</option>`)
+    ).join("");
+    const partOptions = attemptParts.length ? `
+      <label class="q-field"><span class="q-label">Part (optional)</span>
+        <select class="q-select" data-logmistake-field="partId">
+          <option value="">Whole question</option>
+          ${attemptParts.map((p) => `<option value="${esc(p.partId)}" ${String(lm.partId||"")===String(p.partId)?"selected":""}>${esc(p.label || "Part")} (${esc(String(p.awardedMarks == null ? "unmarked" : p.awardedMarks + "/" + p.availableMarks))})</option>`).join("")}
+        </select>
+      </label>` : "";
+
+    const currentSubjectId = String((lm.subjectId ?? prefill.subjectId) || "").trim();
+    const subjectOptions = ['<option value="">No subject</option>'].concat((state.subjects||[]).map((s) => {
+      const id = String(s?.id || "");
+      const name = String(s?.name || s?.key || "Subject");
+      const sel = currentSubjectId === id ? "selected" : "";
+      return `<option value="${esc(id)}" ${sel}>${esc(name)}</option>`;
+    })).join("");
+
+    const topicIds = Array.isArray(lm.topicIds) ? lm.topicIds : prefill.topicIds;
+    const selectedTopics = new Set(normalizeTopicIds(topicIds, { max: MAX_ERROR_LOG_TOPIC_IDS }));
+    const allTopics = Array.isArray(state.topics) ? state.topics : [];
+    const visibleTopics = currentSubjectId
+      ? allTopics.filter((t) => {
+          const id = String(t?.id || "");
+          if (selectedTopics.has(id)) return true;
+          const tsid = String(t?.subjectId || "").trim();
+          if (tsid) return tsid === currentSubjectId;
+          const subject = (state.subjects || []).find((s) => String(s?.id || "") === currentSubjectId);
+          const sname = String(subject?.name || subject?.key || "").trim().toLowerCase();
+          const tname = String(t?.subject || "").trim().toLowerCase();
+          return !!sname && !!tname && sname === tname;
+        })
+      : allTopics;
+    const topicList = allTopics.length
+      ? (visibleTopics.length ? visibleTopics.map((t) => {
+          const id = String(t?.id || "");
+          const title = String(t?.title || "Untitled topic");
+          const tsid = String(t?.subjectId || "").trim();
+          const subj = tsid ? (state.subjects || []).find((s) => String(s?.id || "") === tsid) : null;
+          const topicSubject = String(subj ? (subj.name || subj.key || "") : (t?.subject || t?.subjectName || "")).trim();
+          const subTag = (!currentSubjectId && topicSubject) ? ` <span class="q-muted">(${esc(topicSubject)})</span>` : "";
+          return `<label class="q-topic-pick"><input type="checkbox" data-logmistake-topic-id="${esc(id)}" ${selectedTopics.has(id) ? "checked" : ""}><span>${esc(title)}${subTag}</span></label>`;
+        }).join("") : `<div class="q-muted">No topics for this subject yet. You can save without topics, or choose a different subject.</div>`)
+      : `<div class="q-muted">No topics yet.</div>`;
+
+    return `<div class="q-attempt-panel" data-log-mistake-panel="${esc(attempt.id)}" style="margin-top:8px;">
+      <h4 style="margin:0 0 8px;font-size:.95rem;">Log mistake</h4>
+      <div class="q-form-grid">
+        <label class="q-field"><span class="q-label">Date</span><input class="q-input" type="date" data-logmistake-field="date" value="${esc(occurredAtDateKey(lm.occurredAt || prefill.occurredAt) || todayLocalDateKey(new Date(prefill.occurredAt)))}"></label>
+        <label class="q-field"><span class="q-label">Category (required)</span><select class="q-select" data-logmistake-field="category">${catOptions}</select></label>
+        ${partOptions}
+        <label class="q-field"><span class="q-label">Subject (optional)</span><select class="q-select" data-logmistake-field="subjectId">${subjectOptions}</select></label>
+      </div>
+      <div class="q-field q-field-wide" style="margin-top:8px;"><span class="q-label">What went wrong? (optional)</span><textarea class="q-textarea" data-logmistake-field="explanation" rows="3" placeholder="What mistake did you make?">${esc(lm.explanation || "")}</textarea></div>
+      <div class="q-field q-field-wide" style="margin-top:8px;"><span class="q-label">Notes / correction (optional)</span><textarea class="q-textarea" data-logmistake-field="notes" rows="2" placeholder="What you learned or the correct method">${esc(lm.notes || "")}</textarea></div>
+      <div class="q-field" style="margin-top:8px;"><span class="q-label">Topics (optional)</span><div class="q-checklist">${topicList}</div></div>
+      <div class="q-muted" style="margin-top:8px;">Source: Exam Questions attempt (prefilled). Category alone is enough to save.</div>
+      <div class="q-form-actions">
+        <button type="button" class="q-btn-primary" data-action="save-log-mistake" data-attempt-id="${esc(attempt.id)}">Save to Error Log</button>
+        <button type="button" class="q-btn-ghost" data-action="cancel-log-mistake">Cancel</button>
+      </div>
+      <div class="q-status" data-logmistake-status aria-live="polite"></div>
+    </div>`;
+  }
+
   function renderAttemptHistory(question, { hideScheme = false } = {}) {
     const list = attemptsForQuestion(state.attempts, question.id);
     if (!list.length) return `<div class="q-muted" style="margin-top:8px;">No attempts yet.</div>`;
@@ -505,10 +618,14 @@ export async function initQuestionsTool(deps, context = {}) {
                 <span class="q-badge">${esc(attemptDisplayMarks(attempt))}</span>
                 <span class="q-muted">${esc(formatAttemptDate(attempt.attemptedAt || attempt.createdAt))}</span>
               </div>
-              <button type="button" class="q-btn-ghost" data-action="edit-attempt-marks" data-attempt-id="${esc(attempt.id)}">Edit marks</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="q-btn-ghost" data-action="log-mistake" data-attempt-id="${esc(attempt.id)}">Log mistake</button>
+                <button type="button" class="q-btn-ghost" data-action="edit-attempt-marks" data-attempt-id="${esc(attempt.id)}">Edit marks</button>
+              </div>
             </div>
             ${answer ? `<div class="q-rendered" data-md-render="attempt-answer">${esc(answer)}</div>` : `<div class="q-muted" style="margin-top:6px;">No answer recorded.</div>`}
             ${hideScheme ? "" : `<details class="q-details"><summary>Mark scheme</summary>${renderMarkSchemesMarkup(question, "attempt")}</details>`}
+            ${renderLogMistakePanel(question, attempt)}
           </div>`;
         }).join("")}
       </div>
@@ -1917,6 +2034,62 @@ export async function initQuestionsTool(deps, context = {}) {
     el.exposureFilter?.addEventListener("change", () => { state.filters.exposure = el.exposureFilter.value || "all"; render(); });
     el.showArchived?.addEventListener("change", () => { state.filters.showArchived = !!el.showArchived.checked; render(); });
 
+    el.list.addEventListener("change", (event) => {
+      const field = event.target.closest("[data-logmistake-field]");
+      if (!field || !state.logMistake) return;
+      const name = String(field.getAttribute("data-logmistake-field") || "");
+      if (name !== "subjectId" && name !== "partId") return;
+      const panel = field.closest("[data-log-mistake-panel]");
+      if (!panel) return;
+      const attemptId = String(panel.getAttribute("data-log-mistake-panel") || "");
+      if (String(state.logMistake.attemptId) !== attemptId) return;
+      const questionId = String(state.logMistake.questionId || "");
+      const question = questionById(questionId);
+      const attempt = (state.attempts || []).find((a) => String(a.id) === attemptId && String(a.questionId) === questionId);
+      if (!question || !attempt) return;
+      // Capture current form values before re-render.
+      const getVal = (n) => panel.querySelector(`[data-logmistake-field="${n}"]`)?.value ?? "";
+      const selectedTopicIds = Array.from(panel.querySelectorAll('input[type="checkbox"][data-logmistake-topic-id]:checked') || []).map((i) => i.dataset.logmistakeTopicId);
+      state.logMistake = {
+        ...state.logMistake,
+        partId: String(getVal("partId") || ""),
+        category: String(getVal("category") || ""),
+        explanation: String(getVal("explanation") || ""),
+        notes: String(getVal("notes") || ""),
+        subjectId: String(getVal("subjectId") || ""),
+        occurredAt: normalizeOccurredAt(getVal("date") || "", { now: Date.now(), fallback: state.logMistake.occurredAt || Date.now() }),
+        topicIds: normalizeTopicIds(selectedTopicIds, { max: MAX_ERROR_LOG_TOPIC_IDS })
+      };
+      if (name === "subjectId") {
+        state.logMistake.subjectTouched = true;
+      }
+      // When part changes, add that part's topics without dropping existing selections.
+      if (name === "partId") {
+        const selectedPartId = String(state.logMistake.partId || "");
+        const selectedPart = selectedPartId
+          ? (Array.isArray(question.parts) ? question.parts : []).find((p) => String(p?.id || "") === selectedPartId)
+          : null;
+        const partTopicIds = selectedPart ? normalizeTopicIds(selectedPart.topicIds, { max: MAX_ERROR_LOG_TOPIC_IDS }) : [];
+        state.logMistake.topicIds = normalizeTopicIds([...(state.logMistake.topicIds || []), ...partTopicIds], { max: MAX_ERROR_LOG_TOPIC_IDS });
+        // If the learner has not chosen a subject themselves, take the part's prefill.
+        if (!state.logMistake.subjectTouched) {
+          const prefill = logMistakePrefill(question, attempt, selectedPartId);
+          if (prefill.subjectId || prefill.subjectName) {
+            state.logMistake.subjectId = prefill.subjectId;
+            state.logMistake.subjectName = prefill.subjectName;
+          }
+        }
+      }
+      render();
+      const rowEl = el.list?.querySelector(`[data-question-id="${CSS.escape(String(questionId))}"]`);
+      const details = rowEl?.querySelector(".q-attempt-history");
+      if (details) details.open = true;
+      const newPanel = rowEl?.querySelector(`[data-log-mistake-panel="${CSS.escape(String(attemptId))}"]`);
+      const focusField = newPanel?.querySelector(`[data-logmistake-field="${name}"]`);
+      focusField?.focus?.({ preventScroll: true });
+      newPanel?.scrollIntoView?.({ block: "nearest" });
+    });
+
     el.list.addEventListener("click", async (event) => {
       if (ct.session) { setStatus("Finish or close the current custom test before using the bank.", "error"); return; }
       const btn = event.target.closest("button[data-action]");
@@ -1991,6 +2164,11 @@ export async function initQuestionsTool(deps, context = {}) {
         await handleAttemptAction(action, btn);
         return;
       }
+      if (action === "cancel-log-mistake") {
+        state.logMistake = null;
+        render();
+        return;
+      }
 
       // question row actions
       const row = btn.closest("[data-question-id]");
@@ -2016,6 +2194,82 @@ export async function initQuestionsTool(deps, context = {}) {
           if (!attemptId) return;
           clearAttemptPanel();
           openAttemptPanel(question.id, "editMarks", { attemptId });
+        } else if (action === "log-mistake") {
+          const attemptId = String(btn.dataset.attemptId || "");
+          const attempt = state.attempts.find((a) => String(a.id) === attemptId && String(a.questionId) === String(question.id));
+          if (!attempt) { setStatus("Attempt not found.", "error"); return; }
+          const prefill = logMistakePrefill(question, attempt, "");
+          let lastSubjectId = "";
+          try { lastSubjectId = String(localStorage.getItem("neuronet.errorlog.lastSubjectId") || "").trim(); } catch { lastSubjectId = ""; }
+          const useSubjectId = prefill.subjectId || (lastSubjectId && (state.subjects||[]).some((s)=>String(s?.id||"")===lastSubjectId) ? lastSubjectId : "");
+          const useSubject = (state.subjects||[]).find((s)=>String(s?.id||"")===useSubjectId) || null;
+          state.logMistake = {
+            questionId: String(question.id),
+            attemptId: String(attempt.id),
+            partId: "",
+            category: "",
+            explanation: "",
+            notes: "",
+            subjectId: useSubjectId,
+            subjectName: useSubject ? String(useSubject.name || useSubject.key || "").trim() : prefill.subjectName,
+            subjectTouched: false,
+            topicIds: prefill.topicIds,
+            topicLabels: prefill.topicLabels,
+            occurredAt: prefill.occurredAt
+          };
+          // Ensure the attempt history is visible.
+          render();
+          // Open the attempts <details> and scroll to panel.
+          const rowEl = el.list?.querySelector(`[data-question-id="${CSS.escape(String(question.id))}"]`);
+          const details = rowEl?.querySelector(".q-attempt-history");
+          if (details) details.open = true;
+          const panel = rowEl?.querySelector(`[data-log-mistake-panel="${CSS.escape(String(attempt.id))}"]`);
+          panel?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        } else if (action === "save-log-mistake") {
+          if (savingLogMistake) return;
+          const attemptId = String(btn.dataset.attemptId || "");
+          const attempt = state.attempts.find((a) => String(a.id) === attemptId && String(a.questionId) === String(question.id));
+          if (!attempt || !state.logMistake || String(state.logMistake.attemptId) !== attemptId) { setStatus("Attempt not found.", "error"); return; }
+          if (typeof addErrorLogEntry !== "function") { setStatus("Error Log is unavailable.", "error"); return; }
+          savingLogMistake = true;
+          btn.disabled = true;
+          try {
+            const host = el.list?.querySelector(`[data-log-mistake-panel="${CSS.escape(String(attemptId))}"]`);
+            const statusNode = host?.querySelector("[data-logmistake-status]");
+            const setLmStatus = (msg, kind="") => { if (statusNode) { statusNode.textContent = msg || ""; statusNode.className = `q-status${kind ? " "+kind : ""}`; } };
+            const getVal = (name) => host?.querySelector(`[data-logmistake-field="${name}"]`)?.value ?? "";
+            const partId = String(getVal("partId") || "");
+            const prefill = logMistakePrefill(question, attempt, partId);
+            const subjectId = String(getVal("subjectId") || "");
+            const subject = (state.subjects || []).find((s) => String(s?.id || "") === subjectId) || null;
+            const topicIds = normalizeTopicIds(Array.from(host?.querySelectorAll('input[type="checkbox"][data-logmistake-topic-id]:checked') || []).map((i) => i.dataset.logmistakeTopicId), { max: MAX_ERROR_LOG_TOPIC_IDS });
+            const topicLabels = topicIds.map((id) => { const t = (state.topics||[]).find((topic) => String(topic?.id||"") === String(id)); return String(t?.title || "").trim(); });
+            const payload = {
+              type: "errorLogEntry",
+              occurredAt: normalizeOccurredAt(getVal("date") || "", { now: Date.now(), fallback: prefill.occurredAt }),
+              category: getVal("category") || "",
+              explanation: getVal("explanation") || "",
+              notes: getVal("notes") || "",
+              subjectId,
+              subjectName: subject ? String(subject.name || subject.key || "").trim() : "",
+              topicIds,
+              topicLabels,
+              source: { type: "examAttempt", attemptId: String(attempt.id), questionId: String(question.id), partId: partId || null, label: "Exam Questions" }
+            };
+            const validated = validateErrorLogEntry(payload, { now: Date.now() });
+            if (!validated.ok) { setLmStatus(validated.error, "error"); return; }
+            await addErrorLogEntry(validated.value);
+            try { const sid = String(payload.subjectId || "").trim(); if (sid) localStorage.setItem("neuronet.errorlog.lastSubjectId", sid); else localStorage.removeItem("neuronet.errorlog.lastSubjectId"); } catch {}
+            state.logMistake = null;
+            render();
+            const rowEl2 = el.list?.querySelector(`[data-question-id="${CSS.escape(String(question.id))}"]`);
+            const details2 = rowEl2?.querySelector(".q-attempt-history");
+            if (details2) details2.open = true;
+            setStatus("Mistake saved to Error Log.", "success");
+          } finally {
+            savingLogMistake = false;
+            if (btn.isConnected) btn.disabled = false;
+          }
         } else if (action === "toggle-archive-question") {
           await addExamQuestion(normalizeExamQuestion({ ...question, archivedAt: question.archivedAt ? null : Date.now(), updatedAt: Date.now() }));
           await reload();
@@ -2092,4 +2346,46 @@ export async function initQuestionsTool(deps, context = {}) {
   await reload();
   resetQuestionForm();
   render();
+
+  // Source navigation from Error Log (Slice B)
+  const sourceQuestionId = String(context?.questionId || "").trim();
+  const sourceAttemptId = String(context?.attemptId || "").trim();
+  if (sourceQuestionId) {
+    const q = questionById(sourceQuestionId);
+    if (q) {
+      state.filters.search = "";
+      state.filters.topicId = "";
+      state.filters.paperId = "";
+      state.filters.exposure = "all";
+      if (q.archivedAt) state.filters.showArchived = true;
+      if (el.search) el.search.value = "";
+      if (el.topicFilter) el.topicFilter.value = "";
+      if (el.paperFilter) el.paperFilter.value = "";
+      if (el.exposureFilter) el.exposureFilter.value = "all";
+      if (el.showArchived) el.showArchived.checked = !!state.filters.showArchived;
+      render();
+      const rowEl = el.list?.querySelector(`[data-question-id="${CSS.escape(String(q.id))}"]`);
+      if (rowEl) {
+        const details = rowEl.querySelector(".q-attempt-history");
+        if (details) details.open = true;
+        if (sourceAttemptId) {
+          const attemptEl = rowEl.querySelector(`[data-attempt-id="${CSS.escape(String(sourceAttemptId))}"]`);
+          if (attemptEl) {
+            attemptEl.scrollIntoView({ block: "center", behavior: "smooth" });
+            attemptEl.style.outline = "2px solid rgba(var(--accent-rgb),.45)";
+            attemptEl.style.outlineOffset = "4px";
+            attemptEl.style.borderRadius = "8px";
+            setTimeout(() => { attemptEl.style.outline = ""; attemptEl.style.outlineOffset = ""; attemptEl.style.borderRadius = ""; }, 2200);
+          } else {
+            rowEl.scrollIntoView({ block: "center", behavior: "smooth" });
+            setStatus("Question found, but that attempt is no longer available.", "error");
+          }
+        } else {
+          rowEl.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }
+    } else {
+      setStatus("Linked question could not be found.", "error");
+    }
+  }
 }

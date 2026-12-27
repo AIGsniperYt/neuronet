@@ -337,6 +337,7 @@ const tools = {
       addExamAttempt,
       addExamAttempts,
       deleteExamAttempt,
+      addErrorLogEntry,
       getAllTopics,
       getSubjects,
       getAllNodes,
@@ -352,8 +353,11 @@ const tools = {
       addErrorLogEntries,
       getAllErrorLogEntries,
       deleteErrorLogEntry,
+      getAllExamQuestions,
+      getAllExamAttempts,
       getSubjects,
       getAllTopics,
+      openTool: (name, ctx) => window.__neuronetOpenTool?.(name, ctx),
       dialog,
       escapeHtml
     }, context)

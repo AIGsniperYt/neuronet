@@ -191,6 +191,43 @@ export function errorLogSourceLabel(entry) {
   return "Source unavailable";
 }
 
+export function getErrorLogExamAttemptSource(entry) {
+  const source = entry?.source;
+  if (!source || typeof source !== "object") return null;
+  if (String(source.type || "") !== "examAttempt") return null;
+  const attemptId = String(source.attemptId || "").trim();
+  const questionId = String(source.questionId || "").trim();
+  if (!attemptId || !questionId) return null;
+  const partIdRaw = String(source.partId ?? "").trim();
+  return {
+    type: "examAttempt",
+    attemptId,
+    questionId,
+    partId: partIdRaw || null,
+    label: normalizeLabel(source.label || "Exam Questions", MAX_ERROR_LOG_LABEL_LENGTH) || "Exam Questions"
+  };
+}
+
+export function isErrorLogSourceAvailable(entry, { questionsById = null, attemptsById = null } = {}) {
+  const source = entry?.source;
+  if (!source) return true; // manual entry
+  const exam = getErrorLogExamAttemptSource(entry);
+  if (exam) {
+    if (!(questionsById instanceof Map) || !(attemptsById instanceof Map)) return false;
+    const question = questionsById.get(exam.questionId);
+    const attempt = attemptsById.get(exam.attemptId);
+    if (!question || !attempt) return false;
+    if (String(attempt.questionId || "") !== String(question.id || "")) return false;
+    if (exam.partId) {
+      const parts = Array.isArray(attempt.partResults) ? attempt.partResults : [];
+      return parts.some((p) => String(p?.partId || "") === exam.partId);
+    }
+    return true;
+  }
+  // Unknown/future source types: cannot be opened in Slice B.
+  return false;
+}
+
 export function resolveErrorLogSubjectLabel(entry, subjects = []) {
   const subjectId = String(entry?.subjectId || "").trim();
   if (subjectId) {
