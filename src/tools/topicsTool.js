@@ -117,17 +117,47 @@ export async function initTopicsTool(deps, context = {}) {
     if (!origin || typeof origin !== "object") return "Manual";
     if (origin.kind === "task") return "Auto · Task";
     if (origin.kind === "exam") return "Auto · Exam";
+    if (origin.kind === "memory") return "Auto · Memory";
     return "Manual";
   }
 
   function revisionOutcomeLabel(revision) {
     const origin = revision?.origin;
-    if (!origin || origin.kind !== "exam") return "";
+    if (!origin || typeof origin !== "object") return "";
     const ev = origin.evidence || {};
-    if (ev.marked === true && Number.isFinite(Number(ev.awardedMarks)) && Number.isFinite(Number(ev.availableMarks)) && Number(ev.availableMarks) > 0) {
-      return `${Number(ev.awardedMarks)}/${Number(ev.availableMarks)} marks`;
+    if (origin.kind === "exam") {
+      // Custom-test session evidence (Slice 2)
+      if (ev.sessionId && (ev.sessionType === "test" || ev.sessionType === "practice" || Number(ev.attempts) > 0)) {
+        const attempts = Math.max(0, Number(ev.attempts) || 0);
+        const marked = Math.max(0, Number(ev.marked) || 0);
+        const unmarked = Math.max(0, Number(ev.unmarked) || 0);
+        if (marked === 0) return `${attempts} unmarked`;
+        const parts = [`${attempts} attempt${attempts === 1 ? "" : "s"}`];
+        const hasMarks = Number.isFinite(Number(ev.awardedMarks)) && Number.isFinite(Number(ev.availableMarks)) && Number(ev.availableMarks) > 0;
+        parts.push(hasMarks ? `${marked} marked (${Number(ev.awardedMarks)}/${Number(ev.availableMarks)})` : `${marked} marked`);
+        if (unmarked > 0) parts.push(`${unmarked} unmarked`);
+        return parts.join(" · ");
+      }
+      // Standalone attempt evidence (Slice 1)
+      if (ev.marked === true && Number.isFinite(Number(ev.awardedMarks)) && Number.isFinite(Number(ev.availableMarks)) && Number(ev.availableMarks) > 0) {
+        return `${Number(ev.awardedMarks)}/${Number(ev.availableMarks)} marks`;
+      }
+      return "Unmarked";
     }
-    return "Unmarked";
+    if (origin.kind === "memory") {
+      const cards = Math.max(0, Number(ev.cards) || 0);
+      const grades = ev.grades && typeof ev.grades === "object" ? ev.grades : {};
+      const bits = [];
+      const easy = Math.max(0, Number(grades.easy) || 0);
+      const kinda = Math.max(0, Number(grades.kinda) || 0);
+      const didntKnow = Math.max(0, Number(grades.didnt_know) || 0);
+      if (easy > 0) bits.push(`${easy} easy`);
+      if (kinda > 0) bits.push(`${kinda} kinda`);
+      if (didntKnow > 0) bits.push(`${didntKnow} didn't know`);
+      const base = `${cards} card${cards === 1 ? "" : "s"}`;
+      return bits.length ? `${base} · ${bits.join(", ")}` : base;
+    }
+    return "";
   }
 
   function revisionHistoryMarkup(topic) {

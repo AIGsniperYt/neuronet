@@ -7,8 +7,9 @@ import { questionDisplayTitle } from "./questionsModel.js";
 import { isMarkedAttempt } from "./attemptStatsModel.js";
 
 export const TOPIC_MAINTENANCE_PREFS_KEY = "neuronet:topicMaintenancePrefs.v1";
-export const TOPIC_MAINTENANCE_KINDS = Object.freeze(["task", "exam"]);
+export const TOPIC_MAINTENANCE_KINDS = Object.freeze(["task", "exam", "memory"]);
 const KIND_SET = new Set(TOPIC_MAINTENANCE_KINDS);
+const MEMORY_GRADES = ["easy", "kinda", "didnt_know"];
 const MODE_SET = new Set(["ask", "auto"]);
 
 export const MAX_MAINTENANCE_LABEL_LENGTH = 160;
@@ -33,14 +34,15 @@ function normalizeMode(value) {
 }
 
 export function defaultTopicMaintenancePrefs() {
-  return { task: "ask", exam: "ask" };
+  return { task: "ask", exam: "ask", memory: "ask" };
 }
 
 export function normalizeTopicMaintenancePrefs(value) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   return {
     task: normalizeMode(source.task),
-    exam: normalizeMode(source.exam)
+    exam: normalizeMode(source.exam),
+    memory: normalizeMode(source.memory)
   };
 }
 
@@ -116,6 +118,69 @@ export function examMaintenanceActivityId(attemptId) {
   return asTrimmedString(`examAttempt:${id}`, MAX_ACTIVITY_ID_LENGTH);
 }
 
+export function memoryMaintenanceActivityId(sessionId) {
+  const id = String(sessionId || "").trim();
+  if (!id) return "";
+  return asTrimmedString(`memorySession:${id}`, MAX_ACTIVITY_ID_LENGTH);
+}
+
+export function examSessionMaintenanceActivityId(sessionId) {
+  const id = String(sessionId || "").trim();
+  if (!id) return "";
+  return asTrimmedString(`examSession:${id}`, MAX_ACTIVITY_ID_LENGTH);
+}
+
+function normalizeGrade(value) {
+  const g = String(value || "").trim().toLowerCase();
+  return MEMORY_GRADES.includes(g) ? g : "";
+}
+
+export function buildMemoryMaintenanceEvent({ sessionId = "", occurredAt = Date.now(), cards = [] } = {}, { decks = [], topics = [] } = {}) {
+  const sid = asTrimmedString(sessionId, 200);
+  if (!sid) return null;
+  const existingTopics = existingTopicIdSet(topics);
+  const deckById = new Map((Array.isArray(decks) ? decks : []).map((deck) => [String(deck?.id || ""), deck]));
+
+  // Dedupe by card identity, keep latest grade.
+  const byCard = new Map();
+  for (const item of Array.isArray(cards) ? cards : []) {
+    const cardId = asTrimmedString(item?.cardId, 200);
+    const deckId = asTrimmedString(item?.deckId, 200);
+    const grade = normalizeGrade(item?.grade);
+    if (!cardId || !deckId || !grade) continue;
+    byCard.set(cardId, { cardId, deckId, grade });
+  }
+
+  // Attribute to linked existing topics.
+  const perTopic = new Map(); // topicId -> { sessionId, cards, grades }
+  for (const card of byCard.values()) {
+    const deck = deckById.get(card.deckId);
+    const topicIds = filterLinkedTopicIds(deck?.topicId ? [String(deck.topicId)] : [], topics).filter((id) => existingTopics.has(id));
+    for (const topicId of topicIds) {
+      if (!perTopic.has(topicId)) {
+        perTopic.set(topicId, { sessionId: sid, cards: 0, grades: { easy: 0, kinda: 0, didnt_know: 0 } });
+      }
+      const entry = perTopic.get(topicId);
+      entry.cards += 1;
+      entry.grades[card.grade] += 1;
+    }
+  }
+
+  const topicIds = Array.from(perTopic.keys());
+  if (topicIds.length === 0) return null;
+  const topicEvidence = {};
+  for (const [topicId, evidence] of perTopic.entries()) topicEvidence[topicId] = evidence;
+
+  return {
+    kind: "memory",
+    activityId: memoryMaintenanceActivityId(sid),
+    occurredAt: asTimestamp(occurredAt, Date.now()),
+    label: "Memory session",
+    topicIds,
+    topicEvidence
+  };
+}
+
 export function buildTaskMaintenanceEvent(task = {}, { now = Date.now(), topics = [] } = {}) {
   const taskId = String(task?.id || "").trim();
   const completedAt = asTimestamp(task?.completedAt, asTimestamp(now, Date.now()));
@@ -143,6 +208,79 @@ function normalizeExamOutcome(attempt = {}) {
     marked,
     awardedMarks: marked && Number.isFinite(awardedRaw) ? awardedRaw : null,
     availableMarks: Number.isFinite(availableRaw) && availableRaw > 0 ? availableRaw : null
+  };
+}
+
+export function buildCustomTestMaintenanceEvent({ sessionId = "", sessionType = "practice", startedAt = Date.now(), items = [] } = {}, { topics = [] } = {}) {
+  const sid = asTrimmedString(sessionId, 200);
+  if (!sid) return null;
+  const type = String(sessionType || "").trim().toLowerCase() === "test" ? "test" : "practice";
+  const existingTopics = existingTopicIdSet(topics);
+  const perTopic = new Map();
+
+  for (const item of Array.isArray(items) ? items : []) {
+    const attempt = item?.attempt || item || {};
+    const question = item?.question || null;
+    const linked = filterLinkedTopicIds(
+      Array.isArray(item?.topicIds) ? item.topicIds : (question ? questionTopicIds(question) : []),
+      topics
+    ).filter((id) => existingTopics.has(id));
+    if (linked.length === 0) continue;
+
+    const marked = isMarkedAttempt(attempt);
+    const awarded = Number(attempt?.awardedMarks);
+    const available = Number(attempt?.availableMarks);
+    const availableMarks = Number.isFinite(available) && available > 0 ? available : null;
+    const awardedMarks = marked && Number.isFinite(awarded) ? awarded : null;
+
+    for (const topicId of linked) {
+      if (!perTopic.has(topicId)) {
+        perTopic.set(topicId, {
+          sessionId: sid,
+          sessionType: type,
+          attempts: 0,
+          marked: 0,
+          unmarked: 0,
+          awardedMarks: 0,
+          availableMarks: 0,
+          _hasMarked: false
+        });
+      }
+      const entry = perTopic.get(topicId);
+      entry.attempts += 1;
+      if (marked) {
+        entry.marked += 1;
+        entry._hasMarked = true;
+        if (awardedMarks != null) entry.awardedMarks += awardedMarks;
+        if (availableMarks != null) entry.availableMarks += availableMarks;
+      } else {
+        entry.unmarked += 1;
+      }
+    }
+  }
+
+  const topicIds = Array.from(perTopic.keys());
+  if (topicIds.length === 0) return null;
+  const topicEvidence = {};
+  for (const [topicId, entry] of perTopic.entries()) {
+    topicEvidence[topicId] = {
+      sessionId: entry.sessionId,
+      sessionType: entry.sessionType,
+      attempts: entry.attempts,
+      marked: entry.marked,
+      unmarked: entry.unmarked,
+      awardedMarks: entry._hasMarked ? entry.awardedMarks : null,
+      availableMarks: entry._hasMarked ? entry.availableMarks : null
+    };
+  }
+
+  return {
+    kind: "exam",
+    activityId: examSessionMaintenanceActivityId(sid),
+    occurredAt: asTimestamp(startedAt, Date.now()),
+    label: type === "test" ? "Custom test · Test conditions" : "Custom test · Practice",
+    topicIds,
+    topicEvidence
   };
 }
 
@@ -180,16 +318,25 @@ export function formatTopicNameList(topics = [], maxNames = MAX_TOPIC_TOAST_NAME
   return `${shown.join(", ")}, and ${remaining} more`;
 }
 
+function sourceLabelForEvent(event) {
+  if (event?.kind === "task") return "this task";
+  if (event?.kind === "memory") return "this Memory session";
+  if (event?.kind === "exam") {
+    const id = String(event?.activityId || "");
+    if (id.startsWith("examSession:")) return "this custom test session";
+    return "this exam attempt";
+  }
+  return "this activity";
+}
+
 export function buildAskMessage(event, linkedTopics = []) {
   const topicText = formatTopicNameList(linkedTopics);
-  if (event?.kind === "task") return `Add topic maintenance for ${topicText} from this task?`;
-  return `Add topic maintenance for ${topicText} from this exam attempt?`;
+  return `Add topic maintenance for ${topicText} from ${sourceLabelForEvent(event)}?`;
 }
 
 export function buildAutoMessage(event, linkedTopics = []) {
   const topicText = formatTopicNameList(linkedTopics);
-  if (event?.kind === "task") return `Auto-added topic maintenance for ${topicText} from this task.`;
-  return `Auto-added topic maintenance for ${topicText} from this exam attempt.`;
+  return `Auto-added topic maintenance for ${topicText} from ${sourceLabelForEvent(event)}.`;
 }
 
 export function isTopicMaintenanceEvent(value) {

@@ -390,7 +390,7 @@ export async function run() {
   const taskOrigin = normalizeRevisionOrigin({ kind: "task", activityId: "task:t1:100", label: "Do thing", occurredAt: 100, evidence: { taskId: "t1" } });
   eq("task origin normalized", taskOrigin, { kind: "task", activityId: "task:t1:100", label: "Do thing", occurredAt: 100, evidence: { taskId: "t1" } });
   check("malformed origin rejected", normalizeRevisionOrigin({ kind: "exam", activityId: "", occurredAt: 1 }) === null);
-  check("unknown origin kind rejected", normalizeRevisionOrigin({ kind: "memory", activityId: "x", occurredAt: 1 }) === null);
+  check("unknown origin kind rejected", normalizeRevisionOrigin({ kind: "sync", activityId: "x", occurredAt: 1 }) === null);
 
   const revWithOrigin = normalizeRevision({ id: "ra", dateKey: "2026-11-10", recordedAt: t1, origin: examOrigin, source: "legacy" }, { now: t2 });
   eq("revision preserves valid origin and drops legacy source", revWithOrigin, { id: "ra", dateKey: "2026-11-10", recordedAt: t1, origin: examOrigin });
@@ -432,6 +432,17 @@ export async function run() {
   const removedOne = removeTopicMaintenanceActivity(multi, "task:t1:1", { now: t2 });
   eq("remove one activity count", removedOne.removed, 1);
   eq("remove one keeps others", removedOne.topic.revisions.map((r) => r.id), ["m1", "a2"]);
+
+  // ---- Slice 2 origins
+  const memOrigin = normalizeRevisionOrigin({ kind: "memory", activityId: "memorySession:s1", label: "Memory session", occurredAt: t0, evidence: { sessionId: "s1", cards: 4, grades: { easy: 2, kinda: 1, didnt_know: 1 } } });
+  eq("memory origin normalized", memOrigin, { kind: "memory", activityId: "memorySession:s1", label: "Memory session", occurredAt: t0, evidence: { sessionId: "s1", cards: 4, grades: { easy: 2, kinda: 1, didnt_know: 1 } } });
+  check("memory origin rejects missing sessionId", normalizeRevisionOrigin({ kind: "memory", activityId: "memorySession:s1", occurredAt: t0, evidence: { cards: 1, grades: { easy: 1, kinda: 0, didnt_know: 0 } } }) === null);
+
+  const examSessionOrigin = normalizeRevisionOrigin({ kind: "exam", activityId: "examSession:ct1", label: "Custom test · Practice", occurredAt: t0, evidence: { sessionId: "ct1", sessionType: "practice", attempts: 3, marked: 2, unmarked: 1, awardedMarks: 7, availableMarks: 12 } });
+  eq("exam session origin normalized", examSessionOrigin, { kind: "exam", activityId: "examSession:ct1", label: "Custom test · Practice", occurredAt: t0, evidence: { sessionId: "ct1", sessionType: "practice", attempts: 3, marked: 2, unmarked: 1, awardedMarks: 7, availableMarks: 12 } });
+  const examSessionUnmarked = normalizeRevisionOrigin({ kind: "exam", activityId: "examSession:ct2", label: "Custom test · Practice", occurredAt: t0, evidence: { sessionId: "ct2", sessionType: "practice", attempts: 2, marked: 0, unmarked: 2, awardedMarks: null, availableMarks: null } });
+  eq("exam session unmarked evidence keeps null marks", examSessionUnmarked.evidence.awardedMarks, null);
+  eq("exam session unmarked evidence keeps null available", examSessionUnmarked.evidence.availableMarks, null);
 
   return { passed, failed };
 }

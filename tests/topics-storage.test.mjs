@@ -336,3 +336,42 @@ test("topic maintenance origin survives add/get and sync payload shape", async (
     request.onblocked = () => reject(new Error("Blocked"));
   });
 });
+
+test("memory and custom-test topic maintenance origins survive add/get and sync payload", async () => {
+  const name = "neuronet-topics-maintenance-origin-slice2";
+  db.closeDB();
+  await db.initDB(name);
+  await clearWorkspace();
+
+  const memOrigin = { kind: "memory", activityId: "memorySession:s1", label: "Memory session", occurredAt: 1700000000000, evidence: { sessionId: "s1", cards: 3, grades: { easy: 1, kinda: 1, didnt_know: 1 } } };
+  const ctOrigin = { kind: "exam", activityId: "examSession:ct1", label: "Custom test · Practice", occurredAt: 1700000001000, evidence: { sessionId: "ct1", sessionType: "practice", attempts: 2, marked: 1, unmarked: 1, awardedMarks: 4, availableMarks: 6 } };
+  const created = await db.addTopic({
+    title: "Cells",
+    subject: "Biology",
+    revisions: [
+      { id: "m1", dateKey: "2026-11-01", recordedAt: 1000 },
+      { id: "a1", dateKey: "2026-11-14", recordedAt: 2000, origin: memOrigin },
+      { id: "a2", dateKey: "2026-11-14", recordedAt: 3000, origin: ctOrigin }
+    ]
+  });
+  assert.deepEqual(created.revisions[1].origin, memOrigin);
+  assert.deepEqual(created.revisions[2].origin, ctOrigin);
+
+  const loaded = (await db.getAllTopics())[0];
+  assert.deepEqual(loaded.revisions[1].origin, memOrigin);
+  assert.deepEqual(loaded.revisions[2].origin, ctOrigin);
+
+  const outbox = await db.getSyncOutbox(100);
+  const topicOp = outbox.find((operation) => operation.collection === "topics" && operation.recordId === created.id);
+  assert.ok(topicOp);
+  assert.deepEqual(topicOp.payload.revisions[1].origin, memOrigin);
+  assert.deepEqual(topicOp.payload.revisions[2].origin, ctOrigin);
+
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Blocked"));
+  });
+});

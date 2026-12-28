@@ -17,7 +17,7 @@ import { initTopicsTool } from "./tools/topicsTool.js";
 import { appendTopicMaintenanceRevision, removeTopicMaintenanceActivity, topicHasMaintenanceActivity } from "./tools/topicsModel.js";
 import {
   readTopicMaintenancePrefs, setTopicMaintenanceMode,
-  buildTaskMaintenanceEvent, buildExamMaintenanceEvent, buildAskMessage, buildAutoMessage,
+  buildTaskMaintenanceEvent, buildExamMaintenanceEvent, buildMemoryMaintenanceEvent, buildAskMessage, buildAutoMessage,
   isTopicMaintenanceEvent
 } from "./tools/topicMaintenance.js";
 import { initQuestionsTool } from "./tools/questionsTool.js";
@@ -2480,7 +2480,11 @@ async function applyTopicMaintenanceEvent(event) {
   const now = Date.now();
   let written = 0;
   for (const topic of targets) {
-    const updated = appendTopicMaintenanceRevision(topic, event, { now });
+    const topicId = String(topic?.id || "");
+    const evidence = event?.topicEvidence && Object.prototype.hasOwnProperty.call(event.topicEvidence, topicId)
+      ? event.topicEvidence[topicId]
+      : event?.evidence;
+    const updated = appendTopicMaintenanceRevision(topic, event, { now, evidence });
     if (updated === topic) continue;
     await addTopic(updated);
     written += 1;
@@ -2575,6 +2579,23 @@ async function handleTopicMaintenanceEvent(event) {
     });
   } catch (err) {
     console.error("[Topics] Topic maintenance handler failed:", err);
+  }
+}
+
+async function handleStudyCompleteTopicMaintenance(event) {
+  try {
+    const detail = event?.detail || {};
+    const maintenance = detail?.maintenance;
+    if (!maintenance || !String(maintenance.sessionId || "").trim()) return;
+    const [decks, topics] = await Promise.all([getAllDecks(), getAllTopics()]);
+    const maintenanceEvent = buildMemoryMaintenanceEvent({
+      sessionId: maintenance.sessionId,
+      occurredAt: detail.at || maintenance.startedAt || Date.now(),
+      cards: Array.isArray(maintenance.cards) ? maintenance.cards : []
+    }, { decks, topics });
+    if (maintenanceEvent) await handleTopicMaintenanceEvent(maintenanceEvent);
+  } catch (err) {
+    console.error("[Topics] Memory maintenance handler failed:", err);
   }
 }
 
@@ -3866,6 +3887,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await initPinnedToolsSidebar();
 
   // Credit today's commitment when a Memory session crosses the threshold.
+  window.addEventListener(STUDY_COMPLETE_EVENT, handleStudyCompleteTopicMaintenance);
   window.addEventListener(STUDY_COMPLETE_EVENT, handleStudyComplete);
 
   // Initialize launchpad

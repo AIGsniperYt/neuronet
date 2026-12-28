@@ -25,7 +25,7 @@ import { normalizeTopicIds, resolveLinkedTopics, MAX_LINKED_TOPIC_IDS } from "./
 import { buildCustomTestCandidates, buildCustomTestSelection, summarizeCustomTestSelection } from "./customTestModel.js";
 import { computeQuestionAttemptStats, computeBankAttemptStats, formatDurationMs, formatPct, formatAttemptShortDate } from "./attemptStatsModel.js";
 import { ERROR_LOG_CATEGORIES, validateErrorLogEntry, normalizeOccurredAt, occurredAtDateKey, MAX_ERROR_LOG_TOPIC_IDS } from "./errorLogModel.js";
-import { buildExamMaintenanceEvent } from "./topicMaintenance.js";
+import { buildExamMaintenanceEvent, buildCustomTestMaintenanceEvent } from "./topicMaintenance.js";
 
 const NEW_PAPER_VALUE = "__new_paper__";
 
@@ -1565,6 +1565,7 @@ export async function initQuestionsTool(deps, context = {}) {
     const sessionType = ct.sessionType === 'test' ? 'test' : 'practice';
     clearAttemptPanel();
     ct.session = {
+      sessionId: `cts_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
       items,
       index: 0,
       mode: ct.mode,
@@ -1574,6 +1575,7 @@ export async function initQuestionsTool(deps, context = {}) {
       timeUp: false,
       concluded: false,
       markingIndex: 0,
+      maintenanceEmitted: false,
       answers: Object.fromEntries(items.map((it) => [String(it.questionId), {
         answer: '',
         revealed: false,
@@ -1587,7 +1589,8 @@ export async function initQuestionsTool(deps, context = {}) {
         cold: null,
         deadlineAt: null,
         timeUp: false,
-        awardedMarksValue: null
+        awardedMarksValue: null,
+        savedAttempt: null
       }]))
     };
     renderCustomTest();
@@ -1796,6 +1799,8 @@ export async function initQuestionsTool(deps, context = {}) {
     await addExamAttempt(validated.value);
     ans.savedAttemptId = validated.value.id;
     ans.createdAt = validated.value.createdAt;
+    ans.savedAttempt = { ...validated.value };
+    ans.awardedMarksValue = validated.value.awardedMarks == null ? '' : validated.value.awardedMarks;
     return true;
   }
 
@@ -1880,6 +1885,41 @@ export async function initQuestionsTool(deps, context = {}) {
     }
   }
 
+  function customTestSavedItems(session) {
+    const items = Array.isArray(session?.items) ? session.items : [];
+    const out = [];
+    for (const item of items) {
+      const q = item?.question;
+      const ans = session?.answers?.[String(item?.questionId || q?.id || "")];
+      const saved = ans?.savedAttempt;
+      if (!q || !saved || !saved.id) continue;
+      out.push({ question: q, attempt: saved });
+    }
+    return out;
+  }
+
+  async function emitCustomTestMaintenanceEvent(session, reason = "") {
+    try {
+      if (!session || session.maintenanceEmitted) return false;
+      if (typeof onTopicActivity !== "function") return false;
+      const savedItems = customTestSavedItems(session);
+      if (savedItems.length === 0) return false;
+      const event = buildCustomTestMaintenanceEvent({
+        sessionId: session.sessionId,
+        sessionType: session.sessionType,
+        startedAt: session.startedAt,
+        items: savedItems
+      }, { topics: state.topics });
+      if (!event) return false;
+      session.maintenanceEmitted = true;
+      await Promise.resolve(onTopicActivity(event));
+      return true;
+    } catch (err) {
+      console.warn("[Questions] Custom test topic maintenance hook failed:", err);
+      return false;
+    }
+  }
+
   async function finishCustomTestPractice(exitedEarly = false) {
     const session = ct.session;
     if (!session) return;
@@ -1887,6 +1927,7 @@ export async function initQuestionsTool(deps, context = {}) {
     destroyAttemptEditors();
     const answered = session.items.filter((it) => session.answers[it.questionId]?.savedAttemptId).length;
     const skipped = session.items.filter((it) => session.answers[it.questionId]?.skipped && !session.answers[it.questionId]?.savedAttemptId).length;
+    await emitCustomTestMaintenanceEvent(session, exitedEarly ? "practice-exit" : "practice-complete");
     ct.session = null;
     ct.open = true;
     await reload();
@@ -1908,7 +1949,7 @@ export async function initQuestionsTool(deps, context = {}) {
     const markItems = ctAnsweredItemsForMarking();
     if (markItems.length === 0) {
       body.innerHTML = `<div class="q-empty">No answered questions to mark. No attempts were created.</div><div class="q-form-actions"><button type="button" class="q-btn-primary" id="ctDoneBtn">Back to setup</button></div>`;
-      body.querySelector('#ctDoneBtn')?.addEventListener('click', () => { ct.session = null; renderCustomTest(); });
+      body.querySelector('#ctDoneBtn')?.addEventListener('click', async () => { await emitCustomTestMaintenanceEvent(ct.session, 'test-no-answers'); ct.session = null; renderCustomTest(); });
       return;
     }
     if (session.markingIndex >= markItems.length) {
@@ -1927,7 +1968,7 @@ export async function initQuestionsTool(deps, context = {}) {
         <p style="margin:0;">Answered: ${answered} · Skipped/unanswered: ${skipped} · Marks: ${awarded}/${available}${anyUnmarked ? ' (some unmarked)' : ''}</p>
       </div>
       <div class="q-form-actions"><button type="button" class="q-btn-primary" id="ctDoneBtn">Back to setup</button></div>`;
-      body.querySelector('#ctDoneBtn')?.addEventListener('click', async () => { ct.session = null; await reload(); render(); });
+      body.querySelector('#ctDoneBtn')?.addEventListener('click', async () => { await emitCustomTestMaintenanceEvent(ct.session, 'test-done'); ct.session = null; await reload(); render(); });
       return;
     }
     const item = markItems[session.markingIndex];
@@ -1976,8 +2017,13 @@ export async function initQuestionsTool(deps, context = {}) {
         await addExamAttempt(validated.value);
         ans.savedAttemptId = validated.value.id;
         ans.awardedMarksValue = validated.value.awardedMarks == null ? '' : validated.value.awardedMarks;
+        ans.savedAttempt = { ...validated.value };
         session.markingIndex += 1;
+        const doneMarking = session.markingIndex >= ctAnsweredItemsForMarking().length;
         renderCustomTest();
+        if (doneMarking) {
+          await emitCustomTestMaintenanceEvent(session, "test-complete");
+        }
       } catch (err) { console.warn('[questions] test marking save failed', err); ctPanelStatus(err?.message || 'Could not save attempt.', 'error'); }
       finally { saving = false; }
     };
@@ -2005,6 +2051,7 @@ export async function initQuestionsTool(deps, context = {}) {
         if (!ok) return;
       }
       const hadSession = !!ct.session;
+      if (ct.session) await emitCustomTestMaintenanceEvent(ct.session, 'panel-close');
       stopAttemptTimer();
       destroyAttemptEditors();
       ct.session = null;
@@ -2320,6 +2367,7 @@ export async function initQuestionsTool(deps, context = {}) {
   }
 
   function cleanup() {
+    if (ct.session) { void emitCustomTestMaintenanceEvent(ct.session, 'cleanup'); }
     stopAttemptTimer();
     clearAttemptPanel();
     destroyAllPartEditors();

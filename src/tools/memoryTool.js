@@ -148,6 +148,9 @@ export async function initMemoryTool(deps, context = {}) {
       focusedBlockKeys: new Set(),
       gradedCount: 0,
       studyCompleteEmitted: false,
+      sessionId: "",
+      startedAt: 0,
+      maintenanceCards: new Map(),
       eta: createEtaSessionState()
     },
     etaVisibilityBound: false,
@@ -1537,6 +1540,19 @@ export async function initMemoryTool(deps, context = {}) {
     }
     state.session.gradedCount += 1;
 
+    // Session maintenance snapshot (Slice 2): standard card-learning cards only.
+    const isStandardCard = !isBlurt && currentCard?.type === "card-learning" && (currentCard?.memoryKind === "card" || !currentCard?.memoryKind);
+    const maintenanceCardId = String(currentCard?.record?.id || currentCard?.cardId || "").trim();
+    const maintenanceDeckId = String(currentCard?.record?.deckId || "").trim();
+    const maintenanceGrade = normalizeMemoryReviewGrade(grade);
+    if (isStandardCard && maintenanceCardId && maintenanceDeckId && maintenanceGrade && state.session.maintenanceCards instanceof Map) {
+      state.session.maintenanceCards.set(maintenanceCardId, {
+        cardId: maintenanceCardId,
+        deckId: maintenanceDeckId,
+        grade: maintenanceGrade
+      });
+    }
+
     await maybeEnqueueSurpriseCard();
 
     // Build recycled card for re-queueing
@@ -2018,6 +2034,9 @@ export async function initMemoryTool(deps, context = {}) {
     state.session.focusedBlockKeys = new Set();
     state.session.gradedCount = 0;
     state.session.studyCompleteEmitted = false;
+    state.session.sessionId = `mem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    state.session.startedAt = Date.now();
+    state.session.maintenanceCards = new Map();
     resetEtaSession();
 
     if (state.currentMode === "manual") {
@@ -2344,13 +2363,21 @@ export async function initMemoryTool(deps, context = {}) {
     const firstPassComplete = getEtaRemainingCards() === 0;
     if (!shouldAutoCredit({ graded, firstPassComplete })) return;
     session.studyCompleteEmitted = true;
+    const maintenanceCards = session.maintenanceCards instanceof Map
+      ? Array.from(session.maintenanceCards.values())
+      : [];
     window.dispatchEvent(new CustomEvent(STUDY_COMPLETE_EVENT, {
       detail: {
         subject: state.currentSubject,
         subjectId: state.currentSubjectId,
         graded,
         firstPassComplete,
-        at: Date.now()
+        at: Date.now(),
+        maintenance: {
+          sessionId: String(session.sessionId || ""),
+          startedAt: Number(session.startedAt) || Date.now(),
+          cards: maintenanceCards
+        }
       }
     }));
   }

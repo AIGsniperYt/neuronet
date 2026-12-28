@@ -43,10 +43,11 @@ export function normalizeTopicTitle(value) {
   return text.length > MAX_TOPIC_TITLE_LENGTH ? text.slice(0, MAX_TOPIC_TITLE_LENGTH) : text;
 }
 
-const MAINTENANCE_KINDS = new Set(["task", "exam"]);
+const MAINTENANCE_KINDS = new Set(["task", "exam", "memory"]);
 const MAX_MAINTENANCE_LABEL = 160;
 const MAX_MAINTENANCE_ACTIVITY_ID = 200;
 const MAX_MAINTENANCE_EVIDENCE_ID = 200;
+const MAX_MAINTENANCE_COUNT = 100000;
 
 function asText(value, maxLength) {
   const text = String(value ?? "").trim();
@@ -59,6 +60,12 @@ function asPositiveInt(value) {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
+function asCount(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(MAX_MAINTENANCE_COUNT, Math.round(n));
+}
+
 function normalizeMaintenanceEvidence(kind, value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   if (kind === "task") {
@@ -66,19 +73,56 @@ function normalizeMaintenanceEvidence(kind, value) {
     return taskId ? { taskId } : null;
   }
   if (kind === "exam") {
+    // Standalone attempt evidence (Slice 1, unchanged)
     const attemptId = asText(value.attemptId, MAX_MAINTENANCE_EVIDENCE_ID);
     const questionId = asText(value.questionId, MAX_MAINTENANCE_EVIDENCE_ID);
-    if (!attemptId || !questionId) return null;
-    const marked = value.marked === true;
+    if (attemptId && questionId) {
+      const marked = value.marked === true;
+      const awardedRaw = Number(value.awardedMarks);
+      const availableRaw = Number(value.availableMarks);
+      return {
+        attemptId,
+        questionId,
+        marked,
+        awardedMarks: marked && Number.isFinite(awardedRaw) ? awardedRaw : null,
+        availableMarks: Number.isFinite(availableRaw) && availableRaw > 0 ? availableRaw : null
+      };
+    }
+    // Custom-test session evidence (Slice 2)
+    const sessionId = asText(value.sessionId, MAX_MAINTENANCE_EVIDENCE_ID);
+    if (!sessionId) return null;
+    const sessionType = String(value.sessionType || "").trim().toLowerCase() === "test" ? "test" : "practice";
+    const attempts = asCount(value.attempts);
+    const markedCount = asCount(value.marked);
+    const unmarkedCount = asCount(value.unmarked);
+    if (attempts <= 0 && markedCount <= 0 && unmarkedCount <= 0) return null;
+    const hasMarked = markedCount > 0;
     const awardedRaw = Number(value.awardedMarks);
     const availableRaw = Number(value.availableMarks);
     return {
-      attemptId,
-      questionId,
-      marked,
-      awardedMarks: marked && Number.isFinite(awardedRaw) ? awardedRaw : null,
-      availableMarks: Number.isFinite(availableRaw) && availableRaw > 0 ? availableRaw : null
+      sessionId,
+      sessionType,
+      attempts: attempts || (markedCount + unmarkedCount),
+      marked: markedCount,
+      unmarked: unmarkedCount,
+      awardedMarks: hasMarked && Number.isFinite(awardedRaw) ? awardedRaw : null,
+      availableMarks: hasMarked && Number.isFinite(availableRaw) && availableRaw > 0 ? availableRaw : null
     };
+  }
+  if (kind === "memory") {
+    const sessionId = asText(value.sessionId, MAX_MAINTENANCE_EVIDENCE_ID);
+    if (!sessionId) return null;
+    const cards = asCount(value.cards);
+    const gradesRaw = value.grades && typeof value.grades === "object" && !Array.isArray(value.grades) ? value.grades : {};
+    const grades = {
+      easy: asCount(gradesRaw.easy),
+      kinda: asCount(gradesRaw.kinda),
+      didnt_know: asCount(gradesRaw.didnt_know)
+    };
+    const gradeSum = grades.easy + grades.kinda + grades.didnt_know;
+    const normalizedCards = cards || gradeSum;
+    if (normalizedCards <= 0) return null;
+    return { sessionId, cards: normalizedCards, grades };
   }
   return null;
 }
@@ -92,6 +136,9 @@ export function normalizeRevisionOrigin(value = {}) {
   if (!activityId || !occurredAt) return null;
   const label = asText(value.label, MAX_MAINTENANCE_LABEL);
   const evidence = normalizeMaintenanceEvidence(kind, value.evidence);
+  // Memory/session evidence is required; task/exam standalone evidence is optional for legacy safety.
+  if (kind === "memory" && !evidence) return null;
+  if (kind === "exam" && String(activityId).startsWith("examSession:") && !evidence) return null;
   const out = { kind, activityId };
   if (label) out.label = label;
   out.occurredAt = occurredAt;
@@ -190,7 +237,7 @@ export function recordTopicRevision(topic, revisionInput = {}, { now = Date.now(
   };
 }
 
-export function appendTopicMaintenanceRevision(topic, event = {}, { now = Date.now(), createId = () => makeId("rev") } = {}) {
+export function appendTopicMaintenanceRevision(topic, event = {}, { now = Date.now(), createId = () => makeId("rev"), evidence = undefined } = {}) {
   const recordedAt = Number(now) || Date.now();
   const base = normalizeTopic(topic, { now: recordedAt });
   const origin = normalizeRevisionOrigin(event?.origin || {
@@ -198,7 +245,7 @@ export function appendTopicMaintenanceRevision(topic, event = {}, { now = Date.n
     activityId: event?.activityId,
     label: event?.label,
     occurredAt: event?.occurredAt,
-    evidence: event?.evidence
+    evidence: evidence !== undefined ? evidence : event?.evidence
   });
   if (!origin) return base;
   const revision = normalizeRevision({
