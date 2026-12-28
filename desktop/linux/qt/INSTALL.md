@@ -49,7 +49,7 @@ In Settings → Environments → `release`, add:
 - Environment secret `NEURONET_APT_SIGNING_KEY` containing the complete contents of `neuronet-apt-signing-private.asc`.
 - Environment variable `NEURONET_APT_SIGNING_FINGERPRINT` containing the full uppercase primary fingerprint printed above.
 
-Do not create these as repository-level Actions secrets or variables. The release job declares `environment: release`, so the signing credentials are withheld until that environment's protection rules are satisfied.
+Do not create these as repository-level Actions secrets or variables. If you previously created repository-level entries with these names, delete them after adding the environment-scoped replacements. The release job declares `environment: release`, so the signing credentials are withheld until that environment's protection rules are satisfied.
 
 The private key is imported only by the release workflow; the public key and signed indexes are published. The workflow pins the fingerprint into the public bootstrap script. Do not delete the offline key backup. Rotate it deliberately, with a transition plan for already-installed clients.
 
@@ -62,6 +62,6 @@ Before the first public release, install on clean Ubuntu/Kubuntu 24.04 and 26.04
 
 Create a repository ruleset for the default branch `main`: require changes through pull requests, require the relevant successful CI checks, block force pushes, and block branch deletion. Avoid requiring an additional human approval if you are the sole maintainer and that would prevent your own changes from merging.
 
-Create a second tag ruleset matching `v*`: restrict tag creation, updates and deletion to you (or explicitly trusted release maintainers). The release workflow runs code from the tagged commit and can access the signing environment after approval, so unrestricted tag creation would undermine the signing-key protection.
+Create a second tag ruleset matching `v*`: restrict tag creation, updates and deletion to you (or explicitly trusted release maintainers). The release workflow also rejects tags that do not point to a commit already reachable from `main`. Both controls matter: a tag can otherwise run workflow code from an unmerged branch and request access to the signing environment.
 
 The GitHub Actions workflows pin external actions to full commit SHAs and separate build, showcase-write, and Pages-deployment permissions. Keep the signing key offline as well as in the protected environment; the offline copy is the recovery copy.
