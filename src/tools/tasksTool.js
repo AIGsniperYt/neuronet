@@ -343,10 +343,17 @@ export async function initTasksTool(deps, context = {}) {
     el.quickSubtaskImportPanel.hidden = false;
     el.quickSubtaskImportPanel.innerHTML = `
       <p class="tasks-import-summary" id="tasksQuickSubtaskImportSummary"></p>
+      <p class="tasks-import-preview" id="tasksQuickSubtaskImportPreview" hidden></p>
       <div class="tasks-import-actions">${buttons.join("")}</div>
     `;
     const summaryEl = el.quickSubtaskImportPanel.querySelector("#tasksQuickSubtaskImportSummary");
     if (summaryEl) summaryEl.textContent = String(plan.summary || "");
+    const previewEl = el.quickSubtaskImportPanel.querySelector("#tasksQuickSubtaskImportPreview");
+    if (previewEl) {
+      const preview = String(plan.preview || "");
+      previewEl.textContent = preview;
+      previewEl.hidden = !preview;
+    }
   }
 
   function applySubtaskImport(action) {

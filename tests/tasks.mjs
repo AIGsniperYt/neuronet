@@ -327,10 +327,51 @@ eq("markdown checklist items", mdParsed.items, [
 
 const mixed = "[ ] do this\njust a line\n- [x] done";
 const mixedParsed = parseSubtaskImportText(mixed);
-eq("mixed plain multiline kind", mixedParsed.kind, "plain");
-eq("mixed plain count", mixedParsed.totalCount, 3);
-eq("mixed plain items are trimmed non-empty lines", mixedParsed.items.map((i) => i.title), ["[ ] do this", "just a line", "- [x] done"]);
-eq("mixed plain done false", mixedParsed.items.every((i) => i.done === false), true);
+eq("mixed list kind", mixedParsed.kind, "list");
+eq("mixed list count", mixedParsed.totalCount, 3);
+eq("mixed list strips one marker per item and keeps titles", mixedParsed.items, [
+  { title: "do this", done: false },
+  { title: "just a line", done: false },
+  { title: "done", done: true }
+]);
+
+const commaList = parseSubtaskImportText("milk, eggs, bread");
+eq("comma list kind", commaList.kind, "list");
+eq("comma list items trimmed and stripped", commaList.items, [
+  { title: "milk", done: false },
+  { title: "eggs", done: false },
+  { title: "bread", done: false }
+]);
+
+const semicolonList = parseSubtaskImportText("algebra; physics; chemistry");
+eq("semicolon list kind", semicolonList.kind, "list");
+eq("semicolon list items", semicolonList.items.map((i) => i.title), ["algebra", "physics", "chemistry"]);
+
+const mixedDelimiters = parseSubtaskImportText("A1C9 Q4, Q5; A1C6 Q4\nA1C5 Q7;");
+eq("mixed delimiters split on newline, semicolon and comma", mixedDelimiters.items.map((i) => i.title), ["A1C9 Q4", "Q5", "A1C6 Q4", "A1C5 Q7"]);
+eq("mixed delimiters count", mixedDelimiters.totalCount, 4);
+eq("mixed delimiters kind", mixedDelimiters.kind, "list");
+
+const bulletList = parseSubtaskImportText("- one\n* two\n+ three");
+eq("bullet list kind", bulletList.kind, "list");
+eq("bullet list strips marker", bulletList.items.map((i) => i.title), ["one", "two", "three"]);
+
+const unicodeBulletList = parseSubtaskImportText("• one\n· two");
+eq("unicode bullet list strips marker", unicodeBulletList.items.map((i) => i.title), ["one", "two"]);
+
+const orderedList = parseSubtaskImportText("1. first\n2) second\n10. tenth");
+eq("ordered list kind", orderedList.kind, "list");
+eq("ordered list strips marker", orderedList.items.map((i) => i.title), ["first", "second", "tenth"]);
+
+const commaBulletList = parseSubtaskImportText("1. milk, 2. eggs; 3. bread");
+eq("comma/semicolon split strips per-item markers", commaBulletList.items.map((i) => i.title), ["milk", "eggs", "bread"]);
+
+const plainProse = parseSubtaskImportText("line one\nline two\nline three");
+eq("plain newline-only list stays plain", plainProse.kind, "plain");
+eq("plain newline-only list keeps titles", plainProse.items.map((i) => i.title), ["line one", "line two", "line three"]);
+eq("single-line comma text is detected as list", parseSubtaskImportText("hello, world").kind, "list");
+
+eq("block title preserves delimiters and markers", parseSubtaskImportText("  - milk, eggs; bread  ").blockTitle, "- milk, eggs; bread");
 
 const crlf = "[ ] one\r\n[x] two\r\n\r\n[ ] three\r\n";
 const crlfParsed = parseSubtaskImportText(crlf);
@@ -350,7 +391,7 @@ eq("single checklist line is not bulk mode", singleChecklistParsed.kind, "single
 const block = "  [ ] keep\n- [x] prefix\n\nlast line  ";
 const blockParsed = parseSubtaskImportText(block);
 eq("block title preserves original text CRLF-normalized outer trimmed", blockParsed.blockTitle, "[ ] keep\n- [x] prefix\n\nlast line");
-eq("mixed checklist/non-checklist becomes plain", blockParsed.kind, "plain");
+eq("mixed checklist/non-checklist becomes list", blockParsed.kind, "list");
 
 // ---- Import planning -------------------------------------------------------
 const ownerPlan = planSubtaskImport(ownerParsed, 0);
@@ -359,9 +400,18 @@ eq("owner plan primary label", ownerPlan.primary?.label, "Split into 19 subtasks
 eq("owner plan secondary keep block", ownerPlan.secondary?.action, "keep-block");
 check("owner plan summary", ownerPlan.summary.includes("Checklist detected: 19 items, 0 done."));
 
-const plainPlan = planSubtaskImport(mixedParsed, 0);
+const plainPlan = planSubtaskImport(plainProse, 0);
 eq("plain multiline recommends keep block", plainPlan.primary?.action, "keep-block");
 eq("plain multiline offers split", plainPlan.secondary?.action, "split-all");
+check("plain multiline summary stays lines", plainPlan.summary.includes("Multiple lines detected: 3 lines."));
+
+const listPlan = planSubtaskImport(commaList, 0);
+eq("comma list recommends split", listPlan.primary?.action, "split-all");
+eq("comma list offers keep block", listPlan.secondary?.action, "keep-block");
+eq("comma list label", listPlan.primary?.label, "Split into 3 subtasks");
+check("comma list summary", listPlan.summary.includes("List detected: 3 items."));
+eq("list preview shows first items", listPlan.preview, "milk · eggs · bread");
+check("checklist preview exists", ownerPlan.preview.startsWith("A1C9 Q14 · A1C9 Q15"));
 
 const partialPlan = planSubtaskImport(ownerParsed, 40); // 10 slots left
 eq("partial plan primary keep block when split exceeds slots", partialPlan.primary?.action, "keep-block");

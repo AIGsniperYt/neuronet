@@ -250,6 +250,27 @@ async function main() {
     check("block task saved", !!blockTask);
     check("block task keeps edited multiline", blockTask?.subtasks?.[0]?.title === "[ ] keep this\n- [x] keep prefix too\nplain line\nedited line");
 
+    // General list paste: delimiters + marker stripping + preview
+    await typeInto(page, "#tasksQuickTitle", "List task");
+    await page.click("#tasksQuickMoreToggle");
+    await delay(100);
+    const listPaste = await pasteIntoSubtaskInput(page, "1. milk, 2. eggs; 3. bread");
+    check("list paste intercepted", listPaste.defaultPrevented === true);
+    await delay(100);
+    const listSummary = await page.$eval("#tasksQuickSubtaskImportPanel", (el) => !el.hidden && el.textContent.includes("List detected: 3 items."));
+    check("list panel summary", listSummary);
+    const listPreview = await page.$eval("#tasksQuickSubtaskImportPreview", (el) => !el.hidden && el.textContent === "milk · eggs · bread");
+    check("list panel preview", listPreview);
+    await click(page, '[data-import-action="split-all"]');
+    await delay(100);
+    const listTitles = await page.$$eval("#tasksQuickSubtasksList [data-quick-subtask-title]", (els) => els.map((el) => el.value));
+    check("list split strips delimiters and markers", JSON.stringify(listTitles) === JSON.stringify(["milk", "eggs", "bread"]));
+    await click(page, "#tasksQuickSubmitBtn");
+    await delay(400);
+    const tasksAfterList = await getTasks(page);
+    const listTask = tasksAfterList.find((t) => t.title === "List task");
+    check("list task saved with three subtasks", listTask?.subtasks?.length === 3 && listTask.subtasks[2]?.title === "bread");
+
     // Mode switch confirmation/clearing and progress hidden for recurring
     await typeInto(page, "#tasksQuickTitle", "Progress task");
     await page.click("#tasksQuickMoreToggle");

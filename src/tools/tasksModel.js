@@ -230,46 +230,65 @@ export function toggleSubtaskInList(subtasks = [], subtaskId, now = Date.now()) 
   });
 }
 
-const CHECKLIST_LINE_RE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[([ xX])\](?:\s+(.*))?$/;
+const LIST_MARKER_RE = /^(?:[-*+•·]|\d+[.)])\s+/;
+const CHECKLIST_ITEM_RE = /^(?:(?:[-*+•·]|\d+[.)])\s+)?\[([ xX])\](?:\s+(.*))?$/;
+
+function parseSubtaskImportItem(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return null;
+  const checkbox = text.match(CHECKLIST_ITEM_RE);
+  if (checkbox) {
+    return {
+      title: String(checkbox[2] || "").trim(),
+      done: checkbox[1].toLowerCase() === "x",
+      checklist: true,
+      marked: true
+    };
+  }
+  const marker = text.match(LIST_MARKER_RE);
+  if (marker) {
+    return {
+      title: text.slice(marker[0].length).trim(),
+      done: false,
+      checklist: false,
+      marked: true
+    };
+  }
+  return { title: text, done: false, checklist: false, marked: false };
+}
 
 export function parseSubtaskImportText(rawText) {
   const text = String(rawText ?? "").replace(/\r\n?/g, "\n");
-  const lines = text.split("\n");
-  const nonEmpty = lines.filter((line) => line.trim().length > 0);
   const blockTitle = text.trim();
-  if (nonEmpty.length <= 1) {
-    return { kind: "single", totalCount: nonEmpty.length, doneCount: 0, items: [], blockTitle };
-  }
-
-  const checklistItems = [];
-  let allChecklist = true;
-  for (const line of nonEmpty) {
-    const m = line.match(CHECKLIST_LINE_RE);
-    if (!m) {
-      allChecklist = false;
-      break;
+  const rawItems = [];
+  let usedDelimiter = false;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split(/[;,]/);
+    if (parts.length > 1) usedDelimiter = true;
+    for (const part of parts) {
+      const item = parseSubtaskImportItem(part);
+      if (item) rawItems.push(item);
     }
-    checklistItems.push({
-      title: String(m[2] || "").trim(),
-      done: m[1].toLowerCase() === "x"
-    });
   }
 
-  if (allChecklist) {
-    return {
-      kind: "checklist",
-      totalCount: checklistItems.length,
-      doneCount: checklistItems.filter((item) => item.done).length,
-      items: checklistItems,
-      blockTitle
-    };
+  if (rawItems.length <= 1) {
+    return { kind: "single", totalCount: rawItems.length, doneCount: 0, items: [], blockTitle };
   }
+
+  const items = rawItems.map((item) => ({ title: item.title, done: item.done }));
+  const doneCount = items.filter((item) => item.done).length;
+  const allChecklist = rawItems.every((item) => item.checklist);
+  const anyMarked = rawItems.some((item) => item.marked);
+  const isStructuredList = usedDelimiter || anyMarked;
+  const kind = allChecklist ? "checklist" : (isStructuredList ? "list" : "plain");
 
   return {
-    kind: "plain",
-    totalCount: nonEmpty.length,
-    doneCount: 0,
-    items: nonEmpty.map((line) => ({ title: line.trim(), done: false })),
+    kind,
+    totalCount: items.length,
+    doneCount,
+    items,
     blockTitle
   };
 }
@@ -279,7 +298,7 @@ function subtaskImportTitleTooLong(title) {
 }
 
 export function planSubtaskImport(parsed, currentCount = 0) {
-  const kind = parsed?.kind === "checklist" ? "checklist" : "plain";
+  const kind = parsed?.kind === "checklist" ? "checklist" : (parsed?.kind === "list" ? "list" : "plain");
   const items = Array.isArray(parsed?.items) ? parsed.items : [];
   const total = Math.max(0, Number(parsed?.totalCount) || items.length);
   const doneCount = Math.max(0, Number(parsed?.doneCount) || 0);
@@ -302,6 +321,8 @@ export function planSubtaskImport(parsed, currentCount = 0) {
   const summaryParts = [];
   if (kind === "checklist") {
     summaryParts.push(`Checklist detected: ${total} items, ${doneCount} done.`);
+  } else if (kind === "list") {
+    summaryParts.push(`List detected: ${total} items${doneCount ? `, ${doneCount} done` : ""}.`);
   } else {
     summaryParts.push(`Multiple lines detected: ${total} lines.`);
   }
@@ -338,7 +359,7 @@ export function planSubtaskImport(parsed, currentCount = 0) {
   let primary = null;
   let secondary = null;
 
-  if (kind === "checklist") {
+  if (kind === "checklist" || kind === "list") {
     if (allFit) { primary = splitAllOption; secondary = keepBlockOption; }
     else { primary = blockValid ? keepBlockOption : (splitPartialValid ? splitPartialOption : null); secondary = (primary?.id === "keep-block" && splitPartialValid) ? splitPartialOption : null; }
   } else {
@@ -362,6 +383,15 @@ export function planSubtaskImport(parsed, currentCount = 0) {
   if (secondary?.disabled) secondary = null;
   if (primary && secondary && primary.id === secondary.id) secondary = null;
 
+  const previewTitles = items.slice(0, 4).map((item) => {
+    const oneLine = normalizeSubtaskTitle(item?.title ?? "").replace(/\s+/g, " ");
+    return oneLine.length > 60 ? `${oneLine.slice(0, 57)}...` : oneLine;
+  });
+  const previewExtra = Math.max(0, items.length - previewTitles.length);
+  const preview = previewTitles.length
+    ? `${previewTitles.join(" · ")}${previewExtra ? ` · +${previewExtra} more` : ""}`
+    : "";
+
   return {
     kind,
     totalCount: total,
@@ -369,6 +399,7 @@ export function planSubtaskImport(parsed, currentCount = 0) {
     remaining,
     blockTitle: rawBlockTitle,
     items,
+    preview,
     summary: summaryParts.join(" "),
     primary,
     secondary
