@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag_version="\${GITHUB_REF_NAME#v}"
+          tag_version="${GITHUB_REF_NAME#v}"
           package_version="$(sed -nE 's/^project\(neuronet_desktop_qt VERSION ([^ ]+).*/\1/p' desktop/linux/qt/CMakeLists.txt)"
           test -n "$package_version"
           test "$tag_version" = "$package_version"
