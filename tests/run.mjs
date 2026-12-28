@@ -24,6 +24,7 @@ import { run as runQuestions } from "./questions.mjs";
 import { run as runAttempts } from "./attempts.mjs";
 import { run as runCustomTests } from "./customTests.mjs";
 import { run as runAttemptStats } from "./attemptStats.mjs";
+import { run as runTrackerProgressModel } from "./trackerProgressModel.mjs";
 import { run as runErrorLog } from "./errorLog.mjs";
 
 async function main() {
@@ -58,6 +59,7 @@ async function main() {
     { name: "attempts", fn: runAttempts },
     { name: "customTests", fn: runCustomTests },
     { name: "attemptStats", fn: runAttemptStats },
+    { name: "trackerProgressModel", fn: runTrackerProgressModel },
     { name: "errorLog", fn: runErrorLog }
   ];
 

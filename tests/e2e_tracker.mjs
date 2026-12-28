@@ -144,6 +144,11 @@ const OPEN_TRACKER = `
       addNodes: db.addNodes,
       deleteNode: db.deleteNode,
       getSubjects: db.getSubjects,
+      getAllExamQuestions: db.getAllExamQuestions,
+      getAllExamAttempts: db.getAllExamAttempts,
+      getAllExamPapers: db.getAllExamPapers,
+      getAllErrorLogEntries: db.getAllErrorLogEntries,
+      getAllTopics: db.getAllTopics,
       escapeHtml: esc
     }, { subject: "Maths" });
   })();
@@ -159,6 +164,8 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(String(error)));
   // Network-gate injected on every document: block external fetches only while
   // the harness has set localStorage e2e:netblock=1 (real network otherwise).
   await page.evaluateOnNewDocument(() => {
@@ -352,7 +359,10 @@ try {
     tc.innerHTML = await fetch("./tools/tracker.html").then((r) => r.text());
     initTrackerTool({
       getAllNodes: db.getAllNodes, addNode: db.addNode, addNodes: db.addNodes,
-      deleteNode: db.deleteNode, getSubjects: db.getSubjects, escapeHtml: esc
+      deleteNode: db.deleteNode, getSubjects: db.getSubjects,
+      getAllExamQuestions: db.getAllExamQuestions, getAllExamAttempts: db.getAllExamAttempts,
+      getAllExamPapers: db.getAllExamPapers, getAllErrorLogEntries: db.getAllErrorLogEntries,
+      getAllTopics: db.getAllTopics, escapeHtml: esc
     }, {});
   });
   await page.waitForSelector(".row-main", { timeout: 15000 });
@@ -441,6 +451,131 @@ try {
     JSON.stringify(r2022));
   check("cached 2024 still official 197 under network block", flat2.some((b) => b.includes("9 ≥ 197")), JSON.stringify(flat2));
   await page.evaluate(() => { localStorage.removeItem("e2e:netblock"); });
+
+  // ---- Tracker Progress view: read-only derived model from exam attempts + Error Log ----
+  await page.evaluate(async () => {
+    const db = await import("/src/db.js");
+    await db.initDB();
+    const paper = await db.addExamPaper({
+      id: "progress-paper-1", examBoard: "AQA", qualification: "A-Level",
+      subject: "Biology", year: 2024, series: "June", paper: "Paper 1"
+    });
+    const q1 = await db.addExamQuestion({
+      id: "progress-q1", text: "Explain osmosis", marks: 4, markScheme: "ms",
+      paperId: paper.id, topicIds: ["progress-t1"], priorExposure: "unseen"
+    });
+    const q2 = await db.addExamQuestion({
+      id: "progress-q2", text: "Calculate rate", marks: 6, markScheme: "ms",
+      paperId: paper.id, topicIds: ["progress-t1"], priorExposure: "unseen"
+    });
+    await db.addExamAttempt({
+      id: "progress-a1", questionId: q1.id, availableMarks: 4, awardedMarks: 2,
+      partResults: [], answer: "", attemptedAt: 1000, startedAt: 1000, answeredAt: 61000, markedAt: 61000
+    });
+    await db.addExamAttempt({
+      id: "progress-a2", questionId: q1.id, availableMarks: 4, awardedMarks: null,
+      partResults: [], answer: "", attemptedAt: 2000
+    });
+    await db.addErrorLogEntry({
+      id: "progress-e1", category: "K", explanation: "Confused water potential",
+      source: { type: "examAttempt", attemptId: "progress-a1", questionId: q1.id, label: "Exam Questions" }
+    });
+    await db.addErrorLogEntry({
+      id: "progress-e2", category: "Q", explanation: "Misread manual note"
+    });
+    if (typeof window.__neuronetOpenTool !== "function") {
+      throw new Error("App tool loader unavailable");
+    }
+    const stale = document.getElementById("trackerTool");
+    if (stale) stale.dataset.e2eStale = "1";
+    window.__neuronetOpenTool("tracker", {});
+  });
+  await page.waitForFunction(() => {
+    const tool = document.getElementById("trackerTool");
+    return !!tool && !tool.dataset.e2eStale && !!document.querySelector(".row-main");
+  }, { timeout: 15000 });
+  await page.$eval("#trackerProgressBtn", (el) => el.click());
+  await page.waitForSelector(".tracker-progress-q", { timeout: 10000 });
+  const progress = await page.evaluate(() => {
+    const text = (id) => document.getElementById(id)?.textContent.replace(/\s+/g, " ").trim() || "";
+    return {
+      summary: text("trackerProgressSummary"),
+      errorMeta: text("trackerProgressErrorMeta"),
+      errorRows: [...document.querySelectorAll(".tracker-progress-error-row")].map((row) => ({
+        name: row.querySelector(".name")?.textContent.trim() || "",
+        count: row.querySelector(".count")?.textContent.trim() || ""
+      })),
+      tiles: [...document.querySelectorAll(".tracker-progress-q")].map((tile) => ({
+        cls: tile.className,
+        text: tile.textContent.replace(/\s+/g, " ").trim(),
+        aria: tile.getAttribute("aria-label") || ""
+      })),
+      insights: [...document.querySelectorAll(".tracker-progress-insight")].map((el) => el.textContent.replace(/\s+/g, " ").trim()),
+      overflow: (() => {
+        const view = document.getElementById("trackerProgress");
+        const heatmap = document.getElementById("trackerProgressHeatmap");
+        return {
+          view: view.scrollWidth - view.clientWidth,
+          heatmap: heatmap.scrollWidth - heatmap.clientWidth
+        };
+      })()
+    };
+  });
+  const q1Tile = progress.tiles.find((t) => t.text.includes("Explain osmosis"));
+  const q2Tile = progress.tiles.find((t) => t.text.includes("Calculate rate"));
+  check("Progress summary shows unique coverage", progress.summary.includes("1/2 (50%)"), progress.summary);
+  check("Progress summary keeps unmarked distinct from 0",
+    progress.summary.includes("2 total · 1 marked · 1 unmarked"), progress.summary);
+  check("Progress error summary separates linked and unlinked",
+    progress.errorMeta.includes("2 total · 1 linked to exam attempts · 1 not linked to exam attempts"), progress.errorMeta);
+  check("Progress error breakdown shows taxonomy categories",
+    progress.errorRows.some((r) => r.name.startsWith("K") && r.count === "1") &&
+      progress.errorRows.some((r) => r.name.startsWith("Q") && r.count === "1"),
+    JSON.stringify(progress.errorRows));
+  check("Progress heatmap shows below-60 band with numeric score and error count",
+    !!q1Tile && q1Tile.cls.includes("band-below_60") &&
+      q1Tile.text.includes("50% (2/4)") && q1Tile.text.includes("1 error"),
+    JSON.stringify(q1Tile));
+  check("Progress heatmap shows unattempted band",
+    !!q2Tile && q2Tile.cls.includes("band-unattempted") && q2Tile.text.includes("Not attempted"),
+    JSON.stringify(q2Tile));
+  check("Progress tiles expose accessible descriptions", !!q1Tile && /Latest marked 50%/.test(q1Tile.aria));
+  check("Progress insights are factual next steps", progress.insights.length > 0 &&
+    progress.insights.some((t) => /never attempted/i.test(t)));
+  check("Progress desktop has no horizontal overflow",
+    progress.overflow.view <= 1 && progress.overflow.heatmap <= 1, JSON.stringify(progress.overflow));
+
+  const viewSwitch = await page.evaluate(async () => {
+    document.getElementById("trackerPapersBtn").click();
+    const papersVisible = document.getElementById("trackerPapers").style.display !== "none";
+    const progressHidden = document.getElementById("trackerProgress").style.display === "none";
+    document.getElementById("trackerProgressBtn").click();
+    await new Promise((r) => setTimeout(r, 50));
+    return {
+      papersVisible, progressHidden,
+      progressVisibleAgain: document.getElementById("trackerProgress").style.display !== "none"
+    };
+  });
+  check("Progress tab switches with Papers without breaking existing views",
+    viewSwitch.papersVisible && viewSwitch.progressHidden && viewSwitch.progressVisibleAgain,
+    JSON.stringify(viewSwitch));
+
+  await page.setViewport({ width: 390, height: 844 });
+  const mobileOverflow = await page.evaluate(() => {
+    const view = document.getElementById("trackerProgress");
+    const heatmap = document.getElementById("trackerProgressHeatmap");
+    return {
+      view: view.scrollWidth - view.clientWidth,
+      heatmap: heatmap.scrollWidth - heatmap.clientWidth
+    };
+  });
+  check("Progress mobile has no horizontal overflow",
+    mobileOverflow.view <= 1 && mobileOverflow.heatmap <= 1, JSON.stringify(mobileOverflow));
+  await page.setViewport({ width: 1280, height: 800 });
+
+  const unexpectedErrors = pageErrors.filter((error) => !/AbortError/.test(error));
+  check("no uncaught page errors during tracker/scraper/Progress smoke",
+    unexpectedErrors.length === 0, JSON.stringify(unexpectedErrors));
 
   // ---- optional LIVE network verification: refetch Pearson June 2024 from
   // the official source and check the real parser reproduces the full official

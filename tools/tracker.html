@@ -470,12 +470,92 @@
     }
     .tracker-slot-add:hover { background: rgba(var(--accent-rgb),0.14); border-color: var(--accent); }
 
+    /* Progress view */
+    #trackerProgress { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
+    .tracker-progress-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .tracker-progress-stat {
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      min-width: 0;
+    }
+    .tracker-progress-stat .label { font-size: var(--text-xs, 0.82rem); color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .tracker-progress-stat .value { font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-top: 6px; line-height: 1.2; }
+    .tracker-progress-stat .sub { font-size: var(--text-sm, 0.87rem); color: var(--text-muted); margin-top: 6px; line-height: 1.45; }
+    .tracker-progress-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .tracker-progress-card {
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 16px;
+      min-width: 0;
+    }
+    .tracker-progress-card-head { margin-bottom: 12px; }
+    .tracker-progress-card-head h3 { margin: 0; font-size: var(--text-md, 1.03rem); color: var(--accent); }
+    .tracker-progress-muted { margin: 4px 0 0; font-size: var(--text-sm, 0.87rem); color: var(--text-muted); line-height: 1.45; }
+    .tracker-progress-error-list { display: flex; flex-direction: column; gap: 8px; }
+    .tracker-progress-error-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: var(--text-sm, 0.87rem); }
+    .tracker-progress-error-row .name { color: var(--text-main); min-width: 0; }
+    .tracker-progress-error-row .count { color: var(--text-muted); white-space: nowrap; }
+    .tracker-progress-bar { height: 7px; border-radius: 999px; background: rgba(var(--overlay-rgb),0.08); overflow: hidden; margin-top: 4px; }
+    .tracker-progress-bar > div { height: 100%; background: linear-gradient(90deg, rgba(var(--accent-rgb),0.35), var(--accent)); border-radius: 999px; }
+    .tracker-progress-insights { display: flex; flex-direction: column; gap: 10px; }
+    .tracker-progress-insight { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(var(--overlay-rgb),0.10); background: rgba(var(--overlay-rgb),0.03); }
+    .tracker-progress-insight .title { font-size: var(--text-base, 0.92rem); color: var(--text-main); font-weight: 600; }
+    .tracker-progress-insight .detail { margin-top: 4px; font-size: var(--text-sm, 0.87rem); color: var(--text-muted); line-height: 1.5; }
+    .tracker-progress-paper { margin-top: 14px; }
+    .tracker-progress-paper:first-child { margin-top: 0; }
+    .tracker-progress-paper-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 10px; flex-wrap: wrap; }
+    .tracker-progress-paper-head h4 { margin: 0; font-size: var(--text-base, 0.92rem); color: var(--text-main); }
+    .tracker-progress-paper-head .meta { font-size: var(--text-sm, 0.87rem); color: var(--text-muted); }
+    .tracker-progress-heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .tracker-progress-q {
+      border-radius: 12px;
+      border: 1px solid rgba(var(--overlay-rgb),0.12);
+      padding: 10px 12px;
+      min-width: 0;
+      background: rgba(var(--overlay-rgb),0.03);
+    }
+    .tracker-progress-q .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .tracker-progress-q .qtitle { font-size: var(--text-sm, 0.87rem); color: var(--text-main); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+    .tracker-progress-q .qscore { font-size: var(--text-sm, 0.87rem); font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
+    .tracker-progress-q .qmeta { margin-top: 6px; font-size: var(--text-xs, 0.82rem); color: var(--text-muted); line-height: 1.45; overflow-wrap: anywhere; }
+    .tracker-progress-q.band-unattempted { border-color: rgba(var(--overlay-rgb),0.12); background: rgba(var(--overlay-rgb),0.02); }
+    .tracker-progress-q.band-unmarked { border-color: rgba(255,196,0,0.28); background: rgba(255,196,0,0.06); }
+    .tracker-progress-q.band-below_60 { border-color: rgba(255,107,107,0.35); background: rgba(255,107,107,0.08); }
+    .tracker-progress-q.band-from_60_to_79 { border-color: rgba(255,196,0,0.35); background: rgba(255,196,0,0.08); }
+    .tracker-progress-q.band-from_80 { border-color: rgba(var(--accent-rgb),0.35); background: rgba(var(--accent-rgb),0.10); }
+    .tracker-progress-q .qscore.band-unattempted,
+    .tracker-progress-q .qscore.band-unmarked { color: var(--text-muted); }
+    .tracker-progress-q .qscore.band-below_60 { color: #ff8c8c; }
+    .tracker-progress-q .qscore.band-from_60_to_79 { color: var(--warning); }
+    .tracker-progress-q .qscore.band-from_80 { color: var(--accent); }
+    .tracker-progress-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; font-size: var(--text-xs, 0.82rem); color: var(--text-muted); }
+    .tracker-progress-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .tracker-progress-swatch { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(var(--overlay-rgb),0.14); }
+    .tracker-progress-swatch.band-unattempted { background: rgba(var(--overlay-rgb),0.05); }
+    .tracker-progress-swatch.band-unmarked { background: rgba(255,196,0,0.18); border-color: rgba(255,196,0,0.35); }
+    .tracker-progress-swatch.band-below_60 { background: rgba(255,107,107,0.22); border-color: rgba(255,107,107,0.35); }
+    .tracker-progress-swatch.band-from_60_to_79 { background: rgba(255,196,0,0.22); border-color: rgba(255,196,0,0.35); }
+    .tracker-progress-swatch.band-from_80 { background: rgba(var(--accent-rgb),0.25); border-color: rgba(var(--accent-rgb),0.35); }
+
     @media (max-width: 700px), (pointer: coarse) and (hover: none) {
       #trackerTool,
       #trackerContent { min-height: 0; min-width: 0; }
       #trackerHeader { flex-direction: column; align-items: stretch; padding: 12px; }
       #trackerControls { justify-content: flex-start; }
-      #trackerPapers, #trackerStats { padding: 14px 12px; }
+      #trackerPapers, #trackerStats, #trackerProgress { padding: 14px 12px; }
       #trackerToolbar input[type="text"] { min-width: 0; flex-basis: 100%; }
       #trackerToolbar button, #trackerToolbar .tracker-btn { flex: 1 1 auto; }
       .tracker-sitting-head { flex-wrap: wrap; padding: 11px 12px; }
@@ -483,6 +563,8 @@
       .sit-table { min-width: 620px; }
       .tracker-form-grid { grid-template-columns: 1fr; }
       #trackerModalBox { padding: 16px; width: min(94%, 560px); max-height: calc(100dvh - 24px); }
+      .tracker-progress-grid { grid-template-columns: 1fr; }
+      .tracker-progress-heatmap { grid-template-columns: 1fr; }
     }
   </style>
 
@@ -491,6 +573,7 @@
     <div id="trackerControls">
       <button id="trackerPapersBtn" class="tracker-btn active">Papers</button>
       <button id="trackerStatsBtn" class="tracker-btn">Stats</button>
+      <button id="trackerProgressBtn" class="tracker-btn">Progress</button>
       <span class="tracker-sep"></span>
       <button id="trackerExportBtn" class="tracker-btn">Export</button>
       <button id="trackerImportBtn" class="tracker-btn">Import</button>
@@ -552,10 +635,41 @@
 
     <div id="trackerStats" style="display:none;">
       <div class="tracker-page-head">
-        <h2>Progress</h2>
+        <h2>Past paper stats</h2>
         <p>Best, average &amp; latest per subject.</p>
       </div>
       <div id="trackerStatsGrid" class="tracker-stats-grid"></div>
+    </div>
+
+    <div id="trackerProgress" style="display:none;">
+      <div class="tracker-page-head">
+        <h2>Progress</h2>
+        <p>Read-only view of exam-question practice, accuracy, timing and recorded mistakes.</p>
+      </div>
+      <div id="trackerProgressSummary" class="tracker-progress-summary"></div>
+      <div class="tracker-progress-grid">
+        <section class="tracker-progress-card">
+          <div class="tracker-progress-card-head">
+            <h3>Recorded mistakes</h3>
+            <p id="trackerProgressErrorMeta" class="tracker-progress-muted"></p>
+          </div>
+          <div id="trackerProgressErrorSummary"></div>
+        </section>
+        <section class="tracker-progress-card">
+          <div class="tracker-progress-card-head">
+            <h3>Insights</h3>
+            <p class="tracker-progress-muted">Deterministic, factual next steps from your data.</p>
+          </div>
+          <div id="trackerProgressInsights"></div>
+        </section>
+      </div>
+      <section class="tracker-progress-card" style="margin-top:14px;">
+        <div class="tracker-progress-card-head">
+          <h3>Question progress</h3>
+          <p class="tracker-progress-muted">Latest marked accuracy shown per question. Unmarked attempts are listed but do not count as 0.</p>
+        </div>
+        <div id="trackerProgressHeatmap"></div>
+      </section>
     </div>
   </div>
 

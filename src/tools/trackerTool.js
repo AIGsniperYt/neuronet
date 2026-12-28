@@ -1,5 +1,6 @@
 import { transformRows } from "./trackerImport.js";
 import { dialog } from "./dialog.js";
+import { computeTrackerProgress, formatDurationMs, formatPct, formatAttemptShortDate } from "./trackerProgressModel.js";
 // Frontier #18: the tracker speaks to ONE surface for everything examination
 // related — the exam-data facade. It no longer imports gradeBoundaries.js and
 // therefore knows nothing about Pearson URLs/PDFs/filenames/archives, AQA
@@ -20,18 +21,28 @@ import {
 } from "../subjectModel.js";
 
 export function initTrackerTool(deps, context = {}) {
-  const { getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel, escapeHtml, activityToast } = deps;
+  const {
+    getAllNodes, addNode, addNodes, deleteNode, getSubjects, setSubjectLevel, escapeHtml, activityToast,
+    getAllExamQuestions, getAllExamAttempts, getAllExamPapers, getAllErrorLogEntries, getAllTopics
+  } = deps;
   // ---- DOM refs ----
   const $ = (id) => document.getElementById(id);
   const el = {
     papersBtn: $("trackerPapersBtn"),
     statsBtn: $("trackerStatsBtn"),
+    progressBtn: $("trackerProgressBtn"),
     exportBtn: $("trackerExportBtn"),
     importBtn: $("trackerImportBtn"),
     importFile: $("trackerImportFile"),
 
     papers: $("trackerPapers"),
     stats: $("trackerStats"),
+    progress: $("trackerProgress"),
+    progressSummary: $("trackerProgressSummary"),
+    progressErrorMeta: $("trackerProgressErrorMeta"),
+    progressErrorSummary: $("trackerProgressErrorSummary"),
+    progressInsights: $("trackerProgressInsights"),
+    progressHeatmap: $("trackerProgressHeatmap"),
 
     
     subjectList: $("trackerSubjectList"),
@@ -1160,14 +1171,189 @@ async function loadSubjectCatalogues() {
     }
   }
 
+  function renderProgress(model) {
+    if (!el.progress) return;
+    const summary = model?.summary || {};
+    const pct = (value) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? `${formatPct(n)}%` : "—";
+    };
+    const count = (value) => Number.isFinite(Number(value)) ? String(Number(value)) : "0";
+    const date = (value) => formatAttemptShortDate(value) || "—";
+    const duration = (value) => formatDurationMs(value) || "—";
+
+    const coverage = summary.questionsTotal > 0
+      ? `${count(summary.questionsAttempted)}/${count(summary.questionsTotal)} (${pct(summary.coveragePct)})`
+      : "No active questions";
+    const accuracy = summary.marksAvailable > 0
+      ? `${pct(summary.accuracyPct)} (${count(summary.marksEarned)}/${count(summary.marksAvailable)} marks)`
+      : "No marked attempts";
+    const attemptsLine = `${count(summary.attemptsCount)} total · ${count(summary.markedCount)} marked · ${count(summary.unmarkedCount)} unmarked`;
+
+    if (el.progressSummary) {
+      const cards = [
+        { label: "Unique coverage", value: coverage, sub: `${count(summary.questionsMarked)} marked question${Number(summary.questionsMarked) === 1 ? "" : "s"}` },
+        { label: "Accuracy", value: accuracy, sub: "Marked attempts only; unmarked attempts are not 0." },
+        { label: "Attempts", value: count(summary.attemptsCount), sub: attemptsLine },
+        { label: "Average time", value: duration(summary.averageDurationMs), sub: `Last attempt: ${date(summary.lastAttemptedAt)}` }
+      ];
+      el.progressSummary.innerHTML = cards.map((card) => `
+        <div class="tracker-progress-stat">
+          <div class="label">${escapeHtml(card.label)}</div>
+          <div class="value">${escapeHtml(String(card.value))}</div>
+          <div class="sub">${escapeHtml(String(card.sub))}</div>
+        </div>`).join("");
+    }
+
+    if (el.progressErrorMeta) {
+      const linked = Number(summary.errorsLinkedToExamAttempts || 0);
+      const notLinked = Number(summary.errorsNotLinkedToExamAttempts || 0);
+      el.progressErrorMeta.textContent = `${Number(summary.errorsTotal || 0)} total · ${linked} linked to exam attempts · ${notLinked} not linked to exam attempts`;
+    }
+    if (el.progressErrorSummary) {
+      const rows = Array.isArray(model?.errorBreakdown) ? model.errorBreakdown : [];
+      const max = rows.reduce((m, row) => Math.max(m, Number(row.count || 0)), 0);
+      if (!rows.length || rows.every((row) => Number(row.count || 0) === 0)) {
+        el.progressErrorSummary.innerHTML = '<div class="tracker-progress-muted">No recorded mistakes yet.</div>';
+      } else {
+        el.progressErrorSummary.innerHTML = `<div class="tracker-progress-error-list">${rows.map((row) => {
+          const n = Number(row.count || 0);
+          const width = max > 0 ? Math.max(0, Math.round((n / max) * 100)) : 0;
+          return `
+            <div class="tracker-progress-error-row">
+              <div>
+                <div class="name">${escapeHtml(String(row.code || ""))} — ${escapeHtml(String(row.label || ""))}</div>
+                <div class="tracker-progress-bar" aria-hidden="true"><div style="width:${width}%"></div></div>
+              </div>
+              <div class="count">${n}</div>
+            </div>`;
+        }).join("")}</div>`;
+      }
+    }
+
+    if (el.progressInsights) {
+      const insights = Array.isArray(model?.insights) ? model.insights : [];
+      if (!insights.length) {
+        el.progressInsights.innerHTML = '<div class="tracker-progress-muted">No insights yet. Add questions or attempts to see factual next steps.</div>';
+      } else {
+        el.progressInsights.innerHTML = `<div class="tracker-progress-insights">${insights.map((insight) => `
+          <div class="tracker-progress-insight">
+            <div class="title">${escapeHtml(String(insight.title || ""))}</div>
+            <div class="detail">${escapeHtml(String(insight.detail || ""))}</div>
+          </div>`).join("")}</div>`;
+      }
+    }
+
+    if (el.progressHeatmap) {
+      const questions = Array.isArray(model?.questions) ? model.questions : [];
+      const groups = Array.isArray(model?.byPaper) ? model.byPaper : [];
+      if (!questions.length) {
+        el.progressHeatmap.innerHTML = '<div class="tracker-empty">No active exam questions yet. Add questions in Exam Questions to see progress here.</div>';
+        return;
+      }
+      const legend = `
+        <div class="tracker-progress-legend" aria-label="Heatmap legend">
+          <span><i class="tracker-progress-swatch band-unattempted"></i>Not attempted</span>
+          <span><i class="tracker-progress-swatch band-unmarked"></i>Unmarked only</span>
+          <span><i class="tracker-progress-swatch band-below_60"></i>Below 60%</span>
+          <span><i class="tracker-progress-swatch band-from_60_to_79"></i>60–79%</span>
+          <span><i class="tracker-progress-swatch band-from_80"></i>80%+</span>
+        </div>`;
+
+      const groupHtml = groups.map((group) => {
+        const groupQuestions = Array.isArray(group.questions) ? group.questions : [];
+        const gAcc = group.marksAvailable > 0 ? `${formatPct(group.accuracyPct)}% accuracy` : "no marked accuracy";
+        const meta = `${group.questionsAttempted}/${group.questionsTotal} attempted · ${gAcc}`;
+        const tiles = groupQuestions.map((q) => {
+          const band = String(q.band || "unattempted");
+          const latestMarked = q.latestMarked;
+          const scoreText = latestMarked
+            ? `${formatPct(latestMarked.pct)}% (${latestMarked.awardedMarks}/${latestMarked.availableMarks})`
+            : (q.totalAttempts > 0 ? "Unmarked" : "Not attempted");
+          const indicators = [];
+          indicators.push(`${q.totalAttempts} attempt${q.totalAttempts === 1 ? "" : "s"}`);
+          if (q.unmarkedCount > 0) indicators.push(`${q.unmarkedCount} unmarked`);
+          if (q.errorCount > 0) indicators.push(`${q.errorCount} error${q.errorCount === 1 ? "" : "s"}`);
+          if (q.averageDurationMs != null) indicators.push(`avg ${formatDurationMs(q.averageDurationMs)}`);
+          if (q.latestAttemptedAt) indicators.push(`last ${formatAttemptShortDate(q.latestAttemptedAt)}`);
+          const best = q.bestMarked ? `Best ${formatPct(q.bestMarked.pct)}% (${q.bestMarked.awardedMarks}/${q.bestMarked.availableMarks}).` : "No marked best yet.";
+          const latest = q.latestMarked ? `Latest marked ${formatPct(q.latestMarked.pct)}% (${q.latestMarked.awardedMarks}/${q.latestMarked.availableMarks}).` : "No marked attempts.";
+          const aria = `${q.title}. ${scoreText}. ${indicators.join(", ")}. ${latest} ${best}`;
+          const subjectLine = (q.subjectLabels || []).length ? escapeHtml(q.subjectLabels.join(", ")) : "No subject";
+          const topicLine = (q.topicLabels || []).length ? escapeHtml(q.topicLabels.slice(0, 3).join(", ")) : "No topics";
+          return `
+            <article class="tracker-progress-q band-${escapeHtml(band)}" tabindex="0" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}">
+              <div class="top">
+                <div class="qtitle">${escapeHtml(String(q.title || "Untitled question"))}</div>
+                <div class="qscore band-${escapeHtml(band)}">${escapeHtml(scoreText)}</div>
+              </div>
+              <div class="qmeta">${subjectLine}</div>
+              <div class="qmeta">${topicLine}</div>
+              <div class="qmeta">${escapeHtml(indicators.join(" · "))}</div>
+            </article>`;
+        }).join("");
+        return `
+          <section class="tracker-progress-paper">
+            <div class="tracker-progress-paper-head">
+              <h4>${escapeHtml(String(group.paperLabel || "No paper"))}</h4>
+              <div class="meta">${escapeHtml(meta)}</div>
+            </div>
+            <div class="tracker-progress-heatmap">${tiles || '<div class="tracker-progress-muted">No questions in this group.</div>'}</div>
+          </section>`;
+      }).join("");
+
+      el.progressHeatmap.innerHTML = legend + groupHtml;
+    }
+  }
+
   // ---- view switching ----
+  let progressLoadSeq = 0;
+
+  async function loadProgressData() {
+    const seq = ++progressLoadSeq;
+    if (el.progressSummary) {
+      el.progressSummary.innerHTML = '<div class="tracker-empty">Loading progress…</div>';
+    }
+    let questions, attempts, examPapers, errorLogEntries, topics;
+    try {
+      [questions, attempts, examPapers, errorLogEntries, topics] = await Promise.all([
+        typeof getAllExamQuestions === "function" ? getAllExamQuestions() : [],
+        typeof getAllExamAttempts === "function" ? getAllExamAttempts() : [],
+        typeof getAllExamPapers === "function" ? getAllExamPapers() : [],
+        typeof getAllErrorLogEntries === "function" ? getAllErrorLogEntries() : [],
+        typeof getAllTopics === "function" ? getAllTopics() : []
+      ]);
+    } catch (error) {
+      if (seq !== progressLoadSeq) return;
+      const message = escapeHtml(String(error?.message || "Could not load progress data."));
+      if (el.progressSummary) {
+        el.progressSummary.innerHTML = `<div class="tracker-empty">${message}</div>`;
+      }
+      return;
+    }
+    if (seq !== progressLoadSeq) return;
+    const model = computeTrackerProgress({
+      questions: Array.isArray(questions) ? questions : [],
+      attempts: Array.isArray(attempts) ? attempts : [],
+      papers: Array.isArray(examPapers) ? examPapers : [],
+      topics: Array.isArray(topics) ? topics : [],
+      subjects: Array.isArray(subjectRecords) ? subjectRecords : [],
+      errorLogEntries: Array.isArray(errorLogEntries) ? errorLogEntries : []
+    });
+    if (seq !== progressLoadSeq) return;
+    renderProgress(model);
+  }
+
   function showView(view) {
     el.papers.style.display = view === "papers" ? "" : "none";
     el.stats.style.display = view === "stats" ? "" : "none";
+    if (el.progress) el.progress.style.display = view === "progress" ? "" : "none";
     el.papersBtn.classList.toggle("active", view === "papers");
     el.statsBtn.classList.toggle("active", view === "stats");
+    if (el.progressBtn) el.progressBtn.classList.toggle("active", view === "progress");
     if (view === "papers") renderPapers();
     if (view === "stats") renderStats();
+    if (view === "progress") void loadProgressData();
   }
 
   // ---- papers list ----
@@ -2466,6 +2652,7 @@ async function loadSubjectCatalogues() {
   function wire() {
     el.papersBtn.addEventListener("click", () => showView("papers"));
     el.statsBtn.addEventListener("click", () => showView("stats"));
+    if (el.progressBtn) el.progressBtn.addEventListener("click", () => showView("progress"));
     el.addBtn.addEventListener("click", () => openModal(null));
     el.dropBtn.addEventListener("click", () => setAllNotes(true));
     el.collapseBtn.addEventListener("click", () => setAllNotes(false));

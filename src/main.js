@@ -283,7 +283,12 @@ const tools = {
       getSubjects,
       setSubjectLevel,
       escapeHtml,
-      activityToast
+      activityToast,
+      getAllExamQuestions,
+      getAllExamAttempts,
+      getAllExamPapers,
+      getAllErrorLogEntries,
+      getAllTopics
     }, context)
   },
   scraper: {
