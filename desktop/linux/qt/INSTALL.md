@@ -31,7 +31,7 @@ Desktop browser storage is separate from Chrome/Firefox; installing the app does
 
 ## One-time archive signing setup
 
-Create a dedicated archive-signing key on a trusted machine. The key does not expire automatically; keep an encrypted offline backup and never commit or leave an unprotected copy of it. The following commands restrict the exported file to your account:
+Create a dedicated archive-signing key on a trusted machine. The key does not expire automatically; keep an encrypted offline backup and never commit or leave an unprotected copy of it. The following commands restrict the exported file to your account. Treat it as a sensitive unencrypted export: upload its contents directly to the protected GitHub environment, keep an encrypted offline backup, then securely remove the working copy.
 
 ```bash
 umask 077
@@ -39,6 +39,7 @@ gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "Neuro
 FINGERPRINT="$(gpg --with-colons --list-keys 'NeuroNet APT Archive' | awk -F: '$1 == "fpr" { print $10; exit }')"
 gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$FINGERPRINT" > neuronet-apt-signing-private.asc
 printf '%s\n' "$FINGERPRINT"
+chmod 600 neuronet-apt-signing-private.asc
 ```
 
 In GitHub repository Settings → Environments, create an environment named `release`. Restrict its deployment branches/tags to the `v*` tag pattern, and add a required reviewer. If you are the only maintainer, decide whether you want to allow self-approval or nominate a second trusted reviewer.
