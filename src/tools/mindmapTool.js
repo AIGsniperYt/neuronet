@@ -12,12 +12,11 @@ import {
 } from "./studyItem.js";
 import { compareSubjectRecords, subjectOptionLabel } from "../subjectModel.js";
 import {
-  formatLatestRevisionLabel,
+  formatRevisionDateLabel,
   normalizeTopicTitle,
   resolveLinkedTopics,
   resolveTopicSubjectNode,
   resolveTopicSubjectRecord,
-  revisionCount,
   toDateKey,
   topicRevisionHistory,
   topicSubjectLabel
@@ -1156,9 +1155,10 @@ const state = {
   }
 
   function topicRevisionSummary(topic, todayKey = toDateKey()) {
-    const count = revisionCount(topic);
-    if (!count) return "Never revised";
-    return `${formatLatestRevisionLabel(topic, todayKey)} · ${count} revision${count === 1 ? "" : "s"}`;
+    const history = topicRevisionHistory(topic);
+    const count = history.length;
+    if (!count) return "Never recorded";
+    return `Last activity ${formatRevisionDateLabel(history[0].dateKey, todayKey)} · ${count} entr${count === 1 ? "y" : "ies"}`;
   }
 
   function commitmentStatusSummary(commitment, todayKey = toDateKey()) {
@@ -1226,7 +1226,7 @@ const state = {
         topicRevisionSummary(node)
       ];
       if (history.length) {
-        lines.push("", "Revision dates:", ...history.map((entry) => entry.dateKey));
+        lines.push("", "Activity dates:", ...history.map((entry) => entry.dateKey));
       }
       return lines.join("\n");
     }
@@ -1388,11 +1388,11 @@ const state = {
       lines.push("");
       lines.push("[revisions]");
       push("count", history.length);
-      push("latest", history[0]?.dateKey || "Never revised");
+      push("latest", history[0]?.dateKey || "Never recorded");
       if (history.length) {
         push("dates", history.map((entry) => entry.dateKey).join(", "));
       }
-      lines.push("note: Reported by you — not mastery or recall.");
+      lines.push("note: Manual and auto-logged activity — not mastery or recall.");
       return lines.join("\n");
     }
 
@@ -3642,7 +3642,7 @@ const state = {
     const summary = topicRevisionSummary(topic);
 
     const historyMarkup = count === 0
-      ? `<p class="topic-inspector-empty">No revisions recorded yet.</p>`
+      ? `<p class="topic-inspector-empty">No entries recorded yet.</p>`
       : `<ul class="topic-inspector-dates">
           ${history.map((entry) => `<li>${escapeHtml(entry.dateKey)}</li>`).join("")}
         </ul>`;
@@ -3670,8 +3670,8 @@ const state = {
           </form>
           <div class="topic-inspector-history">
             <div class="topic-inspector-history-head">
-              <span class="topic-form-label">Revision history (${count})</span>
-              <span class="topic-inspector-note">Reported by you — not mastery or recall.</span>
+              <span class="topic-form-label">History (${count})</span>
+              <span class="topic-inspector-note">Manual and auto-logged activity — not mastery or recall.</span>
             </div>
             ${historyMarkup}
           </div>
@@ -3754,18 +3754,18 @@ const state = {
             <span class="topic-inspector-value">${escapeHtml(subjectLabel)}</span>
           </div>
           <div class="topic-inspector-row">
-            <span class="topic-inspector-label">Latest revision</span>
+            <span class="topic-inspector-label">Last activity</span>
             <span class="topic-inspector-value">${escapeHtml(summary)}</span>
           </div>
           <div class="topic-inspector-row">
-            <span class="topic-inspector-label">Revision count</span>
+            <span class="topic-inspector-label">Entries</span>
             <span class="topic-inspector-value">${count}</span>
           </div>
         </div>
         <div class="topic-inspector-history">
           <div class="topic-inspector-history-head">
-            <span class="topic-form-label">Revision history</span>
-            <span class="topic-inspector-note">Reported by you — not mastery or recall.</span>
+            <span class="topic-form-label">History</span>
+            <span class="topic-inspector-note">Manual and auto-logged activity — not mastery or recall.</span>
           </div>
           ${historyMarkup}
         </div>
@@ -5156,7 +5156,7 @@ const state = {
     const message = isCard
       ? "Delete this card? This action cannot be undone."
       : isTopic
-        ? `Delete "${selectedItem.title || "this topic"}"? This removes the topic and its revision history. This can't be undone.`
+        ? `Delete "${selectedItem.title || "this topic"}"? This removes the topic and its history. This can't be undone.`
         : isTask
           ? `Delete "${selectedItem.title || "this task"}"? This action cannot be undone.`
           : isCommitment

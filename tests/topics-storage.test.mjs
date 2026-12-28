@@ -301,3 +301,38 @@ test("topics participate in replacement bundles and remote sync apply", async ()
     request.onblocked = () => reject(new Error("Topics sync test database deletion was blocked"));
   });
 });
+
+test("topic maintenance origin survives add/get and sync payload shape", async () => {
+  const name = "neuronet-topics-maintenance-origin";
+  db.closeDB();
+  await db.initDB(name);
+  await clearWorkspace();
+
+  const origin = { kind: "exam", activityId: "examAttempt:a1", label: "Question 1", occurredAt: 1700000000000, evidence: { attemptId: "a1", questionId: "q1", marked: true, awardedMarks: 4, availableMarks: 6 } };
+  const created = await db.addTopic({
+    title: "Cells",
+    subject: "Biology",
+    revisions: [
+      { id: "m1", dateKey: "2026-11-01", recordedAt: 1000 },
+      { id: "a1", dateKey: "2026-11-14", recordedAt: 2000, origin }
+    ]
+  });
+  assert.equal(created.revisions[0].origin, undefined);
+  assert.deepEqual(created.revisions[1].origin, origin);
+
+  const loaded = (await db.getAllTopics())[0];
+  assert.deepEqual(loaded.revisions[1].origin, origin);
+
+  const outbox = await db.getSyncOutbox(100);
+  const topicOp = outbox.find((operation) => operation.collection === "topics" && operation.recordId === created.id);
+  assert.ok(topicOp);
+  assert.deepEqual(topicOp.payload.revisions[1].origin, origin);
+
+  db.closeDB();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Blocked"));
+  });
+});

@@ -1,6 +1,7 @@
 // tests/topics.mjs — pure topic and manual revision helpers. No IndexedDB.
 import {
   activeTopicsForSubject,
+  appendTopicMaintenanceRevision,
   countNeverRevised,
   filterTopicIdsForSubject,
   filterTopics,
@@ -13,14 +14,17 @@ import {
   MAX_LINKED_TOPIC_IDS,
   normalizeLocalDateKey,
   normalizeRevision,
+  normalizeRevisionOrigin,
   normalizeTopic,
   normalizeTopicIds,
   normalizeTopicTitle,
   recordTopicRevision,
+  removeTopicMaintenanceActivity,
   resolveLinkedTopics,
   revisionCount,
   sortTopics,
   toDateKey,
+  topicHasMaintenanceActivity,
   topicRevisionHistory,
   topicSubjectLabel,
   topicsForAssociationScope,
@@ -378,6 +382,56 @@ export async function run() {
   eq("filterTopicIdsForSubject allows all topics when no subject selected (dangling still dropped)", filterTopicIdsForSubject(["tb1", "tm1", "missing"], deckTopics, { subjectId: "", subjectKey: "" }), ["tb1", "tm1"]);
   eq("filterTopicIdsForSubject handles dangling deleted topic ids safely", filterTopicIdsForSubject(["gone-1", "tb1"], deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }), ["tb1"]);
   eq("filterTopicIdsForSubject keeps legacy key-matched topic ids", filterTopicIdsForSubject(["t-legacy", "t-stale", "tm1"], deckTopics, { subjectId: sBio.id, subjectKey: sBio.key }), ["t-legacy", "t-stale"]);
+
+  // ---- Maintenance origin normalization
+  check("manual revision has no origin", !("origin" in revision));
+  const examOrigin = normalizeRevisionOrigin({ kind: "exam", activityId: "examAttempt:a1", label: "Q1", occurredAt: t0, evidence: { attemptId: "a1", questionId: "q1", marked: true, awardedMarks: 4, availableMarks: 6 } });
+  eq("exam origin normalized", examOrigin, { kind: "exam", activityId: "examAttempt:a1", label: "Q1", occurredAt: t0, evidence: { attemptId: "a1", questionId: "q1", marked: true, awardedMarks: 4, availableMarks: 6 } });
+  const taskOrigin = normalizeRevisionOrigin({ kind: "task", activityId: "task:t1:100", label: "Do thing", occurredAt: 100, evidence: { taskId: "t1" } });
+  eq("task origin normalized", taskOrigin, { kind: "task", activityId: "task:t1:100", label: "Do thing", occurredAt: 100, evidence: { taskId: "t1" } });
+  check("malformed origin rejected", normalizeRevisionOrigin({ kind: "exam", activityId: "", occurredAt: 1 }) === null);
+  check("unknown origin kind rejected", normalizeRevisionOrigin({ kind: "memory", activityId: "x", occurredAt: 1 }) === null);
+
+  const revWithOrigin = normalizeRevision({ id: "ra", dateKey: "2026-11-10", recordedAt: t1, origin: examOrigin, source: "legacy" }, { now: t2 });
+  eq("revision preserves valid origin and drops legacy source", revWithOrigin, { id: "ra", dateKey: "2026-11-10", recordedAt: t1, origin: examOrigin });
+  const revBadOrigin = normalizeRevision({ id: "rb", dateKey: "2026-11-10", recordedAt: t1, origin: { kind: "nope" } }, { now: t2 });
+  check("malformed origin ignored on revision", !("origin" in (revBadOrigin || {})));
+
+  // ---- Append auto maintenance
+  const baseTopic = normalizeTopic({ id: "topic-m", title: "Cells", revisions: [{ id: "m1", dateKey: "2026-11-01", recordedAt: t0 }] }, { now: t0 });
+  const autoEvent = { kind: "exam", activityId: "examAttempt:a1", label: "Question 1", occurredAt: Date.parse("2026-11-09T12:00:00Z"), evidence: { attemptId: "a1", questionId: "q1", marked: false, awardedMarks: null, availableMarks: 6 } };
+  const appended = appendTopicMaintenanceRevision(baseTopic, autoEvent, { now: t2, createId: () => "auto-1" });
+  eq("append preserves manual history length", appended.revisions.length, 2);
+  eq("append keeps manual revision unchanged", appended.revisions[0], baseTopic.revisions[0]);
+  eq("append sets date from occurredAt", appended.revisions[1].dateKey, "2026-11-09");
+  eq("append sets recordedAt separately", appended.revisions[1].recordedAt, t2);
+  eq("append stores origin", appended.revisions[1].origin.activityId, "examAttempt:a1");
+  eq("append advances updatedAt", appended.updatedAt, t2);
+  eq("append does not mutate input", baseTopic.revisions.length, 1);
+
+  check("topic has maintenance activity", topicHasMaintenanceActivity(appended, "examAttempt:a1"));
+  check("topic does not have other activity", !topicHasMaintenanceActivity(appended, "examAttempt:other"));
+
+  const removed = removeTopicMaintenanceActivity(appended, "examAttempt:a1", { now: Date.parse("2026-11-13T09:00:00Z") });
+  eq("remove activity removes matching auto entry", removed.removed, 1);
+  eq("remove activity keeps manual entry", removed.topic.revisions.length, 1);
+  eq("remove activity keeps manual id", removed.topic.revisions[0].id, "m1");
+  check("remove activity advances updatedAt", removed.topic.updatedAt > appended.updatedAt);
+  const removedNone = removeTopicMaintenanceActivity(removed.topic, "examAttempt:a1", { now: Date.parse("2026-11-14T09:00:00Z") });
+  eq("remove missing activity no-op", removedNone.removed, 0);
+  eq("remove missing activity keeps topic", removedNone.topic.revisions.length, 1);
+
+  const multi = {
+    ...baseTopic,
+    revisions: [
+      { id: "m1", dateKey: "2026-11-01", recordedAt: t0 },
+      { id: "a1", dateKey: "2026-11-09", recordedAt: t1, origin: { kind: "task", activityId: "task:t1:1", occurredAt: t1, label: "T1", evidence: { taskId: "t1" } } },
+      { id: "a2", dateKey: "2026-11-10", recordedAt: t2, origin: { kind: "exam", activityId: "examAttempt:a1", occurredAt: t2, label: "Q1", evidence: { attemptId: "a1", questionId: "q1", marked: true, awardedMarks: 3, availableMarks: 4 } } }
+    ]
+  };
+  const removedOne = removeTopicMaintenanceActivity(multi, "task:t1:1", { now: t2 });
+  eq("remove one activity count", removedOne.removed, 1);
+  eq("remove one keeps others", removedOne.topic.revisions.map((r) => r.id), ["m1", "a2"]);
 
   return { passed, failed };
 }

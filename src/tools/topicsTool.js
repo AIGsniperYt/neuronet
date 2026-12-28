@@ -1,12 +1,13 @@
 import { compareSubjectRecords, subjectOptionLabel } from "../subjectModel.js";
 import {
   countNeverRevised,
-  formatLatestRevisionLabel,
+  formatRevisionDateLabel,
   getTopicsView,
   latestRevision,
   normalizeLocalDateKey,
   normalizeTopicTitle,
   recordTopicRevision,
+  removeTopicMaintenanceActivity,
   revisionCount,
   toDateKey,
   topicRevisionHistory,
@@ -15,9 +16,9 @@ import {
 } from "./topicsModel.js";
 
 // Local-first topic list. A topic is a canonical record tied to a Subject (or
-// unassigned); revisions are manual, student-reported events recorded through
-// addTopic only. This tool never touches tasks, activity, or any other store,
-// and recording a revision never implies mastery or recall.
+// unassigned). Its history holds manual revisions plus auto-logged maintenance
+// entries written from linked tasks/exams. This tool itself only writes topic
+// records; neither manual nor auto entries imply mastery or recall.
 export async function initTopicsTool(deps, context = {}) {
   const { getAllTopics, addTopic, getSubjects, deleteTopic, dialog, escapeHtml } = deps;
   const $ = (id) => document.getElementById(id);
@@ -103,23 +104,51 @@ export async function initTopicsTool(deps, context = {}) {
 
   function revisionMetaLine(topic, todayKey) {
     const latest = latestRevision(topic);
-    if (!latest) return "Never revised";
+    if (!latest) return "Never recorded";
     const count = revisionCount(topic);
     return [
-      formatLatestRevisionLabel(topic, todayKey),
-      `${count} revision${count === 1 ? "" : "s"}`
+      `Last activity ${formatRevisionDateLabel(latest.dateKey, todayKey)}`,
+      `${count} entr${count === 1 ? "y" : "ies"}`
     ].join(" · ");
+  }
+
+  function revisionOriginLabel(revision) {
+    const origin = revision?.origin;
+    if (!origin || typeof origin !== "object") return "Manual";
+    if (origin.kind === "task") return "Auto · Task";
+    if (origin.kind === "exam") return "Auto · Exam";
+    return "Manual";
+  }
+
+  function revisionOutcomeLabel(revision) {
+    const origin = revision?.origin;
+    if (!origin || origin.kind !== "exam") return "";
+    const ev = origin.evidence || {};
+    if (ev.marked === true && Number.isFinite(Number(ev.awardedMarks)) && Number.isFinite(Number(ev.availableMarks)) && Number(ev.availableMarks) > 0) {
+      return `${Number(ev.awardedMarks)}/${Number(ev.availableMarks)} marks`;
+    }
+    return "Unmarked";
   }
 
   function revisionHistoryMarkup(topic) {
     const history = topicRevisionHistory(topic);
     if (!history.length) {
-      return `<p class="topic-history-empty">No revisions recorded yet.</p>`;
+      return `<p class="topic-history-empty">No entries recorded yet.</p>`;
     }
     return `<ul class="topic-history-list">
-      ${history.map((revision) => `<li class="topic-history-item">
-        <span class="topic-history-date">${esc(revision.dateKey)}</span>
-      </li>`).join("")}
+      ${history.map((revision) => {
+        const origin = revision?.origin;
+        const isAuto = !!(origin && origin.activityId);
+        const source = isAuto ? esc(String(origin.label || "")) : "";
+        const outcome = esc(revisionOutcomeLabel(revision));
+        return `<li class="topic-history-item${isAuto ? " is-auto" : ""}">
+          <span class="topic-history-date">${esc(revision.dateKey)}</span>
+          <span class="topic-history-kind">${esc(revisionOriginLabel(revision))}</span>
+          ${source ? `<span class="topic-history-source" title="${source}">${source}</span>` : ""}
+          ${outcome ? `<span class="topic-history-outcome">${outcome}</span>` : ""}
+          ${isAuto ? `<button type="button" class="topics-ghost-btn topics-record-btn topic-history-undo" data-action="undo-auto-revision" data-activity-id="${esc(String(origin.activityId))}">Undo</button>` : ""}
+        </li>`;
+      }).join("")}
     </ul>`;
   }
 
@@ -161,8 +190,8 @@ export async function initTopicsTool(deps, context = {}) {
       </div>
       <div class="topic-history">
         <div class="topic-history-head">
-          <span class="topics-field-label">Revision history</span>
-          <span class="topic-history-note">Reported by you — not mastery or recall.</span>
+          <span class="topics-field-label">History</span>
+          <span class="topic-history-note">Manual and auto-logged activity are recorded here. They do not measure mastery or prove recall.</span>
         </div>
         ${revisionHistoryMarkup(topic)}
       </div>
@@ -208,14 +237,14 @@ export async function initTopicsTool(deps, context = {}) {
     }
     if (state.view === "recent") {
       return {
-        title: "No revised topics.",
-        detail: "No revised topics match this view. Record a revision when you revisit something, or adjust filters."
+        title: "No recently active topics.",
+        detail: "No topics with recorded activity match this view. Record a revision or complete linked work, or adjust filters."
       };
     }
     if (state.view === "never") {
       return {
-        title: "No never-revised topics.",
-        detail: "No never-revised topics match this view. Try a different subject or filter."
+        title: "No unrecorded topics.",
+        detail: "No topics without recorded activity match this view. Try a different subject or filter."
       };
     }
     return {
@@ -240,14 +269,14 @@ export async function initTopicsTool(deps, context = {}) {
         el.meta.textContent = "No topics yet";
       } else if (state.view === "recent") {
         el.meta.textContent = shownCount > 0
-          ? `${shownCount} revised topic${shownCount === 1 ? "" : "s"}`
-          : "No revised topics";
+          ? `${shownCount} recently active topic${shownCount === 1 ? "" : "s"}`
+          : "No recently active topics";
       } else if (state.view === "never") {
         el.meta.textContent = shownCount > 0
-          ? `${shownCount} never-revised topic${shownCount === 1 ? "" : "s"}`
-          : "No never-revised topics";
+          ? `${shownCount} unrecorded topic${shownCount === 1 ? "" : "s"}`
+          : "No unrecorded topics";
       } else {
-        el.meta.textContent = `${shownCount} topic${shownCount === 1 ? "" : "s"} · ${shownNever} never revised`;
+        el.meta.textContent = `${shownCount} topic${shownCount === 1 ? "" : "s"} · ${shownNever} never recorded`;
       }
     }
 
@@ -386,8 +415,8 @@ export async function initTopicsTool(deps, context = {}) {
     if (!topic) return;
     const label = topic.title || "this topic";
     const confirmed = dialog?.confirm
-      ? await dialog.confirm(`Delete "${label}"? This removes the topic and its revision history. This can't be undone.`, "Delete", "danger")
-      : window.confirm(`Delete "${label}"? This removes the topic and its revision history.`);
+      ? await dialog.confirm(`Delete "${label}"? This removes the topic and its history. This can't be undone.`, "Delete", "danger")
+      : window.confirm(`Delete "${label}"? This removes the topic and its history.`);
     if (!confirmed) return;
     try {
       if (typeof deleteTopic === "function") await deleteTopic(topicId);
@@ -399,6 +428,35 @@ export async function initTopicsTool(deps, context = {}) {
     } catch (error) {
       console.error("[Topics] Could not delete topic:", error);
       setStatus("Could not delete the topic. Try again, or reload the page if it keeps happening.", true);
+    }
+  }
+
+  async function undoAutoRevision(topicId, activityId) {
+    const wanted = String(activityId || "").trim();
+    if (!topicId || !wanted) return;
+    try {
+      const freshTopics = await getAllTopics();
+      const fresh = (Array.isArray(freshTopics) ? freshTopics : []).find((item) => item.id === topicId);
+      if (!fresh) {
+        removeTopic(topicId);
+        render();
+        setStatus("That topic is no longer available.");
+        return;
+      }
+      const result = removeTopicMaintenanceActivity(fresh, wanted, { now: Date.now() });
+      if (!result.removed) {
+        replaceTopic(fresh);
+        render();
+        setStatus("That auto entry was already removed.");
+        return;
+      }
+      const saved = await addTopic(result.topic);
+      replaceTopic(saved);
+      render();
+      setStatus("Auto entry undone.");
+    } catch (error) {
+      console.error("[Topics] Could not undo auto entry:", error);
+      setStatus("Could not undo that auto entry.", true);
     }
   }
 
@@ -440,6 +498,10 @@ export async function initTopicsTool(deps, context = {}) {
       cancelActiveForm();
       return;
     }
+    if (action === "undo-auto-revision" && topicId) {
+      undoAutoRevision(topicId, actionEl.dataset.activityId || "").catch(() => {});
+      return;
+    }
     if (action === "delete-topic" && topicId) {
       deleteTopicWithConfirm(topicId).catch(() => {});
     }
@@ -468,14 +530,39 @@ export async function initTopicsTool(deps, context = {}) {
     cancelActiveForm();
   });
 
-  const [subjects, topics] = await Promise.all([
-    (async () => { try { return [...await getSubjects()].sort(compareSubjectRecords); } catch { return []; } })(),
-    (async () => { try { return await getAllTopics(); } catch { return []; } })()
-  ]);
-  state.subjects = subjects;
-  state.topics = topics;
-  if (el.quickSubject) el.quickSubject.innerHTML = subjectOptions(preferredSubjectKey());
-  if (el.subjectFilter) el.subjectFilter.innerHTML = subjectFilterOptions(state.subjectSelection);
-  if (el.view) el.view.value = state.view;
-  render();
+  async function refreshFromDb() {
+    const [subjects, topics] = await Promise.all([
+      (async () => { try { return [...await getSubjects()].sort(compareSubjectRecords); } catch { return []; } })(),
+      (async () => { try { return await getAllTopics(); } catch { return []; } })()
+    ]);
+    state.subjects = subjects;
+    state.topics = topics;
+    if (state.activeForm?.id && !state.topics.some((topic) => topic.id === state.activeForm.id)) {
+      state.activeForm = null;
+    }
+    if (el.quickSubject) el.quickSubject.innerHTML = subjectOptions(preferredSubjectKey());
+    if (el.subjectFilter) el.subjectFilter.innerHTML = subjectFilterOptions(state.subjectSelection);
+    if (el.view) el.view.value = state.view;
+    render();
+  }
+
+  const onDbChange = (event) => {
+    const detail = event?.detail || {};
+    const t = detail.type;
+    if (t === "upsert-topic" || t === "bulk-upsert-topic" || t === "delete-topic" || (t === "clear" && detail.store === "topics")) {
+      refreshFromDb().catch(() => {});
+    }
+  };
+  document.addEventListener("db-change", onDbChange);
+  const cleanup = () => {
+    document.removeEventListener("db-change", onDbChange);
+    if (window.__neuronetTopicsCleanup === cleanup) window.__neuronetTopicsCleanup = null;
+  };
+  const previousCleanup = window.__neuronetTopicsCleanup;
+  if (typeof previousCleanup === "function") {
+    try { previousCleanup(); } catch {}
+  }
+  window.__neuronetTopicsCleanup = cleanup;
+
+  await refreshFromDb();
 }

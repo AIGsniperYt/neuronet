@@ -25,6 +25,7 @@ import { normalizeTopicIds, resolveLinkedTopics, MAX_LINKED_TOPIC_IDS } from "./
 import { buildCustomTestCandidates, buildCustomTestSelection, summarizeCustomTestSelection } from "./customTestModel.js";
 import { computeQuestionAttemptStats, computeBankAttemptStats, formatDurationMs, formatPct, formatAttemptShortDate } from "./attemptStatsModel.js";
 import { ERROR_LOG_CATEGORIES, validateErrorLogEntry, normalizeOccurredAt, occurredAtDateKey, MAX_ERROR_LOG_TOPIC_IDS } from "./errorLogModel.js";
+import { buildExamMaintenanceEvent } from "./topicMaintenance.js";
 
 const NEW_PAPER_VALUE = "__new_paper__";
 
@@ -47,7 +48,8 @@ export async function initQuestionsTool(deps, context = {}) {
     getSubjects,
     getAllNodes,
     dialog,
-    escapeHtml
+    escapeHtml,
+    onTopicActivity
   } = deps;
 
   const $ = (id) => document.getElementById(id);
@@ -1245,6 +1247,14 @@ export async function initQuestionsTool(deps, context = {}) {
         await reload();
         render();
         setStatus("Past session logged.", "success");
+        if (typeof onTopicActivity === "function") {
+          try {
+            const event = buildExamMaintenanceEvent({ attempt: validated.value, question, topics: state.topics, now: Date.now() });
+            if (event) await Promise.resolve(onTopicActivity(event));
+          } catch (err) {
+            console.warn("[Questions] Topic maintenance hook failed:", err);
+          }
+        }
         return;
       }
 
@@ -1275,6 +1285,14 @@ export async function initQuestionsTool(deps, context = {}) {
         await reload();
         render();
         setStatus("Attempt saved.", "success");
+        if (typeof onTopicActivity === "function") {
+          try {
+            const event = buildExamMaintenanceEvent({ attempt: validated.value, question, topics: state.topics, now: Date.now() });
+            if (event) await Promise.resolve(onTopicActivity(event));
+          } catch (err) {
+            console.warn("[Questions] Topic maintenance hook failed:", err);
+          }
+        }
         return;
       }
 

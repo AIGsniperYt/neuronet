@@ -43,11 +43,68 @@ export function normalizeTopicTitle(value) {
   return text.length > MAX_TOPIC_TITLE_LENGTH ? text.slice(0, MAX_TOPIC_TITLE_LENGTH) : text;
 }
 
+const MAINTENANCE_KINDS = new Set(["task", "exam"]);
+const MAX_MAINTENANCE_LABEL = 160;
+const MAX_MAINTENANCE_ACTIVITY_ID = 200;
+const MAX_MAINTENANCE_EVIDENCE_ID = 200;
+
+function asText(value, maxLength) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  return text.length > maxLength ? text.slice(0, maxLength) : text;
+}
+
+function asPositiveInt(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+function normalizeMaintenanceEvidence(kind, value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  if (kind === "task") {
+    const taskId = asText(value.taskId, MAX_MAINTENANCE_EVIDENCE_ID);
+    return taskId ? { taskId } : null;
+  }
+  if (kind === "exam") {
+    const attemptId = asText(value.attemptId, MAX_MAINTENANCE_EVIDENCE_ID);
+    const questionId = asText(value.questionId, MAX_MAINTENANCE_EVIDENCE_ID);
+    if (!attemptId || !questionId) return null;
+    const marked = value.marked === true;
+    const awardedRaw = Number(value.awardedMarks);
+    const availableRaw = Number(value.availableMarks);
+    return {
+      attemptId,
+      questionId,
+      marked,
+      awardedMarks: marked && Number.isFinite(awardedRaw) ? awardedRaw : null,
+      availableMarks: Number.isFinite(availableRaw) && availableRaw > 0 ? availableRaw : null
+    };
+  }
+  return null;
+}
+
+export function normalizeRevisionOrigin(value = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const kind = String(value.kind ?? "").trim().toLowerCase();
+  if (!MAINTENANCE_KINDS.has(kind)) return null;
+  const activityId = asText(value.activityId, MAX_MAINTENANCE_ACTIVITY_ID);
+  const occurredAt = asPositiveInt(value.occurredAt);
+  if (!activityId || !occurredAt) return null;
+  const label = asText(value.label, MAX_MAINTENANCE_LABEL);
+  const evidence = normalizeMaintenanceEvidence(kind, value.evidence);
+  const out = { kind, activityId };
+  if (label) out.label = label;
+  out.occurredAt = occurredAt;
+  if (evidence) out.evidence = evidence;
+  return out;
+}
+
 /**
  * Normalize one revision, or return null if it has no usable date. A missing
  * or invalid dateKey is derived from recordedAt when possible; ids are
- * preserved and only generated when absent. Source is intentionally not stored
- * (revisions are manual/external to in-app study).
+ * preserved and only generated when absent. Legacy source is intentionally
+ * not stored; valid auto-maintenance origin metadata is preserved separately,
+ * and malformed origin is ignored.
  */
 export function normalizeRevision(value = {}, { now = Date.now(), createId = () => makeId("rev") } = {}) {
   if (!value || typeof value !== "object") return null;
@@ -58,11 +115,14 @@ export function normalizeRevision(value = {}, { now = Date.now(), createId = () 
   if (!dateKey) return null;
   const idRaw = String(value.id ?? "").trim();
   const id = idRaw || String(createId() || "").trim() || makeId("rev");
-  return {
+  const revision = {
     id,
     dateKey,
     recordedAt: recordedAt ?? (Number(now) || Date.now())
   };
+  const origin = normalizeRevisionOrigin(value.origin);
+  if (origin) revision.origin = origin;
+  return revision;
 }
 
 export function normalizeRevisions(value, options = {}) {
@@ -127,6 +187,55 @@ export function recordTopicRevision(topic, revisionInput = {}, { now = Date.now(
     ...base,
     revisions: [...base.revisions, revision],
     updatedAt: Math.max(recordedAt, base.updatedAt)
+  };
+}
+
+export function appendTopicMaintenanceRevision(topic, event = {}, { now = Date.now(), createId = () => makeId("rev") } = {}) {
+  const recordedAt = Number(now) || Date.now();
+  const base = normalizeTopic(topic, { now: recordedAt });
+  const origin = normalizeRevisionOrigin(event?.origin || {
+    kind: event?.kind,
+    activityId: event?.activityId,
+    label: event?.label,
+    occurredAt: event?.occurredAt,
+    evidence: event?.evidence
+  });
+  if (!origin) return base;
+  const revision = normalizeRevision({
+    id: typeof createId === "function" ? createId() : makeId("rev"),
+    dateKey: toDateKey(origin.occurredAt),
+    recordedAt,
+    origin
+  }, { now: recordedAt, createId });
+  if (!revision) return base;
+  return {
+    ...base,
+    revisions: [...base.revisions, revision],
+    updatedAt: Math.max(recordedAt, base.updatedAt)
+  };
+}
+
+export function topicHasMaintenanceActivity(topic, activityId = "") {
+  const wanted = asText(activityId, MAX_MAINTENANCE_ACTIVITY_ID);
+  if (!wanted) return false;
+  return normalizeRevisions(topic?.revisions).some((revision) => revision?.origin?.activityId === wanted);
+}
+
+export function removeTopicMaintenanceActivity(topic, activityId = "", { now = Date.now() } = {}) {
+  const wanted = asText(activityId, MAX_MAINTENANCE_ACTIVITY_ID);
+  const recordedAt = Number(now) || Date.now();
+  const base = normalizeTopic(topic, { now: recordedAt });
+  if (!wanted) return { topic: base, removed: 0 };
+  const revisions = base.revisions.filter((revision) => !(revision?.origin?.activityId === wanted));
+  const removed = base.revisions.length - revisions.length;
+  if (removed === 0) return { topic: base, removed: 0 };
+  return {
+    topic: {
+      ...base,
+      revisions,
+      updatedAt: Math.max(recordedAt, base.updatedAt)
+    },
+    removed
   };
 }
 

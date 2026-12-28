@@ -376,13 +376,21 @@
 
     .topic-history-item {
       display: flex;
-      gap: 10px;
+      gap: 8px 10px;
       align-items: baseline;
+      flex-wrap: wrap;
       font-size: var(--text-sm, 0.84rem);
       color: var(--text-muted);
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(var(--overlay-rgb), 0.05);
     }
+    .topic-history-item:last-child { border-bottom: 0; }
 
     .topic-history-date { color: var(--text-main); min-width: 92px; }
+    .topic-history-kind { color: var(--text-muted); min-width: 84px; }
+    .topic-history-source { color: var(--text-main); flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topic-history-outcome { color: var(--text-muted); white-space: nowrap; }
+    .topic-history-undo { margin-left: auto; padding: 4px 10px; font-size: var(--text-xs, 0.76rem); }
 
     .topics-empty {
       display: flex;
@@ -457,8 +465,8 @@
         <select id="topicsView" class="topics-field" aria-label="Topic view">
           <option value="all">All</option>
           <option value="oldest">Oldest first</option>
-          <option value="recent">Recently revised</option>
-          <option value="never">Never revised</option>
+          <option value="recent">Recently active</option>
+          <option value="never">Never recorded</option>
         </select>
       </label>
       <label class="topics-toolbar-field">
@@ -474,7 +482,7 @@
 
     <p class="topics-note">
       <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
-      <span>Revisions here are reported by you. They do not measure mastery or prove recall — just a calm record of when you revisited something.</span>
+      <span>Manual and auto-logged activity are recorded here. They do not measure mastery or prove recall.</span>
     </p>
   </div>
 </div>

@@ -53,6 +53,7 @@ import {
   resolveTopicSubjectRecord,
   topicsForAssociationScope
 } from "./topicsModel.js";
+import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
 
 // Local-first task board. The Classroom button is deliberately a disabled
 // placeholder: OAuth and coursework import belong to a later backend pass, and
@@ -72,7 +73,8 @@ export async function initTasksTool(deps, context = {}) {
     deleteCommitment,
     getSubjects,
     getAllTopics,
-    escapeHtml
+    escapeHtml,
+    onTopicActivity
   } = deps;
   const $ = (id) => document.getElementById(id);
 
@@ -1160,11 +1162,20 @@ export async function initTasksTool(deps, context = {}) {
   // ---- Task actions --------------------------------------------------------
   async function toggleTask(task) {
     const done = !task.done;
+    const completedAt = done ? Date.now() : null;
     try {
-      const updated = await addTask({ ...task, done, completedAt: done ? Date.now() : null });
+      const updated = await addTask({ ...task, done, completedAt });
       replaceTask(updated);
       render();
       setStatus(done ? "Task completed." : "Task reopened.");
+      if (done && typeof onTopicActivity === "function") {
+        try {
+          const event = buildTaskMaintenanceEvent(updated, { now: completedAt, topics: state.topics });
+          if (event) await Promise.resolve(onTopicActivity(event));
+        } catch (err) {
+          console.warn("[Tasks] Topic maintenance hook failed:", err);
+        }
+      }
     } catch {
       setStatus("Could not update the task.", true);
     }

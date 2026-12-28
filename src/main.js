@@ -14,6 +14,12 @@ import { initTasksTool } from "./tools/tasksTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initTopicsTool } from "./tools/topicsTool.js";
+import { appendTopicMaintenanceRevision, removeTopicMaintenanceActivity, topicHasMaintenanceActivity } from "./tools/topicsModel.js";
+import {
+  readTopicMaintenancePrefs, setTopicMaintenanceMode,
+  buildTaskMaintenanceEvent, buildExamMaintenanceEvent, buildAskMessage, buildAutoMessage,
+  isTopicMaintenanceEvent
+} from "./tools/topicMaintenance.js";
 import { initQuestionsTool } from "./tools/questionsTool.js";
 import { initErrorLogTool } from "./tools/errorLogTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
@@ -313,7 +319,8 @@ const tools = {
       deleteCommitment,
       getSubjects,
       getAllTopics,
-      escapeHtml
+      escapeHtml,
+      onTopicActivity: handleTopicMaintenanceEvent
     }, context)
   },
   topics: {
@@ -349,7 +356,8 @@ const tools = {
       getSubjects,
       getAllNodes,
       dialog,
-      escapeHtml
+      escapeHtml,
+      onTopicActivity: handleTopicMaintenanceEvent
     }, context)
   },
   errorLog: {
@@ -813,7 +821,8 @@ async function loadTool(toolName, context = {}) {
     journal: window.__neuronetJournalCleanup,
     observatory: window.__neuronetObservatoryCleanup,
     questions: window.__neuronetQuestionsCleanup,
-    errorLog: window.__neuronetErrorLogCleanup
+    errorLog: window.__neuronetErrorLogCleanup,
+    topics: window.__neuronetTopicsCleanup
   }[currentToolName];
   if (typeof previousCleanup === "function") {
     const cleanupResult = previousCleanup();
@@ -2422,8 +2431,16 @@ async function handleTodayAction(event) {
       const tasks = await getAllTasks();
       const task = tasks.find((item) => item.id === button.dataset.taskId);
       if (!task) return;
-      await addTask({ ...task, done: true, completedAt: Date.now() });
+      const completedAt = Date.now();
+      const updated = await addTask({ ...task, done: true, completedAt });
       toast("Task done.");
+      try {
+        const topics = await getAllTopics();
+        const event = buildTaskMaintenanceEvent(updated || { ...task, done: true, completedAt }, { now: completedAt, topics });
+        if (event) await handleTopicMaintenanceEvent(event);
+      } catch (err) {
+        console.warn("[Dashboard] Topic maintenance hook failed:", err);
+      }
     } else if (action === "commitment-done" || action === "commitment-skip") {
       const commitments = await getAllCommitments();
       const commitment = commitments.find((item) => item.id === button.dataset.commitmentId);
@@ -2447,6 +2464,117 @@ async function handleTodayAction(event) {
     console.error("Today action failed:", error);
     button.disabled = false;
     toast("Could not update today's plan.", { sticky: true });
+  }
+}
+
+async function applyTopicMaintenanceEvent(event) {
+  if (!isTopicMaintenanceEvent(event)) return { applied: false, reason: "invalid" };
+  const freshTopics = await getAllTopics();
+  const byId = new Map((Array.isArray(freshTopics) ? freshTopics : []).map((topic) => [String(topic?.id || ""), topic]));
+  const targets = event.topicIds.map((id) => byId.get(String(id))).filter(Boolean);
+  if (targets.length === 0) return { applied: false, reason: "missing-topics" };
+  // Dedupe: if any topic already contains a revision with the same origin.activityId, skip whole event.
+  if (targets.some((topic) => topicHasMaintenanceActivity(topic, event.activityId))) {
+    return { applied: false, reason: "duplicate" };
+  }
+  const now = Date.now();
+  let written = 0;
+  for (const topic of targets) {
+    const updated = appendTopicMaintenanceRevision(topic, event, { now });
+    if (updated === topic) continue;
+    await addTopic(updated);
+    written += 1;
+  }
+  return { applied: written > 0, written, targets };
+}
+
+async function undoTopicMaintenanceEvent(activityId, topicIds = null) {
+  const wanted = String(activityId || "").trim();
+  if (!wanted) return { removed: 0 };
+  const freshTopics = await getAllTopics();
+  const candidates = (Array.isArray(freshTopics) ? freshTopics : []).filter((topic) => {
+    if (!Array.isArray(topicIds) || topicIds.length === 0) return true;
+    return topicIds.includes(String(topic?.id || ""));
+  });
+  let removed = 0;
+  const now = Date.now();
+  for (const topic of candidates) {
+    const result = removeTopicMaintenanceActivity(topic, wanted, { now });
+    if (!result.removed) continue;
+    await addTopic(result.topic);
+    removed += result.removed;
+  }
+  return { removed };
+}
+
+async function handleTopicMaintenanceEvent(event) {
+  try {
+    if (!isTopicMaintenanceEvent(event)) return;
+    const freshTopics = await getAllTopics();
+    const byId = new Map((Array.isArray(freshTopics) ? freshTopics : []).map((topic) => [String(topic?.id || ""), topic]));
+    const targets = event.topicIds.map((id) => byId.get(String(id))).filter(Boolean);
+    if (targets.length === 0) return;
+    if (targets.some((topic) => topicHasMaintenanceActivity(topic, event.activityId))) return;
+
+    const prefs = readTopicMaintenancePrefs();
+    const mode = prefs[event.kind] === "auto" ? "auto" : "ask";
+
+    if (mode === "auto") {
+      let result;
+      try {
+        result = await applyTopicMaintenanceEvent(event);
+      } catch (err) {
+        console.error("[Topics] Could not add topic maintenance:", err);
+        toast("Could not add topic maintenance.");
+        return;
+      }
+      if (!result.applied) {
+        if (result?.reason !== "duplicate") toast("Could not add topic maintenance.");
+        return;
+      }
+      toast(buildAutoMessage(event, targets), {
+        action: { label: "Undo", onClick: async () => {
+          try {
+            await undoTopicMaintenanceEvent(event.activityId, event.topicIds);
+            toast("Topic maintenance undone.");
+          } catch (err) {
+            console.error("[Topics] Could not undo topic maintenance:", err);
+            toast("Could not undo topic maintenance.");
+          }
+        } },
+        dismissAction: { label: "Ask first instead", onClick: () => {
+          try { setTopicMaintenanceMode(event.kind, "ask"); } catch {}
+          toast("Topic maintenance will ask first next time.");
+        } }
+      });
+      return;
+    }
+
+    toast(buildAskMessage(event, targets), {
+      action: { label: "Add", onClick: async () => {
+        try {
+          const result = await applyTopicMaintenanceEvent(event);
+          if (!result.applied && result?.reason === "duplicate") return;
+          if (!result.applied) toast("Could not add topic maintenance.");
+        } catch (err) {
+          console.error("[Topics] Could not add topic maintenance:", err);
+          toast("Could not add topic maintenance.");
+        }
+      } },
+      dismissAction: { label: "Always add", onClick: async () => {
+        try {
+          setTopicMaintenanceMode(event.kind, "auto");
+          const result = await applyTopicMaintenanceEvent(event);
+          if (!result.applied && result?.reason === "duplicate") return;
+          if (!result.applied) toast("Could not add topic maintenance.");
+        } catch (err) {
+          console.error("[Topics] Could not add topic maintenance:", err);
+          toast("Could not add topic maintenance.");
+        }
+      } }
+    });
+  } catch (err) {
+    console.error("[Topics] Topic maintenance handler failed:", err);
   }
 }
 
