@@ -305,9 +305,31 @@ jobs:
           GH_REPO: AIGsniperYt/neuronet
         run: |
           set -euo pipefail
+          started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
           gh workflow run pages.yml --ref main --field ref=main
-          run_id="$(gh run list --workflow pages.yml --branch main --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
-          test -n "$run_id"
+
+          run_id=""
+          for attempt in $(seq 1 30); do
+            run_id="$(
+              gh run list \
+                --workflow pages.yml \
+                --branch main \
+                --event workflow_dispatch \
+                --limit 20 \
+                --json databaseId,createdAt,headSha \
+                --jq "[.[] | select(.createdAt >= \"$started_at\" and .headSha == \"$GITHUB_SHA\")] | sort_by(.createdAt) | last | .databaseId // empty"
+            )"
+
+            [ -n "$run_id" ] && break
+            sleep 2
+          done
+
+          if [ -z "$run_id" ]; then
+            echo "::error::Timed out waiting for the matching Pages workflow run."
+            exit 1
+          fi
+
           gh run watch "$run_id" --exit-status
       - name: Publish GitHub Release downloads
         env:
