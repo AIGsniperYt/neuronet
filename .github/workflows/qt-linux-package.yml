@@ -36,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         name: Check out NeuroNet
+        with:
+          persist-credentials: false
       - name: Check installer syntax
         run: bash -n desktop/linux/qt/install.sh
       - name: Install Qt build dependencies
@@ -193,11 +195,13 @@ jobs:
         with:
           ref: ${{ github.ref }}
           path: source
+          persist-credentials: false
       - name: Check out APT repository branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: apt-repo
           path: apt-repo
+          persist-credentials: false
       - name: Download validated Ubuntu packages
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -272,11 +276,20 @@ jobs:
             repo="apt-repo/apt/ubuntu-$ubuntu"
             (cd "$repo" && dpkg-scanpackages --multiversion . /dev/null > Packages && gzip --best --keep Packages && apt-ftparchive release . > Release && gpg --batch --yes --local-user "$SIGNING_FINGERPRINT" --digest-algo SHA256 --clearsign --output InRelease Release && gpg --batch --yes --local-user "$SIGNING_FINGERPRINT" --armor --detach-sign --output Release.gpg Release)
           done
+          # Remove the imported private key before the write-capable publication step.
+          gpg --batch --yes --delete-secret-keys "$SIGNING_FINGERPRINT"
+          rm -rf "$GNUPGHOME"
+      - name: Publish APT repository snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
           git -C apt-repo config user.name "github-actions[bot]"
           git -C apt-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C apt-repo add apt
           git -C apt-repo commit -m "release: publish $GITHUB_REF_NAME APT repository"
-          git -C apt-repo push --force origin HEAD:apt-repo
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" -C apt-repo push --force origin HEAD:apt-repo
       - name: Deploy APT repository to GitHub Pages
         env:
           GH_TOKEN: ${{ github.token }}
