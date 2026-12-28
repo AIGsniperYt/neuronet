@@ -15,10 +15,11 @@ same SPA and tools in a native Qt window rather than maintaining a second UI.
 - External top-level links open in the system browser; external frames are blocked from inheriting the native WebChannel.
 - The application can use the source checkout during development or installed files under `share/neuronet/frontend`.
 
-The Linux host is packaged as a Debian installer for Ubuntu/Kubuntu 24.04 and
-26.04 on x86-64. The 0.1.3 package has been installed and exercised on Ubuntu
-26.04. Test builds are distributed through GitHub Actions artifacts; these are
-temporary validation downloads, not yet permanent GitHub Releases.
+The Linux host is published as a Debian package for Ubuntu/Kubuntu 24.04 and
+26.04 on x86-64. Release v0.1.3 is available from the GitHub Releases page and
+the signed NeuroNet APT repository. The package has been installed and
+exercised on the maintainer's Ubuntu 26.04/Kubuntu system. A clean virtual
+machine install-and-upgrade acceptance test remains outstanding.
 
 It does not yet add a tray icon, global shortcut, workspace/media filesystem
 bridge, independent tool windows or automatic browser-data migration.
@@ -118,4 +119,4 @@ designed separately rather than exposing arbitrary paths over HTTP.
 2. Verify account persistence, sign-out/account switching and the native profile's data separation across longer-term use.
 3. Verify cross-device cloud sync independently after confirming the Cloudflare Worker/D1 health check.
 4. Add a narrow, permission-conscious native filesystem service for the shared NeuroNet workspace; keep binary media out of IndexedDB and cloud sync.
-5. Add KDE integration (launcher/tray/shortcut) only after the core host works.
+5. Add optional KDE tray and global-shortcut integration after the core host's account, storage and sync behaviour is dependable. The packaged application already includes a desktop launcher.
