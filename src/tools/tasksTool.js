@@ -2,6 +2,10 @@ import { dialog } from "./dialog.js";
 import { compareSubjectRecords, subjectOptionLabel } from "../subjectModel.js";
 import {
   TASK_BUCKETS,
+  MAX_SUBTASKS,
+  MAX_SUBTASK_TITLE_LENGTH,
+  MAX_PROGRESS_TOTAL,
+  applyProgressUpdate,
   countOpenTasks,
   countOverdueTasks,
   formatDueLabel,
@@ -13,6 +17,9 @@ import {
   normalizeEffortLevel,
   effortLevelLabel,
   normalizeEstimateMinutes,
+  normalizeSubtasks,
+  normalizeSubtaskTitle,
+  normalizeTaskProgress,
   normalizeTaskFixedSlot,
   normalizeFixedTimeRange,
   normalizeImportance,
@@ -20,7 +27,10 @@ import {
   normalizeLinkUrl,
   normalizeNotes,
   linkHostname,
-  normalizeSubtasks,
+  parseSubtaskImportText,
+  planSubtaskImport,
+  progressPercent,
+  progressSummaryLabel,
   subtaskProgress,
   toggleSubtaskInList,
   totalTrackedMinutes,
@@ -110,6 +120,19 @@ export async function initTasksTool(deps, context = {}) {
     quickSubtaskInput: $("tasksQuickSubtaskInput"),
     quickSubtaskAdd: $("tasksQuickSubtaskAdd"),
     quickSubtasksBlock: $("tasksQuickSubtasksBlock"),
+    quickSubtasksHint: $("tasksQuickSubtasksHint"),
+    quickChecklistMode: $("tasksQuickChecklistMode"),
+    quickProgressMode: $("tasksQuickProgressMode"),
+    quickProgressUnit: $("tasksQuickProgressUnit"),
+    quickProgressTotal: $("tasksQuickProgressTotal"),
+    quickSubtaskImportPanel: $("tasksQuickSubtaskImportPanel"),
+    progressDialog: $("tasksProgressDialog"),
+    progressDialogTitle: $("tasksProgressDialogTitle"),
+    progressDialogSummary: $("tasksProgressDialogSummary"),
+    progressDialogInput: $("tasksProgressDialogInput"),
+    progressDialogInputLabel: $("tasksProgressDialogInputLabel"),
+    progressDialogConfirm: $("tasksProgressDialogConfirm"),
+    progressDialogCancel: $("tasksProgressDialogCancel"),
     quickTopicField: $("tasksQuickTopicField"),
     quickTopicList: $("tasksQuickTopicList"),
     quickTopicEmpty: $("tasksQuickTopicEmpty"),
@@ -145,7 +168,12 @@ export async function initTasksTool(deps, context = {}) {
     editingCommitmentId: null,
     quickLinks: [],
     quickSubtasks: [],
-    quickTopicIds: []
+    quickSubtaskMode: "checklist",
+    pendingSubtaskImport: null,
+    quickProgress: null,
+    quickTopicIds: [],
+    progressDialogTaskId: null,
+    progressDialogMode: "add"
   };
   let statusTimer = null;
 
@@ -257,17 +285,213 @@ export async function initTasksTool(deps, context = {}) {
     }).join("");
   }
 
+  function resizeSubtaskTitleInput(input) {
+    if (!input || input.tagName !== "TEXTAREA") return;
+    input.style.height = "auto";
+    input.style.height = `${Math.max(28, input.scrollHeight)}px`;
+  }
+
   function renderQuickSubtasks() {
     if (!el.quickSubtasksList) return;
     const items = normalizeSubtasks(state.quickSubtasks, makeLinkId);
     state.quickSubtasks = items;
     if (!items.length) { el.quickSubtasksList.innerHTML = ""; return; }
-    el.quickSubtasksList.innerHTML = items.map((item) => `
+    el.quickSubtasksList.innerHTML = items.map((item) => {
+      const title = String(item.title || "");
+      const multiline = title.includes("\n");
+      const field = multiline
+        ? `<textarea class="tasks-subtask-title-input" rows="1" maxlength="${MAX_SUBTASK_TITLE_LENGTH}" aria-label="Subtask title" data-quick-subtask-title>${escapeHtml(title)}</textarea>`
+        : `<input type="text" value="${escapeHtml(title)}" maxlength="${MAX_SUBTASK_TITLE_LENGTH}" aria-label="Subtask title" data-quick-subtask-title>`;
+      return `
       <div class="tasks-subtask-row" data-subtask-id="${escapeHtml(item.id)}">
-        <input type="text" value="${escapeHtml(item.title)}" maxlength="200" aria-label="Subtask title" data-quick-subtask-title>
+        ${field}
         <button type="button" class="tasks-subtask-remove" data-subtask-action="remove-quick-subtask" aria-label="Remove subtask">Remove</button>
       </div>
-    `).join("");
+    `;
+    }).join("");
+    el.quickSubtasksList.querySelectorAll("textarea[data-quick-subtask-title]").forEach(resizeSubtaskTitleInput);
+  }
+
+  function clearPendingSubtaskImport({ focusInput = false } = {}) {
+    const had = !!state.pendingSubtaskImport;
+    state.pendingSubtaskImport = null;
+    if (had) renderSubtaskImportPanel();
+    if (el.quickSubtaskImportPanel && !state.pendingSubtaskImport) {
+      el.quickSubtaskImportPanel.hidden = true;
+      el.quickSubtaskImportPanel.innerHTML = "";
+    }
+    if (focusInput) el.quickSubtaskInput?.focus();
+  }
+
+  function renderSubtaskImportPanel() {
+    if (!el.quickSubtaskImportPanel) return;
+    const pending = state.pendingSubtaskImport;
+    if (!pending) {
+      el.quickSubtaskImportPanel.hidden = true;
+      el.quickSubtaskImportPanel.innerHTML = "";
+      return;
+    }
+    const plan = pending.plan || {};
+    const buttons = [];
+    if (plan.primary) {
+      buttons.push(`<button type="button" class="tasks-add-btn" data-import-action="${escapeHtml(plan.primary.action)}">${escapeHtml(plan.primary.label)}</button>`);
+    }
+    if (plan.secondary) {
+      buttons.push(`<button type="button" class="tasks-ghost-btn" data-import-action="${escapeHtml(plan.secondary.action)}">${escapeHtml(plan.secondary.label)}</button>`);
+    }
+    buttons.push(`<button type="button" class="tasks-ghost-btn" data-import-action="cancel">Cancel</button>`);
+    el.quickSubtaskImportPanel.hidden = false;
+    el.quickSubtaskImportPanel.innerHTML = `
+      <p class="tasks-import-summary" id="tasksQuickSubtaskImportSummary"></p>
+      <div class="tasks-import-actions">${buttons.join("")}</div>
+    `;
+    const summaryEl = el.quickSubtaskImportPanel.querySelector("#tasksQuickSubtaskImportSummary");
+    if (summaryEl) summaryEl.textContent = String(plan.summary || "");
+  }
+
+  function applySubtaskImport(action) {
+    const pending = state.pendingSubtaskImport;
+    if (!pending) return;
+    const plan = pending.plan || {};
+    const pick = (id) => (plan.primary?.action === id ? plan.primary : (plan.secondary?.action === id ? plan.secondary : null));
+    const option = pick(action);
+    if (!option || option.disabled) return;
+
+    const items = Array.isArray(plan.items) ? plan.items : [];
+    const blockTitle = String(plan.blockTitle || "");
+    const now = Date.now();
+
+    if (action === "keep-block") {
+      if (state.quickSubtasks.length >= MAX_SUBTASKS) {
+        setStatus(`Up to ${MAX_SUBTASKS} subtasks per task.`, true);
+        return;
+      }
+      if (!blockTitle) { setStatus("Nothing to add.", true); return; }
+      if (blockTitle.length > MAX_SUBTASK_TITLE_LENGTH) {
+        setStatus(`Subtask is too long (max ${MAX_SUBTASK_TITLE_LENGTH.toLocaleString()} characters).`, true);
+        return;
+      }
+      state.quickSubtasks = normalizeSubtasks([
+        ...state.quickSubtasks,
+        { id: makeLinkId(), title: blockTitle, done: false, completedAt: null }
+      ], makeLinkId);
+      state.pendingSubtaskImport = null;
+      renderSubtaskImportPanel();
+      renderQuickSubtasks();
+      el.quickSubtaskInput?.focus();
+      setStatus("Subtask added.");
+      return;
+    }
+
+    if (action === "split-all" || action === "split-partial") {
+      const count = action === "split-partial" ? Math.max(0, Number(option.count) || 0) : items.length;
+      const selected = items.slice(0, count);
+      if (!selected.length) { setStatus("No subtasks to add.", true); return; }
+      const remainingSlots = Math.max(0, MAX_SUBTASKS - state.quickSubtasks.length);
+      if (selected.length > remainingSlots) {
+        setStatus(`Only ${remainingSlots} subtask slot${remainingSlots === 1 ? "" : "s"} left.`, true);
+        return;
+      }
+      const tooLong = selected.find((item) => normalizeSubtaskTitle(item?.title || "").length > MAX_SUBTASK_TITLE_LENGTH);
+      if (tooLong) {
+        setStatus(`A subtask is too long (max ${MAX_SUBTASK_TITLE_LENGTH.toLocaleString()} characters).`, true);
+        return;
+      }
+      const additions = selected.map((item) => ({
+        id: makeLinkId(),
+        title: normalizeSubtaskTitle(item.title),
+        done: item.done === true,
+        completedAt: item.done === true ? now : null
+      }));
+      if (additions.some((item) => !item.title)) {
+        setStatus("Could not add an empty subtask.", true);
+        return;
+      }
+      state.quickSubtasks = normalizeSubtasks([...state.quickSubtasks, ...additions], makeLinkId);
+      const leftOut = Math.max(0, items.length - selected.length);
+      state.pendingSubtaskImport = null;
+      renderSubtaskImportPanel();
+      renderQuickSubtasks();
+      el.quickSubtaskInput?.focus();
+      setStatus(leftOut > 0
+        ? `Added ${selected.length} subtasks (${leftOut} left out).`
+        : `Added ${selected.length} subtasks.`);
+    }
+  }
+
+  function hasQuickChecklistData() {
+    const hasSubtasks = normalizeSubtasks(state.quickSubtasks, makeLinkId).length > 0;
+    const hasInput = String(el.quickSubtaskInput?.value || "").trim().length > 0;
+    return hasSubtasks || hasInput || !!state.pendingSubtaskImport;
+  }
+
+  function hasQuickProgressData() {
+    const unit = String(el.quickProgressUnit?.value || "").trim();
+    const totalRaw = String(el.quickProgressTotal?.value || "").trim();
+    const done = Number(state.quickProgress?.done || 0);
+    return !!unit || !!totalRaw || (Number.isFinite(done) && done > 0);
+  }
+
+  function syncQuickSubtaskModeUi() {
+    const mode = state.quickSubtaskMode === "progress" ? "progress" : "checklist";
+    state.quickSubtaskMode = mode;
+    if (el.quickChecklistMode) el.quickChecklistMode.hidden = mode !== "checklist";
+    if (el.quickProgressMode) el.quickProgressMode.hidden = mode !== "progress";
+    if (el.quickSubtasksHint) {
+      el.quickSubtasksHint.textContent = mode === "progress"
+        ? "Set a target you can update as you go."
+        : "Break a task into small steps.";
+    }
+    el.quickSubtasksBlock?.querySelectorAll("[data-subtask-mode]").forEach((btn) => {
+      const active = btn.dataset.subtaskMode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  async function setQuickSubtaskMode(nextMode, { confirmIfNeeded = true } = {}) {
+    const mode = nextMode === "progress" ? "progress" : "checklist";
+    if (mode === state.quickSubtaskMode) {
+      syncQuickSubtaskModeUi();
+      return true;
+    }
+
+    if (confirmIfNeeded) {
+      if (mode === "progress" && hasQuickChecklistData()) {
+        const ok = await dialog.confirm("Switch to repeated progress? This will clear the checklist subtasks.", "Switch mode", "danger");
+        if (!ok) { syncQuickSubtaskModeUi(); return false; }
+        state.quickSubtasks = [];
+        if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
+        state.pendingSubtaskImport = null;
+        renderSubtaskImportPanel();
+        renderQuickSubtasks();
+      }
+      if (mode === "checklist" && hasQuickProgressData()) {
+        const ok = await dialog.confirm("Switch to checklist? This will clear the repeated progress target.", "Switch mode", "danger");
+        if (!ok) { syncQuickSubtaskModeUi(); return false; }
+        state.quickProgress = null;
+        if (el.quickProgressUnit) el.quickProgressUnit.value = "";
+        if (el.quickProgressTotal) el.quickProgressTotal.value = "";
+      }
+    } else {
+      if (mode === "progress") {
+        state.quickSubtasks = [];
+        if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
+        state.pendingSubtaskImport = null;
+        renderSubtaskImportPanel();
+        renderQuickSubtasks();
+      } else {
+        state.quickProgress = null;
+        if (el.quickProgressUnit) el.quickProgressUnit.value = "";
+        if (el.quickProgressTotal) el.quickProgressTotal.value = "";
+      }
+    }
+
+    state.quickSubtaskMode = mode;
+    state.pendingSubtaskImport = null;
+    renderSubtaskImportPanel();
+    syncQuickSubtaskModeUi();
+    return true;
   }
 
   function subjectRecordForKey(key) {
@@ -389,7 +613,10 @@ export async function initTasksTool(deps, context = {}) {
     el.quickMoreToggle?.classList.toggle("active", on);
     el.quickMoreToggle?.setAttribute("aria-pressed", String(on));
     el.quickMoreToggle?.setAttribute("aria-expanded", String(on));
-    if (on) syncFixedMode();
+    if (on) {
+      syncFixedMode();
+      el.quickSubtasksList?.querySelectorAll("textarea[data-quick-subtask-title]").forEach(resizeSubtaskTitleInput);
+    }
   }
 
   function clearQuickFixedInputs() {
@@ -443,6 +670,7 @@ export async function initTasksTool(deps, context = {}) {
       seedWeekday(el.quickWeekdays, toDateKey());
     }
     syncFixedMode();
+    if (recurring) clearPendingSubtaskImport();
     syncQuickTopicPicker();
   }
 
@@ -488,6 +716,13 @@ export async function initTasksTool(deps, context = {}) {
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
     if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
     state.quickSubtasks = [];
+    state.quickSubtaskMode = "checklist";
+    state.pendingSubtaskImport = null;
+    state.quickProgress = null;
+    if (el.quickProgressUnit) el.quickProgressUnit.value = "";
+    if (el.quickProgressTotal) el.quickProgressTotal.value = "";
+    renderSubtaskImportPanel();
+    syncQuickSubtaskModeUi();
     state.quickTopicIds = [];
     renderQuickSubtasks();
     if (el.quickRepeat) el.quickRepeat.value = "none";
@@ -525,6 +760,13 @@ export async function initTasksTool(deps, context = {}) {
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
     if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
     state.quickSubtasks = [];
+    state.quickSubtaskMode = "checklist";
+    state.pendingSubtaskImport = null;
+    state.quickProgress = null;
+    if (el.quickProgressUnit) el.quickProgressUnit.value = "";
+    if (el.quickProgressTotal) el.quickProgressTotal.value = "";
+    renderSubtaskImportPanel();
+    syncQuickSubtaskModeUi();
     state.quickTopicIds = [];
     renderQuickSubtasks();
 
@@ -592,6 +834,15 @@ export async function initTasksTool(deps, context = {}) {
     renderLinksEditor(el.quickLinksList, state.quickLinks, "remove-quick-link");
     if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
     state.quickSubtasks = normalizeSubtasks(task.subtasks, makeLinkId);
+    state.pendingSubtaskImport = null;
+    renderSubtaskImportPanel();
+
+    const normalizedProgress = normalizeTaskProgress(task.progress);
+    state.quickProgress = normalizedProgress ? { ...normalizedProgress } : null;
+    state.quickSubtaskMode = normalizedProgress ? "progress" : "checklist";
+    if (el.quickProgressUnit) el.quickProgressUnit.value = normalizedProgress?.unit || "";
+    if (el.quickProgressTotal) el.quickProgressTotal.value = normalizedProgress ? String(normalizedProgress.total) : "";
+    syncQuickSubtaskModeUi();
     renderQuickSubtasks();
 
     clearQuickFixedInputs();
@@ -644,7 +895,45 @@ export async function initTasksTool(deps, context = {}) {
     const estimateMinutes = normalizeEstimateMinutes(el.quickEstimate?.value);
     const notes = normalizeNotes(el.quickNotes?.value || "");
     const links = normalizeLinks(state.quickLinks, makeLinkId);
-    const subtasks = normalizeSubtasks(state.quickSubtasks, makeLinkId);
+    const subtaskMode = state.quickSubtaskMode === "progress" ? "progress" : "checklist";
+    let subtasks = [];
+    let progress = null;
+    if (mode === "none") {
+      if (subtaskMode === "progress") {
+        const unitRaw = String(el.quickProgressUnit?.value || "").trim();
+        const totalRaw = String(el.quickProgressTotal?.value || "").trim();
+        if (!totalRaw) {
+          setStatus("Set a target number for repeated progress.", true);
+          el.quickProgressTotal?.focus();
+          return;
+        }
+        const totalNum = Number(totalRaw);
+        if (!Number.isFinite(totalNum) || !Object.is(totalNum, Math.trunc(totalNum)) || Math.trunc(totalNum) < 1 || Math.trunc(totalNum) > MAX_PROGRESS_TOTAL) {
+          setStatus(`Target must be a whole number from 1 to ${MAX_PROGRESS_TOTAL.toLocaleString()}.`, true);
+          el.quickProgressTotal?.focus();
+          return;
+        }
+        const total = Math.trunc(totalNum);
+        const existingDone = Math.max(0, Math.floor(Number(state.quickProgress?.done) || 0));
+        progress = normalizeTaskProgress({
+          unit: unitRaw,
+          total,
+          done: Math.min(total, existingDone)
+        });
+        if (!progress) {
+          setStatus("Could not save that progress target.", true);
+          el.quickProgressTotal?.focus();
+          return;
+        }
+        subtasks = [];
+      } else {
+        subtasks = normalizeSubtasks(state.quickSubtasks, makeLinkId);
+        progress = null;
+      }
+    } else {
+      subtasks = [];
+      progress = null;
+    }
     const topicIds = mode === "none"
       ? filterTopicIdsForSubject(readCheckedTopicIds(el.quickTopicList), state.topics, { subjectId: record?.id || "", subjectKey: subject })
       : [];
@@ -750,6 +1039,12 @@ export async function initTasksTool(deps, context = {}) {
           render();
           return;
         }
+        const priorProgress = normalizeTaskProgress(editingTask.progress);
+        const progressComplete = !!(progress && progress.done === progress.total);
+        // A task reopened while holding 100% progress must stay open across
+        // unrelated edits; only a transition into completion auto-completes.
+        const wasCompleteAtTarget = !!(priorProgress && priorProgress.done === priorProgress.total);
+        const becameDone = progressComplete && !wasCompleteAtTarget && !editingTask.done;
         const updated = await addTask({
           ...editingTask,
           title,
@@ -764,6 +1059,9 @@ export async function initTasksTool(deps, context = {}) {
           notes,
           links,
           subtasks,
+          progress,
+          done: becameDone ? true : !!editingTask.done,
+          completedAt: becameDone ? Date.now() : (editingTask.completedAt || null),
           subject,
           subjectId: record?.id || "",
           topicIds
@@ -771,7 +1069,15 @@ export async function initTasksTool(deps, context = {}) {
         replaceTask(updated);
         resetQuickForm();
         render();
-        setStatus("Task updated.");
+        if (becameDone && typeof onTopicActivity === "function") {
+          try {
+            const event = buildTaskMaintenanceEvent(updated, { now: updated.completedAt || Date.now(), topics: state.topics });
+            if (event) await Promise.resolve(onTopicActivity(event));
+          } catch (err) {
+            console.warn("[Tasks] Topic maintenance hook failed:", err);
+          }
+        }
+        setStatus(becameDone ? "Task completed." : "Task updated.");
         return;
       }
 
@@ -789,6 +1095,7 @@ export async function initTasksTool(deps, context = {}) {
           notes,
           links,
           subtasks,
+          progress,
           subject,
           subjectId: record?.id || "",
           topicIds
@@ -896,11 +1203,39 @@ export async function initTasksTool(deps, context = {}) {
           return `<a class="task-link" href="${url}" target="_blank" rel="noopener noreferrer" title="${url}"><i class="fa-solid fa-link" aria-hidden="true"></i><span>${label}</span></a>`;
         }).join("")}</div>`
       : "";
-    const subtasks = normalizeSubtasks(task.subtasks, makeLinkId);
-    const progress = subtaskProgress(subtasks);
+
+    const taskProgress = normalizeTaskProgress(task.progress);
+    const subtasks = taskProgress ? [] : normalizeSubtasks(task.subtasks, makeLinkId);
+    const subtaskProg = subtaskProgress(subtasks);
+    const progressPct = taskProgress ? progressPercent(taskProgress) : 0;
+    const progressRadius = 13;
+    const progressCircumference = 2 * Math.PI * progressRadius;
+    const progressRatio = taskProgress ? taskProgress.done / taskProgress.total : 0;
+    const progressOffset = progressCircumference - progressRatio * progressCircumference;
+    const progressText = taskProgress ? progressSummaryLabel(taskProgress) : "";
+    const progressActionLabel = taskProgress
+      ? `Log progress for ${task.title}: ${taskProgress.done} of ${taskProgress.total} ${taskProgress.unit}, ${progressPct}%`
+      : "";
+    const progressAriaText = taskProgress ? `${progressText}, ${progressPct}%` : "";
+    const progressHtml = taskProgress
+      ? `<div class="task-progress">
+          <button type="button" class="task-progress-open" data-action="log-progress" aria-label="${escapeHtml(progressActionLabel)}" title="Log progress">
+            <span class="task-progress-ring" role="progressbar" aria-valuemin="0" aria-valuemax="${taskProgress.total}" aria-valuenow="${taskProgress.done}" aria-valuetext="${escapeHtml(progressAriaText)}">
+              <svg class="task-progress-ring-svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                <circle class="task-progress-ring-track" cx="16" cy="16" r="${progressRadius}"></circle>
+                <circle class="task-progress-ring-fill" cx="16" cy="16" r="${progressRadius}" style="stroke-dasharray:${progressCircumference.toFixed(2)};stroke-dashoffset:${progressOffset.toFixed(2)}"></circle>
+                <text class="task-progress-ring-text" x="16" y="16">${progressPct}</text>
+              </svg>
+            </span>
+            <span class="task-progress-text">${escapeHtml(progressText)}</span>
+          </button>
+          <button type="button" class="tasks-link-btn task-progress-log" data-action="log-progress" aria-label="${escapeHtml(progressActionLabel)}">Log progress</button>
+        </div>`
+      : "";
+
     const subtasksHtml = subtasks.length
       ? `<div class="task-subtasks">
-          <div class="task-subtasks-progress">${escapeHtml(progress.label)}</div>
+          <div class="task-subtasks-progress">${escapeHtml(subtaskProg.label)}</div>
           ${subtasks.map((item) => `
             <label class="task-subtask-item${item.done ? " done" : ""}">
               <input type="checkbox" data-subtask-toggle="${escapeHtml(item.id)}" ${item.done ? "checked" : ""} aria-label="${escapeHtml(item.title)}">
@@ -920,6 +1255,7 @@ export async function initTasksTool(deps, context = {}) {
         ${estimateHint ? `<p class="task-estimate-hint"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span>${escapeHtml(estimateHint)}</span></p>` : ""}
         ${notes ? `<p class="task-notes">${escapeHtml(notes)}</p>` : ""}
         ${linksHtml}
+        ${progressHtml}
         ${subtasksHtml}
       </div>
       <div class="task-row-actions">
@@ -1286,6 +1622,121 @@ export async function initTasksTool(deps, context = {}) {
     return Promise.resolve();
   }
 
+  function cssEscape(value) {
+    if (window.CSS && typeof window.CSS.escape === "function") return window.CSS.escape(String(value));
+    return String(value).replace(/[^a-zA-Z0-9_\-]/g, (ch) => `\\${ch}`);
+  }
+
+  function closeProgressDialog({ restoreFocus = true } = {}) {
+    if (!el.progressDialog) return;
+    const wasOpen = el.progressDialog.style.display !== "none";
+    el.progressDialog.style.display = "none";
+    el.progressDialog.setAttribute("aria-hidden", "true");
+    const taskId = state.progressDialogTaskId;
+    state.progressDialogTaskId = null;
+    if (restoreFocus && wasOpen && taskId) {
+      const row = el.list?.querySelector(`[data-task-id="${cssEscape(taskId)}"] [data-action="log-progress"]`);
+      row?.focus?.();
+    }
+  }
+
+  function syncProgressDialogUi(task) {
+    const progress = normalizeTaskProgress(task?.progress);
+    if (!progress || !el.progressDialog) return;
+    const pct = progressPercent(progress);
+    const unit = progress.unit;
+    const mode = state.progressDialogMode === "set" ? "set" : "add";
+    state.progressDialogMode = mode;
+    if (el.progressDialogTitle) el.progressDialogTitle.textContent = "Log progress";
+    if (el.progressDialogSummary) {
+      el.progressDialogSummary.textContent = `${task.title} — ${progress.done} / ${progress.total} ${unit} · ${pct}%.`;
+    }
+    if (el.progressDialogInputLabel) {
+      el.progressDialogInputLabel.textContent = mode === "set"
+        ? `Total ${unit} completed`
+        : `How many more ${unit}?`;
+    }
+    if (el.progressDialogInput) {
+      el.progressDialogInput.min = mode === "set" ? "0" : "1";
+      el.progressDialogInput.max = String(progress.total);
+      el.progressDialogInput.step = "1";
+      el.progressDialogInput.value = "";
+      el.progressDialogInput.placeholder = mode === "set" ? String(progress.done) : "1";
+    }
+    el.progressDialog.querySelectorAll("[data-progress-mode]").forEach((btn) => {
+      const active = btn.dataset.progressMode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function openProgressDialog(task) {
+    const current = state.tasks.find((item) => item.id === task?.id) || task;
+    const progress = normalizeTaskProgress(current?.progress);
+    if (!progress || !el.progressDialog) return;
+    state.progressDialogTaskId = current.id;
+    state.progressDialogMode = "add";
+    syncProgressDialogUi(current);
+    el.progressDialog.style.display = "flex";
+    el.progressDialog.setAttribute("aria-hidden", "false");
+    setTimeout(() => {
+      el.progressDialogInput?.focus();
+      el.progressDialogInput?.select?.();
+    }, 0);
+  }
+
+  async function applyProgressDialog() {
+    const taskId = state.progressDialogTaskId;
+    const task = state.tasks.find((item) => item.id === taskId);
+    const progress = normalizeTaskProgress(task?.progress);
+    if (!task || !progress) { closeProgressDialog(); return; }
+
+    const raw = String(el.progressDialogInput?.value ?? "").trim();
+    if (!raw) {
+      setStatus(state.progressDialogMode === "set" ? "Enter a number." : "Enter a positive number.", true);
+      el.progressDialogInput?.focus();
+      return;
+    }
+    const mode = state.progressDialogMode === "set" ? "set" : "add";
+    const result = applyProgressUpdate(progress, { mode, amount: Number(raw) });
+    if (result.invalid) {
+      setStatus(result.reason || "Enter a whole number.", true);
+      el.progressDialogInput?.focus();
+      return;
+    }
+
+    const nextProgress = result.progress;
+    const nextDone = nextProgress.done;
+    const becameDone = nextDone === nextProgress.total && !task.done;
+    const patch = {
+      ...task,
+      progress: nextProgress,
+      done: (nextDone === nextProgress.total) ? true : !!task.done,
+      completedAt: (nextDone === nextProgress.total) ? (task.completedAt || Date.now()) : (task.completedAt || null)
+    };
+
+    try {
+      const updated = await addTask(patch);
+      replaceTask(updated);
+      closeProgressDialog({ restoreFocus: false });
+      render();
+      const focusTarget = el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="log-progress"]`)
+        || el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="edit"]`);
+      focusTarget?.focus?.();
+      if (becameDone && typeof onTopicActivity === "function") {
+        try {
+          const event = buildTaskMaintenanceEvent(updated, { now: updated.completedAt || Date.now(), topics: state.topics });
+          if (event) await Promise.resolve(onTopicActivity(event));
+        } catch (err) {
+          console.warn("[Tasks] Topic maintenance hook failed:", err);
+        }
+      }
+      setStatus(becameDone ? "Task completed." : "Progress updated.");
+    } catch {
+      setStatus("Could not update progress.", true);
+    }
+  }
+
   // ---- Events --------------------------------------------------------------
   el.quickAdd?.addEventListener("submit", addFromQuickForm);
   el.quickSubject?.addEventListener("change", () => {
@@ -1294,7 +1745,13 @@ export async function initTasksTool(deps, context = {}) {
   el.quickCancelEdit?.addEventListener("click", () => { resetQuickForm(); render(); });
   el.quickCancelEditBtn?.addEventListener("click", () => { resetQuickForm(); render(); });
   el.quickAdd?.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || (!state.editingCommitmentId && !state.editingTaskId)) return;
+    if (event.key !== "Escape") return;
+    if (state.pendingSubtaskImport) {
+      event.preventDefault();
+      clearPendingSubtaskImport({ focusInput: true });
+      return;
+    }
+    if (!state.editingCommitmentId && !state.editingTaskId) return;
     event.preventDefault();
     resetQuickForm();
     render();
@@ -1327,15 +1784,55 @@ export async function initTasksTool(deps, context = {}) {
   });
 
   el.quickSubtaskAdd?.addEventListener("click", () => {
-    const title = String(el.quickSubtaskInput?.value || "").trim();
+    const title = normalizeSubtaskTitle(el.quickSubtaskInput?.value || "");
     if (!title) { el.quickSubtaskInput?.focus(); return; }
-    if (state.quickSubtasks.length >= 50) { setStatus("Up to 50 subtasks per task.", true); return; }
+    if (title.length > MAX_SUBTASK_TITLE_LENGTH) {
+      setStatus(`Subtask is too long (max ${MAX_SUBTASK_TITLE_LENGTH.toLocaleString()} characters).`, true);
+      return;
+    }
+    if (state.quickSubtasks.length >= MAX_SUBTASKS) { setStatus(`Up to ${MAX_SUBTASKS} subtasks per task.`, true); return; }
     state.quickSubtasks = normalizeSubtasks([...state.quickSubtasks, { id: makeLinkId(), title, done: false, completedAt: null }], makeLinkId);
     if (el.quickSubtaskInput) el.quickSubtaskInput.value = "";
+    clearPendingSubtaskImport();
     renderQuickSubtasks();
   });
 
+  el.quickSubtaskInput?.addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    const parsed = parseSubtaskImportText(text);
+    if (parsed.kind === "single") return;
+    event.preventDefault();
+    const plan = planSubtaskImport(parsed, state.quickSubtasks.length);
+    state.pendingSubtaskImport = { parsed, plan, rawText: text };
+    renderSubtaskImportPanel();
+  });
+
+  el.quickSubtaskInput?.addEventListener("input", () => {
+    if (state.pendingSubtaskImport) clearPendingSubtaskImport();
+  });
+
+  el.quickSubtaskImportPanel?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-import-action]");
+    if (!btn) return;
+    const action = String(btn.dataset.importAction || "");
+    if (action === "cancel") {
+      clearPendingSubtaskImport({ focusInput: true });
+      return;
+    }
+    applySubtaskImport(action);
+  });
+
+  el.quickSubtasksBlock?.querySelectorAll("[data-subtask-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => { void setQuickSubtaskMode(btn.dataset.subtaskMode); });
+  });
+
   el.quickSubtaskInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.pendingSubtaskImport) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearPendingSubtaskImport({ focusInput: true });
+      return;
+    }
     if (event.key !== "Enter") return;
     event.preventDefault();
     el.quickSubtaskAdd?.click();
@@ -1354,6 +1851,7 @@ export async function initTasksTool(deps, context = {}) {
     if (!input) return;
     const row = input.closest("[data-subtask-id]");
     const id = row?.dataset.subtaskId;
+    if (input.tagName === "TEXTAREA") resizeSubtaskTitleInput(input);
     state.quickSubtasks = state.quickSubtasks.map((item) => item.id === id ? { ...item, title: input.value } : item);
   });
 
@@ -1391,6 +1889,7 @@ export async function initTasksTool(deps, context = {}) {
     const action = actionEl.dataset.action;
     if (action === "toggle") toggleTask(task);
     else if (action === "start-timer-task") startTimerFor("task", task);
+    else if (action === "log-progress") openProgressDialog(task);
     else if (action === "edit") {
       beginEditTask(task);
     } else if (action === "delete") {
@@ -1429,6 +1928,36 @@ export async function initTasksTool(deps, context = {}) {
     event.preventDefault();
     resetQuickForm();
     render();
+  });
+
+  el.progressDialog?.addEventListener("click", (event) => {
+    if (event.target === el.progressDialog) { closeProgressDialog(); return; }
+    const modeBtn = event.target.closest("[data-progress-mode]");
+    if (modeBtn) {
+      state.progressDialogMode = modeBtn.dataset.progressMode === "set" ? "set" : "add";
+      const task = state.tasks.find((item) => item.id === state.progressDialogTaskId);
+      if (task) syncProgressDialogUi(task);
+      el.progressDialogInput?.focus();
+      return;
+    }
+  });
+  el.progressDialogCancel?.addEventListener("click", () => closeProgressDialog());
+  el.progressDialogConfirm?.addEventListener("click", () => { void applyProgressDialog(); });
+  el.progressDialogInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void applyProgressDialog();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeProgressDialog();
+    }
+  });
+  el.progressDialog?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeProgressDialog();
+    }
   });
 
   async function reload() {

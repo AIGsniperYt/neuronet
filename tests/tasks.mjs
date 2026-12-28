@@ -1,5 +1,9 @@
 // tests/tasks.mjs — pure task-list helpers. No IndexedDB needed.
 import {
+  MAX_PROGRESS_TOTAL,
+  MAX_SUBTASKS,
+  MAX_SUBTASK_TITLE_LENGTH,
+  applyProgressUpdate,
   countOpenTasks,
   countOverdueTasks,
   formatDueLabel,
@@ -17,7 +21,13 @@ import {
   normalizeFixedTimeRange,
   normalizeTaskFixedSlot,
   normalizeImportance,
+  normalizeSubtaskTitle,
   normalizeSubtasks,
+  normalizeTaskProgress,
+  parseSubtaskImportText,
+  planSubtaskImport,
+  progressPercent,
+  progressSummaryLabel,
   subtaskProgress,
   toggleSubtaskInList,
   normalizeTimeEntry,
@@ -270,6 +280,162 @@ eq("record suggestion hidden when user set estimate", estimateSuggestionForRecor
 eq("record suggestion ignores invalid entries for threshold", estimateSuggestionForRecord({ timeEntries: [{minutes:30},{minutes:0},{minutes:null},{minutes:50}] }), { minutes: 40, count: 2 });
 eq("record suggestion respects recent sample cap", estimateSuggestionForRecord({ timeEntries: [10,10,40,40].map((minutes)=>({minutes})), }, { maxSamples: 2 }), { minutes: 40, count: 2 });
 eq("record suggestion respects minSessions", estimateSuggestionForRecord({ timeEntries: [{minutes:30}] }, { minSessions: 1 }), { minutes: 30, count: 1 });
+
+// ---- Subtask import parsing ------------------------------------------------
+eq("subtask title normalizes CRLF and trims outer only", normalizeSubtaskTitle("  a\r\nb\r\n  "), "a\nb");
+eq("subtask title keeps internal newlines and checkboxes", normalizeSubtaskTitle("  [ ] keep\n[x] this  "), "[ ] keep\n[x] this");
+
+const ownerChecklist = `[ ] A1C9 Q14
+[ ] A1C9 Q15
+[ ] A1C9 Q16
+[ ] A1C9 Q17
+[ ] A1C9 Q18
+[ ] A1C9 Q19
+[ ] A1C9 Q20
+[ ] A1C6 Q4
+[ ] A1C6 Q5
+[ ] A1C6 Q6
+[ ] A1C6 Q7
+[ ] A1C6 Q8
+[ ] A1C6 Q9
+[ ] A1C6 Q10
+[ ] A1C6 Q11
+[ ] A1C5 Q7
+[ ] A1C5 Q8
+[ ] A1C5 Q9
+[ ] A1C5 Q10`;
+const ownerParsed = parseSubtaskImportText(ownerChecklist);
+eq("owner sample: 19 items detected", ownerParsed.totalCount, 19);
+eq("owner sample: checklist kind", ownerParsed.kind, "checklist");
+eq("owner sample: 0 done", ownerParsed.doneCount, 0);
+eq("owner sample: first title", ownerParsed.items[0], { title: "A1C9 Q14", done: false });
+eq("owner sample: last title", ownerParsed.items[18], { title: "A1C5 Q10", done: false });
+check("owner sample: order preserved", ownerParsed.items.map((i) => i.title).join("|") === "A1C9 Q14|A1C9 Q15|A1C9 Q16|A1C9 Q17|A1C9 Q18|A1C9 Q19|A1C9 Q20|A1C6 Q4|A1C6 Q5|A1C6 Q6|A1C6 Q7|A1C6 Q8|A1C6 Q9|A1C6 Q10|A1C6 Q11|A1C5 Q7|A1C5 Q8|A1C5 Q9|A1C5 Q10");
+
+const mdChecklist = "- [ ] first\n* [x] second\n+ [X] third\n1. [ ] fourth\n2) [x] fifth";
+const mdParsed = parseSubtaskImportText(mdChecklist);
+eq("markdown checklist kind", mdParsed.kind, "checklist");
+eq("markdown checklist count", mdParsed.totalCount, 5);
+eq("markdown checklist done count", mdParsed.doneCount, 3);
+eq("markdown checklist items", mdParsed.items, [
+  { title: "first", done: false },
+  { title: "second", done: true },
+  { title: "third", done: true },
+  { title: "fourth", done: false },
+  { title: "fifth", done: true }
+]);
+
+const mixed = "[ ] do this\njust a line\n- [x] done";
+const mixedParsed = parseSubtaskImportText(mixed);
+eq("mixed plain multiline kind", mixedParsed.kind, "plain");
+eq("mixed plain count", mixedParsed.totalCount, 3);
+eq("mixed plain items are trimmed non-empty lines", mixedParsed.items.map((i) => i.title), ["[ ] do this", "just a line", "- [x] done"]);
+eq("mixed plain done false", mixedParsed.items.every((i) => i.done === false), true);
+
+const crlf = "[ ] one\r\n[x] two\r\n\r\n[ ] three\r\n";
+const crlfParsed = parseSubtaskImportText(crlf);
+eq("CRLF/blank lines parsed", crlfParsed.kind, "checklist");
+eq("CRLF/blank lines count", crlfParsed.totalCount, 3);
+eq("CRLF done mapping", crlfParsed.items.map((i) => i.done), [false, true, false]);
+
+const single = "just one line";
+const singleParsed = parseSubtaskImportText(single);
+eq("single line is not bulk mode", singleParsed.kind, "single");
+eq("single line total", singleParsed.totalCount, 1);
+
+const singleChecklist = "- [ ] only one";
+const singleChecklistParsed = parseSubtaskImportText(singleChecklist);
+eq("single checklist line is not bulk mode", singleChecklistParsed.kind, "single");
+
+const block = "  [ ] keep\n- [x] prefix\n\nlast line  ";
+const blockParsed = parseSubtaskImportText(block);
+eq("block title preserves original text CRLF-normalized outer trimmed", blockParsed.blockTitle, "[ ] keep\n- [x] prefix\n\nlast line");
+eq("mixed checklist/non-checklist becomes plain", blockParsed.kind, "plain");
+
+// ---- Import planning -------------------------------------------------------
+const ownerPlan = planSubtaskImport(ownerParsed, 0);
+eq("owner plan primary split all", ownerPlan.primary?.action, "split-all");
+eq("owner plan primary label", ownerPlan.primary?.label, "Split into 19 subtasks");
+eq("owner plan secondary keep block", ownerPlan.secondary?.action, "keep-block");
+check("owner plan summary", ownerPlan.summary.includes("Checklist detected: 19 items, 0 done."));
+
+const plainPlan = planSubtaskImport(mixedParsed, 0);
+eq("plain multiline recommends keep block", plainPlan.primary?.action, "keep-block");
+eq("plain multiline offers split", plainPlan.secondary?.action, "split-all");
+
+const partialPlan = planSubtaskImport(ownerParsed, 40); // 10 slots left
+eq("partial plan primary keep block when split exceeds slots", partialPlan.primary?.action, "keep-block");
+eq("partial plan secondary partial split", partialPlan.secondary?.action, "split-partial");
+eq("partial plan secondary label", partialPlan.secondary?.label, "Add first 10 subtasks (9 left out)");
+check("partial plan summary mentions slots", partialPlan.summary.includes("10 slots available."));
+
+const fullPlan = planSubtaskImport(ownerParsed, 50);
+eq("no slots left no primary", fullPlan.primary, null);
+eq("no slots left no secondary", fullPlan.secondary, null);
+check("no slots left summary explains", fullPlan.summary.includes("No subtask slots left"));
+
+const noSlotsLongBlock = planSubtaskImport({ ...ownerParsed, blockTitle: "x".repeat(4001) }, 50);
+eq("no slots and long block gives no options", noSlotsLongBlock.primary, null);
+eq("no slots and long block gives no secondary", noSlotsLongBlock.secondary, null);
+
+const longBlockPlan = planSubtaskImport({ ...mixedParsed, blockTitle: "a".repeat(4001), items: mixedParsed.items, kind: "plain", totalCount: 3, doneCount: 0 }, 0);
+eq("long block prefers split when valid", longBlockPlan.primary?.action, "split-all");
+eq("long block hides keep block", longBlockPlan.secondary, null);
+check("long block summary explains", longBlockPlan.summary.includes("4,000"));
+
+const longItemPlan = planSubtaskImport({
+  kind: "plain",
+  totalCount: 2,
+  doneCount: 0,
+  blockTitle: "ok block",
+  items: [{ title: "x".repeat(4001), done: false }, { title: "ok", done: false }]
+}, 0);
+eq("long split item keeps block only", longItemPlan.primary?.action, "keep-block");
+eq("long split item no split secondary", longItemPlan.secondary, null);
+check("long split item summary explains", longItemPlan.summary.includes("4,000"));
+
+const longItemAndBlockPlan = planSubtaskImport({
+  kind: "plain",
+  totalCount: 2,
+  doneCount: 0,
+  blockTitle: "x".repeat(4001),
+  items: [{ title: "x".repeat(4001), done: false }, { title: "ok", done: false }]
+}, 0);
+eq("long item and long block gives no options", longItemAndBlockPlan.primary, null);
+
+eq("subtasks normalize preserves internal newlines", normalizeSubtasks([{ id: "s1", title: "line 1\nline 2", done: false }], () => "x")[0].title, "line 1\nline 2");
+eq("subtasks normalize caps at 4000 chars", normalizeSubtasks([{ id: "s1", title: "x".repeat(5000), done: false }], () => "x")[0].title.length, MAX_SUBTASK_TITLE_LENGTH);
+eq("subtasks normalize caps at 50 items", normalizeSubtasks(Array.from({ length: 60 }, (_, i) => ({ id: String(i), title: `t${i}`, done: false })), () => "x").length, MAX_SUBTASKS);
+
+// ---- Progress normalization ------------------------------------------------
+eq("progress invalid missing", normalizeTaskProgress(null), null);
+eq("progress invalid total 0", normalizeTaskProgress({ unit: "pages", total: 0, done: 0 }), null);
+eq("progress invalid negative total", normalizeTaskProgress({ unit: "pages", total: -1, done: 0 }), null);
+eq("progress invalid total over max", normalizeTaskProgress({ unit: "pages", total: MAX_PROGRESS_TOTAL + 1, done: 0 }), null);
+eq("progress invalid non-integer total", normalizeTaskProgress({ unit: "pages", total: 1.5, done: 0 }), null);
+eq("progress normalizes valid", normalizeTaskProgress({ unit: " pages ", total: 300, done: 120 }), { unit: "pages", total: 300, done: 120 });
+eq("progress default unit", normalizeTaskProgress({ unit: "   ", total: 10, done: 0 }), { unit: "items", total: 10, done: 0 });
+eq("progress clamps done below 0", normalizeTaskProgress({ unit: "pages", total: 10, done: -5 }), { unit: "pages", total: 10, done: 0 });
+eq("progress clamps done above total", normalizeTaskProgress({ unit: "pages", total: 10, done: 99 }), { unit: "pages", total: 10, done: 10 });
+
+eq("percent 0", progressPercent({ unit: "pages", total: 300, done: 0 }), 0);
+eq("percent 1/300 rounds to 1", progressPercent({ unit: "pages", total: 300, done: 1 }), 1);
+eq("percent 299/300 rounds to 99", progressPercent({ unit: "pages", total: 300, done: 299 }), 99);
+eq("percent 300/300 is 100", progressPercent({ unit: "pages", total: 300, done: 300 }), 100);
+eq("percent invalid null", progressPercent(null), 0);
+eq("progress summary label", progressSummaryLabel({ unit: "pages", total: 300, done: 120 }), "120 / 300 pages");
+
+const base = { unit: "pages", total: 300, done: 120 };
+eq("add positive", applyProgressUpdate(base, { mode: "add", amount: 30 }).progress, { unit: "pages", total: 300, done: 150 });
+eq("add clamps to total", applyProgressUpdate(base, { mode: "add", amount: 999 }).progress, { unit: "pages", total: 300, done: 300 });
+eq("add rejects zero", applyProgressUpdate(base, { mode: "add", amount: 0 }).invalid, true);
+eq("add rejects negative", applyProgressUpdate(base, { mode: "add", amount: -1 }).invalid, true);
+eq("add rejects decimal", applyProgressUpdate(base, { mode: "add", amount: 1.5 }).invalid, true);
+eq("set value", applyProgressUpdate(base, { mode: "set", amount: 45 }).progress, { unit: "pages", total: 300, done: 45 });
+eq("set allows 0", applyProgressUpdate(base, { mode: "set", amount: 0 }).progress, { unit: "pages", total: 300, done: 0 });
+eq("set clamps above total", applyProgressUpdate(base, { mode: "set", amount: 999 }).progress, { unit: "pages", total: 300, done: 300 });
+eq("set rejects negative", applyProgressUpdate(base, { mode: "set", amount: -1 }).invalid, true);
+eq("set rejects decimal", applyProgressUpdate(base, { mode: "set", amount: 2.2 }).invalid, true);
 
 return { passed, failed };
 }

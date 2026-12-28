@@ -850,6 +850,144 @@
       font: inherit;
     }
     .tasks-subtask-remove:hover { color: #ff8c8c; background: rgba(255,107,107,0.08); }
+
+    .tasks-subtask-mode {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .tasks-progress-editor[hidden],
+    #tasksQuickChecklistMode[hidden] { display: none !important; }
+    .tasks-progress-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tasks-progress-hint { margin: 0; }
+    .tasks-progress-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+    .tasks-progress-fields .tasks-more-field { flex: 1 1 160px; }
+
+    .tasks-import-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      border-radius: 10px;
+      background: rgba(var(--accent-rgb), 0.05);
+    }
+    .tasks-import-panel[hidden] { display: none !important; }
+    .tasks-import-summary {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .tasks-import-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .tasks-import-actions .tasks-add-btn,
+    .tasks-import-actions .tasks-ghost-btn { padding: 8px 12px; }
+
+    .tasks-subtask-row textarea.tasks-subtask-title-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      padding: 4px 0;
+      resize: none;
+      overflow: hidden;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .tasks-subtask-row textarea.tasks-subtask-title-input:focus { outline: none; }
+
+    .task-subtask-item span {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .task-progress {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      min-width: 0;
+    }
+    .task-progress-open {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      min-width: 0;
+      border-radius: 8px;
+    }
+    .task-progress-open:hover .task-progress-text { color: var(--text-main); }
+    .task-progress-open:focus-visible { outline: 2px solid rgba(var(--accent-rgb), 0.45); outline-offset: 2px; }
+    .task-progress-ring {
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+      display: inline-block;
+    }
+    .task-progress-ring-svg { width: 32px; height: 32px; display: block; }
+    .task-progress-ring-track {
+      fill: none;
+      stroke: rgba(var(--overlay-rgb), 0.12);
+      stroke-width: 3;
+    }
+    .task-progress-ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 16px 16px;
+      transition: stroke-dashoffset 0.16s ease;
+    }
+    .task-progress-ring-text {
+      fill: var(--text-main);
+      font-size: 8px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .task-progress-text {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .task-progress-log {
+      padding: 4px 0;
+      font-size: var(--text-xs, 0.76rem);
+    }
+
+    .tasks-progress-dialog .modal-content { max-width: 420px; }
+    .tasks-progress-dialog-modes {
+      display: inline-flex;
+      gap: 6px;
+      margin: 0 0 12px;
+      flex-wrap: wrap;
+    }
+
     .task-subtasks {
       display: flex;
       flex-direction: column;
@@ -1252,12 +1390,35 @@
         <div class="tasks-more-links" id="tasksQuickSubtasksBlock">
           <div class="tasks-more-fixed-head">
             <span class="tasks-more-label">Subtasks <span class="tasks-more-optional">(optional)</span></span>
-            <span class="tasks-repeat-hint">Break a task into small steps.</span>
+            <span class="tasks-repeat-hint" id="tasksQuickSubtasksHint">Break a task into small steps.</span>
           </div>
-          <div id="tasksQuickSubtasksList" class="tasks-subtasks-list"></div>
-          <div class="tasks-subtask-add">
-            <input id="tasksQuickSubtaskInput" class="tasks-field" type="text" maxlength="200" placeholder="Add a subtask..." aria-label="Subtask title">
-            <button type="button" id="tasksQuickSubtaskAdd" class="tasks-ghost-btn">Add subtask</button>
+
+          <div class="tasks-subtask-mode" role="group" aria-label="Subtask mode">
+            <button type="button" class="tasks-pill active" data-subtask-mode="checklist" aria-pressed="true">Checklist</button>
+            <button type="button" class="tasks-pill" data-subtask-mode="progress" aria-pressed="false">Repeated progress</button>
+          </div>
+
+          <div id="tasksQuickChecklistMode">
+            <div id="tasksQuickSubtasksList" class="tasks-subtasks-list"></div>
+            <div id="tasksQuickSubtaskImportPanel" class="tasks-import-panel" hidden></div>
+            <div class="tasks-subtask-add">
+              <input id="tasksQuickSubtaskInput" class="tasks-field" type="text" maxlength="4000" placeholder="Add a subtask..." aria-label="Subtask title">
+              <button type="button" id="tasksQuickSubtaskAdd" class="tasks-ghost-btn">Add subtask</button>
+            </div>
+          </div>
+
+          <div id="tasksQuickProgressMode" class="tasks-progress-editor" hidden>
+            <p class="tasks-repeat-hint tasks-progress-hint">Track a big repeated job without creating every step.</p>
+            <div class="tasks-progress-fields">
+              <label class="tasks-more-field tasks-more-field-inline">
+                <span class="tasks-more-label">Unit</span>
+                <input id="tasksQuickProgressUnit" class="tasks-field" type="text" maxlength="24" placeholder="pages" aria-label="Progress unit">
+              </label>
+              <label class="tasks-more-field tasks-more-field-inline">
+                <span class="tasks-more-label">Target</span>
+                <input id="tasksQuickProgressTotal" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" placeholder="300" aria-label="Progress target">
+              </label>
+            </div>
           </div>
         </div>
       </div>
@@ -1291,5 +1452,24 @@
       <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
       <span>Google Classroom connection is planned for a later pass. This list is local-only for now — tasks travel with your JSON backup.</span>
     </p>
+  </div>
+
+  <div id="tasksProgressDialog" class="modal-overlay tasks-progress-dialog" style="display:none" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="tasksProgressDialogTitle">
+      <h3 id="tasksProgressDialogTitle" class="modal-title">Log progress</h3>
+      <p id="tasksProgressDialogSummary" class="modal-desc"></p>
+      <div class="tasks-progress-dialog-modes" role="group" aria-label="Check-in mode">
+        <button type="button" class="tasks-pill active" data-progress-mode="add" aria-pressed="true">Add</button>
+        <button type="button" class="tasks-pill" data-progress-mode="set" aria-pressed="false">Set to</button>
+      </div>
+      <label class="tasks-more-field" for="tasksProgressDialogInput">
+        <span id="tasksProgressDialogInputLabel" class="tasks-more-label">How many more?</span>
+        <input id="tasksProgressDialogInput" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" autocomplete="off">
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="tasksProgressDialogCancel" class="btn">Cancel</button>
+        <button type="button" id="tasksProgressDialogConfirm" class="btn primary">Log progress</button>
+      </div>
+    </div>
   </div>
 </div>

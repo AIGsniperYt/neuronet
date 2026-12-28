@@ -174,3 +174,39 @@ test("task topicIds survive local replacement bundle/restore and remote apply ro
 
   await deleteDb(name);
 });
+
+test("task progress field round-trips through add/get/spread/edit and sync outbox", async () => {
+  const name = "neuronet-task-progress-roundtrip";
+  await freshDb(name);
+
+  const created = await db.addTask({
+    title: "Read book",
+    subject: "Biology",
+    subjectId: "sub-bio",
+    progress: { unit: "pages", total: 300, done: 120 }
+  });
+
+  assert.deepEqual(created.progress, { unit: "pages", total: 300, done: 120 });
+
+  const loaded = (await db.getAllTasks()).find((task) => task.id === created.id);
+  assert.ok(loaded);
+  assert.deepEqual(loaded.progress, { unit: "pages", total: 300, done: 120 });
+
+  // edit/spread path preserves and allows explicit update
+  const edited = await db.addTask({
+    ...loaded,
+    title: "Read book (edited)",
+    progress: { unit: "pages", total: 300, done: 145 }
+  });
+  assert.deepEqual(edited.progress, { unit: "pages", total: 300, done: 145 });
+
+  const toggled = await db.addTask({ ...edited, done: true, completedAt: 1234 });
+  assert.deepEqual(toggled.progress, { unit: "pages", total: 300, done: 145 });
+
+  const outbox = await db.getSyncOutbox(100);
+  const taskOp = outbox.find((operation) => operation.collection === "tasks" && operation.recordId === created.id);
+  assert.ok(taskOp, "task upsert should be queued");
+  assert.deepEqual(taskOp.payload.progress, { unit: "pages", total: 300, done: 145 });
+
+  await deleteDb(name);
+});

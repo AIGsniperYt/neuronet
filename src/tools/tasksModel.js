@@ -191,13 +191,18 @@ export function normalizeLinks(value, createId = () => "") {
 // ---- Subtasks (one-off tasks only) ----------------------------------------
 
 export const MAX_SUBTASKS = 50;
+export const MAX_SUBTASK_TITLE_LENGTH = 4000;
+
+export function normalizeSubtaskTitle(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").trim();
+}
 
 export function normalizeSubtasks(value, createId = () => "") {
   const list = Array.isArray(value) ? value : [];
   const out = [];
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
-    const title = String(item.title || "").trim();
+    const title = normalizeSubtaskTitle(item.title).slice(0, MAX_SUBTASK_TITLE_LENGTH);
     if (!title) continue;
     const id = String(item.id || "").trim() || String(createId() || "").trim();
     const done = item.done === true;
@@ -223,6 +228,211 @@ export function toggleSubtaskInList(subtasks = [], subtaskId, now = Date.now()) 
     const done = !item.done;
     return { ...item, done, completedAt: done ? (Number(now) || Date.now()) : null };
   });
+}
+
+const CHECKLIST_LINE_RE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[([ xX])\](?:\s+(.*))?$/;
+
+export function parseSubtaskImportText(rawText) {
+  const text = String(rawText ?? "").replace(/\r\n?/g, "\n");
+  const lines = text.split("\n");
+  const nonEmpty = lines.filter((line) => line.trim().length > 0);
+  const blockTitle = text.trim();
+  if (nonEmpty.length <= 1) {
+    return { kind: "single", totalCount: nonEmpty.length, doneCount: 0, items: [], blockTitle };
+  }
+
+  const checklistItems = [];
+  let allChecklist = true;
+  for (const line of nonEmpty) {
+    const m = line.match(CHECKLIST_LINE_RE);
+    if (!m) {
+      allChecklist = false;
+      break;
+    }
+    checklistItems.push({
+      title: String(m[2] || "").trim(),
+      done: m[1].toLowerCase() === "x"
+    });
+  }
+
+  if (allChecklist) {
+    return {
+      kind: "checklist",
+      totalCount: checklistItems.length,
+      doneCount: checklistItems.filter((item) => item.done).length,
+      items: checklistItems,
+      blockTitle
+    };
+  }
+
+  return {
+    kind: "plain",
+    totalCount: nonEmpty.length,
+    doneCount: 0,
+    items: nonEmpty.map((line) => ({ title: line.trim(), done: false })),
+    blockTitle
+  };
+}
+
+function subtaskImportTitleTooLong(title) {
+  return normalizeSubtaskTitle(title).length > MAX_SUBTASK_TITLE_LENGTH;
+}
+
+export function planSubtaskImport(parsed, currentCount = 0) {
+  const kind = parsed?.kind === "checklist" ? "checklist" : "plain";
+  const items = Array.isArray(parsed?.items) ? parsed.items : [];
+  const total = Math.max(0, Number(parsed?.totalCount) || items.length);
+  const doneCount = Math.max(0, Number(parsed?.doneCount) || 0);
+  const rawBlockTitle = String(parsed?.blockTitle ?? "").replace(/\r\n?/g, "\n").trim();
+  const remaining = Math.max(0, MAX_SUBTASKS - Math.max(0, Math.floor(Number(currentCount) || 0)));
+
+  const blockTooLong = rawBlockTitle.length > MAX_SUBTASK_TITLE_LENGTH;
+  const blockEmpty = rawBlockTitle.length === 0;
+  const blockValid = !blockEmpty && !blockTooLong && remaining >= 1;
+  const splitItemTooLong = items.some((item) => subtaskImportTitleTooLong(item?.title ?? ""));
+  const splitHasEmptyTitle = items.some((item) => !normalizeSubtaskTitle(item?.title ?? ""));
+  const allFit = total > 0 && total <= remaining;
+  const noneFit = remaining <= 0;
+  const partialFit = !noneFit && !allFit && remaining > 0;
+  const splitAllValid = allFit && !splitItemTooLong && !splitHasEmptyTitle;
+  const splitPartialCount = partialFit ? remaining : 0;
+  const splitPartialValid = splitPartialCount > 0
+    && !items.slice(0, splitPartialCount).some((item) => subtaskImportTitleTooLong(item?.title ?? "") || !normalizeSubtaskTitle(item?.title ?? ""));
+
+  const summaryParts = [];
+  if (kind === "checklist") {
+    summaryParts.push(`Checklist detected: ${total} items, ${doneCount} done.`);
+  } else {
+    summaryParts.push(`Multiple lines detected: ${total} lines.`);
+  }
+  if (noneFit) summaryParts.push(`No subtask slots left (${MAX_SUBTASKS} max).`);
+  else if (partialFit) summaryParts.push(`${remaining} slot${remaining === 1 ? "" : "s"} available.`);
+  if (blockTooLong) summaryParts.push(`Block is over ${MAX_SUBTASK_TITLE_LENGTH.toLocaleString()} characters.`);
+  if (splitItemTooLong) summaryParts.push(`Some split items are over ${MAX_SUBTASK_TITLE_LENGTH.toLocaleString()} characters.`);
+
+  const makeOption = (opt) => ({ disabled: false, reason: "", ...opt });
+  const splitAllOption = makeOption({ id: "split-all", action: "split-all", label: `Split into ${total} subtasks`, count: total });
+  const keepBlockOption = makeOption({ id: "keep-block", action: "keep-block", label: "Keep as one block", count: 1 });
+  const splitPartialOption = makeOption({ id: "split-partial", action: "split-partial", label: `Add first ${splitPartialCount} subtasks (${total - splitPartialCount} left out)`, count: splitPartialCount });
+
+  if (!splitAllValid) {
+    splitAllOption.disabled = true;
+    if (noneFit) splitAllOption.reason = "No subtask slots left.";
+    else if (partialFit) splitAllOption.reason = "Not enough subtask slots.";
+    else if (splitItemTooLong) splitAllOption.reason = "An item is too long.";
+    else if (splitHasEmptyTitle) splitAllOption.reason = "An item is empty.";
+    else splitAllOption.reason = "Cannot split these lines.";
+  }
+  if (!blockValid) {
+    keepBlockOption.disabled = true;
+    if (blockTooLong) keepBlockOption.reason = "Block is too long.";
+    else if (blockEmpty) keepBlockOption.reason = "Block is empty.";
+    else keepBlockOption.reason = "No subtask slots left.";
+  }
+  if (!splitPartialValid) {
+    splitPartialOption.disabled = true;
+    if (splitPartialCount <= 0) splitPartialOption.reason = "No subtask slots left.";
+    else splitPartialOption.reason = "Some items are too long.";
+  }
+
+  let primary = null;
+  let secondary = null;
+
+  if (kind === "checklist") {
+    if (allFit) { primary = splitAllOption; secondary = keepBlockOption; }
+    else { primary = blockValid ? keepBlockOption : (splitPartialValid ? splitPartialOption : null); secondary = (primary?.id === "keep-block" && splitPartialValid) ? splitPartialOption : null; }
+  } else {
+    if (allFit) { primary = keepBlockOption; secondary = splitAllOption; }
+    else { primary = blockValid ? keepBlockOption : (splitPartialValid ? splitPartialOption : null); secondary = (primary?.id === "keep-block" && splitPartialValid) ? splitPartialOption : null; }
+  }
+
+  if (blockTooLong) {
+    if (splitAllValid) { primary = splitAllOption; secondary = null; }
+    else if (splitPartialValid) { primary = splitPartialOption; secondary = null; }
+    else { primary = null; secondary = null; }
+  }
+  if (splitItemTooLong && !blockTooLong) {
+    if (blockValid) { primary = keepBlockOption; secondary = null; }
+    else { primary = null; secondary = null; }
+  }
+  if (noneFit && blockTooLong) { primary = null; secondary = null; }
+  if (noneFit && !blockTooLong) { primary = blockValid ? keepBlockOption : null; secondary = null; }
+
+  if (primary?.disabled) primary = null;
+  if (secondary?.disabled) secondary = null;
+  if (primary && secondary && primary.id === secondary.id) secondary = null;
+
+  return {
+    kind,
+    totalCount: total,
+    doneCount,
+    remaining,
+    blockTitle: rawBlockTitle,
+    items,
+    summary: summaryParts.join(" "),
+    primary,
+    secondary
+  };
+}
+
+// ---- Repeated progress (one-off tasks only) -------------------------------
+
+export const MAX_PROGRESS_UNIT_LENGTH = 24;
+export const MAX_PROGRESS_TOTAL = 1000000;
+
+export function normalizeProgressUnit(value) {
+  const raw = String(value ?? "").trim().slice(0, MAX_PROGRESS_UNIT_LENGTH);
+  return raw || "items";
+}
+
+export function normalizeTaskProgress(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const totalRaw = Number(value.total);
+  if (!Number.isFinite(totalRaw) || !Object.is(totalRaw, Math.trunc(totalRaw))) return null;
+  const total = Math.trunc(totalRaw);
+  if (total < 1 || total > MAX_PROGRESS_TOTAL) return null;
+  const doneRaw = Number(value.done);
+  const done = Number.isFinite(doneRaw) && Object.is(doneRaw, Math.trunc(doneRaw))
+    ? Math.min(total, Math.max(0, Math.trunc(doneRaw)))
+    : (Number.isFinite(doneRaw) ? Math.min(total, Math.max(0, Math.floor(doneRaw))) : 0);
+  return {
+    unit: normalizeProgressUnit(value.unit),
+    total,
+    done
+  };
+}
+
+export function progressPercent(progress) {
+  const p = normalizeTaskProgress(progress);
+  if (!p) return 0;
+  if (p.done <= 0) return 0;
+  if (p.done >= p.total) return 100;
+  return Math.min(99, Math.max(1, Math.round((p.done / p.total) * 100)));
+}
+
+export function progressSummaryLabel(progress) {
+  const p = normalizeTaskProgress(progress);
+  if (!p) return "";
+  return `${p.done} / ${p.total} ${p.unit}`;
+}
+
+export function applyProgressUpdate(progress, { mode = "add", amount = 0 } = {}) {
+  const p = normalizeTaskProgress(progress);
+  if (!p) return { progress: null, changed: false, invalid: true, reason: "No progress target." };
+  const raw = Number(amount);
+  if (!Number.isFinite(raw) || !Object.is(raw, Math.trunc(raw))) {
+    return { progress: p, changed: false, invalid: true, reason: "Enter a whole number." };
+  }
+  const value = Math.trunc(raw);
+  if (mode === "set") {
+    if (value < 0) return { progress: p, changed: false, invalid: true, reason: "Enter 0 or more." };
+    const nextDone = Math.min(p.total, Math.max(0, value));
+    return { progress: { ...p, done: nextDone }, changed: nextDone !== p.done, invalid: false, reason: "" };
+  }
+  // add
+  if (value < 1) return { progress: p, changed: false, invalid: true, reason: "Enter a positive whole number." };
+  const nextDone = Math.min(p.total, Math.max(0, p.done + value));
+  return { progress: { ...p, done: nextDone }, changed: nextDone !== p.done, invalid: false, reason: "" };
 }
 
 // ---- Actual time tracking (timer-logged) ----------------------------------
