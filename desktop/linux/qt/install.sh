@@ -27,15 +27,14 @@ if sudo test -e "$KEYRING"; then
   [[ "$existing_fingerprint" == "$EXPECTED_FINGERPRINT" ]] || fail "An unrelated or differently signed keyring already exists at $KEYRING; refusing to overwrite it."
 fi
 REPO_URI="$REPO_ROOT/ubuntu-$VERSION_ID"
-EXPECTED_SOURCE="$(printf 'Types: deb\\nURIs: %s\\nSuites: ./\\nArchitectures: amd64\\nSigned-By: %s\\n' "$REPO_URI" "$KEYRING")"
+EXPECTED_SOURCE="$(printf 'Types: deb\nURIs: %s\nSuites: ./\nArchitectures: amd64\nSigned-By: %s\n' "$REPO_URI" "$KEYRING")"
 if sudo test -e "$SOURCE_FILE"; then
   existing_source="$(sudo cat "$SOURCE_FILE")"
   [[ "$existing_source" == "$EXPECTED_SOURCE" ]] || fail "An existing APT source file at $SOURCE_FILE does not match NeuroNet's expected configuration; refusing to overwrite it."
 fi
 gpg --batch --yes --dearmor --output "$tmp/neuronet-archive-keyring.gpg" "$tmp/archive.asc"
 sudo install -D -o root -g root -m 0644 "$tmp/neuronet-archive-keyring.gpg" "$KEYRING"
-REPO_URI="$REPO_ROOT/ubuntu-$VERSION_ID"
-printf 'Types: deb\nURIs: %s\nSuites: ./\nArchitectures: amd64\nSigned-By: %s\n' "$REPO_URI" "$KEYRING" | sudo tee "$SOURCE_FILE" >/dev/null
+printf '%s\n' "$EXPECTED_SOURCE" | sudo tee "$SOURCE_FILE" >/dev/null
 sudo apt-get update
 sudo apt-get install --yes neuronet-desktop
 printf '\nNeuroNet is installed. Future updates use your normal Ubuntu updates:\n  sudo apt update && sudo apt upgrade\n'
