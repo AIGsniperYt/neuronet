@@ -38,24 +38,28 @@ jobs:
           ref: main
           path: dist
           fetch-depth: 1
+          persist-credentials: false
       - name: Checkout workflow scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           path: workflow-src
           fetch-depth: 1
+          persist-credentials: false
       - name: Checkout showcase branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: showcase
           path: showcase
           fetch-depth: 1
+          persist-credentials: false
       - name: Checkout signed APT repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: apt-repo
           path: apt-repo
           fetch-depth: 1
+          persist-credentials: false
       - name: Checkout snapshot
         if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -63,6 +67,7 @@ jobs:
           ref: ${{ inputs.ref }}
           path: snapshot
           fetch-depth: 1
+          persist-credentials: false
       - name: Snapshot commit
         if: github.event_name == 'workflow_dispatch'
         id: snapshot
@@ -83,13 +88,16 @@ jobs:
         run: node workflow-src/scripts/build-showcase.mjs
       - name: Commit showcase branch
         working-directory: showcase
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "No showcase changes"; exit 0; fi
           git commit -m "showcase: update ${{ steps.build.outputs.version || 'gallery' }}"
-          git push origin HEAD:showcase
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" push origin HEAD:showcase
       - name: Assemble site
         run: |
           rm -rf dist/.git dist/.github dist/scripts dist/tests dist/docs dist/desktop dist/todo.md dist/SNAPSHOTS.md dist/node_modules
