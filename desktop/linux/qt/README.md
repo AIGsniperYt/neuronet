@@ -21,6 +21,15 @@ the signed NeuroNet APT repository. The package has been installed and
 exercised on the maintainer's Ubuntu 26.04/Kubuntu system. A clean virtual
 machine install-and-upgrade acceptance test remains outstanding.
 
+When a newer signed APT-backed release is detected, the in-app notice can open
+KDE Discover directly on its Updates page. Discover remains responsible for
+refreshing package metadata, showing the proposed transaction, requesting
+administrator authorisation and applying the update. NeuroNet does not run
+APT commands, download packages itself or bypass package-manager locks. If
+Discover is unavailable, the notice explains how to open its Updates page
+manually. This handoff is implemented but still needs a real Kubuntu desktop
+acceptance test.
+
 It does not yet add a tray icon, global shortcut, workspace/media filesystem
 bridge, independent tool windows or automatic browser-data migration.
 

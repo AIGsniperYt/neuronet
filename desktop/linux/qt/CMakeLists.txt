@@ -29,6 +29,11 @@ add_executable(neuronet-desktop
     nativeAuthBridge.h
 )
 
+if(WIN32)
+    # The Windows app is a GUI program; do not spawn a console window.
+    set_target_properties(neuronet-desktop PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
 target_include_directories(neuronet-desktop PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}"
 )
@@ -44,6 +49,9 @@ target_link_libraries(neuronet-desktop PRIVATE
 install(TARGETS neuronet-desktop
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
+
+# Keep the application icon beside the executable for Windows installations.
+install(FILES packaging/neuronet.png DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 install(FILES "${NEURONET_REPO_ROOT}/index.html"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/neuronet/frontend"
@@ -67,6 +75,7 @@ install(FILES packaging/neuronet.png
 # Kubuntu / Ubuntu DEB package. Runtime library dependencies are discovered
 # from the executable; WebEngine's helper process is an explicit dependency
 # because Qt launches it separately from the main executable.
+if(UNIX AND NOT APPLE)
 set(CPACK_GENERATOR "DEB")
 set(CPACK_PACKAGE_NAME "neuronet-desktop")
 set(CPACK_PACKAGE_VENDOR "AIGsniperYt")
@@ -84,3 +93,4 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6webenginecore6-bin")
 set(CPACK_DEBIAN_PACKAGE_CONTROL_STRICT_PERMISSION TRUE)
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
+endif()

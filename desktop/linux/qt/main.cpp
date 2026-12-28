@@ -56,6 +56,12 @@ QIcon resolveApplicationIcon() {
         return QIcon(installedIcon);
     }
 
+    const QString executableIcon = QDir(QCoreApplication::applicationDirPath())
+        .filePath(QStringLiteral("neuronet.png"));
+    if (QFileInfo(executableIcon).isFile()) {
+        return QIcon(executableIcon);
+    }
+
     // Developer builds use the exact same PNG directly from the checkout.
     const QString sourceIcon = QString::fromUtf8(NEURONET_SOURCE_ICON_PATH);
     if (QFileInfo(sourceIcon).isFile()) {
@@ -75,14 +81,23 @@ QString resolveFrontendRoot(const QCommandLineParser &parser) {
         return canonicalFrontendRoot(environmentRoot);
     }
 
+    const QString installedRoot = QDir(QCoreApplication::applicationDirPath())
+        .absoluteFilePath(QStringLiteral("../share/neuronet/frontend"));
+#ifdef Q_OS_WIN
+    // Packaged Windows builds must use the frontend shipped with the installer,
+    // even when the original build checkout happens to remain on the machine.
+    const QString installed = canonicalFrontendRoot(installedRoot);
+    if (!installed.isEmpty()) {
+        return installed;
+    }
+#endif
+
     const QString sourceRoot = QString::fromUtf8(NEURONET_SOURCE_FRONTEND_DIR);
     const QString source = canonicalFrontendRoot(sourceRoot);
     if (!source.isEmpty()) {
         return source;
     }
 
-    const QString installedRoot = QDir(QCoreApplication::applicationDirPath())
-        .absoluteFilePath(QStringLiteral("../share/neuronet/frontend"));
     return canonicalFrontendRoot(installedRoot);
 }
 
@@ -234,9 +249,22 @@ private:
         const QString candidatePath =
             QDir(root_).filePath(relativePath.mid(1));
         const QString canonicalPath = QFileInfo(candidatePath).canonicalFilePath();
-        const QString rootPrefix = root_ + QDir::separator();
+        // Windows paths are case-insensitive and Qt may return native
+        // separators from canonicalPath(). Normalize both before enforcing
+        // the root boundary, otherwise a valid installed asset can be 404'd.
+        QString normalizedRoot = QDir::fromNativeSeparators(root_);
+        if (!normalizedRoot.endsWith('/')) {
+            normalizedRoot += '/';
+        }
+        const QString normalizedCandidate =
+            QDir::fromNativeSeparators(canonicalPath);
+#ifdef Q_OS_WIN
+        constexpr Qt::CaseSensitivity pathCase = Qt::CaseInsensitive;
+#else
+        constexpr Qt::CaseSensitivity pathCase = Qt::CaseSensitive;
+#endif
         if (canonicalPath.isEmpty() ||
-            !canonicalPath.startsWith(rootPrefix) ||
+            !normalizedCandidate.startsWith(normalizedRoot, pathCase) ||
             !QFileInfo(canonicalPath).isFile()) {
             respond(socket, 404, "Not Found", "text/plain; charset=utf-8",
                     "The requested NeuroNet asset was not found.", headRequest);
@@ -411,9 +439,16 @@ private:
         nativeMarker.setInjectionPoint(QWebEngineScript::DocumentCreation);
         nativeMarker.setWorldId(QWebEngineScript::MainWorld);
         nativeMarker.setRunsOnSubFrames(false);
-        nativeMarker.setSourceCode(QStringLiteral(
+        QString markerSource = QStringLiteral(
             "window.__NEURONET_NATIVE_HOST__ = true;"
-        ));
+            "window.__NEURONET_DESKTOP_VERSION__ = \"%1\";"
+        ).arg(QStringLiteral(NEURONET_VERSION));
+#ifdef Q_OS_LINUX
+        markerSource += QStringLiteral("window.__NEURONET_LINUX_APT__ = true;");
+#elif defined(Q_OS_WIN)
+        markerSource += QStringLiteral("window.__NEURONET_WINDOWS__ = true;");
+#endif
+        nativeMarker.setSourceCode(markerSource);
         page->scripts().insert(nativeMarker);
 
         QWebEngineScript bridgeLoader;
@@ -492,7 +527,7 @@ int main(int argc, char *argv[]) {
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("Native Linux desktop host for the NeuroNet web application.")
+        QStringLiteral("Native desktop host for the NeuroNet web application.")
     );
     parser.addHelpOption();
     parser.addOption(QCommandLineOption(

@@ -6,6 +6,8 @@ on:
     tags: ["v*"]
     paths:
       - "desktop/linux/qt/**"
+      - "desktop/update/**"
+      - "tests/desktop-update-manifest.test.mjs"
       - ".github/workflows/qt-linux-package.yml"
       - "index.html"
       - "src/**"
@@ -14,6 +16,8 @@ on:
     branches: [main, feature/qt-desktop-host]
     paths:
       - "desktop/linux/qt/**"
+      - "desktop/update/**"
+      - "tests/desktop-update-manifest.test.mjs"
       - ".github/workflows/qt-linux-package.yml"
       - "index.html"
       - "src/**"
@@ -47,6 +51,8 @@ jobs:
             echo "Release tags must point to a commit already reachable from main." >&2
             exit 1
           fi
+      - name: Validate desktop update feed and version handling
+        run: node --test tests/desktop-update-manifest.test.mjs
       - name: Check installer syntax
         run: bash -n desktop/linux/qt/install.sh
       - name: Install Qt build dependencies
@@ -252,6 +258,11 @@ jobs:
           cp dist/neuronet-ubuntu-26.04-amd64.deb apt-repo/apt/ubuntu-26.04/
           sed "s/__NEURONET_APT_SIGNING_FINGERPRINT__/$SIGNING_FINGERPRINT/g" source/desktop/linux/qt/install.sh > apt-repo/apt/install.sh
           chmod 0644 apt-repo/apt/install.sh
+          # Publish only the platform artifacts actually built and validated by this release.
+          published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p apt-repo/apt/update
+          node desktop/update/generateManifest.mjs "$GITHUB_REF_NAME" "$published_at" apt-repo/apt/update/stable.json
+          node --input-type=module -e 'import fs from "node:fs"; import { validateDesktopUpdateManifest } from "./src/updateManifest.mjs"; const result = validateDesktopUpdateManifest(JSON.parse(fs.readFileSync("apt-repo/apt/update/stable.json", "utf8"))); if (!result.valid) throw new Error(result.errors.join("\\n"));'
           cat > apt-repo/apt/index.html <<'HTML'
           <!doctype html>
           <html lang="en">

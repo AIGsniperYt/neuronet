@@ -18,6 +18,7 @@ public:
     explicit NativeAuthBridge(QObject *parent = nullptr);
 
     Q_INVOKABLE void startGoogleLogin();
+    Q_INVOKABLE bool openSystemUpdates();
 
 signals:
     void loginSucceeded(const QString &neuronetToken);

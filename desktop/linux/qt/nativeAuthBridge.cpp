@@ -8,6 +8,8 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRandomGenerator>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QRegularExpression>
 #include <QTcpSocket>
 #include <QUrl>
@@ -83,6 +85,21 @@ QByteArray NativeAuthBridge::randomBase64Url(int byteCount) {
 
     return bytes.toBase64(QByteArray::Base64UrlEncoding |
                           QByteArray::OmitTrailingEquals);
+}
+
+bool NativeAuthBridge::openSystemUpdates() {
+#ifdef Q_OS_LINUX
+    // KDE Discover owns APT transactions, authentication and package locks.
+    const QString discover = QStandardPaths::findExecutable(
+        QStringLiteral("plasma-discover")
+    );
+    if (discover.isEmpty()) return false;
+    return QProcess::startDetached(
+        discover, {QStringLiteral("--mode"), QStringLiteral("update")}
+    );
+#else
+    return false;
+#endif
 }
 
 void NativeAuthBridge::startGoogleLogin() {
