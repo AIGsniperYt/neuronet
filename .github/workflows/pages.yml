@@ -1,5 +1,4 @@
-name: Deploy NeuroNet showcase
-
+name: Deploy NeuroNet showcase and Linux APT repository
 on:
   push:
     branches: [main]
@@ -21,59 +20,60 @@ on:
         description: "Short description for the gallery card"
         required: false
         default: ""
-
 permissions:
-  contents: write
-  pages: write
-  id-token: write
-
+  contents: read
+  actions: read
 concurrency:
   group: pages
   cancel-in-progress: false
-
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build-site:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout latest app
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           path: dist
           fetch-depth: 1
-
+          persist-credentials: false
       - name: Checkout workflow scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           path: workflow-src
           fetch-depth: 1
-
+          persist-credentials: false
       - name: Checkout showcase branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: showcase
           path: showcase
           fetch-depth: 1
-
+          persist-credentials: false
+      - name: Checkout signed APT repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: apt-repo
+          path: apt-repo
+          fetch-depth: 1
+          persist-credentials: false
       - name: Checkout snapshot
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.ref }}
           path: snapshot
           fetch-depth: 1
-
+          persist-credentials: false
       - name: Snapshot commit
         if: github.event_name == 'workflow_dispatch'
         id: snapshot
         run: |
           echo "sha=$(git -C snapshot rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "date=$(git -C snapshot log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
-
       - name: Build showcase
         id: build
         env:
@@ -86,32 +86,59 @@ jobs:
           COMMIT: ${{ steps.snapshot.outputs.sha || github.sha }}
           COMMITTED_AT: ${{ steps.snapshot.outputs.date }}
         run: node workflow-src/scripts/build-showcase.mjs
-
       - name: Commit showcase branch
         working-directory: showcase
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if git diff --cached --quiet; then
-            echo "No showcase changes"
-            exit 0
-          fi
+          if git diff --cached --quiet; then echo "No showcase changes"; exit 0; fi
           git commit -m "showcase: update ${{ steps.build.outputs.version || 'gallery' }}"
-          git push origin HEAD:showcase
-
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" push origin HEAD:showcase
       - name: Assemble site
         run: |
           rm -rf dist/.git dist/.github dist/scripts dist/tests dist/docs dist/desktop dist/todo.md dist/SNAPSHOTS.md dist/node_modules
-          rm -rf showcase/.git
+          rm -rf showcase/.git apt-repo/.git
           cp -R showcase dist/showcase
+          mkdir -p dist/apt
+          if [ -f apt-repo/apt/ubuntu-24.04/InRelease ] && [ -f apt-repo/apt/ubuntu-26.04/InRelease ]; then
+            cp -R apt-repo/apt/. dist/apt/
+          else
+            printf '%s\n' 'NeuroNet Linux packages are not published yet.' > dist/apt/index.html
+          fi
           touch dist/.nojekyll
+      - name: Upload assembled site
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pages-site
+          path: dist
+          include-hidden-files: true
+          retention-days: 1
 
-      - name: Upload site
-        uses: actions/upload-pages-artifact@v3
+  deploy:
+    needs: build-site
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download assembled site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pages-site
+          path: dist
+      - name: Upload site for GitHub Pages
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
-
       - name: Deploy to Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

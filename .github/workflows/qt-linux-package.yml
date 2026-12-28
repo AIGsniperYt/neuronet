@@ -1,9 +1,9 @@
 name: Qt Linux desktop package
-
 on:
   workflow_dispatch:
   push:
     branches: [main, feature/qt-desktop-host, feat/linux-desktop-installer]
+    tags: ["v*"]
     paths:
       - "desktop/linux/qt/**"
       - ".github/workflows/qt-linux-package.yml"
@@ -34,26 +34,39 @@ jobs:
             runner: ubuntu-26.04
     runs-on: ${{ matrix.runner }}
     steps:
-      - name: Check out NeuroNet
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        name: Check out NeuroNet
+        with:
+          persist-credentials: false
+      - name: Verify release tag belongs to main history
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --unshallow origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "Release tags must point to a commit already reachable from main." >&2
+            exit 1
+          fi
+      - name: Check installer syntax
+        run: bash -n desktop/linux/qt/install.sh
       - name: Install Qt build dependencies
         run: |
-          # GitHub's Ubuntu 26.04 image may include a Microsoft feed that can
-          # return 403. This package uses only Ubuntu repositories; disable that
-          # unrelated preconfigured source on the disposable runner.
-          while IFS= read -r source; do
-            sudo rm -f "$source"
-          done < <(grep -Rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
+          while IFS= read -r source; do sudo rm -f "$source"; done < <(grep -Rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
-
+          sudo apt-get install --yes --no-install-recommends build-essential cmake pkg-config dpkg-dev apt-utils gnupg qt6-base-dev qt6-webengine-dev qt6-webchannel-dev
+      - name: Verify release tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#v}"
+          package_version="$(sed -nE 's/^project\(neuronet_desktop_qt VERSION ([^ ]+).*/\1/p' desktop/linux/qt/CMakeLists.txt)"
+          test -n "$package_version"
+          test "$tag_version" = "$package_version"
       - name: Configure
         run: cmake -S desktop/linux/qt -B build/linux-qt -DCMAKE_BUILD_TYPE=Release -DNEURONET_REPO_ROOT="$GITHUB_WORKSPACE"
-
       - name: Build native desktop host
         run: cmake --build build/linux-qt --parallel 2
-
       - name: Package and validate Debian installer
         env:
           UBUNTU_VERSION: ${{ matrix.ubuntu }}
@@ -63,38 +76,242 @@ jobs:
           cpack --config build/linux-qt/CPackConfig.cmake -B dist --verbose
           package="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
           test -n "$package"
+          package="$(realpath "$package")"
           dpkg-deb --info "$package"
           depends="$(dpkg-deb --field "$package" Depends)"
-          printf 'Package dependencies for Ubuntu %s:\\n%s\\n' "$UBUNTU_VERSION" "$depends"
           grep -q 'libqt6webenginecore6-bin' <<< "$depends"
-          if [ "$UBUNTU_VERSION" = "24.04" ]; then
-            grep -q 'libqt6gui6t64' <<< "$depends"
-          elif [ "$UBUNTU_VERSION" = "26.04" ]; then
-            grep -q 'libqt6gui6' <<< "$depends"
-            ! grep -q 'libqt6gui6t64' <<< "$depends"
-          fi
-
-          # Capture the full listing before grepping. Piping dpkg-deb directly
-          # into grep -q makes grep close early and dpkg-deb fail with SIGPIPE.
+          if [ "$UBUNTU_VERSION" = "24.04" ]; then grep -q 'libqt6gui6t64' <<< "$depends"; fi
+          if [ "$UBUNTU_VERSION" = "26.04" ]; then grep -q 'libqt6gui6' <<< "$depends"; ! grep -q 'libqt6gui6t64' <<< "$depends"; fi
           contents="$(dpkg-deb --contents "$package")"
           grep -q '/usr/bin/neuronet-desktop' <<< "$contents"
           grep -q '/usr/share/applications/neuronet.desktop' <<< "$contents"
           grep -q '/usr/share/neuronet/frontend/index.html' <<< "$contents"
           grep -q '/usr/share/icons/hicolor/512x512/apps/neuronet.png' <<< "$contents"
-
-          # Verify both desktop integration paths reference the same packaged PNG.
           extracted="$RUNNER_TEMP/neuronet-package"
           mkdir -p "$extracted"
           dpkg-deb --extract "$package" "$extracted"
           grep -qx 'Icon=neuronet' "$extracted/usr/share/applications/neuronet.desktop"
-          cmp --silent \
-            desktop/linux/qt/packaging/neuronet.png \
-            "$extracted/usr/share/icons/hicolor/512x512/apps/neuronet.png"
+          cmp --silent desktop/linux/qt/packaging/neuronet.png "$extracted/usr/share/icons/hicolor/512x512/apps/neuronet.png"
+          control="$RUNNER_TEMP/neuronet-control"
+          mkdir -p "$control"
+          dpkg-deb --control "$package" "$control"
+          test ! -e "$control/postrm"
+          test ! -e "$control/prerm"
+          test ! -e "$control/postinst"
+          test ! -e "$control/preinst"
 
-      - name: Upload installable package for testing
-        uses: actions/upload-artifact@v4
+          # Exercise a real dpkg upgrade and prove Qt's per-user profile survives.
+          old_root="$RUNNER_TEMP/neuronet-old-package"
+          old_package="$RUNNER_TEMP/neuronet-desktop_0.0.1_amd64.deb"
+          mkdir -p "$old_root"
+          dpkg-deb --raw-extract "$package" "$old_root"
+          sed -i 's/^Version: .*/Version: 0.0.1/' "$old_root/DEBIAN/control"
+          dpkg-deb --build "$old_root" "$old_package"
+          sudo apt-get install --yes "$old_package"
+
+          cat > "$RUNNER_TEMP/profile-path.cpp" <<'EOF'
+          #include <QCoreApplication>
+          #include <QStandardPaths>
+          #include <iostream>
+          int main(int argc, char **argv) {
+              QCoreApplication app(argc, argv);
+              QCoreApplication::setOrganizationName(QStringLiteral("AIGsniper"));
+              QCoreApplication::setApplicationName(QStringLiteral("NeuroNet"));
+              std::cout << QStandardPaths::writableLocation(
+                  QStandardPaths::AppLocalDataLocation
+              ).toStdString();
+          }
+          EOF
+          g++ -fPIC "$RUNNER_TEMP/profile-path.cpp" -o "$RUNNER_TEMP/profile-path" $(pkg-config --cflags --libs Qt6Core)
+          profile_root="$("$RUNNER_TEMP/profile-path")"
+          mkdir -p "$profile_root/web-profile"
+          printf 'preserve-this-profile\n' > "$profile_root/web-profile/upgrade-sentinel"
+          sudo apt-get install --yes "$package"
+          grep -qx 'preserve-this-profile' "$profile_root/web-profile/upgrade-sentinel"
+
+          cp "$package" "dist/neuronet-ubuntu-$UBUNTU_VERSION-amd64.deb"
+      - name: Upload installable package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: neuronet-linux-ubuntu-${{ matrix.ubuntu }}-amd64-deb
-          path: dist/*.deb
+          path: dist/neuronet-ubuntu-${{ matrix.ubuntu }}-amd64.deb
           if-no-files-found: error
           retention-days: 14
+
+  verify-apt-repository:
+    needs: build-deb
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dpkg-dev apt-utils gnupg
+      - name: Download both packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: neuronet-linux-ubuntu-*-amd64-deb
+          path: dist
+          merge-multiple: true
+      - name: Build and verify both signed APT indexes
+        run: |
+          set -euo pipefail
+          tmp="$RUNNER_TEMP/apt-repo-test"
+          mkdir -p "$tmp/repo" "$tmp/gnupg"
+          chmod 700 "$tmp/gnupg"
+          export GNUPGHOME="$tmp/gnupg"
+          cat > "$tmp/key.conf" <<'EOF'
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 3072
+          Name-Real: NeuroNet CI Repository Test
+          Expire-Date: 0
+          %commit
+          EOF
+          gpg --batch --generate-key "$tmp/key.conf"
+          fingerprint="$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          gpg --batch --export "$fingerprint" > "$tmp/archive-keyring.gpg"
+          for ubuntu in 24.04 26.04; do
+            repo="$tmp/repo/ubuntu-$ubuntu"
+            lists="$tmp/lists-$ubuntu"
+            mkdir -p "$repo" "$lists/partial"
+            cp "dist/neuronet-ubuntu-$ubuntu-amd64.deb" "$repo/"
+            (cd "$repo" && dpkg-scanpackages --multiversion . /dev/null > Packages && gzip --best --keep Packages && apt-ftparchive release . > Release && gpg --batch --yes --local-user "$fingerprint" --clearsign --output InRelease Release)
+          cat > "$tmp/neuronet-$ubuntu.sources" <<EOF
+          Types: deb
+          URIs: file:$repo
+          Suites: ./
+          Architectures: amd64
+          Signed-By: $tmp/archive-keyring.gpg
+          EOF
+          apt-get update -o Dir::Etc::sourcelist="$tmp/neuronet-$ubuntu.sources" -o Dir::Etc::sourceparts="-" -o Dir::State::lists="$lists" -o APT::Get::List-Cleanup=0
+            grep -q "^Package: neuronet-desktop$" "$repo/Packages"
+          done
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-deb, verify-apt-repository]
+    concurrency:
+      group: neuronet-apt-release
+      cancel-in-progress: false
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          path: source
+          persist-credentials: false
+      - name: Check out APT repository branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: apt-repo
+          path: apt-repo
+          persist-credentials: false
+      - name: Download validated Ubuntu packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: neuronet-linux-ubuntu-*-amd64-deb
+          path: dist
+          merge-multiple: true
+      - name: Validate release signing configuration
+        env:
+          SIGNING_KEY: ${{ secrets.NEURONET_APT_SIGNING_KEY }}
+          SIGNING_FINGERPRINT: ${{ vars.NEURONET_APT_SIGNING_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEY" || { echo "Missing Actions secret NEURONET_APT_SIGNING_KEY." >&2; exit 1; }
+          test -n "$SIGNING_FINGERPRINT" || { echo "Missing Actions variable NEURONET_APT_SIGNING_FINGERPRINT." >&2; exit 1; }
+          [[ "$SIGNING_FINGERPRINT" =~ ^[A-F0-9]{40}$ ]]
+          test -f dist/neuronet-ubuntu-24.04-amd64.deb
+          test -f dist/neuronet-ubuntu-26.04-amd64.deb
+      - name: Build and sign the APT repository
+        env:
+          SIGNING_KEY: ${{ secrets.NEURONET_APT_SIGNING_KEY }}
+          SIGNING_FINGERPRINT: ${{ vars.NEURONET_APT_SIGNING_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dpkg-dev apt-utils gnupg
+          export GNUPGHOME="$RUNNER_TEMP/neuronet-gnupg"
+          install -d -m 700 "$GNUPGHOME"
+          printf '%s' "$SIGNING_KEY" | gpg --batch --import
+          imported="$(gpg --batch --with-colons --fingerprint "$SIGNING_FINGERPRINT" | awk -F: '$1 == "fpr" { print $10; exit }')"
+          test "$imported" = "$SIGNING_FINGERPRINT"
+          # This branch is a generated deployment snapshot, not source history.
+          git -C apt-repo checkout --orphan apt-release-snapshot
+          git -C apt-repo rm -rf . || true
+          git -C apt-repo clean -fdx
+          mkdir -p apt-repo/apt
+          rm -rf apt-repo/apt/ubuntu-24.04 apt-repo/apt/ubuntu-26.04
+          mkdir -p apt-repo/apt/ubuntu-24.04 apt-repo/apt/ubuntu-26.04
+          cp dist/neuronet-ubuntu-24.04-amd64.deb apt-repo/apt/ubuntu-24.04/
+          cp dist/neuronet-ubuntu-26.04-amd64.deb apt-repo/apt/ubuntu-26.04/
+          sed "s/__NEURONET_APT_SIGNING_FINGERPRINT__/$SIGNING_FINGERPRINT/g" source/desktop/linux/qt/install.sh > apt-repo/apt/install.sh
+          chmod 0644 apt-repo/apt/install.sh
+          cat > apt-repo/apt/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>NeuroNet for Linux</title>
+            <style>
+              :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #061c2b; color: #e8f0f2; }
+              body { max-width: 680px; margin: 12vh auto; padding: 0 24px; line-height: 1.6; }
+              h1 { font-size: 2rem; font-weight: 650; }
+              a { color: #9bd4c3; }
+              code { background: #102d3d; padding: 3px 6px; border-radius: 4px; }
+              .install { display: inline-block; margin: 12px 0; padding: 10px 14px; border: 1px solid #527c7b; border-radius: 6px; text-decoration: none; }
+            </style>
+          </head>
+          <body>
+            <h1>NeuroNet for Linux</h1>
+            <p>Native Qt desktop app for Ubuntu and Kubuntu 24.04 and 26.04 (64-bit).</p>
+            <p><a class="install" href="./install.sh" download="neuronet-install.sh">Download the installer</a></p>
+            <p>Inspect the downloaded script, then run it as your normal user with <code>bash neuronet-install.sh</code>. It verifies the repository signing key and installs NeuroNet through APT.</p>
+            <h2>Keep NeuroNet up to date</h2>
+            <p>Use your normal system updates: <code>sudo apt update</code> followed by <code>sudo apt upgrade</code>. KDE Discover can also show package updates.</p>
+            <p>Your local Qt browser profile is kept outside the installed application files during upgrades.</p>
+          </body>
+          </html>
+          HTML
+          gpg --batch --export "$SIGNING_FINGERPRINT" > apt-repo/apt/neuronet-archive-keyring.gpg
+          gpg --batch --armor --export "$SIGNING_FINGERPRINT" > apt-repo/apt/neuronet-archive-keyring.asc
+          for ubuntu in 24.04 26.04; do
+            repo="apt-repo/apt/ubuntu-$ubuntu"
+            (cd "$repo" && dpkg-scanpackages --multiversion . /dev/null > Packages && gzip --best --keep Packages && apt-ftparchive release . > Release && gpg --batch --yes --local-user "$SIGNING_FINGERPRINT" --digest-algo SHA256 --clearsign --output InRelease Release && gpg --batch --yes --local-user "$SIGNING_FINGERPRINT" --armor --detach-sign --output Release.gpg Release)
+          done
+          # Remove the imported private key before the write-capable publication step.
+          gpg --batch --yes --delete-secret-keys "$SIGNING_FINGERPRINT"
+          rm -rf "$GNUPGHOME"
+      - name: Publish APT repository snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git -C apt-repo config user.name "github-actions[bot]"
+          git -C apt-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C apt-repo add apt
+          git -C apt-repo commit -m "release: publish $GITHUB_REF_NAME APT repository"
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" -C apt-repo push --force origin HEAD:apt-repo
+      - name: Deploy APT repository to GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: AIGsniperYt/neuronet
+        run: |
+          set -euo pipefail
+          gh workflow run pages.yml --ref main --field ref=main
+          run_id="$(gh run list --workflow pages.yml --branch main --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+          test -n "$run_id"
+          gh run watch "$run_id" --exit-status
+      - name: Publish GitHub Release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: AIGsniperYt/neuronet
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/neuronet-ubuntu-24.04-amd64.deb dist/neuronet-ubuntu-26.04-amd64.deb --verify-tag --generate-notes --title "NeuroNet $GITHUB_REF_NAME"

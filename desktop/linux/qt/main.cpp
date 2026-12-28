@@ -482,7 +482,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("AIGsniper"));
     QCoreApplication::setApplicationName(QStringLiteral("NeuroNet"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.3"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(NEURONET_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("neuronet"));
 
     const QIcon applicationIcon = resolveApplicationIcon();
