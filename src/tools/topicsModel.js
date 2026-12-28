@@ -387,6 +387,43 @@ export function latestRevisionRecordedAt(topic) {
   return Number(latestRevision(topic)?.recordedAt) || 0;
 }
 
+const MAINTENANCE_EVIDENCE_KINDS = ["task", "exam", "memory"];
+
+export function summarizeTopicEvidence(topic = {}) {
+  const revisions = normalizeRevisions(topic?.revisions);
+  const summary = {
+    total: revisions.length,
+    manual: 0,
+    task: 0,
+    exam: 0,
+    memory: 0,
+    memoryCards: 0,
+    missing: []
+  };
+
+  for (const revision of revisions) {
+    const origin = revision?.origin && typeof revision.origin === "object" ? revision.origin : null;
+    if (!origin || !MAINTENANCE_KINDS.has(origin.kind)) {
+      summary.manual += 1;
+      continue;
+    }
+    if (origin.kind === "task") summary.task += 1;
+    else if (origin.kind === "exam") summary.exam += 1;
+    else if (origin.kind === "memory") {
+      summary.memory += 1;
+      const cards = Number(origin?.evidence?.cards);
+      if (Number.isFinite(cards) && cards > 0) {
+        summary.memoryCards += Math.min(MAX_MAINTENANCE_COUNT, Math.round(cards));
+      }
+    } else {
+      summary.manual += 1;
+    }
+  }
+
+  summary.missing = MAINTENANCE_EVIDENCE_KINDS.filter((kind) => summary[kind] === 0);
+  return summary;
+}
+
 /** Revision history newest/most-recent first (by date, then recordedAt). */
 export function topicRevisionHistory(topic) {
   return normalizeRevisions(topic?.revisions)

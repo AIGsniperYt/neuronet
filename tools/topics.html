@@ -357,6 +357,26 @@
       font-size: var(--text-xs, 0.74rem);
     }
 
+    .topic-evidence-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 10px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.07);
+      border-radius: 8px;
+      background: rgba(var(--overlay-rgb), 0.025);
+    }
+    .topic-evidence-line {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .topic-evidence-missing {
+      color: var(--text-muted);
+    }
+
     .topic-history-empty {
       margin: 0;
       color: var(--text-muted);

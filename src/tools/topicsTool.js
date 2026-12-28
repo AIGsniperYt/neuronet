@@ -9,6 +9,7 @@ import {
   recordTopicRevision,
   removeTopicMaintenanceActivity,
   revisionCount,
+  summarizeTopicEvidence,
   toDateKey,
   topicRevisionHistory,
   topicSubjectLabel,
@@ -160,6 +161,37 @@ export async function initTopicsTool(deps, context = {}) {
     return "";
   }
 
+  function pluralize(count, singular, plural = `${singular}s`) {
+    return `${count} ${count === 1 ? singular : plural}`;
+  }
+
+  function evidenceSummaryMarkup(topic) {
+    const summary = summarizeTopicEvidence(topic);
+    const loggedParts = [];
+    if (summary.manual > 0) loggedParts.push(pluralize(summary.manual, "manual entry", "manual entries"));
+    if (summary.task > 0) loggedParts.push(pluralize(summary.task, "task"));
+    if (summary.exam > 0) loggedParts.push(pluralize(summary.exam, "exam entry", "exam entries"));
+    if (summary.memory > 0) {
+      const sessionLabel = pluralize(summary.memory, "Memory session", "Memory sessions");
+      loggedParts.push(summary.memoryCards > 0 ? `${sessionLabel} (${pluralize(summary.memoryCards, "card")})` : sessionLabel);
+    }
+
+    const kindLabel = (kind) => ({ task: "Task", exam: "Exam", memory: "Memory" }[kind] || kind);
+    const missingParts = (summary.missing || []).map(kindLabel);
+
+    const loggedLine = summary.total === 0
+      ? "No activity logged here yet."
+      : `Logged here: ${loggedParts.join(" · ")}.`;
+    const missingLine = summary.total > 0 && missingParts.length > 0
+      ? `Not logged here yet: ${missingParts.join(", ")}.`
+      : "";
+
+    return `<div class="topic-evidence-summary" aria-label="Logged activity summary">
+      <p class="topic-evidence-line">${esc(loggedLine)}</p>
+      ${missingLine ? `<p class="topic-evidence-line topic-evidence-missing">${esc(missingLine)}</p>` : ""}
+    </div>`;
+  }
+
   function revisionHistoryMarkup(topic) {
     const history = topicRevisionHistory(topic);
     if (!history.length) {
@@ -221,8 +253,9 @@ export async function initTopicsTool(deps, context = {}) {
       <div class="topic-history">
         <div class="topic-history-head">
           <span class="topics-field-label">History</span>
-          <span class="topic-history-note">Manual and auto-logged activity are recorded here. They do not measure mastery or prove recall.</span>
+          <span class="topic-history-note">Manual and auto-logged activity are recorded here. The summary counts only entries recorded in this Topic. It does not measure mastery or prove recall.</span>
         </div>
+        ${evidenceSummaryMarkup(topic)}
         ${revisionHistoryMarkup(topic)}
       </div>
     </form>`;

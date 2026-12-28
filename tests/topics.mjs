@@ -23,6 +23,7 @@ import {
   resolveLinkedTopics,
   revisionCount,
   sortTopics,
+  summarizeTopicEvidence,
   toDateKey,
   topicHasMaintenanceActivity,
   topicRevisionHistory,
@@ -432,6 +433,54 @@ export async function run() {
   const removedOne = removeTopicMaintenanceActivity(multi, "task:t1:1", { now: t2 });
   eq("remove one activity count", removedOne.removed, 1);
   eq("remove one keeps others", removedOne.topic.revisions.map((r) => r.id), ["m1", "a2"]);
+
+  // ---- summarizeTopicEvidence (Slice 3)
+  eq("empty topic evidence summary", summarizeTopicEvidence({ revisions: [] }), {
+    total: 0, manual: 0, task: 0, exam: 0, memory: 0, memoryCards: 0, missing: ["task", "exam", "memory"]
+  });
+  eq("manual-only evidence summary", summarizeTopicEvidence({ revisions: [{ id: "m1", dateKey: "2026-11-01", recordedAt: t0 }, { id: "m2", dateKey: "2026-11-02", recordedAt: t1 }] }), {
+    total: 2, manual: 2, task: 0, exam: 0, memory: 0, memoryCards: 0, missing: ["task", "exam", "memory"]
+  });
+
+  const mixedTopic = {
+    id: "mix",
+    title: "Mixed",
+    revisions: [
+      { id: "m1", dateKey: "2026-11-01", recordedAt: t0 },
+      { id: "m2", dateKey: "2026-11-02", recordedAt: t1 },
+      { id: "t1", dateKey: "2026-11-03", recordedAt: t2, origin: { kind: "task", activityId: "task:1:1", occurredAt: t2, label: "Task", evidence: { taskId: "1" } } },
+      { id: "e1", dateKey: "2026-11-04", recordedAt: t2, origin: { kind: "exam", activityId: "examAttempt:a1", occurredAt: t2, label: "Q1", evidence: { attemptId: "a1", questionId: "q1", marked: true, awardedMarks: 4, availableMarks: 6 } } },
+      { id: "e2", dateKey: "2026-11-05", recordedAt: t2, origin: { kind: "exam", activityId: "examSession:ct1", occurredAt: t2, label: "Custom test · Practice", evidence: { sessionId: "ct1", sessionType: "practice", attempts: 2, marked: 1, unmarked: 1, awardedMarks: 4, availableMarks: 6 } } },
+      { id: "mem1", dateKey: "2026-11-06", recordedAt: t2, origin: { kind: "memory", activityId: "memorySession:s1", occurredAt: t2, label: "Memory session", evidence: { sessionId: "s1", cards: 4, grades: { easy: 2, kinda: 1, didnt_know: 1 } } } },
+      { id: "mem2", dateKey: "2026-11-07", recordedAt: t2, origin: { kind: "memory", activityId: "memorySession:s2", occurredAt: t2, label: "Memory session", evidence: { sessionId: "s2", cards: 3, grades: { easy: 3, kinda: 0, didnt_know: 0 } } } }
+    ]
+  };
+  const mixedSummary = summarizeTopicEvidence(mixedTopic);
+  eq("mixed evidence summary total", mixedSummary.total, 7);
+  eq("mixed evidence summary manual", mixedSummary.manual, 2);
+  eq("mixed evidence summary task", mixedSummary.task, 1);
+  eq("mixed evidence summary exam includes standalone + custom test", mixedSummary.exam, 2);
+  eq("mixed evidence summary memory count", mixedSummary.memory, 2);
+  eq("mixed evidence summary memory cards sum", mixedSummary.memoryCards, 7);
+  eq("mixed evidence summary missing empty when all present", mixedSummary.missing, []);
+  eq("summarizeTopicEvidence does not mutate input", mixedTopic.revisions.length, 7);
+
+  const partial = summarizeTopicEvidence({ revisions: [
+    { id: "m1", dateKey: "2026-11-01", recordedAt: t0 },
+    { id: "e1", dateKey: "2026-11-04", recordedAt: t2, origin: { kind: "exam", activityId: "examAttempt:a1", occurredAt: t2, label: "Q1", evidence: { attemptId: "a1", questionId: "q1", marked: false, awardedMarks: null, availableMarks: 6 } } }
+  ] });
+  eq("partial coverage missing fixed order", partial.missing, ["task", "memory"]);
+
+  const legacyLike = summarizeTopicEvidence({ revisions: [
+    { id: "l1", dateKey: "2026-11-01", recordedAt: t0, source: "manual" },
+    { id: "l2", dateKey: "2026-11-02", recordedAt: t1, origin: { kind: "weird", activityId: "x", occurredAt: t1 } },
+    { id: "t0", dateKey: "2026-11-03", recordedAt: t2, origin: { kind: "task", activityId: "task:old:1", occurredAt: t2, label: "Old task" } },
+    { id: "e0", dateKey: "2026-11-04", recordedAt: t2, origin: { kind: "exam", activityId: "examAttempt:old", occurredAt: t2, label: "Old exam", evidence: { attemptId: "old", questionId: "q", marked: true, awardedMarks: 1, availableMarks: 2 } } },
+    { id: "badmem", dateKey: "2026-11-05", recordedAt: t2, origin: { kind: "memory", activityId: "memorySession:bad", occurredAt: t2 } }
+  ] });
+  eq("legacy/unknown/malformed-memory origins counted safely", { total: legacyLike.total, manual: legacyLike.manual, task: legacyLike.task, exam: legacyLike.exam, memory: legacyLike.memory, missing: legacyLike.missing }, {
+    total: 5, manual: 3, task: 1, exam: 1, memory: 0, missing: ["memory"]
+  });
 
   // ---- Slice 2 origins
   const memOrigin = normalizeRevisionOrigin({ kind: "memory", activityId: "memorySession:s1", label: "Memory session", occurredAt: t0, evidence: { sessionId: "s1", cards: 4, grades: { easy: 2, kinda: 1, didnt_know: 1 } } });
