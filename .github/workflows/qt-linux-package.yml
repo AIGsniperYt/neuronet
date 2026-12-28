@@ -38,6 +38,15 @@ jobs:
         name: Check out NeuroNet
         with:
           persist-credentials: false
+      - name: Verify release tag belongs to main history
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "Release tags must point to a commit already reachable from main." >&2
+            exit 1
+          fi
       - name: Check installer syntax
         run: bash -n desktop/linux/qt/install.sh
       - name: Install Qt build dependencies
