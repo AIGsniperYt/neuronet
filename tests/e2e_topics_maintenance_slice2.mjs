@@ -55,6 +55,57 @@ async function waitForText(page, selector, text, timeout = 10000) {
   }
   return false;
 }
+async function clearToasts(page) {
+  await page.evaluate(() => {
+    const root = document.querySelector('#nnToastRoot');
+    if (root) root.querySelectorAll('.nn-toast').forEach((n) => n.remove());
+  });
+}
+async function typeAttemptAnswer(page, text) {
+  const target = await page.evaluate(() => {
+    const host = document.querySelector('#ctAnswerEditor');
+    if (!host) return '';
+    const editable = host.querySelector('.md[contenteditable="true"]') || host.querySelector('[contenteditable="true"]');
+    if (editable) { editable.focus(); return 'editable'; }
+    const ta = host.querySelector('textarea.mdedit-editor');
+    if (ta) { ta.focus(); return 'textarea'; }
+    return '';
+  });
+  if (!target) throw new Error('custom-test answer editor not found');
+  await page.keyboard.type(String(text), { delay: 8 });
+  await delay(250);
+}
+async function ensureCustomTestSetupOpen(page) {
+  await page.evaluate(() => {
+    const section = document.querySelector('#questionsCustomTestSection');
+    if (section && !section.hidden) return;
+    const btn = document.querySelector('#questionsCustomTestBtn')
+      || Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Custom test'));
+    if (btn) btn.click();
+  });
+  await delay(350);
+}
+async function selectAllCustomTestQuestions(page) {
+  await page.evaluate(() => {
+    const mode = document.querySelector('#ctMode');
+    if (mode && mode.value !== 'selected') {
+      mode.value = 'selected';
+      mode.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await delay(250);
+  await page.evaluate(() => {
+    document.querySelectorAll('[data-ct-select]').forEach((cb) => { if (!cb.checked) cb.click(); });
+  });
+  await delay(250);
+}
+async function setCustomTestSessionType(page, value) {
+  await page.evaluate((v) => {
+    const sel = document.querySelector('#ctSessionType');
+    if (sel) { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  }, value);
+  await delay(150);
+}
 async function getTopics(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -285,19 +336,11 @@ async function main() {
     await delay(300);
 
     // Open custom test panel
-    await page.evaluate(() => {
-      const section = document.querySelector('#customTestSection');
-      const isOpen = section && getComputedStyle(section).display !== 'none';
-      if (!isOpen) {
-        const btn = document.querySelector('#ctOpenBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent||'').includes('Custom test'));
-        if (btn) btn.click();
-      }
-    });
-    await delay(400);
+    await ensureCustomTestSetupOpen(page);
+    await setCustomTestSessionType(page, 'practice');
 
-    // Select all questions and start custom test (default practice)
-    await page.evaluate(() => { document.querySelectorAll('[data-ct-select]').forEach(cb => { if (!cb.checked) cb.click(); }); });
-    await delay(200);
+    // Select all questions and start custom test (practice mode)
+    await selectAllCustomTestQuestions(page);
     await page.evaluate(() => {
       const btn = document.querySelector('#ctStartBtn');
       if (btn) btn.click();
@@ -305,11 +348,7 @@ async function main() {
     await delay(400);
 
     // Answer question 1 and save+next (practice mode)
-    await page.evaluate(() => {
-      const ta = document.querySelector('#ctAnswerInput');
-      if (ta) { ta.value = 'Water moves by osmosis.'; ta.dispatchEvent(new Event('input', {bubbles:true})); }
-    });
-    await delay(200);
+    await typeAttemptAnswer(page, 'Water moves by osmosis.');
     // Finish + reveal (saves unmarked attempt) then mark and save next
     await page.evaluate(() => { const b = document.querySelector('#ctFinishRevealBtn'); if (b) b.click(); });
     await delay(500);
@@ -326,11 +365,7 @@ async function main() {
     check("no custom-test toast before session completion", !midToast.includes('custom test session'));
 
     // Question 2
-    await page.evaluate(() => {
-      const ta = document.querySelector('#ctAnswerInput');
-      if (ta) { ta.value = 'Enzymes lower activation energy.'; ta.dispatchEvent(new Event('input', {bubbles:true})); }
-    });
-    await delay(200);
+    await typeAttemptAnswer(page, 'Enzymes lower activation energy.');
     await page.evaluate(() => { const b = document.querySelector('#ctFinishRevealBtn'); if (b) b.click(); });
     await delay(500);
     await page.evaluate(() => {
@@ -366,20 +401,14 @@ async function main() {
     check('custom-test uses exam kind', cellsCt[0]?.origin?.kind === 'exam');
 
     // ---- CUSTOM TEST: early End session after saved attempts emits once
-    // Start a new custom test and only save one question, then end session early.
-    await page.evaluate(() => {
-      const section = document.querySelector('#customTestSection');
-      const isOpen = section && getComputedStyle(section).display !== 'none';
-      if (!isOpen) { const b = document.querySelector('#ctOpenBtn') || Array.from(document.querySelectorAll('button')).find(b => (b.textContent||'').includes('Custom test')); if (b) b.click(); }
-    });
-    await delay(300);
-    await page.evaluate(() => { const sel = document.querySelector('#ctSessionType'); if (sel) { sel.value = 'practice'; sel.dispatchEvent(new Event('change', {bubbles:true})); } });
-    await delay(200);
-    await page.evaluate(() => { document.querySelectorAll('[data-ct-select]').forEach(cb => { if (!cb.checked) cb.click(); }); });
-    await delay(200);
+    // Start a new practice custom test, save one question, then end on question 2.
+    await ensureCustomTestSetupOpen(page);
+    await setCustomTestSessionType(page, 'practice');
+    await selectAllCustomTestQuestions(page);
     await page.evaluate(() => { const b = document.querySelector('#ctStartBtn'); if (b) b.click(); });
     await delay(500);
-    // q1: finish+reveal, mark, save+next
+    // q1: answer, finish+reveal, mark, save+next
+    await typeAttemptAnswer(page, 'Early exit answer.');
     await page.evaluate(() => { const b = document.querySelector('#ctFinishRevealBtn'); if (b) b.click(); });
     await delay(600);
     await page.evaluate(() => { const awarded = document.querySelector('#attemptAwardedMarks'); if (awarded) { awarded.value='3'; awarded.dispatchEvent(new Event('input',{bubbles:true})); } });
@@ -387,17 +416,84 @@ async function main() {
     await page.evaluate(() => { const b = document.querySelector('#ctSaveNextBtn'); if (b) b.click(); });
     await delay(600);
     // q2: end session early (no saved answer)
+    await clearToasts(page);
     await page.evaluate(() => { const b = document.querySelector('#ctExitBtn'); if (b) b.click(); });
-    await delay(800);
-    await delay(700);
-    // Early-end emit is the same finishCustomTestPractice(true) path as normal completion (already proven above).
-    // The UI driving here is fragile with the markdown editor in headless; skip duplicate assertion.
-    await page.evaluate(() => { const btn = Array.from(document.querySelectorAll('#nnToastRoot button')).find((b) => b.textContent.trim() === 'Add'); if (btn) btn.click(); });
-    await delay(300);
+    const earlyToast = await waitForText(page, '#nnToastRoot', 'custom test session', 8000);
+    check('early-ended custom-test session shows ask toast', earlyToast);
+    await page.evaluate(() => {
+      const btn = Array.from(document.querySelectorAll('#nnToastRoot button')).find((b) => b.textContent.trim() === 'Add');
+      if (btn) btn.click();
+    });
+    await delay(500);
+    topics = await getTopics(page);
+    const cellsEarly = autoRevisions(topics.find(t=>t.id==='topic_cells')).filter(r => String(r.origin.activityId||'').startsWith('examSession:'));
+    const enzEarly = autoRevisions(topics.find(t=>t.id==='topic_enz')).filter(r => String(r.origin.activityId||'').startsWith('examSession:'));
+    const earlyEntry = cellsEarly.at(-1)?.origin || {};
+    check('early-ended session wrote one new cells entry', cellsEarly.length === 2);
+    check('early-ended session left enzymes entries unchanged', enzEarly.length === 1);
+    check('early-ended session grouped with one marked attempt', earlyEntry.evidence?.attempts === 1 && earlyEntry.evidence?.marked === 1 && earlyEntry.evidence?.unmarked === 0 && earlyEntry.evidence?.awardedMarks === 3 && earlyEntry.evidence?.availableMarks === 6);
+    check('early-ended session uses practice label', earlyEntry.label === 'Custom test · Practice');
 
-    // Test-conditions marking emit path is covered by product logic (emit on final marking save only,
-    // maintenanceEmitted guard prevents duplicates on Done/close). E2E markdown-editor input is unreliable
-    // in headless here, so we do not assert the full test-conditions UI flow.
+    // ---- CUSTOM TEST: Test conditions marking UI emits once after final mark save
+    await ensureCustomTestSetupOpen(page);
+    await setCustomTestSessionType(page, 'test');
+    await selectAllCustomTestQuestions(page);
+    await page.evaluate(() => { const b = document.querySelector('#ctStartBtn'); if (b) b.click(); });
+    await delay(500);
+    const testStartedText = await page.evaluate(() => document.querySelector('#questionsCustomTestBody')?.textContent || '');
+    check('test-conditions session starts with hidden-scheme runner', testStartedText.includes('Test conditions'));
+    await typeAttemptAnswer(page, 'Test conditions osmosis answer.');
+    await page.evaluate(() => { const b = document.querySelector('#ctNextBtn'); if (b) b.click(); });
+    await delay(400);
+    await typeAttemptAnswer(page, 'Test conditions enzymes answer.');
+    await clearToasts(page);
+    await page.evaluate(() => { const b = document.querySelector('#ctConcludeBtn'); if (b) b.click(); });
+    await delay(500);
+    const marking1 = await waitForText(page, '#questionsCustomTestBody', 'Marking 1 / 2', 5000);
+    check('test-conditions conclude opens marking UI for answered questions', marking1);
+    const toastAfterConclude = await page.evaluate(() => document.querySelector('#nnToastRoot')?.textContent || '');
+    check('no test-conditions toast before any marks saved', !toastAfterConclude.includes('custom test session'));
+    await page.evaluate(() => {
+      const awarded = document.querySelector('#attemptAwardedMarks');
+      if (awarded) { awarded.value = '5'; awarded.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    await delay(100);
+    await page.evaluate(() => { const b = document.querySelector('#ctSaveMarkBtn'); if (b) b.click(); });
+    await delay(600);
+    const marking2 = await waitForText(page, '#questionsCustomTestBody', 'Marking 2 / 2', 5000);
+    check('saving first mark advances to next marking question', marking2);
+    const toastAfterFirstMark = await page.evaluate(() => document.querySelector('#nnToastRoot')?.textContent || '');
+    check('no test-conditions toast after partial marking', !toastAfterFirstMark.includes('custom test session'));
+    await page.evaluate(() => { const b = document.querySelector('#ctUnmarkedBtn'); if (b) b.click(); });
+    const testComplete = await waitForText(page, '#questionsCustomTestBody', 'Test complete', 5000);
+    check('final marking save reaches test summary', testComplete);
+    const testToast = await waitForText(page, '#nnToastRoot', 'custom test session', 8000);
+    check('test-conditions session emits ask toast after final mark save', testToast);
+    await page.evaluate(() => {
+      const btn = Array.from(document.querySelectorAll('#nnToastRoot button')).find((b) => b.textContent.trim() === 'Add');
+      if (btn) btn.click();
+    });
+    await delay(500);
+    topics = await getTopics(page);
+    const cellsTest = autoRevisions(topics.find(t=>t.id==='topic_cells')).filter(r => String(r.origin.activityId||'').startsWith('examSession:'));
+    const enzTest = autoRevisions(topics.find(t=>t.id==='topic_enz')).filter(r => String(r.origin.activityId||'').startsWith('examSession:'));
+    const testCellsOrigin = cellsTest.at(-1)?.origin || {};
+    const testEnzOrigin = enzTest.at(-1)?.origin || {};
+    check('test-conditions session wrote one new cells entry', cellsTest.length === 3);
+    check('test-conditions session wrote one new enzymes entry', enzTest.length === 2);
+    check('test-conditions session shares activityId across topics', testCellsOrigin.activityId && testCellsOrigin.activityId === testEnzOrigin.activityId);
+    check('test-conditions label recorded', testCellsOrigin.label === 'Custom test · Test conditions');
+    check('test-conditions cells evidence records marked attempt with marks', testCellsOrigin.evidence?.sessionType === 'test' && testCellsOrigin.evidence?.attempts === 1 && testCellsOrigin.evidence?.marked === 1 && testCellsOrigin.evidence?.unmarked === 0 && testCellsOrigin.evidence?.awardedMarks === 5 && testCellsOrigin.evidence?.availableMarks === 6);
+    check('test-conditions enzymes evidence records unmarked attempt without marks', testEnzOrigin.evidence?.sessionType === 'test' && testEnzOrigin.evidence?.attempts === 1 && testEnzOrigin.evidence?.marked === 0 && testEnzOrigin.evidence?.unmarked === 1 && testEnzOrigin.evidence?.awardedMarks === null && testEnzOrigin.evidence?.availableMarks === null);
+    // Finishing the summary screen must not emit or duplicate entries.
+    const snapshotBeforeDone = JSON.stringify(topics.map((t) => t.revisions || []));
+    await clearToasts(page);
+    await page.evaluate(() => { const b = document.querySelector('#ctDoneBtn'); if (b) b.click(); });
+    await delay(700);
+    const topicsAfterDone = await getTopics(page);
+    const toastAfterDone = await page.evaluate(() => document.querySelector('#nnToastRoot')?.textContent || '');
+    check('test-conditions summary Done does not duplicate entries', JSON.stringify(topicsAfterDone.map((t) => t.revisions || [])) === snapshotBeforeDone);
+    check('test-conditions summary Done shows no duplicate toast', !toastAfterDone.includes('custom test session'));
 
     // ---- Topics UI shows new badges/outcomes
     await openTool(page, 'topics');
