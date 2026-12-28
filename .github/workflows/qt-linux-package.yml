@@ -179,6 +179,9 @@ jobs:
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build-deb, verify-apt-repository]
+    concurrency:
+      group: neuronet-apt-release
+      cancel-in-progress: false
     environment: release
     runs-on: ubuntu-latest
     permissions:
