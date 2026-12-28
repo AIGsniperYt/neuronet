@@ -60,7 +60,11 @@ Before the first public release, install on clean Ubuntu/Kubuntu 24.04 and 26.04
 
 ## Repository protection required before the first release
 
-Create a repository ruleset for the default branch `main`: require changes through pull requests, require the relevant successful CI checks, block force pushes, and block branch deletion. Avoid requiring an additional human approval if you are the sole maintainer and that would prevent your own changes from merging.
+Create a repository ruleset for the default branch `main`: require changes through pull requests, require the relevant successful CI checks, block force pushes, and block branch deletion. Avoid requiring an additional human approval if you are the sole maintainer and that would prevent your own changes from merging. Do not add a GitHub Actions bypass to this ruleset.
+
+For the `github-pages` environment used by the Pages workflow, restrict deployments to `main`.
+
+The `showcase` and `apt-repo` branches are generated deployment data. Restrict manual updates and deletion on those branches too, but allow the GitHub Actions app to bypass the update restriction so the existing publishing workflows can write them. Do not grant that bypass on `main`.
 
 Create a second tag ruleset matching `v*`: restrict tag creation, updates and deletion to you (or explicitly trusted release maintainers). The release workflow also rejects tags that do not point to a commit already reachable from `main`. Both controls matter: a tag can otherwise run workflow code from an unmerged branch and request access to the signing environment.
 
