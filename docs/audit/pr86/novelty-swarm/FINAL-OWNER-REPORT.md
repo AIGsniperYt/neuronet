@@ -142,9 +142,10 @@ The audit is source-based. It does not claim fresh end-to-end browser/Qt tests, 
 ## Owner handoff progress
 
 - [x] Slice 1 — Historical assessment versioning: **REJECTED**. Questions are immutable by design; rare typo corrections do not justify version-history machinery or permanent extra data. No GitHub issue.
-- [ ] Slice 2 — Memory evidence ledger vs existing grade/time records, and durable session continuation: owner asked for a clearer distinction; no decision or issue yet.
+- [x] Slice 2 — Durable session continuation: **ACCEPTED for later work**; tracked in existing issue #25 (no duplicate). Owner explicitly distinguishes this from grade/time history already stored by main. The issue comment records the exact desired restart behaviour and the PR #86 audit decision.
+- [x] Slice 2 — Granular Memory evidence ledger: **DEFERRED**. The owner sees no clear user benefit in another append-only per-grade record of before/after SRS state and learner-profile deltas. Do not treat it as an accepted requirement; reconsider only if a concrete need emerges.
 - [ ] Remaining concepts — proceed from largest architectural decisions to smaller bounded ideas, one owner-facing slice at a time.
 - Branch-retention rule: **do not delete or discard any audit/source branch until the owner explicitly authorises it after the complete audit is triaged and the PR is confirmed exhausted of value.**
-- Owner clarification: existing saved grades and time/activity records must be acknowledged before proposing any new evidence ledger. Session continuation is potentially interesting, but must be explained as resuming the exact in-progress queue/repair state after closing/reopening—not as recording grades or time.
+- Owner clarification: main already saves grades and time/activity records; these must not be conflated with active-session recovery. The owner accepted exact in-progress session continuation and asked that the decision/context be recorded on existing issue #25. The separate granular evidence ledger is deferred as currently unhelpful bookkeeping.
 
 **Issue convention:** only concepts the owner marks for later consideration become GitHub issues. Apply a dedicated `extracted-from-pr-86` label to every such issue so they can be audited together. Rejected concepts do not become issues. No code is transferred from this branch.
