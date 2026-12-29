@@ -1,6 +1,6 @@
 # PR #86 — owner-facing novelty and superiority report
 
-**Status: SYNTHESIS COMPLETE — evidence gates remain for runtime/cloud claims.** This is an information-only comparison. Nothing from the branch is recommended for code transfer.
+**Status: SYNTHESIS COMPLETE — evidence gates remain for runtime/cloud claims. Owner decision session in progress.** This is an information-only comparison. Nothing from the branch is recommended for code transfer.
 
 ## Executive verdict
 
@@ -195,20 +195,20 @@ Purpose: distil the genuinely useful scheduler/product ideas from PR #86 and the
 
 ### Table of contents and decision queue
 
-The queue is finite: **9 remaining decisions** after the current owner case study. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
+The queue is finite: **4 remaining decisions** after Decision 6 was closed. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
 
 1. [x] **Core scheduling direction / owner case study** — visible daily intentions, Todo time blocks, learner-pinned priorities, optional recommendations, focused single-task slots, flexible real-life interruptions, forgiving rescheduling, and prevention of “pretend productivity”. Captured as the guiding case study; not yet an implementation issue.
 2. [x] **Overruns / started-work protection — SIMPLIFY; NO RESERVATION MACHINERY.** Notify the learner when a slot overruns or is missed. The system may offer a lightweight suggested adjustment, but should not deeply orchestrate the day. Preserve the generic task-time blocks and let the learner check them off when finished, regardless of how long completion actually takes. On busy days, optional slots can be compressed to make room for primary responsibilities. Do not reserve started work, create elaborate plan revisions or silently reshuffle the day.
 3. [x] **Source-change prompts — NARROWED.** User-entered tasks/commitments should simply appear in the Today schedule as updated time blocks/checklist items; do not notify users that they just added something themselves. A lightweight advisory is acceptable only when a meaningful change materially affects the day's existing plan, inviting the learner to decide what to do. No automatic complex replanning or routine alerts.
 4. [x] **First-class assessment calendar records — REJECTED.** Real-world exams/mocks can be represented by existing Tasks or Commitments; a separate Assessment entity has no sufficiently compelling user benefit to justify another object type.
 5. [x] **Onboarding and tool discoverability — REFINED; PR #86 workspace mechanisms NOT ACCEPTED as-is.** Direction: combine lightweight guided first interactions with independent exploration; use contextual guidance when users first encounter an important tool, when a powerful feature is otherwise hidden, or when useful relationships between tools are not obvious. Keep the sidebar clean with Essential / Balanced / Everything tool-visibility presets; presets only control pinning/visibility, never delete or disable tools. Provide an All tools catalogue/search in Launchpad, not as another sidebar item. A dedicated destructive scratch workspace is not justified yet; safe sample-data exploration/reset may be useful, but the exact onboarding experience needs separate design rather than adopting PR #86's workspace machinery.
-6. [ ] **Persistent system guidance** — should useful prompts survive dismissal/cooldowns and have rate limits, rather than being ordinary toasts?
+6. [x] **Persistent system guidance — REJECTED AS A SEPARATE SYSTEM; GUIDED DISCOVERY COVERS THE VALUE.** Retain contextual suggestions for hard-to-find features only within Decision 5's guided-discovery direction. Do not build PR #86's separate persistent messaging channel, dismissal/cooldown/rate-limit machinery or duplicate notification layer.
 7. [ ] **Todo suggestion-response history** — is it useful to remember opened/deferred/dismissed recommendations?
 8. [ ] **Native Markdown Journal storage** — should the desktop Journal support real user-owned Markdown files under a selected folder?
 9. [ ] **Question-duration estimation** — should test timing use hierarchical robust estimates when enough reliable data exists?
 10. [ ] **Content-redacted source watermarks** — is source-specific change detection worth its added machinery?
 
-The list above contains **9 remaining decisions**; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
+The list above contains **4 remaining decisions**; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
 
 ### Recording rule
 
@@ -244,3 +244,9 @@ After each owner decision, update this section and the relevant summary before a
 ### Owner decision record — Decision 5 (2026-12-29)
 
 **Decision: CLOSE THIS AUDIT SLICE AS REFINED DESIGN DIRECTION; do not accept PR #86's sample/scratch workspace implementation as a feature requirement.** The owner wants onboarding to combine independent, intuitive exploration with lightweight guidance through early interactions. Contextual guidance is especially appropriate when a user first encounters an important tool, a powerful feature is otherwise difficult to discover, or a useful relationship between tools is not obvious; the owner explicitly liked this as good game design. Keep the sidebar clean through Essential, Balanced and Everything presets that control which tools are pinned/visible, without deleting or disabling functionality. Put an All tools catalogue/search in Launchpad rather than cluttering the sidebar. A destructive scratch workspace appears overengineered for the ordinary user; a safe sample-data exploration/reset experience may still have value, but needs deliberate UX brainstorming and is not approved merely because PR #86 implements isolated workspaces. No issue created at this stage; this is a product-design direction, not a settled implementation ticket.
+
+
+### Owner decision record — Decision 6 (2026-12-29)
+
+**Decision: REJECT PR #86's persistent system-guidance infrastructure as a separate feature.** The useful user-facing idea—contextually suggesting hard-to-discover tools, capabilities or relationships—is already covered by Decision 5's guided-discovery design. Do not duplicate it with a second notification/advice system or add persistent message IDs, dismissal history, cooldowns, rate limits and quiet-mode machinery solely for this purpose. Keep contextual discovery within the onboarding/tool-discovery experience; reject the separate engineering cost. No GitHub issue created.
+
