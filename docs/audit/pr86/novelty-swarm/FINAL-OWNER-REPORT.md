@@ -28,11 +28,11 @@ Two related mechanisms:
 - A content-minimised append-only Memory evidence ledger records each grade with before/after state and profile delta, committed atomically with the canonical item/profile update.
 - A durable session lifecycle records an immutable plan manifest, first-pass outcomes, pause/resume, finite repair work and future obligations.
 
-Main already has S/D/U item state, confidence/uncertainty and repair routing, but not this immutable per-grade evidence trail or durable session-level repair lifecycle. The corrected red-team traced the Scheduler caller: it creates, saves, reloads, starts/resumes and records first-pass/repair outcomes.
+Main already has S/D/U item state, confidence/uncertainty and repair routing. It also preserves exam-attempt records, Topic-maintenance events, Error Log entries and time/activity information in their respective workflows. The branch's Memory ledger is a different, more granular append-only record of each Memory grade with before/after SRS state and a learner-profile delta; whether that extra record adds enough value beyond main's existing records is a separate question.
 
-**Why it matters:** it separates what happened from the current state, and makes an interrupted learning session reconstructable rather than relying on transient queue state.
+The branch's session-lifecycle model is another distinct idea: persist the *live session itself*—its original queue/manifest, current position, first-pass outcomes, pause/resume state, repair queue and unfinished obligations—so the learner can close/reopen the app and continue the same session. This is not the same as saving each grade or time spent.
 
-**Implementation maturity:** wired locally; restart acceptance across browser and Qt is still unverified. Do not treat the associated learner-profile weights as calibrated mastery or replace main's interval policy on this evidence.
+**Implementation maturity:** lifecycle functions and storage validators exist, but the lane audit did not establish a complete production UI/controller path that lets a learner close and reopen the app and resume. Treat this as an unproven product workflow, not a delivered feature. Do not treat learner-profile weights as calibrated mastery or replace main's interval policy on this evidence.
 
 ### 3. Clock-time scheduling mathematics — NEW, strong primitives
 
@@ -142,7 +142,9 @@ The audit is source-based. It does not claim fresh end-to-end browser/Qt tests, 
 ## Owner handoff progress
 
 - [x] Slice 1 — Historical assessment versioning: **REJECTED**. Questions are immutable by design; rare typo corrections do not justify version-history machinery or permanent extra data. No GitHub issue.
-- [ ] Slice 2 — Durable learning evidence and repair-session lifecycle: next.
+- [ ] Slice 2 — Memory evidence ledger vs existing grade/time records, and durable session continuation: owner asked for a clearer distinction; no decision or issue yet.
 - [ ] Remaining concepts — proceed from largest architectural decisions to smaller bounded ideas, one owner-facing slice at a time.
+- Branch-retention rule: **do not delete or discard any audit/source branch until the owner explicitly authorises it after the complete audit is triaged and the PR is confirmed exhausted of value.**
+- Owner clarification: existing saved grades and time/activity records must be acknowledged before proposing any new evidence ledger. Session continuation is potentially interesting, but must be explained as resuming the exact in-progress queue/repair state after closing/reopening—not as recording grades or time.
 
 **Issue convention:** only concepts the owner marks for later consideration become GitHub issues. Apply a dedicated `extracted-from-pr-86` label to every such issue so they can be audited together. Rejected concepts do not become issues. No code is transferred from this branch.
