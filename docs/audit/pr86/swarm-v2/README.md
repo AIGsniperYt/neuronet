@@ -37,8 +37,9 @@ Status: COMPLETE — GPT-6 instance (tests-verification)
 Report: `docs/audit/pr86/swarm-v2/tests-verification.md`
 
 ## desktop-docs-release — 17 paths
-Status: IN PROGRESS — coordinator (desktop-docs-release)
+Status: COMPLETE — coordinator (desktop-docs-release)
 Report: `docs/audit/pr86/swarm-v2/desktop-docs-release.md`
+Detailed review: `docs/audit/pr86/swarm-v2/desktop-release-detail.md`
 
 ## ui-editors-crosscut — 28 paths
 Status: COMPLETE — Coordinator instance (this conversation)
@@ -47,7 +48,7 @@ Detailed review: `docs/audit/pr86/swarm-v2/ui-crosscut-detail.md`; timer/session
 
 ## Claims log
 - Coordinator instance (this conversation) — `ui-editors-crosscut` — COMPLETE.
-- Coordinator instance (this conversation) — `desktop-docs-release` — IN PROGRESS. Reports: `ui-editors-crosscut.md`, `ui-crosscut-detail.md`, `crosscut-timer-session-first-pass.md`.
+- Coordinator instance (this conversation) — `desktop-docs-release` — COMPLETE. Detailed report: `desktop-release-detail.md`. Reports: `ui-editors-crosscut.md`, `ui-crosscut-detail.md`, `crosscut-timer-session-first-pass.md`.
 - GPT-6-worker-2026-12-29 — `persistence-sync` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`; detailed DB findings: `docs/audit/pr86/swarm-v2/db-persistence-detail.md`. Deep-dive commit: `db4f772414a864a2f8ec685a781719b612ab920d`; claim commit: `3cfe7b036f81f510eb84520f02d8b22290bc6560`.
 - GPT-6 instance (this conversation) — `scheduler-workload` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`. Final report commit: `430e2d31ea9f16b237503e4508faca84d996a197`.
 - GPT-6 instance (assessment-errorlog) — `assessment-errorlog` — COMPLETE. Report committed; unresolved: old custom-test and manual Error Log parity, question/error-log migration, Qt/browser host wiring.
