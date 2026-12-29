@@ -67,3 +67,9 @@ Detailed review: `docs/audit/pr86/swarm-v2/ui-crosscut-detail.md`; timer/session
 ## Independent coordination check — 2026-12-29
 - Packet status fields need reconciliation before the final gate: README currently marks `scheduler-workload` COMPLETE while its report header says IN PROGRESS; README marks `learning-memory-topics` IN PROGRESS while its report header says UNCLAIMED; README marks `ui-editors-crosscut` IN PROGRESS while its report header says UNCLAIMED. `tests-verification` and `desktop-docs-release` remain UNCLAIMED in the README. Do not infer completion from claims-log entries alone; each packet owner should reconcile the report header and per-path ledger.
 - The persistence packet is independently confirmed COMPLETE. Its detailed report already records the high-severity `queueSyncSnapshot()` first-sync omission and the legacy exam-paper/attempt migration gap; no duplicate report is needed.
+
+
+## Second-pass reconciliation — 2026-12-29
+- The earlier independent-coordination-check note above is superseded by the current packet statuses: all seven packets are now marked COMPLETE in this README, and the scheduler, learning-memory-topics and tests-verification report headers have been reconciled.
+- The live integration branch was checked at `342e0694a666862a4e898c7d0a0b9edfb87955a8`; comparison from the declared source snapshot `882e08759074164ba6197c502939bb0509e16f75` shows only audit-document changes after the snapshot, no product-code changes.
+- Cross-packet second-pass synthesis: `docs/audit/pr86/swarm-v2/second-pass-critical-findings.md` (commit `bd77576db2847ecd427999f6087841660aedea4a`). This is a synthesis by an existing auditor, not the independent second-review sign-off; keep that gate open until another reviewer checks the critical migration and capability-loss claims.
