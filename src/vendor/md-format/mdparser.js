@@ -200,8 +200,13 @@ export function parseBlocks(lines) {
         const atx = line.match(ATX_RE);
         if (atx) {
             // "## Big ##" — trailing hashes are decoration, strip them.
-            let headingText = (atx[2] ?? "").trim();
-            headingText = headingText.replace(/[ \t]+#+[ \t]*$/, "");
+            // Preserve trailing spaces on headings without closing hashes so
+            // live WYSIWYG typing at the end of a heading doesn't lose the
+            // just-typed space during the markdown -> DOM round trip.
+            let headingText = (atx[2] ?? "").trimStart();
+            if (/[ \t]+#+[ \t]*$/.test(headingText)) {
+                headingText = headingText.replace(/[ \t]+#+[ \t]*$/, "").trimEnd();
+            }
             addBlock({ type: "heading", level: atx[1].length, children: parseInline(headingText) });
             i++;
             continue;

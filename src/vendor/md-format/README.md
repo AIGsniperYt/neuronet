@@ -4,7 +4,7 @@ Upstream: https://github.com/AIGsniperYt/md-format (tools/md-format in the
 website monorepo). This folder is a snapshot copied here so the app works
 fully offline with no build step or network fetch.
 
-The five files are self-contained ESM with only relative imports between
+The six files are self-contained ESM with only relative imports between
 them - no bundler required. Public surface used by this app:
 
   createEditor(container, opts)         build an editor; returns an instance
@@ -41,5 +41,5 @@ them - no bundler required. Public surface used by this app:
                                           injecting rendered html
 
 To refresh a newer version: copy mdparser.js, renderers.js, domtomd.js,
-mdeditor.js, mdeditor.css from tools/md-format/ over this folder, then
-re-verify with:  node --check src/vendor/md-format/*.js
+sanitize.js, mdeditor.js, mdeditor.css from tools/md-format/ over this folder,
+then re-verify with:  node --check src/vendor/md-format/*.js

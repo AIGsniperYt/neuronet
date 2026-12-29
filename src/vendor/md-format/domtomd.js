@@ -227,7 +227,7 @@ function mdInline(node) {
         case "em":    case "i":  return `*${mdInlineChildren(node)}*`;
         case "del":   case "s":  return `~~${mdInlineChildren(node)}~~`;
         case "code":
-            return "`" + node.textContent.replace(/`/g, "\\`") + "`";
+            return "`" + textValue(node).replace(/`/g, "\\`") + "`";
         case "a": {
             const href = node.getAttribute("href") || "";
             const title = node.getAttribute("title");

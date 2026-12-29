@@ -554,6 +554,40 @@ export function createEditor(container, opts = {}) {
     const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const rootForMd = () => preview.querySelector(".md") || preview;
 
+    /* In contenteditable with white-space: normal, a trailing ASCII space at
+     * the end of a block collapses and gets swallowed by the next keystroke.
+     * Promote it to NBSP (\u00a0) after rendering; domToMarkdown() maps \u00a0
+     * back to a normal space so editor.value stays clean markdown. */
+    function preserveTrailingSpacesForWysiwyg(root) {
+        const blocks = root.querySelectorAll("p, h1, h2, h3, h4, h5, h6, li, td, th, div");
+        for (const block of blocks) {
+            if (block.closest("pre, .md-math")) continue;
+            let lastText = null;
+            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+                acceptNode(node) {
+                    const p = node.parentElement;
+                    if (!p || p.closest("pre, .md-math")) return NodeFilter.FILTER_REJECT;
+                    for (let cur = p; cur && cur !== block; cur = cur.parentElement) {
+                        const tag = cur.tagName;
+                        if (tag === "UL" || tag === "OL" || tag === "TABLE" ||
+                            tag === "P" || tag === "DIV" || tag === "BLOCKQUOTE" ||
+                            /^H[1-6]$/.test(tag)) {
+                            return NodeFilter.FILTER_REJECT;
+                        }
+                    }
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            });
+            let n;
+            while ((n = walker.nextNode())) {
+                if (n.data) lastText = n;
+            }
+            if (lastText?.data.endsWith(" ")) {
+                lastText.data = lastText.data.slice(0, -1) + "\u00a0";
+            }
+        }
+    }
+
     function refresh() {
         try {
             const src = editor.value;
@@ -579,6 +613,9 @@ export function createEditor(container, opts = {}) {
                     const mdEl = preview.querySelector(".md");
                     if (mdEl) mdEl.dataset.placeholder = placeholder;
                     (mdEl || preview).contentEditable = wysiwyg && !readonly ? "true" : "false";
+                    if (wysiwyg && !readonly && mdEl) {
+                        preserveTrailingSpacesForWysiwyg(mdEl);
+                    }
                     // typing depends on the checkbox being clickable — the
                     // renderer emits it `disabled`, undo that.
                     for (const cb of preview.querySelectorAll('input[type="checkbox"]')) {
@@ -942,12 +979,8 @@ export function createEditor(container, opts = {}) {
 
     /* the full round trip for one preview edit */
     let wysiwygTimer = null;
-    /* A just-typed space at the end of the document is a live-editing artefact,
-     * not content. Browsers turn it into &nbsp; in the contenteditable, but
-     * markdown/HTML render it back as a normal trailing space, which the next
-     * keystroke then swallows. If the only difference is terminal whitespace,
-     * leave the browser's live DOM alone; the next real character syncs both
-     * directions normally. */
+    /* Terminal-whitespace-only diffs at the end of the document don't need a
+     * full preview re-render; just keep source in sync with the live DOM. */
     const sameExceptTerminalSpace = (a, b) =>
         a.replace(/[ \t]+$/, "") === b.replace(/[ \t]+$/, "");
     function wysiwygSync() {
@@ -956,7 +989,12 @@ export function createEditor(container, opts = {}) {
         try { md = domToMarkdown(rootForMd()); }
         catch (err) { return; }
         if (md !== editor.value) {
-            if (sameExceptTerminalSpace(md, editor.value)) return;
+            if (sameExceptTerminalSpace(md, editor.value)) {
+                noteEditorChange(md);
+                editor.value = md;
+                emitChange();
+                return;
+            }
             // heal any self-links a previous round trip already minted:
             // `[https://x.y](https://x.y)` → plain `https://x.y`
             md = md.replace(/\[((?:https?:\/\/|www\.)[^\s\]\\]+)\]\(\1(?:\s*"[^"]*")?\)/g, "$1");
@@ -1617,9 +1655,6 @@ export function createEditor(container, opts = {}) {
             try {
                 let md = domToMarkdown(rootForMd());
                 if (md !== null && md !== undefined && md !== editor.value) {
-                    // Don't persist a terminal space that only exists because
-                    // the browser held it as &nbsp; while it was being typed.
-                    if (sameExceptTerminalSpace(md, editor.value)) return editor.value;
                     md = md.replace(/\[((?:https?:\/\/|www\.)[^\s\]\\]+)\]\(\1(?:\s*"[^"]*")?\)/g, "$1");
                     noteEditorChange(md);
                     editor.value = md;
