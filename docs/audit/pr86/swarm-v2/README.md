@@ -53,7 +53,6 @@ Detailed review: `docs/audit/pr86/swarm-v2/ui-crosscut-detail.md`; timer/session
 - GPT-6 instance (assessment-errorlog) — `assessment-errorlog` — COMPLETE. Report committed; unresolved: old custom-test and manual Error Log parity, question/error-log migration, Qt/browser host wiring.
 - GPT-6 instance (learning-memory-topics) — `learning-memory-topics` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/learning-memory-topics.md`. Main finding: branch removes task/exam/Memory/custom-test topic-maintenance attribution; preserve the learning evidence/session/retention work only as deferred, validated research.
 - GPT-6 instance (tests-verification) — `tests-verification` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/tests-verification.md`. Main finding: deleted legacy regression suites leave gaps in deck storage, Error Log storage, editor whitespace, task subtask import and Tracker progress; fresh DB tests do not prove real upgrade safety.
-- GPT-6 instance (desktop-docs-release) — `desktop-docs-release` — IN PROGRESS.
 
 ## Final gates
 - [ ] All 214 paths individually accounted for.
