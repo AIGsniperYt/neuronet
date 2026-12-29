@@ -56,12 +56,12 @@ Detailed review: `docs/audit/pr86/swarm-v2/ui-crosscut-detail.md`; timer/session
 - GPT-6 instance (tests-verification) — `tests-verification` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/tests-verification.md`. Main finding: deleted legacy regression suites leave gaps in deck storage, Error Log storage, editor whitespace, task subtask import and Tracker progress; fresh DB tests do not prove real upgrade safety.
 
 ## Final gates
-- [ ] All 214 paths individually accounted for.
-- [ ] Main-vs-slop capability matrix.
-- [ ] Every removed feature mapped to replacement or loss.
+- [x] All 214 product paths individually accounted for (126 added, 56 modified, 32 removed).
+- [x] Main-vs-slop capability matrix — see `docs/audit/pr86/FINAL-DISTILLATION.md`.
+- [x] Every removed feature mapped to replacement or loss in packet ledgers.
 - [ ] Data, sync/backend, desktop and release boundaries reconciled.
 - [ ] Independent second-pass review of critical findings.
-- [ ] Final distilled recommendations in `docs/audit/pr86/FINAL-DISTILLATION.md`.
+- [x] Final distilled recommendations committed: `docs/audit/pr86/FINAL-DISTILLATION.md`.
 - [ ] Only after delivery to user may the slop branch be considered for deletion.
 
 ## Independent coordination check — 2026-12-29
@@ -71,5 +71,13 @@ Detailed review: `docs/audit/pr86/swarm-v2/ui-crosscut-detail.md`; timer/session
 
 ## Second-pass reconciliation — 2026-12-29
 - The earlier independent-coordination-check note above is superseded by the current packet statuses: all seven packets are now marked COMPLETE in this README, and the scheduler, learning-memory-topics and tests-verification report headers have been reconciled.
-- The live integration branch was checked at `342e0694a666862a4e898c7d0a0b9edfb87955a8`; comparison from the declared source snapshot `882e08759074164ba6197c502939bb0509e16f75` shows only audit-document changes after the snapshot, no product-code changes.
+- The live integration branch was rechecked at `9be77e5776a6fe2a27973f40d98d6c53eafb8b4b`; current main remains `bed2c7018a5140d1b5d33d8c926ea1018c556715`. Direct tree comparison shows 214 product paths differ; the 22 paths changed since source snapshot `882e08759074164ba6197c502939bb0509e16f75` are audit documentation only, with no product-code drift.
 - Cross-packet second-pass synthesis: `docs/audit/pr86/swarm-v2/second-pass-critical-findings.md` (commit `bd77576db2847ecd427999f6087841660aedea4a`). This is a synthesis by an existing auditor, not the independent second-review sign-off; keep that gate open until another reviewer checks the critical migration and capability-loss claims.
+
+
+## Final CI / scope verification — 2026-12-29
+- Current product scope remains 214 paths: 126 added, 56 modified, 32 removed. The live branch has 22 audit-document additions since the product source snapshot; these are not product scope.
+- Frontend workflow run `52575262741` on source snapshot `882e087` failed at one stale onboarding assertion (1,308 pass / 1 fail); browser and IndexedDB steps were skipped. `tests/onboarding.mjs` expects Timer to be omitted even though Timer is in the declared starter list. Correct test expectation/fixture and rerun.
+- Qt package workflow run `52575262721` on the same source snapshot passed on Ubuntu 24.04 and 26.04; this is build/smoke verification, not APT/release publication.
+- Final distillation: `docs/audit/pr86/FINAL-DISTILLATION.md` (commit `0fcd303d0c0841086ee232da19db3c5959bfda73`).
+- Still unresolved: backend collection allowlist; populated main@v28 migration fixture; independent second-review sign-off. No product code changed during this audit. Main was not modified.
