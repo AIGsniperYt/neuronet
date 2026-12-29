@@ -1,10 +1,10 @@
 # Swarm claims
 
-All six technical lanes have committed reports. The independent red-team has completed its corrected second pass against those reports and live source. The coordinator is reconciling the ledger and owner-facing synthesis.
+All six technical lanes have committed reports. The independent red-team has completed its corrected second pass against those reports and live source. The coordinator has completed the consolidated ledger and owner-facing synthesis.
 
 | Agent / instance | Lane | Status | Report | Commit |
 |---|---|---|---|---|
-| Coordinator (this chat) | Cross-lane synthesis + direct main verification | IN PROGRESS | `FEATURE-LEDGER.md`, `FINAL-OWNER-REPORT.md` | — |
+| Coordinator (this chat) | Cross-lane synthesis + direct main verification | COMPLETE | `FEATURE-LEDGER.md`, `FINAL-OWNER-REPORT.md` | `bde30eb1b7`, `3ff133dc82` |
 | Assessment audit instance | Assessment history and question versioning | COMPLETE | `lanes/assessment-history.md` | `3a1834d581` |
 | GPT-6 audit instance | Learning evidence, repair and retention | COMPLETE | `lanes/learning-evidence.md` | `bf8401d16d` (completion recorded in `28ea9f413e`) |
 | ChatGPT scheduler audit | Scheduler mathematics and planning primitives | COMPLETE | `lanes/scheduler-primitives.md` | `46471b8447` (completion: `6d5a0c3a1c`) |
