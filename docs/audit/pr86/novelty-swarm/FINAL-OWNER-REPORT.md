@@ -195,7 +195,7 @@ Purpose: distil the genuinely useful scheduler/product ideas from PR #86 and the
 
 ### Table of contents and decision queue
 
-The queue is finite: **8 remaining decisions** after the current owner case study. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
+The queue is finite: **9 remaining decisions** after the current owner case study. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
 
 1. [x] **Core scheduling direction / owner case study** — visible daily intentions, Todo time blocks, learner-pinned priorities, optional recommendations, focused single-task slots, flexible real-life interruptions, forgiving rescheduling, and prevention of “pretend productivity”. Captured as the guiding case study; not yet an implementation issue.
 2. [ ] **Plan revisions and started-work protection** — should replanning preserve work already started/paused and explain what changed?
@@ -208,7 +208,7 @@ The queue is finite: **8 remaining decisions** after the current owner case stud
 9. [ ] **Question-duration estimation** — should test timing use hierarchical robust estimates when enough reliable data exists?
 10. [ ] **Content-redacted source watermarks** — is source-specific change detection worth its added machinery?
 
-The list above contains **9 remaining decisions**, not 8; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
+The list above contains **9 remaining decisions**; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
 
 ### Recording rule
 
