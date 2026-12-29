@@ -29,7 +29,7 @@ Status: COMPLETE — GPT-6 instance (assessment-errorlog)
 Report: `docs/audit/pr86/swarm-v2/assessment-errorlog.md`
 
 ## learning-memory-topics — 53 paths
-Status: UNCLAIMED
+Status: IN PROGRESS — GPT-6 instance (learning-memory-topics)
 Report: `docs/audit/pr86/swarm-v2/learning-memory-topics.md`
 
 ## tests-verification — 35 paths
@@ -49,6 +49,7 @@ Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 - GPT-6-worker-2026-12-29 — `persistence-sync` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`; detailed DB findings: `docs/audit/pr86/swarm-v2/db-persistence-detail.md`. Deep-dive commit: `db4f772414a864a2f8ec685a781719b612ab920d`; claim commit: `3cfe7b036f81f510eb84520f02d8b22290bc6560`.
 - GPT-6 instance (this conversation) — `scheduler-workload` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`. Final report commit: `430e2d31ea9f16b237503e4508faca84d996a197`.
 - GPT-6 instance (assessment-errorlog) — `assessment-errorlog` — COMPLETE. Report committed; unresolved: old custom-test and manual Error Log parity, question/error-log migration, Qt/browser host wiring.
+- GPT-6 instance (learning-memory-topics) — `learning-memory-topics` — IN PROGRESS.
 
 ## Final gates
 - [ ] All 214 paths individually accounted for.
