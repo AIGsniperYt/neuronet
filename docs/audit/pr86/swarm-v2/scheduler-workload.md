@@ -12,6 +12,60 @@ There is also a major unrelated-to-scheduler regression in the modified Tasks to
 
 **Recommendation:** adapt the policy modules and task checklist/effort ideas; defer the current Scheduler orchestration until it is redesigned around the whole-day workload model; restore the removed Tasks capabilities and add explicit compatibility/migration before adopting the new checklist representation. Do not import the 4,331-line `schedulerTool.js` wholesale.
 
+## Assigned path ledger
+
+All 46 assigned paths were opened and accounted for in the file-by-file findings below. Tests were inspected for imports, scenario coverage and assertions; they were not executed in this audit environment.
+
+### Source and UI (20)
+- [x] `src/tools/commitmentWorkloadPolicy.js`
+- [x] `src/tools/dailyWorkloadEnvelopePolicy.js`
+- [x] `src/tools/essentialWorkPolicy.js`
+- [x] `src/tools/schedulerAvailabilityPolicy.js`
+- [x] `src/tools/schedulerDecisionExplanation.js`
+- [x] `src/tools/schedulerHorizonPlanningPolicy.js`
+- [x] `src/tools/schedulerReplanTriggerPolicy.js`
+- [x] `src/tools/schedulerRevisionDiffPolicy.js`
+- [x] `src/tools/schedulerRevisionReservationPolicy.js`
+- [x] `src/tools/schedulerSessionPlacementPolicy.js`
+- [x] `src/tools/schedulerSourceAdapter.js`
+- [x] `src/tools/schedulerSourceWatermarkPolicy.js`
+- [x] `src/tools/schedulerTodoFinishPolicy.js`
+- [x] `src/tools/schedulerTool.js`
+- [x] `src/tools/taskChecklistModel.js`
+- [x] `src/tools/taskEffortPolicy.js`
+- [x] `src/tools/tasksModel.js`
+- [x] `src/tools/tasksTool.js`
+- [x] `src/tools/todoEssentialWorkloadPolicy.js`
+- [x] `tools/scheduler.html`
+
+### Tests (26)
+- [x] `tests/browser/scheduler_obligation_source_changes.py`
+- [x] `tests/browser/scheduler_replanning.py`
+- [x] `tests/browser/scheduler_revision_history.py`
+- [x] `tests/browser/scheduler_source_watermark.py`
+- [x] `tests/commitmentWorkloadPolicy.mjs`
+- [x] `tests/dailyWorkloadEnvelopePolicy.mjs`
+- [x] `tests/dailyWorkloadScenarioMatrix.mjs`
+- [x] `tests/dailyWorkloadSelectionPolicy.mjs`
+- [x] `tests/essentialWorkPolicy.mjs`
+- [x] `tests/scheduler-plan-revision-storage.test.mjs`
+- [x] `tests/schedulerAvailabilityPolicy.mjs`
+- [x] `tests/schedulerDecisionExplanation.mjs`
+- [x] `tests/schedulerHorizonPlanningPolicy.mjs`
+- [x] `tests/schedulerHorizonScenarioMatrix.mjs`
+- [x] `tests/schedulerPlanRevisionManifest.test.mjs`
+- [x] `tests/schedulerReplanTriggerPolicy.mjs`
+- [x] `tests/schedulerRevisionDiffPolicy.mjs`
+- [x] `tests/schedulerRevisionReservationPolicy.mjs`
+- [x] `tests/schedulerSessionPlacementPolicy.mjs`
+- [x] `tests/schedulerSourceAdapter.mjs`
+- [x] `tests/schedulerSourceWatermarkMateriality.mjs`
+- [x] `tests/schedulerSourceWatermarkPolicy.mjs`
+- [x] `tests/schedulerTodoFinishPolicy.mjs`
+- [x] `tests/taskChecklistModel.mjs`
+- [x] `tests/taskEffortPolicy.mjs`
+- [x] `tests/todoEssentialWorkloadPolicy.mjs`
+
 ## Product behaviour and cross-system trace
 
 - Entry point: new `tools/scheduler.html` mounts `initSchedulerTool` from new `src/tools/schedulerTool.js`; this page/module did not exist on main. The UI's primary workflow is “Choose a subject” + “Time available today” + “Build learning plan”. It then shows Today / Coming up / Not yet scheduled, Topic recommendations, saved sessions and advanced controls.
