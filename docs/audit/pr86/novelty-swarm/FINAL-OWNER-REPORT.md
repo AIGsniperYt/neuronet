@@ -200,7 +200,7 @@ The queue is finite: **9 remaining decisions** after the current owner case stud
 1. [x] **Core scheduling direction / owner case study** — visible daily intentions, Todo time blocks, learner-pinned priorities, optional recommendations, focused single-task slots, flexible real-life interruptions, forgiving rescheduling, and prevention of “pretend productivity”. Captured as the guiding case study; not yet an implementation issue.
 2. [x] **Overruns / started-work protection — SIMPLIFY; NO RESERVATION MACHINERY.** Notify the learner when a slot overruns or is missed. The system may offer a lightweight suggested adjustment, but should not deeply orchestrate the day. Preserve the generic task-time blocks and let the learner check them off when finished, regardless of how long completion actually takes. On busy days, optional slots can be compressed to make room for primary responsibilities. Do not reserve started work, create elaborate plan revisions or silently reshuffle the day.
 3. [x] **Source-change prompts — NARROWED.** User-entered tasks/commitments should simply appear in the Today schedule as updated time blocks/checklist items; do not notify users that they just added something themselves. A lightweight advisory is acceptable only when a meaningful change materially affects the day's existing plan, inviting the learner to decide what to do. No automatic complex replanning or routine alerts.
-4. [ ] **First-class assessment calendar records** — does NeuroNet need assessments as explicit dated objects linked to Topics, rather than relying on tasks/deadlines?
+4. [x] **First-class assessment calendar records — REJECTED.** Real-world exams/mocks can be represented by existing Tasks or Commitments; a separate Assessment entity has no sufficiently compelling user benefit to justify another object type.
 5. [ ] **Isolated sample and scratch workspaces** — should safe demo/sandbox environments be part of the product?
 6. [ ] **Persistent system guidance** — should useful prompts survive dismissal/cooldowns and have rate limits, rather than being ordinary toasts?
 7. [ ] **Todo suggestion-response history** — is it useful to remember opened/deferred/dismissed recommendations?
@@ -234,3 +234,8 @@ After each owner decision, update this section and the relevant summary before a
 ### Owner decision record — Decision 3 (2026-12-29)
 
 **Decision: ACCEPT only a narrow, user-controlled form of change awareness.** Tasks and commitments are normally entered deliberately by the learner; when one is added or edited, the Today schedule should naturally reflect it as another relevant time block/checklist item. Do not send redundant notifications announcing the user's own action. If a change genuinely and materially affects the existing plan, a brief advisory may explain that the day is affected and let the learner decide what to do. This is uncommon and should not justify complex change-detection infrastructure, automatic replanning algorithms, or routine alerts. No standalone issue created.
+
+
+### Owner decision record — Decision 4 (2026-12-29)
+
+**Decision: REJECT first-class Assessment objects for now.** The proposal concerned real-world school exams/mocks recorded in NeuroNet, not in-app examinations. The owner sees no substantial benefit over representing these with existing Tasks or Commitments. Do not add a separate Assessment entity or create an issue; revisit only if a concrete assessment-specific workflow later cannot be represented cleanly with existing objects.
