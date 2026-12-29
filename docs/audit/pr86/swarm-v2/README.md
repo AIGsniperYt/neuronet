@@ -1,0 +1,55 @@
+# PR #86 audit swarm — shared coordination
+
+**Branch: `integration/learning-loop-stack` only. DO NOT TOUCH MAIN.** This is the slop branch being audited. Baseline snapshot: `main@bed2c7018a5140d1b5d33d8c926ea1018c556715`; source snapshot: `integration/learning-loop-stack@882e08759074164ba6197c502939bb0509e16f75`. Confirm live refs before final verdicts.
+
+## How instances communicate
+GitHub is the shared coordination surface. Each instance must:
+1. Claim one packet below by adding `[instance label] — [packet] — IN PROGRESS` to the claims log in this file (commit to this branch).
+2. Read every assigned path at the source ref and the corresponding main file where it exists. For removals, inspect the main version and prove replacement or document the loss.
+3. Trace imports/callers, UI entry points, DB/schema/migration/sync contracts, desktop effects and tests as applicable.
+4. Write findings to its packet file. For large files, create separate detailed reports in this folder and link them.
+5. For every path state: purpose, actual behaviour, delta vs main, dependencies, user-visible effect, data impact, defects/risks, evidence, confidence, recommendation (keep/adapt/defer/reject/restore).
+6. Commit to this same branch. Do not edit another packet. Update claims log to COMPLETE with report links and unresolved questions.
+7. Do not change product code, merge, rebase, or push to main. Do not treat test counts as proof of product value.
+
+Packets are mutually exclusive and collectively exhaustive: **214 unique paths** (126 added, 56 modified, 32 removed).
+
+## persistence-sync — 3 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`
+
+## scheduler-workload — 46 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`
+
+## assessment-errorlog — 32 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/assessment-errorlog.md`
+
+## learning-memory-topics — 53 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/learning-memory-topics.md`
+
+## tests-verification — 35 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/tests-verification.md`
+
+## desktop-docs-release — 17 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/desktop-docs-release.md`
+
+## ui-editors-crosscut — 28 paths
+Status: UNCLAIMED
+Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
+
+## Claims log
+- No external worker claims recorded yet.
+
+## Final gates
+- [ ] All 214 paths individually accounted for.
+- [ ] Main-vs-slop capability matrix.
+- [ ] Every removed feature mapped to replacement or loss.
+- [ ] Data, sync/backend, desktop and release boundaries reconciled.
+- [ ] Independent second-pass review of critical findings.
+- [ ] Final distilled recommendations in `docs/audit/pr86/FINAL-DISTILLATION.md`.
+- [ ] Only after delivery to user may the slop branch be considered for deletion.
