@@ -35,7 +35,7 @@ The implementation is not a hardened filesystem boundary. It performs useful can
 | Native file-backed Journal in Qt | **NEW** | NativeFilesBridge invokables; Qt registration; Journal calls list/read/write/create/delete/move | Main has auth-only bridge and IndexedDB Journal; no native filesystem service | Desktop Journal edits ordinary Markdown files in a selected folder, independently of the Qt profile's IndexedDB | High |
 | Canonical path checks, symlink rejection and atomic replacement | **NEW, incomplete** | safeMarkdownPath, safeDirectoryPath, pathIsInside, QSaveFile::commit | Main has no native write bridge; existing HTTP server is read-only | Adds a constrained file API rather than arbitrary HTTP writes; does not close races between validation and use | High for implementation; medium for security assurance |
 | Browser-only fallback | **REGRESSION** | Without native bridge, one IndexedDB scratchpad capped at 100 KB | Main browser Journal supports multiple IndexedDB entries and full list/editor/insight workflow | Fallback is narrower than main's Journal and does not expose existing journal records | High |
-| WebChannel setup and origin restriction | **ALREADY IN MAIN** (new object registration only) | Adds neuron etNativeFiles to existing channel and readiness event | Main already installs QWebChannel for native auth and restricts page navigation to the local frontend origin | Reuses an existing host integration pattern; filesystem capability is new, not the channel mechanism | High |
+| WebChannel setup and origin restriction | **ALREADY IN MAIN** (new object registration only) | Adds neuronetNativeFiles to existing channel and readiness event | Main already installs QWebChannel for native auth and restricts page navigation to the local frontend origin | Reuses an existing host integration pattern; filesystem capability is new, not the channel mechanism | High |
 
 ## Detailed findings
 
@@ -44,7 +44,7 @@ The implementation is not a hardened filesystem boundary. It performs useful can
 **Implemented behaviour**
 
 - NativeFilesBridge exposes folder selection and info, folder opening, recursive Markdown/directory listing, directory creation, file read/write/delete, move/rename and dated Journal-entry creation (nativeFilesBridge.h:11-44; implementation nativeFilesBridge.cpp:25-348).
-- The Qt window constructs the object (main.cpp:366-370), registers it as neuron etNativeFiles on the existing QWebChannel (main.cpp:409-413), and publishes it to main-world JavaScript after channel readiness (main.cpp:425-452). CMake compiles both new bridge files (CMakeLists.txt:25-35).
+- The Qt window constructs the object (main.cpp:366-370), registers it as neuronetNativeFiles on the existing QWebChannel (main.cpp:409-413), and publishes it to main-world JavaScript after channel readiness (main.cpp:425-452). CMake compiles both new bridge files (CMakeLists.txt:25-35).
 - The Journal calls the bridge: getAllJournals maps listMarkdownFiles results; getJournal reads contents; addJournal writes an existing path or creates a file; deleteJournal removes it (journalTool.js:240-300). Folder selection, creation, moving and renaming also have UI callers (journalTool.js:706-815).
 - The file list is lazy-loaded: metadata is listed first, then the selected file is read. The UI exposes folder navigation, rename, move and delete controls (tools/journal.html:333-403).
 
@@ -88,7 +88,7 @@ Keep the API narrow and root-relative, but make the selected-root boundary an op
 
 The existing main-page navigation gate accepts the app's http://127.0.0.1:4173 origin (plus its blob URLs); external top-level links are handed to the system browser and external frames are blocked (main.cpp:326-354). The branch registers the filesystem object on the same page channel, with scripts configured not to run in subframes (main.cpp:409-452). This narrows exposure to the local app page, but it is not a sandbox against compromised same-origin JavaScript: any script executing in that page can invoke the exposed file methods within the selected root. The bridge has no per-method confirmation or capability token.
 
-The readiness code waits for neuron etNativeFiles-ready only when the native-host marker is present; ordinary browser mode does not wait for Qt. The callback wrapper adapts WebChannel callback-style method calls to Promises (journalTool.js:21-130).
+The readiness code waits for neuronetNativeFiles-ready only when the native-host marker is present; ordinary browser mode does not wait for Qt. The callback wrapper adapts WebChannel callback-style method calls to Promises (journalTool.js:21-130).
 
 **Browser fallback and data risk**
 
