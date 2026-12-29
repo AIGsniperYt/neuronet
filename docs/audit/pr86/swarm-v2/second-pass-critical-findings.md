@@ -83,3 +83,34 @@ The deleted regression suites still leave specific gaps: deck storage, Error Log
 - The reports are committed to the audit branch; source/product code has not been modified by this reviewer.
 - This document is a second-pass cross-packet synthesis, not an independent sign-off. Keep the separate independent-review gate open until another agent or the owner checks the critical migration and capability-loss claims.
 - The final owner-facing distillation remains a separate deliverable.
+
+
+## Final live-ref and CI verification — 2026-12-29
+
+### Ref integrity and exact scope
+
+- Current `main`: `bed2c7018a5140d1b5d33d8c926ea1018c556715`.
+- Current `integration/learning-loop-stack`: `9be77e5776a6fe2a27973f40d98d6c53eafb8b4b`.
+- Original product-source snapshot: `882e08759074164ba6197c502939bb0509e16f75`.
+- The source snapshot's tree was `927796015b625b65ef01771cfd2f27787d13c03a`; current branch tree is `3d051f7cf4e939d5654cd23eaed88ddc6b6a9e50`.
+- Direct current-main/current-branch tree comparison: 236 differing paths = 148 added, 56 modified, 32 removed. Of the 148 added paths, 22 are audit-document additions since the source snapshot. Excluding those audit-only additions leaves the original **214 product paths: 126 added, 56 modified, 32 removed**.
+- Comparing the source snapshot tree to current branch tree shows exactly 22 changed paths, all under `docs/audit/pr86/`; no product-code paths changed during the audit. The 214-path product audit therefore remains anchored to the original source snapshot.
+- The PR's recorded base SHA is `03ca9e99ae714790ac1e2601ecf3739f4b752605`, while current main is `bed2c7018a5140d1b5d33d8c926ea1018c556715`. Current PR #86 is open and reports mergeable=false. Direct comparison of current main to current branch is divergent: branch is 2,173 commits ahead and 58 behind, with merge base `4fdaccb0d757ee211da763cb3e33dea3d310c6a9`. This is another reason not to treat the PR's old base metadata or GitHub's PR file list as the audit scope; the direct tree comparison against current main is authoritative for this review.
+
+### Actual Actions results on the audited product snapshot
+
+The current source snapshot `882e087` has two directly relevant workflow runs:
+
+- **Frontend sync syntax checks:** run `52575262741`, completed **failure**. Browser module syntax passed. The zero-dependency model/schema runner produced **1,308 assertions passed and 1 failed**. The only failure is `tests/onboarding.mjs`, “missing starter tools are omitted”. The implementation's `STARTER_TOOLS` is `tasks, memory, exam, timer`; `defaultStarterToolIds()` correctly filters that list against available definitions. The test supplies definitions `memory,timer` but expects only `memory`, so it incorrectly expects an available starter tool (Timer) to be omitted. The correct expected result for that fixture is `[memory, timer]`, or the fixture should omit Timer if it intends to test missing tools. This is a stale test assertion, not evidence of a production onboarding defect.
+- Because that Node step failed, the subsequent IndexedDB and all browser E2E steps in that run were skipped. Therefore the 882e087 source snapshot does **not** have a green full frontend workflow.
+- **Qt Linux desktop package:** run `52575262721`, completed **success** on Ubuntu 24.04 and 26.04. This proves the branch can build/package and smoke-test the executable in CI. It does not restore or validate the removed signed APT publication/release pipeline.
+
+Older successful Phase-2 run IDs cited in the branch's handoff/repair docs are from earlier heads and are not a substitute for verification of `882e087`. Audit docs committed after the source snapshot did not change product code or retrigger the path-filtered workflows.
+
+### Corrected interpretation
+
+- Test report's deleted-suite gaps remain valid.
+- Add the one stale onboarding assertion as a separate test-maintenance defect; do not misclassify it as a product regression.
+- Do not describe the current branch's frontend workflow as passing. Syntax passed; one unit/model assertion failed; IndexedDB/browser stages were skipped.
+- Qt build success is real but narrow; the release pipeline remains removed.
+- The source/product audit remains complete at 214 paths. Independent reviewer sign-off is still outstanding; this second pass is a coordinator cross-check, not a separate reviewer.
