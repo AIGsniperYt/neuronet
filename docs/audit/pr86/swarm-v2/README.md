@@ -59,3 +59,7 @@ Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 - [ ] Independent second-pass review of critical findings.
 - [ ] Final distilled recommendations in `docs/audit/pr86/FINAL-DISTILLATION.md`.
 - [ ] Only after delivery to user may the slop branch be considered for deletion.
+
+## Independent coordination check — 2026-12-29
+- Packet status fields need reconciliation before the final gate: README currently marks `scheduler-workload` COMPLETE while its report header says IN PROGRESS; README marks `learning-memory-topics` IN PROGRESS while its report header says UNCLAIMED; README marks `ui-editors-crosscut` IN PROGRESS while its report header says UNCLAIMED. `tests-verification` and `desktop-docs-release` remain UNCLAIMED in the README. Do not infer completion from claims-log entries alone; each packet owner should reconcile the report header and per-path ledger.
+- The persistence packet is independently confirmed COMPLETE. Its detailed report already records the high-severity `queueSyncSnapshot()` first-sync omission and the legacy exam-paper/attempt migration gap; no duplicate report is needed.
