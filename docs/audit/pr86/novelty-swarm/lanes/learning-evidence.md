@@ -32,7 +32,7 @@ Read `docs/audit/pr86/novelty-swarm/HANDOFF.md` first. Compared the audited prod
 **Main comparison**
 - Main `src/tools/memoryState.js` (blob `e21dd5ba4a73fde3e09484ef1c27cd156fc581f8`) defines the current per-item S/D/U, interval, next/last review, review count, phase, grade streak and recent-grade projection. `mergeMemoryStateIntoMeta` writes this state into the item's metadata; this is a current-state projection, not a complete attempt ledger.
 - Main `src/tools/memoryTool.js` (blob `6a5df4f0503a6fb6e8b958d249a6e19a1b093292`), `gradeCurrentCard`, updates and persists the target's Memory state. It also has an in-memory session/heap and can create Error Log entries after non-easy grades.
-- Main `src/tools/topicMaintenance.js` (blob `[main topicMaintenance blob from main tree]`), `buildMemoryMaintenanceEvent`, `buildTaskMaintenanceEvent`, `buildCustomTestMaintenanceEvent` and `buildExamMaintenanceEvent`, already attribute activity to linked Topics. Main's Topics maintenance therefore must not be misrepresented as absent.
+- Main `src/tools/topicMaintenance.js` (blob ``7b0fb5ba9cb27eb1800dbfe4aa242a613ce6d895``), `buildMemoryMaintenanceEvent`, `buildTaskMaintenanceEvent`, `buildCustomTestMaintenanceEvent` and `buildExamMaintenanceEvent`, already attribute activity to linked Topics. Main's Topics maintenance therefore must not be misrepresented as absent.
 - Main's activity events and Error Log are additional records, but they are not a versioned per-attempt Memory evidence stream containing the before/after state and profile delta. Main has no `src/learningEvidence.js`, `learnerProfiles` or `learningEvidence` store in its inspected tree.
 
 **Exact behavioural delta and value**
