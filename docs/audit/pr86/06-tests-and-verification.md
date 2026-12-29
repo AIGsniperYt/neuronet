@@ -1,0 +1,115 @@
+# Work packet: 06-tests-and-verification.md
+
+**Status: UNCLAIMED.** Claim through the coordinator file before starting. Work only on `integration/learning-loop-stack`; never touch main.
+
+## Required per-file audit format
+For every assigned path, document purpose, actual behaviour, exact delta vs main, dependencies/callers, user-visible impact, persistence/sync impact where relevant, defects/risks, evidence, confidence, and keep/adapt/defer/reject/restore recommendation. Read source, not just tests. Removed paths must be traced from main and matched to replacement or marked as lost.
+
+## Assigned paths
+- [ ] `tests/assessment-storage.test.mjs` — added
+- [ ] `tests/assessmentModel.mjs` — added
+- [ ] `tests/assessmentPriorityPolicy.mjs` — added
+- [ ] `tests/attempts-storage.test.mjs` — removed
+- [ ] `tests/attempts.mjs` — removed
+- [ ] `tests/attemptStats.mjs` — removed
+- [ ] `tests/attemptTimingPolicy.mjs` — added
+- [ ] `tests/browser/account_lifecycle.py` — modified
+- [ ] `tests/browser/error_log.py` — added
+- [ ] `tests/browser/exam_question_mark_scheme_criteria.py` — added
+- [ ] `tests/browser/onboarding_sample_workspace.py` — added
+- [ ] `tests/browser/scheduler_obligation_source_changes.py` — added
+- [ ] `tests/browser/scheduler_replanning.py` — added
+- [ ] `tests/browser/scheduler_revision_history.py` — added
+- [ ] `tests/browser/scheduler_source_watermark.py` — added
+- [ ] `tests/browser/system_messages.py` — added
+- [ ] `tests/browser/tasks_checklist.py` — added
+- [ ] `tests/browser/topic_revision.py` — added
+- [ ] `tests/browser/tracker_question_analytics.py` — added
+- [ ] `tests/commitmentWorkloadPolicy.mjs` — added
+- [ ] `tests/customTests.mjs` — removed
+- [ ] `tests/dailyWorkloadEnvelopePolicy.mjs` — added
+- [ ] `tests/dailyWorkloadScenarioMatrix.mjs` — added
+- [ ] `tests/dailyWorkloadSelectionPolicy.mjs` — added
+- [ ] `tests/decks-storage.test.mjs` — removed
+- [ ] `tests/demo_data_fixture.mjs` — modified
+- [ ] `tests/e2e_mdeditor_spaces.mjs` — removed
+- [ ] `tests/e2e_tasks_subtask_import_progress.mjs` — removed
+- [ ] `tests/e2e_topics_evidence.mjs` — removed
+- [ ] `tests/e2e_topics_maintenance_slice2.mjs` — removed
+- [ ] `tests/e2e_topics_maintenance.mjs` — removed
+- [ ] `tests/e2e_tracker.mjs` — modified
+- [ ] `tests/error-log-storage.test.mjs` — removed
+- [ ] `tests/errorLog.mjs` — removed
+- [ ] `tests/errorLogModel.mjs` — added
+- [ ] `tests/essentialWorkPolicy.mjs` — added
+- [ ] `tests/exam-question-storage.test.mjs` — added
+- [ ] `tests/examQuestionEvidence.mjs` — added
+- [ ] `tests/examQuestionMarkingRevision.mjs` — added
+- [ ] `tests/examQuestionModel.mjs` — added
+- [ ] `tests/examQuestionSelectionPolicy.mjs` — added
+- [ ] `tests/examQuestionTrackerAnalytics.mjs` — added
+- [ ] `tests/learnerProfilePolicy.mjs` — added
+- [ ] `tests/learning-evidence-profile-merge.test.mjs` — added
+- [ ] `tests/learning-evidence-storage.test.mjs` — added
+- [ ] `tests/learning-session-storage.test.mjs` — added
+- [ ] `tests/learningAllocationSimulation.mjs` — added
+- [ ] `tests/learningCoverageBreadthPolicy.mjs` — added
+- [ ] `tests/learningEvidence.mjs` — added
+- [ ] `tests/learningSessionLifecycle.mjs` — added
+- [ ] `tests/memoryCandidatePolicy.mjs` — added
+- [ ] `tests/memoryPolicy.mjs` — added
+- [ ] `tests/memoryQueueScopePolicy.mjs` — added
+- [ ] `tests/microSessionPolicy.mjs` — added
+- [ ] `tests/mixedLearningSessionPolicy.mjs` — added
+- [ ] `tests/onboarding.mjs` — added
+- [ ] `tests/questions-storage.test.mjs` — removed
+- [ ] `tests/questions.mjs` — removed
+- [ ] `tests/README.md` — modified
+- [ ] `tests/retentionCalibrationHistory.mjs` — added
+- [ ] `tests/retentionCalibrationPolicy.mjs` — added
+- [ ] `tests/retentionPredictionBenchmark.mjs` — added
+- [ ] `tests/retentionPredictionModel.mjs` — added
+- [ ] `tests/retentionSessionAdapter.mjs` — added
+- [ ] `tests/run.mjs` — modified
+- [ ] `tests/scheduler-plan-revision-storage.test.mjs` — added
+- [ ] `tests/schedulerAvailabilityPolicy.mjs` — added
+- [ ] `tests/schedulerDecisionExplanation.mjs` — added
+- [ ] `tests/schedulerHorizonPlanningPolicy.mjs` — added
+- [ ] `tests/schedulerHorizonScenarioMatrix.mjs` — added
+- [ ] `tests/schedulerPlanRevisionManifest.test.mjs` — added
+- [ ] `tests/schedulerReplanTriggerPolicy.mjs` — modified
+- [ ] `tests/schedulerRevisionDiffPolicy.mjs` — added
+- [ ] `tests/schedulerRevisionReservationPolicy.mjs` — added
+- [ ] `tests/schedulerSessionPlacementPolicy.mjs` — added
+- [ ] `tests/schedulerSourceAdapter.mjs` — added
+- [ ] `tests/schedulerSourceWatermarkMateriality.mjs` — added
+- [ ] `tests/schedulerSourceWatermarkPolicy.mjs` — added
+- [ ] `tests/schedulerTodoFinishPolicy.mjs` — added
+- [ ] `tests/schema.mjs` — modified
+- [ ] `tests/sessionProgressPolicy.mjs` — added
+- [ ] `tests/sessionRepairPolicy.mjs` — added
+- [ ] `tests/subjects.mjs` — modified
+- [ ] `tests/sync-recovery.test.mjs` — modified
+- [ ] `tests/sync-scheduling.test.mjs` — modified
+- [ ] `tests/systemMessages.mjs` — added
+- [ ] `tests/tags.mjs` — modified
+- [ ] `tests/task-checklist-storage.test.mjs` — added
+- [ ] `tests/task-suggestion-response-storage.test.mjs` — added
+- [ ] `tests/taskChecklistModel.mjs` — added
+- [ ] `tests/taskEffortPolicy.mjs` — added
+- [ ] `tests/tasks-topics-storage.test.mjs` — removed
+- [ ] `tests/tasks.mjs` — modified
+- [ ] `tests/taskSuggestionResponseModel.mjs` — added
+- [ ] `tests/timer.mjs` — modified
+- [ ] `tests/todoEssentialWorkloadPolicy.mjs` — added
+- [ ] `tests/topic-storage.test.mjs` — added
+- [ ] `tests/topicMaintenance.mjs` — removed
+- [ ] `tests/topicModel.mjs` — added
+- [ ] `tests/topicRevisionPolicy.mjs` — added
+- [ ] `tests/topics-storage.test.mjs` — removed
+- [ ] `tests/topics.mjs` — removed
+- [ ] `tests/topicSessionPlanningPolicy.mjs` — added
+- [ ] `tests/trackerProgressModel.mjs` — removed
+
+## Findings
+(To be completed by the assigned instance.)
