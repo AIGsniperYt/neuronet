@@ -15,7 +15,7 @@ GitHub is the shared coordination surface. Each instance must:
 Packets are mutually exclusive and collectively exhaustive: **214 unique paths** (126 added, 56 modified, 32 removed).
 
 ## persistence-sync — 3 paths
-Status: UNCLAIMED
+Status: IN PROGRESS — GPT-6-worker-2026-12-29
 Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`
 
 ## scheduler-workload — 46 paths
@@ -44,6 +44,7 @@ Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 
 ## Claims log
 - Coordinator instance (this conversation) — `ui-editors-crosscut` — IN PROGRESS. Owns cross-cutting/editor/timer/journal/tracker files and reconciliation.
+- GPT-6-worker-2026-12-29 — `persistence-sync` — IN PROGRESS.
 
 ## Final gates
 - [ ] All 214 paths individually accounted for.
