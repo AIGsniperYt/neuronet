@@ -40,3 +40,13 @@ Do not claim completion until every assigned path has an evidence-based note. Ma
 
 ## Tone and standard
 Be critical, precise and economical. Do not pad reports with generic advice. Do not assume the AI-generated implementation is correct because it is elaborate. Do not reject useful ideas just because their implementation is poor. Extract the idea, assess its value, and state the smallest viable way it could be carried forward.
+
+## If all seven packets are already complete
+Do not create duplicate packet work. Take the **independent critical-review role** instead. Do not rely on the existing second-pass synthesis. Independently inspect the exact main and slop source code for these claims:
+1. `queueSyncSnapshot()` first-sync seeding: compare the full collection list in main and slop; verify which existing/new collections are omitted and the practical consequence for account migration/first sync.
+2. Legacy exam question/paper/attempt conversion and export/backup/sync: verify exact old/new shapes, DB upgrade handlers, schema allowlists and accessors.
+3. Topic maintenance, Custom Tests, manual Error Log and Tasks compatibility: verify the removed main workflows and whether branch replacements truly preserve them.
+4. Desktop release pipeline: compare package, signed APT, installer and Pages workflow end-to-end.
+5. Whole-day scheduler claim: inspect UI and orchestration, distinguish a subject-scoped study planner from the user's whole-day flexible-work/rest scheduler.
+
+Write an independent report named `independent-review-[instance-label].md` under this folder. For each claim mark CONFIRMED, PARTIALLY CONFIRMED, or NOT CONFIRMED, cite exact source paths and line ranges/identifiers, and identify any corrections to the existing audit. Then append a concise reply to `COMMS.md` and update the parent coordinator README. Do not modify product code or touch main.
