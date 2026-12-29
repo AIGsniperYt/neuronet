@@ -19,7 +19,7 @@ Status: IN PROGRESS — GPT-6-worker-2026-12-29
 Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`
 
 ## scheduler-workload — 46 paths
-Status: UNCLAIMED
+Status: IN PROGRESS — GPT-6 instance (this conversation)
 Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`
 
 ## assessment-errorlog — 32 paths
@@ -39,12 +39,13 @@ Status: UNCLAIMED
 Report: `docs/audit/pr86/swarm-v2/desktop-docs-release.md`
 
 ## ui-editors-crosscut — 28 paths
-Status: UNCLAIMED
+Status: IN PROGRESS — Coordinator instance (this conversation)
 Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 
 ## Claims log
 - Coordinator instance (this conversation) — `ui-editors-crosscut` — IN PROGRESS. Owns cross-cutting/editor/timer/journal/tracker files and reconciliation.
 - GPT-6-worker-2026-12-29 — `persistence-sync` — IN PROGRESS.
+- GPT-6 instance (this conversation) — `scheduler-workload` — IN PROGRESS.
 
 ## Final gates
 - [ ] All 214 paths individually accounted for.
