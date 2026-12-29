@@ -42,7 +42,7 @@ This overlaps the persistence-sync and learning-memory-topics findings. The sour
 
 ### TV-3 — New browser tests cover important flows, but their scope is narrow (medium/high)
 
-The added scripts cover Error Log interaction, exam mark-scheme criteria, onboarding sample workspace, system guidance, task checklists, Tracker question analytics and topic revision. These are valuable user-visible checks. Some are standalone scripts with their own server/browser setup; the onboarding, system-message, task-checklist and topic-revision scripts reuse helpers from `account_lifecycle.py`. Their tests should be included in a single discoverable CI command with explicit dependencies and failure propagation.
+The added scripts cover Error Log interaction, exam mark-scheme criteria, onboarding sample workspace, system guidance, task checklists, Tracker question analytics and topic revision. These are valuable user-visible checks. Some are standalone scripts with their own server/browser setup; the onboarding, system-message, task-checklist and topic-revision scripts reuse helpers from `account_lifecycle.py`. **Cross-check against the workflow after this packet was drafted:** `.github/workflows/sync-js-check.yml` explicitly invokes all eight browser scripts in this packet (including Error Log), installs Playwright/Chromium, and also runs the Node policy runner and IndexedDB suite. So the concern that these eight are not invoked by CI is resolved for the inspected source snapshot. This still does not establish that the workflow has passed.
 
 The modified `account_lifecycle.py` expands the shared BackendMock and browser helpers. Because many tests depend on it, helper changes have a large blast radius; keep its route handling deterministic and assert cleanup of browser/server resources on failures.
 
@@ -131,7 +131,7 @@ All 35 assigned paths are accounted for below.
 
 - **Coverage replacement must be explicit.** A new test with a similar name or feature area is not proof that an old data contract or UI behaviour remains protected.
 - **Storage tests use isolated IndexedDB names.** This is good for determinism, but only migration fixtures created at the actual main DB version can prove upgrade compatibility.
-- **Browser test discovery matters.** Several Python scripts use pytest-style `test_*` functions while others use a `main()` entry point; a CI command must discover/invoke both forms intentionally. A script existing in the repository does not prove it ran.
+- **Browser test invocation is explicit in the inspected workflow.** The eight browser scripts in this packet are directly invoked by `.github/workflows/sync-js-check.yml`; no reliance on generic pytest discovery is needed for these files. This verifies intended invocation, not successful execution.
 - **Shared helper blast radius:** the expanded `account_lifecycle.py` is imported by several browser tests. Keep its BackendMock semantics stable and avoid hidden test-order dependencies.
 - **Simulation ≠ validation:** synthetic candidate distributions can show algorithmic invariants, not that the ranking is optimal, fair, or beneficial for learning.
 - **Host parity remains unresolved:** browser E2E does not establish Qt desktop behaviour, and Node storage tests do not establish native bridge/restart behaviour.
@@ -146,7 +146,7 @@ All 35 assigned paths are accounted for below.
 
 ## Unresolved questions
 
-- Does the modified GitHub Actions workflow run all seven new browser tests, including both pytest-style and script-style files?
+- Does the inspected `sync-js-check.yml` workflow currently pass on the source branch, including all explicitly invoked browser tests? This audit verified invocation only, not a completed Actions run.
 - Is the removed Error Log storage suite fully covered by `learning-evidence-storage.test.mjs`, including all indexes, deletion semantics, sync coalescing and account isolation?
 - Is there an equivalent deck storage suite elsewhere outside this packet?
 - What is the exact mapping from old Tracker progress-model invariants to the new question analytics projection?
