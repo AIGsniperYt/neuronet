@@ -188,6 +188,32 @@ This is an owner case study and a strong direction for the next scheduler discus
 Timezone/DST correctness is acceptable conventional engineering if handled with minimal complexity. For the expected student use case, the operating system's local timezone should normally be sufficient; do not build elaborate timezone configuration or let timezone support become a source of architectural bloat.
 
 
+
+## Bounded owner decision session
+
+Purpose: distil the genuinely useful scheduler/product ideas from PR #86 and the owner's case study into a short, coherent feature direction/roadmap for later manual implementation. This is design synthesis, not branch-code transfer. Do not create one issue per observation; create or update implementation issues only after the design is coherent and the owner wants actionable work tracked. The later issue-triage pass will cut existing issue length and overhead.
+
+### Table of contents and decision queue
+
+The queue is finite: **8 remaining decisions** after the current owner case study. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
+
+1. [x] **Core scheduling direction / owner case study** — visible daily intentions, Todo time blocks, learner-pinned priorities, optional recommendations, focused single-task slots, flexible real-life interruptions, forgiving rescheduling, and prevention of “pretend productivity”. Captured as the guiding case study; not yet an implementation issue.
+2. [ ] **Plan revisions and started-work protection** — should replanning preserve work already started/paused and explain what changed?
+3. [ ] **Source-change prompts** — should changes to Tasks/Commitments or other inputs trigger a concise “your plan changed” explanation?
+4. [ ] **First-class assessment calendar records** — does NeuroNet need assessments as explicit dated objects linked to Topics, rather than relying on tasks/deadlines?
+5. [ ] **Isolated sample and scratch workspaces** — should safe demo/sandbox environments be part of the product?
+6. [ ] **Persistent system guidance** — should useful prompts survive dismissal/cooldowns and have rate limits, rather than being ordinary toasts?
+7. [ ] **Todo suggestion-response history** — is it useful to remember opened/deferred/dismissed recommendations?
+8. [ ] **Native Markdown Journal storage** — should the desktop Journal support real user-owned Markdown files under a selected folder?
+9. [ ] **Question-duration estimation** — should test timing use hierarchical robust estimates when enough reliable data exists?
+10. [ ] **Content-redacted source watermarks** — is source-specific change detection worth its added machinery?
+
+The list above contains **9 remaining decisions**, not 8; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
+
+### Recording rule
+
+After each owner decision, update this section and the relevant summary before asking the next question. Do not ask the owner to repeat decisions. Do not create issues for rejected/deferred ideas. At the end, produce a concise scheduler feature roadmap and a separate concise list of other accepted PR #86 ideas. Only then begin issue triage if the owner chooses.
+
 ## Owner handoff progress
 
 - [x] Slice 1 — Historical assessment versioning: **REJECTED**. Questions are immutable by design; rare typo corrections do not justify version-history machinery or permanent extra data. No GitHub issue.
