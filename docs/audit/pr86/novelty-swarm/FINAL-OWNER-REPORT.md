@@ -7,20 +7,20 @@
 The corrected six-lane audit plus independent red-team review found **15 narrowly defined positive concepts**: 14 NEW and one SUPERIOR method. They are not evidence that PR #86 is a better overall product. Main remains stronger in several established workflows, and the branch has serious unresolved cloud/migration compatibility and specific regressions.
 
 Live refs checked on 2026-12-29:
-- **main:** `bed2c7018a5140d1b5b33d8c926ea1018c556715` (live ref rechecked; unchanged).
+- **main:** `bed2c7018a5140d1b5d33d8c926ea1018c556715` (live ref rechecked; unchanged).
 - **integration/learning-loop-stack:** latest audit head `60434578e8cf621e4c27f0d0ee5948bf6df1952b`; product source comparison snapshot `882e08759074164ba6197c502939bb0509e16f75`.
 
 ## Ranked good-stuff shortlist
 
 Ranking reflects likely value to NeuroNet's stated direction, not code volume or implementation size.
 
-### 1. Historical assessment integrity — NEW, strong
+### 1. Historical assessment integrity — NEW, strong (AUDIT FINDING; OWNER REJECTED)
 
 The branch preserves old question content (prompt, mark scheme, marks, parts and criteria), pins each attempt to the exact content version, and records later marking corrections as append-only events. Main currently edits the canonical question record and updates corrected attempts in place; its part-result snapshots do not preserve the complete old question.
 
-**Why it matters:** a past result remains interpretable even after the question or marking is corrected. This is particularly valuable when comparing performance over time or auditing self-marking.
+**Initial audit rationale:** a past result remains interpretable even after the question or marking is corrected.
 
-**Implementation maturity:** implemented data model, DB validation and attempt-history lookup. Full historical rendering across every tracker/export/backup/restore/remote-update path is not yet proven. Marking revisions share the branch's `examQuestionAttempts` object store; they are not a separate collection.
+**Owner decision (2026-12-29): REJECT; no issue to create.** The user's intended model is that exam questions are immutable and should be entered correctly in the first place. A rare typo correction is a minor app-data tweak, not a justification for permanent question-version histories, correction chains, additional records, and the associated data/maintenance burden. Do not carry this machinery or its data model into main. This is a far-fetched hypothetical, not a present NeuroNet requirement.
 
 ### 2. Durable learning evidence and repair sessions — NEW, strong
 
@@ -138,3 +138,11 @@ Six technical lane reports were completed: assessment history, learning evidence
 The audit is source-based. It does not claim fresh end-to-end browser/Qt tests, adversarial filesystem tests, production Worker compatibility, prospective learning outcomes or safe populated-database migration. Those are explicit evidence gaps, not silently assumed successes.
 
 **Bottom line:** PR #86 contains worthwhile ideas, especially assessment history, durable learning evidence/repair, clock-time scheduling primitives, safe isolated workspaces and native Markdown Journal storage. But main is still the stronger foundation. Treat this report as a set of design discoveries for independent manual decisions—not as a reason to move branch code into main.
+
+## Owner handoff progress
+
+- [x] Slice 1 — Historical assessment versioning: **REJECTED**. Questions are immutable by design; rare typo corrections do not justify version-history machinery or permanent extra data. No GitHub issue.
+- [ ] Slice 2 — Durable learning evidence and repair-session lifecycle: next.
+- [ ] Remaining concepts — proceed from largest architectural decisions to smaller bounded ideas, one owner-facing slice at a time.
+
+**Issue convention:** only concepts the owner marks for later consideration become GitHub issues. Apply a dedicated `extracted-from-pr-86` label to every such issue so they can be audited together. Rejected concepts do not become issues. No code is transferred from this branch.
