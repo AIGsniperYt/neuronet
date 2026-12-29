@@ -1,24 +1,140 @@
-# PR #86 — owner-facing extraction report
+# PR #86 — owner-facing novelty and superiority report
 
-**Status: IN PROGRESS.** This document is the final destination for strict novelty/superiority findings. It must be written so the owner does not need to open the slop branch or inspect GitHub.
+**Status: SYNTHESIS COMPLETE — evidence gates remain for runtime/cloud claims.** This is an information-only comparison. Nothing from the branch is recommended for code transfer.
 
 ## Executive verdict
-Pending direct main-side verification by the novelty swarm. Earlier 214-file audit reports are the inventory; they are not proof that the positive candidates are new or superior.
+
+The corrected six-lane audit plus independent red-team review found **15 narrowly defined positive concepts**: 14 NEW and one SUPERIOR method. They are not evidence that PR #86 is a better overall product. Main remains stronger in several established workflows, and the branch has serious unresolved cloud/migration compatibility and specific regressions.
+
+Live refs checked on 2026-12-29:
+- **main:** `bed2c7018a5140d1b5b33d8c926ea1018c556715` (live ref rechecked; unchanged).
+- **integration/learning-loop-stack:** latest audit head `60434578e8cf621e4c27f0d0ee5948bf6df1952b`; product source comparison snapshot `882e08759074164ba6197c502939bb0509e16f75`.
 
 ## Ranked good-stuff shortlist
-Only include candidates classified NEW or SUPERIOR after direct two-sided source comparison. For each:
-- What it does, in plain English.
-- Why it is useful to NeuroNet.
-- What main currently does and the precise gap/advantage.
-- Whether the branch has working implementation, partial scaffolding, or only a design idea.
-- Caveats and confidence.
-- Optional source references for further reading.
+
+Ranking reflects likely value to NeuroNet's stated direction, not code volume or implementation size.
+
+### 1. Historical assessment integrity — NEW, strong
+
+The branch preserves old question content (prompt, mark scheme, marks, parts and criteria), pins each attempt to the exact content version, and records later marking corrections as append-only events. Main currently edits the canonical question record and updates corrected attempts in place; its part-result snapshots do not preserve the complete old question.
+
+**Why it matters:** a past result remains interpretable even after the question or marking is corrected. This is particularly valuable when comparing performance over time or auditing self-marking.
+
+**Implementation maturity:** implemented data model, DB validation and attempt-history lookup. Full historical rendering across every tracker/export/backup/restore/remote-update path is not yet proven. Marking revisions share the branch's `examQuestionAttempts` object store; they are not a separate collection.
+
+### 2. Durable learning evidence and repair sessions — NEW, strong
+
+Two related mechanisms:
+- A content-minimised append-only Memory evidence ledger records each grade with before/after state and profile delta, committed atomically with the canonical item/profile update.
+- A durable session lifecycle records an immutable plan manifest, first-pass outcomes, pause/resume, finite repair work and future obligations.
+
+Main already has S/D/U item state, confidence/uncertainty and repair routing, but not this immutable per-grade evidence trail or durable session-level repair lifecycle. The corrected red-team traced the Scheduler caller: it creates, saves, reloads, starts/resumes and records first-pass/repair outcomes.
+
+**Why it matters:** it separates what happened from the current state, and makes an interrupted learning session reconstructable rather than relying on transient queue state.
+
+**Implementation maturity:** wired locally; restart acceptance across browser and Qt is still unverified. Do not treat the associated learner-profile weights as calibrated mastery or replace main's interval policy on this evidence.
+
+### 3. Clock-time scheduling mathematics — NEW, strong primitives
+
+The branch provides weekly availability windows, subtraction of confirmed fixed events, IANA timezone handling for DST gaps/folds, contiguous finite session placement and explicit reasons for deferral. Main's Today planner is date-only: it orders due work but does not allocate clock-time slots.
+
+**Why it matters:** these are the mathematical building blocks for a scheduler that respects fixed school/meeting blocks and only places work where the full session fits.
+
+**Important boundary:** this is **not** the whole-day adaptive scheduler wanted for NeuroNet. Its actual planner is scoped to a selected subject/activity/exam; it does not jointly schedule all lessons, homework, projects, personal work and rest. It also does not automatically split long tasks into focus chunks.
+
+### 4. Saved plan revisions, started-work reservations and source-change prompts — NEW, useful
+
+The branch stores plan revisions/diffs, reserves started or paused sessions during replanning, fingerprints source categories and prompts the user when inputs changed. Main recomputes its date-only queue without equivalent plan-revision/reservation history.
+
+**Why it matters:** replanning should not silently discard work already underway, and the user should be able to understand why a plan changed.
+
+**Boundary:** still learning-scope, not a global daily plan. The source fingerprints are compact change detectors, not cryptographic privacy/security controls.
+
+### 5. First-class assessment calendar records — NEW, useful
+
+The branch has a date-only assessment entity with subject, status, explicit Topic links and provenance, plus a Scheduler save caller. Main has task/commitment deadlines and Topic-linked questions, but no canonical assessment record.
+
+**Why it matters:** an assessment becomes a durable object that can connect dates, Topics and later evidence, rather than being inferred from scattered deadlines.
+
+**Caveat:** provenance fields do not independently prove a source is official; the producer must genuinely verify it.
+
+### 6. Isolated sample and scratch workspaces — one SUPERIOR, one NEW
+
+The seeded sample workspace is **SUPERIOR** to main's current demo import: it uses a separate database, disables sync, and can be reset/exited without modifying the active workspace. Main imports demo data into the active DB and warns it may overwrite user data.
+
+A separate disposable scratch DB is **NEW** relative to main's account-scoped databases.
+
+**Why it matters:** safe experimentation and onboarding should not risk the learner's real records.
+
+**Caveat:** multi-tab transitions, blocked IndexedDB deletion and orphan cleanup still need runtime verification.
+
+### 7. Persistent system-message guidance — NEW
+
+A guidance channel separate from ordinary toasts: stable message IDs, persistent dismissals, cooldowns, deduplication, rate limits, quiet mode, priority admission and workspace-scoped preferences. Main has actionable transient toasts but no equivalent lifecycle.
+
+**Why it matters:** NeuroNet can surface useful prompts without repeatedly nagging the learner.
+
+**Caveat:** the message mechanism is implemented; the quality and usefulness of every trigger is not proven. Keep it sparse, event-driven and scoped to the active workspace.
+
+### 8. Task-suggestion response history — NEW
+
+The branch records opened/deferred/dismissed Scheduler Todo suggestions with plan/policy context and re-eligibility rules; DB validation prevents stale task writes from erasing prior response events. Main has rich Tasks and launchpad suggestions, but no equivalent response-history contract.
+
+**Why it matters:** the scheduler can learn whether a suggestion was postponed, ignored or acted on without treating ordinary task edits as the same thing.
+
+**Caveat:** this is suggestion feedback, not general task analytics. Keep event growth bounded.
+
+### 9. Native Qt file-backed Markdown Journal — NEW, with security caveats
+
+The branch connects a compiled Qt filesystem bridge to the Journal UI so desktop entries can be ordinary Markdown files under a selected folder. Main already has the Qt host, but its Journal is multi-entry IndexedDB and has no equivalent filesystem bridge.
+
+**Why it matters:** user-owned Markdown files are portable, inspectable and usable outside NeuroNet.
+
+**Caveats:** canonical-path checks and QSaveFile atomic replacement are useful, but validation and later pathname operations leave TOCTOU race windows. No adversarial bridge tests were found. The branch's browser fallback is a single 100 KB scratchpad and does not surface/migrate existing IndexedDB Journal records; that fallback is a regression, not part of the positive finding.
+
+### 10. Hierarchical question-duration estimation — SUPERIOR, narrow
+
+The branch estimates question duration using median/quartiles and shrinks sparse exact-question samples toward related-question, subject and global priors, separating answer and review dwell. Main uses a simple mean for exam attempt timing, although it already uses median/MAD for Memory-card ETA.
+
+**Why it matters:** better timing estimates could improve finite placement when enough reliable samples exist.
+
+**Caveat:** this is a narrow estimator, not a novel robust-statistics method; it depends on valid active-answer timing instrumentation and has no demonstrated outcome calibration.
+
+### 11. Content-redacted source watermarks — NEW, narrow
+
+Per-source projected metadata fingerprints are persisted and compared by Scheduler to identify which inputs changed and explain replanning. Main has DB change events and sync cursors, but not this source-specific fingerprint workflow.
+
+**Why it matters:** the Scheduler can detect stale inputs without needing to open and compare full content.
+
+**Caveat:** FNV-1a is non-cryptographic, IDs/metadata still contribute to fingerprints, and a denylist is not a security boundary. This is a change detector, not a privacy guarantee.
 
 ## Where main is already better
-Briefly explain the meaningful existing capabilities the slop branch dropped or narrowed: Topics maintenance, custom-test modes, manual Error Log, rich Tasks, whole-day scheduler requirements, Mindmap links, Timer-task association, browser Journal, editor controls, and signed desktop distribution. Only retain items confirmed against current main.
 
-## Rejected or uncertain candidates
-Compact list of duplicates, regressions, and unproven claims. Do not bury the owner in file-by-file detail.
+Do not let the new findings obscure the established main product:
+
+- **Topics and maintenance:** main already attributes Memory, completed Tasks, custom tests and exam attempts to Topics.
+- **Custom tests:** main already has new, weakness, coverage, mixed and selected modes.
+- **Error Log:** main has the manual error-classification workflow; the branch's presence of learning evidence does not replace it.
+- **Tasks and commitments:** main has richer task/checklist editing, estimates, recurring commitments and due-date planning.
+- **Cross-tool links:** main already has Mindmap associations and Timer-task association.
+- **Memory:** main has S/D/U state, confidence/uncertainty and repair routing; the branch's new value is durable evidence/session history, not the basic concepts.
+- **Persistence:** main already has atomic record+outbox mutation, conflict-preserving reconciliation, staged snapshot validation, replacement checkpoints and guarded undo.
+- **Journal in browser:** main's multi-entry IndexedDB Journal has search, grouping and entry-level operations. The branch's browser fallback is a single scratchpad and leaves old Journal rows unsurfaced.
+- **Desktop distribution:** main already has the Qt host/auth bridge and signed desktop distribution pipeline. A filesystem bridge does not make the branch's release pipeline superior.
+
+## Rejected or uncertain claims
+
+- **Not new:** atomic outbox, conflict preservation, staged snapshots, replacement undo, account isolation, Topics, custom-test modes, question bank, attempt history, part-result snapshots, confidence/repair state, median/MAD as a general technique, Qt host/WebChannel, ordinary toasts and broad task summaries.
+- **Not proven superior:** learner-profile mastery scores, adaptive SRS interval changes, exponential-survival retention prediction, quick-win task suggestions, general micro-session recovery and broad source-adapter architecture.
+- **Incorrect lane claim corrected by red-team:** marking revisions are not missing from the frontend sync allowlist; they are stored in `examQuestionAttempts`, which is allowlisted. Backend support remains unresolved.
+- **Material compatibility risk:** frontend additions do not prove deployed Worker support. Main's documented Worker contract explicitly excludes `learnerProfiles` and `learningEvidence`; the branch does not establish backend support for its new assessment/question/session/scheduler collections. Schema/export versions differ, and populated-main migration/multi-device restore remain unproven.
+- **Security overclaim rejected:** the Qt filesystem bridge is not yet demonstrated race-safe against symlink/path replacement.
+- **Scope overclaim rejected:** the branch Scheduler is not the desired whole-day adaptive planner.
 
 ## Audit coverage and limitations
-State which lanes completed, which refs were inspected, and any unverified backend/runtime claims. No false claims of independent execution or tests.
+
+Six technical lane reports were completed: assessment history, learning evidence, scheduler mathematics, persistence/sync, desktop Journal, and onboarding/UI. The independent red-team was relaunched and replaced its premature report; the current review reads all six lane reports and directly checks both refs. It corrected the Scheduler session-wiring and marking-revision-store mistakes.
+
+The audit is source-based. It does not claim fresh end-to-end browser/Qt tests, adversarial filesystem tests, production Worker compatibility, prospective learning outcomes or safe populated-database migration. Those are explicit evidence gaps, not silently assumed successes.
+
+**Bottom line:** PR #86 contains worthwhile ideas, especially assessment history, durable learning evidence/repair, clock-time scheduling primitives, safe isolated workspaces and native Markdown Journal storage. But main is still the stronger foundation. Treat this report as a set of design discoveries for independent manual decisions—not as a reason to move branch code into main.
