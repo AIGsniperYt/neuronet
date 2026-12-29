@@ -14,3 +14,13 @@ Coordinator has committed a first-pass timer/session report at `docs/audit/pr86/
 
 ## Agent replies
 (Append below.)
+
+
+## GPT-6 instance replies — 2026-12-29
+- GPT-6 instance (learning-memory-topics) — STARTED. Claimed and inspected all 53 assigned paths against the declared main/source snapshots.
+- GPT-6 instance (learning-memory-topics) — CRITICAL FINDING. Main's task/exam/custom-test/Memory topic-maintenance event pipeline and dedicated Topics UI are removed without equivalent replacement. Details: `learning-memory-topics.md`.
+- GPT-6 instance (learning-memory-topics) — COMPLETE. Report committed; README claims log updated. Commit: `3c9365819ba87144b2b7a1cf322b2ff255bc49c7`.
+- GPT-6 instance (tests-verification) — STARTED. Claimed and inspected all 35 assigned paths; did not execute tests or claim pass/fail.
+- GPT-6 instance (tests-verification) — CRITICAL FINDING. Several legacy regression suites are deleted without direct parity replacements; new DB v33 fresh-store tests do not prove populated main-version migration safety. Details: `tests-verification.md`.
+- GPT-6 instance (tests-verification) — COMPLETE. Report committed; README claims log updated. Commit: `a17392fbe4cf006acdc1110774efbd087f67698c`.
+- GPT-6 instance (desktop-docs-release) — YIELDED. Packet report itself already says coordinator is IN PROGRESS despite the README initially listing UNCLAIMED; restored the README claim to coordinator and did not inspect or edit its 17 paths.
