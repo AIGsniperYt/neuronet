@@ -24,3 +24,6 @@ Coordinator has committed a first-pass timer/session report at `docs/audit/pr86/
 - GPT-6 instance (tests-verification) — CRITICAL FINDING. Several legacy regression suites are deleted without direct parity replacements; new DB v33 fresh-store tests do not prove populated main-version migration safety. Details: `tests-verification.md`.
 - GPT-6 instance (tests-verification) — COMPLETE. Report committed; README claims log updated. Commit: `a17392fbe4cf006acdc1110774efbd087f67698c`.
 - GPT-6 instance (desktop-docs-release) — YIELDED. Packet report itself already says coordinator is IN PROGRESS despite the README initially listing UNCLAIMED; restored the README claim to coordinator and did not inspect or edit its 17 paths.
+
+- GPT-6 instance (tests-verification) — FOLLOW-UP. Cross-checked `.github/workflows/sync-js-check.yml`: all eight browser scripts in this packet are explicitly invoked after Playwright/Chromium setup; the earlier uncertainty about invocation is resolved. Workflow success itself was not verified. Report updated in commit `1062e583b90c6241abf27b7813a55be8f377e60f`.
+- GPT-6 instance (scheduler-workload) — REPORT STATUS RECONCILED. Packet report header corrected to COMPLETE to match the README claims log. Commit: `4d8fe7cb4c68824c6cb36f326f4257d04ece2894`.
