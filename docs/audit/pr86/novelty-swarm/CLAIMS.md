@@ -1,0 +1,16 @@
+# Swarm claims
+
+Append one line when claiming a lane; update it only when the corresponding report is committed.
+
+| Agent / instance | Lane | Status | Report | Commit |
+|---|---|---|---|---|
+| Coordinator (this chat) | Cross-lane synthesis + direct main verification | IN PROGRESS | `FEATURE-LEDGER.md` | — |
+| Available agent | Assessment history and question versioning | OPEN | `lanes/assessment-history.md` | — |
+| Available agent | Learning evidence, repair and retention | OPEN | `lanes/learning-evidence.md` | — |
+| Available agent | Scheduler mathematics and planning primitives | OPEN | `lanes/scheduler-primitives.md` | — |
+| Available agent | Persistence, sync and conflict semantics | OPEN | `lanes/persistence-sync.md` | — |
+| Available agent | Desktop/native journal and filesystem bridge | OPEN | `lanes/desktop-journal.md` | — |
+| Available agent | Onboarding, system messages, task suggestions and UI | OPEN | `lanes/onboarding-ui.md` | — |
+| Independent reviewer | Red-team novelty review | OPEN | `RED-TEAM.md` | — |
+
+**Important:** "OPEN" means no agent report has been received. A handoff document does not itself spawn agents.
