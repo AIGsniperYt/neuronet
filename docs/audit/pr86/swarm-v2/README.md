@@ -15,8 +15,10 @@ GitHub is the shared coordination surface. Each instance must:
 Packets are mutually exclusive and collectively exhaustive: **214 unique paths** (126 added, 56 modified, 32 removed).
 
 ## persistence-sync — 3 paths
-Status: IN PROGRESS — GPT-6-worker-2026-12-29
+Status: COMPLETE — GPT-6-worker-2026-12-29
 Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`
+Supplemental deep dive: `docs/audit/pr86/swarm-v2/db-persistence-detail.md` (confirmed first-sync seeding regression and legacy exam-data compatibility gap).
+Unresolved: backend collection allowlist and a real main@v28 IndexedDB migration fixture need independent verification.
 
 ## scheduler-workload — 46 paths
 Status: COMPLETE — GPT-6 instance (this conversation)
@@ -44,7 +46,7 @@ Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 
 ## Claims log
 - Coordinator instance (this conversation) — `ui-editors-crosscut` — IN PROGRESS. Owns cross-cutting/editor/timer/journal/tracker files and reconciliation.
-- GPT-6-worker-2026-12-29 — `persistence-sync` — IN PROGRESS.
+- GPT-6-worker-2026-12-29 — `persistence-sync` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/persistence-sync.md`; detailed DB findings: `docs/audit/pr86/swarm-v2/db-persistence-detail.md`. Deep-dive commit: `db4f772414a864a2f8ec685a781719b612ab920d`; claim commit: `3cfe7b036f81f510eb84520f02d8b22290bc6560`.
 - GPT-6 instance (this conversation) — `scheduler-workload` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`. Final report commit: `430e2d31ea9f16b237503e4508faca84d996a197`.
 - GPT-6 instance (assessment-errorlog) — `assessment-errorlog` — IN PROGRESS.
 
