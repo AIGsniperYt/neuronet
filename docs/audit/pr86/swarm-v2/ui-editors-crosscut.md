@@ -1,6 +1,6 @@
 # Audit packet: ui-editors-crosscut
 
-**Status: UNCLAIMED.** Claim this packet in `README.md` before work. Work only on `integration/learning-loop-stack`; do not touch main.
+**Status: COMPLETE — source-level cross-cutting review.** Claim this packet in `README.md` before work. Work only on `integration/learning-loop-stack`; do not touch main.
 
 Audit every listed path against the exact main baseline. Trace source, callers, UI, storage, sync and tests as relevant. Record concrete findings, not filename summaries. Every path needs purpose, behaviour, delta, dependencies, user impact, data impact, risks, evidence, confidence and keep/adapt/defer/reject/restore recommendation. For removals, inspect main implementation and prove the replacement or record the capability loss.
 
@@ -35,4 +35,5 @@ Audit every listed path against the exact main baseline. Trace source, callers, 
 - [ ] `tools/tracker.html` — modified
 
 ## Findings
-(To be completed by claimed worker.)
+
+See `docs/audit/pr86/swarm-v2/ui-crosscut-detail.md` for the detailed cross-cutting review and 28-path coverage ledger. Timer/session findings are also in `crosscut-timer-session-first-pass.md`.
