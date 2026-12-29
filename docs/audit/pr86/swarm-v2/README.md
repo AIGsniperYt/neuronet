@@ -43,7 +43,7 @@ Status: UNCLAIMED
 Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 
 ## Claims log
-- No external worker claims recorded yet.
+- Coordinator instance (this conversation) — `ui-editors-crosscut` — IN PROGRESS. Owns cross-cutting/editor/timer/journal/tracker files and reconciliation.
 
 ## Final gates
 - [ ] All 214 paths individually accounted for.
