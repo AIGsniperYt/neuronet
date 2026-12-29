@@ -1,30 +1,17 @@
-# Journal — design note
+# Journal
 
-**Status:** MVP implemented (STUB storage).  
-**Scope:** A private, local space for personal reflection — psychological realisations, philosophical thoughts, self-analysis and self-optimisation. Not an academic log, not a planner, not a habit tracker.
+Journal is a Markdown workspace on NeuroNet Desktop. Pick a folder on the computer and the tool lists Markdown files inside it, including files in subfolders. Entries are saved in that folder, and the folder is not uploaded to NeuroNet cloud sync.
 
-## Intent
+The sidebar shows the folder hierarchy and files. Create folders there, filter the list by folder, and move or rename the open Markdown file from its editor actions. New entries go into the selected folder; from **All files**, they go into `Journal/` with today's date. The folder can also be opened from the tool.
 
-Students (and people in general) often reflect a lot but struggle to *prove* it later: when asked for a concrete example of introspection, the feeling is familiar but the specifics are gone. This tool exists to give those thoughts a place to land so they can be revisited, quoted and built on.
+## Browser scratchpad
 
-Writing here is also a way to think: talking to yourself on the page can surface bottlenecks, clarify values, and turn vague discomfort into something workable. The journal is about improving as a person, not performing productivity.
+The browser has one small scratchpad file, limited to 100 KB. It syncs with the signed-in account so a student can write in the browser and pick it up on another device. It is not the full local Journal folder. It stays in place until the user edits or clears it.
 
-## Principles
+In Desktop, choose the destination folder and use **Copy scratchpad here**. NeuroNet writes a dated Markdown file and reads it back to verify the contents. The browser scratchpad stays unchanged, so it can continue to be edited and copied again later.
 
-- **Unstructured by default.** No required fields, no schedules, no streaks, no goals, no moods. A rigid system turns reflection into homework.
-- **Free entries.** Each thought gets its own entry with an optional title, created when inspiration hits. "Reflect" always opens a fresh page.
-- **Retrievable.** Full-text search and a quiet **Insight** mark let you find the entries that mattered when you need evidence of your own thinking.
-- **Private.** Entries live on this device. They are included in your JSON export/backup but never sent to cloud sync.
+## Editor
 
-## MVP behaviour
-
-- Markdown-capable editor (via the vendored `md-format`), defaulting to a spacious source view with the built-in source/split/preview toggle available.
-- A small, opt-in prompt ("Prompt") if you want a starting point — never shown by default, insertable and dismissible.
-- Reverse-chronological list grouped by month, with snippet, word count and last-edited time.
-- Autosave; explicit delete with confirmation.
-
-## Storage — STUB
-
-Entries are stored in the `journals` IndexedDB object store (schema v12) for now so the feature works today and survives browser resets through export/import. This is **stub storage**: the planned overhaul moves user-owned data to the PC/file system. The journal accessors in `src/db.js` are kept thin and the UI talks only to them, so migration should replace the persistence layer rather than the tool.
-
-Out of scope for the MVP: file-system mode, tags/folders, templates, mood tracking, calendar heatmaps, attachments, encryption, AI summaries.
+- Markdown source, split and preview views with formatting controls.
+- Search, optional insight marks and reverse-chronological file listing.
+- Autosave to the selected local folder in Desktop or to the single browser scratchpad.

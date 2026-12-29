@@ -107,7 +107,7 @@
 
     .tasks-quick-add {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 150px 160px 125px 190px auto;
+      grid-template-columns: 150px 160px 125px 190px auto;
       gap: 8px;
       padding: 12px;
       border: 1px solid var(--glass-border);
@@ -117,7 +117,13 @@
 
     /* A repeat has a schedule, not a deadline, so the due-date cell goes away. */
     .tasks-quick-add.recurring {
-      grid-template-columns: minmax(0, 1fr) 160px 190px auto;
+      grid-template-columns: 160px 190px auto;
+    }
+
+    #tasksQuickTitle {
+      grid-column: 1 / -1;
+      min-height: 46px;
+      font-size: max(17px, var(--text-md, 1rem));
     }
 
     .tasks-quick-add [hidden] { display: none; }

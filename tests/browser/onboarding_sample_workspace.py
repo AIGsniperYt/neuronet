@@ -90,23 +90,7 @@ async def test_fresh_guest_and_existing_local_profiles(browser, base_url: str):
     await guest_page.wait_for_function(
         "() => document.querySelector('.nn-onboard')?.hidden === true"
     )
-    await guest_page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
-    await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
-    await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour-meta')?.textContent.includes('2 OF')")
-    await guest_page.locator(".nn-interface-tour-panel [data-tour-back]").click()
-    await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour-meta')?.textContent.includes('1 OF')")
-    for expected_step in range(2, 6):
-        await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
-        await guest_page.wait_for_function(
-            "(step) => document.querySelector('.nn-interface-tour-meta')?.textContent.includes(step + ' OF')",
-            arg=str(expected_step),
-        )
-    await guest_page.locator(".nn-interface-tour-panel [data-tour-next]").click()
-    await guest_page.wait_for_function("() => document.querySelector('.nn-interface-tour')?.hidden === true")
-    tour_state = await guest_page.evaluate(
-        """() => JSON.parse(localStorage.getItem("neuronet:interface-tour:v1:neuronet") || "null")"""
-    )
-    assert tour_state["status"] == "completed", tour_state
+    assert await guest_page.locator(".nn-interface-tour").count() == 0
     assert await guest_page.evaluate("() => document.activeElement?.id === 'browseToolsBtn'")
 
     guest_pins = await guest_page.evaluate(
@@ -190,12 +174,10 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     }
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
 
-    # Dismiss the account's own first-use setup; the scratch workspace must
-    # independently offer the complete first-use journey.
+    # Dismiss the account's first-use guide; scratch gets the same guide without
+    # an additional interface tour.
     await page.locator(".nn-onboard [data-skip]").click()
-    await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
-    await page.keyboard.press("Escape")
-    await page.wait_for_function("() => document.querySelector('.nn-interface-tour')?.hidden === true")
+    assert await page.locator(".nn-interface-tour").count() == 0
 
     # Create a real account record before switching workspaces.
     await page.evaluate(
@@ -220,20 +202,27 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     real_database = "neuronet-account-" + ACCOUNT_ID
     real_profile_before_sample = (await current_workspace(page))["profile"]
 
-    # The completed tour remains deliberately replayable from workspace controls.
+    # One getting-started guide replaces the separate interface tour.
     await page.locator("#sidebarProfile").click()
-    await page.locator("#workspaceTourBtn").click()
-    await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
-    await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
-    await page.wait_for_function("() => document.activeElement?.id === 'sidebarProfile'")
+    assert await page.locator("#workspaceTourBtn").count() == 0
+    await page.locator("#workspaceSetupBtn").click()
+    await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=15_000)
+    await page.locator(".nn-onboard [data-skip]").click()
 
     # A saved Google token must not prevent testing a genuinely blank,
     # unauthenticated learner workspace. The account database remains intact.
     await page.locator("#sidebarProfile").click()
     await page.wait_for_selector("#dropdown", state="visible")
     assert await page.locator("#dropdown > #workspacePreviewBtn").count() == 0
-    await page.locator(".workspace-advanced-actions summary").click()
-    await page.wait_for_selector(".workspace-advanced-actions #workspacePreviewBtn", state="visible")
+    menu_width_before = await page.locator("#dropdown").evaluate("element => element.getBoundingClientRect().width")
+    await page.locator(".profile-menu-group summary").click()
+    await page.wait_for_selector(".profile-menu-group #workspacePreviewBtn", state="visible")
+    menu_width_after = await page.locator("#dropdown").evaluate("element => element.getBoundingClientRect().width")
+    assert abs(menu_width_after - menu_width_before) < 1, (menu_width_before, menu_width_after)
+    icon_lefts = await page.locator("#themeBtn > i, #workspaceSetupBtn > i, .profile-menu-group > button > i").evaluate_all(
+        "icons => icons.map(icon => icon.getBoundingClientRect().left)"
+    )
+    assert len(set(round(value) for value in icon_lefts)) == 1, icon_lefts
     assert await page.locator("#dropdown").is_visible()
     await page.locator("#workspacePreviewBtn").click()
     await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=45_000)
@@ -243,15 +232,14 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     assert scratch_state["nodes"] == [], scratch_state["nodes"]
     assert await page.evaluate("() => window.currentUser") is None
 
-    # Choose the research/deep-work path. It changes suggested pins, not the
-    # tool catalogue or the underlying feature set.
+    # Profiles select pins from the full catalogue; individual tools can then
+    # be added or removed without being assigned a learner level.
     await page.locator(".nn-onboard [data-next]").click()
-    for persona, expected_tools in [
-        ("foundations", ["tasks", "memory", "exam"]),
-        ("efficiency", ["tasks", "memory", "exam", "scheduler"]),
-        ("research", ["analysis", "mindmap", "journal", "tasks"]),
+    for profile, expected_tools in [
+        ("bareMinimum", ["tasks", "memory", "exam"]),
+        ("modestSetup", ["tasks", "memory", "exam", "scheduler", "tracker", "errorLog"]),
     ]:
-        await page.locator(f'.nn-onboard [data-persona="{persona}"]').click()
+        await page.locator(f'.nn-onboard [data-profile="{profile}"]').click()
         selected = await page.evaluate(
             """() => {
               const key = Object.keys(localStorage).find(name =>
@@ -260,20 +248,39 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
               return key ? JSON.parse(localStorage.getItem(key)) : null;
             }"""
         )
-        assert selected["learnerPath"] == persona, selected
+        assert selected["starterProfile"] == profile, selected
         assert selected["selectedTools"] == expected_tools, selected
 
-    await page.locator(".nn-onboard [data-next]").click()
+    await page.locator('.nn-onboard [data-profile="fullSetup"]').click()
+    selected = await page.evaluate(
+        """() => {
+          const key = Object.keys(localStorage).find(name =>
+            name.startsWith("neuronet:onboarding:v1:neuronet-scratch-")
+          );
+          return key ? JSON.parse(localStorage.getItem(key)) : null;
+        }"""
+    )
+    assert selected["starterProfile"] == "fullSetup", selected
+    assert "analysis" in selected["selectedTools"] and "journal" in selected["selectedTools"], selected
+    await page.locator('.nn-onboard [data-tool-toggle="timer"]').click()
+    custom_selection = await page.evaluate(
+        """() => {
+          const key = Object.keys(localStorage).find(name => name.startsWith("neuronet:onboarding:v1:neuronet-scratch-"));
+          return JSON.parse(localStorage.getItem(key));
+        }"""
+    )
+    assert custom_selection["starterProfile"] == "custom", custom_selection
+    assert "timer" not in custom_selection["selectedTools"], custom_selection
+    await page.locator('.nn-onboard [data-profile="fullSetup"]').click()
     await page.locator(".nn-onboard [data-next]").click()
     await page.locator(".nn-onboard .nn-onboard-footer [data-finish]").click()
     scratch_name = scratch_state["name"]
     scratch_pins = await page.evaluate(
         """async () => (await (await import("/src/db.js")).getPinnedTools()).map(row => row.toolId)"""
     )
-    assert "analysis" in scratch_pins and "journal" in scratch_pins, scratch_pins
+    assert "analysis" in scratch_pins and "journal" in scratch_pins and "timer" in scratch_pins, scratch_pins
 
-    # Persona choices only organise the starting workspace. The full catalogue
-    # remains identical, including advanced tools, in every learner path.
+    # The catalogue exposes the same tools regardless of which profile is pinned.
     await page.locator("#browseToolsBtn").click()
     await page.wait_for_selector(".nn-catalogue:not([hidden])", timeout=15_000)
     await page.wait_for_function(
@@ -415,9 +422,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         "scratch-only record appeared in a cloud push"
     )
 
-    # The existing realistic sample workspace remains a separate, optional path.
+    # The sample workspace is available through the same getting-started guide.
     await page.locator("#sidebarProfile").click()
-    await page.locator("#sampleWorkspaceBtn").click()
+    await page.locator("#workspaceSetupBtn").click()
+    await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=15_000)
+    for _ in range(2):
+        await page.locator(".nn-onboard [data-next]").click()
+    await page.locator(".nn-onboard [data-try-demo]").click()
     await page.wait_for_selector(".nn-demo-banner:not([hidden])", timeout=45_000)
     sample_activation = await page.evaluate(
         """async () => {
@@ -437,9 +448,6 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         "after": real_outbox_after_sample_entry,
         "activation": sample_activation,
     }
-
-    await page.wait_for_selector(".nn-interface-tour-panel", timeout=15_000)
-    await page.locator(".nn-interface-tour-panel [data-tour-dismiss]").click()
 
     sample_state = await current_workspace(page)
     assert sample_state["name"] == DEMO_DB, sample_state["name"]
@@ -663,9 +671,13 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
     saved_sample_nodes = await read_store(page, DEMO_DB, "nodes")
     assert any(row.get("id") == SAMPLE_RECORD_ID for row in saved_sample_nodes)
 
-    # Re-enter through the profile menu and prove sample edits survive the reload.
+    # Re-enter through the same getting-started guide and prove sample edits survive the reload.
     await page.locator("#sidebarProfile").click()
-    await page.locator("#sampleWorkspaceBtn").click()
+    await page.locator("#workspaceSetupBtn").click()
+    await page.wait_for_selector(".nn-onboard:not([hidden])", timeout=15_000)
+    for _ in range(2):
+        await page.locator(".nn-onboard [data-next]").click()
+    await page.locator(".nn-onboard [data-try-demo]").click()
     await page.wait_for_selector(".nn-demo-banner:not([hidden])", timeout=45_000)
     reopened = await current_workspace(page)
     assert reopened["name"] == DEMO_DB, reopened["name"]
@@ -777,6 +789,7 @@ async def test_authenticated_sample_workspace_lifecycle(browser, base_url: str):
         await dialog.accept()
 
     await page.locator("#sidebarProfile").click()
+    await page.locator(".profile-menu-group summary").click()
     page.once("dialog", accept_confirmation)
     await page.locator("#deleteSampleWorkspaceBtn").click()
     await page.wait_for_function(

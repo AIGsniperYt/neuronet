@@ -3382,7 +3382,9 @@ function normalizeTaskRecord(task = {}) {
     id: task.id || crypto.randomUUID(),
     type: "task",
     title: String(task.title || "").trim(),
-    notes: String(task.notes || "").trim(),
+    notes: task.id === JOURNAL_SCRATCHPAD_ID
+      ? String(task.notes || "")
+      : String(task.notes || "").trim(),
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     importance: normalizeTaskImportance(task.importance),
@@ -3602,7 +3604,9 @@ export function addTasks(tasks) {
   });
 }
 
-export function getAllTasks() {
+const JOURNAL_SCRATCHPAD_ID = "neuronet-journal-scratchpad-v1";
+
+export function getAllTasksForSync() {
   return new Promise((resolve, reject) => {
     if (!db || !taskStoreExists()) {
       resolve([]);
@@ -3618,6 +3622,49 @@ export function getAllTasks() {
     };
     req.onerror = () => reject(req.error);
     tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getAllTasks() {
+  const tasks = await getAllTasksForSync();
+  return tasks.filter((task) => task.id !== JOURNAL_SCRATCHPAD_ID);
+}
+
+function getJournalScratchpadRecord() {
+  return new Promise((resolve, reject) => {
+    if (!db || !taskStoreExists()) { resolve(null); return; }
+    const tx = db.transaction("tasks", "readonly");
+    const req = tx.objectStore("tasks").get(JOURNAL_SCRATCHPAD_ID);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getJournalScratchpad() {
+  const record = await getJournalScratchpadRecord();
+  return record ? { markdown: String(record.notes || ""), updatedAt: Number(record.updatedAt) || Number(record.createdAt) || 0 } : null;
+}
+
+export async function saveJournalScratchpad(markdown) {
+  const contents = String(markdown || "");
+  if (new TextEncoder().encode(contents).length > 100 * 1024) {
+    throw new Error("The browser scratchpad is limited to 100 KB. Copy larger writing into Journal in NeuroNet Desktop.");
+  }
+  const existing = await getJournalScratchpadRecord();
+  return addTask({
+    ...(existing || {}),
+    id: JOURNAL_SCRATCHPAD_ID,
+    type: "task",
+    title: "Journal scratchpad",
+    notes: contents,
+    subject: "",
+    subjectId: "",
+    dueDate: "",
+    done: false,
+    createdAt: Number(existing?.createdAt) || Date.now(),
+    updatedAt: Date.now(),
+    importance: ""
   });
 }
 
@@ -5068,7 +5115,7 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
 export function queueSyncSnapshot() {
   return Promise.all([
     getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(),
-    getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasks(), getAllCommitments()
+    getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasksForSync(), getAllCommitments()
   ]).then((collections) => {
     const names = ["nodes", "quotes", "cues", "cards", "heaps", "decks", "subjects", "tasks", "commitments"];
     const tx = db.transaction([...names, "syncOutbox", "syncState"], "readwrite");

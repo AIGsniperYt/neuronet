@@ -1,11 +1,6 @@
 // Pure helpers for the Journal tool.
 //
-// STUB: this MVP stores entries in IndexedDB via the journal store in db.js.
-// The intended long-term home for personal journals is a user-owned file system
-// on the PC (see todo: "upgrade our current main provider for data storage being
-// indexed db and moving it to pc"). These helpers and the UI are deliberately
-// kept storage-agnostic so that migration can replace the persistence layer
-// without rewriting the reflective experience.
+// Journal entries use these helpers for date, search and display behaviour.
 
 export const JOURNAL_PROMPTS = [
   "What thought kept returning to you today?",
@@ -50,9 +45,14 @@ export function normalizeJournalEntry(entry = {}, now = nowMs()) {
   const id = String(entry.id || "").trim() || createJournalId();
   return {
     id,
+    path: String(entry.path || ""),
+    directory: entry.directory === undefined ? undefined : String(entry.directory || ""),
+    size: Math.max(0, Number(entry.size) || 0),
+    loaded: entry.loaded === true,
     type: "journal",
     title,
     body,
+    frontmatter: entry.frontmatter == null ? null : String(entry.frontmatter),
     insight: entry.insight === true,
     createdAt,
     updatedAt: Math.max(updatedAt, createdAt),

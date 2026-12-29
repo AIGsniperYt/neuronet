@@ -1,10 +1,4 @@
-<!--
-  Journal — STUB (IndexedDB today)
-  Personal reflective space for psychological/philosophical realisations and
-  self-optimisation. This is deliberately NOT a rigid academic log. The planned
-  storage overhaul will move user-owned data to the PC/file system; replace the
-  persistence layer in src/db.js, not this UI, when that lands.
--->
+<!-- Journal entries use Markdown files in a folder selected in NeuroNet Desktop. -->
 <div id="journalTool" class="journal-tool">
   <style>
     #journalTool {
@@ -57,6 +51,7 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .journal-repository-label { color: var(--text-muted); font-size: var(--text-xs, .76rem); max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .journal-btn {
       display: inline-flex;
       align-items: center;
@@ -140,6 +135,15 @@
       color: var(--text-muted);
       font-size: var(--text-xs, 0.76rem);
     }
+    .journal-folder-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; }
+    .journal-folder-head strong { color:var(--text-muted); font-size:var(--text-xs,.76rem); font-weight:650; }
+    .journal-folder-new { min-height:30px; padding:4px 8px; font-size:var(--text-xs,.76rem); }
+    .journal-folder-tree { display:grid; gap:2px; max-height:26vh; min-height:0; overflow:auto; }
+    .journal-folder-row { display:flex; align-items:center; gap:7px; width:100%; min-height:30px; box-sizing:border-box; padding:5px 8px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text-muted); font:inherit; font-size:var(--text-sm,.86rem); text-align:left; cursor:pointer; }
+    .journal-folder-row i { width:14px; flex:0 0 14px; color:var(--accent); text-align:center; }
+    .journal-folder-row:hover { background:rgba(var(--overlay-rgb),.055); color:var(--text-main); }
+    .journal-folder-row[aria-current="true"] { background:rgba(var(--accent-rgb),.09); border-color:rgba(var(--accent-rgb),.2); color:var(--text-main); }
+    .journal-folder-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .journal-list {
       flex: 1 1 auto;
       min-height: 0;
@@ -237,20 +241,15 @@
       font-size: var(--text-xs, 0.74rem);
     }
     .journal-editor-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .journal-title-wrap { padding: 18px 22px 0; }
-    .journal-title {
-      width: 100%;
-      border: 0;
-      background: transparent;
+    .journal-file-name-wrap { padding: 18px 22px 0; }
+    .journal-file-name {
       color: var(--text-main);
-      font: inherit;
       font-size: clamp(1.5rem, 3vw, 2rem);
       font-weight: 650;
       letter-spacing: -0.02em;
       line-height: 1.2;
-      outline: none;
+      overflow-wrap: anywhere;
     }
-    .journal-title::placeholder { color: rgba(var(--text-rgb), 0.28); }
     .journal-prompt-bar {
       padding: 6px 22px 0;
       display: flex;
@@ -325,7 +324,7 @@
       }
       .journal-head { padding: 14px; }
       .journal-heading p { display: none; }
-      .journal-title-wrap { padding: 14px 16px 0; }
+      .journal-file-name-wrap { padding: 14px 16px 0; }
       .journal-prompt-bar { padding: 6px 16px 0; }
       .journal-prompt { margin: 4px 16px 0; }
     }
@@ -334,9 +333,13 @@
   <div class="journal-head">
     <div class="journal-heading">
       <h1>Journal</h1>
-      <p>A private place to think out loud — reflections, realisations, and the record that you were paying attention.</p>
+      <p>Markdown files in a folder on this computer. They stay out of NeuroNet cloud sync.</p>
     </div>
     <div class="journal-head-actions">
+      <span id="journalRepositoryLabel" class="journal-repository-label">Choose a folder</span>
+      <button id="journalFolderBtn" class="journal-btn" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>Choose folder</span></button>
+      <button id="journalOpenFolderBtn" class="journal-btn icon-only" type="button" title="Open folder" aria-label="Open Journal folder" disabled><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button>
+      <button id="journalCopyScratchpadBtn" class="journal-btn" type="button" hidden><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copy scratchpad here</span></button>
       <button id="journalNewBtn" class="journal-btn primary" type="button">
         <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
         <span>New entry</span>
@@ -354,6 +357,8 @@
             <i class="fa-solid fa-star" aria-hidden="true"></i>
           </button>
         </div>
+        <div class="journal-folder-head"><strong>Folders</strong><button id="journalNewFolderBtn" class="journal-btn journal-folder-new" type="button" disabled><i class="fa-solid fa-folder-plus" aria-hidden="true"></i><span>New folder</span></button></div>
+        <nav id="journalFolderTree" class="journal-folder-tree" aria-label="Journal folders"></nav>
         <div id="journalListMeta" class="journal-list-meta"></div>
       </div>
       <div id="journalList" class="journal-list"></div>
@@ -366,6 +371,8 @@
           <div id="journalStats" class="stats"></div>
         </div>
         <div class="journal-editor-actions">
+          <button id="journalMoveBtn" class="journal-btn icon-only" type="button" title="Move this file to another folder" aria-label="Move this file to another folder" disabled><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>
+          <button id="journalRenameBtn" class="journal-btn icon-only" type="button" title="Rename this file" aria-label="Rename this file" disabled><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
           <button id="journalInsightBtn" class="journal-btn icon-only journal-insight-btn" type="button" aria-pressed="false" title="Mark as an insight worth revisiting">
             <i class="fa-solid fa-star" aria-hidden="true"></i>
           </button>
@@ -375,9 +382,8 @@
         </div>
       </div>
 
-      <div class="journal-title-wrap">
-        <label class="sr-only" for="journalTitle">Title</label>
-        <input id="journalTitle" class="journal-title" type="text" maxlength="160" placeholder="A title, if it wants one…" autocomplete="off" />
+      <div class="journal-file-name-wrap">
+        <div id="journalFileName" class="journal-file-name" role="heading" aria-level="2"></div>
       </div>
 
       <div class="journal-prompt-bar">
@@ -394,7 +400,7 @@
 
       <div id="journalEditorHost" class="journal-editor-host"></div>
       <div id="journalStatus" class="journal-status" aria-live="polite"></div>
-      <div class="journal-stub-note">Stored on this device for now. A planned file-system move will make these reflections yours to keep as files.</div>
+      <div class="journal-stub-note">Markdown files are saved in the selected folder. NeuroNet does not upload them.</div>
     </section>
   </div>
 </div>

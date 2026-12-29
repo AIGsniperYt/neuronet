@@ -27,6 +27,8 @@ add_executable(neuronet-desktop
     main.cpp
     nativeAuthBridge.cpp
     nativeAuthBridge.h
+    nativeFilesBridge.cpp
+    nativeFilesBridge.h
 )
 
 target_include_directories(neuronet-desktop PRIVATE

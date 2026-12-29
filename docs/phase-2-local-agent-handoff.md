@@ -73,7 +73,7 @@ The user has said not to stop until the repair work is complete, but this does n
 
 ## 5. Fixed repair queue and current implementation
 
-### A. First-use onboarding and guided tour
+### A. First-use setup and one guide
 
 Original defect:
 - setup described the learning loop but left the learner to discover the real interface alone;
@@ -81,31 +81,24 @@ Original defect:
 - the tour must not block tools.
 
 Implemented:
-- src/interfaceTour.js provides a five-step guided tour of navigation, tool catalogue, subject control, active tool area and profile/settings.
-- The tour is dismissible/skippable, replayable and stored per workspace.
-- It is non-modal and does not intercept normal tool interaction.
-- It is offered after onboarding/first-use entry.
-- A replay action is available from workspace/profile controls.
+- The three-step Getting started guide covers appearance, tool pins and the optional sample workspace.
+- It is available from the profile menu and opens at the beginning after completion; unfinished setup resumes at its saved step.
+- The sample workspace is opened from the guide. It does not launch a second tour.
+- Profile actions are ordered around use: Appearance and Getting started are visible first; infrequent data and workspace actions are grouped separately.
+- Scratch preview remains available under Manage data and workspaces and keeps its account isolation and return behaviour.
 
-Starter pin design:
-- Foundations: Tasks, Memory, Exam Questions.
-- Efficiency: Tasks, Memory, Exam Questions, Scheduler.
-- Research: Analysis, Mindmap, Journal, Tasks.
-- All other tools remain available in the catalogue. Persona selection never gates engine capabilities.
-
-Rationale:
-- Tasks capture obligations.
-- Memory supports active retrieval.
-- Exam Questions supports application and assessment.
-- Scheduler is added to the efficiency path because it offloads planning.
-- Research starts with Analysis/Mindmap/Journal/Tasks.
-- Keep the starter set small; users can pin additional tools later.
+Starter pin profiles:
+- Bare minimum: Tasks, Memory, Exam Questions.
+- Modest setup: adds Scheduler, Tracker and Error Log.
+- Everything: pins every tool in the catalogue.
+- The profile buttons set starting pins only. The full list shows each tool and its description; learners can adjust individual pins there and later in Browse all tools. These profiles do not describe student levels or limit tool access.
 
 Key acceptance:
-- fresh learner can find navigation, catalogue and relevant tools after one guided pass;
-- skip/dismiss/replay works;
-- tools remain usable during the tour;
-- account, scratch and sample tour state remain isolated.
+- a learner has one Getting started entry for setup and tool discovery;
+- profiles select pins from the whole catalogue, and individual tools can be toggled;
+- opening a sample workspace does not show another guide automatically;
+- tools remain available from the catalogue without completing setup;
+- scratch and sample data remain isolated from the account workspace.
 
 ### B. Compact Memory / Exam Question error classification
 
@@ -191,13 +184,13 @@ Original defect:
 - “Try as a new learner” was permanently prominent in the profile menu despite being a deliberate testing feature.
 
 Implemented:
-- moved it under expandable Advanced workspace actions;
-- retained a replay-tour control;
+- renamed it “Start a fresh workspace” and grouped it with infrequent data and workspace actions;
+- removed the separate interface-tour control and duplicate sample-workspace entry; the sample remains in Getting started;
 - preserved account authentication, scratch database isolation, sync suppression, reset and return-to-account behaviour.
 
 Acceptance:
 - it no longer dominates the profile menu;
-- preview, reset, tour and return work;
+- preview, reset and return work;
 - scratch/demo data never contaminates the real account or its cloud outbox.
 
 ## 6. Key semantic defects found and repaired during this campaign
@@ -265,13 +258,13 @@ Do not restart the design phase. The implementation and automated acceptance sui
 2. Check out integration/learning-loop-stack locally.
 3. Run the exact repository test commands and the relevant browser tests locally. Record commands and results.
 4. Visually inspect only the repaired journeys:
-   - fresh account onboarding, tour progression, dismissal and replay;
-   - Foundations/Efficiency/Research starter pins and complete catalogue;
+   - the single Getting started guide, dismissal and resume;
+   - Bare minimum/Modest setup/Everything profiles and the full selectable tool list;
    - Memory letter selector and expanded definitions;
    - Exam Question reason selector;
    - Scheduler Today/week/unscheduled view, actual session timing, why each Topic was selected, and session start/resume/completion;
    - sample curriculum, demo-only availability, reset and return isolation;
-   - profile menu with Advanced workspace actions collapsed and expanded.
+   - profile menu hierarchy and the Manage data and workspaces disclosure.
 5. Check the actual interaction at common desktop and narrow widths. Confirm no clipping, transparent backgrounds, top-left modal residue, duplicate visible controls or click-blocking overlay.
 6. Do not add more Topics, subjects, graphs, metrics or configuration unless a concrete acceptance failure requires it.
 7. If a real defect appears, trace the data/control flow first and patch only that defect. Add a regression test and update the repair plan.

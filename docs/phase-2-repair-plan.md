@@ -17,7 +17,7 @@ The user's observed behaviour and intended product semantics are the acceptance 
 
 This repair queue is limited to:
 
-1. First-use onboarding and guided tour.
+1. First-use onboarding and tool discovery.
 2. Deliberate starter-tool recommendations without feature gates.
 3. Compact Memory / Exam Question error classification.
 4. Scheduler cold-start curriculum, Topic scheduling and calendar-first experience.
@@ -38,22 +38,21 @@ The wider PR file-by-file audit and release audit are assigned to another agent.
 
 **Original defect:** the setup flow explained concepts but left a new learner to discover the actual interface alone.
 
-**Implemented:**
-- Added a five-step dismissible interface tour in src/interfaceTour.js.
-- The tour points out workspace navigation, the tool catalogue, subject control, active tool area and profile/settings.
-- Supports progression, dismissal/skip, keyboard dismissal, replay and independent per-workspace completion state.
-- The tour is non-modal and does not intercept ordinary tool interaction.
-- It is offered on first use after onboarding and in first-use workspace contexts, including scratch and sample workspaces.
-- A replay control is available from workspace/profile controls.
+**Updated after profile-menu review:**
+- NeuroNet now has one three-step Getting started guide for appearance, tool pins and the optional sample workspace.
+- The separate interface tour and profile replay action were removed because they repeated the basic guidance.
+- Opening the sample workspace from Getting started does not launch another guide.
+- Step 2 offers Bare minimum, Modest setup and Everything profiles, then lists every tool with its description and an individual pin toggle. These profiles do not represent learner levels.
+- The profile menu puts Appearance and Getting started first. Infrequent data and workspace actions are grouped under “Manage data and workspaces,” with a fixed width and aligned icons.
+- The “Start a fresh workspace” scratch preview remains available in that group and preserves its existing isolation and return behaviour.
 
-**Starter pins:**
-- Foundations: Tasks, Memory, Exam Questions.
-- Efficiency: Tasks, Memory, Exam Questions, Scheduler.
-- Research: Analysis, Mindmap, Journal, Tasks.
-- These are recommendations, not capability restrictions. Every tool remains accessible in the catalogue.
-- Rationale: Tasks capture obligations; Memory supports retrieval; Exam Questions supports application. Scheduler is added for the efficiency path because it offloads planning. Research starts with analysis/relationship tools. This is intentionally small; users can pin more later.
+**Starter pin profiles:**
+- Bare minimum: Tasks, Memory, Exam Questions.
+- Modest setup: adds Scheduler, Tracker and Error Log.
+- Everything: every tool in the catalogue.
+- Each tool remains individually selectable, and users can adjust pins later from Browse all tools.
 
-**Acceptance evidence:** the exact-head browser workflow passed account lifecycle and onboarding/sample-workspace journeys, including tour and catalogue checks.
+**Acceptance evidence:** earlier CI covered account lifecycle and onboarding/sample-workspace journeys. The consolidated profile menu and single-guide flow are awaiting the user's local desktop review.
 
 ## Repair 2 — compact error classification
 
@@ -124,8 +123,8 @@ The wider PR file-by-file audit and release audit are assigned to another agent.
 **Original defect:** “Try as a new learner” was permanently prominent in the profile menu despite being a deliberate testing feature.
 
 **Implemented:**
-- Moved the scratch/new-learner entry under expandable Advanced workspace actions.
-- Kept the direct replay-tour action available.
+- Moved the scratch/new-learner entry under “Manage data and workspaces.”
+- Removed the duplicate tour action and separate sample-workspace menu entry. The sample remains part of Getting started.
 - Preserved account authentication, scratch database separation, sync suppression, reset and return-to-account lifecycle.
 - Preserved deliberate access for testing onboarding.
 
@@ -153,7 +152,7 @@ The wider PR file-by-file audit and release audit are assigned to another agent.
 ### Verification limitations
 
 - The current assistant used GitHub repository/workflow tools; it did not run a local clone or personally inspect screenshots in a local browser.
-- Browser automation passed, including geometry and interaction assertions, but a local agent should still perform a short visual/interaction review of the actual onboarding tour, Memory panel, Scheduler agenda and profile menu.
+- Browser automation passed earlier, but the consolidated Getting started flow and profile menu still need the user's local desktop review alongside the Memory panel and Scheduler agenda.
 - Automated green status does not replace the user's own fresh-learner test.
 
 ## Next action for the local agent

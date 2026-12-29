@@ -1,4 +1,4 @@
-import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, isScratchWorkspaceActive, openScratchWorkspace, resetScratchWorkspace, replacePinnedTools, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
+import { initDB, closeDB, getCurrentDBName, isDemoWorkspaceActive, deleteOnboardingDemoWorkspace, getSyncState, switchDBToAccount, deleteCurrentAccountDatabase, hasCurrentWorkspaceData, ACTIVE_DB_NAME_KEY, isCloudSyncRelevantChange, isScratchWorkspaceActive, openScratchWorkspace, resetScratchWorkspace, replacePinnedTools, addNode, addNodes, getAllNodes, getNode, deleteNode, addQuote, addQuotes, getAllQuotes, getQuote, deleteQuote, clearNodes, clearQuotes, clearCues, addCues, getQuotesForSubject, getAnalysisNodesForSubject, getDueQuotesForSubject, getDueAnalysisNodesForSubject, getQuotesReferencedByAnalysis, getAnalysesReferencingQuote, getPinnedTools, pinTool, unpinTool, setPinnedToolsOrder, getSubjects, getAllSubjects, addSubject, deleteSubject, renameSubject, mergeSubjects, setSubjectOrder, setSubjectLevel, ensureSubjectIdentity, addSubjects, clearSubjects, addCue, getAllCues, getCue, deleteCue, getCuesForQuote, getCuesForAnalysis, getCuesForSubject, updateCueLinks, getAllTags, addTag, deleteTag, findExistingQuote, findExistingQuoteByText, linkAnalysisToQuote, unlinkAnalysisFromQuote, getFormattedQuote, resolveQuoteInSource, addCard, addCards, getAllCards, getCard, getCardsForDeck, getCardsForDeckId, getCardsForQuote, getDueCardsForDeck, deleteCard, deleteCardsForDeck, clearCards, clearTags, addDeck, addDecks, getAllDecks, getDeck, getDecksForSubject, deleteDeckRecord, deleteDeck, clearDecks, ensureDeckMembership, sortDecksByCreated, buildDeckForest, flattenDeckTree, getDeckDescendantIds, groupDecksBySubject, getDeckPath, describeDeckDeletion, UNSORTED_DECK_NAME, addHeap, addHeaps, getAllHeaps, getHeap, deleteHeap, clearHeaps, addTask, addTasks, getAllTasks, deleteTask, clearTasks, getJournalScratchpad, saveJournalScratchpad, addCommitment, addCommitments, getAllCommitments, deleteCommitment, clearCommitments, getLearnerProfile, saveLearnerProfile, persistMemoryAttempt, clearLearningEvidence, clearLearnerProfiles, getAllLearningEvidence, getAllLearnerProfiles, replaceLearningEvidence, replaceLearnerProfiles, getAllExamQuestions, getAllExamQuestionAttempts, saveExamQuestion, archiveExamQuestion, persistExamQuestionAttempt, replaceExamQuestionData, getAllLearningSessions, getLearningSession, saveLearningSession, replaceLearningSessions, clearLearningSessions, getAllSchedulerPlanRevisions, saveSchedulerPlanRevision, replaceSchedulerPlanRevisions, clearSchedulerPlanRevisions, getAllAssessments, saveAssessment, deleteAssessment, replaceAssessmentData, clearAssessments, getAllTopics, saveTopic, archiveTopic, getAllTopicRevisionEvents, recordTopicRevision, replaceTopicData, clearTopicData, addJournal, addJournals, getJournal, getAllJournals, deleteJournal, clearJournals, getAllExamQuestionMarkingRevisions, persistExamQuestionMarkingRevision, getAllErrorLogEntries, saveErrorLogEntry, deleteErrorLogEntry, replaceErrorLogEntries, clearErrorLogEntries } from "./db.js";
 import { syncLocalWithCloud, syncNow, restoreCloudToDevice, isCloudSyncActive } from "./sync.js";
 import { createOnboarding } from "./onboarding.js";
 import { createSystemMessages } from "./systemMessages.js";
@@ -342,16 +342,13 @@ const tools = {
       onMinimise: () => minimiseCurrentTool()
     })
   },
-  // STUB: journal persistence is IndexedDB today, planned move to PC/file
-  // storage later. Keep this tool's storage access behind db.js helpers.
   journal: {
     name: "Journal",
     file: "journal.html",
     init: () => initJournalTool({
-      getAllJournals,
-      getJournal,
-      addJournal,
-      deleteJournal,
+      nativeFiles: window.neuronetNativeFiles,
+      getJournalScratchpad,
+      saveJournalScratchpad,
       escapeHtml,
       dialog,
       toast
@@ -400,11 +397,11 @@ function setProfileUI(user) {
     userName.textContent = scratchPreview ? "New learner preview" : user ? user.name || user.email || "User" : DEFAULT_PROFILE.name;
   }
 
-  if (authActionBtn) authActionBtn.style.display = user || scratchPreview ? "none" : "block";
-  if (logoutBtn) logoutBtn.style.display = user && !scratchPreview ? "block" : "none";
+  if (authActionBtn) authActionBtn.style.display = user || scratchPreview ? "none" : "flex";
+  if (logoutBtn) logoutBtn.style.display = user && !scratchPreview ? "flex" : "none";
   if (workspacePreviewBtn) {
     workspacePreviewBtn.style.display = "block";
-    workspacePreviewBtn.textContent = scratchPreview ? "Return to previous workspace" : "Try as a new learner";
+    workspacePreviewBtn.textContent = scratchPreview ? "Return to previous workspace" : "Start a fresh workspace";
   }
   if (scratchWorkspaceBanner) {
     scratchWorkspaceBanner.hidden = !scratchPreview;
@@ -1439,8 +1436,8 @@ const NEURAL_KEY = "neuronet:neural";
 const THEMES = [
   {
     id: "forest",
-    name: "Forest",
-    description: "Deep green · the original",
+    name: "Evergreen",
+    description: "Deep green",
     chrome: { dark: "#0b1f17", light: "#f6f8f7" },
     swatches: {
       dark: ["#0b1f17", "#102b20", "#2cffb3", "#e6fff5"],
@@ -2270,6 +2267,11 @@ async function renderQuickActions() {
       loadTool("journal", { fresh: true })
         .catch((error) => console.error("Could not open Journal:", error));
     };
+  }
+
+  const newTaskBtn = document.getElementById("dashNewTask");
+  if (newTaskBtn) {
+    newTaskBtn.onclick = () => loadTool("tasks", { intent: "task" });
   }
 }
 
@@ -3937,10 +3939,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("workspaceSetupBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);await onboardingController.open();
   });
-  document.querySelector(".workspace-advanced-actions summary")?.addEventListener("click",(event)=>event.stopPropagation());
-  document.getElementById("workspaceTourBtn")?.addEventListener("click",(event)=>{
-    event.stopPropagation();setProfileDropdown(false);onboardingController.openTour({returnFocus:document.getElementById("sidebarProfile")});
-  });
+  document.querySelector(".profile-menu-group summary")?.addEventListener("click",(event)=>event.stopPropagation());
   document.getElementById("workspacePreviewBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
     if(isScratchPreviewMode()){returnFromScratchPreview();return;}
@@ -3960,10 +3959,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }, true);
   document.body.dataset.scratchControlsReady = "true";
-  document.getElementById("sampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
-    event.stopPropagation();setProfileDropdown(false);
-    try{await enterOnboardingDemoWorkspace();}catch(error){toast(error.message||"Could not open the sample workspace.");}
-  });
   document.getElementById("deleteSampleWorkspaceBtn")?.addEventListener("click",async(event)=>{
     event.stopPropagation();setProfileDropdown(false);
     if(!window.confirm("Delete the separate sample workspace and all changes made inside it? Your real workspace is not affected."))return;

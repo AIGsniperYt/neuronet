@@ -121,7 +121,9 @@ export function classifySchedulerReplanTrigger(detail, { now = Date.now() } = {}
 
   const recordIds = [...new Set((Array.isArray(detail.ids) ? detail.ids : [])
     .map((value) => String(value ?? "").trim())
+    .filter((id) => id !== "neuronet-journal-scratchpad-v1")
     .filter(Boolean))].sort();
+  if (store === "tasks" && recordIds.length === 0 && Array.isArray(detail.ids) && detail.ids.length) return null;
 
   return {
     policyVersion: SCHEDULER_REPLAN_TRIGGER_POLICY_VERSION,
