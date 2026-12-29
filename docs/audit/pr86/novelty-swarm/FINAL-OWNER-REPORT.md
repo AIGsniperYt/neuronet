@@ -139,6 +139,55 @@ The audit is source-based. It does not claim fresh end-to-end browser/Qt tests, 
 
 **Bottom line:** PR #86 contains worthwhile ideas, especially assessment history, durable learning evidence/repair, clock-time scheduling primitives, safe isolated workspaces and native Markdown Journal storage. But main is still the stronger foundation. Treat this report as a set of design discoveries for independent manual decisions—not as a reason to move branch code into main.
 
+
+## Owner case study — the actual scheduling problem (2026-12-29)
+
+This is the owner's lived example and should guide the scheduler's product direction more than the branch's elaborate planner architecture.
+
+### What happens
+
+The owner often keeps the day's intentions in their head. That creates two problems:
+
+1. **Cognitive burden:** holding tasks, priorities, durations and competing intentions in memory is overwhelming.
+2. **Pretend productivity:** the owner can spend the primary usable time on a genuinely productive but secondary activity (for example, developing NeuroNet), while the important primary work (studying, large holiday homework and question packs) gets silently squeezed out. The secondary activity is not worthless; it is simply consuming time that should have been protected for the primary responsibility. The owner finishes having made visible progress, but not on the work that mattered most that day.
+
+This is not ordinary laziness or a need for a system to control every minute. It is a prioritisation failure made easy by invisible time allocation: the preferred task expands into the time that was meant for something else.
+
+### Real-day complication
+
+Some activities are not neatly represented by formal calendar events. Showering is often an afternoon activity with flexible timing. Eating also happens around the afternoon, but its timing is not fully under the student's control because the owner's mother decides when the meal happens. The day therefore contains:
+- fixed commitments;
+- important but movable obligations;
+- flexible personal/offline activities;
+- interruptions or changes the learner cannot fully control.
+
+The scheduler must not pretend every activity has a precise, user-controlled time. It should let users represent meaningful constraints without demanding a complete timetable.
+
+### The simpler product direction
+
+Start incrementally. The likely high-value foundation is:
+
+- Let a Todo carry a **desired time block / duration** (for example, “study Biology for about an hour”), rather than only a due date.
+- Let the learner **pin what they want to get done today**. The system may recommend candidates, but the learner remains in control.
+- Process today's Todos into **real clock-time slots**, making the intended allocation visible at a glance.
+- Give each task a fair, focused, uninterrupted slot. During that slot, the expectation is one task only—no competing task or multitasking.
+- Make it acceptable for a slot to be missed occasionally. Prefer sticking to the plan, but support honest rescheduling rather than a punitive controller or a brittle schedule.
+- Keep flexible activities and uncertain offline events representable without forcing them into false precision.
+- Make the primary-versus-secondary allocation visible, so enjoyable secondary work cannot quietly consume the time reserved for higher-priority study.
+
+The core value is not sophisticated optimisation. It is externalising the plan, protecting dedicated attention, and helping the learner actually do what they intended.
+
+### Design principle
+
+**A scheduler should organise and protect the learner's intentions, not govern the learner.** Avoid a patriarchal all-day controller, elaborate policy machinery and overengineering. The owner's estimate is that most of the value may come from a small amount of functionality: visible daily intentions, Todo time blocks, learner-pinned priorities, straightforward slotting and focused execution.
+
+This is an owner case study and a strong direction for the next scheduler discussion, **not yet a fully specified implementation contract or approval to create an issue**.
+
+### Timezone scope
+
+Timezone/DST correctness is acceptable conventional engineering if handled with minimal complexity. For the expected student use case, the operating system's local timezone should normally be sufficient; do not build elaborate timezone configuration or let timezone support become a source of architectural bloat.
+
+
 ## Owner handoff progress
 
 - [x] Slice 1 — Historical assessment versioning: **REJECTED**. Questions are immutable by design; rare typo corrections do not justify version-history machinery or permanent extra data. No GitHub issue.
