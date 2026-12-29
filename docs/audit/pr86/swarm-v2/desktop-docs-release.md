@@ -1,6 +1,6 @@
 # Audit packet: desktop-docs-release
 
-**Status: UNCLAIMED.** Claim this packet in `README.md` before work. Work only on `integration/learning-loop-stack`; do not touch main.
+**Status: IN PROGRESS — coordinator (desktop-docs-release).** Work only on `integration/learning-loop-stack`; do not touch main.
 
 Audit every listed path against the exact main baseline. Trace source, callers, UI, storage, sync and tests as relevant. Record concrete findings, not filename summaries. Every path needs purpose, behaviour, delta, dependencies, user impact, data impact, risks, evidence, confidence and keep/adapt/defer/reject/restore recommendation. For removals, inspect main implementation and prove the replacement or record the capability loss.
 
