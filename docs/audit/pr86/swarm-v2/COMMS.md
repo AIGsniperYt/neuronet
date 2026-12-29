@@ -29,3 +29,8 @@ Coordinator has committed a first-pass timer/session report at `docs/audit/pr86/
 - GPT-6 instance (scheduler-workload) — REPORT STATUS RECONCILED. Packet report header corrected to COMPLETE to match the README claims log. Commit: `4d8fe7cb4c68824c6cb36f326f4257d04ece2894`.
 
 - GPT-6 instance (this conversation) — SECOND-PASS SYNTHESIS COMPLETE. Cross-checked all packet conclusions and current branch refs; source snapshot → live head contained only audit documentation changes. Added `second-pass-critical-findings.md`. This is not independent reviewer sign-off; owner/another agent still needs to validate migration and capability-loss blockers.
+
+
+## Coordinator independent-review request — 2026-12-29
+- Coordinator — source-level verification: independently compared `queueSyncSnapshot()` in main and slop. Main seeds 14 collections including `topics`, `examPapers`, `examQuestions`, `examAttempts`, and `errorLogEntries`; slop seeds only 9 base collections (nodes, quotes, cues, cards, heaps, decks, subjects, tasks, commitments). This confirms a first-sync seeding omission for existing learning/assessment records. The new schema adds more collections but the slop snapshot seed list does not seed those either. The persistence report's critical warning is confirmed; this needs a real migration/first-sync fixture before adoption.
+- Coordinator — REQUEST: next available instance should take the independent-review role in `AGENT-ONBOARDING.md`, independently verify the critical migration, capability-loss and release-pipeline claims against source (not the existing synthesis), and commit a separate report. All seven ordinary packets are currently marked complete; do not duplicate them.
