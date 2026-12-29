@@ -195,7 +195,7 @@ Purpose: distil the genuinely useful scheduler/product ideas from PR #86 and the
 
 ### Table of contents and decision queue
 
-The queue is finite: **4 remaining decisions** after Decision 6 was closed. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
+The queue is finite: **3 remaining decisions** after Decision 7 was deferred. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
 
 1. [x] **Core scheduling direction / owner case study** — visible daily intentions, Todo time blocks, learner-pinned priorities, optional recommendations, focused single-task slots, flexible real-life interruptions, forgiving rescheduling, and prevention of “pretend productivity”. Captured as the guiding case study; not yet an implementation issue.
 2. [x] **Overruns / started-work protection — SIMPLIFY; NO RESERVATION MACHINERY.** Notify the learner when a slot overruns or is missed. The system may offer a lightweight suggested adjustment, but should not deeply orchestrate the day. Preserve the generic task-time blocks and let the learner check them off when finished, regardless of how long completion actually takes. On busy days, optional slots can be compressed to make room for primary responsibilities. Do not reserve started work, create elaborate plan revisions or silently reshuffle the day.
@@ -203,12 +203,12 @@ The queue is finite: **4 remaining decisions** after Decision 6 was closed. Each
 4. [x] **First-class assessment calendar records — REJECTED.** Real-world exams/mocks can be represented by existing Tasks or Commitments; a separate Assessment entity has no sufficiently compelling user benefit to justify another object type.
 5. [x] **Onboarding and tool discoverability — REFINED; PR #86 workspace mechanisms NOT ACCEPTED as-is.** Direction: combine lightweight guided first interactions with independent exploration; use contextual guidance when users first encounter an important tool, when a powerful feature is otherwise hidden, or when useful relationships between tools are not obvious. Keep the sidebar clean with Essential / Balanced / Everything tool-visibility presets; presets only control pinning/visibility, never delete or disable tools. Provide an All tools catalogue/search in Launchpad, not as another sidebar item. A dedicated destructive scratch workspace is not justified yet; safe sample-data exploration/reset may be useful, but the exact onboarding experience needs separate design rather than adopting PR #86's workspace machinery.
 6. [x] **Persistent system guidance — REJECTED AS A SEPARATE SYSTEM; GUIDED DISCOVERY COVERS THE VALUE.** Retain contextual suggestions for hard-to-find features only within Decision 5's guided-discovery direction. Do not build PR #86's separate persistent messaging channel, dismissal/cooldown/rate-limit machinery or duplicate notification layer.
-7. [ ] **Todo suggestion-response history** — is it useful to remember opened/deferred/dismissed recommendations?
+7. [x] **Todo suggestion-response history — DEFERRED FOR LATER AUDIT; NOT AN IMPLEMENTATION PRIORITY.** Track in issue #100. Revisit after the Scheduler exists and actual repeated-suggestion problems can be observed. Prefer leaving Tasks open and visible in the schedule; if suppression proves necessary, investigate once-per-day or lightweight local state before considering durable per-task response events. Do not copy PR #86's full history/policy machinery by default.
 8. [ ] **Native Markdown Journal storage** — should the desktop Journal support real user-owned Markdown files under a selected folder?
 9. [ ] **Question-duration estimation** — should test timing use hierarchical robust estimates when enough reliable data exists?
 10. [ ] **Content-redacted source watermarks** — is source-specific change detection worth its added machinery?
 
-The list above contains **4 remaining decisions**; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
+The list above contains **3 remaining decisions**; the core direction is the recorded foundation, not a pending PR #86 feature vote. Items 2–10 are bounded to the concepts raised by the audit. Related items may be combined or rejected; no new branches of discussion should be added unless the owner explicitly identifies a missing requirement.
 
 ### Recording rule
 
@@ -249,4 +249,14 @@ After each owner decision, update this section and the relevant summary before a
 ### Owner decision record — Decision 6 (2026-12-29)
 
 **Decision: REJECT PR #86's persistent system-guidance infrastructure as a separate feature.** The useful user-facing idea—contextually suggesting hard-to-discover tools, capabilities or relationships—is already covered by Decision 5's guided-discovery design. Do not duplicate it with a second notification/advice system or add persistent message IDs, dismissal history, cooldowns, rate limits and quiet-mode machinery solely for this purpose. Keep contextual discovery within the onboarding/tool-discovery experience; reject the separate engineering cost. No GitHub issue created.
+
+
+
+### Owner decision record — Decision 7 (2026-12-29)
+
+**Decision: DEFER lightweight Scheduler suggestion-response memory for later audit; not an implementation priority.** The owner sees possible value but considers PR #86's append-only response history potentially overengineered. Users can return to Tasks and find work themselves; they do not need notifications merely because they are busy or already working. Keeping tasks open and visible in the schedule may be sufficient. If repeated suggestions become a demonstrated annoyance, investigate a once-per-day suppression or minimal local-storage mechanism first. Revisit whether a deliberate defer-until date is useful; do not assume opened/dismissed event histories, policy snapshots, checklist snapshots or append-only transition guards are necessary. Tracked in new issue #100 as a design/audit question, not an implementation commitment.
+
+### Separate future guidance idea — behaviour-aware procrastination support
+
+The owner also raised a distinct possible system-message use case: if NeuroNet can reliably infer from the learner's activity that they are repeatedly creating/planning many Tasks without actually starting or completing them, it might gently point out the pattern and suggest a small concrete starting action—or simply make the time spent planning visible. This is **not** acceptance of PR #86's persistent messaging engine and must not be conflated with Decision 6's rejected duplicate guidance infrastructure. Treat it as a future product-design requirement to examine for usefulness, accuracy, tone and false positives; avoid judgemental or intrusive messaging. The owner suspects related visibility may already exist and wants that checked before designing anything new.
 
