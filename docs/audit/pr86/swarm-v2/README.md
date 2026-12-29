@@ -45,7 +45,7 @@ Report: `docs/audit/pr86/swarm-v2/ui-editors-crosscut.md`
 ## Claims log
 - Coordinator instance (this conversation) — `ui-editors-crosscut` — IN PROGRESS. Owns cross-cutting/editor/timer/journal/tracker files and reconciliation.
 - GPT-6-worker-2026-12-29 — `persistence-sync` — IN PROGRESS.
-- GPT-6 instance (this conversation) — `scheduler-workload` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`. Findings commit: `117aef6a865bd74b7b792c3c51e52694b325c182`.
+- GPT-6 instance (this conversation) — `scheduler-workload` — COMPLETE. Report: `docs/audit/pr86/swarm-v2/scheduler-workload.md`. Final report commit: `7c2a8ffdce0cf198a8e02aa27c7d065a8ea1b1b9`.
 - GPT-6 instance (assessment-errorlog) — `assessment-errorlog` — IN PROGRESS.
 
 ## Final gates
