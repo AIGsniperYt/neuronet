@@ -198,7 +198,7 @@ Purpose: distil the genuinely useful scheduler/product ideas from PR #86 and the
 The queue is finite: **9 remaining decisions** after the current owner case study. Each item is discussed once, receives an explicit owner decision (accept / defer / reject / combine / revise), and is recorded here before moving on.
 
 1. [x] **Core scheduling direction / owner case study** — visible daily intentions, Todo time blocks, learner-pinned priorities, optional recommendations, focused single-task slots, flexible real-life interruptions, forgiving rescheduling, and prevention of “pretend productivity”. Captured as the guiding case study; not yet an implementation issue.
-2. [ ] **Plan revisions and started-work protection** — should replanning preserve work already started/paused and explain what changed?
+2. [x] **Overruns / started-work protection — SIMPLIFY; NO RESERVATION MACHINERY.** Notify the learner when a slot overruns or is missed. The system may offer a lightweight suggested adjustment, but should not deeply orchestrate the day. Preserve the generic task-time blocks and let the learner check them off when finished, regardless of how long completion actually takes. On busy days, optional slots can be compressed to make room for primary responsibilities. Do not reserve started work, create elaborate plan revisions or silently reshuffle the day.
 3. [ ] **Source-change prompts** — should changes to Tasks/Commitments or other inputs trigger a concise “your plan changed” explanation?
 4. [ ] **First-class assessment calendar records** — does NeuroNet need assessments as explicit dated objects linked to Topics, rather than relying on tasks/deadlines?
 5. [ ] **Isolated sample and scratch workspaces** — should safe demo/sandbox environments be part of the product?
@@ -224,3 +224,8 @@ After each owner decision, update this section and the relevant summary before a
 - Owner clarification: main already saves grades and time/activity records; these must not be conflated with active-session recovery. The owner accepted exact in-progress session continuation and asked that the decision/context be recorded on existing issue #25. The separate granular evidence ledger is deferred as currently unhelpful bookkeeping.
 
 **Issue convention:** only concepts the owner marks for later consideration become GitHub issues. Apply a dedicated `extracted-from-pr-86` label to every such issue so they can be audited together. Rejected concepts do not become issues. No code is transferred from this branch.
+
+
+### Owner decision record — Decision 2 (2026-12-29)
+
+**Decision: SIMPLIFY / REJECT the branch's started-work reservation and plan-revision machinery.** The scheduler should notify the learner when a time block overruns or is missed. It may offer a lightweight logical recommendation, but this must not become deep orchestration. Keep generic task-time blocks; the learner checks each off when the task is actually finished, even if it takes longer than allocated. On busy days, optional slots can be compressed to make room for primary responsibilities. Do not preserve active work through a special reservation system, silently reshuffle the day, or build elaborate replanning policy. The owner expects students generally to have more than three hours available and can make up time by adjusting optional blocks. No issue created: this is a simplifying product decision, not a new feature request.
