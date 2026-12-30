@@ -4,6 +4,7 @@ import {
   SCHEDULER_MIN_BLOCK_MINUTES,
   SCHEDULER_SNAP_MINUTES,
   SCHEDULER_DAY_MINUTES,
+  buildAdaptiveTimeline,
   buildSchedulerAnchors,
   buildSchedulerRail,
   clampBlockStart,
@@ -71,13 +72,8 @@ function isTaskDone(task) {
   return task?.done === true;
 }
 
-// Vertical timeline scale. 2.5px per minute makes a 30-minute block 75px tall,
-// enough to read its title, time range, and status without clipping.
-const TIMELINE_PX_PER_MINUTE = 2.5;
-
-function timelinePx(minutes) {
-  return minutes * TIMELINE_PX_PER_MINUTE;
-}
+// Adaptive timeline geometry is computed per render: occupied 30-minute rows
+// expand to fit readable blocks; empty rows stay compact.
 
 export async function initSchedulerTool(deps, context = {}) {
   const {
@@ -127,7 +123,8 @@ export async function initSchedulerTool(deps, context = {}) {
     statusTimer: null,
     dragTaskId: "",
     dragBlockId: "",
-    timelineScrolled: false
+    timelineScrolled: false,
+    timelineGeometry: null
   };
 
   function setStatus(message, isError = false) {
@@ -255,17 +252,23 @@ export async function initSchedulerTool(deps, context = {}) {
 
     const nowMin = nowMinutesLocal();
     const showNow = state.todayKey === todayKeyLocal();
+    const timelineGeometry = buildAdaptiveTimeline([...anchors, ...blocks]);
+    state.timelineGeometry = timelineGeometry;
     const parts = [];
 
     for (let hour = 0; hour <= 24; hour += 1) {
-      const top = timelinePx(hour * 60);
+      const top = timelineGeometry.minuteToPx(hour * 60);
       const endClass = hour === 24 ? " end" : "";
       parts.push(`<div class="scheduler-hour-label${endClass}" style="top:${top}px">${String(hour).padStart(2, "0")}:00</div>`);
     }
 
-    for (let m = 0; m < SCHEDULER_DAY_MINUTES; m += SCHEDULER_SNAP_MINUTES) {
+    for (let index = 0; index < timelineGeometry.slotCount; index += 1) {
+      const m = timelineGeometry.slotStartMinutes(index);
       const label = `Place selected task at ${minutesLabel(m)}`;
-      parts.push(`<button type="button" class="scheduler-slot" data-action="slot" data-start-minutes="${m}" style="top:${timelinePx(m)}px;height:${timelinePx(SCHEDULER_SNAP_MINUTES)}px" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></button>`);
+      const top = timelineGeometry.slotTops[index];
+      const height = timelineGeometry.heights[index];
+      const hourClass = m % 60 === 0 ? " is-hour" : "";
+      parts.push(`<button type="button" class="scheduler-slot${hourClass}" data-action="slot" data-start-minutes="${m}" style="top:${top}px;height:${height}px" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></button>`);
     }
 
     for (const anchor of anchors) {
@@ -274,8 +277,9 @@ export async function initSchedulerTool(deps, context = {}) {
       const lane = Math.max(0, Number(laid.lane) || 0);
       const width = 100 / laneCount;
       const left = lane * width;
-      const top = timelinePx(anchor.startMinutes);
-      const height = Math.max(30, timelinePx(anchor.endMinutes - anchor.startMinutes));
+      const top = timelineGeometry.minuteToPx(anchor.startMinutes);
+      const bottom = timelineGeometry.minuteToPx(anchor.endMinutes);
+      const height = Math.max(1, bottom - top);
       const overlap = laid.overlaps ? " overlaps" : "";
       const done = anchor.done ? " is-done" : "";
       const short = height < 46 ? " is-short" : "";
@@ -292,8 +296,9 @@ export async function initSchedulerTool(deps, context = {}) {
       const lane = Math.max(0, Number(laid.lane) || 0);
       const width = 100 / laneCount;
       const left = lane * width;
-      const top = timelinePx(block.startMinutes);
-      const height = Math.max(30, timelinePx(block.endMinutes - block.startMinutes));
+      const top = timelineGeometry.minuteToPx(block.startMinutes);
+      const bottom = timelineGeometry.minuteToPx(block.endMinutes);
+      const height = Math.max(1, bottom - top);
       const overlap = laid.overlaps ? " overlaps" : "";
       const selected = state.selectedBlockId === block.id ? " is-selected" : "";
       const done = block.done ? " is-done" : "";
@@ -315,14 +320,15 @@ export async function initSchedulerTool(deps, context = {}) {
     }
 
     if (showNow && nowMin >= 0 && nowMin <= SCHEDULER_DAY_MINUTES) {
-      parts.push(`<div class="scheduler-now-line" style="top:${timelinePx(nowMin)}px" aria-hidden="true"></div>`);
+      parts.push(`<div class="scheduler-now-line" style="top:${timelineGeometry.minuteToPx(nowMin)}px" aria-hidden="true"></div>`);
     }
 
     el.timeline.innerHTML = parts.join("");
+    el.timeline.style.height = `${timelineGeometry.totalHeight}px`;
     if (!state.timelineScrolled && el.timelineWrap) {
       state.timelineScrolled = true;
       const focusMinute = showNow ? Math.max(0, nowMin - 60) : 8 * 60;
-      el.timelineWrap.scrollTop = Math.max(0, timelinePx(focusMinute) - 24);
+      el.timelineWrap.scrollTop = Math.max(0, timelineGeometry.minuteToPx(focusMinute) - 24);
     }
   }
 
@@ -609,7 +615,9 @@ export async function initSchedulerTool(deps, context = {}) {
     const rect = el.timeline.getBoundingClientRect();
     // rect is already relative to the scroll viewport, so clientY - rect.top
     // is timeline-local pixels; adding wrap.scrollTop would double-count.
-    const y = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, (event.clientY - rect.top) / TIMELINE_PX_PER_MINUTE));
+    const yPx = Math.max(0, event.clientY - rect.top);
+    const geometry = state.timelineGeometry || buildAdaptiveTimeline([]);
+    const y = geometry.pxToSlotMinutes(yPx);
     const raw = event.dataTransfer?.getData("text/plain") || "";
     const blockDragId = state.dragBlockId || (raw.startsWith("block:") ? raw.slice("block:".length) : "");
     state.dragBlockId = "";

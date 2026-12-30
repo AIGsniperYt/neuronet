@@ -306,6 +306,78 @@ export function resizeSchedulerBlock(block, durationMinutes) {
   return { ...normalized, durationMinutes: clamped };
 }
 
+export const SCHEDULER_TIMELINE_EMPTY_SLOT_PX = 22;
+export const SCHEDULER_TIMELINE_BLOCK_MIN_PX = 58;
+export const SCHEDULER_TIMELINE_ANCHOR_MIN_PX = 36;
+
+// Content-aware vertical scale. Empty 30-minute rows stay compact. Rows touched
+// by a block or anchor only expand enough for the item to stay readable, so a
+// 30-minute block gets its own height while a long block is not stretched into
+// a wall of whitespace. The map is monotonic and piecewise-linear, so drop,
+// move, and now-line coordinates invert cleanly back to 30-minute slots.
+export function buildAdaptiveTimeline(items = [], {
+  emptySlotPx = SCHEDULER_TIMELINE_EMPTY_SLOT_PX,
+  blockMinPx = SCHEDULER_TIMELINE_BLOCK_MIN_PX,
+  anchorMinPx = SCHEDULER_TIMELINE_ANCHOR_MIN_PX
+} = {}) {
+  const slotMinutes = SCHEDULER_SNAP_MINUTES;
+  const slotCount = SCHEDULER_DAY_MINUTES / slotMinutes;
+  const occupied = new Array(slotCount).fill(false);
+  const heights = new Array(slotCount).fill(Math.max(8, Number(emptySlotPx) || SCHEDULER_TIMELINE_EMPTY_SLOT_PX));
+
+  for (const item of Array.isArray(items) ? items : []) {
+    const start = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Number(item?.startMinutes)));
+    const end = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Number(item?.endMinutes)));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    const duration = end - start;
+    const isAnchor = item?.itemType === "anchor" || item?.kind === "anchor";
+    const minHeight = isAnchor
+      ? Math.min(anchorMinPx, Math.max(24, duration * 1.2))
+      : Math.min(blockMinPx, Math.max(30, duration * 1.9));
+    const requiredPerSlot = (minHeight * slotMinutes) / duration;
+    for (let i = 0; i < slotCount; i += 1) {
+      const slotStart = i * slotMinutes;
+      if (start < slotStart + slotMinutes && end > slotStart) {
+        occupied[i] = true;
+        heights[i] = Math.max(heights[i], requiredPerSlot);
+      }
+    }
+  }
+
+  const slotTops = [];
+  let totalHeight = 0;
+  for (const height of heights) {
+    slotTops.push(totalHeight);
+    totalHeight += height;
+  }
+  const minuteToPx = (minute) => {
+    const clamped = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Number(minute) || 0));
+    const index = Math.min(slotCount - 1, Math.floor(clamped / slotMinutes));
+    const offset = clamped - index * slotMinutes;
+    return slotTops[index] + (offset / slotMinutes) * heights[index];
+  };
+  const slotAtPx = (y) => {
+    const px = Math.max(0, Math.min(totalHeight - 0.001, Number(y) || 0));
+    for (let i = 0; i < slotCount; i += 1) {
+      if (px < slotTops[i] + heights[i]) return i;
+    }
+    return slotCount - 1;
+  };
+  const pxToSlotMinutes = (y) => slotAtPx(y) * slotMinutes;
+  return {
+    slotMinutes,
+    slotCount,
+    occupied,
+    heights,
+    slotTops,
+    totalHeight,
+    minuteToPx,
+    slotAtPx,
+    pxToSlotMinutes,
+    slotStartMinutes: (index) => index * slotMinutes
+  };
+}
+
 export function layoutTimelineItems(items = []) {
   const normalized = (Array.isArray(items) ? items : [])
     .map((item) => ({ ...item }))

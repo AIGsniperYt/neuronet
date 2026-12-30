@@ -208,24 +208,9 @@
     .scheduler-timeline {
       position: relative;
       min-width: 520px;
-      height: 3600px; /* 24h * 150px/hour (2.5px per minute) */
+      height: 1056px; /* fallback: 48 compact empty 30-minute rows */
       margin-left: 56px;
       border-left: 1px solid rgba(var(--overlay-rgb), 0.12);
-      background:
-        repeating-linear-gradient(
-          to bottom,
-          transparent,
-          transparent 74px,
-          rgba(var(--overlay-rgb), 0.06) 74px,
-          rgba(var(--overlay-rgb), 0.06) 75px
-        ),
-        repeating-linear-gradient(
-          to bottom,
-          transparent,
-          transparent 149px,
-          rgba(var(--overlay-rgb), 0.14) 149px,
-          rgba(var(--overlay-rgb), 0.14) 150px
-        );
     }
 
     .scheduler-hour-label {
@@ -264,13 +249,18 @@
       position: absolute;
       left: 0;
       right: 0;
-      height: 75px;
+      height: 22px;
+      box-sizing: border-box;
       background: transparent;
       border: 0;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.06);
       padding: 0;
       margin: 0;
       cursor: pointer;
       z-index: 1;
+    }
+    .scheduler-slot.is-hour {
+      border-top-color: rgba(var(--overlay-rgb), 0.14);
     }
     .scheduler-slot:hover {
       background: rgba(var(--accent-rgb), 0.05);

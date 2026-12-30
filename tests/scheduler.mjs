@@ -1,5 +1,7 @@
 import {
   SCHEDULER_MIN_BLOCK_MINUTES,
+  SCHEDULER_TIMELINE_EMPTY_SLOT_PX,
+  buildAdaptiveTimeline,
   buildSchedulerAnchors,
   buildSchedulerRail,
   buildSchedulerTimeEntry,
@@ -163,6 +165,45 @@ export function run() {
         assert(!overlap, "same lane items must not overlap");
       }
     }
+  });
+
+  test("buildAdaptiveTimeline keeps empty slots compact and sizes blocks to content", () => {
+    const empty = buildAdaptiveTimeline([]);
+    assertEq(empty.totalHeight, 48 * SCHEDULER_TIMELINE_EMPTY_SLOT_PX);
+    assert(empty.heights.every((h) => h === SCHEDULER_TIMELINE_EMPTY_SLOT_PX), "empty day uses compact rows");
+    assertEq(empty.pxToSlotMinutes(empty.minuteToPx(540)), 540);
+
+    const withBlock = buildAdaptiveTimeline([
+      { itemType: "block", id: "b1", startMinutes: 540, endMinutes: 600 } // 60m at 09:00
+    ]);
+    assertEq(withBlock.occupied[17], false);
+    assertEq(withBlock.occupied[18], true);
+    assertEq(withBlock.occupied[19], true);
+    assertEq(withBlock.occupied[20], false);
+    const blockHeight = withBlock.minuteToPx(600) - withBlock.minuteToPx(540);
+    assert(blockHeight >= 57 && blockHeight <= 59, "60m block gets readable height, not 2.5px/min: " + blockHeight);
+    assert(withBlock.totalHeight < 48 * 22 + 16, "only touched rows expand");
+    assertEq(withBlock.pxToSlotMinutes(withBlock.minuteToPx(570)), 570);
+
+    const longBlock = buildAdaptiveTimeline([
+      { itemType: "block", id: "long", startMinutes: 540, endMinutes: 780 } // 4h
+    ]);
+    const longHeight = longBlock.minuteToPx(780) - longBlock.minuteToPx(540);
+    assert(longHeight < 200, "long block stays compact instead of stretching proportionally: " + longHeight);
+    assert(longHeight > 57, "long block still readable");
+
+    const shortBlock = buildAdaptiveTimeline([
+      { itemType: "block", id: "short", startMinutes: 540, endMinutes: 555 } // 15m
+    ]);
+    const shortHeight = shortBlock.minuteToPx(555) - shortBlock.minuteToPx(540);
+    assert(shortHeight >= 29 && shortHeight <= 31, "15m block takes only its own row share: " + shortHeight);
+
+    const withAnchor = buildAdaptiveTimeline([
+      { itemType: "anchor", id: "a1", startMinutes: 1080, endMinutes: 1110 }
+    ]);
+    const anchorHeight = withAnchor.minuteToPx(1110) - withAnchor.minuteToPx(1080);
+    assert(anchorHeight < blockHeight, "anchors need less height than focus blocks");
+    assert(anchorHeight >= 35 && anchorHeight <= 37, "anchor remains readable: " + anchorHeight);
   });
 
   test("scheduler time entry is deterministic and deduped per block", () => {
