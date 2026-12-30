@@ -656,13 +656,63 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   async function toggleBlockDone(blockId) {
-    // Implemented in Slice 2.
-    setStatus("Block logging is not available yet.", true);
+    const found = findBlockById(blockId);
+    if (!found) return;
+    const { task, block } = found;
+    const markingDone = !block.done;
+    const nextBlocks = normalizeSchedulerBlocks(task.schedulerBlocks).map((b) => {
+      if (b.id !== block.id) return b;
+      return { ...b, done: markingDone, completedAt: markingDone ? Date.now() : null };
+    });
+    let nextEntries = Array.isArray(task.timeEntries) ? task.timeEntries.slice() : [];
+    if (markingDone) {
+      const result = upsertSchedulerTimeEntry(nextEntries, { ...block, done: true });
+      nextEntries = result.entries;
+    } else {
+      const result = removeSchedulerTimeEntry(nextEntries, block.id);
+      nextEntries = result.entries;
+    }
+    try {
+      const updated = await addTask({
+        ...task,
+        schedulerBlocks: nextBlocks,
+        timeEntries: nextEntries
+      });
+      replaceTask(updated);
+      state.selectedBlockId = blockId;
+      render();
+      openBlockPopover(blockId);
+      setStatus(markingDone ? "Block logged." : "Block unmarked.");
+    } catch {
+      setStatus("Could not update block.", true);
+    }
   }
 
   async function toggleTaskDone(taskId) {
-    // Implemented in Slice 2.
-    setStatus("Task completion from scheduler is not available yet.", true);
+    const task = taskById(taskId);
+    if (!task) return;
+    const done = !isTaskDone(task);
+    const completedAt = done ? Date.now() : null;
+    try {
+      const updated = await addTask({ ...task, done, completedAt });
+      replaceTask(updated);
+      if (state.selectedBlockId) {
+        const found = findBlockById(state.selectedBlockId);
+        if (found) openBlockPopover(state.selectedBlockId);
+      }
+      render();
+      setStatus(done ? "Task completed." : "Task reopened.");
+      if (done && typeof onTopicActivity === "function") {
+        try {
+          const event = buildTaskMaintenanceEvent(updated, { now: completedAt, topics: state.topics });
+          if (event) await Promise.resolve(onTopicActivity(event));
+        } catch (err) {
+          console.warn("[Scheduler] Topic maintenance hook failed:", err);
+        }
+      }
+    } catch {
+      setStatus("Could not update task.", true);
+    }
   }
 
   function renderMeta() {
@@ -677,10 +727,9 @@ export async function initSchedulerTool(deps, context = {}) {
     renderMeta();
     renderRail();
     renderTimeline();
-    // Slice 1: hide slice 2/3 controls until implemented.
-    if (el.popoverDone) el.popoverDone.style.display = "none";
-    if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "none";
-    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "none";
+    if (el.popoverDone) el.popoverDone.style.display = "";
+    if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "";
+    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "none"; // Slice 3
     syncPopoverIfOpen();
   }
 
