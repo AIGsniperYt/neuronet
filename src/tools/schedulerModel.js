@@ -556,6 +556,56 @@ export function schedulerEntryIdForBlock(blockId) {
   return id ? `scheduler-${id}` : "";
 }
 
+export function isSchedulerLogEntry(entry) {
+  return !!(entry && entry.source === "scheduler" && String(entry.schedulerBlockId || "").startsWith("log:"));
+}
+
+export function schedulerLogEntries(entries = [], { dateKey = "" } = {}) {
+  const key = normalizeSchedulerDateKey(dateKey);
+  return (Array.isArray(entries) ? entries : []).filter((entry) => {
+    if (!isSchedulerLogEntry(entry)) return false;
+    if (!key) return true;
+    return normalizeSchedulerDateKey(entry.dateKey) === key;
+  });
+}
+
+export function buildSchedulerLogEntry({ ownerId = "", dateKey = toDateKey(), minutes = SCHEDULER_DEFAULT_BLOCK_MINUTES, logId = "" } = {}) {
+  const key = normalizeSchedulerDateKey(dateKey) || toDateKey();
+  const dur = normalizeSchedulerDuration(minutes, 5);
+  const id = String(logId || "").trim();
+  if (!id || !dur) return null;
+  const schedulerBlockId = `log:${id}`;
+  return {
+    id: `scheduler-${schedulerBlockId}`,
+    minutes: dur,
+    startedAt: null,
+    endedAt: null,
+    dateKey: key,
+    source: "scheduler",
+    schedulerBlockId
+  };
+}
+
+export function upsertSchedulerLogEntry(entries = [], opts = {}) {
+  const entry = buildSchedulerLogEntry(opts);
+  const list = Array.isArray(entries) ? entries.slice() : [];
+  if (!entry) return { entries: list, changed: false, entry: null };
+  const existingIndex = list.findIndex((item) => item
+    && item.source === "scheduler"
+    && (item.id === entry.id || String(item.schedulerBlockId || "") === entry.schedulerBlockId));
+  if (existingIndex >= 0) return { entries: list, changed: false, entry: list[existingIndex] };
+  list.push(entry);
+  return { entries: list, changed: true, entry };
+}
+
+export function removeSchedulerLogEntry(entries = [], logId = "") {
+  const blockId = `log:${String(logId || "").trim()}`;
+  const list = Array.isArray(entries) ? entries : [];
+  if (blockId === "log:") return { entries: list.slice(), changed: false, removed: 0 };
+  const next = list.filter((item) => !(item && item.source === "scheduler" && String(item.schedulerBlockId || "") === blockId));
+  return { entries: next, changed: next.length !== list.length, removed: list.length - next.length };
+}
+
 export function localDateTimeToMs(dateKey, time) {
   const key = normalizeSchedulerDateKey(dateKey);
   if (!key) return null;
@@ -638,11 +688,25 @@ export function sessionProgress(item = {}, { dateKey = "" } = {}) {
   const targetSessions = intent?.targetSessions ?? 0;
   const focusBlocks = getFocusBlocks(item, { dateKey });
   const plannedSessions = focusBlocks.length;
-  const doneSessions = focusBlocks.filter((block) => block.done === true).length;
-  const remainingSessions = Math.max(0, targetSessions - plannedSessions);
+  const doneBlockSessions = focusBlocks.filter((block) => block.done === true).length;
+  // Logged sessions are scheduler time entries with no matching focus block.
+  // They count as done progress but are not double-counted against done blocks.
+  const key = normalizeSchedulerDateKey(dateKey);
+  const blockIds = new Set(focusBlocks.map((b) => b.id));
+  const logs = schedulerLogEntries(item?.timeEntries || [], { dateKey: key || "" });
+  const loggedSessions = logs.filter((entry) => {
+    const bid = String(entry.schedulerBlockId || "");
+    // ignore entries that correspond to real blocks (shouldn't happen for log: ids, but be safe)
+    if (bid.startsWith("log:")) return true;
+    return !blockIds.has(bid);
+  }).length;
+  const doneSessions = doneBlockSessions + loggedSessions;
+  const remainingSessions = Math.max(0, targetSessions - plannedSessions - loggedSessions);
   return {
     targetSessions,
     plannedSessions,
+    doneBlockSessions,
+    loggedSessions,
     doneSessions,
     remainingSessions,
     hasTarget: targetSessions > 0,

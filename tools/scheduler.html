@@ -189,7 +189,32 @@
       <h3 id="schedulerPopoverTitle">Plan / Inspector</h3>
       <div id="schedulerPopoverEmpty" class="scheduler-popover-empty">Select a task or block to plan a session.</div>
       <div id="schedulerPopoverBody">
+        <div id="schedulerInspectorSummary" class="scheduler-popover-note" style="margin-top:0;margin-bottom:8px;"></div>
         <div class="scheduler-popover-grid">
+          <div class="scheduler-field">
+            <label>Target sessions</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="scheduler-btn small" data-target-preset="1">1</button>
+              <button type="button" class="scheduler-btn small" data-target-preset="2">2</button>
+              <button type="button" class="scheduler-btn small" data-target-preset="3">3</button>
+              <button type="button" class="scheduler-btn small" data-target-preset="4">4</button>
+              <input id="schedulerTargetCustom" type="number" min="1" max="48" step="1" inputmode="numeric" placeholder="Custom" style="width:84px;font:inherit;font-size:0.8rem;padding:5px 7px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
+            </div>
+          </div>
+          <div class="scheduler-field">
+            <label for="schedulerSessionMinutes">Session length (min)</label>
+            <input id="schedulerSessionMinutes" type="number" min="5" max="720" step="5" inputmode="numeric">
+          </div>
+          <div class="scheduler-field">
+            <label for="schedulerBreakMinutes">Break (min, optional)</label>
+            <input id="schedulerBreakMinutes" type="number" min="0" max="180" step="5" inputmode="numeric" placeholder="0">
+          </div>
+        </div>
+        <div class="scheduler-popover-grid" style="margin-top:8px;">
+          <div class="scheduler-field">
+            <label for="schedulerPopoverDate">Date</label>
+            <input id="schedulerPopoverDate" type="date">
+          </div>
           <div class="scheduler-field">
             <label for="schedulerPopoverStart">Start time</label>
             <input id="schedulerPopoverStart" type="time" step="1800">
@@ -203,9 +228,16 @@
             </div>
           </div>
         </div>
-        <div class="scheduler-popover-actions">
+        <div class="scheduler-popover-actions" style="margin-top:8px;">
+          <button type="button" class="scheduler-btn primary" id="schedulerAddSession">Add session</button>
+          <button type="button" class="scheduler-btn" id="schedulerAddBreak">Add break</button>
+          <button type="button" class="scheduler-btn" id="schedulerLogSession">Log session</button>
+          <button type="button" class="scheduler-btn" id="schedulerUndoLogSession">Undo log</button>
           <button type="button" class="scheduler-btn" id="schedulerPopoverDone">Mark block done</button>
-          <button type="button" class="scheduler-btn" id="schedulerPopoverCompleteTask">Complete task</button>
+          <button type="button" class="scheduler-btn primary" id="schedulerPopoverCompleteTask">Complete task</button>
+          <button type="button" class="scheduler-btn" id="schedulerPopoverCompleteToday">Complete today</button>
+        </div>
+        <div class="scheduler-popover-actions" style="margin-top:8px;">
           <button type="button" class="scheduler-btn" id="schedulerPopoverAddAnother">Add another block</button>
           <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveBlock">Remove block</button>
           <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveToday">Remove from today</button>

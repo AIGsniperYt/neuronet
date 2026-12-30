@@ -27,6 +27,9 @@ import {
   sessionProgress,
   taskTodayBlocks,
   upcomingFocusSessions,
+  upsertSchedulerLogEntry,
+  removeSchedulerLogEntry,
+  schedulerLogEntries,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
@@ -368,7 +371,7 @@ export function run() {
         { id: "f2", dateKey: "2026-12-31", startTime: "09:00", durationMinutes: 30, kind: "focus", done: false }
       ]
     };
-    assertEq(sessionProgress(item), { targetSessions: 3, plannedSessions: 2, doneSessions: 1, remainingSessions: 1, hasTarget: true, complete: false });
+    assertEq(sessionProgress(item), { targetSessions: 3, plannedSessions: 2, doneBlockSessions: 1, loggedSessions: 0, doneSessions: 1, remainingSessions: 1, hasTarget: true, complete: false });
     assertEq(getFocusBlocks(item, { dateKey: "2026-12-30" }).length, 1);
   });
 
@@ -385,6 +388,66 @@ export function run() {
     ];
     const upcoming = upcomingFocusSessions(items, { fromDateKey: "2026-12-30", limit: 10 });
     assertEq(upcoming.map((x) => x.block.id), ["cblk", "b2"]);
+  });
+
+  test("logged session progress counts log entries without double-counting done focus blocks", () => {
+    const base = {
+      schedulerIntent: { targetSessions: 4 },
+      schedulerBlocks: [
+        { id: "f1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, kind: "focus", done: true, completedAt: 1 }
+      ],
+      timeEntries: [
+        { id: "scheduler-f1", source: "scheduler", schedulerBlockId: "f1", minutes: 30, dateKey: "2026-12-30" }
+      ]
+    };
+    const p1 = sessionProgress(base, { dateKey: "2026-12-30" });
+    assertEq(p1.doneBlockSessions, 1);
+    assertEq(p1.loggedSessions, 0);
+    assertEq(p1.doneSessions, 1);
+
+    const logged = upsertSchedulerLogEntry(base.timeEntries, { ownerId: "t1", dateKey: "2026-12-30", minutes: 30, logId: "log1" });
+    assert(logged.changed === true);
+    const logged2 = upsertSchedulerLogEntry(logged.entries, { ownerId: "t1", dateKey: "2026-12-30", minutes: 30, logId: "log1" });
+    assert(logged2.changed === false); // dedupe
+
+    const item2 = { ...base, timeEntries: logged.entries };
+    const p2 = sessionProgress(item2, { dateKey: "2026-12-30" });
+    assertEq(p2.doneBlockSessions, 1);
+    assertEq(p2.loggedSessions, 1);
+    assertEq(p2.doneSessions, 2);
+    assertEq(p2.remainingSessions, 2);
+
+    const removed = removeSchedulerLogEntry(item2.timeEntries, "log1");
+    assert(removed.changed === true);
+    const p3 = sessionProgress({ ...item2, timeEntries: removed.entries }, { dateKey: "2026-12-30" });
+    assertEq(p3.loggedSessions, 0);
+    assertEq(p3.doneSessions, 1);
+  });
+
+  test("scheduler log helpers are date-scoped and ignore non-log scheduler entries", () => {
+    const entries = [
+      { id: "scheduler-f1", source: "scheduler", schedulerBlockId: "f1", minutes: 30, dateKey: "2026-12-30" },
+      { id: "scheduler-log:log:1", source: "scheduler", schedulerBlockId: "log:1", minutes: 25, dateKey: "2026-12-30" },
+      { id: "scheduler-log:log:2", source: "scheduler", schedulerBlockId: "log:2", minutes: 25, dateKey: "2026-12-31" },
+      { id: "timer-1", source: "timer", minutes: 10, dateKey: "2026-12-30" }
+    ];
+    const today = schedulerLogEntries(entries, { dateKey: "2026-12-30" });
+    assertEq(today.map((e) => e.schedulerBlockId), ["log:1"]);
+  });
+
+  test("commitment blocks can be normalized and counted like task blocks", () => {
+    const commitment = {
+      schedulerIntent: { targetSessions: 2 },
+      schedulerBlocks: [
+        { id: "c1", dateKey: "2026-12-30", startTime: "07:00", durationMinutes: 30, kind: "focus", done: false },
+        { id: "c2", dateKey: "2026-12-31", startTime: "07:00", durationMinutes: 30, kind: "focus", done: true }
+      ]
+    };
+    assertEq(getFocusBlocks(commitment).length, 2);
+    assertEq(getFocusBlocks(commitment, { dateKey: "2026-12-30" }).length, 1);
+    const prog = sessionProgress(commitment, { dateKey: "2026-12-31" });
+    assertEq(prog.doneSessions, 1);
+    assertEq(prog.targetSessions, 2);
   });
 
   test("objectives normalize, sort primary-first, and group uncategorised fallback", () => {
