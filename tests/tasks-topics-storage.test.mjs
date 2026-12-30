@@ -315,7 +315,7 @@ test("task scheduler fields and scheduler time entries round-trip through storag
 
   assert.equal(created.plannedDate, "2026-12-30");
   assert.deepEqual(created.schedulerBlocks, [
-    { id: "blk-1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, done: false, completedAt: null }
+    { id: "blk-1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, done: false, completedAt: null, kind: "focus" }
   ]);
   assert.equal(created.timeEntries[1].source, "scheduler");
   assert.equal(created.timeEntries[1].schedulerBlockId, "blk-1");
@@ -382,6 +382,50 @@ test("task scheduler fields and scheduler time entries round-trip through storag
   assert.equal(remote.schedulerBlocks[0].done, true);
   assert.equal(remote.timeEntries[0].source, "scheduler");
   assert.equal(remote.timeEntries[0].schedulerBlockId, "remote-blk");
+
+  await deleteDb(name);
+});
+
+test("commitment objectiveId/schedulerIntent/schedulerBlocks round-trip through storage/sync and breaks stay non-credit", async () => {
+  const name = "neuronet-commitment-scheduler-roundtrip";
+  await freshDb(name);
+
+  const created = await db.addCommitment({
+    title: "Journal",
+    subject: "Life",
+    objectiveId: "obj-1",
+    schedulerIntent: { targetSessions: 2, defaultSessionMinutes: 20, breakMinutes: 5, autoBreaks: false },
+    schedulerBlocks: [
+      { id: "cblk-1", dateKey: "2026-12-30", startTime: "08:00", durationMinutes: 20, kind: "focus", done: false, completedAt: null },
+      { id: "cblk-break", dateKey: "2026-12-30", startTime: "08:20", durationMinutes: 5, kind: "break", done: true, completedAt: 123 }
+    ],
+    timeEntries: [
+      { id: "scheduler-cblk-1", minutes: 20, startedAt: 1000, endedAt: 1201000, dateKey: "2026-12-30", source: "scheduler", schedulerBlockId: "cblk-1" }
+    ],
+    recurrence: { frequency: "daily", weekdays: [], startDate: "", endDate: "", startTime: "", endTime: "" }
+  });
+
+  assert.equal(created.objectiveId, "obj-1");
+  assert.equal(created.schedulerIntent.targetSessions, 2);
+  assert.equal(created.schedulerBlocks[0].kind, "focus");
+  assert.equal(created.schedulerBlocks[1].kind, "break");
+
+  const loaded = (await db.getAllCommitments()).find((c) => c.id === created.id);
+  assert.ok(loaded);
+  assert.equal(loaded.objectiveId, "obj-1");
+  assert.equal(loaded.schedulerBlocks[1].kind, "break");
+  assert.equal(loaded.timeEntries[0].schedulerBlockId, "cblk-1");
+
+  const edited = await db.addCommitment({ ...loaded, objectiveId: "obj-2" });
+  assert.equal(edited.objectiveId, "obj-2");
+  assert.equal(edited.schedulerBlocks[0].dateKey, "2026-12-30");
+
+  const outbox = await db.getSyncOutbox(200);
+  const op = outbox.find((operation) => operation.collection === "commitments" && operation.recordId === created.id);
+  assert.ok(op, "commitment upsert should be queued");
+  assert.equal(op.payload.objectiveId, "obj-2");
+  assert.equal(op.payload.schedulerBlocks[1].kind, "break");
+  assert.equal(op.payload.schedulerIntent.defaultSessionMinutes, 20);
 
   await deleteDb(name);
 });

@@ -442,12 +442,32 @@
       <h1>Scheduler</h1>
       <p id="schedulerSubtitle">Stage tasks for today and place focus blocks on a real clock. Manual, visible, yours.</p>
     </div>
-    <div id="schedulerMeta" class="scheduler-meta"></div>
+    <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end;">
+      <div id="schedulerMeta" class="scheduler-meta"></div>
+      <button type="button" class="scheduler-btn" id="schedulerManageObjectives">Objectives</button>
+    </div>
   </div>
   <div id="schedulerStatus" aria-live="polite"></div>
 
   <div id="schedulerBody">
     <aside class="scheduler-rail" aria-label="Task rail">
+      <section class="scheduler-section" id="schedulerObjectivesSection">
+        <div class="scheduler-section-head">
+          <h2>Objectives</h2>
+          <span id="schedulerObjectivesCount" class="scheduler-count"></span>
+        </div>
+        <p class="scheduler-section-note">Primary objectives are favoured first. Uncategorised items stay visible.</p>
+        <div id="schedulerObjectivesList" class="scheduler-task-list" style="gap:6px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="schedulerObjectiveName" type="text" maxlength="60" placeholder="New objective" style="flex:1;min-width:120px;font:inherit;font-size:0.82rem;padding:6px 8px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
+          <select id="schedulerObjectiveTier" style="font:inherit;font-size:0.8rem;padding:6px 8px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
+            <option value="primary">Primary</option>
+            <option value="secondary" selected>Secondary</option>
+          </select>
+          <button type="button" class="scheduler-btn primary" id="schedulerObjectiveAdd">Add</button>
+        </div>
+      </section>
+
       <section class="scheduler-section">
         <div class="scheduler-section-head">
           <h2>Today</h2>

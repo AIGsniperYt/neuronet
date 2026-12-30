@@ -65,6 +65,7 @@ import {
   topicsForAssociationScope
 } from "./topicsModel.js";
 import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
+import { loadObjectives, normalizeObjectives } from "./objectivesModel.js";
 
 // Local-first task board. The Classroom button is deliberately a disabled
 // placeholder: OAuth and coursework import belong to a later backend pass, and
@@ -101,6 +102,7 @@ export async function initTasksTool(deps, context = {}) {
     quickDueWrap: $("tasksQuickDueWrap"),
     quickEndWrap: $("tasksQuickEndWrap"),
     quickSubject: $("tasksQuickSubject"),
+    quickObjective: $("tasksQuickObjective"),
     quickMoreToggle: $("tasksQuickMoreToggle"),
     quickMore: $("tasksQuickMore"),
     quickFixedOnce: $("tasksQuickFixedOnce"),
@@ -163,6 +165,7 @@ export async function initTasksTool(deps, context = {}) {
     commitments: [],
     subjects: [],
     topics: [],
+    objectives: loadObjectives(),
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
@@ -209,6 +212,27 @@ export async function initTasksTool(deps, context = {}) {
     }
     store.linkTask(link, { prefillLabel: true });
     if (typeof window.__neuronetOpenTool === "function") window.__neuronetOpenTool("timer");
+  }
+
+  function objectiveOptionsHtml(selectedId = "") {
+    const objectives = normalizeObjectives(state.objectives || []);
+    const selected = String(selectedId || "").trim();
+    const options = ['<option value="">No objective</option>'];
+    for (const obj of objectives) {
+      const label = `${obj.name}${obj.tier === "primary" ? " (Primary)" : ""}`;
+      const sel = obj.id === selected ? " selected" : "";
+      options.push(`<option value="${escapeHtml(obj.id)}"${sel}>${escapeHtml(label)}</option>`);
+    }
+    if (selected && !objectives.some((obj) => obj.id === selected)) {
+      options.push(`<option value="${escapeHtml(selected)}" selected>Uncategorised (missing)</option>`);
+    }
+    return options.join("");
+  }
+
+  function syncObjectiveSelect(selectedId = "") {
+    if (!el.quickObjective) return;
+    el.quickObjective.innerHTML = objectiveOptionsHtml(selectedId);
+    el.quickObjective.value = String(selectedId || "");
   }
 
   function subjectOptions(selectedKey = "", placeholder = "No subject") {
@@ -758,6 +782,7 @@ export async function initTasksTool(deps, context = {}) {
     // restored selection so a reset form never keeps the previous task's topics.
     state.quickTopicIds = [];
     syncQuickTopicPicker({ preserveSelection: false });
+    syncObjectiveSelect("");
     if (focusTitle) el.quickTitle?.focus();
   }
 
@@ -768,6 +793,7 @@ export async function initTasksTool(deps, context = {}) {
     setQuickEditMode(commitment);
     if (el.quickTitle) el.quickTitle.value = String(commitment.title || "");
     if (el.quickSubject) el.quickSubject.value = String(commitment.subject || "");
+    syncObjectiveSelect(commitment.objectiveId || "");
     if (el.quickImportance) el.quickImportance.value = normalizeImportance(commitment.importance);
     if (el.quickEffort) el.quickEffort.value = normalizeEffortLevel(commitment.effortLevel);
     if (el.quickEstimate) el.quickEstimate.value = normalizeEstimateMinutes(commitment.estimateMinutes) || "";
@@ -841,6 +867,7 @@ export async function initTasksTool(deps, context = {}) {
     clearQuickLegacySubjectOptions();
     ensureQuickSubjectOption(subjectKey);
     if (el.quickSubject) el.quickSubject.value = subjectKey;
+    syncObjectiveSelect(task.objectiveId || "");
     if (el.quickDue) el.quickDue.value = String(task.dueDate || "");
     if (el.quickImportance) el.quickImportance.value = normalizeImportance(task.importance);
     if (el.quickEffort) el.quickEffort.value = normalizeEffortLevel(task.effortLevel);
@@ -906,6 +933,7 @@ export async function initTasksTool(deps, context = {}) {
       return;
     }
     const subject = String(el.quickSubject?.value || "");
+    const objectiveId = String(el.quickObjective?.value || "").trim();
     const record = state.subjects.find((item) => item.key === subject);
     const todayKey = toDateKey();
     const mode = String(el.quickRepeat?.value || "none");
@@ -1028,6 +1056,7 @@ export async function initTasksTool(deps, context = {}) {
           title,
           subject,
           subjectId: record?.id || "",
+          objectiveId,
           importance,
           effortLevel,
           estimateMinutes,
@@ -1083,7 +1112,8 @@ export async function initTasksTool(deps, context = {}) {
           completedAt: becameDone ? Date.now() : (editingTask.completedAt || null),
           subject,
           subjectId: record?.id || "",
-          topicIds
+          topicIds,
+          objectiveId
         });
         replaceTask(updated);
         resetQuickForm();
@@ -1117,7 +1147,8 @@ export async function initTasksTool(deps, context = {}) {
           progress,
           subject,
           subjectId: record?.id || "",
-          topicIds
+          topicIds,
+          objectiveId
         });
         state.tasks.push(task);
         keepNewRecordVisible(task.subject);
@@ -1131,6 +1162,7 @@ export async function initTasksTool(deps, context = {}) {
         title,
         subject,
         subjectId: record?.id || "",
+        objectiveId,
         importance,
         effortLevel,
         estimateMinutes,
@@ -1993,6 +2025,7 @@ export async function initTasksTool(deps, context = {}) {
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
     state.topics = Array.isArray(topics) ? topics : [];
+    state.objectives = loadObjectives();
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
@@ -2007,6 +2040,7 @@ export async function initTasksTool(deps, context = {}) {
       el.quickSubject.innerHTML = subjectOptions(state.subjectFilter);
       el.quickSubject.value = state.subjectFilter;
     }
+    syncObjectiveSelect("");
     syncQuickTopicPicker();
     render();
   }

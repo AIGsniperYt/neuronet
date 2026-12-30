@@ -11,6 +11,63 @@ export const SCHEDULER_DEFAULT_BLOCK_MINUTES = 30;
 export const SCHEDULER_DAY_MINUTES = 24 * 60;
 export const SCHEDULER_MAX_BLOCKS_PER_TASK = 48;
 
+export const SCHEDULER_BLOCK_KINDS = ["focus", "break"];
+
+export function normalizeSchedulerBlockKind(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  return raw === "break" ? "break" : "focus";
+}
+
+export function isFocusBlock(block) {
+  return normalizeSchedulerBlockKind(block?.kind) === "focus";
+}
+
+export function isBreakBlock(block) {
+  return normalizeSchedulerBlockKind(block?.kind) === "break";
+}
+
+export function normalizeSchedulerIntent(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const hasAny = ["targetSessions", "defaultSessionMinutes", "breakMinutes", "autoBreaks", "learnedRatio"]
+    .some((key) => value[key] !== undefined);
+  if (!hasAny) return null;
+
+  const targetSessionsRaw = Number(value.targetSessions);
+  const targetSessions = Number.isFinite(targetSessionsRaw)
+    ? Math.min(48, Math.max(1, Math.trunc(targetSessionsRaw)))
+    : 1;
+
+  const defaultSessionRaw = Number(value.defaultSessionMinutes);
+  const defaultSessionMinutes = Number.isFinite(defaultSessionRaw) && defaultSessionRaw > 0
+    ? Math.min(SCHEDULER_DAY_MINUTES, Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(defaultSessionRaw)))
+    : SCHEDULER_DEFAULT_BLOCK_MINUTES;
+
+  const breakRaw = Number(value.breakMinutes);
+  const breakMinutes = Number.isFinite(breakRaw) && breakRaw >= 0
+    ? Math.min(240, Math.floor(breakRaw))
+    : 5;
+
+  const autoBreaks = value.autoBreaks === true;
+
+  let learnedRatio = null;
+  if (value.learnedRatio && typeof value.learnedRatio === "object" && !Array.isArray(value.learnedRatio)) {
+    const focusMinutes = Math.max(1, Math.floor(Number(value.learnedRatio.focusMinutes) || 0));
+    const breakMinutesLearned = Math.max(0, Math.floor(Number(value.learnedRatio.breakMinutes) || 0));
+    const samples = Math.max(0, Math.floor(Number(value.learnedRatio.samples) || 0));
+    const updatedAtRaw = Number(value.learnedRatio.updatedAt);
+    const updatedAt = Number.isFinite(updatedAtRaw) && updatedAtRaw > 0 ? Math.floor(updatedAtRaw) : null;
+    if (samples > 0) learnedRatio = { focusMinutes, breakMinutes: breakMinutesLearned, samples, updatedAt };
+  }
+
+  return {
+    targetSessions,
+    defaultSessionMinutes,
+    breakMinutes,
+    autoBreaks,
+    learnedRatio
+  };
+}
+
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
@@ -76,8 +133,14 @@ export function normalizeSchedulerBlock(value, { fallbackDateKey = "", createId 
   if (!dateKey || !startTime) return null;
   const startMinutes = minutesFromTime(startTime);
   if (!Number.isFinite(startMinutes)) return null;
-  const durationMinutes = clampSchedulerDuration(startMinutes, value.durationMinutes);
-  if (!durationMinutes) return null;
+  const kind = normalizeSchedulerBlockKind(value.kind);
+  const minDuration = kind === "break" ? 5 : SCHEDULER_MIN_BLOCK_MINUTES;
+  const rawDuration = Number(value.durationMinutes);
+  if (!Number.isFinite(rawDuration) || !Object.is(rawDuration, Math.trunc(rawDuration))) return null;
+  const durationMinutes = Math.trunc(rawDuration);
+  if (durationMinutes < minDuration || durationMinutes > SCHEDULER_DAY_MINUTES) return null;
+  const clampedDuration = Math.min(durationMinutes, Math.max(0, SCHEDULER_DAY_MINUTES - startMinutes));
+  if (clampedDuration < minDuration) return null;
   const done = value.done === true;
   const completedAt = done ? (Number(value.completedAt) || null) : null;
   const id = String(value.id || "").trim() || String(createId() || "").trim();
@@ -86,9 +149,10 @@ export function normalizeSchedulerBlock(value, { fallbackDateKey = "", createId 
     id,
     dateKey,
     startTime: timeFromMinutes(startMinutes),
-    durationMinutes,
+    durationMinutes: clampedDuration,
     done,
-    completedAt
+    completedAt,
+    kind
   };
 }
 
@@ -110,7 +174,8 @@ export function normalizeSchedulerBlocks(value, { fallbackDateKey = "", createId
 export function normalizeTaskSchedulerFields(task = {}, { createId = () => "" } = {}) {
   const plannedDate = normalizeSchedulerDateKey(task?.plannedDate);
   const schedulerBlocks = normalizeSchedulerBlocks(task?.schedulerBlocks, { createId });
-  return { plannedDate, schedulerBlocks };
+  const schedulerIntent = normalizeSchedulerIntent(task?.schedulerIntent);
+  return { plannedDate, schedulerBlocks, schedulerIntent };
 }
 
 function compareSchedulerTasks(a, b) {
@@ -266,14 +331,16 @@ export function defaultBlockDurationForTask(task = {}) {
   return SCHEDULER_DEFAULT_BLOCK_MINUTES;
 }
 
-export function createSchedulerBlock({ task, dateKey = toDateKey(), startMinutes = 8 * 60, durationMinutes, createId = () => "" } = {}) {
+export function createSchedulerBlock({ task, dateKey = toDateKey(), startMinutes = 8 * 60, durationMinutes, kind = "focus", createId = () => "" } = {}) {
   const key = normalizeSchedulerDateKey(dateKey) || toDateKey();
+  const normalizedKind = normalizeSchedulerBlockKind(kind);
+  const minDuration = normalizedKind === "break" ? 5 : SCHEDULER_MIN_BLOCK_MINUTES;
   const wantedDuration = Number.isFinite(Number(durationMinutes)) ? Number(durationMinutes) : defaultBlockDurationForTask(task);
   const duration = clampSchedulerDuration(clampBlockStart(startMinutes, wantedDuration, SCHEDULER_SNAP_MINUTES), wantedDuration);
   // If duration doesn't fit at snapped start, clamp start so it fits.
   const safeDuration = duration || Math.min(defaultBlockDurationForTask(task), SCHEDULER_DAY_MINUTES);
   const start = clampBlockStart(startMinutes, safeDuration, SCHEDULER_SNAP_MINUTES);
-  const finalDuration = clampSchedulerDuration(start, safeDuration) || SCHEDULER_MIN_BLOCK_MINUTES;
+  const finalDuration = clampSchedulerDuration(start, safeDuration) || minDuration;
   const finalStart = clampBlockStart(start, finalDuration, SCHEDULER_SNAP_MINUTES);
   const id = String(createId() || "").trim();
   if (!id) return null;
@@ -281,9 +348,10 @@ export function createSchedulerBlock({ task, dateKey = toDateKey(), startMinutes
     id,
     dateKey: key,
     startTime: timeFromMinutes(finalStart),
-    durationMinutes: clampSchedulerDuration(finalStart, finalDuration) || SCHEDULER_MIN_BLOCK_MINUTES,
+    durationMinutes: clampSchedulerDuration(finalStart, finalDuration) || minDuration,
     done: false,
-    completedAt: null
+    completedAt: null,
+    kind: normalizedKind
   };
 }
 
@@ -462,7 +530,7 @@ export function localDateTimeToMs(dateKey, time) {
 
 export function buildSchedulerTimeEntry(block) {
   const normalized = normalizeSchedulerBlock(block);
-  if (!normalized) return null;
+  if (!normalized || !isFocusBlock(normalized)) return null;
   const startedAt = localDateTimeToMs(normalized.dateKey, normalized.startTime);
   const endMinutes = minutesFromTime(normalized.startTime) + normalized.durationMinutes;
   const endedAt = localDateTimeToMs(normalized.dateKey, timeFromMinutes(endMinutes));
@@ -505,4 +573,88 @@ export function removeSchedulerTimeEntriesForBlocks(entries = [], blockIds = [])
   if (!ids.size) return { entries: list.slice(), changed: false, removed: 0 };
   const next = list.filter((item) => !(item && item.source === "scheduler" && ids.has(String(item.schedulerBlockId || ""))));
   return { entries: next, changed: next.length !== list.length, removed: list.length - next.length };
+}
+
+export function getSchedulerBlocks(value = {}) {
+  if (Array.isArray(value)) return normalizeSchedulerBlocks(value);
+  return normalizeSchedulerBlocks(value?.schedulerBlocks);
+}
+
+export function getFocusBlocks(value = {}, { dateKey = "" } = {}) {
+  const key = normalizeSchedulerDateKey(dateKey);
+  return getSchedulerBlocks(value).filter((block) => isFocusBlock(block) && (!key || block.dateKey === key));
+}
+
+export function countFocusBlocks(value = {}, { dateKey = "", doneOnly = false } = {}) {
+  return getFocusBlocks(value, { dateKey }).filter((block) => !doneOnly || block.done === true).length;
+}
+
+export function sessionProgress(item = {}, { dateKey = "" } = {}) {
+  const intent = normalizeSchedulerIntent(item?.schedulerIntent);
+  const targetSessions = intent?.targetSessions ?? 0;
+  const focusBlocks = getFocusBlocks(item, { dateKey });
+  const plannedSessions = focusBlocks.length;
+  const doneSessions = focusBlocks.filter((block) => block.done === true).length;
+  const remainingSessions = Math.max(0, targetSessions - plannedSessions);
+  return {
+    targetSessions,
+    plannedSessions,
+    doneSessions,
+    remainingSessions,
+    hasTarget: targetSessions > 0,
+    complete: targetSessions > 0 ? doneSessions >= targetSessions : false
+  };
+}
+
+export function upcomingFocusSessions(items = [], { fromDateKey = toDateKey(), limit = 20 } = {}) {
+  const from = normalizeSchedulerDateKey(fromDateKey) || toDateKey();
+  const out = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || typeof item !== "object") continue;
+    for (const block of getFocusBlocks(item)) {
+      if (block.dateKey < from) continue;
+      out.push({
+        itemId: String(item.id || ""),
+        itemType: String(item.type || (item.recurrence ? "commitment" : "task")),
+        title: String(item.title || "").trim() || "Untitled",
+        objectiveId: String(item.objectiveId || "").trim(),
+        block
+      });
+    }
+  }
+  out.sort((a, b) => a.block.dateKey.localeCompare(b.block.dateKey)
+    || a.block.startTime.localeCompare(b.block.startTime)
+    || String(a.title).localeCompare(String(b.title)));
+  return out.slice(0, Math.max(0, Math.floor(Number(limit) || 20)));
+}
+
+export function isFixedTimeCommitment(commitment = {}) {
+  const recurrence = commitment?.recurrence || {};
+  const start = normalizeSchedulerTime(recurrence.startTime);
+  const end = normalizeSchedulerTime(recurrence.endTime);
+  return !!(start || end);
+}
+
+export function isFixedTimeTaskSlot(task = {}) {
+  const startTime = normalizeSchedulerTime(task?.fixedStartTime) || normalizeSchedulerTime(String(task?.fixedStart || "").slice(11, 16));
+  const endTime = normalizeSchedulerTime(task?.fixedEndTime) || normalizeSchedulerTime(String(task?.fixedEnd || "").slice(11, 16));
+  return !!(startTime || endTime);
+}
+
+export function separateFixedAndFlexible({ tasks = [], commitments = [], todayKey = toDateKey() } = {}) {
+  const key = normalizeSchedulerDateKey(todayKey) || toDateKey();
+  const fixedTasks = (Array.isArray(tasks) ? tasks : []).filter((task) => isFixedTimeTaskSlot(task));
+  const flexibleTasks = (Array.isArray(tasks) ? tasks : []).filter((task) => !isFixedTimeTaskSlot(task));
+  const due = commitmentsDueOn(Array.isArray(commitments) ? commitments : [], key);
+  const fixedCommitments = due.filter((c) => isFixedTimeCommitment(c));
+  const flexibleCommitmentOccurrences = due.filter((c) => !isFixedTimeCommitment(c)).map((commitment) => ({
+    kind: "commitment-occurrence",
+    id: `${String(commitment.id || "")}:${key}`,
+    commitmentId: String(commitment.id || ""),
+    dateKey: key,
+    title: String(commitment.title || "").trim() || "Untitled commitment",
+    objectiveId: String(commitment.objectiveId || "").trim(),
+    commitment
+  }));
+  return { fixedTasks, flexibleTasks, fixedCommitments, flexibleCommitmentOccurrences };
 }

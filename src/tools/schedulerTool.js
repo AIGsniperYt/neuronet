@@ -22,6 +22,14 @@ import {
   taskTodayBlocks,
   upsertSchedulerTimeEntry
 } from "./schedulerModel.js";
+import {
+  loadObjectives,
+  saveObjectives,
+  createObjective,
+  updateObjective,
+  removeObjective,
+  normalizeObjectiveName
+} from "./objectivesModel.js";
 
 function cssEscape(value) {
   if (window.CSS && typeof window.CSS.escape === "function") return window.CSS.escape(value);
@@ -80,6 +88,7 @@ export async function initSchedulerTool(deps, context = {}) {
     getAllTasks,
     addTask,
     getAllCommitments,
+    addCommitment,
     getAllTopics,
     escapeHtml,
     onTopicActivity
@@ -90,6 +99,12 @@ export async function initSchedulerTool(deps, context = {}) {
     root: $("schedulerTool"),
     meta: $("schedulerMeta"),
     status: $("schedulerStatus"),
+    manageObjectives: $("schedulerManageObjectives"),
+    objectivesList: $("schedulerObjectivesList"),
+    objectivesCount: $("schedulerObjectivesCount"),
+    objectiveName: $("schedulerObjectiveName"),
+    objectiveTier: $("schedulerObjectiveTier"),
+    objectiveAdd: $("schedulerObjectiveAdd"),
     todayList: $("schedulerTodayList"),
     allList: $("schedulerAllList"),
     todayCount: $("schedulerTodayCount"),
@@ -116,6 +131,7 @@ export async function initSchedulerTool(deps, context = {}) {
     tasks: [],
     commitments: [],
     topics: [],
+    objectives: loadObjectives(),
     todayKey: todayKeyLocal(),
     selectedTaskId: "",
     selectedBlockId: "",
@@ -769,6 +785,90 @@ export async function initSchedulerTool(deps, context = {}) {
     }
   }
 
+  function renderObjectives() {
+    if (!el.objectivesList) return;
+    const objectives = state.objectives || [];
+    if (el.objectivesCount) el.objectivesCount.textContent = String(objectives.length);
+    if (!objectives.length) {
+      el.objectivesList.innerHTML = `<div class="scheduler-empty" style="padding:8px;">No objectives yet. Add one to group work.</div>`;
+      return;
+    }
+    el.objectivesList.innerHTML = objectives.map((obj) => `
+      <div class="scheduler-task-card" style="padding:8px;gap:6px;">
+        <div class="scheduler-task-title" style="font-size:0.84rem;">${escapeHtml(obj.name)}</div>
+        <div class="scheduler-task-meta"><span>${obj.tier === "primary" ? "Primary" : "Secondary"}</span></div>
+        <div class="scheduler-task-actions">
+          <button type="button" class="scheduler-btn small" data-obj-action="toggle-tier" data-obj-id="${escapeHtml(obj.id)}">${obj.tier === "primary" ? "Make secondary" : "Make primary"}</button>
+          <button type="button" class="scheduler-btn small" data-obj-action="rename" data-obj-id="${escapeHtml(obj.id)}">Rename</button>
+          <button type="button" class="scheduler-btn small" data-obj-action="delete" data-obj-id="${escapeHtml(obj.id)}">Remove</button>
+        </div>
+      </div>`).join("");
+  }
+
+  async function clearObjectiveAssignments(objectiveId) {
+    const id = String(objectiveId || "").trim();
+    if (!id) return;
+    const taskUpdates = state.tasks.filter((t) => String(t?.objectiveId || "") === id);
+    for (const task of taskUpdates) {
+      try {
+        const updated = await addTask({ ...task, objectiveId: "" });
+        replaceTask(updated);
+      } catch {}
+    }
+    if (typeof addCommitment === "function") {
+      const commitmentUpdates = state.commitments.filter((c) => String(c?.objectiveId || "") === id);
+      for (const commitment of commitmentUpdates) {
+        try {
+          const updated = await addCommitment({ ...commitment, objectiveId: "" });
+          state.commitments = state.commitments.map((c) => c.id === updated.id ? updated : c);
+        } catch {}
+      }
+    }
+  }
+
+  async function handleObjectiveAction(action, objectiveId) {
+    const id = String(objectiveId || "").trim();
+    const objectives = state.objectives || [];
+    const obj = objectives.find((item) => item.id === id);
+    if (!obj) return;
+    if (action === "toggle-tier") {
+      state.objectives = saveObjectives(updateObjective(id, { tier: obj.tier === "primary" ? "secondary" : "primary" }, objectives));
+      renderObjectives();
+      renderMeta();
+      return;
+    }
+    if (action === "rename") {
+      const nextName = window.prompt("Rename objective", obj.name);
+      if (nextName == null) return;
+      const name = normalizeObjectiveName(nextName);
+      if (!name) { setStatus("Objective name cannot be empty.", true); return; }
+      state.objectives = saveObjectives(updateObjective(id, { name }, objectives));
+      renderObjectives();
+      return;
+    }
+    if (action === "delete") {
+      const ok = window.confirm(`Remove objective "${obj.name}"? Tasks and commitments will remain and move to Uncategorised.`);
+      if (!ok) return;
+      state.objectives = saveObjectives(removeObjective(id, objectives));
+      await clearObjectiveAssignments(id);
+      renderObjectives();
+      renderMeta();
+      setStatus("Objective removed.");
+    }
+  }
+
+  function addObjectiveFromInput() {
+    const name = normalizeObjectiveName(el.objectiveName?.value || "");
+    const tier = el.objectiveTier?.value === "primary" ? "primary" : "secondary";
+    if (!name) { setStatus("Objective name cannot be empty.", true); return; }
+    const result = createObjective({ name, tier }, state.objectives || []);
+    state.objectives = saveObjectives(result.objectives);
+    if (el.objectiveName) el.objectiveName.value = "";
+    renderObjectives();
+    renderMeta();
+    setStatus("Objective added.");
+  }
+
   function renderMeta() {
     if (!el.meta) return;
     const { todayUnassigned, allTasks } = buildSchedulerRail(state.tasks, state.todayKey);
@@ -778,6 +878,7 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function render() {
     if (!el.root?.isConnected) return;
+    renderObjectives();
     renderMeta();
     renderRail();
     renderTimeline();
@@ -788,6 +889,19 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   // Events
+  el.manageObjectives?.addEventListener("click", () => {
+    el.objectivesList?.scrollIntoView?.({ block: "nearest" });
+    el.objectiveName?.focus?.();
+  });
+  el.objectiveAdd?.addEventListener("click", addObjectiveFromInput);
+  el.objectiveName?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); addObjectiveFromInput(); }
+  });
+  el.objectivesList?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-obj-action]");
+    if (!btn) return;
+    void handleObjectiveAction(btn.dataset.objAction, btn.dataset.objId);
+  });
   el.todayList?.addEventListener("click", onRailClick);
   el.allList?.addEventListener("click", onRailClick);
   el.todayList?.addEventListener("dragstart", onRailDragStart);

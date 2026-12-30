@@ -3211,7 +3211,8 @@ function normalizeTaskRecord(task = {}) {
   }, []);
   const timeEntries = normalizeDbTimeEntries(task.timeEntries);
   const topicIds = normalizeTopicIds(task.topicIds);
-  const { plannedDate, schedulerBlocks } = normalizeTaskSchedulerFields(task, { createId: () => crypto.randomUUID() });
+  const { plannedDate, schedulerBlocks, schedulerIntent } = normalizeTaskSchedulerFields(task, { createId: () => crypto.randomUUID() });
+  const objectiveId = String(task.objectiveId || "").trim();
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3224,6 +3225,7 @@ function normalizeTaskRecord(task = {}) {
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     topicIds,
+    objectiveId,
     dueDate,
     importance,
     effortLevel,
@@ -3234,6 +3236,7 @@ function normalizeTaskRecord(task = {}) {
     fixedEndTime,
     plannedDate,
     schedulerBlocks,
+    schedulerIntent,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
     source: task.source === "classroom" ? "classroom" : "local",
@@ -3423,6 +3426,8 @@ function normalizeCommitmentRecord(commitment = {}) {
   const notes = String(commitment.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
   const links = normalizeDbLinks(commitment.links);
   const timeEntries = normalizeDbTimeEntries(commitment.timeEntries);
+  const { schedulerBlocks, schedulerIntent } = normalizeTaskSchedulerFields(commitment, { createId: () => crypto.randomUUID() });
+  const objectiveId = String(commitment.objectiveId || "").trim();
 
   return {
     ...commitment,
@@ -3434,6 +3439,7 @@ function normalizeCommitmentRecord(commitment = {}) {
     timeEntries,
     subject: String(commitment.subject || "").trim(),
     subjectId: String(commitment.subjectId || "").trim(),
+    objectiveId,
     importance,
     effortLevel,
     estimateMinutes,
@@ -3446,6 +3452,8 @@ function normalizeCommitmentRecord(commitment = {}) {
       endTime
     },
     completions,
+    schedulerBlocks,
+    schedulerIntent,
     archivedAt: Number(commitment.archivedAt) || null,
     createdAt: Number(commitment.createdAt) || now,
     updatedAt: now

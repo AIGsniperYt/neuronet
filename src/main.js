@@ -333,6 +333,7 @@ const tools = {
       getAllTasks,
       addTask,
       getAllCommitments,
+      addCommitment,
       getAllTopics,
       escapeHtml,
       onTopicActivity: handleTopicMaintenanceEvent
