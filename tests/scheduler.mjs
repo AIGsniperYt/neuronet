@@ -88,6 +88,10 @@ export function run() {
     assertEq(resized.durationMinutes, 90);
     const resizedSmall = resizeSchedulerBlock(block, 10);
     assertEq(resizedSmall.durationMinutes, SCHEDULER_MIN_BLOCK_MINUTES);
+    // Durations stay exact whole minutes for +/-30 controls and 45m estimates.
+    assertEq(resizeSchedulerBlock(block, 45).durationMinutes, 45);
+    assertEq(resizeSchedulerBlock({ ...block, durationMinutes: 15 }, 45).durationMinutes, 45);
+    assertEq(resizeSchedulerBlock({ ...block, durationMinutes: 75 }, 45).durationMinutes, 45);
   });
 
   test("buildSchedulerRail: all open tasks visible, staged separated, placed excluded, completed hidden", () => {

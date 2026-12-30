@@ -234,6 +234,7 @@
       transform: translateY(-7px);
       pointer-events: none;
     }
+    .scheduler-hour-label.end { transform: translateY(-100%); }
 
     .scheduler-now-line {
       position: absolute;
@@ -315,6 +316,8 @@
       border-color: rgba(var(--accent-rgb), 0.65);
       background: rgba(var(--accent-rgb), 0.18);
     }
+    .scheduler-block[draggable="true"] { cursor: grab; }
+    .scheduler-block[draggable="true"]:active { cursor: grabbing; }
     .scheduler-block.is-selected {
       box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.28);
       z-index: 4;

@@ -1,8 +1,6 @@
-import { dialog } from "./dialog.js";
-import { toDateKey, formatEstimateMinutes, normalizeTaskFixedSlot } from "./tasksModel.js";
+import { toDateKey, formatEstimateMinutes } from "./tasksModel.js";
 import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
 import {
-  SCHEDULER_DEFAULT_BLOCK_MINUTES,
   SCHEDULER_MIN_BLOCK_MINUTES,
   SCHEDULER_SNAP_MINUTES,
   SCHEDULER_DAY_MINUTES,
@@ -12,18 +10,15 @@ import {
   createSchedulerBlock,
   defaultBlockDurationForTask,
   layoutTimelineItems,
-  localDateTimeToMs,
   markOverlaps,
   minutesFromTime,
   moveSchedulerBlock,
-  normalizeSchedulerBlock,
   normalizeSchedulerBlocks,
   normalizeSchedulerDateKey,
   removeSchedulerTimeEntriesForBlocks,
   removeSchedulerTimeEntry,
   resizeSchedulerBlock,
   taskTodayBlocks,
-  timeFromMinutes,
   upsertSchedulerTimeEntry
 } from "./schedulerModel.js";
 
@@ -122,7 +117,8 @@ export async function initSchedulerTool(deps, context = {}) {
     selectedBlockId: "",
     placementTaskId: "",
     statusTimer: null,
-    dragTaskId: ""
+    dragTaskId: "",
+    dragBlockId: ""
   };
 
   function setStatus(message, isError = false) {
@@ -252,9 +248,10 @@ export async function initSchedulerTool(deps, context = {}) {
     const showNow = state.todayKey === todayKeyLocal();
     const parts = [];
 
-    for (let hour = 0; hour < 24; hour += 1) {
+    for (let hour = 0; hour <= 24; hour += 1) {
       const top = hour * 60;
-      parts.push(`<div class="scheduler-hour-label" style="top:${top}px">${String(hour).padStart(2, "0")}:00</div>`);
+      const endClass = hour === 24 ? " end" : "";
+      parts.push(`<div class="scheduler-hour-label${endClass}" style="top:${top}px">${String(hour).padStart(2, "0")}:00</div>`);
     }
 
     for (let m = 0; m < SCHEDULER_DAY_MINUTES; m += SCHEDULER_SNAP_MINUTES) {
@@ -295,7 +292,7 @@ export async function initSchedulerTool(deps, context = {}) {
       const past = (!current && blockIsPast(block, state.todayKey, nowMin)) ? " is-past" : "";
       const label = `${block.title}, ${minutesLabel(block.startMinutes)} to ${minutesLabel(block.endMinutes)}, ${formatDuration(block.durationMinutes)}`;
       parts.push(`
-        <button type="button" class="scheduler-block${selected}${done}${taskDone}${current}${past}${overlap}" data-action="select-block" data-block-id="${escapeHtml(block.id)}" data-task-id="${escapeHtml(block.taskId)}" style="top:${top}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);" aria-label="${escapeHtml(label)}">
+        <button type="button" class="scheduler-block${selected}${done}${taskDone}${current}${past}${overlap}" draggable="${block.done ? "false" : "true"}" data-action="select-block" data-block-id="${escapeHtml(block.id)}" data-task-id="${escapeHtml(block.taskId)}" style="top:${top}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);" aria-label="${escapeHtml(label)}">
           <div class="scheduler-block-title">${escapeHtml(block.title)}</div>
           <div class="scheduler-block-time">${escapeHtml(minutesLabel(block.startMinutes))}–${escapeHtml(minutesLabel(block.endMinutes))} · ${escapeHtml(formatDuration(block.durationMinutes))}</div>
           <div class="scheduler-block-badges">
@@ -566,6 +563,26 @@ export async function initSchedulerTool(deps, context = {}) {
     state.dragTaskId = "";
   }
 
+  function onTimelineDragStart(event) {
+    const blockBtn = event.target.closest?.('[data-action="select-block"]');
+    if (!blockBtn) return;
+    const blockId = blockBtn.dataset.blockId || "";
+    const found = findBlockById(blockId);
+    if (!found || found.block.done) {
+      event.preventDefault();
+      return;
+    }
+    state.dragBlockId = blockId;
+    if (event.dataTransfer) {
+      event.dataTransfer.setData("text/plain", `block:${blockId}`);
+      event.dataTransfer.effectAllowed = "move";
+    }
+  }
+
+  function onTimelineDragEnd() {
+    state.dragBlockId = "";
+  }
+
   function onTimelineDragOver(event) {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
@@ -573,12 +590,25 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function onTimelineDrop(event) {
     event.preventDefault();
-    const taskId = event.dataTransfer?.getData("text/plain") || state.dragTaskId;
-    if (!taskId) return;
     const rect = el.timeline.getBoundingClientRect();
     // rect is already relative to the scroll viewport, so clientY - rect.top
     // is the timeline-local minute; adding wrap.scrollTop would double-count.
     const y = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, event.clientY - rect.top));
+    const raw = event.dataTransfer?.getData("text/plain") || "";
+    const blockDragId = state.dragBlockId || (raw.startsWith("block:") ? raw.slice("block:".length) : "");
+    state.dragBlockId = "";
+    if (blockDragId) {
+      const found = findBlockById(blockDragId);
+      if (!found) return;
+      if (found.block.done) {
+        setStatus("Unmark the block before moving it.", true);
+        return;
+      }
+      void moveBlock(found.block.id, y);
+      return;
+    }
+    const taskId = raw.startsWith("block:") ? "" : raw || state.dragTaskId;
+    if (!taskId) return;
     const startMinutes = clampBlockStart(y, defaultBlockDurationForTask(taskById(taskId)), SCHEDULER_SNAP_MINUTES);
     void placeTaskAt(taskId, startMinutes, { mode: state.placementTaskId === taskId ? "add-another" : "place" });
   }
@@ -740,6 +770,8 @@ export async function initSchedulerTool(deps, context = {}) {
   el.allList?.addEventListener("dragstart", onRailDragStart);
   el.todayList?.addEventListener("dragend", onRailDragEnd);
   el.allList?.addEventListener("dragend", onRailDragEnd);
+  el.timeline?.addEventListener("dragstart", onTimelineDragStart);
+  el.timeline?.addEventListener("dragend", onTimelineDragEnd);
   el.timeline?.addEventListener("dragover", onTimelineDragOver);
   el.timeline?.addEventListener("drop", onTimelineDrop);
   el.timeline?.addEventListener("click", onTimelineClick);

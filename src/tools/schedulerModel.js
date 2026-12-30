@@ -294,13 +294,14 @@ export function moveSchedulerBlock(block, startMinutes, snap = SCHEDULER_SNAP_MI
   return { ...normalized, startTime: timeFromMinutes(start) };
 }
 
-export function resizeSchedulerBlock(block, durationMinutes, snap = SCHEDULER_SNAP_MINUTES) {
+export function resizeSchedulerBlock(block, durationMinutes) {
   const normalized = normalizeSchedulerBlock(block);
   if (!normalized) return null;
   const start = minutesFromTime(normalized.startTime);
-  const raw = Math.floor(Number(durationMinutes) || 0);
-  const snapped = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.round(raw / snap) * snap);
-  const clamped = clampSchedulerDuration(start, snapped);
+  // Durations are whole minutes (so estimates such as 45m and -30/+30 steps
+  // stay exact); only start positions snap to the 30-minute grid.
+  const raw = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(durationMinutes) || 0));
+  const clamped = clampSchedulerDuration(start, raw);
   if (!clamped) return normalized;
   return { ...normalized, durationMinutes: clamped };
 }
