@@ -74,12 +74,12 @@ The pinned source contains a substantial, runtime-wired Scheduler with useful pr
 
 ### F6 — Source-watermark projection contains a concrete future-obligation crash
 
-- **Source evidence:** `schedulerSourceWatermarkPolicy.js:72-94` projects each session's future obligations into objects containing `itemId`, `activity`, and `reasonCode` (lines 86-89), then sorts using `left.obligationId.localeCompare(right.obligationId)` at line 92. No `obligationId` is assigned in the projected object. If two or more obligations reach the comparator, `undefined.localeCompare` throws; even a single obligation leaves a malformed projection contract. This path is used when building source watermarks (`schedulerTool.js:1177-1204`) and comparing them against saved revisions (`1243-1258`).
+- **Source evidence:** `schedulerSourceWatermarkPolicy.js:72-94` projects each session's future obligations into objects containing `itemId`, `activity`, and `reasonCode` (lines 86-89), then sorts using `left.obligationId.localeCompare(right.obligationId)` at line 92. No `obligationId` is assigned in the projected object. If two projected obligations have the same `itemId`, the comparator falls through to `undefined.localeCompare` and throws because neither projected object has an `obligationId`. Distinct item IDs short-circuit before that field is read, so this is a conditional defect rather than a crash for every non-empty obligation list. This path is used when building source watermarks (`schedulerTool.js:1177-1204`) and comparing them against saved revisions (`1243-1258`).
 - **Runtime status:** Live in the watermark path. The exact failure condition is inferred directly from the comparator; no separate execution was performed.
 - **Main comparison:** The watermark module is absent from current main, so this defect is not a current-main regression.
 - **Novelty:** Defect in the PR #24 implementation; not a feature to transfer.
 - **Learner/product value:** A scheduler must continue to refresh and explain outstanding obligations after an interrupted or stopped session. The independent implementation should ensure its compact source projection is total for zero, one and multiple obligations.
-- **Cost and risks:** This can prevent stale-plan detection precisely when the scheduler has carried unfinished work forward. It may turn a source update or replan check into a visible error rather than a recoverable stale state.
+- **Cost and risks:** When duplicate obligation item IDs occur in one session projection, watermark creation can fail and prevent stale-plan detection. The exact affected data shape should be verified against real session histories.
 - **Recommendation:** INVESTIGATE in the independent implementation; do not port the defective code.
 - **Confidence:** High.
 
