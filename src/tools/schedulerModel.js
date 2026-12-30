@@ -373,11 +373,16 @@ export function schedulerEntryIdForBlock(blockId) {
 
 export function localDateTimeToMs(dateKey, time) {
   const key = normalizeSchedulerDateKey(dateKey);
-  const t = normalizeSchedulerTime(time);
-  if (!key || !t) return null;
+  if (!key) return null;
+  // Blocks may end exactly at midnight; normalizeLocalTime rejects 24:00, so
+  // resolve it as 00:00 on the following local calendar day.
+  const rawTime = String(time || "").trim();
+  const isDayEnd = rawTime === "24:00";
+  const t = isDayEnd ? "00:00" : normalizeSchedulerTime(rawTime);
+  if (!t) return null;
   const [y, mo, d] = key.split("-").map(Number);
   const [h, m] = t.split(":").map(Number);
-  const dt = new Date(y, mo - 1, d, h, m, 0, 0);
+  const dt = new Date(y, mo - 1, d + (isDayEnd ? 1 : 0), h, m, 0, 0);
   const ms = dt.getTime();
   return Number.isFinite(ms) ? ms : null;
 }
@@ -405,7 +410,9 @@ export function upsertSchedulerTimeEntry(entries = [], block) {
   const entry = buildSchedulerTimeEntry(block);
   const list = Array.isArray(entries) ? entries.slice() : [];
   if (!entry) return { entries: list, changed: false, entry: null };
-  const existingIndex = list.findIndex((item) => item && (item.id === entry.id || (item.source === "scheduler" && String(item.schedulerBlockId || "") === entry.schedulerBlockId)));
+  const existingIndex = list.findIndex((item) => item
+    && item.source === "scheduler"
+    && (item.id === entry.id || String(item.schedulerBlockId || "") === entry.schedulerBlockId));
   if (existingIndex >= 0) return { entries: list, changed: false, entry: list[existingIndex] };
   list.push(entry);
   return { entries: list, changed: true, entry };

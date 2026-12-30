@@ -22,6 +22,7 @@ globalThis.document = {
   dispatchEvent(event) { dbEvents.push(event); }
 };
 
+const { SCHEMA_VERSION } = await import("../src/schema.js");
 const db = await import("../src/db.js");
 
 async function clearWorkspace() {
@@ -274,6 +275,7 @@ test("task scheduler fields and scheduler time entries round-trip through storag
   await freshDb(name);
 
   assert.equal(db.DB_VERSION, 28);
+  assert.equal(SCHEMA_VERSION, 18);
 
   const created = await db.addTask({
     title: "Read chapter",
@@ -346,6 +348,40 @@ test("task scheduler fields and scheduler time entries round-trip through storag
   assert.equal(taskOp.payload.schedulerBlocks[0].id, "blk-1");
   assert.equal(taskOp.payload.timeEntries[1].source, "scheduler");
   assert.equal(taskOp.payload.timeEntries[1].schedulerBlockId, "blk-1");
+
+  const bundle = await db.getLocalSyncReplacementBundle();
+  const bundledTask = bundle.records.tasks.find((record) => record.id === created.id);
+  assert.ok(bundledTask, "export/replacement bundle carries the task");
+  assert.equal(bundledTask.plannedDate, "2026-12-30");
+  assert.equal(bundledTask.schedulerBlocks[0].id, "blk-1");
+  assert.equal(bundledTask.timeEntries[1].source, "scheduler");
+
+  await db.applyRemoteSyncChanges([{
+    revision: 1,
+    collection: "tasks",
+    recordId: "task-scheduler-remote",
+    version: 1,
+    operationId: "op-task-scheduler-remote-1",
+    type: "upsert",
+    payload: {
+      id: "task-scheduler-remote",
+      type: "task",
+      title: "Remote scheduled task",
+      plannedDate: "2026-12-30",
+      schedulerBlocks: [{ id: "remote-blk", dateKey: "2026-12-30", startTime: "11:00", durationMinutes: 15, done: true, completedAt: 777 }],
+      timeEntries: [{ id: "scheduler-remote-blk", minutes: 15, startedAt: 1000, endedAt: 901000, dateKey: "2026-12-30", source: "scheduler", schedulerBlockId: "remote-blk" }],
+      done: false,
+      createdAt: 1,
+      updatedAt: 1
+    }
+  }], 1);
+  const remote = (await db.getAllTasks()).find((record) => record.id === "task-scheduler-remote");
+  assert.ok(remote, "remote scheduler task applied");
+  assert.equal(remote.plannedDate, "2026-12-30");
+  assert.equal(remote.schedulerBlocks[0].id, "remote-blk");
+  assert.equal(remote.schedulerBlocks[0].done, true);
+  assert.equal(remote.timeEntries[0].source, "scheduler");
+  assert.equal(remote.timeEntries[0].schedulerBlockId, "remote-blk");
 
   await deleteDb(name);
 });

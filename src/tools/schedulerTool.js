@@ -576,7 +576,9 @@ export async function initSchedulerTool(deps, context = {}) {
     const taskId = event.dataTransfer?.getData("text/plain") || state.dragTaskId;
     if (!taskId) return;
     const rect = el.timeline.getBoundingClientRect();
-    const y = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, event.clientY - rect.top + el.timelineWrap.scrollTop));
+    // rect is already relative to the scroll viewport, so clientY - rect.top
+    // is the timeline-local minute; adding wrap.scrollTop would double-count.
+    const y = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, event.clientY - rect.top));
     const startMinutes = clampBlockStart(y, defaultBlockDurationForTask(taskById(taskId)), SCHEDULER_SNAP_MINUTES);
     void placeTaskAt(taskId, startMinutes, { mode: state.placementTaskId === taskId ? "add-another" : "place" });
   }
@@ -626,8 +628,6 @@ export async function initSchedulerTool(deps, context = {}) {
       if (!found) return;
       const end = blockEndMinutes(found.block);
       const suggestedStart = clampBlockStart(end, defaultBlockDurationForTask(found.task), SCHEDULER_SNAP_MINUTES);
-      state.placementTaskId = found.task.id;
-      state.selectedTaskId = found.task.id;
       void placeTaskAt(found.task.id, suggestedStart, { mode: "add-another" });
       return;
     }
@@ -749,7 +749,7 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function onKeyDown(event) {
     if (event.key === "Escape") {
-      if (state.placementTaskId) {
+      if (state.placementTaskId || state.selectedTaskId) {
         state.placementTaskId = "";
         state.selectedTaskId = "";
         render();
@@ -773,7 +773,6 @@ export async function initSchedulerTool(deps, context = {}) {
 
   window.__neuronetSchedulerRefresh = () => { void refresh(); };
   window.__neuronetSchedulerCleanup = () => {
-    window.removeEventListener?.("keydown", onKeyDown);
     document.removeEventListener("keydown", onKeyDown);
     window.clearInterval(nowTimer);
     if (state.statusTimer) window.clearTimeout(state.statusTimer);

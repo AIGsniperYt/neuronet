@@ -180,6 +180,25 @@ export function run() {
     assertEq(twice.entries.length, 1);
   });
 
+  test("scheduler time entry resolves a block ending at 24:00 locally", () => {
+    const entry = buildSchedulerTimeEntry({ id: "late", dateKey: "2026-12-30", startTime: "23:30", durationMinutes: 30 });
+    assert(Number.isFinite(entry.startedAt), "startedAt set");
+    assert(Number.isFinite(entry.endedAt), "endedAt set for midnight boundary");
+    assertEq(entry.endedAt - entry.startedAt, 30 * 60 * 1000);
+    const endDate = new Date(entry.endedAt);
+    assertEq([endDate.getFullYear(), endDate.getMonth() + 1, endDate.getDate(), endDate.getHours(), endDate.getMinutes()], [2026, 12, 31, 0, 0]);
+  });
+
+  test("upsertSchedulerTimeEntry does not treat an unrelated timer entry id as existing scheduler entry", () => {
+    const block = { id: "blk1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30 };
+    const timer = { id: "scheduler-blk1", minutes: 20, startedAt: 1, endedAt: 2, dateKey: "2026-12-30", source: "timer" };
+    const result = upsertSchedulerTimeEntry([timer], block);
+    assertEq(result.changed, true);
+    assertEq(result.entries.length, 2);
+    assertEq(result.entries[0].source, "timer");
+    assertEq(result.entries[1].source, "scheduler");
+  });
+
   test("removeSchedulerTimeEntry removes only matching scheduler entry", () => {
     const block = { id: "blk1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30 };
     const { entries } = upsertSchedulerTimeEntry([
