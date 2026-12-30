@@ -9,8 +9,8 @@ Baseline at handoff: `419f34f4`
 
 - [x] Slice 1 — App-level System Message channel *(implemented locally in `6f3513c4`, reviewed and tests verified; awaiting owner local test)*
 - [x] Slice 2 — Objectives and shared session/intent data foundation *(implemented locally in `3d543cee`; break-duration follow-up fixed in `9f4a559d`; reviewed)*
-- [~] Slice 3 — Today Home triage + `Plan day` deeper view *(implemented locally in `788b14e7`, prerequisite break fix `9f4a559d`; reviewed — required follow-ups folded into Slice 4: restore adaptive timeline grid/short-block CSS, persistent/pinned inspector, occurrence completion state, fixed-task anchor exclusion, coherent primary progress)*
-- [ ] Slice 4 — Persistent Plan/Inspector, multi-session/multi-day planning, flexible quota
+- [x] Slice 3 — Today Home triage + `Plan day` deeper view *(implemented locally in `788b14e7`; prerequisite break fix `9f4a559d`; review follow-ups fixed in `1a81a4fd`)*
+- [~] Slice 4 — Persistent Plan/Inspector, multi-session/multi-day planning, flexible quota *(implemented locally in `0048ca16`; reviewed — required follow-ups before Slice 5: deterministic/duplicate-safe log-session IDs, include commitment blocks in Plan-next-30m occupancy, commitment selected highlight, strengthen e2e for log dedupe/undo/break removal/Complete today/remove-from-today preservation)*
 - [ ] Slice 5 — Deterministic suggestions, breaks, stretch, adaptive Pomodoro ratio
 - [ ] Slice 6 — Habit time learning + cross-tool system insights + primary-objective observation
 
