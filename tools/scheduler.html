@@ -189,7 +189,7 @@
       border-radius: 14px;
       background: var(--glass-surface);
       overflow: auto;
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       min-height: 160px;
       position: relative;
     }
@@ -363,17 +363,26 @@
     }
 
     .scheduler-popover {
-      margin-top: 0;
+      margin-top: auto;
       border: 1px solid var(--glass-border);
       background: var(--glass-surface);
       border-radius: 12px;
       padding: 12px;
-      display: none;
+      display: block;
       flex: 0 0 auto;
       max-height: 42%;
       overflow: auto;
     }
-    .scheduler-popover.visible { display: block; }
+    .scheduler-popover-body { display: none; }
+    .scheduler-popover.has-selection .scheduler-popover-body { display: block; }
+    .scheduler-popover.has-selection .scheduler-popover-empty { display: none; }
+    .scheduler-popover-empty h3 { margin: 0 0 6px; font-size: 0.9rem; }
+    .scheduler-popover-empty p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
     .scheduler-popover h3 { margin: 0 0 8px; font-size: 0.95rem; }
     .scheduler-popover-grid {
       display: grid;
@@ -468,30 +477,36 @@
       </div>
 
       <div id="schedulerBlockPopover" class="scheduler-popover" aria-live="polite">
-        <h3 id="schedulerPopoverTitle">Focus block</h3>
-        <div class="scheduler-popover-grid">
-          <div class="scheduler-field">
-            <label for="schedulerPopoverStart">Start time</label>
-            <input id="schedulerPopoverStart" type="time" step="1800">
-          </div>
-          <div class="scheduler-field">
-            <label for="schedulerPopoverDuration">Duration (minutes)</label>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button type="button" class="scheduler-btn small" id="schedulerPopoverMinus30" aria-label="Reduce duration by 30 minutes">-30</button>
-              <input id="schedulerPopoverDuration" type="number" min="15" step="15" inputmode="numeric" style="width:90px;">
-              <button type="button" class="scheduler-btn small" id="schedulerPopoverPlus30" aria-label="Increase duration by 30 minutes">+30</button>
+        <div id="schedulerPopoverEmpty" class="scheduler-popover-empty">
+          <h3>Time input</h3>
+          <p>Select a task in the rail, then click a timeline slot to place a block. Select any placed block to edit its exact start time and duration, log it, or add another block for the same task.</p>
+        </div>
+        <div id="schedulerPopoverBody" class="scheduler-popover-body">
+          <h3 id="schedulerPopoverTitle">Focus block</h3>
+          <div class="scheduler-popover-grid">
+            <div class="scheduler-field">
+              <label for="schedulerPopoverStart">Start time</label>
+              <input id="schedulerPopoverStart" type="time" step="1800">
+            </div>
+            <div class="scheduler-field">
+              <label for="schedulerPopoverDuration">Duration (minutes)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" class="scheduler-btn small" id="schedulerPopoverMinus30" aria-label="Reduce duration by 30 minutes">-30</button>
+                <input id="schedulerPopoverDuration" type="number" min="15" step="15" inputmode="numeric" style="width:90px;">
+                <button type="button" class="scheduler-btn small" id="schedulerPopoverPlus30" aria-label="Increase duration by 30 minutes">+30</button>
+              </div>
             </div>
           </div>
+          <div class="scheduler-popover-actions">
+            <button type="button" class="scheduler-btn" id="schedulerPopoverDone">Mark block done</button>
+            <button type="button" class="scheduler-btn" id="schedulerPopoverCompleteTask">Complete task</button>
+            <button type="button" class="scheduler-btn" id="schedulerPopoverAddAnother">Add another block</button>
+            <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveBlock">Remove block</button>
+            <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveToday">Remove from today</button>
+            <button type="button" class="scheduler-btn" id="schedulerPopoverClose">Close</button>
+          </div>
+          <div id="schedulerPopoverNote" class="scheduler-popover-note"></div>
         </div>
-        <div class="scheduler-popover-actions">
-          <button type="button" class="scheduler-btn" id="schedulerPopoverDone">Mark block done</button>
-          <button type="button" class="scheduler-btn" id="schedulerPopoverCompleteTask">Complete task</button>
-          <button type="button" class="scheduler-btn" id="schedulerPopoverAddAnother">Add another block</button>
-          <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveBlock">Remove block</button>
-          <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveToday">Remove from today</button>
-          <button type="button" class="scheduler-btn" id="schedulerPopoverClose">Close</button>
-        </div>
-        <div id="schedulerPopoverNote" class="scheduler-popover-note"></div>
       </div>
     </section>
   </div>

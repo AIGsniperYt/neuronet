@@ -340,7 +340,7 @@ export async function initSchedulerTool(deps, context = {}) {
       return;
     }
     const { task, block } = found;
-    el.popover?.classList.add("visible");
+    el.popover?.classList.add("visible", "has-selection");
     if (el.popoverTitle) el.popoverTitle.textContent = task.title || "Untitled task";
     if (el.popoverStart) el.popoverStart.value = block.startTime;
     if (el.popoverDuration) el.popoverDuration.value = String(block.durationMinutes);
@@ -367,7 +367,7 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function closeBlockPopover() {
     state.selectedBlockId = "";
-    el.popover?.classList.remove("visible");
+    el.popover?.classList.remove("visible", "has-selection");
   }
 
   function syncPopoverIfOpen() {
