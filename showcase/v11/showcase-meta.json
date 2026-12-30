@@ -1,0 +1,20 @@
+{
+  "version": "v11",
+  "label": "Topics, assessments & desktop release",
+  "description": "NeuroNet's connected learning workspace now includes canonical Topics, linked revision history, Tasks, custom assessments, an Error Log and connected progress tracking, alongside the packaged Qt desktop app and signed APT updates. The adaptive daily scheduler remains in development.",
+  "ref": "main",
+  "commit": "2a9157f6fc38520156ed6692b2b7576efd753453",
+  "committedAt": "2026-12-28T19:52:01Z",
+  "addedAt": "2026-12-28T20:06:20.240Z",
+  "path": "v11/",
+  "features": [
+    "Canonical Topics with manual revision history and maintenance evidence from study, tasks and assessments",
+    "Tasks with priority, effort, duration estimates, fixed slots and recurring work",
+    "Question bank and custom tests, with per-question attempts and topic-level performance",
+    "Error Log for mistakes captured from assessments and reviews",
+    "Tracker progress connected to assessment attempts and logged errors",
+    "Native Qt desktop application packaged for Ubuntu/Kubuntu 24.04 and 26.04",
+    "Signed APT repository with terminal installation and normal package updates",
+    "Account-aware workspaces, recoverable cloud sync, Journal and Timer"
+  ]
+}
