@@ -11,6 +11,7 @@ PR #24 contains a real, runtime-wired question-bank workflow rather than only de
 
 ## Scope inspected
 
+- **Audit instructions:** `docs/audit/pr24/README.md`, `docs/audit/pr24/COORDINATION.md`, `docs/audit/pr24/REPORT-TEMPLATE.md`, and `docs/audit/pr24/packets/P3-exam-tracker.md` were read on `audit/pr24-distillation`.
 - **Source paths:** `src/tools/examQuestionModel.js`, `src/tools/examQuestionEvidence.js`, `src/tools/examQuestionSelectionPolicy.js`, `src/tools/examQuestionTool.js`, `src/tools/attemptTimingPolicy.js`, `src/tools/examQuestionTrackerAnalytics.js`, `src/tools/trackerTool.js`, `src/tools/assessmentModel.js`, `src/tools/assessmentPriorityPolicy.js`, `src/db.js`, `src/main.js`, `tools/exam.html`, `tools/tracker.html`, and the relevant test suites.
 - **Main paths:** `src/tools/questionsModel.js`, `src/tools/attemptsModel.js`, `src/tools/customTestModel.js`, `src/tools/questionsTool.js`, `src/tools/attemptStatsModel.js`, `src/tools/trackerProgressModel.js`, `src/tools/trackerTool.js`, `src/db.js`, `src/main.js`, `tools/questions.html`, `tools/tracker.html`, `tests/questions.mjs`, `tests/attempts.mjs`, `tests/customTests.mjs`, `tests/trackerProgressModel.mjs`, `tests/e2e_topics_maintenance_slice2.mjs`, and `tests/e2e_tracker.mjs`.
 - **Important source call path:** `src/main.js:274-291` injects the question read/write functions into `initExamQuestionTool`; `src/tools/examQuestionTool.js:1389-1435` saves the question; `src/tools/examQuestionTool.js:1145-1250` constructs and persists an attempt; `src/db.js:5711-5760` versions question content; `src/db.js:5841-5968` persists attempt evidence; `src/tools/examQuestionTool.js:1097-1140` appends marking corrections; `src/db.js:5971-6060+` validates and persists correction revisions; and `src/tools/trackerTool.js:2412-2490+` builds and renders analytics.
@@ -105,7 +106,7 @@ PR #24 contains a real, runtime-wired question-bank workflow rather than only de
 
 ## Verification limitations
 
-- The required `docs/audit/pr24/COORDINATION.md` was not present at that path on the inspected coordination branch; the lowercase `docs/audit/pr24/coordination.md` path was also not found. I read the audit README, P3 packet and shared report template. The README states that the coordinator maintains `COORDINATION.md`, but the file could not be retrieved.
-- Current main was identified at `94073ec0d82ebee50da175dda1c016df60bdce73` from the repository's current-main code search result and all comparisons were pinned to that SHA.
+- The coordination ledger at `docs/audit/pr24/COORDINATION.md` was present and read. It records P3 as **NOT STARTED** with no report PR, despite this report now being submitted as PR #107. The README assigns maintenance of that ledger to the coordinator, so I have not edited it; the coordinator should reconcile the status and report-PR fields.
+- Current `main` was independently checked through the repository's `main` branch reference and is `94073ec0d82ebee50da175dda1c016df60bdce73`; all main comparisons in this report use that SHA.
 - No product code, tests, workflows or release configuration were modified. No test suite or live browser session was executed as part of this report.
 - This report is an evidence-led static audit, not a performance benchmark or learner-outcomes evaluation.
