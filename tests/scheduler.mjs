@@ -450,6 +450,18 @@ export function run() {
     assertEq(prog.targetSessions, 2);
   });
 
+  test("two rapid identical log actions dedupe by deterministic logId and undo removes only that entry", () => {
+    const entries = [];
+    const a = upsertSchedulerLogEntry(entries, { ownerId: "t1", dateKey: "2026-12-30", minutes: 30, logId: "t1:2026-12-30:1" });
+    const b = upsertSchedulerLogEntry(a.entries, { ownerId: "t1", dateKey: "2026-12-30", minutes: 30, logId: "t1:2026-12-30:1" });
+    assert(a.changed === true);
+    assert(b.changed === false);
+    assertEq(b.entries.length, 1);
+    const removed = removeSchedulerLogEntry(b.entries, "t1:2026-12-30:1");
+    assert(removed.changed === true);
+    assertEq(removed.entries.length, 0);
+  });
+
   test("objectives normalize, sort primary-first, and group uncategorised fallback", () => {
     const objectives = normalizeObjectives([
       { id: "s", name: "Secondary", tier: "secondary" },

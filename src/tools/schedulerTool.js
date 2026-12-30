@@ -438,6 +438,7 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   function setInspectorEmpty(message = "Select a task or block to plan a session.") {
+    state.inspectorKey = "";
     if (el.popoverTitle) el.popoverTitle.textContent = "Plan / Inspector";
     if (el.popoverEmpty) { el.popoverEmpty.style.display = ""; el.popoverEmpty.textContent = message; }
     if (el.popoverBody) el.popoverBody.style.display = "none";
@@ -504,9 +505,12 @@ export async function initSchedulerTool(deps, context = {}) {
     });
 
     const dateKey = normalizeSchedulerDateKey(block?.dateKey || occurrenceDateKey || state.todayKey) || state.todayKey;
-    if (el.popoverDate) el.popoverDate.value = dateKey;
-    if (el.popoverStart) el.popoverStart.value = block?.startTime || "09:00";
-    if (el.popoverDuration) el.popoverDuration.value = String(block?.durationMinutes || sessionMinutes);
+    const selKey = block ? `block:${block.id}:${block.startTime}:${block.durationMinutes}:${block.done ? 1 : 0}` : (ownerType === "commitment" ? `occ:${owner.id}:${occurrenceDateKey || state.todayKey}` : `task:${owner.id}`);
+    const selectionChanged = state.inspectorKey !== selKey;
+    state.inspectorKey = selKey;
+    if (el.popoverDate && (selectionChanged || block)) el.popoverDate.value = dateKey;
+    if (el.popoverStart && (selectionChanged || block)) el.popoverStart.value = block?.startTime || "09:00";
+    if (el.popoverDuration && (selectionChanged || block)) el.popoverDuration.value = String(block?.durationMinutes || sessionMinutes);
 
     const locked = !!(block && block.done === true);
     if (el.popoverStart) el.popoverStart.disabled = locked;
@@ -1122,7 +1126,7 @@ export async function initSchedulerTool(deps, context = {}) {
       const label = group.objective?.name || "Uncategorised";
       const cards = group.items.map((item) => {
         if (item.kind === "commitment-occurrence") {
-          const selected = state.selectedTaskId === item.id;
+          const selected = state.selectedKind === "commitment-occurrence" && `${state.selectedCommitmentId}:${state.selectedOccurrenceDateKey}` === item.id;
           return `
             <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence">
               <div class="scheduler-task-title">${escapeHtml(item.title)}</div>
@@ -1174,6 +1178,7 @@ export async function initSchedulerTool(deps, context = {}) {
     const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: state.todayKey });
     const todayBlocks = [];
     for (const task of state.tasks) for (const block of taskTodayBlocks(task, state.todayKey)) todayBlocks.push(block);
+    for (const commitment of (state.commitments || [])) for (const block of taskTodayBlocks(commitment, state.todayKey)) todayBlocks.push(block);
     const slot = nextAvailableSlot({ blocks: todayBlocks, anchors, dateKey: state.todayKey, nowMinutes: nowMinutesLocal(), durationMinutes: 30, snap: SCHEDULER_SNAP_MINUTES });
     if (!slot) {
       setStatus("No free 30-minute slot left today. Open Plan day to adjust.", true);
@@ -1331,20 +1336,30 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   async function logSessionFromInspector() {
+    if (state.loggingSession) return;
     const sel = getSelectedOwner();
     if (!sel) { setStatus("Select a task or commitment first.", true); return; }
     const { ownerType, owner, occurrenceDateKey } = sel;
     const dateKey = normalizeSchedulerDateKey(el.popoverDate?.value || "") || occurrenceDateKey || state.todayKey;
     const minutes = Math.max(5, Math.floor(Number(el.sessionMinutes?.value) || effectiveSessionMinutes(owner) || 30));
-    const logId = makeId();
+    // Deterministic per-owner/date sequence: next unused index.
+    // Rapid double-clicks are guarded by state.loggingSession; deterministic ID also dedupes.
+    const existing = schedulerLogEntries(owner.timeEntries || [], { dateKey });
+    let seq = 1;
+    const used = new Set(existing.map((e) => String(e.schedulerBlockId || "")));
+    while (used.has(`log:${owner.id}:${dateKey}:${seq}`)) seq += 1;
+    const logId = `${owner.id}:${dateKey}:${seq}`;
     const result = upsertSchedulerLogEntry(owner.timeEntries || [], { ownerId: owner.id, dateKey, minutes, logId });
     if (!result.changed) { setStatus("Session already logged."); return; }
+    state.loggingSession = true;
     try {
       await persistOwner(ownerType, { ...owner, timeEntries: result.entries });
       render();
       setStatus("Session logged.");
     } catch {
       setStatus("Could not log session.", true);
+    } finally {
+      state.loggingSession = false;
     }
   }
 

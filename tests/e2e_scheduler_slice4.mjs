@@ -96,6 +96,96 @@ try {
   const blockCount = await page.$$eval('[data-action="select-block"]', els=>els.length);
   ok("plan day shows commitment and task blocks", blockCount >= 2);
 
+
+  // repeated log dedupe (rapid clicks) + undo log
+  await page.evaluate(()=>{ document.getElementById('schedulerPopoverClose')?.click(); });
+  await delay(100);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task"); if(btn) btn.click(); });
+  await delay(100);
+  const logCountBefore = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); const t=rows.find(x=>x.id==='t1'); return (t?.timeEntries||[]).filter(e=>e&&e.source==='scheduler'&&String(e.schedulerBlockId||'').startsWith('log:')).length; });
+  await page.evaluate((todayKey)=>{ const d=document.getElementById("schedulerPopoverDate"); const sm=document.getElementById("schedulerSessionMinutes"); if(d) d.value=todayKey; if(sm) sm.value="30"; const b=document.getElementById("schedulerLogSession"); b?.click(); b?.click(); }, todayKey);
+  await delay(500);
+  const logCountAfter = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); const t=rows.find(x=>x.id==='t1'); return (t?.timeEntries||[]).filter(e=>e&&e.source==='scheduler'&&String(e.schedulerBlockId||'').startsWith('log:')).length; });
+  ok("repeated rapid log click does not duplicate", logCountAfter === logCountBefore + 1);
+  await page.evaluate(()=>document.getElementById("schedulerUndoLogSession")?.click());
+  await delay(400);
+  const logCountUndo = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); const t=rows.find(x=>x.id==='t1'); return (t?.timeEntries||[]).filter(e=>e&&e.source==='scheduler'&&String(e.schedulerBlockId||'').startsWith('log:')).length; });
+  ok("undo log removes only that log entry", logCountUndo === logCountBefore);
+
+  // break removal
+  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
+  await delay(200);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-block"]')].find(b=>/Break/i.test(b.textContent||'')); if(btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>document.getElementById("schedulerPopoverRemoveBlock")?.click());
+  await delay(400);
+  const tasksAfterBreakRemove = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return rows; });
+  const tAfterBreak = tasksAfterBreakRemove.find(t=>t.id==="t1");
+  ok("break removal removes break block", !(tAfterBreak?.schedulerBlocks||[]).some(b=>b.kind==="break"));
+
+  // Complete today separate from block done
+  await page.evaluate(()=>document.getElementById("schedulerViewHome")?.click());
+  await delay(200);
+  await page.evaluate(()=>{ document.getElementById('schedulerPopoverClose')?.click(); });
+  await delay(100);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="commitment-occurrence"); if (btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>document.getElementById("schedulerPopoverCompleteToday")?.click());
+  await delay(400);
+  const commAfterComplete = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("commitments","readonly"); const r=tx.objectStore("commitments").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return rows.find(c=>c.id==='c1'); });
+  ok("Complete today marks commitment occurrence done", JSON.stringify(commAfterComplete?.completions||{}).includes(todayKey));
+  ok("Complete today does not mark commitment block done", (commAfterComplete?.schedulerBlocks||[]).every(b=>b.done !== true));
+
+  // remove-from-today preserves other-day sessions and Timer entries
+  await page.evaluate(async ({todayKey, tomorrowKey}) => {
+    const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+    await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
+      ts.put({ id:"t2", title:"Preserve task", done:false, dueDate:"", createdAt:2, updatedAt:2, estimateMinutes:30, timeEntries:[{id:"timer-keep", minutes:15, startedAt:1000, endedAt:2000, dateKey:todayKey, source:"timer"}], schedulerBlocks:[{id:"b-today", dateKey:todayKey, startTime:"08:00", durationMinutes:30, done:false, completedAt:null, kind:"focus"},{id:"b-tomorrow", dateKey:tomorrowKey, startTime:"08:00", durationMinutes:30, done:false, completedAt:null, kind:"focus"}], plannedDate:todayKey, schedulerIntent:null });
+      tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
+    }); db.close();
+  }, {todayKey, tomorrowKey});
+  await page.goto(base+"index.html",{waitUntil:"networkidle2"});
+  await page.waitForSelector("#loadingOverlay",{hidden:true,timeout:20000}).catch(()=>{});
+  await delay(800);
+  await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
+  await delay(300);
+  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
+  await delay(200);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-block"]')].find(b=>(b.getAttribute('aria-label')||'').includes('Preserve task')); if(btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>document.getElementById("schedulerPopoverRemoveToday")?.click());
+  await delay(400);
+  const t2After = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return rows.find(t=>t.id==='t2'); });
+  ok("remove-from-today preserves other-day session", (t2After?.schedulerBlocks||[]).some(b=>b.dateKey===tomorrowKey));
+  ok("remove-from-today removes today's session", !(t2After?.schedulerBlocks||[]).some(b=>b.dateKey===todayKey));
+  ok("remove-from-today preserves Timer entries", (t2After?.timeEntries||[]).some(e=>e.id==="timer-keep" && e.source==="timer"));
+
+  // fixed-time task exclusion from Home/Plan next 30m
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+    await new Promise((resolve, reject) => { const tx = db.transaction(["tasks","commitments"], "readwrite"); tx.objectStore("tasks").clear(); tx.objectStore("commitments").clear(); tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); });
+    await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
+      ts.put({ id:"fixed1", title:"Fixed class", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", fixedStartTime:"09:00", fixedEndTime:"10:00" });
+      ts.put({ id:"open1", title:"Open movable", done:false, dueDate:"", createdAt:2, updatedAt:2, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"" });
+      tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
+    }); db.close();
+  });
+  await page.goto(base+"index.html",{waitUntil:"networkidle2"});
+  await page.waitForSelector("#loadingOverlay",{hidden:true,timeout:20000}).catch(()=>{});
+  await delay(800);
+  await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
+  await delay(300);
+  const homeText2 = await page.evaluate(()=>document.getElementById("schedulerHomeList")?.textContent || "");
+  ok("fixed-time task excluded from Home movable list", !homeText2.includes("Fixed class") && homeText2.includes("Open movable"));
+  await page.evaluate(()=>document.getElementById("schedulerPlanNext30")?.click());
+  await delay(400);
+  const tasksAfterPlan = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return rows; });
+  const fixed = tasksAfterPlan.find(t=>t.id==='fixed1');
+  const open = tasksAfterPlan.find(t=>t.id==='open1');
+  ok("Plan next 30m does not schedule fixed-time task", !((fixed?.schedulerBlocks||[]).length > 0));
+  ok("Plan next 30m schedules movable task", (open?.schedulerBlocks||[]).length > 0);
   const hard = errs.filter(m=>!/favicon|ResizeObserver|third-party|Failed to load resource/i.test(m));
   ok("no hard page errors", hard.length === 0);
   if (hard.length) console.log(hard);
