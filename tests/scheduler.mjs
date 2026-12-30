@@ -8,6 +8,7 @@ import {
   clampBlockStart,
   createSchedulerBlock,
   defaultBlockDurationForTask,
+  nextAvailableSlot,
   getFocusBlocks,
   isBreakBlock,
   isFocusBlock,
@@ -413,6 +414,20 @@ export function run() {
     assertEq(renamed[0].tier, "secondary");
     const removed = removeObjective(created.objectives[0].id, renamed);
     assertEq(removed.length, 0);
+  });
+
+  test("nextAvailableSlot finds free slot and skips occupied/anchors", () => {
+    const slot = nextAvailableSlot({
+      dateKey: "2026-12-30",
+      nowMinutes: 9 * 60 + 10,
+      durationMinutes: 30,
+      blocks: [{ dateKey: "2026-12-30", startTime: "09:30", durationMinutes: 30 }],
+      anchors: [{ startMinutes: 10 * 60, endMinutes: 10 * 60 + 30 }]
+    });
+    assertEq(slot.startTime, "10:30");
+    assertEq(slot.endTime, "11:00");
+    const none = nextAvailableSlot({ dateKey: "2026-12-30", nowMinutes: 23 * 60 + 50, durationMinutes: 30, blocks: [], anchors: [] });
+    assertEq(none, null);
   });
 
   test("separateFixedAndFlexible splits anchors and flexible due commitments", () => {

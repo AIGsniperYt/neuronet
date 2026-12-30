@@ -1,507 +1,176 @@
 <div id="schedulerTool">
   <style>
-    #schedulerTool {
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      color: var(--text-main);
-      font-family: var(--font-ui, "Source Sans 3", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
-    }
-
-    #schedulerHeader {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 16px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(var(--glass-blur));
-      border-bottom: 1px solid var(--glass-border);
-    }
-
-    #schedulerHeader h1 {
-      margin: 0;
-      color: var(--accent);
-      font-size: 1.5rem;
-      font-weight: 600;
-    }
-
-    #schedulerSubtitle {
-      margin: 4px 0 0;
-      color: var(--text-muted);
-      font-size: var(--text-base, 0.92rem);
-    }
-
-    .scheduler-meta {
-      color: var(--text-muted);
-      font-size: var(--text-sm, 0.87rem);
-      white-space: nowrap;
-      padding-top: 4px;
-    }
-
-    #schedulerStatus {
-      min-height: 1.2em;
-      padding: 0 16px 10px;
-      color: var(--text-muted);
-      font-size: var(--text-sm, 0.87rem);
-      background: var(--glass-surface);
-      border-bottom: 1px solid var(--glass-border);
-    }
-    #schedulerStatus.error { color: #d97777; }
-
-    #schedulerBody {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-      gap: 0;
-      overflow: hidden;
-    }
-
-    .scheduler-rail {
-      min-height: 0;
-      overflow: auto;
-      padding: 14px;
-      border-right: 1px solid var(--glass-border);
-      background: rgba(var(--overlay-rgb), 0.02);
-    }
-
-    .scheduler-pane {
-      min-height: 0;
-      overflow: hidden;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .scheduler-section {
-      margin-bottom: 16px;
-    }
-
-    .scheduler-section-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .scheduler-section-head h2 {
-      margin: 0;
-      font-size: 0.98rem;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .scheduler-section-note {
-      margin: 0 0 10px;
-      color: var(--text-muted);
-      font-size: var(--text-sm, 0.82rem);
-      line-height: 1.4;
-    }
-
-    .scheduler-count {
-      color: var(--text-muted);
-      font-size: var(--text-sm, 0.8rem);
-    }
-
-    .scheduler-task-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .scheduler-task-card {
-      border: 1px solid var(--glass-border);
-      background: var(--glass-surface);
-      border-radius: 12px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .scheduler-task-card.is-selected {
-      border-color: rgba(var(--accent-rgb), 0.6);
-      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.25);
-    }
-    .scheduler-task-card[draggable="true"] { cursor: grab; }
-    .scheduler-task-card[draggable="true"]:active { cursor: grabbing; }
-
-    .scheduler-task-title {
-      font-size: var(--text-base, 0.92rem);
-      font-weight: 600;
-      line-height: 1.3;
-      word-break: break-word;
-    }
-
-    .scheduler-task-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 10px;
-      color: var(--text-muted);
-      font-size: 0.77rem;
-    }
-
-    .scheduler-task-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .scheduler-btn {
-      font: inherit;
-      font-size: 0.78rem;
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(var(--overlay-rgb), 0.14);
-      background: rgba(var(--overlay-rgb), 0.04);
-      color: var(--text-main);
-      cursor: pointer;
-    }
-    .scheduler-btn:hover {
-      border-color: rgba(var(--accent-rgb), 0.45);
-      background: rgba(var(--accent-rgb), 0.08);
-      color: var(--accent);
-    }
-    .scheduler-btn.primary {
-      border-color: rgba(var(--accent-rgb), 0.35);
-      background: rgba(var(--accent-rgb), 0.1);
-      color: var(--accent);
-    }
-    .scheduler-btn.small { padding: 4px 8px; font-size: 0.74rem; }
-    .scheduler-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .scheduler-empty {
-      padding: 12px;
-      border: 1px dashed rgba(var(--overlay-rgb), 0.16);
-      border-radius: 10px;
-      color: var(--text-muted);
-      font-size: var(--text-sm, 0.84rem);
-      line-height: 1.4;
-    }
-
-    .scheduler-timeline-wrap {
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      background: var(--glass-surface);
-      overflow: auto;
-      flex: 0 1 auto;
-      min-height: 160px;
-      position: relative;
-    }
-
-    .scheduler-timeline-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 0;
-      flex: 0 0 auto;
-    }
-    .scheduler-timeline-header h2 { margin: 0; font-size: 0.98rem; font-weight: 600; }
-    .scheduler-timeline-hint { color: var(--text-muted); font-size: 0.78rem; }
-
-    .scheduler-timeline {
-      position: relative;
-      min-width: 520px;
-      height: 1056px; /* fallback: 48 compact empty 30-minute rows */
-      margin-left: 56px;
-      border-left: 1px solid rgba(var(--overlay-rgb), 0.12);
-    }
-
-    .scheduler-hour-label {
-      position: absolute;
-      left: -52px;
-      width: 44px;
-      text-align: right;
-      color: var(--text-muted);
-      font-size: 0.72rem;
-      transform: translateY(-7px);
-      pointer-events: none;
-    }
-    .scheduler-hour-label.end { transform: translateY(-100%); }
-
-    .scheduler-now-line {
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: rgba(var(--accent-rgb), 0.75);
-      z-index: 6;
-      pointer-events: none;
-    }
-    .scheduler-now-line::before {
-      content: "";
-      position: absolute;
-      left: -5px;
-      top: -3px;
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--accent);
-    }
-
-    .scheduler-slot {
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 22px;
-      box-sizing: border-box;
-      background: transparent;
-      border: 0;
-      border-top: 1px solid rgba(var(--overlay-rgb), 0.06);
-      padding: 0;
-      margin: 0;
-      cursor: pointer;
-      z-index: 1;
-    }
-    .scheduler-slot.is-hour {
-      border-top-color: rgba(var(--overlay-rgb), 0.14);
-    }
-    .scheduler-slot:hover {
-      background: rgba(var(--accent-rgb), 0.05);
-    }
-    .scheduler-slot:focus-visible,
-    .scheduler-block:focus-visible,
-    .scheduler-anchor:focus-visible {
-      outline: 2px solid rgba(var(--accent-rgb), 0.7);
-      outline-offset: 1px;
-    }
-
-    .scheduler-anchor {
-      position: absolute;
-      border: 1px solid rgba(var(--overlay-rgb), 0.18);
-      background: rgba(var(--overlay-rgb), 0.06);
-      color: var(--text-muted);
-      border-radius: 8px;
-      padding: 5px 8px;
-      font-size: 0.76rem;
-      line-height: 1.25;
-      overflow: hidden;
-      z-index: 2;
-      pointer-events: none;
-      box-sizing: border-box;
-    }
-    .scheduler-anchor.is-done { opacity: 0.7; }
-    .scheduler-anchor.overlaps { border-color: rgba(217, 119, 119, 0.7); }
-    .scheduler-anchor.is-short .scheduler-block-time { display: none; }
-
-    .scheduler-block {
-      position: absolute;
-      border: 1px solid rgba(var(--accent-rgb), 0.38);
-      background: rgba(var(--accent-rgb), 0.12);
-      color: var(--text-main);
-      border-radius: 10px;
-      padding: 6px 8px;
-      font-size: 0.8rem;
-      line-height: 1.25;
-      overflow: hidden;
-      z-index: 3;
-      cursor: pointer;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      min-height: 30px;
-    }
-    .scheduler-block.is-short { padding: 4px 8px; }
-    .scheduler-block.is-short .scheduler-block-time,
-    .scheduler-block.is-short .scheduler-block-badges { display: none; }
-    .scheduler-block:hover {
-      border-color: rgba(var(--accent-rgb), 0.65);
-      background: rgba(var(--accent-rgb), 0.18);
-    }
-    .scheduler-block[draggable="true"] { cursor: grab; }
-    .scheduler-block[draggable="true"]:active { cursor: grabbing; }
-    .scheduler-block.is-selected {
-      box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.28);
-      z-index: 4;
-    }
-    .scheduler-block.is-past { opacity: 0.88; }
-    .scheduler-block.is-current { border-color: rgba(var(--accent-rgb), 0.8); }
-    .scheduler-block.is-done { background: rgba(var(--overlay-rgb), 0.08); border-color: rgba(var(--overlay-rgb), 0.22); }
-    .scheduler-block.is-task-done { opacity: 0.75; }
-    .scheduler-block.overlaps { box-shadow: inset 0 0 0 1px rgba(217, 119, 119, 0.75); }
-    .scheduler-block.overlaps.is-selected { box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 136,192,208), 0.28), inset 0 0 0 1px rgba(217, 119, 119, 0.75); }
-
-    .scheduler-block-title {
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .scheduler-block-time {
-      color: var(--text-muted);
-      font-size: 0.72rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .scheduler-block-badges {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .scheduler-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-size: 0.66rem;
-      border: 1px solid rgba(var(--overlay-rgb), 0.14);
-      color: var(--text-muted);
-      background: rgba(var(--overlay-rgb), 0.04);
-    }
-    .scheduler-badge.conflict {
-      color: #d97777;
-      border-color: rgba(217, 119, 119, 0.35);
-      background: rgba(217, 119, 119, 0.08);
-    }
-
-    .scheduler-popover {
-      margin-top: auto;
-      border: 1px solid var(--glass-border);
-      background: var(--glass-surface);
-      border-radius: 12px;
-      padding: 12px;
-      display: block;
-      flex: 0 0 auto;
-      max-height: 42%;
-      overflow: auto;
-    }
-    .scheduler-popover-body { display: none; }
-    .scheduler-popover.has-selection .scheduler-popover-body { display: block; }
-    .scheduler-popover.has-selection .scheduler-popover-empty { display: none; }
-    .scheduler-popover-empty h3 { margin: 0 0 6px; font-size: 0.9rem; }
-    .scheduler-popover-empty p {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.78rem;
-      line-height: 1.4;
-    }
-    .scheduler-popover h3 { margin: 0 0 8px; font-size: 0.95rem; }
-    .scheduler-popover-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 8px 10px;
-      align-items: end;
-      margin-bottom: 10px;
-    }
-    .scheduler-field label {
-      display: block;
-      font-size: 0.76rem;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    .scheduler-field input[type="time"],
-    .scheduler-field input[type="number"] {
-      width: 100%;
-      box-sizing: border-box;
-      font: inherit;
-      font-size: 0.86rem;
-      padding: 7px 9px;
-      border-radius: 8px;
-      border: 1px solid rgba(var(--overlay-rgb), 0.16);
-      background: rgba(var(--overlay-rgb), 0.04);
-      color: var(--text-main);
-    }
-    .scheduler-popover-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .scheduler-popover-note {
-      margin-top: 8px;
-      color: var(--text-muted);
-      font-size: 0.76rem;
-      line-height: 1.35;
-    }
-
-    @media (max-width: 900px) {
-      #schedulerBody {
-        grid-template-columns: 1fr;
-        overflow: auto;
-      }
-      .scheduler-rail {
-        border-right: 0;
-        border-bottom: 1px solid var(--glass-border);
-        max-height: 40vh;
-      }
-      .scheduler-pane { overflow: visible; }
-      .scheduler-timeline-wrap { max-height: 60vh; }
-    }
+    #schedulerTool { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; overflow:hidden; color:var(--text-main); font-family:var(--font-ui,"Source Sans 3",Inter,system-ui,-apple-system,"Segoe UI",sans-serif); }
+    #schedulerHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px; background:var(--glass-surface); backdrop-filter:blur(var(--glass-blur)); border-bottom:1px solid var(--glass-border); }
+    #schedulerHeader h1 { margin:0; color:var(--accent); font-size:1.5rem; font-weight:600; }
+    #schedulerSubtitle { margin:4px 0 0; color:var(--text-muted); font-size:var(--text-sm,0.84rem); }
+    .scheduler-meta { color:var(--text-muted); font-size:var(--text-sm,0.82rem); white-space:nowrap; padding-top:4px; }
+    #schedulerStatus { min-height:1.2em; padding:0 16px 10px; color:var(--text-muted); font-size:var(--text-sm,0.84rem); background:var(--glass-surface); border-bottom:1px solid var(--glass-border); }
+    #schedulerStatus.error { color:#d97777; }
+    .scheduler-view-toggle { display:inline-flex; gap:6px; flex-wrap:wrap; }
+    .scheduler-btn { font:inherit; font-size:0.78rem; padding:6px 10px; border-radius:999px; border:1px solid rgba(var(--overlay-rgb),0.14); background:rgba(var(--overlay-rgb),0.04); color:var(--text-main); cursor:pointer; }
+    .scheduler-btn:hover { border-color:rgba(var(--accent-rgb),0.45); background:rgba(var(--accent-rgb),0.08); color:var(--accent); }
+    .scheduler-btn.primary { border-color:rgba(var(--accent-rgb),0.35); background:rgba(var(--accent-rgb),0.1); color:var(--accent); }
+    .scheduler-btn.active { border-color:rgba(var(--accent-rgb),0.55); background:rgba(var(--accent-rgb),0.14); color:var(--accent); }
+    .scheduler-btn.small { padding:4px 8px; font-size:0.74rem; }
+    .scheduler-btn:disabled { opacity:0.55; cursor:not-allowed; }
+    #schedulerHomeView, #schedulerPlanView { flex:1; min-height:0; overflow:auto; padding:14px 16px; }
+    #schedulerPlanView { display:none; overflow:hidden; padding:14px 16px; }
+    .scheduler-home-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(280px,0.9fr); gap:14px; align-items:start; }
+    .scheduler-card { border:1px solid var(--glass-border); background:var(--glass-surface); border-radius:14px; padding:12px; }
+    .scheduler-section-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .scheduler-section-head h2 { margin:0; font-size:0.98rem; font-weight:600; color:var(--text-main); }
+    .scheduler-section-note { margin:0 0 10px; color:var(--text-muted); font-size:0.78rem; line-height:1.4; }
+    .scheduler-count { color:var(--text-muted); font-size:0.78rem; }
+    .scheduler-task-list { display:flex; flex-direction:column; gap:8px; }
+    .scheduler-task-card { border:1px solid var(--glass-border); background:rgba(var(--overlay-rgb),0.02); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .scheduler-task-card.is-selected { border-color:rgba(var(--accent-rgb),0.6); box-shadow:0 0 0 1px rgba(var(--accent-rgb),0.25); }
+    .scheduler-task-card[draggable="true"] { cursor:grab; }
+    .scheduler-task-title { font-size:0.92rem; font-weight:600; line-height:1.3; word-break:break-word; }
+    .scheduler-task-meta { display:flex; flex-wrap:wrap; gap:6px 10px; color:var(--text-muted); font-size:0.76rem; }
+    .scheduler-task-actions { display:flex; flex-wrap:wrap; gap:6px; }
+    .scheduler-empty { padding:12px; border:1px dashed rgba(var(--overlay-rgb),0.16); border-radius:10px; color:var(--text-muted); font-size:0.82rem; line-height:1.4; }
+    .scheduler-group { margin-bottom:12px; }
+    .scheduler-group-title { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:0.8rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em; }
+    .scheduler-pill { display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:0.68rem; border:1px solid rgba(var(--overlay-rgb),0.14); color:var(--text-muted); background:rgba(var(--overlay-rgb),0.04); }
+    .scheduler-pill.primary { color:var(--accent); border-color:rgba(var(--accent-rgb),0.35); background:rgba(var(--accent-rgb),0.08); }
+    .scheduler-upcoming-item { padding:8px 0; border-bottom:1px solid rgba(var(--overlay-rgb),0.08); }
+    .scheduler-upcoming-item:last-child { border-bottom:0; padding-bottom:0; }
+    .scheduler-upcoming-time { font-size:0.76rem; color:var(--accent); margin-bottom:2px; }
+    .scheduler-upcoming-title { font-size:0.86rem; font-weight:600; }
+    .scheduler-upcoming-meta { font-size:0.74rem; color:var(--text-muted); margin-top:2px; }
+    /* Plan day */
+    #schedulerBody { flex:1; min-height:0; display:grid; grid-template-columns:minmax(280px,360px) minmax(0,1fr); gap:0; overflow:hidden; }
+    .scheduler-rail { min-height:0; overflow:auto; padding:14px; border-right:1px solid var(--glass-border); background:rgba(var(--overlay-rgb),0.02); }
+    .scheduler-pane { min-height:0; overflow:auto; padding:14px; }
+    .scheduler-section { margin-bottom:16px; }
+    .scheduler-timeline-wrap { border:1px solid var(--glass-border); border-radius:14px; background:var(--glass-surface); overflow:auto; min-height:320px; max-height:100%; position:relative; }
+    .scheduler-timeline-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+    .scheduler-timeline-header h2 { margin:0; font-size:0.98rem; font-weight:600; }
+    .scheduler-timeline-hint { color:var(--text-muted); font-size:0.78rem; }
+    .scheduler-timeline { position:relative; min-width:520px; height:1440px; margin-left:56px; border-left:1px solid rgba(var(--overlay-rgb),0.12); background:repeating-linear-gradient(to bottom,transparent,transparent 29px,rgba(var(--overlay-rgb),0.06) 29px,rgba(var(--overlay-rgb),0.06) 30px),repeating-linear-gradient(to bottom,transparent,transparent 59px,rgba(var(--overlay-rgb),0.14) 59px,rgba(var(--overlay-rgb),0.14) 60px); }
+    .scheduler-hour-label { position:absolute; left:-52px; width:44px; text-align:right; color:var(--text-muted); font-size:0.72rem; transform:translateY(-7px); pointer-events:none; }
+    .scheduler-now-line { position:absolute; left:0; right:0; height:2px; background:rgba(var(--accent-rgb),0.75); z-index:6; pointer-events:none; }
+    .scheduler-now-line::before { content:""; position:absolute; left:-5px; top:-3px; width:8px; height:8px; border-radius:999px; background:var(--accent); }
+    .scheduler-slot { position:absolute; left:0; right:0; height:30px; background:transparent; border:0; padding:0; margin:0; cursor:pointer; z-index:1; }
+    .scheduler-slot:hover { background:rgba(var(--accent-rgb),0.05); }
+    .scheduler-slot:focus-visible,.scheduler-block:focus-visible { outline:2px solid rgba(var(--accent-rgb),0.7); outline-offset:1px; }
+    .scheduler-anchor { position:absolute; border:1px solid rgba(var(--overlay-rgb),0.18); background:rgba(var(--overlay-rgb),0.06); color:var(--text-muted); border-radius:8px; padding:4px 8px; font-size:0.74rem; line-height:1.25; overflow:hidden; z-index:2; pointer-events:none; box-sizing:border-box; }
+    .scheduler-anchor.is-done { opacity:0.7; }
+    .scheduler-anchor.overlaps { border-color:rgba(217,119,119,0.7); }
+    .scheduler-block { position:absolute; border:1px solid rgba(var(--accent-rgb),0.38); background:rgba(var(--accent-rgb),0.12); color:var(--text-main); border-radius:10px; padding:6px 8px; font-size:0.76rem; line-height:1.25; overflow:hidden; z-index:3; cursor:pointer; box-sizing:border-box; display:flex; flex-direction:column; gap:3px; min-height:28px; }
+    .scheduler-block:hover { border-color:rgba(var(--accent-rgb),0.65); background:rgba(var(--accent-rgb),0.18); }
+    .scheduler-block.is-selected { box-shadow:0 0 0 2px rgba(var(--accent-rgb),0.28); z-index:4; }
+    .scheduler-block.is-past { opacity:0.88; }
+    .scheduler-block.is-current { border-color:rgba(var(--accent-rgb),0.8); }
+    .scheduler-block.is-done { background:rgba(var(--overlay-rgb),0.08); border-color:rgba(var(--overlay-rgb),0.22); }
+    .scheduler-block.is-task-done { opacity:0.75; }
+    .scheduler-block.overlaps { box-shadow:inset 0 0 0 1px rgba(217,119,119,0.75); }
+    .scheduler-block-title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .scheduler-block-time { color:var(--text-muted); font-size:0.7rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .scheduler-block-badges { display:flex; gap:4px; flex-wrap:wrap; }
+    .scheduler-badge { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; font-size:0.66rem; border:1px solid rgba(var(--overlay-rgb),0.14); color:var(--text-muted); background:rgba(var(--overlay-rgb),0.04); }
+    .scheduler-badge.conflict { color:#d97777; border-color:rgba(217,119,119,0.35); background:rgba(217,119,119,0.08); }
+    .scheduler-popover { margin-top:12px; border:1px solid var(--glass-border); background:var(--glass-surface); border-radius:12px; padding:12px; display:none; }
+    .scheduler-popover.visible { display:block; }
+    .scheduler-popover h3 { margin:0 0 8px; font-size:0.95rem; }
+    .scheduler-popover-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px 10px; align-items:end; margin-bottom:10px; }
+    .scheduler-field label { display:block; font-size:0.76rem; color:var(--text-muted); margin-bottom:4px; }
+    .scheduler-field input[type="time"], .scheduler-field input[type="number"] { width:100%; box-sizing:border-box; font:inherit; font-size:0.86rem; padding:7px 9px; border-radius:8px; border:1px solid rgba(var(--overlay-rgb),0.16); background:rgba(var(--overlay-rgb),0.04); color:var(--text-main); }
+    .scheduler-popover-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .scheduler-popover-note { margin-top:8px; color:var(--text-muted); font-size:0.76rem; line-height:1.35; }
+    @media (max-width: 900px) { .scheduler-home-grid { grid-template-columns:1fr; } #schedulerBody { grid-template-columns:1fr; overflow:auto; } .scheduler-rail { border-right:0; border-bottom:1px solid var(--glass-border); max-height:40vh; } .scheduler-pane { overflow:visible; } .scheduler-timeline-wrap { max-height:60vh; } }
   </style>
 
   <div id="schedulerHeader">
     <div>
-      <h1>Scheduler</h1>
-      <p id="schedulerSubtitle">Stage tasks for today and place focus blocks on a real clock. Manual, visible, yours.</p>
+      <h1 id="schedulerTitle">Today</h1>
+      <p id="schedulerSubtitle" class="scheduler-subtitle">What matters now.</p>
     </div>
     <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end;">
       <div id="schedulerMeta" class="scheduler-meta"></div>
+      <div class="scheduler-view-toggle">
+        <button type="button" class="scheduler-btn active" id="schedulerViewHome">Today</button>
+        <button type="button" class="scheduler-btn" id="schedulerViewPlan">Plan day</button>
+      </div>
       <button type="button" class="scheduler-btn" id="schedulerManageObjectives">Objectives</button>
     </div>
   </div>
   <div id="schedulerStatus" aria-live="polite"></div>
 
-  <div id="schedulerBody">
-    <aside class="scheduler-rail" aria-label="Task rail">
-      <section class="scheduler-section" id="schedulerObjectivesSection">
-        <div class="scheduler-section-head">
-          <h2>Objectives</h2>
-          <span id="schedulerObjectivesCount" class="scheduler-count"></span>
-        </div>
-        <p class="scheduler-section-note">Primary objectives are favoured first. Uncategorised items stay visible.</p>
-        <div id="schedulerObjectivesList" class="scheduler-task-list" style="gap:6px;margin-bottom:8px;"></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <input id="schedulerObjectiveName" type="text" maxlength="60" placeholder="New objective" style="flex:1;min-width:120px;font:inherit;font-size:0.82rem;padding:6px 8px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
-          <select id="schedulerObjectiveTier" style="font:inherit;font-size:0.8rem;padding:6px 8px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
-            <option value="primary">Primary</option>
-            <option value="secondary" selected>Secondary</option>
-          </select>
-          <button type="button" class="scheduler-btn primary" id="schedulerObjectiveAdd">Add</button>
-        </div>
-      </section>
-
-      <section class="scheduler-section">
+  <div id="schedulerHomeView">
+    <div class="scheduler-home-grid">
+      <section class="scheduler-card">
         <div class="scheduler-section-head">
           <h2>Today</h2>
-          <span id="schedulerTodayCount" class="scheduler-count"></span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span id="schedulerHomeCount" class="scheduler-count"></span>
+            <button type="button" class="scheduler-btn primary" id="schedulerPlanNext30">Plan next 30m</button>
+          </div>
         </div>
-        <p class="scheduler-section-note">Unassigned tasks staged for today. Drag one to the timeline, or select it and click a slot.</p>
-        <div id="schedulerTodayList" class="scheduler-task-list"></div>
+        <p class="scheduler-section-note">Primary objectives first. Choose a task, then plan it.</p>
+        <div id="schedulerHomeList" class="scheduler-task-list"></div>
       </section>
 
-      <section class="scheduler-section">
-        <div class="scheduler-section-head">
-          <h2>All tasks</h2>
-          <span id="schedulerAllCount" class="scheduler-count"></span>
-        </div>
-        <p class="scheduler-section-note">All open tasks for triage. No urgency scoring.</p>
-        <div id="schedulerAllList" class="scheduler-task-list"></div>
-      </section>
-    </aside>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <section class="scheduler-card">
+          <div class="scheduler-section-head">
+            <h2>Upcoming</h2>
+            <span id="schedulerUpcomingCount" class="scheduler-count"></span>
+          </div>
+          <div id="schedulerUpcomingList"></div>
+        </section>
 
-    <section class="scheduler-pane" aria-label="Today timeline">
-      <div class="scheduler-timeline-header">
-        <h2>Today timeline</h2>
-        <div id="schedulerTimelineHint" class="scheduler-timeline-hint">30-minute grid. Overlaps are allowed and flagged.</div>
+        <section class="scheduler-card" id="schedulerObjectivesSection">
+          <div class="scheduler-section-head">
+            <h2>Objectives</h2>
+            <span id="schedulerObjectivesCount" class="scheduler-count"></span>
+          </div>
+          <div id="schedulerObjectivesList" class="scheduler-task-list" style="gap:6px;margin-bottom:8px;"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="schedulerObjectiveName" type="text" maxlength="60" placeholder="New objective" style="flex:1;min-width:120px;font:inherit;font-size:0.82rem;padding:6px 8px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
+            <select id="schedulerObjectiveTier" style="font:inherit;font-size:0.8rem;padding:6px 8px;border-radius:8px;border:1px solid rgba(var(--overlay-rgb),0.16);background:rgba(var(--overlay-rgb),0.04);color:var(--text-main);">
+              <option value="primary">Primary</option>
+              <option value="secondary" selected>Secondary</option>
+            </select>
+            <button type="button" class="scheduler-btn primary" id="schedulerObjectiveAdd">Add</button>
+          </div>
+        </section>
       </div>
-      <div id="schedulerTimelineWrap" class="scheduler-timeline-wrap">
-        <div id="schedulerTimeline" class="scheduler-timeline" aria-label="Full day timeline" role="region"></div>
-      </div>
+    </div>
+  </div>
 
-      <div id="schedulerBlockPopover" class="scheduler-popover" aria-live="polite">
-        <div id="schedulerPopoverEmpty" class="scheduler-popover-empty">
-          <h3>Time input</h3>
-          <p>Select a task in the rail, then click a timeline slot to place a block. Select any placed block to edit its exact start time and duration, log it, or add another block for the same task.</p>
+  <div id="schedulerPlanView">
+    <div id="schedulerBody">
+      <aside class="scheduler-rail" aria-label="Task rail">
+        <section class="scheduler-section">
+          <div class="scheduler-section-head">
+            <h2>Today</h2>
+            <span id="schedulerTodayCount" class="scheduler-count"></span>
+          </div>
+          <p class="scheduler-section-note">Unassigned tasks staged for today. Drag one to the timeline, or select it and click a slot.</p>
+          <div id="schedulerTodayList" class="scheduler-task-list"></div>
+        </section>
+        <section class="scheduler-section">
+          <div class="scheduler-section-head">
+            <h2>All tasks</h2>
+            <span id="schedulerAllCount" class="scheduler-count"></span>
+          </div>
+          <p class="scheduler-section-note">All open tasks for triage.</p>
+          <div id="schedulerAllList" class="scheduler-task-list"></div>
+        </section>
+      </aside>
+
+      <section class="scheduler-pane" aria-label="Today timeline">
+        <div class="scheduler-timeline-header">
+          <h2>Timeline</h2>
+          <div id="schedulerTimelineHint" class="scheduler-timeline-hint">30-minute grid. Overlaps are allowed and flagged.</div>
         </div>
-        <div id="schedulerPopoverBody" class="scheduler-popover-body">
+        <div id="schedulerTimelineWrap" class="scheduler-timeline-wrap">
+          <div id="schedulerTimeline" class="scheduler-timeline" aria-label="Full day timeline" role="region"></div>
+        </div>
+
+        <div id="schedulerBlockPopover" class="scheduler-popover" aria-live="polite">
           <h3 id="schedulerPopoverTitle">Focus block</h3>
           <div class="scheduler-popover-grid">
             <div class="scheduler-field">
@@ -527,7 +196,7 @@
           </div>
           <div id="schedulerPopoverNote" class="scheduler-popover-note"></div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </div>
 </div>

@@ -141,9 +141,15 @@ async function main() {
     await page.waitForSelector("#schedulerTool", { visible: true, timeout: 10000 });
     await delay(300);
 
-    check("scheduler opens", await page.$("#schedulerTool") !== null);
+    check("scheduler opens on Today home", await page.$("#schedulerHomeView") !== null);
+    const homeText = await page.evaluate(() => document.getElementById("schedulerHomeList")?.textContent || "");
+    check("home shows open tasks", homeText.includes("Open task") && homeText.includes("No due task") && homeText.includes("Overlap task"));
+
+    // Switch to Plan day for detailed scheduling flow
+    await page.evaluate(() => document.getElementById("schedulerViewPlan")?.click());
+    await delay(200);
     const railText = await page.evaluate(() => document.getElementById("schedulerAllList")?.textContent || "");
-    check("all open tasks visible regardless of due date", railText.includes("Open task") && railText.includes("No due task") && railText.includes("Overlap task"));
+    check("plan day shows all open tasks regardless of due date", railText.includes("Open task") && railText.includes("No due task") && railText.includes("Overlap task"));
 
     // Stage task to Today
     await page.evaluate(() => {
@@ -182,8 +188,11 @@ async function main() {
     await openTool(page, "scheduler");
     await page.waitForSelector("#schedulerTool", { visible: true, timeout: 10000 });
     await delay(400);
+    check("reload lands on Today home", await page.$eval("#schedulerHomeView", (el) => getComputedStyle(el).display !== "none").catch(() => false));
+    await page.evaluate(() => document.getElementById("schedulerViewPlan")?.click());
+    await delay(200);
     const blockCountAfterReload = await page.$$eval('[data-action="select-block"]', (els) => els.length);
-    check("reload persists placed block", blockCountAfterReload >= 1);
+    check("reload persists placed block (Plan day)", blockCountAfterReload >= 1);
 
     // Overlap: place overlap task at same time
     await page.evaluate(() => {

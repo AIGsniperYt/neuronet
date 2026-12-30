@@ -390,6 +390,43 @@ export const SCHEDULER_TIMELINE_ANCHOR_MIN_PX = 36;
 // 30-minute block gets its own height while a long block is not stretched into
 // a wall of whitespace. The map is monotonic and piecewise-linear, so drop,
 // move, and now-line coordinates invert cleanly back to 30-minute slots.
+export function nextAvailableSlot({
+  blocks = [],
+  anchors = [],
+  dateKey = toDateKey(),
+  nowMinutes = 0,
+  durationMinutes = SCHEDULER_SNAP_MINUTES,
+  snap = SCHEDULER_SNAP_MINUTES
+} = {}) {
+  const key = normalizeSchedulerDateKey(dateKey) || toDateKey();
+  const dur = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(durationMinutes) || SCHEDULER_SNAP_MINUTES));
+  const step = Math.max(5, Math.floor(Number(snap) || SCHEDULER_SNAP_MINUTES));
+  const startMin = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(nowMinutes) || 0)));
+  const rounded = Math.ceil(startMin / step) * step;
+  const occupied = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (!block) continue;
+    const bDate = normalizeSchedulerDateKey(block.dateKey);
+    if (bDate && bDate !== key) continue;
+    const start = minutesFromTime(block.startTime);
+    const end = start + Math.max(0, Math.floor(Number(block.durationMinutes) || 0));
+    if (Number.isFinite(start) && end > start) occupied.push({ start, end });
+  }
+  for (const anchor of Array.isArray(anchors) ? anchors : []) {
+    if (!anchor) continue;
+    const start = Number(anchor.startMinutes);
+    const end = Number(anchor.endMinutes);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) occupied.push({ start, end });
+  }
+  occupied.sort((a, b) => a.start - b.start || a.end - b.end);
+  for (let start = rounded; start + dur <= SCHEDULER_DAY_MINUTES; start += step) {
+    const end = start + dur;
+    const conflict = occupied.some((item) => start < item.end && item.start < end);
+    if (!conflict) return { startMinutes: start, endMinutes: end, startTime: timeFromMinutes(start), endTime: timeFromMinutes(end) };
+  }
+  return null;
+}
+
 export function buildAdaptiveTimeline(items = [], {
   emptySlotPx = SCHEDULER_TIMELINE_EMPTY_SLOT_PX,
   blockMinPx = SCHEDULER_TIMELINE_BLOCK_MIN_PX,

@@ -14,12 +14,17 @@ import {
   markOverlaps,
   minutesFromTime,
   moveSchedulerBlock,
+  nextAvailableSlot,
   normalizeSchedulerBlocks,
   normalizeSchedulerDateKey,
   removeSchedulerTimeEntriesForBlocks,
   removeSchedulerTimeEntry,
   resizeSchedulerBlock,
+  separateFixedAndFlexible,
+  sessionProgress,
   taskTodayBlocks,
+  isTaskPlacedToday,
+  upcomingFocusSessions,
   upsertSchedulerTimeEntry
 } from "./schedulerModel.js";
 import {
@@ -28,7 +33,9 @@ import {
   createObjective,
   updateObjective,
   removeObjective,
-  normalizeObjectiveName
+  normalizeObjectiveName,
+  groupItemsByObjective,
+  normalizeObjectives
 } from "./objectivesModel.js";
 
 function cssEscape(value) {
@@ -99,7 +106,18 @@ export async function initSchedulerTool(deps, context = {}) {
     root: $("schedulerTool"),
     meta: $("schedulerMeta"),
     status: $("schedulerStatus"),
+    title: $("schedulerTitle"),
+    subtitle: $("schedulerSubtitle"),
     manageObjectives: $("schedulerManageObjectives"),
+    viewHome: $("schedulerViewHome"),
+    viewPlan: $("schedulerViewPlan"),
+    homeView: $("schedulerHomeView"),
+    planView: $("schedulerPlanView"),
+    homeList: $("schedulerHomeList"),
+    homeCount: $("schedulerHomeCount"),
+    planNext30: $("schedulerPlanNext30"),
+    upcomingList: $("schedulerUpcomingList"),
+    upcomingCount: $("schedulerUpcomingCount"),
     objectivesList: $("schedulerObjectivesList"),
     objectivesCount: $("schedulerObjectivesCount"),
     objectiveName: $("schedulerObjectiveName"),
@@ -133,6 +151,7 @@ export async function initSchedulerTool(deps, context = {}) {
     topics: [],
     objectives: loadObjectives(),
     todayKey: todayKeyLocal(),
+    view: "home",
     selectedTaskId: "",
     selectedBlockId: "",
     placementTaskId: "",
@@ -785,6 +804,184 @@ export async function initSchedulerTool(deps, context = {}) {
     }
   }
 
+  function setView(view) {
+    state.view = view === "plan" ? "plan" : "home";
+    if (el.homeView) el.homeView.style.display = state.view === "home" ? "" : "none";
+    if (el.planView) el.planView.style.display = state.view === "plan" ? "flex" : "none";
+    el.viewHome?.classList.toggle("active", state.view === "home");
+    el.viewPlan?.classList.toggle("active", state.view === "plan");
+    if (el.title) el.title.textContent = state.view === "home" ? "Today" : "Plan day";
+    if (el.subtitle) el.subtitle.textContent = state.view === "home"
+      ? `${state.todayKey} · Primary objectives first.`
+      : "Place focus blocks with care. The timeline is the deeper view.";
+    if (state.view === "plan") renderTimeline();
+  }
+
+  function getHomeItems() {
+    const openTasks = (state.tasks || []).filter((t) => t && !t.done);
+    const { flexibleCommitmentOccurrences } = separateFixedAndFlexible({
+      tasks: state.tasks,
+      commitments: state.commitments,
+      todayKey: state.todayKey
+    });
+    const taskItems = openTasks.map((task) => ({
+      kind: "task",
+      id: task.id,
+      title: task.title || "Untitled task",
+      objectiveId: String(task.objectiveId || ""),
+      task,
+      commitment: null,
+      dueDate: task.dueDate || "",
+      plannedDate: task.plannedDate || "",
+      placedToday: isTaskPlacedToday(task, state.todayKey)
+    }));
+    const commitmentItems = (flexibleCommitmentOccurrences || []).map((occ) => ({
+      kind: "commitment-occurrence",
+      id: occ.id,
+      title: occ.title || "Untitled commitment",
+      objectiveId: String(occ.objectiveId || ""),
+      task: null,
+      commitment: occ.commitment,
+      dueDate: state.todayKey,
+      plannedDate: "",
+      placedToday: false
+    }));
+    return [...taskItems, ...commitmentItems];
+  }
+
+  function primaryProgressSummary() {
+    const primaryIds = new Set((state.objectives || []).filter((o) => o.tier === "primary").map((o) => o.id));
+    if (!primaryIds.size) return "No primary objective set.";
+    let done = 0;
+    let total = 0;
+    for (const task of state.tasks || []) {
+      if (!primaryIds.has(String(task.objectiveId || ""))) continue;
+      const prog = sessionProgress(task, { dateKey: state.todayKey });
+      if (prog.hasTarget) { total += prog.targetSessions; done += prog.doneSessions; }
+      else {
+        const focus = (task.schedulerBlocks || []).filter((b) => b && b.kind !== "break" && b.dateKey === state.todayKey);
+        total += focus.length;
+        done += focus.filter((b) => b.done).length;
+      }
+    }
+    return total > 0 ? `Primary: ${done}/${total} focus sessions done today` : "Primary objectives set.";
+  }
+
+  function renderUpcoming() {
+    if (!el.upcomingList) return;
+    const items = upcomingFocusSessions(state.tasks || [], { fromDateKey: state.todayKey, limit: 12 });
+    // include commitment blocks too
+    const commitmentSessions = upcomingFocusSessions((state.commitments || []).map((c) => ({ ...c, title: c.title })), { fromDateKey: state.todayKey, limit: 12 });
+    // include anchors
+    const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: state.todayKey }).map((a) => ({
+      kind: "anchor",
+      dateKey: state.todayKey,
+      startTime: minutesLabel(a.startMinutes),
+      endTime: minutesLabel(a.endMinutes),
+      title: a.title,
+      meta: a.kind === "commitment" ? "Fixed commitment" : "Fixed task"
+    }));
+    // future anchors are not expanded; upcoming focus sessions already support future dates.
+    const merged = [
+      ...anchors.map((a) => ({ sortKey: `${a.dateKey}T${a.startTime}`, html: `
+        <div class="scheduler-upcoming-item">
+          <div class="scheduler-upcoming-time">${escapeHtml(a.dateKey)} ${escapeHtml(a.startTime)}–${escapeHtml(a.endTime)}</div>
+          <div class="scheduler-upcoming-title">${escapeHtml(a.title)}</div>
+          <div class="scheduler-upcoming-meta">${escapeHtml(a.meta)}</div>
+        </div>` })),
+      ...items.map((s) => ({ sortKey: `${s.block.dateKey}T${s.block.startTime}`, html: `
+        <div class="scheduler-upcoming-item">
+          <div class="scheduler-upcoming-time">${escapeHtml(s.block.dateKey)} ${escapeHtml(s.block.startTime)} · ${escapeHtml(formatDuration(s.block.durationMinutes))}</div>
+          <div class="scheduler-upcoming-title">${escapeHtml(s.title)}</div>
+          <div class="scheduler-upcoming-meta">${escapeHtml(s.block.done ? "Done" : "Planned")} · ${escapeHtml(s.itemType || "task")}</div>
+        </div>` })),
+      ...commitmentSessions.map((s) => ({ sortKey: `${s.block.dateKey}T${s.block.startTime}`, html: `
+        <div class="scheduler-upcoming-item">
+          <div class="scheduler-upcoming-time">${escapeHtml(s.block.dateKey)} ${escapeHtml(s.block.startTime)} · ${escapeHtml(formatDuration(s.block.durationMinutes))}</div>
+          <div class="scheduler-upcoming-title">${escapeHtml(s.title)}</div>
+          <div class="scheduler-upcoming-meta">${escapeHtml(s.block.done ? "Done" : "Planned")} · commitment</div>
+        </div>` }))
+    ].sort((a,b) => a.sortKey.localeCompare(b.sortKey)).slice(0, 12);
+
+    if (el.upcomingCount) el.upcomingCount.textContent = String(merged.length);
+    el.upcomingList.innerHTML = merged.length ? merged.map((m) => m.html).join("") : `<div class="scheduler-empty">No upcoming sessions or anchors.</div>`;
+  }
+
+  function renderHome() {
+    if (!el.homeList) return;
+    const items = getHomeItems();
+    if (el.homeCount) el.homeCount.textContent = String(items.length);
+    const groups = groupItemsByObjective(items, state.objectives, { getObjectiveId: (item) => item.objectiveId });
+    if (!groups.length) {
+      el.homeList.innerHTML = `<div class="scheduler-empty">No open tasks or flexible commitments due today.</div>`;
+      return;
+    }
+    el.homeList.innerHTML = groups.map((group) => {
+      const isPrimary = group.objective?.tier === "primary";
+      const label = group.objective?.name || "Uncategorised";
+      const cards = group.items.map((item) => {
+        if (item.kind === "commitment-occurrence") {
+          const selected = state.selectedTaskId === item.id;
+          return `
+            <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence">
+              <div class="scheduler-task-title">${escapeHtml(item.title)}</div>
+              <div class="scheduler-task-meta"><span>Flexible commitment · due today</span></div>
+              <div class="scheduler-task-actions">
+                <button type="button" class="scheduler-btn ${selected ? "primary" : ""}" data-action="select-home" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence">${selected ? "Selected" : "Select"}</button>
+              </div>
+            </article>`;
+        }
+        const task = item.task;
+        const selected = state.selectedTaskId === task.id;
+        const prog = sessionProgress(task, { dateKey: state.todayKey });
+        const progLabel = prog.hasTarget ? `${prog.doneSessions}/${prog.targetSessions} sessions${prog.remainingSessions > 0 ? ` · ${prog.remainingSessions} left` : ""}` : (task.estimateMinutes ? `${formatDuration(task.estimateMinutes)} estimate` : "No session target");
+        return `
+          <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}">
+            <div class="scheduler-task-title">${escapeHtml(task.title || "Untitled task")}</div>
+            <div class="scheduler-task-meta">
+              <span>${escapeHtml(progLabel)}</span>
+              ${task.dueDate ? `<span>Due ${escapeHtml(task.dueDate)}</span>` : `<span>No due date</span>`}
+              ${item.placedToday ? `<span>Placed today</span>` : ``}
+            </div>
+            <div class="scheduler-task-actions">
+              <button type="button" class="scheduler-btn ${selected ? "primary" : ""}" data-action="select-home" data-home-id="${escapeHtml(task.id)}" data-home-kind="task">${selected ? "Selected" : "Select"}</button>
+              <button type="button" class="scheduler-btn" data-action="plan-day-for" data-task-id="${escapeHtml(task.id)}">Plan day</button>
+            </div>
+          </article>`;
+      }).join("");
+      return `
+        <div class="scheduler-group">
+          <div class="scheduler-group-title"><span>${escapeHtml(label)}</span><span class="scheduler-pill ${isPrimary ? "primary" : ""}">${isPrimary ? "Primary" : (group.objective?.isFallback ? "Fallback" : "Secondary")}</span></div>
+          <div class="scheduler-task-list">${cards}</div>
+        </div>`;
+    }).join("");
+  }
+
+  async function planNext30m() {
+    const items = getHomeItems().filter((i) => i.kind === "task");
+    if (!items.length) { setStatus("No open tasks to plan.", true); return; }
+    // bias: selected task, else primary objective tasks, else any
+    const primaryIds = new Set((state.objectives || []).filter((o) => o.tier === "primary").map((o) => o.id));
+    let candidate = null;
+    if (state.selectedTaskId) candidate = items.find((i) => i.id === state.selectedTaskId) || null;
+    if (!candidate) candidate = items.find((i) => primaryIds.has(String(i.objectiveId || "")) && !i.placedToday) || items.find((i) => primaryIds.has(String(i.objectiveId || ""))) || items.find((i) => !i.placedToday) || items[0];
+    if (!candidate) { setStatus("No task available to plan.", true); return; }
+    const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: state.todayKey });
+    const todayBlocks = [];
+    for (const task of state.tasks) for (const block of taskTodayBlocks(task, state.todayKey)) todayBlocks.push(block);
+    const slot = nextAvailableSlot({ blocks: todayBlocks, anchors, dateKey: state.todayKey, nowMinutes: nowMinutesLocal(), durationMinutes: 30, snap: SCHEDULER_SNAP_MINUTES });
+    if (!slot) {
+      setStatus("No free 30-minute slot left today. Open Plan day to adjust.", true);
+      setView("plan");
+      render();
+      return;
+    }
+    state.selectedTaskId = candidate.id;
+    const mode = isTaskPlacedToday(candidate.task, state.todayKey) ? "add-another" : "place";
+    await placeTaskAt(candidate.id, slot.startMinutes, { mode });
+    setStatus(`Planned ${candidate.title} at ${slot.startTime}.`);
+  }
+
   function renderObjectives() {
     if (!el.objectivesList) return;
     const objectives = state.objectives || [];
@@ -880,6 +1077,18 @@ export async function initSchedulerTool(deps, context = {}) {
     if (!el.root?.isConnected) return;
     renderObjectives();
     renderMeta();
+    if (el.subtitle) {
+      el.subtitle.textContent = state.view === "home"
+        ? `${state.todayKey} · ${primaryProgressSummary()}`
+        : "Place focus blocks with care. The timeline is the deeper view.";
+    }
+    if (el.title) el.title.textContent = state.view === "home" ? "Today" : "Plan day";
+    if (el.homeView) el.homeView.style.display = state.view === "home" ? "" : "none";
+    if (el.planView) el.planView.style.display = state.view === "plan" ? "flex" : "none";
+    el.viewHome?.classList.toggle("active", state.view === "home");
+    el.viewPlan?.classList.toggle("active", state.view === "plan");
+    renderHome();
+    renderUpcoming();
     renderRail();
     renderTimeline();
     if (el.popoverDone) el.popoverDone.style.display = "";
@@ -889,6 +1098,28 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   // Events
+  el.viewHome?.addEventListener("click", () => { setView("home"); render(); });
+  el.viewPlan?.addEventListener("click", () => { setView("plan"); render(); });
+  el.planNext30?.addEventListener("click", () => { void planNext30m(); });
+  el.homeList?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === "select-home") {
+      const id = btn.dataset.homeId || "";
+      state.selectedTaskId = (state.selectedTaskId === id) ? "" : id;
+      render();
+      if (state.selectedTaskId) setStatus("Task selected. Use Plan next 30m or open Plan day.");
+      return;
+    }
+    if (action === "plan-day-for") {
+      const id = btn.dataset.taskId || "";
+      if (id) state.selectedTaskId = id;
+      setView("plan");
+      render();
+      return;
+    }
+  });
   el.manageObjectives?.addEventListener("click", () => {
     el.objectivesList?.scrollIntoView?.({ block: "nearest" });
     el.objectiveName?.focus?.();
