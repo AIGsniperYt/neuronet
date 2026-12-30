@@ -8,7 +8,7 @@ Baseline at handoff: `419f34f4`
 ## Slice status
 
 - [x] Slice 1 — App-level System Message channel *(implemented locally in `6f3513c4`, reviewed and tests verified; awaiting owner local test)*
-- [ ] Slice 2 — Objectives and shared session/intent data foundation
+- [~] Slice 2 — Objectives and shared session/intent data foundation *(implemented locally in `3d543cee`; reviewed — one required follow-up: kind-aware 5-min break duration in create/move/resize; fold into Slice 3)*
 - [ ] Slice 3 — Today Home triage + `Plan day` deeper view
 - [ ] Slice 4 — Persistent Plan/Inspector, multi-session/multi-day planning, flexible quota
 - [ ] Slice 5 — Deterministic suggestions, breaks, stretch, adaptive Pomodoro ratio
