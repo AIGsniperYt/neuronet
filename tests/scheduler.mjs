@@ -293,6 +293,22 @@ export function run() {
     assertEq(timer.schedulerBlockId, undefined);
   });
 
+  test("break blocks can be created/moved/resized at 5-14 minutes (kind-aware min)", () => {
+    const created = createSchedulerBlock({ dateKey: "2026-12-30", startMinutes: 540, durationMinutes: 5, kind: "break", createId: () => "brk1" });
+    assertEq(created.durationMinutes, 5);
+    assertEq(created.kind, "break");
+    const resized = resizeSchedulerBlock(created, 10);
+    assertEq(resized.durationMinutes, 10);
+    const resizedTooSmall = resizeSchedulerBlock(created, 2);
+    assertEq(resizedTooSmall.durationMinutes, 5);
+    const moved = moveSchedulerBlock({ ...created, startTime: "23:40", durationMinutes: 10 }, 23 * 60 + 58);
+    assertEq(moved.startTime, "23:50"); // snapped to 00:00 then clamped to fit 10 min
+    assertEq(moved.durationMinutes, 10);
+    const nearMidnight = createSchedulerBlock({ dateKey: "2026-12-30", startMinutes: 23 * 60 + 58, durationMinutes: 10, kind: "break", createId: () => "brk2" });
+    assertEq(nearMidnight.startTime, "23:50");
+    assertEq(nearMidnight.durationMinutes, 10);
+  });
+
   test("block kind defaults to focus and break is classified", () => {
     const focus = normalizeSchedulerBlock({ id: "b1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30 });
     assertEq(focus.kind, "focus");

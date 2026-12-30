@@ -102,27 +102,32 @@ export function snapMinutes(value, step = SCHEDULER_SNAP_MINUTES) {
   return Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, snapped));
 }
 
-export function clampBlockStart(startMinutes, durationMinutes, snap = SCHEDULER_SNAP_MINUTES) {
-  const duration = normalizeSchedulerDuration(durationMinutes) || SCHEDULER_DEFAULT_BLOCK_MINUTES;
+export function minDurationForBlockKind(kind) {
+  return normalizeSchedulerBlockKind(kind) === "break" ? 5 : SCHEDULER_MIN_BLOCK_MINUTES;
+}
+
+export function clampBlockStart(startMinutes, durationMinutes, snap = SCHEDULER_SNAP_MINUTES, minDuration = SCHEDULER_MIN_BLOCK_MINUTES) {
+  const raw = Math.floor(Number(durationMinutes) || 0);
+  const duration = Math.max(minDuration, Math.min(SCHEDULER_DAY_MINUTES, raw || minDuration));
   const maxStart = Math.max(0, SCHEDULER_DAY_MINUTES - duration);
   return Math.max(0, Math.min(maxStart, snapMinutes(startMinutes, snap)));
 }
 
-export function normalizeSchedulerDuration(value) {
+export function normalizeSchedulerDuration(value, minDuration = SCHEDULER_MIN_BLOCK_MINUTES) {
   const n = Number(value);
   if (!Number.isFinite(n) || !Object.is(n, Math.trunc(n))) return 0;
   const minutes = Math.trunc(n);
-  if (minutes < SCHEDULER_MIN_BLOCK_MINUTES || minutes > SCHEDULER_DAY_MINUTES) return 0;
+  if (minutes < minDuration || minutes > SCHEDULER_DAY_MINUTES) return 0;
   return minutes;
 }
 
-export function clampSchedulerDuration(startMinutes, durationMinutes) {
+export function clampSchedulerDuration(startMinutes, durationMinutes, minDuration = SCHEDULER_MIN_BLOCK_MINUTES) {
   const start = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(startMinutes) || 0)));
-  const duration = normalizeSchedulerDuration(durationMinutes);
+  const duration = normalizeSchedulerDuration(durationMinutes, minDuration);
   if (!duration) return 0;
   const max = Math.max(0, SCHEDULER_DAY_MINUTES - start);
   const clamped = Math.min(duration, max);
-  if (clamped < SCHEDULER_MIN_BLOCK_MINUTES) return 0;
+  if (clamped < minDuration) return 0;
   return clamped;
 }
 
@@ -334,21 +339,21 @@ export function defaultBlockDurationForTask(task = {}) {
 export function createSchedulerBlock({ task, dateKey = toDateKey(), startMinutes = 8 * 60, durationMinutes, kind = "focus", createId = () => "" } = {}) {
   const key = normalizeSchedulerDateKey(dateKey) || toDateKey();
   const normalizedKind = normalizeSchedulerBlockKind(kind);
-  const minDuration = normalizedKind === "break" ? 5 : SCHEDULER_MIN_BLOCK_MINUTES;
-  const wantedDuration = Number.isFinite(Number(durationMinutes)) ? Number(durationMinutes) : defaultBlockDurationForTask(task);
-  const duration = clampSchedulerDuration(clampBlockStart(startMinutes, wantedDuration, SCHEDULER_SNAP_MINUTES), wantedDuration);
-  // If duration doesn't fit at snapped start, clamp start so it fits.
-  const safeDuration = duration || Math.min(defaultBlockDurationForTask(task), SCHEDULER_DAY_MINUTES);
-  const start = clampBlockStart(startMinutes, safeDuration, SCHEDULER_SNAP_MINUTES);
-  const finalDuration = clampSchedulerDuration(start, safeDuration) || minDuration;
-  const finalStart = clampBlockStart(start, finalDuration, SCHEDULER_SNAP_MINUTES);
+  const minDuration = minDurationForBlockKind(normalizedKind);
+  const wantedDuration = Number.isFinite(Number(durationMinutes))
+    ? Math.floor(Number(durationMinutes))
+    : (normalizedKind === "break" ? minDuration : defaultBlockDurationForTask(task));
+  const safeWanted = Math.max(minDuration, Math.min(SCHEDULER_DAY_MINUTES, wantedDuration));
+  const start = clampBlockStart(startMinutes, safeWanted, SCHEDULER_SNAP_MINUTES, minDuration);
+  const finalDuration = clampSchedulerDuration(start, safeWanted, minDuration) || minDuration;
+  const finalStart = clampBlockStart(start, finalDuration, SCHEDULER_SNAP_MINUTES, minDuration);
   const id = String(createId() || "").trim();
   if (!id) return null;
   return {
     id,
     dateKey: key,
     startTime: timeFromMinutes(finalStart),
-    durationMinutes: clampSchedulerDuration(finalStart, finalDuration) || minDuration,
+    durationMinutes: clampSchedulerDuration(finalStart, finalDuration, minDuration) || minDuration,
     done: false,
     completedAt: null,
     kind: normalizedKind
@@ -358,18 +363,20 @@ export function createSchedulerBlock({ task, dateKey = toDateKey(), startMinutes
 export function moveSchedulerBlock(block, startMinutes, snap = SCHEDULER_SNAP_MINUTES) {
   const normalized = normalizeSchedulerBlock(block);
   if (!normalized) return null;
-  const start = clampBlockStart(startMinutes, normalized.durationMinutes, snap);
+  const minDuration = minDurationForBlockKind(normalized.kind);
+  const start = clampBlockStart(startMinutes, normalized.durationMinutes, snap, minDuration);
   return { ...normalized, startTime: timeFromMinutes(start) };
 }
 
 export function resizeSchedulerBlock(block, durationMinutes) {
   const normalized = normalizeSchedulerBlock(block);
   if (!normalized) return null;
+  const minDuration = minDurationForBlockKind(normalized.kind);
   const start = minutesFromTime(normalized.startTime);
   // Durations are whole minutes (so estimates such as 45m and -30/+30 steps
   // stay exact); only start positions snap to the 30-minute grid.
-  const raw = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(durationMinutes) || 0));
-  const clamped = clampSchedulerDuration(start, raw);
+  const raw = Math.max(minDuration, Math.floor(Number(durationMinutes) || 0));
+  const clamped = clampSchedulerDuration(start, raw, minDuration);
   if (!clamped) return normalized;
   return { ...normalized, durationMinutes: clamped };
 }
