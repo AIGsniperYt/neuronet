@@ -12,6 +12,7 @@ import { install as installDiag } from "./tools/diag.js";
 import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
 import { initSchedulerTool } from "./tools/schedulerTool.js";
+import { systemMessages, pushSystemMessage, dismissSystemMessage } from "./systemMessages.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initTopicsTool } from "./tools/topicsTool.js";
@@ -1176,6 +1177,10 @@ function activityToast(message, {
     }
   };
 }
+
+systemMessages.init();
+window.__neuronetSystemMessages = systemMessages;
+window.__neuronetPushSystemMessage = pushSystemMessage;
 
 function toast(message, { sticky = false, action = null, dismissAction = null, passive = false, duration = 7000 } = {}) {
   const root = document.getElementById("nnToastRoot");

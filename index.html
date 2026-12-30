@@ -1155,6 +1155,89 @@ body.subject-reordering {
   background: rgba(255,107,107,0.18);
 }
 
+#nnSystemMessages {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 0 10px;
+  pointer-events: none;
+}
+#nnSystemMessages:empty { display: none; padding: 0; }
+.nn-system-message {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  background: linear-gradient(135deg, rgba(var(--surface-deep-rgb), 0.96), rgba(var(--accent-rgb), 0.08));
+  box-shadow: 0 14px 30px rgba(0,0,0,0.28);
+  color: var(--text-main);
+  backdrop-filter: blur(var(--glass-blur));
+}
+.nn-system-message.is-error {
+  border-color: rgba(255, 107, 107, 0.35);
+  background: linear-gradient(135deg, rgba(var(--surface-deep-rgb), 0.96), rgba(255, 107, 107, 0.08));
+}
+.nn-system-message-icon {
+  color: var(--accent);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+.nn-system-message.is-error .nn-system-message-icon { color: #ff8a8a; }
+.nn-system-message-body { flex: 1; min-width: 0; }
+.nn-system-message-kicker {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(var(--accent-rgb), 0.9);
+}
+.nn-system-message.is-error .nn-system-message-kicker { color: #ff9b9b; }
+.nn-system-message-text {
+  font-size: var(--text-sm, 0.9rem);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nn-system-message-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.nn-system-message-btn {
+  border: 1px solid rgba(var(--overlay-rgb), 0.14);
+  background: rgba(var(--overlay-rgb), 0.06);
+  color: var(--text-main);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nn-system-message-btn:hover { background: rgba(var(--overlay-rgb), 0.12); }
+.nn-system-message-btn.primary {
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+.nn-system-message.hide {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
 #nnToastRoot {
   position: fixed;
   left: 50%;
@@ -3634,6 +3717,7 @@ select {
   <div id="nnToastRoot"></div>
 
   <main id="mainContent">
+    <div id="nnSystemMessages" class="nn-system-messages" aria-label="System messages" aria-live="polite" aria-relevant="additions"></div>
     <div id="toolContainer"></div>
     <!-- Global Launchpad (outside toolContainer) -->
     <div id="globalLaunchpad" class="launchpad entering">
