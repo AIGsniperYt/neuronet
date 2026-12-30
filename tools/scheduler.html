@@ -14,8 +14,9 @@
     .scheduler-btn.active { border-color:rgba(var(--accent-rgb),0.55); background:rgba(var(--accent-rgb),0.14); color:var(--accent); }
     .scheduler-btn.small { padding:4px 8px; font-size:0.74rem; }
     .scheduler-btn:disabled { opacity:0.55; cursor:not-allowed; }
-    #schedulerHomeView, #schedulerPlanView { flex:1; min-height:0; overflow:auto; padding:14px 16px; }
-    #schedulerPlanView { display:none; overflow:hidden; padding:14px 16px; }
+    #schedulerHomeView, #schedulerPlanView { flex:1; min-height:0; overflow:auto; padding:14px 16px 0; }
+    #schedulerPlanView { display:none; overflow:hidden; padding:14px 16px 0; flex-direction:column; }
+    #schedulerPlanView.active { display:flex; }
     .scheduler-home-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(280px,0.9fr); gap:14px; align-items:start; }
     .scheduler-card { border:1px solid var(--glass-border); background:var(--glass-surface); border-radius:14px; padding:12px; }
     .scheduler-section-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:8px; }
@@ -42,22 +43,25 @@
     /* Plan day */
     #schedulerBody { flex:1; min-height:0; display:grid; grid-template-columns:minmax(280px,360px) minmax(0,1fr); gap:0; overflow:hidden; }
     .scheduler-rail { min-height:0; overflow:auto; padding:14px; border-right:1px solid var(--glass-border); background:rgba(var(--overlay-rgb),0.02); }
-    .scheduler-pane { min-height:0; overflow:auto; padding:14px; }
+    .scheduler-pane { min-height:0; overflow:hidden; padding:14px; display:flex; flex-direction:column; }
     .scheduler-section { margin-bottom:16px; }
-    .scheduler-timeline-wrap { border:1px solid var(--glass-border); border-radius:14px; background:var(--glass-surface); overflow:auto; min-height:320px; max-height:100%; position:relative; }
+    .scheduler-timeline-wrap { border:1px solid var(--glass-border); border-radius:14px; background:var(--glass-surface); overflow:auto; min-height:220px; flex:1 1 auto; position:relative; }
     .scheduler-timeline-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
     .scheduler-timeline-header h2 { margin:0; font-size:0.98rem; font-weight:600; }
     .scheduler-timeline-hint { color:var(--text-muted); font-size:0.78rem; }
-    .scheduler-timeline { position:relative; min-width:520px; height:1440px; margin-left:56px; border-left:1px solid rgba(var(--overlay-rgb),0.12); background:repeating-linear-gradient(to bottom,transparent,transparent 29px,rgba(var(--overlay-rgb),0.06) 29px,rgba(var(--overlay-rgb),0.06) 30px),repeating-linear-gradient(to bottom,transparent,transparent 59px,rgba(var(--overlay-rgb),0.14) 59px,rgba(var(--overlay-rgb),0.14) 60px); }
+    .scheduler-timeline { position:relative; min-width:520px; height:1440px; margin-left:56px; border-left:1px solid rgba(var(--overlay-rgb),0.12); background:transparent; }
     .scheduler-hour-label { position:absolute; left:-52px; width:44px; text-align:right; color:var(--text-muted); font-size:0.72rem; transform:translateY(-7px); pointer-events:none; }
     .scheduler-now-line { position:absolute; left:0; right:0; height:2px; background:rgba(var(--accent-rgb),0.75); z-index:6; pointer-events:none; }
     .scheduler-now-line::before { content:""; position:absolute; left:-5px; top:-3px; width:8px; height:8px; border-radius:999px; background:var(--accent); }
-    .scheduler-slot { position:absolute; left:0; right:0; height:30px; background:transparent; border:0; padding:0; margin:0; cursor:pointer; z-index:1; }
+    .scheduler-slot { position:absolute; left:0; right:0; height:30px; background:transparent; border:0; border-bottom:1px solid rgba(var(--overlay-rgb),0.05); padding:0; margin:0; cursor:pointer; z-index:1; box-sizing:border-box; }
+    .scheduler-slot.is-hour { border-bottom-color: rgba(var(--overlay-rgb),0.14); }
     .scheduler-slot:hover { background:rgba(var(--accent-rgb),0.05); }
     .scheduler-slot:focus-visible,.scheduler-block:focus-visible { outline:2px solid rgba(var(--accent-rgb),0.7); outline-offset:1px; }
     .scheduler-anchor { position:absolute; border:1px solid rgba(var(--overlay-rgb),0.18); background:rgba(var(--overlay-rgb),0.06); color:var(--text-muted); border-radius:8px; padding:4px 8px; font-size:0.74rem; line-height:1.25; overflow:hidden; z-index:2; pointer-events:none; box-sizing:border-box; }
     .scheduler-anchor.is-done { opacity:0.7; }
     .scheduler-anchor.overlaps { border-color:rgba(217,119,119,0.7); }
+    .scheduler-anchor.is-short { padding:2px 6px; font-size:0.68rem; }
+    .scheduler-anchor.is-short .scheduler-block-time { display:none; }
     .scheduler-block { position:absolute; border:1px solid rgba(var(--accent-rgb),0.38); background:rgba(var(--accent-rgb),0.12); color:var(--text-main); border-radius:10px; padding:6px 8px; font-size:0.76rem; line-height:1.25; overflow:hidden; z-index:3; cursor:pointer; box-sizing:border-box; display:flex; flex-direction:column; gap:3px; min-height:28px; }
     .scheduler-block:hover { border-color:rgba(var(--accent-rgb),0.65); background:rgba(var(--accent-rgb),0.18); }
     .scheduler-block.is-selected { box-shadow:0 0 0 2px rgba(var(--accent-rgb),0.28); z-index:4; }
@@ -66,13 +70,19 @@
     .scheduler-block.is-done { background:rgba(var(--overlay-rgb),0.08); border-color:rgba(var(--overlay-rgb),0.22); }
     .scheduler-block.is-task-done { opacity:0.75; }
     .scheduler-block.overlaps { box-shadow:inset 0 0 0 1px rgba(217,119,119,0.75); }
+    .scheduler-block.is-short { padding:2px 6px; gap:1px; min-height:0; }
+    .scheduler-block.is-short .scheduler-block-time,
+    .scheduler-block.is-short .scheduler-block-badges { display:none; }
+    .scheduler-block.is-break { border-style:dashed; background:rgba(var(--overlay-rgb),0.05); border-color:rgba(var(--overlay-rgb),0.22); }
     .scheduler-block-title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .scheduler-block-time { color:var(--text-muted); font-size:0.7rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .scheduler-block-badges { display:flex; gap:4px; flex-wrap:wrap; }
     .scheduler-badge { display:inline-flex; align-items:center; padding:1px 6px; border-radius:999px; font-size:0.66rem; border:1px solid rgba(var(--overlay-rgb),0.14); color:var(--text-muted); background:rgba(var(--overlay-rgb),0.04); }
     .scheduler-badge.conflict { color:#d97777; border-color:rgba(217,119,119,0.35); background:rgba(217,119,119,0.08); }
-    .scheduler-popover { margin-top:12px; border:1px solid var(--glass-border); background:var(--glass-surface); border-radius:12px; padding:12px; display:none; }
+    #schedulerInspectorWrap { padding:10px 16px 14px; border-top:1px solid var(--glass-border); background:var(--glass-surface); }
+    .scheduler-popover { border:1px solid var(--glass-border); background:rgba(var(--overlay-rgb),0.02); border-radius:12px; padding:12px; display:block; }
     .scheduler-popover.visible { display:block; }
+    .scheduler-popover-empty { color:var(--text-muted); font-size:0.84rem; line-height:1.4; }
     .scheduler-popover h3 { margin:0 0 8px; font-size:0.95rem; }
     .scheduler-popover-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px 10px; align-items:end; margin-bottom:10px; }
     .scheduler-field label { display:block; font-size:0.76rem; color:var(--text-muted); margin-bottom:4px; }
@@ -170,33 +180,39 @@
           <div id="schedulerTimeline" class="scheduler-timeline" aria-label="Full day timeline" role="region"></div>
         </div>
 
-        <div id="schedulerBlockPopover" class="scheduler-popover" aria-live="polite">
-          <h3 id="schedulerPopoverTitle">Focus block</h3>
-          <div class="scheduler-popover-grid">
-            <div class="scheduler-field">
-              <label for="schedulerPopoverStart">Start time</label>
-              <input id="schedulerPopoverStart" type="time" step="1800">
-            </div>
-            <div class="scheduler-field">
-              <label for="schedulerPopoverDuration">Duration (minutes)</label>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <button type="button" class="scheduler-btn small" id="schedulerPopoverMinus30" aria-label="Reduce duration by 30 minutes">-30</button>
-                <input id="schedulerPopoverDuration" type="number" min="15" step="15" inputmode="numeric" style="width:90px;">
-                <button type="button" class="scheduler-btn small" id="schedulerPopoverPlus30" aria-label="Increase duration by 30 minutes">+30</button>
-              </div>
-            </div>
-          </div>
-          <div class="scheduler-popover-actions">
-            <button type="button" class="scheduler-btn" id="schedulerPopoverDone">Mark block done</button>
-            <button type="button" class="scheduler-btn" id="schedulerPopoverCompleteTask">Complete task</button>
-            <button type="button" class="scheduler-btn" id="schedulerPopoverAddAnother">Add another block</button>
-            <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveBlock">Remove block</button>
-            <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveToday">Remove from today</button>
-            <button type="button" class="scheduler-btn" id="schedulerPopoverClose">Close</button>
-          </div>
-          <div id="schedulerPopoverNote" class="scheduler-popover-note"></div>
-        </div>
       </section>
+    </div>
+  </div>
+
+  <div id="schedulerInspectorWrap">
+    <div id="schedulerBlockPopover" class="scheduler-popover" aria-live="polite">
+      <h3 id="schedulerPopoverTitle">Plan / Inspector</h3>
+      <div id="schedulerPopoverEmpty" class="scheduler-popover-empty">Select a task or block to plan a session.</div>
+      <div id="schedulerPopoverBody">
+        <div class="scheduler-popover-grid">
+          <div class="scheduler-field">
+            <label for="schedulerPopoverStart">Start time</label>
+            <input id="schedulerPopoverStart" type="time" step="1800">
+          </div>
+          <div class="scheduler-field">
+            <label for="schedulerPopoverDuration">Duration (minutes)</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="scheduler-btn small" id="schedulerPopoverMinus30" aria-label="Reduce duration by 30 minutes">-30</button>
+              <input id="schedulerPopoverDuration" type="number" min="5" step="5" inputmode="numeric" style="width:90px;">
+              <button type="button" class="scheduler-btn small" id="schedulerPopoverPlus30" aria-label="Increase duration by 30 minutes">+30</button>
+            </div>
+          </div>
+        </div>
+        <div class="scheduler-popover-actions">
+          <button type="button" class="scheduler-btn" id="schedulerPopoverDone">Mark block done</button>
+          <button type="button" class="scheduler-btn" id="schedulerPopoverCompleteTask">Complete task</button>
+          <button type="button" class="scheduler-btn" id="schedulerPopoverAddAnother">Add another block</button>
+          <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveBlock">Remove block</button>
+          <button type="button" class="scheduler-btn" id="schedulerPopoverRemoveToday">Remove from today</button>
+          <button type="button" class="scheduler-btn" id="schedulerPopoverClose">Close</button>
+        </div>
+        <div id="schedulerPopoverNote" class="scheduler-popover-note"></div>
+      </div>
     </div>
   </div>
 </div>

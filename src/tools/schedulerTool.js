@@ -1,5 +1,6 @@
 import { toDateKey, formatEstimateMinutes } from "./tasksModel.js";
 import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
+import { occurrenceStatus, completeOccurrence, undoOccurrence } from "./commitmentsModel.js";
 import {
   SCHEDULER_MIN_BLOCK_MINUTES,
   SCHEDULER_SNAP_MINUTES,
@@ -24,6 +25,7 @@ import {
   sessionProgress,
   taskTodayBlocks,
   isTaskPlacedToday,
+  isFixedTimeTaskSlot,
   upcomingFocusSessions,
   upsertSchedulerTimeEntry
 } from "./schedulerModel.js";
@@ -131,6 +133,8 @@ export async function initSchedulerTool(deps, context = {}) {
     timelineWrap: $("schedulerTimelineWrap"),
     timelineHint: $("schedulerTimelineHint"),
     popover: $("schedulerBlockPopover"),
+    popoverEmpty: $("schedulerPopoverEmpty"),
+    popoverBody: $("schedulerPopoverBody"),
     popoverTitle: $("schedulerPopoverTitle"),
     popoverStart: $("schedulerPopoverStart"),
     popoverDuration: $("schedulerPopoverDuration"),
@@ -152,7 +156,10 @@ export async function initSchedulerTool(deps, context = {}) {
     objectives: loadObjectives(),
     todayKey: todayKeyLocal(),
     view: "home",
+    selectedKind: "", // "task" | "commitment-occurrence" | "block"
     selectedTaskId: "",
+    selectedCommitmentId: "",
+    selectedOccurrenceDateKey: "",
     selectedBlockId: "",
     placementTaskId: "",
     statusTimer: null,
@@ -269,6 +276,7 @@ export async function initSchedulerTool(deps, context = {}) {
           endMinutes: startMinutes + block.durationMinutes,
           startTime: block.startTime,
           durationMinutes: block.durationMinutes,
+          kind: block.kind === "break" ? "break" : "focus",
           done: block.done === true,
           taskDone: isTaskDone(task),
           completedAt: block.completedAt || null
@@ -341,15 +349,17 @@ export async function initSchedulerTool(deps, context = {}) {
       const current = blockIsCurrent(block, state.todayKey, nowMin) ? " is-current" : "";
       const past = (!current && blockIsPast(block, state.todayKey, nowMin)) ? " is-past" : "";
       const short = height < 46 ? " is-short" : "";
-      const label = `${block.title}, ${minutesLabel(block.startMinutes)} to ${minutesLabel(block.endMinutes)}, ${formatDuration(block.durationMinutes)}`;
+      const isBreak = block.kind === "break" ? " is-break" : "";
+      const label = `${block.kind === "break" ? "Break" : "Focus"}: ${block.title}, ${minutesLabel(block.startMinutes)} to ${minutesLabel(block.endMinutes)}, ${formatDuration(block.durationMinutes)}`;
       parts.push(`
-        <button type="button" class="scheduler-block${selected}${done}${taskDone}${current}${past}${overlap}${short}" draggable="${block.done ? "false" : "true"}" data-action="select-block" data-block-id="${escapeHtml(block.id)}" data-task-id="${escapeHtml(block.taskId)}" style="top:${top}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
-          <div class="scheduler-block-title">${escapeHtml(block.title)}</div>
+        <button type="button" class="scheduler-block${selected}${done}${taskDone}${current}${past}${overlap}${short}${isBreak}" draggable="${block.done ? "false" : "true"}" data-action="select-block" data-block-id="${escapeHtml(block.id)}" data-task-id="${escapeHtml(block.taskId)}" style="top:${top}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+          <div class="scheduler-block-title">${escapeHtml((block.kind === "break" ? "Break · " : "") + block.title)}</div>
           <div class="scheduler-block-time">${escapeHtml(minutesLabel(block.startMinutes))}–${escapeHtml(minutesLabel(block.endMinutes))} · ${escapeHtml(formatDuration(block.durationMinutes))}</div>
           <div class="scheduler-block-badges">
             ${laid.overlaps ? `<span class="scheduler-badge conflict">Overlap</span>` : ""}
-            ${block.done ? `<span class="scheduler-badge">Logged</span>` : ""}
-            ${block.taskDone ? `<span class="scheduler-badge">Task done</span>` : ""}
+            ${block.done ? `<span class="scheduler-badge">${block.kind === "break" ? "Done" : "Logged"}</span>` : ""}
+            ${block.taskDone && block.kind !== "break" ? `<span class="scheduler-badge">Task done</span>` : ""}
+            ${block.kind === "break" ? `<span class="scheduler-badge">Break</span>` : ""}
           </div>
         </button>`);
     }
@@ -367,6 +377,17 @@ export async function initSchedulerTool(deps, context = {}) {
     }
   }
 
+  function setInspectorEmpty(message = "Select a task or block to plan a session.") {
+    if (el.popoverTitle) el.popoverTitle.textContent = "Plan / Inspector";
+    if (el.popoverEmpty) { el.popoverEmpty.style.display = ""; el.popoverEmpty.textContent = message; }
+    if (el.popoverBody) el.popoverBody.style.display = "none";
+  }
+
+  function setInspectorBodyVisible() {
+    if (el.popoverEmpty) el.popoverEmpty.style.display = "none";
+    if (el.popoverBody) el.popoverBody.style.display = "";
+  }
+
   function openBlockPopover(blockId) {
     state.selectedBlockId = String(blockId || "");
     const found = findBlockById(state.selectedBlockId);
@@ -376,17 +397,23 @@ export async function initSchedulerTool(deps, context = {}) {
     }
     const { task, block } = found;
     el.popover?.classList.add("visible", "has-selection");
+    setInspectorBodyVisible();
     if (el.popoverTitle) el.popoverTitle.textContent = task.title || "Untitled task";
     if (el.popoverStart) el.popoverStart.value = block.startTime;
     if (el.popoverDuration) el.popoverDuration.value = String(block.durationMinutes);
     if (el.popoverDone) {
+      el.popoverDone.style.display = "";
       el.popoverDone.textContent = block.done ? "Unmark block done" : "Mark block done";
       el.popoverDone.disabled = false;
     }
     if (el.popoverCompleteTask) {
+      el.popoverCompleteTask.style.display = "";
       el.popoverCompleteTask.textContent = isTaskDone(task) ? "Reopen task" : "Complete task";
     }
-    const locked = block.done === true; // slice 2 rule, harmless in slice 1
+    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "";
+    if (el.popoverRemoveBlock) el.popoverRemoveBlock.style.display = "";
+    if (el.popoverRemoveToday) el.popoverRemoveToday.style.display = "";
+    const locked = block.done === true;
     if (el.popoverStart) el.popoverStart.disabled = locked;
     if (el.popoverDuration) el.popoverDuration.disabled = locked;
     if (el.popoverMinus30) el.popoverMinus30.disabled = locked;
@@ -402,11 +429,58 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function closeBlockPopover() {
     state.selectedBlockId = "";
-    el.popover?.classList.remove("visible", "has-selection");
+    el.popover?.classList.remove("has-selection");
+    if (state.selectedKind === "block") state.selectedKind = "";
+    if (state.selectedKind === "task" && state.selectedTaskId) { showTaskInspector(state.selectedTaskId); return; }
+    if (state.selectedKind === "commitment-occurrence" && state.selectedCommitmentId) { showCommitmentInspector(state.selectedCommitmentId, state.selectedOccurrenceDateKey); return; }
+    setInspectorEmpty();
+  }
+
+  function showTaskInspector(taskId) {
+    const task = taskById(taskId);
+    if (!task) { setInspectorEmpty(); return; }
+    setInspectorBodyVisible();
+    if (el.popoverTitle) el.popoverTitle.textContent = task.title || "Untitled task";
+    // hide block-specific controls in this minimal prereq mode; Slice 4 will replace.
+    if (el.popoverStart) { el.popoverStart.value = ""; el.popoverStart.disabled = true; }
+    if (el.popoverDuration) { el.popoverDuration.value = String(defaultBlockDurationForTask(task)); el.popoverDuration.disabled = true; }
+    if (el.popoverMinus30) el.popoverMinus30.disabled = true;
+    if (el.popoverPlus30) el.popoverPlus30.disabled = true;
+    if (el.popoverDone) { el.popoverDone.style.display = "none"; }
+    if (el.popoverCompleteTask) { el.popoverCompleteTask.style.display = "none"; }
+    if (el.popoverAddAnother) { el.popoverAddAnother.style.display = "none"; }
+    if (el.popoverRemoveBlock) { el.popoverRemoveBlock.style.display = "none"; }
+    if (el.popoverRemoveToday) { el.popoverRemoveToday.style.display = isTaskPlacedToday(task, state.todayKey) ? "" : "none"; el.popoverRemoveToday.onclick = null; }
+    const prog = sessionProgress(task, { dateKey: state.todayKey });
+    const parts = [];
+    if (prog.hasTarget) parts.push(`Sessions: ${prog.doneSessions}/${prog.targetSessions} done today.`);
+    if (task.estimateMinutes) parts.push(`Estimate ${formatDuration(task.estimateMinutes)}.`);
+    parts.push("Use Plan next 30m or open Plan day to place a focus block.");
+    if (el.popoverNote) el.popoverNote.textContent = parts.join(" ");
+  }
+
+  function showCommitmentInspector(commitmentId, dateKey) {
+    const commitment = (state.commitments || []).find((c) => c && c.id === commitmentId);
+    if (!commitment) { setInspectorEmpty(); return; }
+    setInspectorBodyVisible();
+    if (el.popoverTitle) el.popoverTitle.textContent = commitment.title || "Untitled commitment";
+    if (el.popoverStart) { el.popoverStart.value = ""; el.popoverStart.disabled = true; }
+    if (el.popoverDuration) { el.popoverDuration.value = "30"; el.popoverDuration.disabled = true; }
+    if (el.popoverMinus30) el.popoverMinus30.disabled = true;
+    if (el.popoverPlus30) el.popoverPlus30.disabled = true;
+    if (el.popoverDone) el.popoverDone.style.display = "none";
+    if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "none";
+    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "none";
+    if (el.popoverRemoveBlock) el.popoverRemoveBlock.style.display = "none";
+    if (el.popoverRemoveToday) el.popoverRemoveToday.style.display = "none";
+    if (el.popoverNote) el.popoverNote.textContent = `Flexible commitment for ${dateKey || state.todayKey}. Session planning for commitments comes in Slice 4.`;
   }
 
   function syncPopoverIfOpen() {
-    if (state.selectedBlockId) openBlockPopover(state.selectedBlockId);
+    if (state.selectedBlockId) { openBlockPopover(state.selectedBlockId); return; }
+    if (state.selectedKind === "task" && state.selectedTaskId) { showTaskInspector(state.selectedTaskId); return; }
+    if (state.selectedKind === "commitment-occurrence" && state.selectedCommitmentId) { showCommitmentInspector(state.selectedCommitmentId, state.selectedOccurrenceDateKey); return; }
+    setInspectorEmpty();
   }
 
   async function stageTask(taskId) {
@@ -599,7 +673,11 @@ export async function initSchedulerTool(deps, context = {}) {
     if (action === "stage-task") { void stageTask(taskId); return; }
     if (action === "unstage-task") { void removeTaskFromToday(taskId); return; }
     if (action === "select-task") {
-      state.selectedTaskId = (state.selectedTaskId === taskId) ? "" : String(taskId || "");
+      const next = (state.selectedKind === "task" && state.selectedTaskId === taskId) ? "" : String(taskId || "");
+      state.selectedKind = next ? "task" : "";
+      state.selectedTaskId = next;
+      state.selectedCommitmentId = "";
+      state.selectedOccurrenceDateKey = "";
       state.placementTaskId = "";
       render();
       if (state.selectedTaskId) setStatus("Task selected. Click a timeline slot to place a focus block.");
@@ -683,6 +761,9 @@ export async function initSchedulerTool(deps, context = {}) {
     if (blockBtn) {
       const blockId = blockBtn.dataset.blockId;
       state.selectedTaskId = "";
+      state.selectedKind = "block";
+      state.selectedCommitmentId = "";
+      state.selectedOccurrenceDateKey = "";
       openBlockPopover(blockId);
       render();
       return;
@@ -693,11 +774,20 @@ export async function initSchedulerTool(deps, context = {}) {
     const btn = event.target.closest("button[data-action], button");
     if (!btn) return;
     const id = state.selectedBlockId;
-    if (btn === el.popoverClose) { closeBlockPopover(); render(); return; }
+    if (btn === el.popoverClose) {
+      state.selectedTaskId = "";
+      state.selectedKind = "";
+      state.selectedCommitmentId = "";
+      state.selectedOccurrenceDateKey = "";
+      closeBlockPopover();
+      render();
+      return;
+    }
     if (btn === el.popoverRemoveBlock) { void removeBlock(id); return; }
     if (btn === el.popoverRemoveToday) {
       const found = findBlockById(id);
-      if (found) void removeTaskFromToday(found.task.id);
+      if (found) { void removeTaskFromToday(found.task.id); return; }
+      if (state.selectedKind === "task" && state.selectedTaskId) { void removeTaskFromToday(state.selectedTaskId); return; }
       return;
     }
     if (btn === el.popoverMinus30) {
@@ -818,7 +908,7 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   function getHomeItems() {
-    const openTasks = (state.tasks || []).filter((t) => t && !t.done);
+    const openTasks = (state.tasks || []).filter((t) => t && !t.done && !isFixedTimeTaskSlot(t));
     const { flexibleCommitmentOccurrences } = separateFixedAndFlexible({
       tasks: state.tasks,
       commitments: state.commitments,
@@ -835,17 +925,24 @@ export async function initSchedulerTool(deps, context = {}) {
       plannedDate: task.plannedDate || "",
       placedToday: isTaskPlacedToday(task, state.todayKey)
     }));
-    const commitmentItems = (flexibleCommitmentOccurrences || []).map((occ) => ({
-      kind: "commitment-occurrence",
-      id: occ.id,
-      title: occ.title || "Untitled commitment",
-      objectiveId: String(occ.objectiveId || ""),
-      task: null,
-      commitment: occ.commitment,
-      dueDate: state.todayKey,
-      plannedDate: "",
-      placedToday: false
-    }));
+    const commitmentItems = (flexibleCommitmentOccurrences || [])
+      .map((occ) => {
+        const status = occurrenceStatus(occ.commitment, state.todayKey);
+        return { occ, status };
+      })
+      .filter(({ status }) => status !== "done" && status !== "skipped")
+      .map(({ occ, status }) => ({
+        kind: "commitment-occurrence",
+        id: occ.id,
+        title: occ.title || "Untitled commitment",
+        objectiveId: String(occ.objectiveId || ""),
+        task: null,
+        commitment: occ.commitment,
+        occurrenceStatus: status,
+        dueDate: state.todayKey,
+        plannedDate: "",
+        placedToday: false
+      }));
     return [...taskItems, ...commitmentItems];
   }
 
@@ -853,18 +950,15 @@ export async function initSchedulerTool(deps, context = {}) {
     const primaryIds = new Set((state.objectives || []).filter((o) => o.tier === "primary").map((o) => o.id));
     if (!primaryIds.size) return "No primary objective set.";
     let done = 0;
-    let total = 0;
+    let planned = 0;
     for (const task of state.tasks || []) {
+      if (!task || task.done) continue;
       if (!primaryIds.has(String(task.objectiveId || ""))) continue;
-      const prog = sessionProgress(task, { dateKey: state.todayKey });
-      if (prog.hasTarget) { total += prog.targetSessions; done += prog.doneSessions; }
-      else {
-        const focus = (task.schedulerBlocks || []).filter((b) => b && b.kind !== "break" && b.dateKey === state.todayKey);
-        total += focus.length;
-        done += focus.filter((b) => b.done).length;
-      }
+      const focus = (task.schedulerBlocks || []).filter((b) => b && b.kind !== "break" && b.dateKey === state.todayKey);
+      planned += focus.length;
+      done += focus.filter((b) => b.done).length;
     }
-    return total > 0 ? `Primary: ${done}/${total} focus sessions done today` : "Primary objectives set.";
+    return planned > 0 ? `Primary today: ${done}/${planned} focus sessions done` : "Primary objectives set.";
   }
 
   function renderUpcoming() {
@@ -958,12 +1052,16 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   async function planNext30m() {
+    if (state.selectedKind === "commitment-occurrence") {
+      setStatus("Select a task to plan next 30m. Commitment sessions can be added in Plan day (Slice 4).", true);
+      return;
+    }
     const items = getHomeItems().filter((i) => i.kind === "task");
     if (!items.length) { setStatus("No open tasks to plan.", true); return; }
     // bias: selected task, else primary objective tasks, else any
     const primaryIds = new Set((state.objectives || []).filter((o) => o.tier === "primary").map((o) => o.id));
     let candidate = null;
-    if (state.selectedTaskId) candidate = items.find((i) => i.id === state.selectedTaskId) || null;
+    if (state.selectedKind === "task" && state.selectedTaskId) candidate = items.find((i) => i.id === state.selectedTaskId) || null;
     if (!candidate) candidate = items.find((i) => primaryIds.has(String(i.objectiveId || "")) && !i.placedToday) || items.find((i) => primaryIds.has(String(i.objectiveId || ""))) || items.find((i) => !i.placedToday) || items[0];
     if (!candidate) { setStatus("No task available to plan.", true); return; }
     const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: state.todayKey });
@@ -1107,14 +1205,38 @@ export async function initSchedulerTool(deps, context = {}) {
     const action = btn.dataset.action;
     if (action === "select-home") {
       const id = btn.dataset.homeId || "";
-      state.selectedTaskId = (state.selectedTaskId === id) ? "" : id;
-      render();
-      if (state.selectedTaskId) setStatus("Task selected. Use Plan next 30m or open Plan day.");
+      const kind = btn.dataset.homeKind || "task";
+      const wasSelected = state.selectedKind === kind && (kind === "task" ? state.selectedTaskId === id : (state.selectedCommitmentId + ":" + state.selectedOccurrenceDateKey) === id);
+      state.selectedBlockId = "";
+      closeBlockPopover();
+      if (wasSelected) {
+        state.selectedKind = "";
+        state.selectedTaskId = "";
+        state.selectedCommitmentId = "";
+        state.selectedOccurrenceDateKey = "";
+        render();
+        return;
+      }
+      state.selectedKind = kind;
+      if (kind === "commitment-occurrence") {
+        const [cid, ...rest] = id.split(":");
+        state.selectedCommitmentId = cid || "";
+        state.selectedOccurrenceDateKey = rest.join(":") || state.todayKey;
+        state.selectedTaskId = "";
+        render();
+        setStatus("Commitment selected. Open Plan day to place a session (Slice 4).");
+      } else {
+        state.selectedTaskId = id;
+        state.selectedCommitmentId = "";
+        state.selectedOccurrenceDateKey = "";
+        render();
+        setStatus("Task selected. Use Plan next 30m or open Plan day.");
+      }
       return;
     }
     if (action === "plan-day-for") {
       const id = btn.dataset.taskId || "";
-      if (id) state.selectedTaskId = id;
+      if (id) { state.selectedKind = "task"; state.selectedTaskId = id; state.selectedCommitmentId = ""; state.selectedOccurrenceDateKey = ""; }
       setView("plan");
       render();
       return;
