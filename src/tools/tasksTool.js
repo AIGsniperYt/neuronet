@@ -19,6 +19,7 @@ import {
   normalizeEstimateMinutes,
   normalizeSubtasks,
   normalizeSubtaskTitle,
+  nextIncompleteSubtask,
   normalizeTaskProgress,
   normalizeTaskFixedSlot,
   normalizeFixedTimeRange,
@@ -1255,15 +1256,10 @@ export async function initTasksTool(deps, context = {}) {
       ? `<div class="task-subtasks">
           <div class="task-subtasks-progress">${escapeHtml(subtaskProg.label)}</div>
           ${subtasks.map((item) => `
-            <div class="task-subtask-item${item.done ? " done" : ""}">
-              <label class="task-subtask-main">
-                <input type="checkbox" data-subtask-toggle="${escapeHtml(item.id)}" ${item.done ? "checked" : ""} aria-label="${escapeHtml(item.title)}">
-                <span>${escapeHtml(item.title)}</span>
-              </label>
-              <button type="button" class="task-subtask-timer" data-action="start-timer-subtask" data-subtask-id="${escapeHtml(item.id)}" title="Start timer for this subtask" aria-label="Start timer for subtask ${escapeHtml(item.title)}">
-                <i class="fa-solid fa-stopwatch" aria-hidden="true"></i>
-              </button>
-            </div>
+            <label class="task-subtask-item${item.done ? " done" : ""}">
+              <input type="checkbox" data-subtask-toggle="${escapeHtml(item.id)}" ${item.done ? "checked" : ""} aria-label="${escapeHtml(item.title)}">
+              <span>${escapeHtml(item.title)}</span>
+            </label>
           `).join("")}
         </div>`
       : "";
@@ -1911,12 +1907,9 @@ export async function initTasksTool(deps, context = {}) {
 
     const action = actionEl.dataset.action;
     if (action === "toggle") toggleTask(task);
-    else if (action === "start-timer-task") startTimerFor("task", task);
-    else if (action === "start-timer-subtask") {
-      const subtaskId = String(actionEl.dataset.subtaskId || "");
-      const subtask = normalizeSubtasks(task.subtasks, makeLinkId).find((item) => item.id === subtaskId);
-      if (subtask) startTimerFor("task", task, subtask);
-      else setStatus("That subtask no longer exists.", true);
+    else if (action === "start-timer-task") {
+      const subtasks = normalizeTaskProgress(task.progress) ? [] : normalizeSubtasks(task.subtasks, makeLinkId);
+      startTimerFor("task", task, nextIncompleteSubtask(subtasks));
     }
     else if (action === "log-progress") openProgressDialog(task);
     else if (action === "edit") {

@@ -3123,7 +3123,14 @@ function normalizeDbTimeEntries(value) {
     if (!dateKey && Number.isFinite(endedAt)) dateKey = dbLocalDateKey(endedAt);
     if (!dateKey) dateKey = dbLocalDateKey(Date.now());
     const id = String(item.id || "").trim() || crypto.randomUUID();
-    out.push({ id, minutes, startedAt, endedAt, dateKey, source: "timer" });
+    const entry = { id, minutes, startedAt, endedAt, dateKey, source: "timer" };
+    const subtaskId = String(item.subtaskId || "").trim();
+    if (subtaskId) {
+      entry.subtaskId = subtaskId;
+      const subtaskTitle = String(item.subtaskTitle || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      if (subtaskTitle) entry.subtaskTitle = subtaskTitle;
+    }
+    out.push(entry);
   }
   return out;
 }

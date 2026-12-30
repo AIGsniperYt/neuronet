@@ -220,6 +220,11 @@ export function subtaskProgress(subtasks = []) {
   return { done, total, label: total ? `${done}/${total} done` : "" };
 }
 
+export function nextIncompleteSubtask(subtasks = []) {
+  const list = Array.isArray(subtasks) ? subtasks : [];
+  return list.find((item) => item && item.done !== true) || null;
+}
+
 export function toggleSubtaskInList(subtasks = [], subtaskId, now = Date.now()) {
   const id = String(subtaskId || "");
   if (!id) return Array.isArray(subtasks) ? subtasks : [];
@@ -487,7 +492,14 @@ export function normalizeTimeEntry(value, createId = () => "", fallbackDateKey =
   if (!dateKey) dateKey = normalizeLocalDateKey(fallbackDateKey) || toDateKey();
   const source = "timer";
   const id = String(value.id || "").trim() || String(createId() || "").trim();
-  return { id, minutes, startedAt, endedAt, dateKey, source };
+  const entry = { id, minutes, startedAt, endedAt, dateKey, source };
+  const subtaskId = String(value.subtaskId || "").trim();
+  if (subtaskId) {
+    entry.subtaskId = subtaskId;
+    const subtaskTitle = String(value.subtaskTitle || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (subtaskTitle) entry.subtaskTitle = subtaskTitle;
+  }
+  return entry;
 }
 
 export function normalizeTimeEntries(value, createId = () => "", fallbackDateKey = "") {

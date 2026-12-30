@@ -373,6 +373,35 @@ export async function run() {
   eq("linkTask caps prefilled label length", subtaskStore.getState().label.length, 80);
   subtaskStore.dispose();
 
+  clock = start;
+  const subtaskLogs = [];
+  const attributedStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => subtaskLogs.push(p) });
+  attributedStore.linkTask({ kind: "task", id: "task-a", title: "Essay", subtaskId: "sub-a", subtaskTitle: "Intro" });
+  attributedStore.configure({ presetId: "countdown", minutes: 1 });
+  attributedStore.start();
+  clock = start + 61_000;
+  attributedStore.pause();
+  eq("subtask countdown finish logs once", subtaskLogs.length, 1);
+  eq("subtask countdown entry carries attribution", {
+    subtaskId: subtaskLogs[0].entry.subtaskId,
+    subtaskTitle: subtaskLogs[0].entry.subtaskTitle
+  }, { subtaskId: "sub-a", subtaskTitle: "Intro" });
+  attributedStore.dispose();
+
+  clock = start;
+  const swSubtaskLogs = [];
+  const swAttributedStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000, onFocusLog: (p) => swSubtaskLogs.push(p) });
+  swAttributedStore.configure({ presetId: "stopwatch" });
+  swAttributedStore.linkTask({ kind: "task", id: "task-sw-a", title: "Essay", subtaskId: "sub-sw", subtaskTitle: "Body" });
+  swAttributedStore.start();
+  clock = start + 90_000;
+  swAttributedStore.finishStopwatch();
+  eq("subtask stopwatch entry carries attribution", {
+    subtaskId: swSubtaskLogs[0]?.entry?.subtaskId,
+    subtaskTitle: swSubtaskLogs[0]?.entry?.subtaskTitle
+  }, { subtaskId: "sub-sw", subtaskTitle: "Body" });
+  swAttributedStore.dispose();
+
   // timed finish logs once and clears link
   clock = start;
   const logs2 = [];

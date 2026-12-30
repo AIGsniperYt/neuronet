@@ -554,6 +554,15 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
   const listeners = new Set();
   let ticker = null;
 
+  function attachLinkAttribution(entry, link) {
+    if (link?.kind !== "task" || !link.subtaskId) return entry;
+    return {
+      ...entry,
+      subtaskId: link.subtaskId,
+      ...(link.subtaskTitle ? { subtaskTitle: link.subtaskTitle } : {})
+    };
+  }
+
   function logLinkedFocus(finishedState, msOverride = null) {
     const link = normalizeLinkedTask(finishedState?.linkedTask);
     if (!link || typeof onFocusLog !== "function") return false;
@@ -564,14 +573,14 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
     const minutes = Math.max(1, Math.round(ms / 60000));
     const endedAt = Number.isFinite(finishedState.finishedAt) ? finishedState.finishedAt : now();
     const startedAt = endedAt - Math.max(0, Math.round(ms));
-    const entry = {
+    const entry = attachLinkAttribution({
       id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `time-${endedAt}-${Math.random().toString(16).slice(2)}`,
       minutes,
       startedAt,
       endedAt,
       dateKey: dateKeyLocal(endedAt),
       source: "timer"
-    };
+    }, link);
     try {
       onFocusLog({ ...link, entry });
     } catch (error) {
@@ -673,14 +682,14 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
     const link = normalizeLinkedTask(state.linkedTask);
     if (link && typeof onFocusLog === "function") {
       const minutes = Math.max(1, Math.round(ms / 60000));
-      const entry = {
+      const entry = attachLinkAttribution({
         id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `time-${at}-${Math.random().toString(16).slice(2)}`,
         minutes,
         startedAt: at - Math.max(0, Math.round(ms)),
         endedAt: at,
         dateKey: dateKeyLocal(at),
         source: "timer"
-      };
+      }, link);
       try { onFocusLog({ ...link, entry }); } catch (error) { console.error("[TIMER] focus log failed", error); }
     }
     if (link) state = { ...state, linkedTask: null };

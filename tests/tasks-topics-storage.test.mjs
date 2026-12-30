@@ -175,6 +175,64 @@ test("task topicIds survive local replacement bundle/restore and remote apply ro
   await deleteDb(name);
 });
 
+test("task timer entries preserve subtask attribution through add/get/spread and sync outbox", async () => {
+  const name = "neuronet-task-time-attribution-roundtrip";
+  await freshDb(name);
+
+  const created = await db.addTask({
+    title: "Essay",
+    subtasks: [{ id: "sub-1", title: "Intro", done: false }],
+    timeEntries: [
+      {
+        id: "entry-attributed",
+        minutes: 25,
+        startedAt: 1000,
+        endedAt: 1501000,
+        dateKey: "2026-12-30",
+        source: "timer",
+        subtaskId: " sub-1 ",
+        subtaskTitle: " Intro\n paragraph "
+      },
+      {
+        id: "entry-plain",
+        minutes: 10,
+        startedAt: 2000,
+        endedAt: 602000,
+        dateKey: "2026-12-30",
+        source: "timer"
+      }
+    ]
+  });
+
+  assert.deepEqual(created.timeEntries[0], {
+    id: "entry-attributed",
+    minutes: 25,
+    startedAt: 1000,
+    endedAt: 1501000,
+    dateKey: "2026-12-30",
+    source: "timer",
+    subtaskId: "sub-1",
+    subtaskTitle: "Intro paragraph"
+  });
+  assert.equal("subtaskId" in created.timeEntries[1], false);
+
+  const loaded = (await db.getAllTasks()).find((task) => task.id === created.id);
+  assert.deepEqual(loaded.timeEntries[0].subtaskId, "sub-1");
+  assert.deepEqual(loaded.timeEntries[0].subtaskTitle, "Intro paragraph");
+
+  const edited = await db.addTask({ ...loaded, title: "Essay draft" });
+  assert.equal(edited.timeEntries[0].subtaskId, "sub-1");
+  assert.equal(edited.timeEntries[0].subtaskTitle, "Intro paragraph");
+
+  const outbox = await db.getSyncOutbox(100);
+  const taskOp = outbox.find((operation) => operation.collection === "tasks" && operation.recordId === created.id);
+  assert.ok(taskOp, "task upsert should be queued");
+  assert.equal(taskOp.payload.timeEntries[0].subtaskId, "sub-1");
+  assert.equal(taskOp.payload.timeEntries[0].subtaskTitle, "Intro paragraph");
+
+  await deleteDb(name);
+});
+
 test("task progress field round-trips through add/get/spread/edit and sync outbox", async () => {
   const name = "neuronet-task-progress-roundtrip";
   await freshDb(name);

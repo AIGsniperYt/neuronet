@@ -23,6 +23,7 @@ import {
   normalizeImportance,
   normalizeSubtaskTitle,
   normalizeSubtasks,
+  nextIncompleteSubtask,
   normalizeTaskProgress,
   parseSubtaskImportText,
   planSubtaskImport,
@@ -225,12 +226,19 @@ eq("toggle subtask back clears completedAt", toggledBack[0].completedAt, null);
 eq("subtask progress empty", subtaskProgress([]), { done: 0, total: 0, label: "" });
 eq("subtask progress counts", subtaskProgress(toggled), { done: 2, total: 2, label: "2/2 done" });
 eq("subtask progress partial", subtaskProgress(subs), { done: 1, total: 2, label: "1/2 done" });
+eq("next incomplete subtask skips done items", nextIncompleteSubtask(subs), subs[0]);
+eq("next incomplete subtask returns null when all done", nextIncompleteSubtask(toggled), null);
+eq("next incomplete subtask tolerates empty/invalid", nextIncompleteSubtask(null), null);
 
 // ---- Time entries ----------------------------------------------------------
 const te = normalizeTimeEntry({ id: "t1", minutes: 25, startedAt: 1000, endedAt: 61000, dateKey: "2026-12-22", source: "timer" });
 eq("time entry normalizes valid", te, { id: "t1", minutes: 25, startedAt: 1000, endedAt: 61000, dateKey: "2026-12-22", source: "timer" });
 eq("time entry drops sub-minute", normalizeTimeEntry({ minutes: 0, endedAt: 1000 }), null);
 eq("time entry drops bad minutes", normalizeTimeEntry({ minutes: -5 }), null);
+eq("time entry keeps subtask attribution", normalizeTimeEntry({ id: "t2", minutes: 30, dateKey: "2026-12-22", subtaskId: " s1 ", subtaskTitle: " Chapter\n one " }), {
+  id: "t2", minutes: 30, startedAt: null, endedAt: null, dateKey: "2026-12-22", source: "timer", subtaskId: "s1", subtaskTitle: "Chapter one"
+});
+check("time entry omits empty subtask attribution", !("subtaskId" in normalizeTimeEntry({ minutes: 5, subtaskId: "  " })));
 const derived = normalizeTimeEntry({ minutes: 10, endedAt: Date.now() });
 check("time entry derives dateKey from endedAt", /^\d{4}-\d{2}-\d{2}$/.test(derived?.dateKey || ""));
 check("time entry rounds minutes down", normalizeTimeEntry({ minutes: 10.9, dateKey: "2026-12-22" }).minutes === 10);
