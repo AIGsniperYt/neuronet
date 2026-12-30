@@ -101,7 +101,7 @@ jobs:
           if [ -f apt-repo/apt/ubuntu-24.04/InRelease ] && [ -f apt-repo/apt/ubuntu-26.04/InRelease ]; then
             cp -R apt-repo/apt/. dist/apt/
           else
-            printf '%s\\n' 'NeuroNet Linux packages are not published yet.' > dist/apt/index.html
+            printf '%s\n' 'NeuroNet Linux packages are not published yet.' > dist/apt/index.html
           fi
           touch dist/.nojekyll
       - name: Upload assembled site
