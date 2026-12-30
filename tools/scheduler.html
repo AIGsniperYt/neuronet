@@ -71,8 +71,11 @@
 
     .scheduler-pane {
       min-height: 0;
-      overflow: auto;
+      overflow: hidden;
       padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .scheduler-section {
@@ -186,8 +189,8 @@
       border-radius: 14px;
       background: var(--glass-surface);
       overflow: auto;
-      min-height: 320px;
-      max-height: 100%;
+      flex: 1 1 auto;
+      min-height: 160px;
       position: relative;
     }
 
@@ -196,7 +199,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 10px;
+      margin-bottom: 0;
+      flex: 0 0 auto;
     }
     .scheduler-timeline-header h2 { margin: 0; font-size: 0.98rem; font-weight: 600; }
     .scheduler-timeline-hint { color: var(--text-muted); font-size: 0.78rem; }
@@ -204,23 +208,23 @@
     .scheduler-timeline {
       position: relative;
       min-width: 520px;
-      height: 1440px; /* 24h * 60px */
+      height: 3600px; /* 24h * 150px/hour (2.5px per minute) */
       margin-left: 56px;
       border-left: 1px solid rgba(var(--overlay-rgb), 0.12);
       background:
         repeating-linear-gradient(
           to bottom,
           transparent,
-          transparent 29px,
-          rgba(var(--overlay-rgb), 0.06) 29px,
-          rgba(var(--overlay-rgb), 0.06) 30px
+          transparent 74px,
+          rgba(var(--overlay-rgb), 0.06) 74px,
+          rgba(var(--overlay-rgb), 0.06) 75px
         ),
         repeating-linear-gradient(
           to bottom,
           transparent,
-          transparent 59px,
-          rgba(var(--overlay-rgb), 0.14) 59px,
-          rgba(var(--overlay-rgb), 0.14) 60px
+          transparent 149px,
+          rgba(var(--overlay-rgb), 0.14) 149px,
+          rgba(var(--overlay-rgb), 0.14) 150px
         );
     }
 
@@ -260,7 +264,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      height: 30px;
+      height: 75px;
       background: transparent;
       border: 0;
       padding: 0;
@@ -284,15 +288,17 @@
       background: rgba(var(--overlay-rgb), 0.06);
       color: var(--text-muted);
       border-radius: 8px;
-      padding: 4px 8px;
-      font-size: 0.74rem;
+      padding: 5px 8px;
+      font-size: 0.76rem;
       line-height: 1.25;
       overflow: hidden;
       z-index: 2;
       pointer-events: none;
+      box-sizing: border-box;
     }
     .scheduler-anchor.is-done { opacity: 0.7; }
     .scheduler-anchor.overlaps { border-color: rgba(217, 119, 119, 0.7); }
+    .scheduler-anchor.is-short .scheduler-block-time { display: none; }
 
     .scheduler-block {
       position: absolute;
@@ -301,7 +307,7 @@
       color: var(--text-main);
       border-radius: 10px;
       padding: 6px 8px;
-      font-size: 0.76rem;
+      font-size: 0.8rem;
       line-height: 1.25;
       overflow: hidden;
       z-index: 3;
@@ -310,8 +316,11 @@
       display: flex;
       flex-direction: column;
       gap: 3px;
-      min-height: 28px;
+      min-height: 30px;
     }
+    .scheduler-block.is-short { padding: 4px 8px; }
+    .scheduler-block.is-short .scheduler-block-time,
+    .scheduler-block.is-short .scheduler-block-badges { display: none; }
     .scheduler-block:hover {
       border-color: rgba(var(--accent-rgb), 0.65);
       background: rgba(var(--accent-rgb), 0.18);
@@ -337,7 +346,7 @@
     }
     .scheduler-block-time {
       color: var(--text-muted);
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -364,12 +373,15 @@
     }
 
     .scheduler-popover {
-      margin-top: 12px;
+      margin-top: 0;
       border: 1px solid var(--glass-border);
       background: var(--glass-surface);
       border-radius: 12px;
       padding: 12px;
       display: none;
+      flex: 0 0 auto;
+      max-height: 42%;
+      overflow: auto;
     }
     .scheduler-popover.visible { display: block; }
     .scheduler-popover h3 { margin: 0 0 8px; font-size: 0.95rem; }
